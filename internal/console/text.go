@@ -236,6 +236,8 @@ func pluginStateIn(t strs, s string) string {
 		return t.PluginIncompatible
 	case plugin.StateStopped:
 		return t.PluginStopped
+	case plugin.StateLoaded:
+		return t.PluginLoaded
 	case plugin.StateInvalid:
 		return t.PluginInvalid
 	}

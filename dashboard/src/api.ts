@@ -1083,16 +1083,6 @@ export interface Disk {
   last_seen: string;
 }
 
-export interface DiskMove {
-  id: number;
-  at: string;
-  key: string;
-  model: string;
-  serial: string;
-  from: string;
-  to: string;
-}
-
 export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
   request<{ agent: string; disks: Disk[] }>(
     "GET",
@@ -1100,14 +1090,6 @@ export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
     undefined,
     signal,
   ).then((r) => r.disks);
-
-export const fetchDiskMoves = (limit = 200, signal?: AbortSignal) =>
-  request<{ moves: DiskMove[] }>(
-    "GET",
-    `/api/disks/moves?limit=${limit}`,
-    undefined,
-    signal,
-  ).then((r) => r.moves);
 
 export const fetchPlugins = (signal?: AbortSignal) =>
   request<PluginsStatus>("GET", "/api/plugins", undefined, signal);

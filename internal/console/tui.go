@@ -835,7 +835,7 @@ func (m Model) pluginsBody() []string {
 	for _, p := range s.Plugins {
 		style := warnStyle
 		switch p.State {
-		case plugin.StateRunning:
+		case plugin.StateRunning, plugin.StateLoaded:
 			style = goodStyle
 		case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid:
 			style = badStyle

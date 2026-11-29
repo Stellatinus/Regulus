@@ -44,7 +44,9 @@ describe("PluginsPage", () => {
       },
     });
     renderPage();
-    const hub = await screen.findByRole("region", { name: "Hub" });
+    await screen.findByText("example-hello");
+    const hub = screen.getByRole("region");
+    expect(screen.queryByRole("heading", { name: "Hub" })).not.toBeInTheDocument();
     expect(within(hub).getByText("example-hello")).toBeInTheDocument();
     expect(within(hub).getByText("running")).toBeInTheDocument();
     expect(within(hub).getByText("failed")).toBeInTheDocument();
@@ -55,10 +57,23 @@ describe("PluginsPage", () => {
     expect(screen.queryByText(/server reports plugins/i)).not.toBeInTheDocument();
   });
 
+  it("lists a plugin that is only a page (Disks) as installed, and points an empty list to the Store", async () => {
+    mockPlugins({ hub: { enabled: true, plugins: [{ id: "disks", version: "0.1.0", state: "loaded", restarts: 0 }] } });
+    const { unmount } = renderPage();
+    expect(await screen.findByText("disks")).toBeInTheDocument();
+    expect(screen.getByText("installed")).toBeInTheDocument();
+    unmount();
+    mockPlugins({ hub: { enabled: true, plugins: [] } });
+    renderPage();
+    expect(await screen.findByText("No plugin is installed yet.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the Regulus Store" })).toHaveAttribute("href", "#/plugins/store");
+    expect(screen.queryByText(/directory/i)).not.toBeInTheDocument();
+  });
+
   it("says how to turn plugins on when the hub runs none", async () => {
     mockPlugins({ hub: { enabled: false, plugins: [] } });
     renderPage();
-    expect(await screen.findByText(/set plugins_dir in its configuration/)).toBeInTheDocument();
+    expect(await screen.findByText(/set plugins_dir in the configuration/)).toBeInTheDocument();
   });
 
   it("shows an unknown state as it is, in Italian too", async () => {
@@ -77,7 +92,8 @@ describe("PluginsPage", () => {
       },
     });
     renderPage();
-    const hub = await screen.findByRole("region", { name: "Hub" });
+    const hub = await screen.findByRole("region");
+    expect(await within(hub).findByText("broken")).toBeInTheDocument();
     expect(within(hub).getByText("broken")).toBeInTheDocument();
     expect(within(hub).getByText("invalid")).toBeInTheDocument();
     expect(within(hub).getByText("plugin.yaml: id is required")).toBeInTheDocument();

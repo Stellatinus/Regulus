@@ -123,7 +123,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 
 **The system itself**
 
-- disk identity: Physical disks panel, a disk moved between two servers, a contested disk
+- disk identity: with the Disks plugin installed, its tab shows the identity, the serial, a disk moved between two servers and a contested disk; without it the core's Physical disks panel shows only device, disk, size and state (no serial, identity or moves)
 - container limits (memory, CPU, swap from the cgroup) in a real Docker and LXC container
 - an agent on a system without `/proc` reports what it could not read
 - `regulus console` in a real terminal: Settings, Actions, the log and the reachability check
@@ -162,7 +162,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - installing, updating and removing a plugin show a progress bar with the current step (downloading with a percentage, verifying, installing, removing); it reappears after a reload of the page and for a second administrator, and a failure ends in an error with its reason (#530)
 - the store's **Downloaded** switch shows only what is installed, is remembered after a reload, and an update is still reachable from its card (#534)
 - a store card shows `[Install] [i]`: Install asks first when the plugin has permissions or needs, and **i** opens the description page (#532)
-- the Disks plugin installed from the store: its tab (Dischi in Italian) appears in the node window between General and SSH terminal, shows a card for each real disk with its device, interface, model, serial, size, first and last seen and identity, the moves of disks, the note about S.M.A.R.T.; the core's Physical disks panel is then not drawn; with the plugin removed, the panel is back (#497)
+- the Disks plugin installed from the store: its tab (Dischi in Italian) appears in the node window between General and SSH terminal, shows a card for each real disk with its device, interface, model, serial, size, first and last seen and identity, the moves of disks, the note about S.M.A.R.T.; the core's Physical disks panel (device, disk, size, state only) is then not drawn; with the plugin removed, the panel is back; the installed plugin is listed on Services, Installed, as *installed* (#497)
 - a plugin installed from the store is removed from the store (no "only accepts JSON" error), is gone from the plugins directory, from the node's Server page and from the store (shown as not installed), and installs again (#573)
 - a plugin left half-installed (for example `current` pointing nowhere, or `source.json` deleted, set up by hand as root) is repaired from the description page's **Repair**: it lists what it found before changing anything, fixes it, and the store can update and remove the plugin again, with no terminal (#573)
 

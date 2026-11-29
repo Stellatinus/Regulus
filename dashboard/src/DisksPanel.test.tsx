@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Agent, Disk, DiskMove, User } from "./api";
+import type { Agent, Disk, User } from "./api";
 import { LiveProvider } from "./LiveProvider";
 import { ServerPage } from "./ServerPage";
 import { SessionContext } from "./session";
@@ -50,10 +50,6 @@ const disks: Disk[] = [
   disk({ key: "wwn:5000c500a1b2c3d4", kind: "wwn", device: "sdb", serial: "ZA2", present: false }),
   disk({ key: "model-serial:st4000|clone", device: "sdc", serial: "CLONE", contested: true, contested_by: "db1" }),
 ];
-const moves: DiskMove[] = [
-  { id: 2, at: now, key: "k", model: "ST4000VN008", serial: "ZA9", from: "db1", to: "web1" },
-  { id: 1, at: now, key: "k2", model: "ST4000VN008", serial: "ZA8", from: "other1", to: "other2" },
-];
 
 function mockHub(seen: string[]) {
   vi.stubGlobal(
@@ -63,7 +59,7 @@ function mockHub(seen: string[]) {
       const reply = (status: number, data?: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
       if (path === "/api/agents/web1") return reply(200, server);
       if (path === "/api/agents/web1/disks") return reply(200, { agent: "web1", disks });
-      if (path.startsWith("/api/disks/moves")) return reply(200, { moves });
+      if (path.startsWith("/api/disks/moves")) return reply(500, { error: "the core must not ask for moves" });
       return reply(404, { error: "not found" });
     }),
   );
@@ -86,22 +82,27 @@ afterEach(() => {
 });
 
 describe("DisksPanel on the page of a server", () => {
-  it("shows identity, kind, state, the reason a disk is not identifiable and its moves", async () => {
-    mockHub([]);
+  it("shows only the device, the disk, its size and its state", async () => {
+    const seen: string[] = [];
+    mockHub(seen);
     renderAs(admin);
     expect(await screen.findByRole("heading", { name: "Physical disks" })).toBeInTheDocument();
-    expect(await screen.findByText("model-serial:st4000|za1")).toBeInTheDocument();
-    expect(screen.getAllByText("(model and serial)").length).toBeGreaterThan(0);
-    expect(screen.getByText("wwn:5000c500a1b2c3d4")).toBeInTheDocument();
-    expect(screen.getByText("(WWN)")).toBeInTheDocument();
-    expect(screen.getByText("present")).toBeInTheDocument();
+    expect((await screen.findAllByText("ST4000VN008")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("4.0 TiB").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("present").length).toBeGreaterThan(0);
     expect(screen.getByText("not reported now")).toBeInTheDocument();
-    expect(screen.getByText("not identifiable: a virtual disk (its serial is not the drive's)")).toBeInTheDocument();
-    // A disk two connected servers report is flagged as a conflict.
-    expect(screen.getByText("Conflict: server db1 reports this disk too")).toBeInTheDocument();
-    // Only the moves that involve this server.
-    expect(await screen.findByText("ZA9", { exact: false })).toBeInTheDocument();
-    expect(screen.queryByText("ZA8", { exact: false })).not.toBeInTheDocument();
+    for (const name of ["Device", "Disk", "Size", "State"]) {
+      expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
+    }
+    // Identity, serial and the moves of disks are the plugin's, not the core's.
+    for (const gone of ["Serial", "Identity"]) {
+      expect(screen.queryByRole("columnheader", { name: gone })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText("ZA1")).not.toBeInTheDocument();
+    expect(screen.queryByText("model-serial:st4000|za1")).not.toBeInTheDocument();
+    expect(screen.queryByText(/follows the drive/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Moves of disks" })).not.toBeInTheDocument();
+    expect(seen.some((p) => p.startsWith("/api/disks/moves"))).toBe(false);
   });
 
   it("is in Italian", async () => {
@@ -109,10 +110,10 @@ describe("DisksPanel on the page of a server", () => {
     mockHub([]);
     renderAs(admin);
     expect(await screen.findByRole("heading", { name: "Dischi fisici" })).toBeInTheDocument();
-    expect(await screen.findByText("Conflitto: anche il server db1 segnala questo disco")).toBeInTheDocument();
-    expect(screen.getByText("non identificabile: un disco virtuale (il seriale non è quello del disco)")).toBeInTheDocument();
+    expect(await screen.findByRole("columnheader", { name: "Dispositivo" })).toBeInTheDocument();
     expect(screen.getByText("non segnalato ora")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Spostamenti di dischi" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Spostamenti di dischi" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/L'identità segue il disco/)).not.toBeInTheDocument();
   });
 
   it("is not shown, and not even asked for, without inventory.read", async () => {
@@ -122,24 +123,6 @@ describe("DisksPanel on the page of a server", () => {
     expect(await screen.findByText("Web")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Physical disks" })).not.toBeInTheDocument();
     expect(seen.some((p) => p.includes("disks"))).toBe(false);
-  });
-
-  it("keeps the server page when the moves have an unexpected shape (#424)", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((path: string) => {
-        const reply = (status: number, data?: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
-        if (path === "/api/agents/web1") return reply(200, server);
-        if (path === "/api/agents/web1/disks") return reply(200, { agent: "web1", disks });
-        // A bare array is not what the hub sends; the panel must not take the page down.
-        if (path.startsWith("/api/disks/moves")) return reply(200, moves);
-        return reply(404, { error: "not found" });
-      }),
-    );
-    renderAs(admin);
-    expect(await screen.findByText(/This part of the page failed|Could not load the disk moves/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Web" })).toBeInTheDocument();
   });
 
   it("says so when the disks cannot be loaded", async () => {

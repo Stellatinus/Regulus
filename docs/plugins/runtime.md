@@ -83,7 +83,7 @@ What a plugin prints goes to the host's log (agent or hub), one entry per line, 
 
 ### States
 
-`starting`, `running`, `restarting`, `failed`, `incompatible`, `stopped`, and `invalid` for a directory that is not a usable plugin, with the number of restarts, the last error, when the plugin entered the state and the process id (`Supervisor.Status`).
+`starting`, `running`, `restarting`, `failed`, `incompatible`, `stopped`, `loaded` (a plugin that is only a page in the dashboard, with no process to run for this role, such as Disks: it is installed and served, and listed so; before 0.4.1-beta.3 it was missing from the list), and `invalid` for a directory that is not a usable plugin, with the number of restarts, the last error, when the plugin entered the state and the process id (`Supervisor.Status`).
 
 Where they are shown:
 

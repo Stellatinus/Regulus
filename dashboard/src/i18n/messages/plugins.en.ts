@@ -5,10 +5,10 @@ export const plugins = {
   "plugins.loading": "Loading…",
   "plugins.loadError": "Could not load the plugins: {message}",
 
-  "plugins.hub.title": "Hub",
-  "plugins.hub.off": "The hub runs no plugins: set plugins_dir in its configuration and restart it.",
-  "plugins.hub.problem": "No plugin runs on the hub: {problem}",
-  "plugins.hub.none": "The plugins directory holds no plugin for the hub.",
+  "plugins.hub.off": "Plugins are off: set plugins_dir in the configuration and restart Regulus.",
+  "plugins.hub.problem": "No plugin runs: {problem}",
+  "plugins.hub.none": "No plugin is installed yet.",
+  "plugins.hub.openStore": "Open the Regulus Store",
 
 
   "plugins.column.server": "Server",
@@ -25,6 +25,7 @@ export const plugins = {
   "plugins.state.failed": "failed",
   "plugins.state.incompatible": "incompatible",
   "plugins.state.stopped": "stopped",
+  "plugins.state.loaded": "installed",
   "plugins.state.invalid": "invalid",
 
   "plugins.ownWords": "Not translated: these are the words of the plugin or of the plugin runtime.",

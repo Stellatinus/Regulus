@@ -2528,7 +2528,7 @@ components:
         state:
           type: string
           description: One of these; an agent of a newer release may report another, shown as it is.
-          examples: [starting, running, restarting, failed, incompatible, stopped, invalid]
+          examples: [starting, running, restarting, failed, incompatible, stopped, loaded, invalid]
         restarts: { type: integer, description: "Times it was started again since the hub or agent started" }
         last_error:
           type: string
