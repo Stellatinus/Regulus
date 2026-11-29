@@ -268,6 +268,25 @@ func TestOnlyTheComponentOfTheRoleIsStarted(t *testing.T) {
 	}
 }
 
+// A plugin that is only a page in the dashboard (the Disks plugin) has no
+// process, but it is installed: the Plugins page must list it.
+func TestAPluginThatIsOnlyAPageIsListedAsLoaded(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "pageonly")
+	if err := os.MkdirAll(filepath.Join(dir, "ui"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeManifest(t, dir, "id: pageonly\nversion: 0.2.0\nname: P\napi: 1\ncomponents:\n  ui:\n    module: ui/p.js\n")
+	if err := os.WriteFile(filepath.Join(dir, "ui", "p.js"), []byte("export const x = 1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rs := startSupervisor(t, root)
+	waitFor(t, "the page-only plugin to be listed", func() bool { return rs.state("pageonly").State == StateLoaded })
+	if st := rs.state("pageonly"); st.PID != 0 || st.Version != "0.2.0" || st.LastError != "" {
+		t.Errorf("status = %+v", st)
+	}
+}
+
 func TestAnIncompatiblePluginIsNeverStarted(t *testing.T) {
 	root := t.TempDir()
 	pluginDir(t, root, "future", "ok")

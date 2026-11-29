@@ -231,6 +231,7 @@ var it = strs{
 	PluginFailed:       "fallito",
 	PluginIncompatible: "incompatibile",
 	PluginStopped:      "fermato",
+	PluginLoaded:       "installato",
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab (#319).

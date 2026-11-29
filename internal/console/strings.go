@@ -125,9 +125,9 @@ type strs struct {
 
 	// --- Plugins of the hub, on the Status tab (#262). Kept together so
 	// that other changes to this table do not touch these lines.
-	Plugins, NoPlugins, PluginRestarts              string
-	PluginStarting, PluginRunning, PluginRestarting string
-	PluginFailed, PluginIncompatible, PluginStopped string
+	Plugins, NoPlugins, PluginRestarts                            string
+	PluginStarting, PluginRunning, PluginRestarting               string
+	PluginFailed, PluginIncompatible, PluginStopped, PluginLoaded string
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab and the invalid state (#319). PlgOK
@@ -353,6 +353,7 @@ var en = strs{
 	PluginFailed:       "failed",
 	PluginIncompatible: "incompatible",
 	PluginStopped:      "stopped",
+	PluginLoaded:       "installed",
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab (#319).

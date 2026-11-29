@@ -46,6 +46,10 @@ const (
 	StateIncompatible = "incompatible"
 	// StateStopped: the host stopped it.
 	StateStopped = "stopped"
+	// StateLoaded: a plugin that is only a page in the dashboard (no process
+	// for this role): there is nothing to start, and it is installed and
+	// served. Without this state it would be missing from the list.
+	StateLoaded = "loaded"
 	// StateInvalid: a directory in the plugins directory that is not a
 	// usable plugin (no plugin.yaml, an invalid one, a directory not named
 	// after the id, a symbolic link). Its ID is the directory's name, its
@@ -153,12 +157,17 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
 	for _, f := range found {
 		prog := f.Manifest.Program(s.Role)
-		if prog == nil {
+		if prog == nil && f.Manifest.Components.UI == nil {
 			continue
 		}
 		if err := f.Manifest.Compatible(s.CoreVersion); err != nil {
 			s.set(f.Manifest, func(st *Status) { st.State, st.LastError = StateIncompatible, err.Error() })
 			s.Log.Warn("a plugin cannot run on this Regulus", "plugin", f.Manifest.ID, "version", f.Manifest.Version, "err", err)
+			continue
+		}
+		if prog == nil {
+			// Only a page: nothing to run, but the plugin is installed.
+			s.set(f.Manifest, func(st *Status) { st.State = StateLoaded })
 			continue
 		}
 		wg.Add(1)

@@ -37,7 +37,7 @@ The flag is shown only while both servers are connected; a leftover of a server 
 
 ## In the dashboard (#382)
 
-The page of each server (**Servers**, then the server) has a **Physical disks** panel for roles with `inventory.read` (the panel is not drawn, and the API is not asked, for anyone else): for each disk the device, model, serial, size, identity key and its kind (WWN, EUI-64, NGUID or model and serial), and a state (present; not reported now; **not identifiable** with the reason; **conflict** with the other server), then the moves to or from that server. English and Italian. The panel shows the disks of a server that is off too (what it last reported).
+The page of each server (**Servers**, then the server) has a **Physical disks** panel for roles with `inventory.read` (the panel is not drawn, and the API is not asked, for anyone else): for each disk only the device, the name of the disk (vendor and model), the size and a state (present, or not reported now). English and Italian. The panel shows the disks of a server that is off too (what it last reported). It is deliberately small (2026-11-29, #497): **the identity key, the serial number, the conflicts between servers and the moves of disks are not in the core's dashboard**; they are the **Disks** plugin's, in its own tab, and the core asks for no moves at all. The panel is not drawn while the plugin's tab is installed, and is back when the plugin is removed.
 
 ## Limits, and what is not done
 
@@ -93,7 +93,7 @@ Direction of 2026-11-26 ([Direction](ui-and-apps-direction.md), #497, Stellatinu
 
 - **No data moves**, so nothing is lost: `disks` and `disk_moves` stay where they are, with their history, whether or not the plugin is installed.
 - **The routes stay** (`docs/versioning.md`): an older dashboard keeps working, and the plugin reads the same routes.
-- **The panel goes from the core page of the node** only when the plugin exists *and* the store can install it (#497). Until then it stays (today it is not drawn when the plugin's tab is installed): removing it earlier would leave the data with no screen. An installation that does not install the plugin has no Disks tab; that is the point of a plugin, and the release notes of that version must say it.
+- **The panel stays in the core, reduced to the basics** (decided 2026-11-29, after the first test of the plugin on a real hub): device, disk, size and state, for an installation that does not install the plugin. The identity, the serial, the conflicts and the moves are drawn by the plugin only; the dashboard's code for them (and its request for `GET /api/disks/moves`) is removed from the core. The hub's routes and tables stay, because the plugin reads them. An installation without the plugin has no moves screen; that is the point of a plugin, and the release notes say it.
 
 ### What is open (the maintainer decides)
 

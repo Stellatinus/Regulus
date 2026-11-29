@@ -27,6 +27,7 @@ const STATE_LABEL: Record<string, MessageKey> = {
   failed: "plugins.state.failed",
   incompatible: "plugins.state.incompatible",
   stopped: "plugins.state.stopped",
+  loaded: "plugins.state.loaded",
   invalid: "plugins.state.invalid",
 };
 
@@ -44,6 +45,7 @@ const STATE_CLASS: Record<string, string> = {
   failed: "failed",
   incompatible: "failed",
   stopped: "off",
+  loaded: "ok",
   invalid: "failed",
 };
 
@@ -94,22 +96,22 @@ export function PluginsPage() {
         <p role="alert">{t("plugins.loadError", { message: state.message })}</p>
       )}
       {state.kind === "ready" && (
-        <>
-          <section className="panel" aria-labelledby="plugins-hub-heading">
-            <h3 id="plugins-hub-heading">{t("plugins.hub.title")}</h3>
-            {!state.data.hub.enabled ? (
-              <p>{t("plugins.hub.off")}</p>
-            ) : state.data.hub.problem ? (
-              <p className="notice error">
-                {t("plugins.hub.problem", { problem: state.data.hub.problem })}
-              </p>
-            ) : state.data.hub.plugins.length === 0 ? (
-              <p>{t("plugins.hub.none")}</p>
-            ) : (
-              <PluginTable plugins={state.data.hub.plugins} />
-            )}
-          </section>
-        </>
+        <section className="panel">
+          {!state.data.hub.enabled ? (
+            <p>{t("plugins.hub.off")}</p>
+          ) : state.data.hub.problem ? (
+            <p className="notice error">
+              {t("plugins.hub.problem", { problem: state.data.hub.problem })}
+            </p>
+          ) : state.data.hub.plugins.length === 0 ? (
+            <p>
+              {t("plugins.hub.none")}{" "}
+              <a href="#/plugins/store">{t("plugins.hub.openStore")}</a>
+            </p>
+          ) : (
+            <PluginTable plugins={state.data.hub.plugins} />
+          )}
+        </section>
       )}
     </section>
   );

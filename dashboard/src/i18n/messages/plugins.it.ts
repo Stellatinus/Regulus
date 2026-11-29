@@ -6,10 +6,10 @@ export const pluginsIt: Record<keyof typeof plugins, string> = {
   "plugins.loading": "Caricamento…",
   "plugins.loadError": "Impossibile caricare i plugin: {message}",
 
-  "plugins.hub.title": "Hub",
-  "plugins.hub.off": "L'hub non esegue plugin: imposta plugins_dir nella sua configurazione e riavvialo.",
-  "plugins.hub.problem": "Nessun plugin è in esecuzione sull'hub: {problem}",
-  "plugins.hub.none": "La directory dei plugin non contiene plugin per l'hub.",
+  "plugins.hub.off": "I plugin sono disattivati: imposta plugins_dir nella configurazione e riavvia Regulus.",
+  "plugins.hub.problem": "Nessun plugin è in esecuzione: {problem}",
+  "plugins.hub.none": "Nessun plugin installato.",
+  "plugins.hub.openStore": "Apri il Regulus Store",
 
 
   "plugins.column.server": "Server",
@@ -26,6 +26,7 @@ export const pluginsIt: Record<keyof typeof plugins, string> = {
   "plugins.state.failed": "fallito",
   "plugins.state.incompatible": "incompatibile",
   "plugins.state.stopped": "fermato",
+  "plugins.state.loaded": "installato",
   "plugins.state.invalid": "non valido",
 
   "plugins.ownWords": "Non tradotto: sono le parole del plugin o del suo ambiente di esecuzione.",
