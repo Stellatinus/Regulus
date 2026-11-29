@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -213,6 +214,82 @@ func TestStoreProgressRoute(t *testing.T) {
 	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
 		if code, _ := read(storeAPIWith(t, role, &progressInstaller{})); code != http.StatusForbidden {
 			t.Errorf("%s = %d, want 403", role, code)
+		}
+	}
+}
+
+// repairInstaller adds the repair side to fakeInstaller.
+type repairInstaller struct {
+	fakeInstaller
+	diag store.Diagnosis
+}
+
+func (f *repairInstaller) Diagnose(id string) (store.Diagnosis, error) { return f.diag, f.err }
+func (f *repairInstaller) Repair(_ context.Context, by, id string) (store.Outcome, error) {
+	f.lastKind, f.by, f.id = "repair", by, id
+	return store.Outcome{Plugin: id, Action: "repair", Actions: []string{"pointed current at version 0.1.0"}}, f.err
+}
+
+// raw sends a request the way the dashboard's fetch does, with the headers the
+// caller gives and nothing else: a.do always sets Content-Type, which is why
+// the removal that sent no body passed every test (#573).
+func (a *api) raw(method, path, contentType, body string) *httptest.ResponseRecorder {
+	a.t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
+	}
+	req.AddCookie(a.cookie)
+	rec := httptest.NewRecorder()
+	a.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+// The store's three changes need a JSON body through the real router; the
+// dashboard sends {} for each, and a DELETE with no body is refused (#573).
+func TestStoreChangesThroughTheRealRouterNeedAJSONBody(t *testing.T) {
+	f := &repairInstaller{}
+	a := storeAPIWith(t, auth.RoleAdmin, f)
+	for _, c := range []struct{ method, path, kind string }{
+		{"POST", "/api/store/plugins/disks/install", "install"},
+		{"POST", "/api/store/plugins/disks/update", "update"},
+		{"DELETE", "/api/store/plugins/disks", "remove"},
+		{"POST", "/api/store/plugins/disks/repair", "repair"},
+	} {
+		f.lastKind = ""
+		if rec := a.raw(c.method, c.path, "", ""); rec.Code != http.StatusUnsupportedMediaType || f.lastKind != "" {
+			t.Errorf("%s %s with no body: %d, want 415 and no call", c.method, c.path, rec.Code)
+		}
+		if rec := a.raw(c.method, c.path, "application/json", "{}"); rec.Code != http.StatusOK || f.lastKind != c.kind {
+			t.Errorf("%s %s with {}: %d %s (kind %q)", c.method, c.path, rec.Code, rec.Body, f.lastKind)
+		}
+	}
+}
+
+func TestStoreDiagnosisAndRepairRoutes(t *testing.T) {
+	f := &repairInstaller{diag: store.Diagnosis{Plugin: "disks", Present: true, Findings: []store.Finding{{Code: store.FindingCurrentBroken, Fixable: true}}}}
+	a := storeAPIWith(t, auth.RoleAdmin, f)
+	rec := a.raw("GET", "/api/store/plugins/disks/diagnosis", "", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"current_broken"`) {
+		t.Fatalf("diagnosis: %d %s", rec.Code, rec.Body)
+	}
+	rec = a.do("POST", "/api/store/plugins/disks/repair", map[string]string{})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "pointed current") || f.by == "" {
+		t.Fatalf("repair: %d %s", rec.Code, rec.Body)
+	}
+	f.err = &store.Error{CodeStr: store.ErrCodeNotInstalled, Msg: "disks is not installed"}
+	if rec := a.do("POST", "/api/store/plugins/disks/repair", map[string]string{}); rec.Code != http.StatusNotFound {
+		t.Fatalf("not installed: %d", rec.Code)
+	}
+	// A stand-in installer that cannot repair answers like plugins off, not a 500.
+	b := storeAPIWith(t, auth.RoleAdmin, &fakeInstaller{})
+	if rec := b.do("POST", "/api/store/plugins/disks/repair", map[string]string{}); rec.Code != http.StatusConflict {
+		t.Fatalf("no repairer: %d", rec.Code)
+	}
+	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
+		c := storeAPIWith(t, role, f)
+		if rec := c.do("POST", "/api/store/plugins/disks/repair", map[string]string{}); rec.Code != http.StatusForbidden {
+			t.Errorf("%s: repair = %d, want 403", role, rec.Code)
 		}
 	}
 }

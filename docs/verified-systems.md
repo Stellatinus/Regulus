@@ -163,6 +163,8 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - the store's **Downloaded** switch shows only what is installed, is remembered after a reload, and an update is still reachable from its card (#534)
 - a store card shows `[Install] [i]`: Install asks first when the plugin has permissions or needs, and **i** opens the description page (#532)
 - the Disks plugin installed from the store: its tab (Dischi in Italian) appears in the node window between General and SSH terminal, shows a card for each real disk with its device, interface, model, serial, size, first and last seen and identity, the moves of disks, the note about S.M.A.R.T.; the core's Physical disks panel is then not drawn; with the plugin removed, the panel is back (#497)
+- a plugin installed from the store is removed from the store (no "only accepts JSON" error), is gone from the plugins directory, from the node's Server page and from the store (shown as not installed), and installs again (#573)
+- a plugin left half-installed (for example `current` pointing nowhere, or `source.json` deleted, set up by hand as root) is repaired from the description page's **Repair**: it lists what it found before changing anything, fixes it, and the store can update and remove the plugin again, with no terminal (#573)
 
 **Installer**
 

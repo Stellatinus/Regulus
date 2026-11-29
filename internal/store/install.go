@@ -26,6 +26,7 @@ const (
 	EventInstalled     = "plugin_installed"
 	EventUpdated       = "plugin_updated"
 	EventRemoved       = "plugin_removed"
+	EventRepaired      = "plugin_repaired"
 	EventInstallFailed = "plugin_change_failed"
 )
 
@@ -69,6 +70,9 @@ type Outcome struct {
 	Version string `json:"version,omitempty"`
 	From    string `json:"from,omitempty"`
 	Source  string `json:"source,omitempty"`
+	// Findings and Actions are what a repair found and did (Repair).
+	Findings []Finding `json:"findings,omitempty"`
+	Actions  []string  `json:"actions,omitempty"`
 }
 
 func (i *Installer) installed() []plugin.Installed { return plugin.ListInstalled(i.PluginsDir) }
@@ -136,10 +140,12 @@ func (i *Installer) Remove(ctx context.Context, by, id string) (Outcome, error) 
 	if err := i.ready(); err != nil {
 		return Outcome{}, err
 	}
-	cur, ok := i.find(id)
-	if !ok {
+	// Presence on disk, not a usable manifest: a half-installed plugin is
+	// removed all the same (#573), so the administrator is never stuck.
+	if !Diagnose(i.PluginsDir, id).Present {
 		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
 	}
+	cur, _ := i.find(id)
 	req := Request{Action: ActionRemove, Plugin: id}
 	i.progress.begin(id, "remove", "")
 	i.progress.step(StepRemoving, -1)
@@ -155,6 +161,86 @@ func (i *Installer) Remove(ctx context.Context, by, id string) (Outcome, error) 
 	return Outcome{Plugin: id, Action: "remove", From: res.From}, nil
 }
 
+// Diagnose says what state the plugin directory of id is in, so the
+// administrator sees what Repair would do before it does anything. It reads
+// the directory as the hub's user and changes nothing.
+func (i *Installer) Diagnose(id string) (Diagnosis, error) {
+	if i.PluginsDir == "" {
+		return Diagnosis{}, errf(ErrCodePluginsOff, "plugins are off: set plugins_dir (a directory owned by root) in the hub's configuration")
+	}
+	if !idRE.MatchString(id) || len(id) < 2 || len(id) > 40 {
+		return Diagnosis{}, errf(ErrCodeNotInstalled, "%s is not a plugin id", id)
+	}
+	return Diagnose(i.PluginsDir, id), nil
+}
+
+// Repair gets a plugin out of a state the store cannot act on (#573). It
+// diagnoses first and leaves a healthy plugin alone. What the root helper can
+// fix on the spot (a link that points nowhere, a record that disagrees, a
+// mode the hub cannot read, leftovers) it fixes; when the plugin cannot be
+// used without its package, it downloads and verifies the version again from
+// the signed source and only then lets the helper remove what was left and
+// install it. It never removes a plugin put there by hand.
+func (i *Installer) Repair(ctx context.Context, by, id string) (Outcome, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if err := i.ready(); err != nil {
+		return Outcome{}, err
+	}
+	d, err := i.Diagnose(id)
+	if err != nil {
+		return Outcome{}, err
+	}
+	if !d.Present {
+		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
+	}
+	out := Outcome{Plugin: id, Action: "repair", Findings: d.Findings}
+	if d.Healthy() {
+		return out, nil
+	}
+	fail := func(err error) (Outcome, error) {
+		i.progress.finish(err)
+		i.audit(ctx, by, EventInstallFailed, id, "repair: "+err.Error())
+		return out, err
+	}
+	i.progress.begin(id, "repair", "")
+	i.progress.step(StepRepairing, -1)
+	res, err := i.ask(ctx, by, Request{Action: ActionRepair, Plugin: id})
+	if err != nil {
+		return fail(err)
+	}
+	out.Actions = append(out.Actions, res.Actions...)
+	after := Diagnose(i.PluginsDir, id)
+	if !after.needsReinstall() {
+		i.progress.finish(nil)
+		i.reload()
+		i.audit(ctx, by, EventRepaired, id, strings.Join(out.Actions, "; "))
+		return out, nil
+	}
+	// The package is needed again. The source is the one that installed it, or
+	// the only one that offers the plugin.
+	i.progress.finish(nil)
+	offer, err := i.Service.Resolve(ctx, id, "", after.Source)
+	if err != nil {
+		return fail(err)
+	}
+	reinstall := func() error {
+		res, err := i.ask(ctx, by, Request{Action: ActionRepair, Plugin: id, Reinstall: true})
+		if err != nil {
+			return err
+		}
+		out.Actions = append(out.Actions, res.Actions...)
+		return nil
+	}
+	in, err := i.run(ctx, by, EventRepaired, ActionInstall, offer, "", reinstall)
+	if err != nil {
+		return out, err
+	}
+	out.Version, out.Source = in.Version, in.Source
+	out.Actions = append(out.Actions, fmt.Sprintf("installed %s %s again from %s", id, in.Version, in.Source))
+	return out, nil
+}
+
 func (i *Installer) ready() error {
 	if i.PluginsDir == "" {
 		return errf(ErrCodePluginsOff, "plugins are off: set plugins_dir (a directory owned by root) in the hub's configuration")
@@ -165,7 +251,10 @@ func (i *Installer) ready() error {
 	return nil
 }
 
-func (i *Installer) run(ctx context.Context, by, event, action string, o Offer, from string) (Outcome, error) {
+// run downloads, stages and installs. before, when set, runs once the package
+// is verified and staged and before the helper installs: a repair removes what
+// is left there, so a failed download never costs the administrator the plugin.
+func (i *Installer) run(ctx context.Context, by, event, action string, o Offer, from string, before ...func() error) (Outcome, error) {
 	id, version := o.Plugin.ID, o.Version.Version
 	shown := "install" // what the administrator asked for; the helper knows only install
 	if event == EventUpdated {
@@ -197,6 +286,11 @@ func (i *Installer) run(ctx context.Context, by, event, action string, o Offer, 
 	}
 	if err := writeFile(filepath.Join(sdir, stagedBundle), o.Bundle); err != nil {
 		return fail(errf(ErrCodeDownload, "cannot stage the signature: %v", err))
+	}
+	for _, b := range before {
+		if err := b(); err != nil {
+			return fail(err)
+		}
 	}
 	res, err := i.ask(ctx, by, Request{Action: action, Plugin: id, Version: version, Source: o.Source.Name})
 	if err != nil {

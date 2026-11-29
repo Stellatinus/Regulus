@@ -122,6 +122,14 @@ func resolveVersionDir(pdir string) (dir string, versioned bool, err error) {
 	return dir, true, nil
 }
 
+// ResolveCurrent returns the directory that holds the files of the plugin
+// whose directory is pdir (see resolveVersionDir): the version current names,
+// or pdir itself in the flat layout. It is what the store's diagnosis uses to
+// find a link that points nowhere.
+func ResolveCurrent(pdir string) (dir string, versioned bool, err error) {
+	return resolveVersionDir(pdir)
+}
+
 // Installed is a plugin that is on disk, running or not (a plugin with only a
 // UI component never runs and is not in the supervisor's status).
 type Installed struct {

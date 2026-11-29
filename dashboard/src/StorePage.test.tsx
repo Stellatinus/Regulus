@@ -283,6 +283,77 @@ describe("StorePage", () => {
     window.removeEventListener(PLUGINS_CHANGED_EVENT, changed);
   });
 
+  it("sends the removal with a JSON body, as the hub requires on every DELETE (#573)", async () => {
+    const u = userEvent.setup();
+    const fn = mock({
+      "GET /api/store": { body: catalog },
+      "DELETE /api/store/plugins/hello-world": { body: { plugin: "hello-world", action: "remove" } },
+    });
+    renderPage();
+    await detailOf(u, "Hello world");
+    await u.click(screen.getByRole("button", { name: "Remove", hidden: true }));
+    await u.click(await screen.findByRole("button", { name: "Remove Hello world", hidden: true }));
+    await screen.findByText("Hello world was removed.");
+    const init = fn.mock.calls.find(([, i]) => i?.method === "DELETE")?.[1];
+    expect(init?.body).toBe("{}");
+    expect(init?.headers).toMatchObject({ "Content-Type": "application/json" });
+  });
+
+  it("repairs: says what it found first, changes nothing until asked, then reports (#573)", async () => {
+    const u = userEvent.setup();
+    const fn = mock({
+      "GET /api/store": { body: catalog },
+      "GET /api/store/plugins/hello-world/diagnosis": {
+        body: { plugin: "hello-world", present: true, usable: true, findings: [{ code: "current_broken", message: "x", fixable: true }] },
+      },
+      "POST /api/store/plugins/hello-world/repair": { body: { plugin: "hello-world", action: "repair", actions: ["pointed current at version 0.1.0"] } },
+    });
+    renderPage();
+    await detailOf(u, "Hello world");
+    await u.click(screen.getByRole("button", { name: "Repair", hidden: true }));
+    const confirm = await screen.findByRole("alertdialog", { hidden: true });
+    expect(await within(confirm).findByText(/The link to the running version points nowhere/)).toBeInTheDocument();
+    expect(fn.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    await u.click(within(confirm).getByRole("button", { name: "Repair Hello world", hidden: true }));
+    expect(await screen.findByText("Hello world was repaired.")).toBeInTheDocument();
+    expect(fn.mock.calls.find(([url]) => url === "/api/store/plugins/hello-world/repair")?.[1]).toMatchObject({ method: "POST", body: "{}" });
+  });
+
+  it("an installed plugin with an update still offers Update, Repair and Remove on its card (#573)", async () => {
+    mock({ "GET /api/store": { body: catalog } });
+    renderPage();
+    for (const name of ["Update: Hello world", "Repair: Hello world", "Remove: Hello world"])
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+  });
+
+  it("the card's Repair opens the diagnosis straight away (#573)", async () => {
+    const u = userEvent.setup();
+    mock({
+      "GET /api/store": { body: catalog },
+      "GET /api/store/plugins/hello-world/diagnosis": {
+        body: { plugin: "hello-world", present: true, usable: true, findings: [{ code: "leftovers", message: "x", fixable: true }] },
+      },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Repair: Hello world" }));
+    const confirm = await screen.findByRole("alertdialog", { hidden: true });
+    expect(await within(confirm).findByText(/Leftovers of an interrupted change/)).toBeInTheDocument();
+  });
+
+  it("offers no Repair button when the diagnosis finds nothing (#573)", async () => {
+    const u = userEvent.setup();
+    mock({
+      "GET /api/store": { body: catalog },
+      "GET /api/store/plugins/hello-world/diagnosis": { body: { plugin: "hello-world", present: true, usable: true, findings: [] } },
+    });
+    renderPage();
+    await detailOf(u, "Hello world");
+    await u.click(screen.getByRole("button", { name: "Repair", hidden: true }));
+    const confirm = await screen.findByRole("alertdialog", { hidden: true });
+    expect(await within(confirm).findByText("Nothing is wrong with Hello world on this hub.")).toBeInTheDocument();
+    expect(within(confirm).queryByRole("button", { name: "Repair Hello world", hidden: true })).not.toBeInTheDocument();
+  });
+
   it("keeps the busy state, with every action off, until the hub answers", async () => {
     const u = userEvent.setup();
     let finish: (v: unknown) => void = () => undefined;

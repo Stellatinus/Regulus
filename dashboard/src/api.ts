@@ -1187,10 +1187,30 @@ export const fetchStoreProgress = (signal?: AbortSignal) =>
 // What the hub answers when a store action worked (install, update, remove).
 export interface StoreActionResult {
   plugin: string;
-  action: "install" | "update" | "remove";
+  action: "install" | "update" | "remove" | "repair";
   version?: string;
   from?: string;
   source?: string;
+  // Only a repair: what it found before it changed anything, and what it did.
+  findings?: StoreFinding[];
+  actions?: string[];
+}
+
+// One thing the diagnosis of a plugin's directory found (#573). code is stable
+// and translated by the dashboard; message is English, for the log.
+export interface StoreFinding {
+  code: string;
+  message: string;
+  fixable: boolean;
+  reinstall?: boolean;
+}
+
+export interface StoreDiagnosis {
+  plugin: string;
+  present: boolean;
+  usable: boolean;
+  source?: string;
+  findings: StoreFinding[];
 }
 
 // The lifecycle of a plugin (internal/store, run by the root helper). Each call
@@ -1204,7 +1224,15 @@ export const updateStorePlugin = (id: string, version?: string) =>
   request<StoreActionResult>("POST", `/api/store/plugins/${encodeURIComponent(id)}/update`, version ? { version } : {});
 
 export const removeStorePlugin = (id: string) =>
-  request<StoreActionResult>("DELETE", `/api/store/plugins/${encodeURIComponent(id)}`);
+  // The hub requires a JSON body on every DELETE, POST and PUT (auth.RequireJSON),
+  // so the removal sends {} like the install and the update (#573).
+  request<StoreActionResult>("DELETE", `/api/store/plugins/${encodeURIComponent(id)}`, {});
+
+export const diagnoseStorePlugin = (id: string) =>
+  request<StoreDiagnosis>("GET", `/api/store/plugins/${encodeURIComponent(id)}/diagnosis`);
+
+export const repairStorePlugin = (id: string) =>
+  request<StoreActionResult>("POST", `/api/store/plugins/${encodeURIComponent(id)}/repair`, {});
 
 // PLUGINS_CHANGED_EVENT is sent on the window when an install, update or removal
 // worked, so what draws plugins (the tabs of the node window) reads them again

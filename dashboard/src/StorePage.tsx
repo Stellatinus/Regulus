@@ -8,8 +8,11 @@ import {
   installStorePlugin,
   notifyPluginsChanged,
   removeStorePlugin,
+  diagnoseStorePlugin,
+  repairStorePlugin,
   updateStorePlugin,
   type StoreCatalog,
+  type StoreDiagnosis,
   type StoreProgress,
   type StorePlugin,
   type StoreSource,
@@ -95,7 +98,7 @@ export const needsOf = (v?: StoreVersion) =>
 // never skips what the description page shows.
 export const needsApproval = (v?: StoreVersion) => !!v && ((v.permissions?.length ?? 0) > 0 || needsOf(v).length > 0);
 
-type Action = "install" | "update" | "remove";
+type Action = "install" | "update" | "remove" | "repair";
 type Working = { id: string; name: string; action: Action };
 type Notice = { kind: "done" | "error"; text: string };
 
@@ -158,7 +161,7 @@ function storeCodeText(t: ReturnType<typeof useT>, code: string, helper: string)
 export const PROGRESS_POLL_MS = 1000;
 export const PROGRESS_IDLE_POLL_MS = 5000;
 
-const STEPS = ["downloading", "verifying", "installing", "removing", "testing", "rolling_back"];
+const STEPS = ["downloading", "verifying", "installing", "removing", "repairing", "testing", "rolling_back"];
 
 // stepText is the text of the current step, in the language of the page.
 function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
@@ -185,6 +188,8 @@ export function StorePage() {
   const [downloaded, setDownloaded] = useDownloaded();
   const [kind, setKind] = useState("all");
   const [open, setOpen] = useState<string | null>(null);
+  // The card's Repair opens the description page with the diagnosis already shown (#573).
+  const [repairFirst, setRepairFirst] = useState(false);
   // An install, update or removal blocks for up to two minutes. While one runs,
   // every action is off; the state lives here, not in the detail dialog, so
   // closing the dialog does not forget it.
@@ -208,13 +213,16 @@ export function StorePage() {
             ? await installStorePlugin(p.id, { version, source: p.source })
             : action === "update"
               ? await updateStorePlugin(p.id, version)
-              : await removeStorePlugin(p.id);
-        setNotice({ kind: "done", text: t(`store.done.${action}` as MessageKey, { name: p.name, version: r.version ?? version ?? "" }) });
+              : action === "repair"
+                ? await repairStorePlugin(p.id)
+                : await removeStorePlugin(p.id);
+        const nothing = action === "repair" && (r.actions ?? []).length === 0;
+        setNotice({ kind: "done", text: t((nothing ? "store.done.repairNone" : `store.done.${action}`) as MessageKey, { name: p.name, version: r.version ?? version ?? "" }) });
         // What shows plugins (the node window's tabs) reads them again, and so does the catalog.
         notifyPluginsChanged();
         setReload((n) => n + 1);
       } catch (err) {
-        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed" };
+        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed", repair: "store.repairFailed" };
         setNotice({ kind: "error", text: t(failed[action], { message: storeErrorText(t, err) }) });
       } finally {
         setWorking(null);
@@ -354,7 +362,7 @@ export function StorePage() {
           ) : (
             <ul className="catalog-grid">
               {shown.map((p) => (
-                <PluginCard key={p.id} plugin={p} canInstall={canInstall} working={current} onOpen={() => setOpen(p.id)} onAct={act} />
+                <PluginCard key={p.id} plugin={p} canInstall={canInstall} working={current} onOpen={() => setOpen(p.id)} onOpenRepair={() => { setRepairFirst(true); setOpen(p.id); }} onAct={act} />
               ))}
             </ul>
           )}
@@ -373,7 +381,7 @@ export function StorePage() {
         />
       )}
       {detail && (
-        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} onRun={run} onClose={() => setOpen(null)} />
+        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
       )}
     </div>
   );
@@ -485,12 +493,14 @@ function PluginCard({
   canInstall,
   working,
   onOpen,
+  onOpenRepair,
   onAct,
 }: {
   plugin: StorePlugin;
   canInstall: boolean;
   working: Working | null;
   onOpen: () => void;
+  onOpenRepair: (p: StorePlugin) => void;
   onAct: (p: StorePlugin, action: Action) => void;
 }) {
   const t = useT();
@@ -519,14 +529,21 @@ function PluginCard({
             <button type="button" className="primary" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
               {mine === "install" ? t("store.installing") : t("store.install")}
             </button>
-          ) : hasUpdate(p) && v ? (
-            <button type="button" className="primary" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
-              {mine === "update" ? t("store.updating") : t("store.update")}
-            </button>
           ) : (
-            <button type="button" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
-              {mine === "remove" ? t("store.removing") : t("store.remove")}
-            </button>
+            <>
+              {hasUpdate(p) && v && (
+                <button type="button" className="primary" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
+                  {mine === "update" ? t("store.updating") : t("store.update")}
+                </button>
+              )}
+              {/* An installed plugin always offers Remove and Repair, update or not (#573). */}
+              <button type="button" disabled={!canInstall || busy} aria-busy={mine === "repair"} aria-label={`${t("store.repair")}: ${p.name}`} onClick={() => onOpenRepair(p)}>
+                {mine === "repair" ? t("store.repairing") : t("store.repair")}
+              </button>
+              <button type="button" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
+                {mine === "remove" ? t("store.removing") : t("store.remove")}
+              </button>
+            </>
           )}
           <button type="button" className="store-info" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} title={t("store.card.info", { name: p.name })}>
             <span aria-hidden="true">i</span>
@@ -596,6 +613,7 @@ function Detail({
   working,
   notice,
   progress,
+  repairFirst,
   onRun,
   onClose,
 }: {
@@ -604,18 +622,38 @@ function Detail({
   working: Working | null;
   notice: Notice | null;
   progress: StoreProgress | null;
+  repairFirst: boolean;
   onRun: (p: StorePlugin, action: Action, version?: string) => Promise<void>;
   onClose: () => void;
 }) {
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Repair (#573) first says what is wrong, and changes nothing until asked.
+  const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(
+    repairFirst ? { state: "checking" } : null,
+  );
   const v = offered(p);
   const busy = working !== null;
   useEffect(() => {
     const d = ref.current;
     if (d && typeof d.showModal === "function" && !d.open) d.showModal();
     else if (d && !d.open) d.setAttribute("open", "");
+  }, []);
+
+  const diagnose = () =>
+    diagnoseStorePlugin(p.id).then(
+      (diagnosis) => setRepair({ state: "ready", diagnosis }),
+      (err: unknown) => setRepair({ state: "error", message: storeErrorText(t, err) }),
+    );
+  const startRepair = () => {
+    setRepair({ state: "checking" });
+    void diagnose();
+  };
+
+  useEffect(() => {
+    if (repairFirst) void diagnose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const needs = needsOf(v);
@@ -697,10 +735,54 @@ function Detail({
           </div>
         </div>
       )}
+      {repair && (
+        <div role="alertdialog" aria-labelledby="store-repair-title" className="store-confirm">
+          <h4 id="store-repair-title">{t("store.confirmRepair.title", { name: p.name })}</h4>
+          {repair.state === "checking" && <p role="status">{t("store.confirmRepair.checking")}</p>}
+          {repair.state === "error" && <p role="alert">{t("store.confirmRepair.failed", { name: p.name, message: repair.message })}</p>}
+          {repair.state === "ready" &&
+            (repair.diagnosis.findings.length === 0 ? (
+              <p>{t("store.confirmRepair.healthy", { name: p.name })}</p>
+            ) : (
+              <>
+                <p>{t("store.confirmRepair.found")}</p>
+                <ul>
+                  {repair.diagnosis.findings.map((f) => (
+                    <li key={f.code}>{t(`store.finding.${f.code}` as MessageKey)}</li>
+                  ))}
+                </ul>
+                <p>{t("store.confirmRepair.body")}</p>
+              </>
+            ))}
+          <div className="store-actions">
+            <button type="button" onClick={() => setRepair(null)} disabled={busy}>
+              {t("store.confirmRemove.no")}
+            </button>
+            {repair.state === "ready" && repair.diagnosis.findings.some((f) => f.code !== "hand_installed") && (
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  setRepair(null);
+                  void onRun(p, "repair");
+                }}
+              >
+                {t("store.confirmRepair.yes", { name: p.name })}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="store-actions">
         <button type="button" onClick={onClose}>
           {t("store.detail.close")}
         </button>
+        {p.installed && (
+          <button type="button" disabled={!canInstall || busy} onClick={startRepair}>
+            {working?.action === "repair" && working.id === p.id ? t("store.repairing") : t("store.repair")}
+          </button>
+        )}
         {p.installed && (
           <button type="button" disabled={!canInstall || busy} onClick={() => setConfirmRemove(true)}>
             {working?.action === "remove" && working.id === p.id ? t("store.removing") : t("store.remove")}

@@ -1070,10 +1070,10 @@ paths:
                     type: object
                     properties:
                       plugin: { type: string }
-                      action: { type: string, enum: [install, update, remove] }
+                      action: { type: string, enum: [install, update, remove, repair] }
                       version: { type: string }
                       state: { type: string, enum: [running, done, failed] }
-                      step: { type: string, enum: [downloading, verifying, installing, removing, testing, rolling_back] }
+                      step: { type: string, enum: [downloading, verifying, installing, removing, repairing, testing, rolling_back] }
                       percent: { type: integer, minimum: -1, maximum: 100 }
                       code: { type: string }
                       helper_code: { type: string }
@@ -1158,10 +1158,18 @@ paths:
       description: |
         Removes the plugin's directory with every version kept (through the root
         helper). Its data directory is left, so installing it again finds its
-        state. `404` `not_installed` when it is not. Nothing checks yet whether
+        state. `404` `not_installed` when there is nothing at the plugin's
+        place on disk; a half-installed plugin, which the store cannot use, is
+        removed all the same. Like every DELETE, POST and PUT it needs
+        `Content-Type: application/json`, so a body is required: send `{}` (#573). Nothing checks yet whether
         another plugin needs it (requirements are not built).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
       responses:
         "200":
           description: Removed.
@@ -1172,6 +1180,65 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/StoreRefused" }
         "409": { $ref: "#/components/responses/StoreRefused" }
+        "504": { $ref: "#/components/responses/StoreRefused" }
+  /api/store/plugins/{id}/diagnosis:
+    get:
+      tags: [plugins]
+      summary: What is wrong with a plugin's directory, before anything changes (needs plugins.manage)
+      description: |
+        Reads `plugins_dir/<id>` as the hub's user and says what state it is in
+        (#573): `present` (something is there), `usable` (a valid manifest can be
+        read) and `findings`, each with a stable `code`, `fixable` (the root
+        helper repairs it on the spot) and `reinstall` (only installing the
+        plugin again from its source fixes it). It changes nothing. A plugin put
+        there by hand has the informational finding `hand_installed` and is
+        healthy. See docs/plugins/store.md, "Repair".
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The diagnosis.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreDiagnosis" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
+  /api/store/plugins/{id}/repair:
+    post:
+      tags: [plugins]
+      summary: Repair a plugin the store cannot act on (needs plugins.manage and a recent proof of the password)
+      description: |
+        Diagnoses the plugin and leaves a healthy one alone. Otherwise the root
+        helper fixes what it can on the spot (a `current` link that points
+        nowhere, a `source.json` that disagrees, a mode the hub cannot read,
+        leftovers of an interrupted change); when the plugin cannot be used
+        without its package, the hub downloads and verifies the version again
+        from the source that installed it (or the only one that offers it) and
+        only then does the helper remove what was left and install it. A plugin
+        put there by hand is never removed. The answer lists the `findings` and
+        what was done (`actions`, English text). Same steps, answers and codes as
+        install; `404` `not_installed` when nothing is on disk. Recorded in the
+        audit log (`plugin_repaired`). Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Repaired, or nothing to repair (`actions` is empty).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
+        "422": { $ref: "#/components/responses/StoreRefused" }
+        "502": { $ref: "#/components/responses/StoreRefused" }
         "504": { $ref: "#/components/responses/StoreRefused" }
   /api/stream:
     get:
@@ -2167,10 +2234,39 @@ components:
       required: [plugin, action]
       properties:
         plugin: { type: string }
-        action: { type: string, enum: [install, remove] }
+        action: { type: string, enum: [install, remove, repair] }
         version: { type: string, description: The version now current (not for a removal). }
         from: { type: string, description: The version that was current before, if any. }
         source: { type: string }
+        findings:
+          type: array
+          description: What a repair found before it changed anything.
+          items: { $ref: "#/components/schemas/StoreFinding" }
+        actions:
+          type: array
+          description: What a repair did, in English.
+          items: { type: string }
+    StoreFinding:
+      type: object
+      required: [code, message, fixable]
+      properties:
+        code:
+          type: string
+          enum: [not_a_directory, no_usable_version, current_broken, manifest_invalid, record_missing, record_mismatch, bad_mode, leftovers, hand_installed]
+        message: { type: string, description: English text. }
+        fixable: { type: boolean }
+        reinstall: { type: boolean }
+    StoreDiagnosis:
+      type: object
+      required: [plugin, present, usable, findings]
+      properties:
+        plugin: { type: string }
+        present: { type: boolean }
+        usable: { type: boolean }
+        source: { type: string }
+        findings:
+          type: array
+          items: { $ref: "#/components/schemas/StoreFinding" }
     StoreError:
       type: object
       required: [error, code]
