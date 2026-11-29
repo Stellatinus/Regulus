@@ -190,6 +190,40 @@ Where a requirement is **used** (how one plugin calls what another provides) is 
 - **Yanked and removed.** A version marked `yanked` is hidden from new installs and offered no more as an update, but **stays in the index and stays downloadable** so a rollback or a pinned hub keeps working. A plugin removed from the catalog (such as `hello-world`) keeps its past versions the same way, with `yanked` set. Deleting a release breaks rollbacks and checksums (the same lesson as #439), so it is not done.
 - **A sideload** for developers: installing a package from a local file, through the same helper and the same checks except the index (a package whose checksum is not in a signed index is marked **unverified** and needs the administrator's explicit confirmation, shown in the plugin's state). It is how a build is tried on one machine without any index.
 
+## Repair, and getting out of a stuck state (#573)
+
+**Decision (maintainer, 2026-11-28): a stuck state is resolved from the dashboard, with a "Repair" action, not from a terminal.** A documented manual procedure exists as a last resort (below) and does not replace the action.
+
+**Why a plugin got stuck.** The first real run found Disks installed and the store unable to remove it: `DELETE /api/store/plugins/{id}` is wrapped in `auth.RequireJSON` like every DELETE, POST and PUT, and the dashboard sent that DELETE with no body, so no `Content-Type: application/json`, so `415`. The tests missed it because their helper always sets the header. Fixed on the client: the removal sends `{}` like install and update (see [Decisions](../decisions.md), "Removing a plugin, and repairing one"). The server keeps requiring JSON on a DELETE: the rule protects cookies from other sites, and an exception for "a DELETE with no body" would be an exception to the rule that every change needs the header. The test that now keeps it honest sends the request as a browser does, through the real router.
+
+**Is "installed" cached?** No. `GET /api/store` reads the plugins directory on every call (`plugin.ListInstalled`): *installed* is a plugin directory with a readable `plugin.yaml` (in `current/` or flat). **Check for plugins** (reloading the page) reads it again. The store said "installed" for ever only because the removal never succeeded, so the directory was still there. The opposite case is real, though: a directory the store cannot read as a plugin (half unpacked, `current` pointing nowhere, no `plugin.yaml`) is *not installed* to the catalogue, yet the hub shows `invalid` for it, and until #573 the store's Remove said `not_installed` for it too, a state with no way out. Remove now acts on whatever is at `<plugins dir>/<id>`.
+
+**The states, and what Repair does.** The hub diagnoses first (`GET /api/store/plugins/{id}/diagnosis`: it reads the directory as the hub's user and changes nothing, so the dashboard can say what it found before asking for anything) and then, on `POST /api/store/plugins/{id}/repair` (same permission, step-up and progress bar as an install; the hub stays unprivileged), asks the root helper, which looks again as root and does not trust the hub's diagnosis.
+
+| Finding (`code`) | State on disk | Repair |
+|------------------|---------------|--------|
+| `leftovers` | `.stage-*`, `.current-new`, `.tmp-*` in the plugin's directory (an interrupted change) | removes them |
+| `current_broken` | `current` is missing, not a link, points nowhere or at a version whose `plugin.yaml` is invalid, and a valid version is on disk | points `current` at the version `source.json` names, or the newest valid one |
+| `record_mismatch` | `source.json` names a version other than `current` | rewrites it with the real version (the checksum is dropped: it no longer describes what is there) |
+| `bad_mode` | the plugin's directory, a version directory or `source.json` lacks the read bits for the hub's user | adds the bits, never takes any away |
+| `record_missing` | `source.json` is missing or unreadable: no source can update the plugin | **reinstall** (below) |
+| `no_usable_version` / `manifest_invalid` | no version with a valid `plugin.yaml` is on disk | **reinstall** |
+| `not_a_directory` | a file or a link is at the plugin's place | nothing: it is not followed or removed (use Remove, or the procedure below) |
+| `hand_installed` | the flat layout, no record, a valid manifest: put there by hand | nothing, and it is **healthy**: the store never repairs, updates or removes what it did not install without being asked to remove it |
+
+**Reinstall** is what the helper cannot do alone: the hub resolves the plugin from the source recorded in `source.json`, or from the only source that offers it, downloads the package and checks its size and SHA-256 against the signed index, stages it, and only then asks the helper to remove what was left (`repair` with `reinstall`, which the helper refuses for a plugin that works or was put there by hand) and to install it. If the source cannot be reached or does not offer the plugin, nothing is removed. A healthy plugin gets no request at all. The answer lists the `findings` and the `actions` done (English text for the log; the dashboard translates the finding codes); the audit log has `plugin_repaired`. The plugin's data directory under `plugins-data` is never touched.
+
+**The dashboard.** The description page of an installed plugin has **Repair**: it asks the hub for the diagnosis, lists what it found, and offers the repair only if something is wrong. The store's interface needs a rework (maintainer: "va decisamente rifatta"; the list and the description page do not offer the actions of an installed plugin as they should): that is a separate design issue, and this button is the minimum that gets an administrator out.
+
+**By hand, as a last resort** (as root; the hub's user cannot write the plugins directory):
+
+1. `ls -la /usr/local/lib/regulus/plugins/<id>` (or your `plugins_dir`): a versioned plugin has `<version>/plugin.yaml`, a `current` link naming one `<version>` directory next to it (relative, no slash) and `source.json`.
+2. `readlink /usr/local/lib/regulus/plugins/<id>/current` must name a directory that exists; if not, `ln -sfn <version> current` with a version that has a `plugin.yaml` whose `id` and `version` are the plugin's.
+3. `source.json` is `{"source": "<source name>", "version": "<current version>", "installed_at": "<RFC 3339>"}`; without it the store cannot update the plugin.
+4. Everything the hub reads must be readable by its user: directories `0755`, files `0644`, owned by root. `chmod -R go+rX <dir>` fixes the modes.
+5. Delete `.stage-*`, `.current-new` and `.tmp-*` inside the plugin's directory.
+6. To remove what cannot be repaired: `rm -r /usr/local/lib/regulus/plugins/<id>`, then install it again from the store. `plugins-data/<id>` (the plugin's state) is not in that directory and stays.
+
 ## The Store page in the dashboard
 
 `dashboard/src/StorePage.tsx`, the *Regulus Store* tab of Services. It shows what `GET /api/store` returns and nothing else.

@@ -37,6 +37,8 @@ const (
 const (
 	ActionInstall = "install"
 	ActionRemove  = "remove"
+	// ActionRepair makes a plugin directory consistent again (repair.go).
+	ActionRepair = "repair"
 )
 
 // Outcomes of a Result.
@@ -50,11 +52,14 @@ const (
 // a command or a checksum from it. ID is a random value the hub makes up so it
 // knows the result it reads answers this request.
 type Request struct {
-	ID          string    `json:"id"`
-	Action      string    `json:"action"`
-	Plugin      string    `json:"plugin"`
-	Version     string    `json:"version,omitempty"`
-	Source      string    `json:"source,omitempty"`
+	ID      string `json:"id"`
+	Action  string `json:"action"`
+	Plugin  string `json:"plugin"`
+	Version string `json:"version,omitempty"`
+	Source  string `json:"source,omitempty"`
+	// Reinstall (repair only): what is left of the plugin cannot be used, so
+	// remove it; the hub installs it again from the signed source right after.
+	Reinstall   bool      `json:"reinstall,omitempty"`
 	RequestedBy string    `json:"requested_by,omitempty"`
 	RequestedAt time.Time `json:"requested_at"`
 }
@@ -62,15 +67,17 @@ type Request struct {
 // Result is what the helper reports. Code is stable and is what a client
 // tests; Message is English text for people.
 type Result struct {
-	RequestID string    `json:"request_id"`
-	Action    string    `json:"action"`
-	Plugin    string    `json:"plugin"`
-	Version   string    `json:"version,omitempty"`
-	From      string    `json:"from,omitempty"`
-	Outcome   string    `json:"outcome"`
-	Code      string    `json:"code,omitempty"`
-	Message   string    `json:"message,omitempty"`
-	At        time.Time `json:"at"`
+	RequestID string `json:"request_id"`
+	Action    string `json:"action"`
+	Plugin    string `json:"plugin"`
+	Version   string `json:"version,omitempty"`
+	From      string `json:"from,omitempty"`
+	Outcome   string `json:"outcome"`
+	// Actions is what a repair did, in English, for the administrator.
+	Actions []string  `json:"actions,omitempty"`
+	Code    string    `json:"code,omitempty"`
+	Message string    `json:"message,omitempty"`
+	At      time.Time `json:"at"`
 }
 
 // ApplyDir is the directory, inside the hub's data directory, that the hub

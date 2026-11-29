@@ -25,6 +25,14 @@ type StoreInstaller interface {
 	Remove(ctx context.Context, by, id string) (store.Outcome, error)
 }
 
+// storeRepairer is what an installer that can repair a plugin adds to
+// StoreInstaller (*store.Installer does, #573); separate, like
+// storeProgressSource, so a stand-in installer need not implement it.
+type storeRepairer interface {
+	Diagnose(id string) (store.Diagnosis, error)
+	Repair(ctx context.Context, by, id string) (store.Outcome, error)
+}
+
 // storeProgressSource is what an installer that reports progress adds to
 // StoreInstaller (*store.Installer does). It is a separate interface so a
 // stand-in installer need not implement it.
@@ -190,6 +198,47 @@ func storeRemoveHandler(in StoreInstaller) http.HandlerFunc {
 			return
 		}
 		out, err := in.Remove(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storeDiagnosisHandler serves GET /api/store/plugins/{id}/diagnosis: what is
+// wrong with the plugin directory, before anything is changed (#573). It
+// changes nothing.
+func storeDiagnosisHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rp, ok := in.(storeRepairer)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		d, err := rp.Diagnose(r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, d)
+	}
+}
+
+// storeRepairHandler serves POST /api/store/plugins/{id}/repair: it repairs a
+// plugin the store cannot act on, through the root helper, and answers what it
+// found and what it did.
+func storeRepairHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rp, ok := in.(storeRepairer)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		if _, ok := readStoreBody(w, r); !ok {
+			return
+		}
+		out, err := rp.Repair(r.Context(), storeActor(r), r.PathValue("id"))
 		if err != nil {
 			writeStoreError(w, err)
 			return

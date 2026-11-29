@@ -131,6 +131,8 @@ func (a *Applier) Apply(ctx context.Context) (Result, error) {
 		res.From, aerr = a.install(ctx, req)
 	case ActionRemove:
 		res.From, aerr = a.remove(req)
+	case ActionRepair:
+		res.Actions, aerr = a.repair(req)
 	default:
 		aerr = fail(CodeBadRequest, "unknown action %q", req.Action)
 	}

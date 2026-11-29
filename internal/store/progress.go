@@ -18,6 +18,7 @@ const (
 	StepVerifying   = "verifying"    // the root helper checks the signed index and the package
 	StepInstalling  = "installing"   // the helper unpacks and puts the version in place
 	StepRemoving    = "removing"     // the helper deletes the plugin
+	StepRepairing   = "repairing"    // the helper makes a plugin directory consistent again (#573)
 	StepTesting     = "testing"      // not reported yet
 	StepRollingBack = "rolling_back" // not reported yet (#517)
 )

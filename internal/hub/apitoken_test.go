@@ -59,6 +59,7 @@ func TestAPITokenReadsAndIsRefusedOnEveryStepUpRoute(t *testing.T) {
 		{"POST", "/api/store/plugins/disks/install", map[string]any{}},
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
+		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
 	} {
 		rec := call(wide, r.method, r.path, r.body)
 		var body struct {

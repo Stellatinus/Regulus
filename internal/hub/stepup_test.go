@@ -33,6 +33,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"POST", "/api/store/plugins/disks/install", map[string]any{}},
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
+		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
 	}
 	for _, r := range routes {
 		rec := admin.do(r.method, r.path, r.body)

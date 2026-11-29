@@ -18,7 +18,7 @@
 // It does, as the root helper (Applier, run by `regulus plugin-apply`): verify
 // the signed index and the package again, refuse an unsafe package, unpack it
 // into <plugins dir>/<id>/<version>/, switch the link current, record the
-// source in source.json, or remove a plugin. It also says which step it is in
+// source in source.json, remove a plugin, or repair a plugin directory the store cannot act on (repair.go: Diagnose says what is wrong, the helper fixes what is safe and the hub reinstalls from the signed source what is not; a plugin put there by hand is never removed). It also says which step it is in
 // (verifying, installing, removing) in progress.json, for information only: a
 // failure to write it never stops a change.
 //

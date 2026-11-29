@@ -8,8 +8,11 @@ import {
   installStorePlugin,
   notifyPluginsChanged,
   removeStorePlugin,
+  diagnoseStorePlugin,
+  repairStorePlugin,
   updateStorePlugin,
   type StoreCatalog,
+  type StoreDiagnosis,
   type StoreProgress,
   type StorePlugin,
   type StoreSource,
@@ -95,7 +98,7 @@ export const needsOf = (v?: StoreVersion) =>
 // never skips what the description page shows.
 export const needsApproval = (v?: StoreVersion) => !!v && ((v.permissions?.length ?? 0) > 0 || needsOf(v).length > 0);
 
-type Action = "install" | "update" | "remove";
+type Action = "install" | "update" | "remove" | "repair";
 type Working = { id: string; name: string; action: Action };
 type Notice = { kind: "done" | "error"; text: string };
 
@@ -158,7 +161,7 @@ function storeCodeText(t: ReturnType<typeof useT>, code: string, helper: string)
 export const PROGRESS_POLL_MS = 1000;
 export const PROGRESS_IDLE_POLL_MS = 5000;
 
-const STEPS = ["downloading", "verifying", "installing", "removing", "testing", "rolling_back"];
+const STEPS = ["downloading", "verifying", "installing", "removing", "repairing", "testing", "rolling_back"];
 
 // stepText is the text of the current step, in the language of the page.
 function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
@@ -208,13 +211,16 @@ export function StorePage() {
             ? await installStorePlugin(p.id, { version, source: p.source })
             : action === "update"
               ? await updateStorePlugin(p.id, version)
-              : await removeStorePlugin(p.id);
-        setNotice({ kind: "done", text: t(`store.done.${action}` as MessageKey, { name: p.name, version: r.version ?? version ?? "" }) });
+              : action === "repair"
+                ? await repairStorePlugin(p.id)
+                : await removeStorePlugin(p.id);
+        const nothing = action === "repair" && (r.actions ?? []).length === 0;
+        setNotice({ kind: "done", text: t((nothing ? "store.done.repairNone" : `store.done.${action}`) as MessageKey, { name: p.name, version: r.version ?? version ?? "" }) });
         // What shows plugins (the node window's tabs) reads them again, and so does the catalog.
         notifyPluginsChanged();
         setReload((n) => n + 1);
       } catch (err) {
-        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed" };
+        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed", repair: "store.repairFailed" };
         setNotice({ kind: "error", text: t(failed[action], { message: storeErrorText(t, err) }) });
       } finally {
         setWorking(null);
@@ -610,6 +616,8 @@ function Detail({
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Repair (#573) first says what is wrong, and changes nothing until asked.
+  const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(null);
   const v = offered(p);
   const busy = working !== null;
   useEffect(() => {
@@ -617,6 +625,14 @@ function Detail({
     if (d && typeof d.showModal === "function" && !d.open) d.showModal();
     else if (d && !d.open) d.setAttribute("open", "");
   }, []);
+
+  const startRepair = () => {
+    setRepair({ state: "checking" });
+    diagnoseStorePlugin(p.id).then(
+      (diagnosis) => setRepair({ state: "ready", diagnosis }),
+      (err: unknown) => setRepair({ state: "error", message: storeErrorText(t, err) }),
+    );
+  };
 
   const needs = needsOf(v);
   return (
@@ -697,10 +713,54 @@ function Detail({
           </div>
         </div>
       )}
+      {repair && (
+        <div role="alertdialog" aria-labelledby="store-repair-title" className="store-confirm">
+          <h4 id="store-repair-title">{t("store.confirmRepair.title", { name: p.name })}</h4>
+          {repair.state === "checking" && <p role="status">{t("store.confirmRepair.checking")}</p>}
+          {repair.state === "error" && <p role="alert">{t("store.confirmRepair.failed", { name: p.name, message: repair.message })}</p>}
+          {repair.state === "ready" &&
+            (repair.diagnosis.findings.length === 0 ? (
+              <p>{t("store.confirmRepair.healthy", { name: p.name })}</p>
+            ) : (
+              <>
+                <p>{t("store.confirmRepair.found")}</p>
+                <ul>
+                  {repair.diagnosis.findings.map((f) => (
+                    <li key={f.code}>{t(`store.finding.${f.code}` as MessageKey)}</li>
+                  ))}
+                </ul>
+                <p>{t("store.confirmRepair.body")}</p>
+              </>
+            ))}
+          <div className="store-actions">
+            <button type="button" onClick={() => setRepair(null)} disabled={busy}>
+              {t("store.confirmRemove.no")}
+            </button>
+            {repair.state === "ready" && repair.diagnosis.findings.some((f) => f.code !== "hand_installed") && (
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  setRepair(null);
+                  void onRun(p, "repair");
+                }}
+              >
+                {t("store.confirmRepair.yes", { name: p.name })}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="store-actions">
         <button type="button" onClick={onClose}>
           {t("store.detail.close")}
         </button>
+        {p.installed && (
+          <button type="button" disabled={!canInstall || busy} onClick={startRepair}>
+            {working?.action === "repair" && working.id === p.id ? t("store.repairing") : t("store.repair")}
+          </button>
+        )}
         {p.installed && (
           <button type="button" disabled={!canInstall || busy} onClick={() => setConfirmRemove(true)}>
             {working?.action === "remove" && working.id === p.id ? t("store.removing") : t("store.remove")}
