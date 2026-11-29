@@ -188,6 +188,8 @@ export function StorePage() {
   const [downloaded, setDownloaded] = useDownloaded();
   const [kind, setKind] = useState("all");
   const [open, setOpen] = useState<string | null>(null);
+  // The card's Repair opens the description page with the diagnosis already shown (#573).
+  const [repairFirst, setRepairFirst] = useState(false);
   // An install, update or removal blocks for up to two minutes. While one runs,
   // every action is off; the state lives here, not in the detail dialog, so
   // closing the dialog does not forget it.
@@ -360,7 +362,7 @@ export function StorePage() {
           ) : (
             <ul className="catalog-grid">
               {shown.map((p) => (
-                <PluginCard key={p.id} plugin={p} canInstall={canInstall} working={current} onOpen={() => setOpen(p.id)} onAct={act} />
+                <PluginCard key={p.id} plugin={p} canInstall={canInstall} working={current} onOpen={() => setOpen(p.id)} onOpenRepair={() => { setRepairFirst(true); setOpen(p.id); }} onAct={act} />
               ))}
             </ul>
           )}
@@ -379,7 +381,7 @@ export function StorePage() {
         />
       )}
       {detail && (
-        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} onRun={run} onClose={() => setOpen(null)} />
+        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
       )}
     </div>
   );
@@ -491,12 +493,14 @@ function PluginCard({
   canInstall,
   working,
   onOpen,
+  onOpenRepair,
   onAct,
 }: {
   plugin: StorePlugin;
   canInstall: boolean;
   working: Working | null;
   onOpen: () => void;
+  onOpenRepair: (p: StorePlugin) => void;
   onAct: (p: StorePlugin, action: Action) => void;
 }) {
   const t = useT();
@@ -525,14 +529,21 @@ function PluginCard({
             <button type="button" className="primary" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
               {mine === "install" ? t("store.installing") : t("store.install")}
             </button>
-          ) : hasUpdate(p) && v ? (
-            <button type="button" className="primary" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
-              {mine === "update" ? t("store.updating") : t("store.update")}
-            </button>
           ) : (
-            <button type="button" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
-              {mine === "remove" ? t("store.removing") : t("store.remove")}
-            </button>
+            <>
+              {hasUpdate(p) && v && (
+                <button type="button" className="primary" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
+                  {mine === "update" ? t("store.updating") : t("store.update")}
+                </button>
+              )}
+              {/* An installed plugin always offers Remove and Repair, update or not (#573). */}
+              <button type="button" disabled={!canInstall || busy} aria-busy={mine === "repair"} aria-label={`${t("store.repair")}: ${p.name}`} onClick={() => onOpenRepair(p)}>
+                {mine === "repair" ? t("store.repairing") : t("store.repair")}
+              </button>
+              <button type="button" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
+                {mine === "remove" ? t("store.removing") : t("store.remove")}
+              </button>
+            </>
           )}
           <button type="button" className="store-info" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} title={t("store.card.info", { name: p.name })}>
             <span aria-hidden="true">i</span>
@@ -602,6 +613,7 @@ function Detail({
   working,
   notice,
   progress,
+  repairFirst,
   onRun,
   onClose,
 }: {
@@ -610,6 +622,7 @@ function Detail({
   working: Working | null;
   notice: Notice | null;
   progress: StoreProgress | null;
+  repairFirst: boolean;
   onRun: (p: StorePlugin, action: Action, version?: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -617,7 +630,9 @@ function Detail({
   const ref = useRef<HTMLDialogElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Repair (#573) first says what is wrong, and changes nothing until asked.
-  const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(null);
+  const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(
+    repairFirst ? { state: "checking" } : null,
+  );
   const v = offered(p);
   const busy = working !== null;
   useEffect(() => {
@@ -626,13 +641,20 @@ function Detail({
     else if (d && !d.open) d.setAttribute("open", "");
   }, []);
 
-  const startRepair = () => {
-    setRepair({ state: "checking" });
+  const diagnose = () =>
     diagnoseStorePlugin(p.id).then(
       (diagnosis) => setRepair({ state: "ready", diagnosis }),
       (err: unknown) => setRepair({ state: "error", message: storeErrorText(t, err) }),
     );
+  const startRepair = () => {
+    setRepair({ state: "checking" });
+    void diagnose();
   };
+
+  useEffect(() => {
+    if (repairFirst) void diagnose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const needs = needsOf(v);
   return (

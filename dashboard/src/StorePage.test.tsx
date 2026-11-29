@@ -319,6 +319,27 @@ describe("StorePage", () => {
     expect(fn.mock.calls.find(([url]) => url === "/api/store/plugins/hello-world/repair")?.[1]).toMatchObject({ method: "POST", body: "{}" });
   });
 
+  it("an installed plugin with an update still offers Update, Repair and Remove on its card (#573)", async () => {
+    mock({ "GET /api/store": { body: catalog } });
+    renderPage();
+    for (const name of ["Update: Hello world", "Repair: Hello world", "Remove: Hello world"])
+      expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+  });
+
+  it("the card's Repair opens the diagnosis straight away (#573)", async () => {
+    const u = userEvent.setup();
+    mock({
+      "GET /api/store": { body: catalog },
+      "GET /api/store/plugins/hello-world/diagnosis": {
+        body: { plugin: "hello-world", present: true, usable: true, findings: [{ code: "leftovers", message: "x", fixable: true }] },
+      },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Repair: Hello world" }));
+    const confirm = await screen.findByRole("alertdialog", { hidden: true });
+    expect(await within(confirm).findByText(/Leftovers of an interrupted change/)).toBeInTheDocument();
+  });
+
   it("offers no Repair button when the diagnosis finds nothing (#573)", async () => {
     const u = userEvent.setup();
     mock({
