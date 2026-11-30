@@ -37,10 +37,10 @@ func TestBuiltinRoles(t *testing.T) {
 	if len(byName[RoleAdmin].Permissions) != len(Permissions()) {
 		t.Errorf("admin has %v, want every permission", byName[RoleAdmin].Permissions)
 	}
-	if got := strings.Join(byName[RoleViewer].Permissions, ","); got != "layout.edit,servers.read" {
+	if got := strings.Join(byName[RoleViewer].Permissions, ","); got != "alerts.read,layout.edit,servers.read" {
 		t.Errorf("viewer = %s", got)
 	}
-	if got := strings.Join(byName[RoleOperator].Permissions, ","); got != "inventory.read,layout.edit,servers.manage,servers.read" {
+	if got := strings.Join(byName[RoleOperator].Permissions, ","); got != "alerts.acknowledge,alerts.read,inventory.read,layout.edit,servers.manage,servers.read" {
 		t.Errorf("operator = %s", got)
 	}
 	if byName[RoleAdmin].Users != 1 || byName[RoleViewer].Users != 1 || byName[RoleOperator].Users != 0 {
@@ -150,7 +150,7 @@ func TestNobodyGrantsOrTouchesMoreThanTheyHave(t *testing.T) {
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
-	if _, err := s.CreateRole(ctx, admin, "helpdesk", "", []string{PermUsersManage, PermRolesManage, PermServersRead, PermLayoutEdit}); err != nil {
+	if _, err := s.CreateRole(ctx, admin, "helpdesk", "", []string{PermUsersManage, PermRolesManage, PermServersRead, PermLayoutEdit, PermAlertsRead}); err != nil {
 		t.Fatal(err)
 	}
 	hana := addUser(t, s, admin, "hana", "helpdesk")
@@ -271,7 +271,7 @@ func TestPermissionsAreEnforcedOverHTTP(t *testing.T) {
 		} `json:"user"`
 	}
 	_ = json.Unmarshal(c.do("GET", "/api/auth/me", nil).Body.Bytes(), &me)
-	if got := strings.Join(me.User.Permissions, ","); got != "inventory.read,layout.edit,servers.manage,servers.read" {
+	if got := strings.Join(me.User.Permissions, ","); got != "alerts.acknowledge,alerts.read,inventory.read,layout.edit,servers.manage,servers.read" {
 		t.Errorf("operator's permissions in /me = %s", got)
 	}
 
