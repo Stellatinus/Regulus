@@ -83,6 +83,20 @@ Permissions in the manifest are a **request**. They will become permissions that
 
 `plugin.ParseManifest` returns the first problem it finds, with the key in the message. The tests in `internal/plugin/manifest_test.go` list what is refused. When the agent starts, a plugin with an invalid manifest is logged and skipped. The others still run.
 
+**`regulus plugin check DIR`** runs the checks a hub or an agent makes before it runs a plugin, on a directory, without starting anything and without privileges (#500). It is the way for another repository (regulus-plugins, a plugin of your own) to ask Regulus instead of keeping a copy of the rules: a copy drifts the day the parser accepts a new key.
+
+```sh
+regulus plugin check plugins/my-plugin            # ok: plugins/my-plugin (my-plugin 0.1.0)
+regulus plugin check --json plugins/my-plugin     # {"ok": false, "key": "requires", "error": "requires: ...", ...}
+regulus plugin check --built --regulus 0.4.1 plugins/my-plugin
+```
+
+- It reads `plugin.yaml` with `plugin.ParseManifest` (the same parser, so the same rules: unknown keys, the id, the version, the permissions) and stops at the **first problem**, printed with the key in it (`components.hub.command: ...`). Exit status: `0` accepted, `1` refused (or the directory cannot be read), `2` a wrong command line.
+- It checks that `api` is one this Regulus speaks and that `requires` contains the Regulus release it is checked against: this binary's version by default, another with `--regulus VERSION`. A development build (`dev`) accepts any range.
+- It checks the files the manifest names with the functions the supervisor and the dashboard use: a component command that exists must be a regular executable file inside the directory once links are followed; the `ui` module must exist, be a regular file inside the directory and be at most 2 MiB. **A command that does not exist is accepted** unless `--built` is given, because a source tree has no built programs yet; use `--built` on a directory that is about to be packaged.
+- `--json` prints one object: `ok`, `dir`, `id`, `version`, `regulus` and, when refused, `key` (empty when the problem is the manifest as a whole) and `error`.
+- It does **not** check the README, the changelog or anything a repository adds to the manifest's rules; those stay in that repository's own tooling. The tests list what it refuses: `internal/plugin/check_test.go` (the checks) and `cmd/regulus/plugin_check_test.go` (the command).
+
 ## Changing the format
 
 The manifest is part of the plugin API (`api`). Adding an optional key is compatible. A key whose meaning changes, or a new required key, needs a new `api` version. Regulus keeps accepting the old one until `MinAPIVersion` is raised. See [Versioning](../versioning.md).

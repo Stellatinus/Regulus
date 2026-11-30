@@ -23,6 +23,10 @@
 //     sandboxed frame it runs in (#21).
 //   - bridge.go: the fixed list of read-only operations a plugin's page may ask
 //     the hub for, with the permissions each needs (#261, minimal).
+//   - check.go: Check, what `regulus plugin check DIR` runs: the manifest, the
+//     api and requires ranges and the files the manifest names, with the same
+//     parser and functions the supervisor and the dashboard use, so that a
+//     repository of plugins does not copy the rules (#500).
 //   - sdk/: what a plugin written in Go uses to serve the contract.
 //
 // It does not install, update or remove plugins (internal/store does, through
