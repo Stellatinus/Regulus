@@ -852,6 +852,10 @@ button.view-btn {
   animation: subtlePulse 2.6s ease-in-out infinite;
 }
 
+.upd-short {
+  display: none;
+}
+
 .update-badges {
   display: flex;
   flex-wrap: wrap;
@@ -3495,6 +3499,20 @@ input.switch[type="checkbox"]:checked::after {
     order: 3;
     flex: none;
     gap: 5px;
+  }
+
+  /* The update marker is an arrow here: the word does not fit next to the name in Italian. */
+  .server-row .upd-pill.mesh .upd-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .server-row .upd-pill.mesh .upd-short {
+    display: inline;
   }
 
   .server-row .role-pill {

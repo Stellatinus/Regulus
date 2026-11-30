@@ -52,7 +52,10 @@ function UpdateBadges({ agent }: { agent: Agent }) {
   const t = useT();
   const pills: ReactNode[] = [];
   const note = versionNote(agent, t);
-  if (needsUpdate(agent)) pills.push(<span key="u" className="upd-pill mesh" title={note}>{t("nodes.badge.update")}</span>);
+  if (needsUpdate(agent)) pills.push(<span key="u" className="upd-pill mesh" title={note}>
+        <span className="upd-full">{t("nodes.badge.update")}</span>
+        <span className="upd-short" aria-hidden="true">↑</span>
+      </span>);
   else if (agent.compatibility === "ahead") pills.push(<span key="a" className="upd-pill warn" title={note}>{t("nodes.badge.ahead")}</span>);
   if (agent.status === "incompatible") pills.push(<span key="i" className="upd-pill warn" title={note}>{t("nodes.badge.incompatible")}</span>);
   if (isLimited(agent)) pills.push(<span key="l" className="upd-pill warn">{t("servers.metrics.limited")}</span>);

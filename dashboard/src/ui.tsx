@@ -311,15 +311,16 @@ export function Modal({ labelId, onClose, className, children }: { labelId: stri
 export function DetailsDialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const t = useT();
   const labelId = useId();
+  // Read while rendering: the dialog's own effects move the focus into it.
+  const [previous] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, []);
+  }, [previous]);
   return (
     <Modal labelId={labelId} onClose={onClose} className="details-dialog">
       <div className="details-head">
