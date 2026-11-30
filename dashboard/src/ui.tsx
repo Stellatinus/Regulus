@@ -2,6 +2,7 @@ import {
   Component,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -258,7 +259,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 // Modal is a real dialog over the page: labelled by the element `labelId`
 // names, it takes the focus, keeps Tab inside, and closes on Escape and on a
 // click outside it. The caller closes it on success and on Cancel too.
-export function Modal({ labelId, onClose, children }: { labelId: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ labelId, onClose, className, children }: { labelId: string; onClose: () => void; className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button");
@@ -292,10 +293,45 @@ export function Modal({ labelId, onClose, children }: { labelId: string; onClose
           }
         }}
       >
-        <div ref={ref} className="edit-dialog" role="dialog" aria-modal="true" aria-labelledby={labelId}>
+        <div ref={ref} className={`edit-dialog${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-labelledby={labelId}>
           {children}
         </div>
       </div>
     </Layer>
+  );
+}
+
+// DetailsDialog is the one dialog that shows the full content of something over
+// the page (#619): a title, a body, and a close button, on the blurred and
+// dimmed background of every modal. It closes with the button, with Escape and
+// with a tap on the backdrop; focus stays inside it and goes back to where it
+// was; the page behind does not scroll and is inert; it takes the height of
+// the window and the body scrolls inside, so the title and the close button
+// stay in view (#617). Use it instead of expanding a card in place.
+export function DetailsDialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+  const t = useT();
+  const labelId = useId();
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
+  }, []);
+  return (
+    <Modal labelId={labelId} onClose={onClose} className="details-dialog">
+      <div className="details-head">
+        <h3 id={labelId}>{title}</h3>
+        <button type="button" className="node-close" aria-label={t("ui.close")} title={t("ui.close")} onClick={onClose}>
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" focusable="false">
+            <path strokeLinecap="round" d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </div>
+      <div className="details-body">{children}</div>
+      {footer && <div className="details-foot">{footer}</div>}
+    </Modal>
   );
 }

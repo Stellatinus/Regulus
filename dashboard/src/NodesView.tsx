@@ -72,7 +72,7 @@ function StatusPill({ agent }: { agent: Agent }) {
   return (
     <span className={`status-pill ${agent.status}`}>
       <span className={`status-dot ${agent.status}`} aria-hidden="true" />
-      {statusLabel(agent, t)}
+      <span className="status-label">{statusLabel(agent, t)}</span>
     </span>
   );
 }
@@ -246,7 +246,7 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
 
   return (
     <>
-      <section className="control-bar" aria-label={t("nodes.controls")}>
+      <section className="control-bar nodes-bar" aria-label={t("nodes.controls")}>
         <div className="search-box">
           <span className="search-icon" aria-hidden="true">
             {viewIcon(

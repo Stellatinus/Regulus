@@ -30,6 +30,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "nav.signOut": "Esci",
 
   "ui.cancel": "Annulla",
+  "ui.close": "Chiudi",
   "ui.actions": "Azioni",
   "ui.actionsFor": "Azioni per {name}",
   "live.connected": "Online",
