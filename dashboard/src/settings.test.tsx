@@ -172,3 +172,23 @@ describe("the automation designer", () => {
     expect(screen.getByRole("button", { name: "Remove action 1" })).toBeDisabled();
   });
 });
+
+describe("Mesh updates in Settings (#578)", () => {
+  it("draws its parts as Settings cards, one under the other, like the other categories", async () => {
+    mockHub({
+      "GET /api/agents": () => ({ data: [] }),
+      "GET /api/updates": () => ({
+        data: { current_version: "0.1.0", platform: "linux/amd64", channel: "stable", mode: "manual", checks_enabled: true, release_build: true, update_available: false, latest: null, staged: null },
+      }),
+      "GET /api/updates/rollout": () => ({ data: { state: "idle", agents: [] } }),
+    });
+    window.location.hash = "#/settings/updates";
+    renderAs(<SettingsPage />);
+    expect(await screen.findByRole("heading", { name: "Version" })).toBeInTheDocument();
+    const cards = Array.from(document.querySelectorAll(".settings-content > .settings-card"));
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    // No card of the old page style, and every card has the head of the others.
+    expect(document.querySelector(".settings-content .panel")).toBeNull();
+    for (const card of cards) expect(card.querySelector(".settings-card-head .settings-card-title")).not.toBeNull();
+  });
+});

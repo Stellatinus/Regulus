@@ -2361,6 +2361,58 @@ input.switch[type="checkbox"]:checked::after {
   color: var(--muted);
 }
 
+.settings-card-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-card-head .settings-card-title {
+  margin: 0;
+}
+
+/* A card whose body is a column of paragraphs, lists, rows and buttons. */
+.settings-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-card-stack > p,
+.settings-card-stack > ul,
+.settings-card-stack > div {
+  margin: 0;
+}
+
+.settings-card-stack ul {
+  padding-left: 18px;
+}
+
+.settings-card fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-card legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* A choice among a few, drawn as a row of the card (design v3.2 .setting-row). */
+.settings-card label.choice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+
 .auto-list {
   display: flex;
   flex-direction: column;

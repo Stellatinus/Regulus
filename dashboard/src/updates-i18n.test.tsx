@@ -133,7 +133,7 @@ describe("UpdatesPage in Italian", () => {
       </LanguageProvider>,
     );
     expect(
-      await screen.findByRole("heading", { name: "Aggiornamenti" }),
+      await screen.findByRole("heading", { name: "Versione" }),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("status", { name: "Aggiornamento disponibile" }),
