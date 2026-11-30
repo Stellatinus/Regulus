@@ -113,6 +113,7 @@ func allErrorCodes() []string {
 		codeInternal, codeAgentNotFound, codeInvalidJSON, codeTokenNotFound, codeAgentNotEnrolled, codeInvalidTTLFormat,
 		codeLayoutsUnavailable, codeLayoutTooLarge, codeLayoutRequired, codeStreamUnavailable, codeTooManyStreams, codeInvalidRange, codeTooManyPoints, codeHistoryOff,
 		codeBackupBusy, codeBackupFailed, codePassphraseShort, codeBackupUnavailable,
+		codeAlertNotFound, codeAlertNotOpen, codeAlertRuleBad, codeAlertCondition, codeAlertsUnavailab, codeAlertState, "invalid_limit",
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 	}
 	codes = append(codes, pluginUICodes()...)

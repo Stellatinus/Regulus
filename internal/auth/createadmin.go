@@ -59,3 +59,15 @@ func CreateFirstAdmin(ctx context.Context, db *sql.DB, username, password string
 	s.RecordCode(ctx, ConsoleActor, EventSetup, user.Username, "first admin (create-admin command)", CodeCreateAdminCommand)
 	return user, nil
 }
+
+// The audit events of the alerts (#415, docs/alerts.md). The hub records
+// alert_opened and alert_resolved itself, with the actor "system"; the other
+// two are a person's.
+const (
+	EventAlertOpened       = "alert_opened"
+	EventAlertResolved     = "alert_resolved"
+	EventAlertAcknowledged = "alert_acknowledged"
+	EventAlertRuleChanged  = "alert_rule_changed"
+	// SystemActor is the actor of an event nobody did: the hub's own evaluation.
+	SystemActor = "system"
+)

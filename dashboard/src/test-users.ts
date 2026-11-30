@@ -13,6 +13,9 @@ export const CATALOGUE: PermissionInfo[] = [
     description:
       "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved",
   },
+  { id: "alerts.read", description: "See the alerts and the rules that raise them" },
+  { id: "alerts.acknowledge", description: "Acknowledge an alert" },
+  { id: "alerts.manage", description: "Change the alert rules" },
   {
     id: "backup.create",
     description: "Make and download an encrypted backup of the hub",

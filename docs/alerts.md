@@ -1,6 +1,6 @@
 # Alerts
 
-**Status: design (#386); step 1 of the implementation is done (#404): the rules, the state and the evaluator on the hub.** This page is the agreed design; the implementation issues listed at the end build it. What exists: the tables, the evaluator and the state machine (`internal/alerts`), run by the hub every 30 seconds. What does not: delivery (email, webhooks), the Alerts page, the API, the permissions and the audit events; until delivery exists a change of state is a line in the hub log. See [What exists](#what-exists-404). Today Regulus shows the state of every server, but nobody is told when something goes wrong: the dashboard has to be open and looked at. The certificate warning of #245 is a log line and a field of the API, not a message to a person.
+**Status: design (#386); steps 1 and 4 of the implementation are done (#404: the rules, the state and the evaluator on the hub; #415: the API, the permissions and the audit events).** This page is the agreed design; the implementation issues listed at the end build it. What exists: the tables, the evaluator and the state machine (`internal/alerts`), run by the hub every 30 seconds. What does not: delivery (email, webhooks) and the Alerts page; until delivery exists a change of state is a line in the hub log and, when an alert opens or resolves, an audit event. See [What exists](#what-exists-404). Today Regulus shows the state of every server, but nobody is told when something goes wrong: the dashboard has to be open and looked at. The certificate warning of #245 is a log line and a field of the API, not a message to a person.
 
 ## What an alert is
 
@@ -90,10 +90,17 @@ Per-server and per-group rules, maintenance windows, escalation chains, chat int
 - **Subjects** are `agent:<id>`, `agent:<id>:disk:<mount>`, `agent:<id>:update`, `cert:ca`, `cert:listener`, `cert:agent:<id>` and `hub`; the arguments of an alert (`server`, `mount`, `percent`, `days`, ...) are what the later messages are built from.
 - Verified with unit tests on a fake clock and a real database (SQLite and PostgreSQL), and two hub tests. Not verified: a real mail server or a real outage (the `[Test]` of step 5).
 
+## What exists (#415)
+
+- **Endpoints** (`internal/hub/alerts_api.go`, all in `openapi.yaml` and [HTTP API](http-api.md)): `GET /api/alerts?state=&limit=` (`alerts.read`; by default open and acknowledged, `state` is one state, a comma-separated list or `all`; newest first), `POST /api/alerts/{id}/acknowledge` (`alerts.acknowledge`; body `{}`; `409 alert_not_open` for one that is acknowledged or resolved, `404 alert_not_found`), `GET /api/alerts/rules` (`alerts.read`) and `PATCH /api/alerts/rules/{condition}` (`alerts.manage`; the fields sent change and the others stay, with durations in seconds from 0 to a year; a rule that does not make sense is `400 alert_rule_invalid` with the engine's reason in `args.detail`, and nothing is saved). They are thin: the engine's `List`, `Acknowledge`, `Rules` and `SetRule` do the work, and a change applies at the next evaluation.
+- **Permissions** (`internal/auth`): `alerts.read` (the built-in roles *viewer*, *operator* and *admin*), `alerts.acknowledge` (*operator*, *admin*) and `alerts.manage` (*admin*; a custom role may be given any of them). The built-in roles live in the code, so an installation that is updated has them without a migration; a **custom role** does not get `alerts.read` by itself.
+- **Audit events**, each with a code and arguments and a text in English and Italian: `alert_opened` and `alert_resolved` (actor `system`, written when the engine tells the hub's notifier; the detail is the condition, the server, and the severity or the reason), `alert_acknowledged` (the person) and `alert_rule_changed` (the person; the condition and the new numbers). A raise of severity and a reminder are **not** events: they are messages of delivery (#414). The four are in the *Servers and updates* group of Recent activity. `alert_channel_changed` and `alert_delivery_failed` come with the channels (#414 and the issue that follows it).
+- **Not done:** step-up for changing a rule. The design asks for it only when a **channel** changes (it decides where information about the servers goes); a rule changes how often a person is told. Revisit it with the channels API.
+
 ## Implementation issues
 
 1. Rules, alert state and storage: the tables, the evaluator on the hub, the defaults above, with unit tests on a fake clock (M4).
 2. Delivery: `internal/notify` with SMTP and signed webhooks, retries, the secrets in the database (M4).
 3. Dashboard: the **Alerts** page, the header badge, the rule and channel forms, in English and Italian (M4).
-4. API, permissions, audit events and `docs/http-api.md` (M4).
+4. API, permissions, audit events and `docs/http-api.md` (M4). **Done in #415** for the alerts and the rules; the channels follow with delivery.
 5. `[Test]`: email through a real mail server and a webhook receiver, a server that goes offline and comes back, a flapping disk (M4).

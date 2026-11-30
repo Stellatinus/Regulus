@@ -637,6 +637,107 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/alerts:
+    get:
+      tags: [agents]
+      summary: The alerts, newest first (needs alerts.read)
+      description: >-
+        An alert says that one condition is true for one subject (a server, the
+        hub, a certificate); see `docs/alerts.md`. By default the alerts still to
+        look at, open and acknowledged; `state` takes one state, a comma-separated
+        list, or `all`. Resolved alerts are kept 90 days.
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string, example: "open,acknowledged" }
+        - name: limit
+          in: query
+          description: At most this many (default 200, at most 1000).
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The alerts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Alert" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/alerts/{id}/acknowledge:
+    post:
+      tags: [agents]
+      summary: Acknowledge an open alert (needs alerts.acknowledge)
+      description: >-
+        Says that someone has seen it. An acknowledged alert stays on the list and
+        sends nothing more until it resolves. Audited (`alert_acknowledged`). Send
+        `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The alert, acknowledged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Alert" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The alert is not open: acknowledged already, or resolved (code alert_not_open)." }
+  /api/alerts/rules:
+    get:
+      tags: [agents]
+      summary: The rule of every condition (needs alerts.read)
+      responses:
+        "200":
+          description: The rules, in the order of the design.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AlertRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/alerts/rules/{condition}:
+    patch:
+      tags: [agents]
+      summary: Change the rule of a condition (needs alerts.manage)
+      description: >-
+        The fields sent change, the others stay. It applies at the next
+        evaluation (every 30 seconds). Audited (`alert_rule_changed`). A number
+        that does not make sense (a percentage over 100, a critical threshold below
+        the threshold, an unknown severity) is 400 with code `alert_rule_invalid`
+        and nothing is saved. Durations are seconds, from 0 to a year.
+      parameters:
+        - name: condition
+          in: path
+          required: true
+          schema: { type: string, enum: [agent_offline, disk_full, memory_high, cpu_high, certificate_ending, update_failed, hub_lock_lost] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+                threshold: { type: number }
+                critical_threshold: { type: number }
+                duration_seconds: { type: integer }
+                recovery_seconds: { type: integer }
+                reminder_seconds: { type: integer }
+                severity: { type: string, enum: [warning, critical] }
+      responses:
+        "200":
+          description: The rule as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/backup:
     post:
       tags: [accounts]
@@ -2509,6 +2610,41 @@ components:
         last_used_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         current: { type: boolean, description: True for the session that made the request. }
+    Alert:
+      type: object
+      required: [id, condition, subject, subject_name, state, severity, value, opened_at, updated_at, last_notified_at, acknowledged_at, resolved_at]
+      properties:
+        id: { type: integer }
+        condition: { type: string, description: "agent_offline, disk_full, memory_high, cpu_high, certificate_ending, update_failed or hub_lock_lost" }
+        subject:
+          type: string
+          description: "agent:<id>, agent:<id>:disk:<mount>, agent:<id>:update, cert:ca, cert:listener, cert:agent:<id> or hub"
+        subject_name: { type: string }
+        agent_id: { type: string }
+        state: { type: string, enum: [open, acknowledged, resolved] }
+        severity: { type: string, enum: [warning, critical] }
+        value: { type: [number, "null"], description: "The number that tripped the rule (a percentage, or days)." }
+        args: { type: object, additionalProperties: { type: string }, description: "What a message about the alert is built from (server, mount, percent, days...)." }
+        opened_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        last_notified_at: { type: string, format: date-time }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        acknowledged_by: { type: string }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolve_reason: { type: string, description: "recovered, subject_gone or rule_disabled" }
+    AlertRule:
+      type: object
+      required: [condition, enabled, threshold, critical_threshold, duration_seconds, recovery_seconds, reminder_seconds, severity, effective_recovery_seconds]
+      properties:
+        condition: { type: string }
+        enabled: { type: boolean }
+        threshold: { type: number, description: "A percentage (disk, memory, CPU) or days (certificate); at or above for a percentage, at or below for days." }
+        critical_threshold: { type: number, description: "0 means one severity." }
+        duration_seconds: { type: integer, description: "How long the condition must hold before the alert opens." }
+        recovery_seconds: { type: integer, description: "How long it must be false before the alert resolves; 0 means the duration (never under a minute)." }
+        reminder_seconds: { type: integer, description: "0 means no reminder." }
+        severity: { type: string, enum: [warning, critical] }
+        effective_recovery_seconds: { type: integer }
     AuditEntry:
       type: object
       required: [id, at, actor, event, target, remote, detail]

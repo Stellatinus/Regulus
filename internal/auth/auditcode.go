@@ -49,6 +49,12 @@ const (
 	// Backups (#408).
 	CodeBackupRestored = "backup_restored" // time, version: when the backup was made and by which release
 
+	// Alerts (#415).
+	CodeAlertOpened       = "alert_opened"       // condition, server, severity
+	CodeAlertResolved     = "alert_resolved"     // condition, server, reason: recovered, subject_gone or rule_disabled
+	CodeAlertAcknowledged = "alert_acknowledged" // condition, server
+	CodeAlertRuleChanged  = "alert_rule_changed" // condition, enabled, threshold, critical, duration, severity
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size
