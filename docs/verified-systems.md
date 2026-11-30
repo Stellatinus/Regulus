@@ -114,6 +114,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - an update interrupted by a power cut is settled when the machine starts
 - a rollback restores the SQLite database
 - the local update policy file is respected
+- with `REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env` the hub reads the release list with the token (the request limit shows in the response headers of a check) and `regulus config` shows it masked (#447)
 
 **Monitoring**
 

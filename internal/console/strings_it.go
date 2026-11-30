@@ -144,6 +144,7 @@ var it = strs{
 		"log.format":            "Formato del log",
 		"updates.check":         "Cerca nuove release su GitHub ogni poche ore; false impedisce all'hub di contattare qualsiasi server per gli aggiornamenti",
 		"updates.apply":         "Permette alla dashboard di installare gli aggiornamenti scaricati tramite l'helper di root (regulus-update.path, attivato dall'installer)",
+		"updates.github_token":  "Token GitHub facoltativo che alza il limite di richieste dell'elenco delle release; inviato solo all'API di GitHub, non entra nella fiducia; letto solo dall'ambiente (/etc/regulus/regulus.env), mai mostrato né scritto nel file di configurazione",
 		"prometheus.enabled":    "Serve GET /metrics nel formato testuale di Prometheus (i numeri dell'hub e gli ultimi di ogni server); richiede prometheus.token",
 		"prometheus.token":      "Token bearer che invia uno scrape di Prometheus, almeno 32 caratteri; letto solo dall'ambiente (/etc/regulus/regulus.env), mai mostrato né scritto nel file di configurazione",
 		"console.tui":           "Apre la console a schermo intero quando esegui `regulus` in un terminale",

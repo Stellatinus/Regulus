@@ -264,7 +264,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	src := h.updateSrc
 	if src == nil {
-		src = &update.GitHubSource{Repo: ReleaseRepo, UserAgent: "regulus-hub/" + h.version}
+		src = &update.GitHubSource{Repo: ReleaseRepo, UserAgent: "regulus-hub/" + h.version, Token: cfg.Updates.GitHubToken}
 	}
 	applyDir := ""
 	if cfg.Updates.Apply {
