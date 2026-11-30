@@ -2983,13 +2983,41 @@ input.switch[type="checkbox"]:checked::after {
   border-color: rgba(239, 68, 68, 0.4);
 }
 
-/* The "i" of [Install] [i] (#532): the install-btn made square, last in the row. */
-.install-btn.info {
-  padding: 7px 0;
-  width: 30px;
-  text-align: center;
-  font-family: var(--f-mono);
-  font-style: italic;
+/* The card is one target (#618): an empty button covers it, and what must still
+   be clicked on its own (the actions, the requirements, the progress) is lifted
+   above it. The rest of the card lets the click through to the button. */
+.catalog-card {
+  position: relative;
+  cursor: pointer;
+}
+
+.catalog-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.catalog-open:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
+.catalog-card > div {
+  position: relative;
+  pointer-events: none;
+}
+
+.catalog-card .catalog-actions,
+.catalog-card .prereq-block,
+.catalog-card .update-progress-box {
+  pointer-events: auto;
+  cursor: default;
 }
 
 /* A step of an install, update or removal (#530): the design's update-progress-box
