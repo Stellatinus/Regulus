@@ -1,0 +1,1 @@
+hello-world 0.1.0-alpha.1 test plugin removed from the catalog

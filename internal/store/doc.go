@@ -4,7 +4,9 @@
 //
 // It does, on the hub: parse and validate an index of format 1 (a format it
 // does not speak, an index that has expired and one older than the last
-// verified are refused), verify its Sigstore signature through a Verifier,
+// verified are refused), verify its Sigstore signature through a Verifier (an index signed by any
+// identity other than the one pinned for its source is refused, with a message
+// that names both; the official identity is one constant),
 // filter versions by the channel a source is followed on, check each version
 // against this Regulus (its release, the plugin API range) and this machine
 // (an artifact for its os and arch), build the catalogue that GET /api/store

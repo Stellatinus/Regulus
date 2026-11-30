@@ -1,0 +1,20 @@
+id: hello-guest
+version: 0.1.0-beta.1
+name: Hello guest
+description: A test plugin of the store.
+api: 1
+requires: ">=0.4.0-alpha.1"
+components:
+  agent:
+    command: bin/hello-guest
+  hub:
+    command: bin/hello-guest
+permissions:
+  - id: hello-guest.greet
+    description: Say hello.
+kind: integration
+audience: admin
+needs:
+  - capability: hello.greet@1
+  - capability: mail.send@1
+    optional: true
