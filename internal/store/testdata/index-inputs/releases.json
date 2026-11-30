@@ -1,0 +1,76 @@
+[
+  {
+    "tag_name": "plugin/hello-world/v0.1.0-alpha.1",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-11-20T10:00:00Z",
+    "assets": [
+      {
+        "name": "hello-world_0.1.0-alpha.1_linux_amd64.tar.gz",
+        "size": 2048,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0-alpha.1/hello-world_0.1.0-alpha.1_linux_amd64.tar.gz"
+      },
+      {
+        "name": "hello-world_0.1.0-alpha.1_linux_amd64.tar.gz.sha256",
+        "size": 90,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0-alpha.1/hello-world_0.1.0-alpha.1_linux_amd64.tar.gz.sha256"
+      },
+      {
+        "name": "hello-world_0.1.0-alpha.1_linux_arm64.tar.gz",
+        "size": 2064,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0-alpha.1/hello-world_0.1.0-alpha.1_linux_arm64.tar.gz"
+      },
+      {
+        "name": "hello-world_0.1.0-alpha.1_linux_arm64.tar.gz.sha256",
+        "size": 90,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0-alpha.1/hello-world_0.1.0-alpha.1_linux_arm64.tar.gz.sha256"
+      }
+    ]
+  },
+  {
+    "tag_name": "plugin/hello-world/v0.1.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-28T10:00:00Z",
+    "assets": [
+      {
+        "name": "hello-world_0.1.0_linux_amd64.tar.gz",
+        "size": 2048,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0/hello-world_0.1.0_linux_amd64.tar.gz"
+      },
+      {
+        "name": "hello-world_0.1.0_linux_amd64.tar.gz.sha256",
+        "size": 90,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0/hello-world_0.1.0_linux_amd64.tar.gz.sha256"
+      },
+      {
+        "name": "hello-world_0.1.0_linux_arm64.tar.gz",
+        "size": 2064,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0/hello-world_0.1.0_linux_arm64.tar.gz"
+      },
+      {
+        "name": "hello-world_0.1.0_linux_arm64.tar.gz.sha256",
+        "size": 90,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0/hello-world_0.1.0_linux_arm64.tar.gz.sha256"
+      }
+    ]
+  },
+  {
+    "tag_name": "plugin/hello-guest/v0.1.0-beta.1",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-11-29T10:00:00Z",
+    "assets": [
+      {
+        "name": "hello-guest_0.1.0-beta.1_linux_amd64.tar.gz",
+        "size": 2048,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-guest/v0.1.0-beta.1/hello-guest_0.1.0-beta.1_linux_amd64.tar.gz"
+      },
+      {
+        "name": "hello-guest_0.1.0-beta.1_linux_amd64.tar.gz.sha256",
+        "size": 90,
+        "browser_download_url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-guest/v0.1.0-beta.1/hello-guest_0.1.0-beta.1_linux_amd64.tar.gz.sha256"
+      }
+    ]
+  }
+]

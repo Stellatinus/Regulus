@@ -9,6 +9,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sigstore/sigstore-go/pkg/bundle"
+	"github.com/sigstore/sigstore-go/pkg/root"
+	"github.com/sigstore/sigstore-go/pkg/verify"
+
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -81,16 +85,72 @@ type Verifier interface {
 	Verify(ctx context.Context, index, bundle []byte, signer, issuer string) error
 }
 
+// ErrWrongSigner is what Verify returns, wrapped, when the index is signed
+// with a valid signature by an identity other than the one pinned for its
+// source. The page shows the message, which names both identities.
+var ErrWrongSigner = errors.New("the index is signed by another identity than the one pinned for its source")
+
 // SigstoreVerifier is the real Verifier: the code of the core's releases
 // (update.SigstoreVerifier), with the identity of the source in place of the
 // release workflow's. It has verified one real signed index (2026-11-26, the
 // official one, which lists no plugin); an index with plugins is not tried yet.
-type SigstoreVerifier struct{ Trust update.TrustSource }
+type SigstoreVerifier struct {
+	Trust update.TrustSource
+	// withoutSCT is for the tests, which sign with the virtual Sigstore.
+	withoutSCT bool
+}
 
 // Verify implements Verifier.
-func (v SigstoreVerifier) Verify(ctx context.Context, index, bundle []byte, signer, issuer string) error {
-	sv := &update.SigstoreVerifier{Trust: v.Trust, Issuer: issuer, Signer: func(string) string { return signer }}
-	return sv.Verify(ctx, "", index, bundle)
+func (v SigstoreVerifier) Verify(ctx context.Context, index, bundleJSON []byte, signer, issuer string) error {
+	var b bundle.Bundle
+	if err := b.UnmarshalJSON(bundleJSON); err != nil {
+		return fmt.Errorf("the signature file is not a Sigstore bundle: %w", err)
+	}
+	trust := v.Trust
+	if trust == nil {
+		trust = update.PublicTrust("")
+	}
+	material, err := trust(ctx)
+	if err != nil {
+		return err
+	}
+	return v.verifyEntity(material, &b, index, signer, issuer)
+}
+
+// verifyEntity checks that entity is a signature of index made by exactly
+// signer (issued by issuer). When a signature is valid for the data but made by
+// another identity, the error says which one signed and which one was pinned.
+func (v SigstoreVerifier) verifyEntity(material root.TrustedMaterial, entity verify.SignedEntity, index []byte, signer, issuer string) error {
+	sv := &update.SigstoreVerifier{Trust: v.Trust, Issuer: issuer, Signer: func(string) string { return signer }, WithoutSCT: v.withoutSCT}
+	err := sv.VerifyEntity(material, entity, "", index)
+	if err == nil {
+		return nil
+	}
+	if got := signerOf(entity); got != "" && got != signer {
+		return fmt.Errorf("%w: it is signed by %s, and this source pins %s", ErrWrongSigner, got, signer)
+	}
+	return err
+}
+
+// signerOf is the identity (the subject alternative name of the signing
+// certificate) a bundle claims, or "" when it cannot be read. It is only used
+// to word an error: the decision is the verifier's, never this.
+func signerOf(entity verify.SignedEntity) string {
+	content, err := entity.VerificationContent()
+	if err != nil || content == nil {
+		return ""
+	}
+	cert := content.Certificate()
+	if cert == nil {
+		return ""
+	}
+	if len(cert.URIs) > 0 {
+		return cert.URIs[0].String()
+	}
+	if len(cert.EmailAddresses) > 0 {
+		return cert.EmailAddresses[0]
+	}
+	return ""
 }
 
 // Fetcher reads a URL.

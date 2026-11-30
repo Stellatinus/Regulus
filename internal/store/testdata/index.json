@@ -1,0 +1,139 @@
+{
+  "format": 1,
+  "source": "regulus-plugins",
+  "issued_at": "2026-12-01T09:00:00Z",
+  "expires": "2026-12-22T09:00:00Z",
+  "plugins": [
+    {
+      "id": "hello-guest",
+      "name": "Hello guest",
+      "description": "A test plugin of the store.",
+      "kind": "integration",
+      "audience": "admin",
+      "homepage": "https://github.com/Stellatinus/Regulus-Plugins/tree/main/plugins/hello-guest",
+      "versions": [
+        {
+          "version": "0.1.0-beta.1",
+          "channel": "beta",
+          "released_at": "2026-11-29T10:00:00Z",
+          "api": 1,
+          "requires": "\u003e=0.4.0-alpha.1",
+          "components": [
+            "agent",
+            "hub"
+          ],
+          "provides": [],
+          "needs": [
+            {
+              "capability": "hello.greet@1"
+            },
+            {
+              "capability": "mail.send@1",
+              "optional": true
+            }
+          ],
+          "permissions": [
+            {
+              "id": "hello-guest.greet",
+              "description": "Say hello."
+            }
+          ],
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "amd64",
+              "url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-guest/v0.1.0-beta.1/hello-guest_0.1.0-beta.1_linux_amd64.tar.gz",
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+              "size": 2048
+            }
+          ],
+          "yanked": false
+        }
+      ]
+    },
+    {
+      "id": "hello-world",
+      "name": "Hello world",
+      "description": "A test plugin of the store.",
+      "audience": "admin",
+      "homepage": "https://github.com/Stellatinus/Regulus-Plugins/tree/main/plugins/hello-world",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "channel": "stable",
+          "released_at": "2026-11-28T10:00:00Z",
+          "api": 1,
+          "requires": "\u003e=0.4.0-alpha.1",
+          "components": [
+            "agent",
+            "hub"
+          ],
+          "provides": [
+            "hello.greet@1"
+          ],
+          "needs": [],
+          "permissions": [
+            {
+              "id": "hello-world.greet",
+              "description": "Say hello."
+            }
+          ],
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "amd64",
+              "url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0/hello-world_0.1.0_linux_amd64.tar.gz",
+              "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              "size": 2048
+            },
+            {
+              "os": "linux",
+              "arch": "arm64",
+              "url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0/hello-world_0.1.0_linux_arm64.tar.gz",
+              "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+              "size": 2064
+            }
+          ],
+          "yanked": false
+        },
+        {
+          "version": "0.1.0-alpha.1",
+          "channel": "alpha",
+          "released_at": "2026-11-20T10:00:00Z",
+          "api": 1,
+          "requires": "\u003e=0.4.0-alpha.1",
+          "components": [
+            "agent",
+            "hub"
+          ],
+          "provides": [],
+          "needs": [],
+          "permissions": [
+            {
+              "id": "hello-world.greet",
+              "description": "Say hello."
+            }
+          ],
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "amd64",
+              "url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0-alpha.1/hello-world_0.1.0-alpha.1_linux_amd64.tar.gz",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "size": 2048
+            },
+            {
+              "os": "linux",
+              "arch": "arm64",
+              "url": "https://github.com/Stellatinus/Regulus-Plugins/releases/download/plugin/hello-world/v0.1.0-alpha.1/hello-world_0.1.0-alpha.1_linux_arm64.tar.gz",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 2064
+            }
+          ],
+          "yanked": true,
+          "yank_reason": "test plugin removed from the catalog"
+        }
+      ]
+    }
+  ]
+}
