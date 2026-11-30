@@ -128,6 +128,23 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.rollout.behindMany":
     "{count} server eseguono una versione più vecchia.",
   "updates.rollout.behindLabel": "Server indietro",
+  "updates.lower.label": "Livello meno stabile",
+  "updates.lower.warning":
+    "Stai usando {fromLevel} {fromVersion} e questo installa {toLevel} {toVersion}, un livello meno stabile.",
+  "updates.lower.meaning":
+    "Una release {toLevel} è meno collaudata di una {fromLevel} e potrebbe richiedere un ripristino.",
+  "updates.lower.back":
+    "Per risalire in seguito, imposta qui sotto il canale su {fromLevel} e aggiorna quando esiste una release {fromLevel} più recente. Nulla ti riporta su da solo.",
+  "updates.lower.automatic":
+    "La modalità automatica non installa mai da sola un aggiornamento come questo: lo segnala soltanto, e un amministratore lo conferma qui.",
+  "updates.lower.confirm":
+    "Ho capito che questo porta l'hub a {toLevel}, un livello meno stabile",
+  "updates.lower.servers":
+    "{count} dei server usano un livello più stabile di {toLevel} {version}, la versione di questo hub: aggiornarli ne abbassa il livello.",
+  "updates.lower.serversMeaning":
+    "Una release {toLevel} è meno collaudata e potrebbe richiedere un ripristino. Per riportarli su, l'hub deve prima essere aggiornato a una release più stabile.",
+  "updates.lower.serversConfirm":
+    "Ho capito che questo porta {count} server a {toLevel}, un livello meno stabile",
   "updates.rollout.waitingOne":
     "1 server esegue una versione più vecchia e non si è ancora riconnesso. Si potrà aggiornare appena si connette.",
   "updates.rollout.waitingMany":

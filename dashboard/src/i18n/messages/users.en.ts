@@ -165,6 +165,8 @@ export const users = {
   "users.event.update_apply_requested": "update installation requested",
   "users.event.update_download_failed": "update download failed",
   "users.event.update_downloaded": "update downloaded",
+  "users.event.update_lower_level_confirmed":
+    "update to a less stable level confirmed",
   "users.event.update_rolled_back": "update rolled back",
   "users.event.update_rollout_finished": "server update finished",
   "users.event.update_rollout_started": "server update started",
@@ -197,6 +199,10 @@ export const users = {
   "users.detail.code.role": "role {role}",
   "users.detail.code.from_to": "{from} → {to}",
   "users.detail.code.from_version": "from {version}",
+  "users.detail.code.lower_level":
+    "from {from_level} {from_version} to {to_level} {to_version}",
+  "users.detail.code.lower_level_servers":
+    "{servers} servers to {to_level} {to_version}, a less stable level than they run",
   "users.detail.code.from_version_message": "from {version}: {message}",
   "users.detail.code.other_sessions_ended": "other sessions ended",
   "users.detail.code.reset_link_used": "reset link used, sessions ended",

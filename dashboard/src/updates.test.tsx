@@ -552,6 +552,108 @@ describe("UpdatesPage", () => {
     apply_available: true,
   };
 
+  // #487: an update to a less stable level names both ends, says what it
+  // means and how to go back up, and is installed only after an explicit yes
+  // that is sent along; any other update sends {} as before.
+  it("warns and asks for a confirmation before moving to a less stable level", async () => {
+    const lower: UpdateStatus = {
+      ...ready,
+      mode: "automatic",
+      window_start: "03:00",
+      window_end: "05:00",
+      channel: "alpha",
+      lower_level: {
+        from_version: "0.1.0",
+        from_level: "stable",
+        to_version: "0.2.0",
+        to_level: "alpha",
+      },
+    };
+    const calls = mockHub({
+      "GET /api/updates": [{ data: lower }],
+      "POST /api/updates/apply": [
+        { status: 202, data: { ...lower, applying: true, apply_available: false } },
+      ],
+    });
+    renderPage();
+    const warning = await screen.findByRole("alert", {
+      name: "Less stable level",
+    });
+    expect(warning).toHaveTextContent(
+      "You are on stable 0.1.0 and this installs alpha 0.2.0, a less stable level.",
+    );
+    expect(warning).toHaveTextContent("may need a rollback");
+    expect(warning).toHaveTextContent("set the channel to stable");
+    expect(warning).toHaveTextContent("automatic mode never installs");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Install 0.2.0" }),
+    );
+    const install = screen.getByRole("button", { name: "Install now" });
+    expect(install).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /moves this hub to alpha/ }),
+    );
+    await userEvent.click(install);
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        path: "/api/updates/apply",
+        body: { confirm_lower_level: true },
+      }),
+    );
+  });
+
+  it("says nothing about levels for an update that does not lower it", async () => {
+    mockHub({ "GET /api/updates": [{ data: ready }] });
+    renderPage();
+    await screen.findByRole("button", { name: "Install 0.2.0" });
+    expect(
+      screen.queryByRole("alert", { name: "Less stable level" }),
+    ).toBeNull();
+  });
+
+  // The servers: once for the group, with how many are on a higher level.
+  it("asks once for the group before moving servers to a less stable level", async () => {
+    const calls = mockHub({
+      "GET /api/updates": [{ data: base }],
+      "GET /api/updates/rollout": [
+        {
+          data: {
+            ...idle,
+            target: "0.2.0-alpha.1",
+            target_level: "alpha",
+            lowers_level: 2,
+            candidates: [web1, web2],
+          },
+        },
+      ],
+      "POST /api/updates/rollout": [
+        { status: 202, data: { ...idle, state: "running", agents: [web1, web2] } },
+      ],
+    });
+    renderPage();
+    const warning = await screen.findByRole("alert", {
+      name: "Less stable level",
+    });
+    expect(warning).toHaveTextContent(
+      "2 of the servers run a more stable level than alpha 0.2.0-alpha.1",
+    );
+    const button = screen.getByRole("button", { name: /Update 2 servers/ });
+    expect(button).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /moves 2 servers to alpha/ }),
+    );
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        path: "/api/updates/rollout",
+        body: { wave_size: 1, confirm_lower_level: true },
+      }),
+    );
+  });
+
   it("installs after a confirmation and follows the restart", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const calls = mockHub({

@@ -27,7 +27,13 @@ import (
 // release server and an agent listener.
 func startRolloutHub(t *testing.T, mutate ...func(*config.Config)) (*Hub, releaseServer) {
 	t.Helper()
-	rs := newReleaseServer(t, "9.9.9")
+	return startRolloutHubAt(t, "9.9.9", mutate...)
+}
+
+// startRolloutHubAt is startRolloutHub for a hub of another version.
+func startRolloutHubAt(t *testing.T, version string, mutate ...func(*config.Config)) (*Hub, releaseServer) {
+	t.Helper()
+	rs := newReleaseServer(t, version)
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = "127.0.0.1:0"
@@ -42,7 +48,7 @@ func startRolloutHub(t *testing.T, mutate ...func(*config.Config)) (*Hub, releas
 	// hundred milliseconds drops a healthy agent in the middle of a rollout,
 	// and the test sees "not connected" instead of the outcome it tests.
 	// Nothing here waits for a heartbeat, so a long interval costs no time.
-	h, err := New(ctx, cfg, quiet(), fstest.MapFS{}, WithVersion("9.9.9"), WithAgentIntervals(2*time.Second, 2*time.Second),
+	h, err := New(ctx, cfg, quiet(), fstest.MapFS{}, WithVersion(version), WithAgentIntervals(2*time.Second, 2*time.Second),
 		WithUpdateSource(rs.Source), WithUpdateVerifier(acceptAll{}))
 	if err != nil {
 		cancel()
@@ -780,4 +786,89 @@ func TestRolloutDoesNotListACurrentServerAsWaiting(t *testing.T) {
 	if st, _ := h.RolloutStatus(t.Context()); len(st.Waiting) != 0 {
 		t.Fatalf("a current server is waiting: %+v", st.Waiting)
 	}
+}
+
+// A rollout that would move servers to a less stable level than they run (a
+// hub on alpha, servers on stable) is refused until it is confirmed, once for
+// the group; the status names how many; the audit log records the
+// confirmation (#487). Servers that would not change level are not asked about.
+func TestRolloutAsksBeforeLoweringTheLevelOfServers(t *testing.T) {
+	h, _ := startRolloutHubAt(t, "9.9.10-alpha.1")
+	admin := newAPI(t, h, auth.RoleAdmin)
+	runAgentVersion(t, h, enrollNew(t, h, "web1"), "9.9.8")          // stable: would be lowered
+	runAgentVersion(t, h, enrollNew(t, h, "web2"), "9.9.9-beta.1")   // beta: would be lowered
+	runAgentVersion(t, h, enrollNew(t, h, "web3"), "9.9.10-alpha.0") // alpha: same level
+	waitFor(t, "the agents", func() bool { return len(h.Agents()) == 3 })
+
+	st := decodeRollout(t, admin.do("GET", "/api/updates/rollout", nil))
+	if st.TargetLevel != "alpha" || st.LowersLevel != 2 || len(st.Candidates) != 3 {
+		t.Fatalf("status: target level %q, lowers %d, candidates %d", st.TargetLevel, st.LowersLevel, len(st.Candidates))
+	}
+
+	rec := admin.do("POST", "/api/updates/rollout", map[string]any{"wave_size": 3})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("an unconfirmed rollout answered %d, want 409", rec.Code)
+	}
+	var refused struct {
+		Code string         `json:"code"`
+		Args map[string]any `json:"args"`
+	}
+	if err := json.NewDecoder(rec.Result().Body).Decode(&refused); err != nil {
+		t.Fatal(err)
+	}
+	if refused.Code != "rollout_lower_level" || refused.Args["count"] != "2" || refused.Args["to_level"] != "alpha" || refused.Args["to_version"] != "9.9.10-alpha.1" {
+		t.Fatalf("refusal = %+v", refused)
+	}
+	if st := decodeRollout(t, admin.do("GET", "/api/updates/rollout", nil)); st.State != RolloutIdle {
+		t.Fatalf("a refused rollout started: %+v", st)
+	}
+
+	// The server that stays at its level can be rolled out alone, without a
+	// confirmation.
+	if only := admin.do("POST", "/api/updates/rollout", map[string]any{"agents": []string{candidateIDOf(t, h, "9.9.10-alpha.0")}, "wave_size": 1}); only.Code != http.StatusAccepted {
+		t.Fatalf("a rollout to a server that keeps its level answered %d, want 202", only.Code)
+	}
+	waitRollout(t, admin, RolloutFailed) // the test agents cannot install
+
+	// The confirmation, once for the group.
+	if ok := admin.do("POST", "/api/updates/rollout", map[string]any{"wave_size": 3, "confirm_lower_level": true}); ok.Code != http.StatusAccepted {
+		t.Fatalf("a confirmed rollout answered %d, want 202", ok.Code)
+	}
+	entries, _ := h.auth.Audit(t.Context(), 50)
+	found := false
+	for _, e := range entries {
+		if e.Event == update.EventLowerLevelConfirmed && e.Actor == "admin" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("the confirmation is not in the audit log: %+v", entries)
+	}
+}
+
+// The automatic mode leaves a server whose level the update would lower alone.
+func TestAutomaticRolloutNeverLowersALevel(t *testing.T) {
+	h, _ := startRolloutHubAt(t, "9.9.10-alpha.1", func(c *config.Config) { c.Updates.Apply = true })
+	runAgentVersion(t, h, enrollNew(t, h, "web1"), "9.9.8") // stable
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+	now := time.Now()
+	if _, err := h.updates.SetSettings(t.Context(), "admin", update.Settings{Mode: update.ModeAutomatic, Channel: update.Alpha,
+		WindowStart: now.Add(-time.Hour).Format("15:04"), WindowEnd: now.Add(time.Hour).Format("15:04")}); err != nil {
+		t.Fatal(err)
+	}
+	h.autoRollout(t.Context())
+	if st, _ := h.RolloutStatus(t.Context()); st.State != RolloutIdle || st.LowersLevel != 1 {
+		t.Fatalf("the automatic mode lowered a level, or does not report it: %+v", st)
+	}
+}
+
+func candidateIDOf(t *testing.T, h *Hub, version string) string {
+	t.Helper()
+	for _, a := range h.candidates() {
+		if a.Version == version {
+			return a.ID
+		}
+	}
+	t.Fatalf("no candidate runs %s", version)
+	return ""
 }

@@ -96,6 +96,10 @@ type Snapshot struct {
 	// UpdateAvailable is the version of a newer release found at the last
 	// check of the running hub (#71), empty when there is none.
 	UpdateAvailable string `json:"update_available,omitempty"`
+	// UpdateLowerFrom and UpdateLowerTo are the levels of the hub and of that
+	// release when installing it would lower the level (#487).
+	UpdateLowerFrom string `json:"update_lower_from,omitempty"`
+	UpdateLowerTo   string `json:"update_lower_to,omitempty"`
 	// PluginsEnabled is true when the running hub has a plugins directory;
 	// Plugins is the state of its plugins and PluginsProblem why none runs.
 	PluginsEnabled bool     `json:"plugins_enabled,omitempty"`
@@ -297,6 +301,7 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 		snap.PluginsEnabled, snap.PluginsProblem, snap.Plugins = live.PluginsEnabled, live.PluginsProblem, live.Plugins
 		snap.CertSoonest, snap.CertWarnings = live.CertSoonest, live.CertWarnings
 		snap.UpdateAvailable = live.UpdateAvailable
+		snap.UpdateLowerFrom, snap.UpdateLowerTo = live.UpdateLowerFrom, live.UpdateLowerTo
 	}
 	snap.Health = healthChecks(snap, cfg, fetchErr)
 	if c, ok := certCheck(snap, sys.Now()); ok {
@@ -526,6 +531,10 @@ func fileExists(path string) bool {
 // a warning, not a failure: the server works, it only is not the newest.
 func updatesCheck(snap Snapshot) Check {
 	name := func(s strs) string { return s.ChkUpdates }
+	if snap.UpdateAvailable != "" && snap.UpdateLowerTo != "" {
+		d := tr(func(s strs) string { return s.UpdPendingLower }, snap.UpdateAvailable, snap.UpdateLowerFrom, snap.UpdateLowerTo)
+		return Check{Name: name(en), Status: Warn, Detail: d(en), Key: "updates", Title: name(T), Text: d(T)}
+	}
 	if snap.UpdateAvailable != "" {
 		d := tr(func(s strs) string { return s.UpdPending }, snap.UpdateAvailable)
 		return Check{Name: name(en), Status: Warn, Detail: d(en), Key: "updates", Title: name(T), Text: d(T)}

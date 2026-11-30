@@ -110,7 +110,9 @@ export function UpdatesPage() {
             busy={busy}
             onCheck={() => void run(checkForUpdates)}
             onDownload={() => void run(downloadUpdate)}
-            onApply={() => run(applyUpdate)}
+            onApply={(confirmLowerLevel) =>
+              run(() => applyUpdate(confirmLowerLevel))
+            }
           />
           <Servers />
           <Settings
@@ -137,12 +139,15 @@ function Version({
   busy: boolean;
   onCheck: () => void;
   onDownload: () => void;
-  onApply: () => Promise<void>;
+  onApply: (confirmLowerLevel: boolean) => Promise<void>;
 }) {
   const t = useT();
   const { latest, staged, last_apply: last } = status;
   const channelName = (c: UpdateChannel) => t(`updates.channel.${c}`);
   const [confirming, setConfirming] = useState(false);
+  // The yes to an update that moves to a less stable level (#487).
+  const low = status.lower_level;
+  const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
@@ -247,6 +252,35 @@ function Version({
             </p>
           )}
         </>
+      )}
+
+      {low && (
+        <div
+          role="alert"
+          className="note warn"
+          aria-label={t("updates.lower.label")}
+        >
+          <p>
+            <strong>
+              {t("updates.lower.warning", {
+                fromLevel: channelName(low.from_level),
+                fromVersion: low.from_version,
+                toLevel: channelName(low.to_level),
+                toVersion: low.to_version,
+              })}
+            </strong>
+          </p>
+          <p>
+            {t("updates.lower.meaning", {
+              fromLevel: channelName(low.from_level),
+              toLevel: channelName(low.to_level),
+            })}{" "}
+            {t("updates.lower.back", {
+              fromLevel: channelName(low.from_level),
+            })}
+          </p>
+          {status.mode === "automatic" && <p>{t("updates.lower.automatic")}</p>}
+        </div>
       )}
 
       {staged && (
@@ -361,18 +395,38 @@ function Version({
       {confirming && staged && status.apply_available && (
         <div role="group" aria-label={t("updates.confirm.label")}>
           <p>{t("updates.confirm.text", { version: staged.version })}</p>
+          {low && (
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={lowerOk}
+                onChange={(e) => setLowerOk(e.target.checked)}
+              />
+              {t("updates.lower.confirm", {
+                toLevel: channelName(low.to_level),
+              })}
+            </label>
+          )}
           <p className="row-actions">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || (low !== undefined && !lowerOk)}
               onClick={() => {
                 setConfirming(false);
-                void onApply();
+                const confirmed = low !== undefined && lowerOk;
+                setLowerOk(false);
+                void onApply(confirmed);
               }}
             >
               {t("updates.action.installNow")}
             </button>
-            <button type="button" onClick={() => setConfirming(false)}>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                setLowerOk(false);
+              }}
+            >
               {t("updates.action.cancel")}
             </button>
           </p>
@@ -541,6 +595,9 @@ function Servers() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [wave, setWave] = useState(1);
+  // The yes to servers that would move to a less stable level, asked once for
+  // the group (#487).
+  const [lowerOk, setLowerOk] = useState(false);
 
   const fail = useCallback(
     (err: unknown) => {
@@ -604,6 +661,8 @@ function Servers() {
 
   const behind = rollout.candidates;
   const waiting = rollout.waiting ?? [];
+  const lowers = rollout.lowers_level ?? 0;
+  const targetLevel = rollout.target_level ?? "stable";
   // Connected servers on another version that the rollout cannot update (an
   // agent without the update helper, or not managed by an agent that can be
   // updated): listed as exceptions under "all up to date".
@@ -691,6 +750,39 @@ function Servers() {
                 ))}
               </ul>
               {waiting.length > 0 && <WaitingServers waiting={waiting} />}
+              {lowers > 0 && (
+                <div
+                  role="alert"
+                  className="note warn"
+                  aria-label={t("updates.lower.label")}
+                >
+                  <p>
+                    <strong>
+                      {t("updates.lower.servers", {
+                        count: lowers,
+                        toLevel: t(`updates.channel.${targetLevel}`),
+                        version: rollout.target,
+                      })}
+                    </strong>
+                  </p>
+                  <p>
+                    {t("updates.lower.serversMeaning", {
+                      toLevel: t(`updates.channel.${targetLevel}`),
+                    })}
+                  </p>
+                  <label className="choice">
+                    <input
+                      type="checkbox"
+                      checked={lowerOk}
+                      onChange={(e) => setLowerOk(e.target.checked)}
+                    />
+                    {t("updates.lower.serversConfirm", {
+                      count: lowers,
+                      toLevel: t(`updates.channel.${targetLevel}`),
+                    })}
+                  </label>
+                </div>
+              )}
               <p className="row-actions">
                 <label>
                   {t("updates.rollout.atATime")}
@@ -706,8 +798,10 @@ function Servers() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => void run(() => startRollout(wave))}
-                  disabled={busy}
+                  onClick={() =>
+                    void run(() => startRollout(wave, lowers > 0 && lowerOk))
+                  }
+                  disabled={busy || (lowers > 0 && !lowerOk)}
                 >
                   {behind.length === 1
                     ? t("updates.rollout.updateOne", { target: rollout.target })

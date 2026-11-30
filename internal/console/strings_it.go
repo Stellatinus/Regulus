@@ -236,10 +236,11 @@ var it = strs{
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab (#319).
-	PluginInvalid: "non valido",
-	ChkUpdates:    "Aggiornamenti",
-	UpdPending:    "È disponibile la versione %s: installala dalla pagina Aggiornamenti della dashboard",
-	UpdNone:       "nessuna release più recente trovata all'ultimo controllo",
+	PluginInvalid:   "non valido",
+	ChkUpdates:      "Aggiornamenti",
+	UpdPending:      "È disponibile la versione %s: installala dalla pagina Aggiornamenti della dashboard",
+	UpdPendingLower: "È disponibile la versione %s, ma porta questo hub da %s a %s, un livello meno stabile: non viene mai installata da sola e un amministratore deve confermarla dalla pagina Aggiornamenti della dashboard",
+	UpdNone:         "nessuna release più recente trovata all'ultimo controllo",
 
 	// --- Raggiungibilità dalla rete (#369).
 	ChkLAN:       "Accesso dalla rete",

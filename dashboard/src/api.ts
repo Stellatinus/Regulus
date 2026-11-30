@@ -165,6 +165,8 @@ const HUB_ERROR_CODES = new Set([
   "not_available_to_tokens",
   "invalid_token",
   "token_rate_limited",
+  "update_lower_level",
+  "rollout_lower_level",
   "token_name_invalid",
   "token_permissions_none",
   "token_permission_forbidden",
@@ -916,6 +918,15 @@ export interface UpdateStatus {
   checking: boolean;
   latest: UpdateInfo | null;
   update_available: boolean;
+  // The release an installation would put on the hub is of a less stable
+  // level than the one it runs (#487): installing it needs a confirmation, and
+  // the automatic mode never does it by itself. Absent from an older hub.
+  lower_level?: {
+    from_version: string;
+    from_level: UpdateChannel;
+    to_version: string;
+    to_level: UpdateChannel;
+  };
   staged: UpdateStaged | null;
   downloading: boolean;
   download_error?: string;
@@ -973,8 +984,12 @@ export const checkForUpdates = () =>
 export const downloadUpdate = () =>
   request<UpdateStatus>("POST", "/api/updates/download", {});
 
-export const applyUpdate = () =>
-  request<UpdateStatus>("POST", "/api/updates/apply", {});
+export const applyUpdate = (confirmLowerLevel = false) =>
+  request<UpdateStatus>(
+    "POST",
+    "/api/updates/apply",
+    confirmLowerLevel ? { confirm_lower_level: true } : {},
+  );
 
 // Updating the servers (agents) to the version the hub runs.
 export type RolloutAgentStatus =
@@ -1006,6 +1021,11 @@ export interface RolloutStatus {
   // version (right after the hub was updated and restarted, #531); they can be
   // updated once they connect. Absent from a hub older than that.
   waiting?: RolloutAgent[];
+  // The level of the target (stable, beta or alpha) and how many candidates
+  // run a more stable level than it: updating them lowers their level and
+  // needs a confirmation, once for the group (#487). Absent from an older hub.
+  target_level?: UpdateChannel;
+  lowers_level?: number;
   // What the last rollout did, server by server.
   agents: RolloutAgent[];
   wave_size?: number;
@@ -1017,9 +1037,10 @@ export interface RolloutStatus {
 export const fetchRollout = (signal?: AbortSignal) =>
   request<RolloutStatus>("GET", "/api/updates/rollout", undefined, signal);
 
-export const startRollout = (waveSize: number) =>
+export const startRollout = (waveSize: number, confirmLowerLevel = false) =>
   request<RolloutStatus>("POST", "/api/updates/rollout", {
     wave_size: waveSize,
+    ...(confirmLowerLevel ? { confirm_lower_level: true } : {}),
   });
 
 export const stopRollout = () =>

@@ -58,9 +58,10 @@ var errorCodes = []struct {
 // Codes that no sentinel error carries: update.IsUpstream and the typed
 // errors of the fleet package.
 const (
-	codeUpstream    = "update_upstream"
-	codeInvalidName = "invalid_name"
-	codeInvalidTTL  = "invalid_token_ttl"
+	codeRolloutLowerLevel = "rollout_lower_level"
+	codeUpstream          = "update_upstream"
+	codeInvalidName       = "invalid_name"
+	codeInvalidTTL        = "invalid_token_ttl"
 )
 
 // codeOfError is the code of err, or "" when it has none.
@@ -109,6 +110,7 @@ func allErrorCodes() []string {
 		codeInternal, codeAgentNotFound, codeInvalidJSON, codeTokenNotFound, codeAgentNotEnrolled, codeInvalidTTLFormat,
 		codeLayoutsUnavailable, codeLayoutTooLarge, codeLayoutRequired, codeStreamUnavailable, codeTooManyStreams,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
+		update.CodeLowerLevel, codeRolloutLowerLevel,
 	}
 	codes = append(codes, pluginUICodes()...)
 	codes = append(codes, update.SettingsErrorCodes...)

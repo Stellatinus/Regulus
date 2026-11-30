@@ -174,4 +174,15 @@ func TestUpdatesCheck(t *testing.T) {
 	if c := updatesCheck(Snapshot{}); c.Status != OK || c.Key != "updates" {
 		t.Errorf("none pending: %+v, want OK", c)
 	}
+	// #487: a release of a less stable level names both levels in both
+	// languages and says it is not installed by itself.
+	c = updatesCheck(Snapshot{UpdateAvailable: "1.1.3-alpha.1", UpdateLowerFrom: "stable", UpdateLowerTo: "alpha"})
+	for _, got := range []string{c.Detail, c.Text} {
+		if c.Status != Warn || !strings.Contains(got, "1.1.3-alpha.1") || !strings.Contains(got, "stable") || !strings.Contains(got, "alpha") {
+			t.Errorf("lower level: %+v, want a warning that names the version and both levels", c)
+		}
+	}
+	if !strings.Contains(c.Detail, "never installed by itself") {
+		t.Errorf("lower level detail: %q", c.Detail)
+	}
 }

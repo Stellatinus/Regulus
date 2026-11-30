@@ -166,6 +166,12 @@ type Status struct {
 	Latest          *Info `json:"latest"`
 	UpdateAvailable bool  `json:"update_available"`
 
+	// LowerLevel is set when the release an installation would put on this
+	// hub (the downloaded one, or else the newest on the channel) is of a less
+	// stable level than the one the hub runs now (#487): installing it needs an
+	// explicit confirmation, and the automatic mode never does it by itself.
+	LowerLevel *LowerLevel `json:"lower_level,omitempty"`
+
 	// Staged is the downloaded and checked release waiting in the cache.
 	Staged        *Staged `json:"staged"`
 	Downloading   bool    `json:"downloading"`
@@ -207,6 +213,42 @@ type Status struct {
 	IndexDetail  string     `json:"index_detail,omitempty"`
 }
 
+// LowerLevel names both ends of an update that moves to a less stable level.
+type LowerLevel struct {
+	FromVersion string  `json:"from_version"`
+	FromLevel   Channel `json:"from_level"`
+	ToVersion   string  `json:"to_version"`
+	ToLevel     Channel `json:"to_level"`
+}
+
+// ErrLowerLevelUnconfirmed is the error of an installation that moves to a less
+// stable level and was not confirmed. The error returned is a *LowerLevelError
+// that carries both ends.
+var ErrLowerLevelUnconfirmed = errors.New("this update moves to a less stable level and must be confirmed")
+
+// CodeLowerLevel is the code of ErrLowerLevelUnconfirmed in the API.
+const CodeLowerLevel = "update_lower_level"
+
+// LowerLevelError is ErrLowerLevelUnconfirmed with what it is about.
+type LowerLevelError struct{ LowerLevel }
+
+func (e *LowerLevelError) Error() string {
+	return fmt.Sprintf("this update moves from %s %s to %s %s, a less stable level, and must be confirmed", e.FromLevel, e.FromVersion, e.ToLevel, e.ToVersion)
+}
+func (e *LowerLevelError) Is(target error) bool { return target == ErrLowerLevelUnconfirmed }
+func (e *LowerLevelError) Code() string         { return CodeLowerLevel }
+func (e *LowerLevelError) Args() map[string]any {
+	return map[string]any{"from_level": string(e.FromLevel), "from_version": e.FromVersion, "to_level": string(e.ToLevel), "to_version": e.ToVersion}
+}
+
+// ApplyOptions say how an installation is requested.
+type ApplyOptions struct {
+	// ConfirmLowerLevel is the administrator's explicit yes to an update that
+	// moves to a less stable level (stable to beta or alpha, beta to alpha).
+	// Without it such an update is refused. Never set by the hub itself.
+	ConfirmLowerLevel bool
+}
+
 // Auditor records events; *auth.Service implements it.
 type Auditor interface {
 	Record(ctx context.Context, actor, event, target, detail string)
@@ -218,9 +260,12 @@ const (
 	EventDownloaded     = "update_downloaded"
 	EventDownloadFailed = "update_download_failed"
 	EventApplyRequested = "update_apply_requested"
-	EventApplied        = "update_applied"
-	EventRolledBack     = "update_rolled_back"
-	EventApplyFailed    = "update_apply_failed"
+	// EventLowerLevelConfirmed records that an administrator confirmed an
+	// update to a less stable level (#487), next to update_apply_requested.
+	EventLowerLevelConfirmed = "update_lower_level_confirmed"
+	EventApplied             = "update_applied"
+	EventRolledBack          = "update_rolled_back"
+	EventApplyFailed         = "update_apply_failed"
 )
 
 // SystemActor is the actor of what the hub does by itself.
@@ -458,7 +503,13 @@ func (m *Manager) automatic(ctx context.Context) {
 	if last := st.LastApply; last != nil && last.Version == st.Staged.Version && last.Outcome != OutcomeApplied {
 		return
 	}
-	if _, err := m.Apply(ctx, SystemActor); err != nil && !errors.Is(err, ErrApplying) {
+	// An update to a less stable level is never installed by itself: the
+	// Updates page says so and asks an administrator (#487).
+	if st.LowerLevel != nil {
+		m.opts.Log.Info("not installing the update by itself: it moves to a less stable level and needs an administrator's confirmation", "from", st.LowerLevel.FromVersion, "to", st.LowerLevel.ToVersion)
+		return
+	}
+	if _, err := m.Apply(ctx, SystemActor, ApplyOptions{}); err != nil && !errors.Is(err, ErrApplying) {
 		m.opts.Log.Warn("installing the update", "err", err)
 	}
 }
@@ -618,7 +669,32 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 		}
 	}
 	m.applyStatus(&st)
+	st.LowerLevel = m.lowerLevel(st)
 	return st, nil
+}
+
+// lowerLevel says whether the release an installation would put on the hub
+// (the staged one, or else the newest on the channel if it is newer than the
+// hub) is of a less stable level than the hub's current one.
+func (m *Manager) lowerLevel(st Status) *LowerLevel {
+	if !m.release {
+		return nil
+	}
+	target := ""
+	switch {
+	case st.Staged != nil:
+		target = st.Staged.Version
+	case st.UpdateAvailable && st.Latest != nil:
+		target = st.Latest.Version
+	}
+	if target == "" {
+		return nil
+	}
+	tv, err := ParseVersion(target)
+	if err != nil || !LowersLevel(m.current, tv) {
+		return nil
+	}
+	return &LowerLevel{FromVersion: m.current.String(), FromLevel: m.current.Channel(), ToVersion: tv.String(), ToLevel: tv.Channel()}
 }
 
 // newer reports whether the release is newer than this build. A build that is
@@ -908,7 +984,11 @@ func (m *Manager) applyStatus(st *Status) {
 // Apply asks the helper that runs as root to install the downloaded release,
 // and returns at once. The hub restarts when the helper replaces it; the
 // outcome is in Status afterwards, and in the audit log.
-func (m *Manager) Apply(ctx context.Context, by string) (Status, error) {
+//
+// An update that moves to a less stable level (stable to beta or alpha, beta
+// to alpha) is refused with a *LowerLevelError unless opts.ConfirmLowerLevel is
+// set, and the confirmation is recorded in the audit log (#487).
+func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Status, error) {
 	if m.opts.ApplyDir == "" {
 		return Status{}, ErrApplyDisabled
 	}
@@ -927,12 +1007,20 @@ func (m *Manager) Apply(ctx context.Context, by string) (Status, error) {
 	if err := m.opts.Stager.Verify(*st.Staged); err != nil {
 		return Status{}, err
 	}
+	low := st.LowerLevel
+	if low != nil && !opts.ConfirmLowerLevel {
+		return Status{}, &LowerLevelError{*low}
+	}
 	if err := os.MkdirAll(m.opts.ApplyDir, 0o700); err != nil {
 		return Status{}, err
 	}
 	req := ApplyRequest{Version: st.Staged.Version, RequestedBy: by, RequestedAt: m.opts.Now().UTC()}
 	if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
 		return Status{}, err
+	}
+	if low != nil {
+		m.audit(auth.WithCode(ctx, auth.CodeLowerLevel, "from_level", string(low.FromLevel), "from_version", low.FromVersion, "to_level", string(low.ToLevel), "to_version", low.ToVersion), by, EventLowerLevelConfirmed, req.Version, fmt.Sprintf("from %s %s to %s %s", low.FromLevel, low.FromVersion, low.ToLevel, low.ToVersion))
+		m.opts.Log.Warn("update to a less stable level confirmed", "from", low.FromVersion, "to", low.ToVersion, "by", by)
 	}
 	m.audit(auth.WithCode(ctx, auth.CodeFromVersion, "version", m.opts.Version), by, EventApplyRequested, req.Version, fmt.Sprintf("from %s", m.opts.Version))
 	m.opts.Log.Info("update requested", "version", req.Version, "by", by)

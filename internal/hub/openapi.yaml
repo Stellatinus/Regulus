@@ -533,12 +533,23 @@ paths:
         Follow `applying`, then `last_apply` (`applied`, `rolled_back` or
         `failed`). Answers 409 when installing is turned off (`updates.apply`),
         nothing is downloaded, the download was not verified by its signature, or
-        an installation is already running. The body must be empty (`{}`).
+        an installation is already running. **An update to a less stable level**
+        (stable to beta or alpha, beta to alpha; `lower_level` in the status names
+        both ends, a release candidate is beta level) is refused with 409 and the
+        code `update_lower_level` unless the body has `confirm_lower_level: true`;
+        the confirmation is recorded in the audit log
+        (`update_lower_level_confirmed`), and the automatic mode never installs
+        such an update by itself. A client that does not know the field sends `{}`
+        and is refused only for such an update (#487).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false }
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm_lower_level: { type: boolean, description: "The administrator's explicit yes to an update that moves to a less stable level." }
       responses:
         "202":
           description: The request was left for the helper.
@@ -600,6 +611,7 @@ paths:
                   type: array
                   items: { type: string }
                 wave_size: { type: integer, minimum: 1, maximum: 100 }
+                confirm_lower_level: { type: boolean, description: "The administrator's yes, once for the whole group, to servers that run a more stable level than the version they would get (the hub's). Without it such a rollout is refused with 409 and the code `rollout_lower_level` (#487)." }
       responses:
         "202":
           description: The rollout started.
@@ -2156,6 +2168,15 @@ components:
             - { $ref: "#/components/schemas/UpdateInfo" }
             - { type: "null" }
         update_available: { type: boolean }
+        lower_level:
+          type: object
+          description: Present when the release an installation would put on the hub (the downloaded one, or else the newest on the channel) is of a less stable level than the one the hub runs. Installing it needs `confirm_lower_level` (#487).
+          required: [from_version, from_level, to_version, to_level]
+          properties:
+            from_version: { type: string }
+            from_level: { type: string, enum: [stable, beta, alpha] }
+            to_version: { type: string }
+            to_level: { type: string, enum: [stable, beta, alpha] }
         staged:
           oneOf:
             - { $ref: "#/components/schemas/UpdateStaged" }
@@ -2210,6 +2231,8 @@ components:
         agents:
           type: array
           items: { $ref: "#/components/schemas/RolloutAgent" }
+        target_level: { type: string, enum: [stable, beta, alpha], description: The level of `target`. }
+        lowers_level: { type: integer, description: "How many `candidates` run a more stable level than `target`: updating them moves them to a less stable one and needs `confirm_lower_level` (#487)." }
         wave_size: { type: integer }
         started_by: { type: string }
         started_at: { type: [string, "null"], format: date-time }
