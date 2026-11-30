@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, MetricsPoint, User } from "./api";
@@ -251,5 +251,28 @@ describe("what the node telemetry remembers (#614)", () => {
     await u.click(screen.getByRole("button", { name: "Load avg" }));
     expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
     vi.restoreAllMocks();
+  });
+});
+
+describe("reading the telemetry charts at a point (#615)", () => {
+  it("shows the value and the time under the pointer on every card, with its unit", async () => {
+    await openWindow(web);
+    await waitFor(() => expect(within(card("cpu")).getByText("82%")).toBeInTheDocument());
+    for (const [id, text] of [
+      ["cpu", "82%"],
+      ["ram", "25% (2.0 GiB of 8.0 GiB)"],
+      ["disk", "30%"],
+    ] as const) {
+      const plot = card(id).querySelector(".chart-hover") as HTMLElement;
+      plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 30, width: 100, height: 30, x: 0, y: 0, toJSON: () => ({}) });
+      fireEvent.pointerMove(plot, { clientX: 40 });
+      expect(card(id).querySelector(".chart-tip-value")).toHaveTextContent(text);
+      expect(card(id).querySelector(".chart-cursor")).not.toBeNull();
+      fireEvent.pointerLeave(plot);
+      expect(card(id).querySelector(".chart-tip")).toBeNull();
+    }
+    // The keyboard reaches the network card as well.
+    const net = card("net").querySelector(".chart-hover") as HTMLElement;
+    expect(net).toHaveAttribute("tabindex", "0");
   });
 });

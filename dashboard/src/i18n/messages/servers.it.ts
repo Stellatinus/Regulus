@@ -171,6 +171,8 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.chart.range": "Intervallo di tempo",
   "servers.chart.range10": "10 minuti",
   "servers.chart.range60": "1 ora",
+  "servers.chart.hint": "Usa le frecce sinistra e destra per leggere il valore in ogni punto.",
+  "servers.chart.average": "media sull'intervallo",
   "servers.chart.collecting": "Raccolta dei dati…",
   "servers.chart.lastMinutes": "ultimi {minutes} min",
 

@@ -187,6 +187,8 @@ export const servers = {
   "servers.chart.range10": "10 minutes",
   "servers.chart.range60": "1 hour",
   "servers.chart.collecting": "Collecting data…",
+  "servers.chart.hint": "Use the left and right arrow keys to read the value at each point.",
+  "servers.chart.average": "average over the interval",
   "servers.chart.lastMinutes": "last {minutes} min",
 
   // The dashboard.
