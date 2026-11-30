@@ -17,16 +17,16 @@ export function ServicesPage() {
   const store = tab === "store";
   return (
     <section aria-labelledby="services-heading">
-      <div className="section-header">
+      <div className="section-header services-header">
         <div>
           <h2 id="services-heading">{t("services.title")}</h2>
           <p>{t("services.subtitle")}</p>
         </div>
-        <nav className="admin-tabs" aria-label={t("services.tabs")}>
-          <a href="#/plugins" aria-current={store ? undefined : "page"}>
+        <nav className="segmented-tabs" aria-label={t("services.tabs")}>
+          <a className="seg-tab" href="#/plugins" aria-current={store ? undefined : "page"}>
             {t("services.tab.installed")}
           </a>
-          <a href="#/plugins/store" aria-current={store ? "page" : undefined}>
+          <a className="seg-tab" href="#/plugins/store" aria-current={store ? "page" : undefined}>
             {t("services.tab.store")}
           </a>
         </nav>

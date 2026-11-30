@@ -158,19 +158,23 @@ describe("the Nodes page", () => {
     const dialog = await screen.findByRole("dialog", { name: /Web/ });
     // The list stays behind the window.
     expect(screen.getByRole("link", { name: "Open the node Hub" })).toBeInTheDocument();
-    const parts = within(dialog).getByRole("radiogroup", { name: "What to show of the node" });
-    expect(within(parts).getByRole("radio", { name: "General" })).toBeChecked();
+    const parts = within(dialog).getByRole("tablist", { name: "What to show of the node" });
+    expect(within(parts).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
 
-    await user.click(within(parts).getByRole("radio", { name: "SSH terminal" }));
-    expect(within(parts).getByRole("radio", { name: "SSH terminal" })).toBeChecked();
-    expect(within(dialog).getByText(/will open here/)).toBeInTheDocument();
-    expect(within(dialog).queryByRole("region", { name: "CPU" })).not.toBeInTheDocument();
+    await user.click(within(parts).getByRole("tab", { name: "SSH terminal" }));
+    expect(within(parts).getByRole("tab", { name: "SSH terminal" })).toHaveAttribute("aria-selected", "true");
+    // Drawn as the design draws it, but off: no node access exists yet (#236).
+    expect(within(dialog).getByText(/designed \(#236\) but not built yet/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "uname -a" })).toBeDisabled();
+    expect(within(dialog).getByRole("textbox", { name: "Command" })).toBeDisabled();
+    expect(within(dialog).queryByText("Real-time telemetry")).not.toBeInTheDocument();
 
-    await user.click(within(parts).getByRole("radio", { name: "File editor" }));
-    expect(within(dialog).getByText(/file manager and editor/)).toBeInTheDocument();
+    await user.click(within(parts).getByRole("tab", { name: "File editor" }));
+    expect(within(dialog).getByText(/designed \(#237\) but not built yet/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Download" })).toBeDisabled();
 
-    await user.click(within(parts).getByRole("radio", { name: "General" }));
-    expect(within(dialog).getByRole("region", { name: "CPU" })).toBeInTheDocument();
+    await user.click(within(parts).getByRole("tab", { name: "General" }));
+    expect(within(dialog).getByText("Real-time telemetry")).toBeInTheDocument();
   });
 
   it("closes the node window with the button, with Escape and with a click outside", async () => {

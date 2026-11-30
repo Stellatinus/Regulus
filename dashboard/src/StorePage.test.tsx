@@ -73,11 +73,11 @@ describe("StorePage", () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: "Disks" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Hello world" })).toBeInTheDocument();
-    expect(screen.getByText("Not installed")).toBeInTheDocument();
+    expect(screen.getByText(/Not installed/)).toBeInTheDocument();
     expect(screen.getByText(/Installed 0\.1\.0/)).toBeInTheDocument();
     expect(screen.getByText(/Update to 0\.2\.0/)).toBeInTheDocument();
     // The newest version of Disks cannot run here, so the offered one is 0.1.0.
-    expect(screen.getByText(/Version 0\.1\.0 · from regulus-plugins/)).toBeInTheDocument();
+    expect(screen.getByText("v0.1.0 · regulus-plugins")).toBeInTheDocument();
   });
 
   it("searches and filters", async () => {
@@ -95,9 +95,11 @@ describe("StorePage", () => {
     expect(screen.getByRole("heading", { name: "Hello world" })).toBeInTheDocument();
     await u.click(screen.getByRole("switch", { name: /Downloaded/ }));
     expect(screen.getByRole("heading", { name: "Disks" })).toBeInTheDocument();
-    await u.selectOptions(screen.getByRole("combobox"), "feature");
+    // The kinds are the design's category pills.
+    await u.click(screen.getByRole("button", { name: "Features" }));
+    expect(screen.getByRole("button", { name: "Features" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("heading", { name: "Hello world" })).not.toBeInTheDocument();
-    await u.selectOptions(screen.getByRole("combobox"), "other");
+    await u.click(screen.getByRole("button", { name: "Other" }));
     expect(screen.getByText("No plugin matches the search and filters.")).toBeInTheDocument();
   });
 
@@ -216,7 +218,7 @@ describe("StorePage", () => {
     const dialog = await screen.findByRole("dialog", { hidden: true });
     expect(within(dialog).getByText("disks.read")).toBeInTheDocument();
     expect(within(dialog).getByText("inventory.read@1 (optional)")).toBeInTheDocument();
-    const bad = within(dialog).getByText("0.2.0").closest("li");
+    const bad = within(dialog).getByText("0.2.0").closest(".spec-row");
     expect(bad).toHaveAttribute("aria-disabled", "true");
     expect(bad).toHaveTextContent("Cannot run here: needs Regulus >=0.5.0");
   });
@@ -478,7 +480,7 @@ describe("progress of an install (#530)", () => {
     await waitFor(() => expect(screen.getByRole("progressbar", { name: "Disks" })).not.toHaveAttribute("aria-valuenow"), { timeout: 3000 });
     expect(screen.getByRole("progressbar", { name: "Disks" })).toHaveAttribute("aria-valuetext", "Verifying the signature and the checksum");
     progress = running({ step: "installing", percent: -1 });
-    expect(await screen.findByText("Installing", { selector: "p[aria-live]" }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText("Installing", { selector: "span[aria-live]" }, { timeout: 3000 })).toBeInTheDocument();
     // The hub says it is done (it keeps the record for a minute), then answers the request.
     progress = running({ state: "done", step: undefined, percent: -1 });
     finish(undefined);

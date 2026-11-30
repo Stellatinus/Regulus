@@ -120,7 +120,7 @@ describe("DisksPanel on the page of a server", () => {
     const seen: string[] = [];
     mockHub(seen);
     renderAs(viewer);
-    expect(await screen.findByText("Web")).toBeInTheDocument();
+    expect(await screen.findByText("Real-time telemetry")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Physical disks" })).not.toBeInTheDocument();
     expect(seen.some((p) => p.includes("disks"))).toBe(false);
   });

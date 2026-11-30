@@ -487,10 +487,16 @@ describe("ServerPage", () => {
     renderAs(viewer, <ServerPage id="web1" />);
 
     expect(await screen.findByRole("dialog", { name: /Web/ })).toBeInTheDocument();
-    expect(screen.getAllByText("web1.lan").length).toBeGreaterThan(0); // header and fact
+    expect(screen.getAllByText("web1.lan").length).toBeGreaterThan(0); // the header
     expect(screen.getByText("Ubuntu 24.04 amd64")).toBeInTheDocument();
-    for (const title of ["System", "CPU", "Memory", "Network", "Disk usage"]) {
-      expect(screen.getByRole("region", { name: title })).toBeInTheDocument();
+    // The four cards of design v3.2 (waiting for the first report here) and the
+    // rows of its identity panel.
+    expect(screen.getByText("Real-time telemetry")).toBeInTheDocument();
+    for (const metric of ["cpu", "ram", "disk", "net"]) {
+      expect(document.querySelector(`[data-metric="${metric}"]`)).not.toBeNull();
+    }
+    for (const row of ["Server name", "Kernel", "Agent version", "Last contact"]) {
+      expect(screen.getByText(row)).toBeInTheDocument();
     }
     // A viewer cannot manage the server, and the window has no Management
     // section: the pencil is the only way to manage a node (#515).
@@ -503,7 +509,14 @@ describe("ServerPage", () => {
     const limited: Agent = { ...online, collector: "linux", unavailable: ["memory", "disks"], container: "docker" };
     mockHub({ "GET /api/agents/web1": () => ({ data: limited }) });
     renderAs(viewer, <ServerPage id="web1" />);
-    expect(await screen.findByText("limited: the agent cannot read the memory, the disks")).toBeInTheDocument();
+    await screen.findByText("Real-time telemetry");
+    // The cards of what the agent cannot read say so instead of showing a zero.
+    for (const metric of ["ram", "disk"]) {
+      const card = document.querySelector(`[data-metric="${metric}"]`) as HTMLElement;
+      expect(within(card).getByText("not available")).toBeInTheDocument();
+      expect(within(card).getByText("—")).toBeInTheDocument();
+    }
+    expect(within(document.querySelector('[data-metric="cpu"]') as HTMLElement).queryByText("not available")).not.toBeInTheDocument();
     expect(screen.getByText("docker")).toBeInTheDocument();
   });
 
@@ -512,7 +525,8 @@ describe("ServerPage", () => {
     renderAs(viewer, <ServerPage id="db1" />);
 
     expect(await screen.findByRole("status")).toHaveTextContent("offline");
-    expect(screen.queryByRole("region", { name: "CPU" })).not.toBeInTheDocument();
+    // Its cards are dimmed and show a dash.
+    expect(document.querySelector('[data-metric="cpu"]')?.className).toContain("dim");
     expect(screen.getAllByText(/^2h .*ago$/).length).toBeGreaterThan(0);
   });
 
@@ -525,8 +539,8 @@ describe("ServerPage", () => {
     expect(notice).toHaveTextContent("2h");
     expect(notice).toHaveTextContent("last known");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    // The notice comes before the facts.
-    expect(notice.compareDocumentPosition(screen.getByText("Host")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The notice comes before the telemetry.
+    expect(notice.compareDocumentPosition(screen.getByText("Real-time telemetry")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("says that a stale server has not reported, and keeps the page", async () => {

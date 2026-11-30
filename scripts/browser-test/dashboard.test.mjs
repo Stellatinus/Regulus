@@ -152,7 +152,9 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
         // The page of a server too, with its charts.
         await page.goto("/#/servers");
         await page.getByRole("link", { name: "Open the node web1" }).click();
-        await page.getByRole("heading", { name: "CPU" }).waitFor({ timeout: 30000 });
+        // The CPU telemetry card of the design (.telemetry-card); its label is
+        // a caption, not a heading.
+        await page.locator('.telemetry-card[data-metric="cpu"]').waitFor({ timeout: 30000 });
         // Measure the settled page, as for the other routes: the disks panel
         // (and its badges) arrives from its own request.
         await page.waitForLoadState("networkidle");
