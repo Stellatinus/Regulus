@@ -82,6 +82,8 @@ export const core = {
   "hub.error.internal_error": "The hub hit an internal error. Look at the hub's log.",
   "hub.error.invalid_json": "The hub could not read the request.",
   "hub.error.invalid_limit": "The limit must be a positive number.",
+  "hub.error.invalid_group": "The group is not one of the known event groups.",
+  "hub.error.invalid_before": "The entry id is not valid.",
   "hub.error.unsupported_media_type": "The hub accepts only JSON requests.",
   "hub.error.cross_origin": "The hub refused a request that came from another site.",
   "hub.error.login_expired": "This sign-in expired. Go back and sign in again.",

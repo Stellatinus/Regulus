@@ -202,8 +202,15 @@ func (s *Service) RevokeSession(ctx context.Context, user User, id string) error
 
 // Audit returns the most recent account events, newest first.
 func (s *Service) Audit(ctx context.Context, limit int) ([]AuditEntry, error) {
+	return s.AuditFiltered(ctx, AuditFilter{}, limit)
+}
+
+// AuditFiltered returns the events that match f, newest first (#565). Filters
+// run in the database, so they reach every entry the hub still keeps.
+func (s *Service) AuditFiltered(ctx context.Context, f AuditFilter, limit int) ([]AuditEntry, error) {
 	limit = min(max(limit, 1), 500)
-	return s.store.listAudit(ctx, limit)
+	f.Query = clip(f.Query, 200)
+	return s.store.listAudit(ctx, f, limit)
 }
 
 func usernameForAudit(u string) string { return strings.ToLower(clip(strings.TrimSpace(u), 64)) }

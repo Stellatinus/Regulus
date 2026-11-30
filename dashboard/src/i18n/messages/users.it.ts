@@ -79,6 +79,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.auditGroup.other": "Altro",
   "users.audit.noMatch": "Nessuna voce corrisponde al filtro.",
   "users.audit.loadFailed": "Impossibile caricare l'attività: {message}",
+  "users.audit.loadMore": "Carica altre",
+  "users.audit.loadingMore": "Caricamento…",
   "users.audit.empty": "Ancora niente.",
   "users.audit.when": "Quando",
   "users.audit.who": "Chi",

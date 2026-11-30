@@ -83,6 +83,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.internal_error": "L'hub ha avuto un errore interno. Guarda il log dell'hub.",
   "hub.error.invalid_json": "L'hub non è riuscito a leggere la richiesta.",
   "hub.error.invalid_limit": "Il limite deve essere un numero positivo.",
+  "hub.error.invalid_group": "Il gruppo non è tra i gruppi di eventi noti.",
+  "hub.error.invalid_before": "L'id della voce non è valido.",
   "hub.error.unsupported_media_type": "L'hub accetta solo richieste JSON.",
   "hub.error.cross_origin": "L'hub ha rifiutato una richiesta arrivata da un altro sito.",
   "hub.error.login_expired": "Questo accesso è scaduto. Torna indietro e accedi di nuovo.",

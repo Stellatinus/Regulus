@@ -77,6 +77,8 @@ export const users = {
   "users.auditGroup.other": "Other",
   "users.audit.noMatch": "No entry matches the filter.",
   "users.audit.loadFailed": "Could not load the activity: {message}",
+  "users.audit.loadMore": "Load more",
+  "users.audit.loadingMore": "Loading…",
   "users.audit.empty": "Nothing yet.",
   "users.audit.when": "When",
   "users.audit.who": "Who",

@@ -196,6 +196,8 @@ const HUB_ERROR_CODES = new Set([
   "internal_error",
   "invalid_json",
   "invalid_limit",
+  "invalid_group",
+  "invalid_before",
   "unsupported_media_type",
   "cross_origin",
   "login_expired",
@@ -744,8 +746,24 @@ export const updateRole = (
 export const deleteRole = (name: Role) =>
   request<void>("DELETE", `/api/roles/${encodeURIComponent(name)}`, {});
 
-export const fetchAudit = (limit = 100, signal?: AbortSignal) =>
-  request<AuditEntry[]>("GET", `/api/audit?limit=${limit}`, undefined, signal);
+// The filters GET /api/audit takes (#565); the hub applies them to every entry
+// it keeps, not only to the page.
+export interface AuditQuery {
+  actor?: string;
+  group?: string;
+  q?: string;
+  // The id of the last entry already loaded: the page after it is asked for.
+  before?: number;
+}
+
+export const fetchAudit = (limit = 100, signal?: AbortSignal, query: AuditQuery = {}) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (query.actor) params.set("actor", query.actor);
+  if (query.group) params.set("group", query.group);
+  if (query.q) params.set("q", query.q);
+  if (query.before) params.set("before", String(query.before));
+  return request<AuditEntry[]>("GET", `/api/audit?${params}`, undefined, signal);
+};
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {
