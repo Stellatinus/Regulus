@@ -147,6 +147,8 @@ function Version({
   const [confirming, setConfirming] = useState(false);
   // The yes to an update that moves to a less stable level (#487).
   const low = status.lower_level;
+  // Units an update from the dashboard left behind (#254).
+  const host = status.host;
   const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
@@ -252,6 +254,32 @@ function Version({
             </p>
           )}
         </>
+      )}
+
+      {host && (
+        <div
+          role="status"
+          className="note warn"
+          aria-label={t("updates.host.label")}
+        >
+          <p>{t("updates.host.intro")}</p>
+          {(host.differ?.length ?? 0) > 0 && (
+            <p>
+              {t("updates.host.differ", { units: (host.differ ?? []).join(", ") })}
+            </p>
+          )}
+          {(host.missing?.length ?? 0) > 0 && (
+            <p>
+              {t("updates.host.missing", {
+                units: (host.missing ?? []).join(", "),
+              })}
+            </p>
+          )}
+          <p>{t("updates.host.fix")}</p>
+          <pre className="notes">
+            {`curl -fsSLO https://github.com/Stellatinus/Regulus/releases/download/v${status.current_version}/install.sh && sh install.sh --version ${status.current_version}`}
+          </pre>
+        </div>
       )}
 
       {low && (

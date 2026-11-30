@@ -2168,6 +2168,12 @@ components:
             - { $ref: "#/components/schemas/UpdateInfo" }
             - { type: "null" }
         update_available: { type: boolean }
+        host:
+          type: object
+          description: What an update from the dashboard left behind (#254). It replaces only the executable, so a release that changed or added a systemd unit has not put it on the machine. Present only when installing from the dashboard is on and a unit differs from, or is missing against, the ones this version ships; a unit with a copy in /etc/systemd/system is not reported.
+          properties:
+            differ: { type: array, items: { type: string }, description: Units whose installed copy is not the one this version ships. }
+            missing: { type: array, items: { type: string }, description: Units this version ships for a hub that are installed nowhere. }
         lower_level:
           type: object
           description: Present when the release an installation would put on the hub (the downloaded one, or else the newest on the channel) is of a less stable level than the one the hub runs. Installing it needs `confirm_lower_level` (#487).

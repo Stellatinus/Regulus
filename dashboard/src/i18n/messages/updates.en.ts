@@ -124,6 +124,14 @@ export const updates = {
   "updates.rollout.behindOne": "1 server runs an older version.",
   "updates.rollout.behindMany": "{count} servers run an older version.",
   "updates.rollout.behindLabel": "Servers behind",
+  "updates.host.label": "Units to refresh",
+  "updates.host.intro":
+    "An update from the dashboard replaces only the program, so a release that changes or adds a systemd unit does not put it on this server by itself.",
+  "updates.host.differ":
+    "These units differ from the ones this version ships: {units}.",
+  "updates.host.missing": "These units are not installed: {units}.",
+  "updates.host.fix":
+    "If you did not change them yourself, refresh them once from a terminal on this server:",
   "updates.lower.label": "Less stable level",
   "updates.lower.warning":
     "You are on {fromLevel} {fromVersion} and this installs {toLevel} {toVersion}, a less stable level.",

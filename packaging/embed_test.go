@@ -6,6 +6,31 @@ import (
 	"testing"
 )
 
+// Every unit file of the package is embedded: a unit added to packaging/ that
+// is not in the embedded set would never be compared with the installed one
+// (#254).
+func TestEveryUnitFileIsEmbedded(t *testing.T) {
+	entries, err := os.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".service") && !strings.HasSuffix(e.Name(), ".path") {
+			continue
+		}
+		n++
+		got, err := Units.ReadFile(e.Name())
+		disk, derr := os.ReadFile(e.Name())
+		if err != nil || derr != nil || string(got) != string(disk) {
+			t.Errorf("%s is not embedded as it is on disk", e.Name())
+		}
+	}
+	if n < 10 {
+		t.Errorf("only %d unit files found in packaging/", n)
+	}
+}
+
 // The embedded units are the files of the package, not copies: this fails if
 // one is not embedded or does not say what the helper needs.
 func TestEmbeddedUnitsAreThePackagesFiles(t *testing.T) {

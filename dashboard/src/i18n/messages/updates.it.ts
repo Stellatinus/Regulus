@@ -128,6 +128,14 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.rollout.behindMany":
     "{count} server eseguono una versione più vecchia.",
   "updates.rollout.behindLabel": "Server indietro",
+  "updates.host.label": "Unit da aggiornare",
+  "updates.host.intro":
+    "Un aggiornamento dalla dashboard sostituisce solo il programma, quindi una release che cambia o aggiunge una unit di systemd non la mette da sola su questo server.",
+  "updates.host.differ":
+    "Queste unit sono diverse da quelle che questa versione distribuisce: {units}.",
+  "updates.host.missing": "Queste unit non sono installate: {units}.",
+  "updates.host.fix":
+    "Se non le hai modificate tu, aggiornale una volta da un terminale su questo server:",
   "updates.lower.label": "Livello meno stabile",
   "updates.lower.warning":
     "Stai usando {fromLevel} {fromVersion} e questo installa {toLevel} {toVersion}, un livello meno stabile.",

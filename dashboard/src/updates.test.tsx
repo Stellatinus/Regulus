@@ -604,6 +604,37 @@ describe("UpdatesPage", () => {
     );
   });
 
+  // #254: units that an update from the dashboard left behind.
+  it("tells the manual step when units differ from this version's", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            current_version: "0.2.0",
+            host: {
+              differ: ["regulus.service"],
+              missing: ["regulus-update-recover.service"],
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    const note = await screen.findByRole("status", { name: "Units to refresh" });
+    expect(note).toHaveTextContent("replaces only the program");
+    expect(note).toHaveTextContent("differ from the ones this version ships: regulus.service.");
+    expect(note).toHaveTextContent("not installed: regulus-update-recover.service.");
+    expect(note).toHaveTextContent("sh install.sh --version 0.2.0");
+  });
+
+  it("shows nothing about units when there is nothing to refresh", async () => {
+    mockHub({ "GET /api/updates": [{ data: base }] });
+    renderPage();
+    await screen.findByRole("region", { name: "Version" });
+    expect(screen.queryByRole("status", { name: "Units to refresh" })).toBeNull();
+  });
+
   it("says nothing about levels for an update that does not lower it", async () => {
     mockHub({ "GET /api/updates": [{ data: ready }] });
     renderPage();

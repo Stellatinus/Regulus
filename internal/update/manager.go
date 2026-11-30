@@ -166,6 +166,12 @@ type Status struct {
 	Latest          *Info `json:"latest"`
 	UpdateAvailable bool  `json:"update_available"`
 
+	// Host says what an update from the dashboard left behind on this machine
+	// (units that differ from the ones this version ships, or that are
+	// missing), so the Updates page can tell an administrator the manual step.
+	// Absent when there is nothing to tell (#254).
+	Host *HostDrift `json:"host,omitempty"`
+
 	// LowerLevel is set when the release an installation would put on this
 	// hub (the downloaded one, or else the newest on the channel) is of a less
 	// stable level than the one the hub runs now (#487): installing it needs an
@@ -211,6 +217,34 @@ type Status struct {
 	Index        *IndexInfo `json:"index,omitempty"`
 	IndexProblem string     `json:"index_problem,omitempty"`
 	IndexDetail  string     `json:"index_detail,omitempty"`
+}
+
+// HostDrift is the units that differ from, or are missing against, this
+// version's (see internal/hostsync, Drift).
+type HostDrift struct {
+	Differ  []string `json:"differ,omitempty"`
+	Missing []string `json:"missing,omitempty"`
+}
+
+// hostDriftEvery is how long an answer of Options.HostDrift is kept.
+const hostDriftEvery = 30 * time.Second
+
+// hostDrift returns the cached answer of Options.HostDrift, or nil.
+func (m *Manager) hostDrift() *HostDrift {
+	if m.opts.HostDrift == nil || m.opts.ApplyDir == "" || !m.release {
+		return nil
+	}
+	m.driftMu.Lock()
+	defer m.driftMu.Unlock()
+	if now := m.opts.Now(); m.driftAt.IsZero() || now.Sub(m.driftAt) >= hostDriftEvery {
+		d := m.opts.HostDrift()
+		m.drift, m.driftAt = d, now
+	}
+	if len(m.drift.Differ) == 0 && len(m.drift.Missing) == 0 {
+		return nil
+	}
+	d := m.drift
+	return &d
 }
 
 // LowerLevel names both ends of an update that moves to a less stable level.
@@ -322,6 +356,11 @@ type Options struct {
 	// ApplyDir is the directory shared with the root helper (see ApplyDir);
 	// empty when installing from the dashboard is turned off.
 	ApplyDir string
+	// HostDrift, when set, says which systemd units on this machine are not
+	// the ones this version ships (#254). It only reads. It is asked at most
+	// every host-drift interval and only while installing from the dashboard
+	// is on, since only then does an update leave units behind.
+	HostDrift func() HostDrift
 	// Enabled is false when the hub must not contact the release server.
 	Enabled    bool
 	CheckEvery time.Duration
@@ -373,6 +412,12 @@ type Manager struct {
 	staging   bool
 	stageErr  string
 	lastCheck time.Time
+
+	// driftMu guards the last answer of Options.HostDrift. It is not mu:
+	// Status runs with mu held.
+	driftMu sync.Mutex
+	drift   HostDrift
+	driftAt time.Time
 
 	statusSocket  string // why the hub has no local status socket (#338)
 	trustFallback string // why the embedded Sigstore root is in use (#214)
@@ -670,6 +715,7 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 	}
 	m.applyStatus(&st)
 	st.LowerLevel = m.lowerLevel(st)
+	st.Host = m.hostDrift()
 	return st, nil
 }
 

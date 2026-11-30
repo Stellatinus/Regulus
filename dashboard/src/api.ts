@@ -921,6 +921,11 @@ export interface UpdateStatus {
   // The release an installation would put on the hub is of a less stable
   // level than the one it runs (#487): installing it needs a confirmation, and
   // the automatic mode never does it by itself. Absent from an older hub.
+  // Systemd units that differ from the ones this version ships, or are
+  // missing: an update from the dashboard replaces only the executable, so a
+  // release that changed or added a unit left them behind (#254). Absent when
+  // there is nothing to tell, and from an older hub.
+  host?: { differ?: string[]; missing?: string[] };
   lower_level?: {
     from_version: string;
     from_level: UpdateChannel;
