@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { Agent, MetricsPoint } from "./api";
+import { diskPercent, metricCards, thin, visibleCards } from "./telemetry";
+
+const agent: Agent = { id: "a", version: "1", status: "connected", connected_at: null, last_heartbeat: null, metrics_at: null, uptime_seconds: null };
+
+const point = (over: Partial<MetricsPoint> = {}): MetricsPoint => ({
+  at: "2026-11-30T10:00:00Z",
+  cpu_percent: 10,
+  load_1: 0.1,
+  load_5: 0.1,
+  load_15: 0.1,
+  memory_total_bytes: 1000,
+  memory_used_bytes: 100,
+  memory_available_bytes: 900,
+  swap_total_bytes: 0,
+  swap_used_bytes: 0,
+  uptime_seconds: 60,
+  disks: [{ mount_point: "/", filesystem: "ext4", total_bytes: 1000, used_bytes: 500 }],
+  networks: [{ interface: "eth0", rx_bytes: 0, tx_bytes: 0, rx_bytes_per_sec: 100, tx_bytes_per_sec: 50 }],
+  ...over,
+});
+
+const byId = (cards: ReturnType<typeof metricCards>, id: string) => cards.find((c) => c.id === id)!;
+
+describe("metricCards (the thresholds of design v3.2)", () => {
+  it("is urgent from 70% of CPU, 75% of memory and 70% of disk, and turns CPU and memory amber from 75%", () => {
+    const calm = metricCards(agent, [point({ cpu_percent: 69, memory_used_bytes: 749 })]);
+    expect(calm.some((c) => c.urgent)).toBe(false);
+    const busy = metricCards(agent, [point({ cpu_percent: 70, memory_used_bytes: 750, disks: [{ mount_point: "/", filesystem: "ext4", total_bytes: 100, used_bytes: 70 }] })]);
+    expect(byId(busy, "cpu").urgent).toBe(true);
+    expect(byId(busy, "cpu").color).toBe("#38bdf8"); // urgent, not amber yet
+    expect(byId(busy, "ram").urgent).toBe(true);
+    expect(byId(busy, "ram").color).toBe("#f59e0b");
+    expect(byId(busy, "disk").urgent).toBe(true);
+    expect(byId(busy, "disk").color).toBe("#06b6d4"); // the disk card keeps its colour
+  });
+
+  it("takes the fullest file system for the disk card and ignores the empty ones", () => {
+    const p = point({
+      disks: [
+        { mount_point: "/", filesystem: "ext4", total_bytes: 1000, used_bytes: 100 },
+        { mount_point: "/data", filesystem: "ext4", total_bytes: 1000, used_bytes: 900 },
+        { mount_point: "/proc", filesystem: "proc", total_bytes: 0, used_bytes: 0 },
+      ],
+    });
+    expect(diskPercent(p)).toBe(90);
+    expect(diskPercent(point({ disks: [] }))).toBeNull();
+  });
+
+  it("never calls the traffic urgent (the hub knows no link capacity) and draws it against the busiest report", () => {
+    const quiet = point({ networks: [{ interface: "eth0", rx_bytes: 0, tx_bytes: 0, rx_bytes_per_sec: 10, tx_bytes_per_sec: 10 }] });
+    const loud = point({ networks: [{ interface: "eth0", rx_bytes: 0, tx_bytes: 0, rx_bytes_per_sec: 1e9, tx_bytes_per_sec: 1e9 }] });
+    const net = byId(metricCards(agent, [quiet, loud]), "net");
+    expect(net.urgent).toBe(false);
+    expect(net.available).toBe(true);
+    expect(net.history[1]).toBe(100);
+    expect(net.history[0]).toBeLessThan(1);
+  });
+
+  it("says a part is unreadable, and shows no history for it, instead of a zero", () => {
+    const cards = metricCards({ ...agent, unavailable: ["memory"] }, [point({ unavailable: ["memory"], memory_total_bytes: 0, memory_used_bytes: 0 })]);
+    const ram = byId(cards, "ram");
+    expect(ram.unreadable).toBe(true);
+    expect(ram.available).toBe(false);
+    expect(ram.history).toEqual([]);
+    expect(byId(cards, "cpu").unreadable).toBe(false);
+  });
+
+  it("has no value before the first report, and a null CPU is not a zero", () => {
+    expect(metricCards(agent, []).every((c) => !c.available && !c.urgent)).toBe(true);
+    const cards = metricCards(agent, [point({ cpu_percent: null })]);
+    expect(byId(cards, "cpu").available).toBe(false);
+  });
+});
+
+describe("visibleCards", () => {
+  const cards = metricCards(agent, [point({ cpu_percent: 90 })]);
+  it("shows CPU and memory as partial, everything as complete, and only the urgent ones", () => {
+    expect(visibleCards(cards, "partial", true).map((c) => c.id)).toEqual(["cpu", "ram"]);
+    expect(visibleCards(cards, "complete", true)).toHaveLength(4);
+    expect(visibleCards(cards, "urgent", true).map((c) => c.id)).toEqual(["cpu"]);
+  });
+  it("has nothing urgent while the node is not online", () => {
+    expect(visibleCards(cards, "urgent", false)).toEqual([]);
+  });
+});
+
+describe("thin", () => {
+  it("keeps a short series as it is and spreads a long one, ending on the last value", () => {
+    expect(thin([1, 2, 3], 40)).toEqual([1, 2, 3]);
+    const long = Array.from({ length: 500 }, (_, i) => i);
+    const out = thin(long, 40);
+    expect(out).toHaveLength(40);
+    expect(out[0]).toBe(0);
+    expect(out.at(-1)).toBe(499);
+  });
+});

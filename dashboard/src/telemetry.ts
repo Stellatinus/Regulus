@@ -1,0 +1,111 @@
+import type { Agent, MetricsPoint } from "./api";
+import { countedInterfaces } from "./networkInterfaces";
+import { missing } from "./limits";
+
+// The four metric cards of the General part of the node window, with the
+// thresholds and colours of design v3.2 (buildNodeGeneralTabHtml in
+// docs/design-system/regulus-console-v3.2.html): CPU and memory are "partial",
+// all four are "complete", and a card is "urgent" from its threshold.
+export type MetricId = "cpu" | "ram" | "disk" | "net";
+
+export interface MetricCard {
+  id: MetricId;
+  // True when the agent cannot read this part on its server (#230): the card
+  // says so and shows a dash, never a zero.
+  unreadable: boolean;
+  // False when there is nothing to show: unreadable, or no report yet.
+  available: boolean;
+  // The value as a number of percent; null for the traffic, which has no
+  // capacity to measure against.
+  pct: number | null;
+  // Only the first two cards belong to the "partial" level.
+  partial: boolean;
+  urgent: boolean;
+  color: string;
+  // What the sparkline draws: 0 to 100, oldest first.
+  history: number[];
+}
+
+// The design's thresholds: urgent from, and the colour turns amber from (CPU
+// and memory only).
+export const URGENT_FROM: Record<MetricId, number> = { cpu: 70, ram: 75, disk: 70, net: 75 };
+export const AMBER_FROM = 75;
+export const AMBER = "#f59e0b";
+const COLORS: Record<MetricId, string> = { cpu: "#38bdf8", ram: "#10b981", disk: "#06b6d4", net: "#8b5cf6" };
+
+// The sparkline is a few dozen points, not the ten minutes of reports.
+const SPARK_POINTS = 40;
+
+const percent = (used: number, total: number) => (total > 0 ? (100 * used) / total : 0);
+
+// thin keeps at most SPARK_POINTS values, evenly spread, always the last.
+export function thin<T>(values: T[], max = SPARK_POINTS): T[] {
+  if (values.length <= max) return values;
+  const out: T[] = [];
+  for (let i = 0; i < max; i++) out.push(values[Math.round((i * (values.length - 1)) / (max - 1))]);
+  return out;
+}
+
+// diskPercent is how full the fullest file system is: the design has one
+// "Disk" card and Regulus reports file systems, so the card shows the one
+// that will run out first.
+export function diskPercent(p: MetricsPoint): number | null {
+  const full = p.disks.filter((d) => d.total_bytes > 0).map((d) => percent(d.used_bytes, d.total_bytes));
+  return full.length === 0 ? null : Math.max(...full);
+}
+
+// netRates is the received and sent rate of one report, summed over the
+// physical interfaces; null until two reports allow a rate.
+export function netRates(p: MetricsPoint): { down: number | null; up: number | null } {
+  const nics = countedInterfaces(p.networks);
+  const sum = (rates: (number | null)[]) => (rates.some((r) => r !== null) ? rates.reduce<number>((s, r) => s + (r ?? 0), 0) : null);
+  return { down: sum(nics.map((n) => n.rx_bytes_per_sec)), up: sum(nics.map((n) => n.tx_bytes_per_sec)) };
+}
+
+// metricCards builds the cards from a window of reports. A part the agent
+// cannot read has a null value and an empty history.
+export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] {
+  const latest = points.at(-1);
+  const ok = (part: Parameters<typeof missing>[0]) => !!latest && !missing(part, agent, latest);
+  const unreadable = (part: Parameters<typeof missing>[0]) => missing(part, agent, latest);
+
+  const cpuNow = ok("cpu") ? (latest?.cpu_percent ?? null) : null;
+  const cpu = cpuNow === null ? [] : thin(points.map((p) => p.cpu_percent).filter((v): v is number => v !== null));
+  const ramNow = ok("memory") && latest ? percent(latest.memory_used_bytes, latest.memory_total_bytes) : null;
+  const ram = ramNow === null ? [] : thin(points.map((p) => percent(p.memory_used_bytes, p.memory_total_bytes)));
+  const diskNow = ok("disks") && latest ? diskPercent(latest) : null;
+  const disk = diskNow === null ? [] : thin(points.map(diskPercent).filter((v): v is number => v !== null));
+
+  // The design has a link capacity to measure the traffic against; the hub
+  // has none, so the traffic is drawn against the busiest report of the
+  // window and is never "urgent".
+  const rates = points.map((p) => {
+    const r = netRates(p);
+    return r.down === null && r.up === null ? null : (r.down ?? 0) + (r.up ?? 0);
+  });
+  const known = rates.filter((v): v is number => v !== null);
+  const top = Math.max(1, ...known);
+  const net = ok("network") ? thin(known.map((v) => (100 * v) / top)) : [];
+  const netAvailable = ok("network") && known.length > 0;
+
+  const card = (id: MetricId, pct: number | null, history: number[], partial: boolean, part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
+    id,
+    unreadable: unreadable(part),
+    available,
+    pct,
+    partial,
+    urgent: pct !== null && id !== "net" && pct >= URGENT_FROM[id],
+    color: (id === "cpu" || id === "ram") && pct !== null && pct >= AMBER_FROM ? AMBER : COLORS[id],
+    history,
+  });
+  return [card("cpu", cpuNow, cpu, true, "cpu"), card("ram", ramNow, ram, true, "memory"), card("disk", diskNow, disk, false, "disks"), card("net", null, net, false, "network", netAvailable)];
+}
+
+export type MetricsMode = "partial" | "complete" | "urgent";
+
+// visibleCards applies the design's three levels.
+export function visibleCards(cards: MetricCard[], mode: MetricsMode, online: boolean): MetricCard[] {
+  if (mode === "partial") return cards.filter((c) => c.partial);
+  if (mode === "urgent") return cards.filter((c) => c.urgent && online);
+  return cards;
+}

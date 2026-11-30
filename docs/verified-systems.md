@@ -47,7 +47,7 @@ The minimum the program must do. Verification of these requirements lists the sy
 - `install.sh` verifies the checksum and the signature and installs the `.deb`
 - `regulus.service` is active and the dashboard answers
 - the setup token creates the first admin; sign in and sign out work
-- the built-in agent feeds the System, CPU, Memory, Network and Disks widgets
+- the built-in agent feeds the System, CPU, Memory, Network and Disks widgets of the Dashboard and the CPU, RAM, Disk and Network cards and the identity rows of the hub's node window (#574)
 - `regulus --version` and `regulus status` are correct
 - the service is back after `systemctl restart regulus`
 - the service is back after a reboot of the machine
@@ -143,6 +143,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - every widget shows correct values; the range choice (10 minutes, 1 hour) works
 - widgets can be added, removed, arranged and the layout is kept
 - Nodes page: cards, compact list and map; the node window; the pencil renames and revokes a node, and is the only place to do it (#515)
+- the node window looks like design v3.2 (#574, #575): the bar of parts under the header (arrows, Home and End move between the tabs), General with the four telemetry cards (a card is highlighted above 70% of CPU or disk, 75% of memory; the levels and Load avg work), the Updates hub, the identity rows and the empty services section; SSH terminal and File editor are drawn and off with a note; at 1440 px and at 390 px, with a real agent, in English and Italian
 - Plugins page: every state is shown with its error; an invalid directory is listed as invalid; it has no section for servers (plugins live on the hubs only, #535)
 - Users, Updates, Settings and Disks pages
 - Admin: the **+** of Users and of Roles opens a popup (Escape, Cancel, a click outside and success close it, and the focus goes back to the **+**); Recent activity has the search bar, the refresh icon and the filter button, and filtering by account and by event group works, with a keyboard and on a phone width (#514)
@@ -162,6 +163,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - installing, updating and removing a plugin show a progress bar with the current step (downloading with a percentage, verifying, installing, removing); it reappears after a reload of the page and for a second administrator, and a failure ends in an error with its reason (#530)
 - the store's **Downloaded** switch shows only what is installed, is remembered after a reload, and an update is still reachable from its card (#534)
 - a store card shows `[Install] [i]`: Install asks first when the plugin has permissions or needs, and **i** opens the description page (#532)
+- the store looks like design v3.2 (#576): the header and tabs, the search box and the category pills (kinds and Downloaded), the cards, the sources list, the progress inside the busy card, the description page and the confirmations; at 1440 px and at 390 px, in English and Italian
 - the Disks plugin installed from the store: its tab (Dischi in Italian) appears in the node window between General and SSH terminal, shows a card for each real disk with its device, interface, model, serial, size, first and last seen and identity, the moves of disks, the note about S.M.A.R.T.; the core's Physical disks panel (device, disk, size, state only) is then not drawn; with the plugin removed, the panel is back; the installed plugin is listed on Services, Installed, as *installed* (#497)
 - a plugin installed from the store is removed from the store (no "only accepts JSON" error), is gone from the plugins directory, from the node's Server page and from the store (shown as not installed), and installs again (#573)
 - a plugin left half-installed (for example `current` pointing nowhere, or `source.json` deleted, set up by hand as root) is repaired from the description page's **Repair**: it lists what it found before changing anything, fixes it, and the store can update and remove the plugin again, with no terminal (#573)

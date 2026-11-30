@@ -33,6 +33,7 @@ export const store = {
   "store.card.update": "Update to {version}",
   "store.card.from": "from {source}",
   "store.card.info": "Information about {name}",
+  "store.card.requires": "Requires",
   "store.card.admin": "For administrators",
   "store.channel.stable": "stable",
   "store.channel.beta": "beta",

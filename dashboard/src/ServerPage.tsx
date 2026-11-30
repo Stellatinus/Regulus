@@ -1,11 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  displayName,
-  lastContact,
-  roleLabel,
-  statusLabel,
-  versionNote,
-} from "./AgentList";
+import { displayName, lastContact, statusLabel } from "./AgentList";
 import {
   ApiError,
   can,
@@ -20,18 +14,13 @@ import {
 import { serverIdFromHash } from "./route";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
-import { ConfirmButton, PanelBoundary } from "./ui";
+import { ConfirmButton } from "./ui";
 import { daysLeft } from "./CertificateBanner";
+import { General } from "./NodeGeneral";
+import { FilesPart, TerminalPart } from "./NodeAccess";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 import { PluginFrame } from "./PluginFrame";
-import { registry } from "./widgets";
-import { widgetTitle } from "./widgets/registry";
-import { metricsSummary } from "./limits";
-import { DisksPanel } from "./DisksPanel";
 import { NodeIcon, NODE_TYPES, nodeTypeDef, naturalType, savedNodeType, setNodeType, useNodeTypes, type NodeTypeId } from "./nodeTypes";
-
-// The widgets of the page of a server, in order.
-const WIDGETS = ["system", "cpu", "memory", "network", "disk"];
 
 const REFRESH_MS = 5000;
 
@@ -41,9 +30,10 @@ type State =
   | { kind: "error"; message: string }
   | { kind: "ready"; agent: Agent };
 
-// ServerPage is the window of one server, over the Nodes page: a header with
-// the node's name, type, state and actions, a three-way switch (General, SSH
-// terminal, File editor) and the part chosen. It loads the server itself and
+// ServerPage is the window of one server, over the Nodes page, as design v3.2
+// draws it: a header with the node's name, type, state and actions, the bar of
+// its parts (General, the plugins' tabs, SSH terminal, File editor) and the
+// part chosen. It loads the server itself and
 // reads it again every few seconds.
 export function ServerPage({
   id = serverIdFromHash(window.location.hash),
@@ -198,15 +188,26 @@ function NodeWindow({
   const [part, setPart] = useState<Part>("general");
   const [editing, setEditing] = useState(false);
   const parts: { id: Part; label?: MessageKey; text?: string; icon: React.ReactNode }[] = [
-    { id: "general", label: "nodes.part.general", icon: <path d="M3 3h6v8H3zM11 3h6v5h-6zM11 10h6v7h-6zM3 13h6v4H3z" /> },
+    { id: "general", label: "nodes.part.general", icon: <><rect x="3" y="3" width="6" height="6" rx="1.3" /><rect x="11" y="3" width="6" height="6" rx="1.3" /><rect x="3" y="11" width="6" height="6" rx="1.3" /><rect x="11" y="11" width="6" height="6" rx="1.3" /></> },
     ...pluginTabs.map((p) => ({
       id: `plugin:${p.id}` as Part,
       text: (lang === "it" ? p.node_tab?.title.it : p.node_tab?.title.en) ?? p.id,
-      icon: <path strokeLinejoin="round" d="M4 7.5 10 4l6 3.5v5L10 16l-6-3.5zM4 7.5l6 3.5 6-3.5M10 11v5" />,
+      icon: <><rect x="3.5" y="4" width="13" height="4.5" rx="1.3" /><rect x="3.5" y="11.5" width="13" height="4.5" rx="1.3" /><circle cx="6.5" cy="6.25" r="0.8" fill="currentColor" /><circle cx="6.5" cy="13.75" r="0.8" fill="currentColor" /></>,
     })),
     { id: "terminal", label: "nodes.part.terminal", icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> },
-    { id: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.2l1.6 1.8h6.2A1.5 1.5 0 0 1 17 7.3v7.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5z" /> },
+    { id: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
   ];
+  const certDays = agent.cert_not_after ? daysLeft(agent.cert_not_after) : null;
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  // The tabs are a roving group: arrows move between them, Home and End go to the ends.
+  const onTabKey = (e: React.KeyboardEvent, index: number) => {
+    const to = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 : e.key === "Home" ? 0 : e.key === "End" ? parts.length - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const next = (to + parts.length) % parts.length;
+    setPart(parts[next].id);
+    tabs.current[next]?.focus();
+  };
   return (
     <>
       <div className="node-head">
@@ -239,16 +240,6 @@ function NodeWindow({
           </div>
         </div>
         <div className="node-head-right">
-          <div className="node-switch" role="radiogroup" aria-label={t("nodes.part.label")}>
-            {parts.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={part === p.id} onClick={() => setPart(p.id)}>
-                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" focusable="false">
-                  {p.icon}
-                </svg>
-                <span>{p.text ?? (p.label ? t(p.label) : "")}</span>
-              </button>
-            ))}
-          </div>
           <button type="button" className="node-edit" aria-label={t("nodes.edit.open")} title={t("nodes.edit.open")} onClick={() => setEditing(true)}>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
               <path d="M12.5 4.5l3 3M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
@@ -259,26 +250,39 @@ function NodeWindow({
           </button>
         </div>
       </div>
-      {part === "general" && (
-        <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(pluginTabs)} />
-      )}
+      <div className="node-tabs-bar">
+        <div className="node-tabs-list" role="tablist" aria-label={t("nodes.part.label")}>
+          {parts.map((p, i) => (
+            <button
+              key={p.id}
+              ref={(el) => {
+                tabs.current[i] = el;
+              }}
+              type="button"
+              role="tab"
+              className="node-tab-btn"
+              aria-selected={part === p.id}
+              tabIndex={part === p.id ? 0 : -1}
+              onClick={() => setPart(p.id)}
+              onKeyDown={(e) => onTabKey(e, i)}
+            >
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" focusable="false">
+                {p.icon}
+              </svg>
+              <span>{p.text ?? (p.label ? t(p.label) : "")}</span>
+            </button>
+          ))}
+        </div>
+        {agent.version && (
+          <span className="node-tabs-note">
+            {certDays !== null && agent.id !== "local" ? t("nodes.tabs.agentCert", { version: agent.version, days: certDays }) : t("nodes.tabs.agent", { version: agent.version })}
+          </span>
+        )}
+      </div>
+      {part === "general" && <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(pluginTabs)} />}
       {pluginTabs.map((p) => part === `plugin:${p.id}` && <PluginFrame key={p.id} plugin={p} node={agent.id} />)}
-      {part === "terminal" && (
-        <div className="node-body single">
-          <div className="placeholder-pane">
-            <h3>{t("nodes.terminal.title")}</h3>
-            <p>{t("nodes.terminal.body")}</p>
-          </div>
-        </div>
-      )}
-      {part === "files" && (
-        <div className="node-body single">
-          <div className="placeholder-pane">
-            <h3>{t("nodes.files.title")}</h3>
-            <p>{t("nodes.files.body")}</p>
-          </div>
-        </div>
-      )}
+      {part === "terminal" && <TerminalPart agent={agent} />}
+      {part === "files" && <FilesPart agent={agent} />}
       {editing && <EditNode agent={agent} canManage={canManage} onClose={() => setEditing(false)} onSaved={onChanged} />}
     </>
   );
@@ -395,171 +399,4 @@ function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent; canMan
       </form>
     </div>
   );
-}
-
-// General is the main part of the window: what the server is doing now (the
-// widgets bound to it), and what it is.
-function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boolean }) {
-  const t = useT();
-  // An agent connected only to be updated sends no metrics: the widgets would
-  // stay empty, so the page says why instead.
-  const online =
-    (agent.status === "connected" || agent.status === "stale") &&
-    !agent.update_only;
-  return (
-    <div className="node-body">
-      <div className="ws-column">
-        <ConnectionNotice agent={agent} />
-        {online && (
-          <div>
-            <span className="ws-section-title">{t("nodes.window.live")}</span>
-            <div className="node-widgets">
-              {WIDGETS.map((w) => {
-                const def = registry.get(w);
-                if (!def) return null;
-                const Widget = def.component;
-                return (
-                  <section key={w} className="widget" aria-label={widgetTitle(def, t)} style={w === "system" ? { gridColumn: "1 / -1" } : undefined}>
-                    <header>
-                      <h3 className="widget-title">{widgetTitle(def, t)}</h3>
-                    </header>
-                    <div className="widget-body">
-                      <Widget instanceId={`server-${w}`} config={{ agentId: agent.id, fixed: true }} setConfig={() => undefined} />
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-      <div className="ws-column">
-        <div>
-          <span className="ws-section-title">{t("nodes.window.identity")}</span>
-          <Facts agent={agent} online={online} />
-        </div>
-        {canSeeDisks && (
-          <PanelBoundary name="disks">
-            <DisksPanel serverId={agent.id} />
-          </PanelBoundary>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Facts({ agent, online }: { agent: Agent; online: boolean }) {
-  const t = useT();
-  return (
-    <dl className="facts server-facts">
-      <div>
-        <dt>{t("servers.fact.id")}</dt>
-        <dd>{agent.id}</dd>
-      </div>
-      <div>
-        <dt>{t("servers.fact.role")}</dt>
-        <dd>{roleLabel(agent, t)}</dd>
-      </div>
-      <div>
-        <dt>{t("servers.fact.host")}</dt>
-        <dd>{agent.hostname || "-"}</dd>
-      </div>
-      <div>
-        <dt>{t("servers.fact.system")}</dt>
-        <dd>{[agent.os_version ?? agent.os, agent.arch].filter(Boolean).join(" ") || "-"}</dd>
-      </div>
-      <div>
-        <dt>{t("servers.fact.agentVersion")}</dt>
-        <dd>
-          {agent.version || "-"}
-          {versionNote(agent, t) && <span className="muted"> ({versionNote(agent, t)})</span>}
-        </dd>
-      </div>
-      <div>
-        <dt>{t("servers.fact.lastContact")}</dt>
-        <dd>{lastContact(agent, t)}</dd>
-      </div>
-      {agent.container && (
-        <div>
-          <dt>{t("servers.fact.container")}</dt>
-          <dd>{agent.container}</dd>
-        </div>
-      )}
-      {online && metricsSummary(agent.collector, agent.unavailable, t) && (
-        <div>
-          <dt>{t("servers.fact.metrics")}</dt>
-          <dd>{metricsSummary(agent.collector, agent.unavailable, t)}</dd>
-        </div>
-      )}
-      {agent.id !== "local" && (
-        <div>
-          <dt>{t("servers.fact.certificate")}</dt>
-          <dd>{certificateEnd(agent.cert_not_after, t)}</dd>
-        </div>
-      )}
-    </dl>
-  );
-}
-
-// ConnectionNotice sits at the top of the page of a server that is not sending
-// live data (#436). It says the state and since when, and that what follows
-// is what the hub last knew; the live widgets are not drawn for a server that
-// is offline, so nothing looks alive.
-function ConnectionNotice({ agent }: { agent: Agent }) {
-  const t = useT();
-  const stale = agent.status === "stale";
-  const online = agent.status === "connected" && !agent.update_only;
-  if (online) return null;
-
-  const when = stale ? agent.last_heartbeat : (agent.last_seen_at ?? null);
-  const since = when
-    ? t("servers.server.lastContactAt", {
-        date: new Date(when).toLocaleString(),
-        ago: lastContact(agent, t),
-      })
-    : t("servers.list.neverConnected");
-
-  let detail: string;
-  if (agent.update_only) {
-    detail = t("servers.server.updateOnlyNote", { version: agent.version });
-  } else if (agent.status === "revoked") {
-    detail = t("servers.server.revokedNote");
-  } else if (agent.status === "incompatible") {
-    detail = t("servers.server.incompatibleNote", {
-      reason:
-        agent.incompatible_reason ?? t("servers.server.incompatibleFallback"),
-    });
-  } else if (stale) {
-    detail = t("servers.server.staleNote");
-  } else {
-    detail = t("servers.server.offlineNote");
-  }
-
-  const lastKnown =
-    agent.status === "stale" ||
-    agent.status === "offline" ||
-    agent.status === "revoked";
-  return (
-    <div role="status" className="notice warn">
-      <p>
-        <strong>{statusLabel(agent, t)}</strong>
-        {lastKnown ? `: ${since}` : null}
-      </p>
-      <p>{detail}</p>
-      {lastKnown && <p className="muted">{t("servers.server.lastKnown")}</p>}
-    </div>
-  );
-}
-
-// certificateEnd says when an agent's certificate ends (#245).
-function certificateEnd(
-  notAfter: string | undefined,
-  t: ReturnType<typeof useT>,
-): string {
-  if (!notAfter) return t("servers.fact.certificateUnknown");
-  const date = new Date(notAfter).toLocaleDateString();
-  const days = daysLeft(notAfter);
-  return days < 0
-    ? t("servers.fact.certificateEnded", { date })
-    : t("servers.fact.certificateIn", { date, days });
 }

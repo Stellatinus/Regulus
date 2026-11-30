@@ -323,7 +323,7 @@ export function StorePage() {
 
   return (
     <div className="store">
-      {!detail && <ActionStatus working={current} notice={notice} progress={shownProgress} />}
+      {!detail && <ActionStatus working={current} notice={notice} progress={shownProgress} bar={!shown.some((p) => p.id === current?.id)} />}
       <SourceList sources={sources} />
       {!canInstall && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
       {sources.length === 0 ? (
@@ -333,36 +333,55 @@ export function StorePage() {
       ) : (
         <>
           <div className="store-toolbar">
-            <input
-              type="search"
-              className="search-input store-search"
-              aria-label={t("store.search")}
-              placeholder={t("store.search")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            <label className="store-switch" htmlFor="store-downloaded">
-              <input id="store-downloaded" type="checkbox" role="switch" className="switch" checked={downloaded} onChange={(e) => setDownloaded(e.target.checked)} />
-              {t("store.downloaded")}
-              {updates > 0 && <span className="badge-role store-updates-count">{t("store.updatesAvailable", { count: updates })}</span>}
-            </label>
-            <select aria-label={t("store.kind.all")} value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="all">{t("store.kind.all")}</option>
-              {[...KINDS, "other"].map((k) => (
-                <option key={k} value={k}>
+            <div className="search-box">
+              <span className="search-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path strokeLinecap="round" d="M13.5 13.5L17 17" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                className="search-input"
+                aria-label={t("store.search")}
+                placeholder={t("store.search")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            {/* The design's category pills: the kinds, and the Downloaded switch (#534) drawn as one more pill. */}
+            <div className="store-cat-pills" role="group" aria-label={t("store.kind.all")}>
+              {["all", ...KINDS, "other"].map((k) => (
+                <button key={k} type="button" className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
                   {t(`store.kind.${k}` as MessageKey)}
-                </option>
+                </button>
               ))}
-            </select>
+              <button type="button" className="filter-chip" role="switch" aria-checked={downloaded} aria-pressed={undefined} onClick={() => setDownloaded(!downloaded)}>
+                {t("store.downloaded")}
+                {updates > 0 && <span className="seg-count">{t("store.updatesAvailable", { count: updates })}</span>}
+              </button>
+            </div>
           </div>
           {shown.length === 0 ? (
-            <p className="store-note">
-              {downloaded && query.trim() === "" && kind === "all" ? t("store.empty.nothingDownloaded") : t("store.empty.noMatch")}
-            </p>
+            <div className="store-empty" role="status">
+              <p>{downloaded && query.trim() === "" && kind === "all" ? t("store.empty.nothingDownloaded") : t("store.empty.noMatch")}</p>
+            </div>
           ) : (
             <ul className="catalog-grid">
               {shown.map((p) => (
-                <PluginCard key={p.id} plugin={p} canInstall={canInstall} working={current} onOpen={() => setOpen(p.id)} onOpenRepair={() => { setRepairFirst(true); setOpen(p.id); }} onAct={act} />
+                <PluginCard
+                  key={p.id}
+                  plugin={p}
+                  canInstall={canInstall}
+                  working={current}
+                  progress={!detail && current?.id === p.id ? shownProgress : undefined}
+                  onOpen={() => setOpen(p.id)}
+                  onOpenRepair={() => {
+                    setRepairFirst(true);
+                    setOpen(p.id);
+                  }}
+                  onAct={act}
+                />
               ))}
             </ul>
           )}
@@ -389,7 +408,7 @@ export function StorePage() {
 
 function Empty({ title, body }: { title: string; body: string }) {
   return (
-    <div className="placeholder-pane">
+    <div className="store-empty">
       <h3>{title}</h3>
       <p>{body}</p>
     </div>
@@ -401,30 +420,39 @@ function SourceList({ sources }: { sources: StoreSource[] }) {
   if (sources.length === 0) return null;
   return (
     <section className="store-sources" aria-label={t("store.sources")}>
-      <ul>
+      <div className="ws-section-head">
+        <span className="ws-section-title">{t("store.sources")}</span>
+      </div>
+      <div className="specs-panel">
         {sources.map((s) => (
-          <li key={s.name} className={`store-source ${s.state}`}>
-            <span className={`status-pill ${sourceClass[s.state] ?? "offline"}`}>
-              {t(`store.source.${s.state}` as MessageKey)}
-            </span>{" "}
-            <strong>{s.name}</strong> ({t(`store.source.trust.${s.trust === "official" ? "official" : "custom"}` as MessageKey)})
-            {s.state === "ok" && s.issued_at && <> · {t("store.source.issued", { when: formatAgo(s.issued_at) })}</>}
-            {s.state !== "ok" && (
-              <p role="alert">
-                {s.error && <>{s.error} </>}
-                {t(s.state === "expired" ? "store.source.expiredHint" : "store.source.errorHint")}
-              </p>
-            )}
-          </li>
+          <div key={s.name} className="spec-row store-source">
+            <span className="spec-key">
+              <strong>{s.name}</strong>
+              <span className={`type-badge ${s.trust === "official" ? "plugin" : "automation"}`}>{t(`store.source.trust.${s.trust === "official" ? "official" : "custom"}` as MessageKey)}</span>
+            </span>
+            <span className="spec-val">
+              {s.state === "ok" && s.issued_at && <span>{t("store.source.issued", { when: formatAgo(s.issued_at) })}</span>}
+              <span className={`status-pill ${sourceClass[s.state] ?? "offline"}`}>{t(`store.source.${s.state}` as MessageKey)}</span>
+            </span>
+          </div>
         ))}
-      </ul>
+      </div>
+      {sources
+        .filter((s) => s.state !== "ok")
+        .map((s) => (
+          <p key={s.name} role="alert" className="offline-banner">
+            {s.error && <>{s.error} </>}
+            {t(s.state === "expired" ? "store.source.expiredHint" : "store.source.errorHint")}
+          </p>
+        ))}
     </section>
   );
 }
 
 // ActionStatus says what the running action is, with a progress bar and the
-// current step (#530), or how the last one ended.
-function ActionStatus({ working, notice, progress }: { working: Working | null; notice: Notice | null; progress: StoreProgress | null }) {
+// current step (#530), or how the last one ended. bar is false when the bar is
+// drawn elsewhere (inside the card of the plugin that is busy).
+function ActionStatus({ working, notice, progress, bar = true }: { working: Working | null; notice: Notice | null; progress: StoreProgress | null; bar?: boolean }) {
   const t = useT();
   if (working)
     return (
@@ -432,19 +460,19 @@ function ActionStatus({ working, notice, progress }: { working: Working | null; 
         <p role="status" aria-busy="true" className="store-note">
           {t(`store.working.${working.action}` as MessageKey, { name: working.name })}
         </p>
-        <StepBar progress={progress} label={working.name} />
+        {bar && <StepBar progress={progress} label={working.name} />}
       </div>
     );
   // Another administrator's operation failed and nothing of ours says otherwise.
   if (!notice && progress?.state === "failed")
     return (
-      <div role="alert" className="error">
+      <div role="alert" className="offline-banner">
         <StepBar progress={progress} label={progress.plugin} />
       </div>
     );
   if (!notice) return null;
   return notice.kind === "error" ? (
-    <p role="alert" className="error">
+    <p role="alert" className="offline-banner" style={{ marginBottom: 16 }}>
       {notice.text}
     </p>
   ) : (
@@ -454,16 +482,21 @@ function ActionStatus({ working, notice, progress }: { working: Working | null; 
   );
 }
 
-// StepBar is the progress bar and the text of the step. The download has a
-// real percentage; the other steps, an indeterminate bar with their name. The
-// step is in a polite live region, so it is announced as it changes.
+// StepBar is the progress bar and the text of the step, drawn with the
+// design's update-progress-box. The download has a real percentage; the other
+// steps, an indeterminate bar with their name. The step is in a polite live
+// region, so it is announced as it changes.
 function StepBar({ progress, label }: { progress: StoreProgress | null; label: string }) {
   const t = useT();
   const text = stepText(t, progress);
   const failed = progress?.state === "failed";
   const known = !!progress && !failed && progress.percent >= 0;
   return (
-    <div className="store-progress">
+    <div className="update-progress-box">
+      <div className="update-progress-meta">
+        <span aria-live="polite">{text}</span>
+        {known && <span className="mono">{progress.percent}%</span>}
+      </div>
       <div
         role="progressbar"
         aria-label={label}
@@ -471,27 +504,38 @@ function StepBar({ progress, label }: { progress: StoreProgress | null; label: s
         aria-valuemax={100}
         aria-valuenow={known ? progress.percent : undefined}
         aria-valuetext={text}
-        className={`store-progress-track${failed ? " failed" : known ? "" : " indeterminate"}`}
+        className={`progress-track${failed ? " failed" : known ? "" : " indeterminate"}`}
       >
-        <div className="store-progress-fill" style={failed ? { width: "100%" } : known ? { width: `${progress.percent}%` } : undefined} />
+        <div className="progress-fill mesh" style={failed ? { width: "100%" } : known ? { width: `${progress.percent}%` } : undefined} />
       </div>
-      <p className="store-note" aria-live="polite">
-        {text}
-      </p>
     </div>
   );
 }
 
+// The design's type-badge: violet for a stable release, amber for a pre-release.
 function Channel({ channel }: { channel: string }) {
   const t = useT();
   const known = channel === "stable" || channel === "beta" || channel === "alpha";
-  return <span className={`badge-role store-channel ${channel}`}>{known ? t(`store.channel.${channel}` as MessageKey) : channel}</span>;
+  return <span className={`type-badge ${channel === "stable" ? "plugin" : "automation"}`}>{known ? t(`store.channel.${channel}` as MessageKey) : channel}</span>;
+}
+
+// The colour of the icon of a plugin, by kind (the design colours each item).
+const KIND_COLOR: Record<string, string> = { manager: "#38bdf8", integration: "#10b981", feature: "#a78bfa", other: "#9aa3b5" };
+
+function CatalogIcon({ plugin: p }: { plugin: StorePlugin }) {
+  const color = KIND_COLOR[kindOf(p)];
+  return (
+    <div className="catalog-icon" aria-hidden="true" style={{ background: `${color}1a`, borderColor: `${color}44`, color }}>
+      {(p.name || p.id).slice(0, 1).toUpperCase()}
+    </div>
+  );
 }
 
 function PluginCard({
   plugin: p,
   canInstall,
   working,
+  progress,
   onOpen,
   onOpenRepair,
   onAct,
@@ -499,6 +543,8 @@ function PluginCard({
   plugin: StorePlugin;
   canInstall: boolean;
   working: Working | null;
+  // The step of this plugin's running action, when its bar is drawn in the card.
+  progress?: StoreProgress | null;
   onOpen: () => void;
   onOpenRepair: (p: StorePlugin) => void;
   onAct: (p: StorePlugin, action: Action) => void;
@@ -507,47 +553,64 @@ function PluginCard({
   const v = offered(p);
   const busy = working !== null;
   const mine = working?.id === p.id ? working.action : null;
+  const blocked = !v ? p.versions.find((x) => !x.compatible && !x.yanked) : undefined;
   return (
-    <li className="catalog-card">
-      <div className="catalog-head">
-        <h3>{p.name}</h3>
-        {v && <Channel channel={v.channel} />}
+    <li className="catalog-card" aria-busy={mine ? true : undefined}>
+      <div>
+        <div className="catalog-head">
+          <div className="catalog-identity">
+            <CatalogIcon plugin={p} />
+            <div>
+              <h3 className="catalog-name">{p.name}</h3>
+              <div className="catalog-sub">{v ? `v${v.version} · ${p.source}` : `${t("store.card.noVersion")} · ${p.source}`}</div>
+            </div>
+          </div>
+          {v && <Channel channel={v.channel} />}
+        </div>
+        {p.description && <p className="catalog-desc">{p.description}</p>}
       </div>
-      {p.description && <p>{p.description}</p>}
-      <p className="store-meta">
-        {v ? t("store.card.version", { version: v.version }) : t("store.card.noVersion")} · {t("store.card.from", { source: p.source })}
-        {p.audience === "admin" && <> · {t("store.card.admin")}</>}
-      </p>
-      <div className="store-actions">
-        <span>
-          {p.installed ? t("store.card.installed", { version: p.installed.version }) : t("store.card.notInstalled")}
-          {hasUpdate(p) && v && <> · {t("store.card.update", { version: v.version })}</>}
-        </span>
-        {/* [Install] [i]: the action first, the description page last (#532). An installed plugin shows Update, or Remove, in the same place. */}
-        <div className="store-card-buttons">
-          {!p.installed ? (
-            <button type="button" className="primary" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
-              {mine === "install" ? t("store.installing") : t("store.install")}
-            </button>
-          ) : (
-            <>
-              {hasUpdate(p) && v && (
-                <button type="button" className="primary" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
-                  {mine === "update" ? t("store.updating") : t("store.update")}
+      <div>
+        {blocked && (
+          <div className="prereq-block">
+            <span className="prereq-label">{t("store.card.requires")}</span>
+            <div className="prereq-pills">
+              <span className="prereq-pill missing">✕ {blocked.incompatible_reason || t("store.detail.incompatibleNoReason")}</span>
+            </div>
+          </div>
+        )}
+        {mine && progress !== undefined && <StepBar progress={progress} label={p.name} />}
+        <div className="catalog-footer">
+          <span className="catalog-meta-note">
+            {p.installed ? t("store.card.installed", { version: p.installed.version }) : t("store.card.notInstalled")}
+            {hasUpdate(p) && v && <> · {t("store.card.update", { version: v.version })}</>}
+            {p.audience === "admin" && <> · {t("store.card.admin")}</>}
+          </span>
+          {/* [Install] [i]: the action first, the description page last (#532). An installed plugin shows Update, Repair and Remove in the same place. */}
+          <div className="catalog-actions">
+            {!p.installed ? (
+              <button type="button" className="install-btn" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
+                {mine === "install" ? t("store.installing") : t("store.install")}
+              </button>
+            ) : (
+              <>
+                {hasUpdate(p) && v && (
+                  <button type="button" className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
+                    {mine === "update" ? t("store.updating") : t("store.update")}
+                  </button>
+                )}
+                {/* An installed plugin always offers Remove and Repair, update or not (#573). */}
+                <button type="button" className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "repair"} aria-label={`${t("store.repair")}: ${p.name}`} onClick={() => onOpenRepair(p)}>
+                  {mine === "repair" ? t("store.repairing") : t("store.repair")}
                 </button>
-              )}
-              {/* An installed plugin always offers Remove and Repair, update or not (#573). */}
-              <button type="button" disabled={!canInstall || busy} aria-busy={mine === "repair"} aria-label={`${t("store.repair")}: ${p.name}`} onClick={() => onOpenRepair(p)}>
-                {mine === "repair" ? t("store.repairing") : t("store.repair")}
-              </button>
-              <button type="button" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
-                {mine === "remove" ? t("store.removing") : t("store.remove")}
-              </button>
-            </>
-          )}
-          <button type="button" className="store-info" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} title={t("store.card.info", { name: p.name })}>
-            <span aria-hidden="true">i</span>
-          </button>
+                <button type="button" className="install-btn danger-ghost" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
+                  {mine === "remove" ? t("store.removing") : t("store.remove")}
+                </button>
+              </>
+            )}
+            <button type="button" className="install-btn info" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} title={t("store.card.info", { name: p.name })}>
+              <span aria-hidden="true">i</span>
+            </button>
+          </div>
         </div>
       </div>
     </li>
@@ -569,41 +632,71 @@ function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plugin: Sto
   const needs = needsOf(v);
   const remove = action === "remove";
   return (
-    <dialog ref={ref} className="edit-dialog store-detail" role="alertdialog" aria-labelledby="store-action-title" onClose={onCancel} onCancel={onCancel}>
+    <dialog ref={ref} className="store-detail" role="alertdialog" aria-labelledby="store-action-title" onClose={onCancel} onCancel={onCancel}>
       {remove ? (
         <>
-          <h3 id="store-action-title">{t("store.confirmRemove.title", { name: p.name })}</h3>
-          <p>{t("store.confirmRemove.body", { name: p.name })}</p>
+          <h3 id="store-action-title" className="catalog-name">
+            {t("store.confirmRemove.title", { name: p.name })}
+          </h3>
+          <p className="catalog-desc">{t("store.confirmRemove.body", { name: p.name })}</p>
         </>
       ) : (
         <>
-          <h3 id="store-action-title">{t(action === "update" ? "store.confirmUpdate.title" : "store.confirmInstall.title", { name: p.name, version: v?.version ?? "" })}</h3>
-          <h4>{t("store.detail.permissions")}</h4>
-          <p className="store-note">{t("store.detail.permissionsNote")}</p>
-          {v?.permissions && v.permissions.length > 0 ? (
-            <ul>
-              {v.permissions.map((perm) => (
-                <li key={perm.id}>
-                  <code>{perm.id}</code>: {perm.description}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{t("store.detail.noPermissions")}</p>
-          )}
-          <h4>{t("store.detail.needs")}</h4>
-          <p>{needs.length === 0 ? t("store.detail.none") : needs.map((n) => (n.optional ? t("store.detail.needsOptional", { capability: n.capability }) : n.capability)).join(", ")}</p>
+          <h3 id="store-action-title" className="catalog-name">
+            {t(action === "update" ? "store.confirmUpdate.title" : "store.confirmInstall.title", { name: p.name, version: v?.version ?? "" })}
+          </h3>
+          <PermissionsAndNeeds version={v} needs={needs} />
         </>
       )}
-      <div className="store-actions">
-        <button type="button" onClick={onCancel}>
+      <div className="store-detail-actions">
+        <button type="button" className="install-btn" onClick={onCancel}>
           {t("store.confirmRemove.no")}
         </button>
-        <button type="button" className={remove ? "danger" : "primary"} onClick={onConfirm}>
+        <button type="button" className={`install-btn${remove ? " danger-ghost" : ""}`} onClick={onConfirm}>
           {remove ? t("store.confirmRemove.yes", { name: p.name }) : t(action === "update" ? "store.confirmUpdate.yes" : "store.confirmInstall.yes", { name: p.name })}
         </button>
       </div>
     </dialog>
+  );
+}
+
+// PermissionsAndNeeds is what a version asks for, shown before it is installed:
+// the permissions it takes and the capabilities it needs, in the design's
+// prerequisite block.
+function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersion | undefined; needs: ReturnType<typeof needsOf> }) {
+  const t = useT();
+  return (
+    <>
+      <div className="prereq-block">
+        <span className="prereq-label">{t("store.detail.permissions")}</span>
+        <p className="store-note-inline">{t("store.detail.permissionsNote")}</p>
+        {v?.permissions && v.permissions.length > 0 ? (
+          <ul className="plain">
+            {v.permissions.map((perm) => (
+              <li key={perm.id}>
+                <code className="pkg-tag">{perm.id}</code> {perm.description}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="store-note-inline">{t("store.detail.noPermissions")}</p>
+        )}
+      </div>
+      <div className="prereq-block">
+        <span className="prereq-label">{t("store.detail.needs")}</span>
+        {needs.length === 0 ? (
+          <p className="store-note-inline">{t("store.detail.none")}</p>
+        ) : (
+          <div className="prereq-pills">
+            {needs.map((n) => (
+              <span key={n.capability} className="pkg-tag">
+                {n.optional ? t("store.detail.needsOptional", { capability: n.capability }) : n.capability}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -658,72 +751,77 @@ function Detail({
 
   const needs = needsOf(v);
   return (
-    <dialog ref={ref} className="edit-dialog store-detail" aria-labelledby="store-detail-title" onClose={onClose} onCancel={onClose}>
-      <h3 id="store-detail-title">{p.name}</h3>
-      {p.description && <p>{p.description}</p>}
-      <p className="store-meta">
-        {t("store.card.from", { source: p.source })} · <code>{p.id}</code>
-        {p.homepage && (
-          <>
-            {" · "}
-            <a href={p.homepage} target="_blank" rel="noreferrer noopener">
-              {t("store.detail.homepage")}
-            </a>
-          </>
-        )}
-      </p>
-
-      <h4>{t("store.detail.permissions")}</h4>
-      <p className="store-note">{t("store.detail.permissionsNote")}</p>
-      {v?.permissions && v.permissions.length > 0 ? (
-        <ul>
-          {v.permissions.map((perm) => (
-            <li key={perm.id}>
-              <code>{perm.id}</code>: {perm.description}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>{t("store.detail.noPermissions")}</p>
+    <dialog ref={ref} className="store-detail" aria-labelledby="store-detail-title" onClose={onClose} onCancel={onClose}>
+      <div className="catalog-head">
+        <div className="catalog-identity">
+          <CatalogIcon plugin={p} />
+          <div>
+            <h3 id="store-detail-title" className="catalog-name">
+              {p.name}
+            </h3>
+            <div className="catalog-sub">
+              {t("store.card.from", { source: p.source })} · {p.id}
+            </div>
+          </div>
+        </div>
+        {v && <Channel channel={v.channel} />}
+      </div>
+      {p.description && <p className="catalog-desc">{p.description}</p>}
+      {p.homepage && (
+        <p className="store-note-inline" style={{ marginTop: 8 }}>
+          <a href={p.homepage} target="_blank" rel="noreferrer noopener">
+            {t("store.detail.homepage")}
+          </a>
+        </p>
       )}
 
-      <h4>{t("store.detail.needs")}</h4>
-      <p>
-        {needs.length === 0
-          ? t("store.detail.none")
-          : needs.map((n) => (n.optional ? t("store.detail.needsOptional", { capability: n.capability }) : n.capability)).join(", ")}
-      </p>
-      <h4>{t("store.detail.provides")}</h4>
-      <p>{v?.provides && v.provides.length > 0 ? v.provides.join(", ") : t("store.detail.none")}</p>
+      <PermissionsAndNeeds version={v} needs={needs} />
+      <div className="prereq-block">
+        <span className="prereq-label">{t("store.detail.provides")}</span>
+        {v?.provides && v.provides.length > 0 ? (
+          <div className="prereq-pills">
+            {v.provides.map((x) => (
+              <span key={x} className="pkg-tag">
+                {x}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="store-note-inline">{t("store.detail.none")}</p>
+        )}
+      </div>
 
-      <h4>{t("store.detail.versions")}</h4>
-      <ul className="store-versions">
-        {p.versions.map((ver) => (
-          <li key={ver.version} className={ver.compatible && !ver.yanked ? undefined : "incompatible"} aria-disabled={!ver.compatible || ver.yanked}>
-            <strong>{ver.version}</strong> <Channel channel={ver.channel} />
-            {ver.yanked && <> · {t("store.detail.yanked")}</>}
-            {!ver.compatible && (
-              <>
-                {" · "}
-                {ver.incompatible_reason ? t("store.detail.incompatible", { reason: ver.incompatible_reason }) : t("store.detail.incompatibleNoReason")}
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
+      <div className="prereq-block">
+        <span className="prereq-label">{t("store.detail.versions")}</span>
+        <div className="specs-panel">
+          {p.versions.map((ver) => (
+            <div key={ver.version} className={`spec-row${ver.compatible && !ver.yanked ? "" : " incompatible"}`} aria-disabled={!ver.compatible || ver.yanked}>
+              <span className="spec-key">
+                <strong className="mono">{ver.version}</strong> <Channel channel={ver.channel} />
+              </span>
+              <span className="spec-val">
+                {ver.yanked && <>{t("store.detail.yanked")}</>}
+                {!ver.compatible && (ver.incompatible_reason ? t("store.detail.incompatible", { reason: ver.incompatible_reason }) : t("store.detail.incompatibleNoReason"))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       <ActionStatus working={working} notice={notice} progress={progress} />
       {confirmRemove && p.installed && (
-        <div role="alertdialog" aria-labelledby="store-remove-title" className="store-confirm">
-          <h4 id="store-remove-title">{t("store.confirmRemove.title", { name: p.name })}</h4>
-          <p>{t("store.confirmRemove.body", { name: p.name })}</p>
-          <div className="store-actions">
-            <button type="button" onClick={() => setConfirmRemove(false)} disabled={busy}>
+        <div role="alertdialog" aria-labelledby="store-remove-title" className="update-card">
+          <h4 id="store-remove-title" className="update-title">
+            {t("store.confirmRemove.title", { name: p.name })}
+          </h4>
+          <p className="update-desc">{t("store.confirmRemove.body", { name: p.name })}</p>
+          <div className="store-detail-actions">
+            <button type="button" className="install-btn" onClick={() => setConfirmRemove(false)} disabled={busy}>
               {t("store.confirmRemove.no")}
             </button>
             <button
               type="button"
-              className="danger"
+              className="install-btn danger-ghost"
               disabled={busy}
               onClick={() => {
                 setConfirmRemove(false);
@@ -736,32 +834,42 @@ function Detail({
         </div>
       )}
       {repair && (
-        <div role="alertdialog" aria-labelledby="store-repair-title" className="store-confirm">
-          <h4 id="store-repair-title">{t("store.confirmRepair.title", { name: p.name })}</h4>
-          {repair.state === "checking" && <p role="status">{t("store.confirmRepair.checking")}</p>}
-          {repair.state === "error" && <p role="alert">{t("store.confirmRepair.failed", { name: p.name, message: repair.message })}</p>}
+        <div role="alertdialog" aria-labelledby="store-repair-title" className="update-card">
+          <h4 id="store-repair-title" className="update-title">
+            {t("store.confirmRepair.title", { name: p.name })}
+          </h4>
+          {repair.state === "checking" && (
+            <p role="status" className="update-desc">
+              {t("store.confirmRepair.checking")}
+            </p>
+          )}
+          {repair.state === "error" && (
+            <p role="alert" className="update-desc">
+              {t("store.confirmRepair.failed", { name: p.name, message: repair.message })}
+            </p>
+          )}
           {repair.state === "ready" &&
             (repair.diagnosis.findings.length === 0 ? (
-              <p>{t("store.confirmRepair.healthy", { name: p.name })}</p>
+              <p className="update-desc">{t("store.confirmRepair.healthy", { name: p.name })}</p>
             ) : (
               <>
-                <p>{t("store.confirmRepair.found")}</p>
-                <ul>
+                <p className="update-desc">{t("store.confirmRepair.found")}</p>
+                <ul className="plain" style={{ marginTop: 8 }}>
                   {repair.diagnosis.findings.map((f) => (
                     <li key={f.code}>{t(`store.finding.${f.code}` as MessageKey)}</li>
                   ))}
                 </ul>
-                <p>{t("store.confirmRepair.body")}</p>
+                <p className="update-desc">{t("store.confirmRepair.body")}</p>
               </>
             ))}
-          <div className="store-actions">
-            <button type="button" onClick={() => setRepair(null)} disabled={busy}>
+          <div className="store-detail-actions">
+            <button type="button" className="install-btn" onClick={() => setRepair(null)} disabled={busy}>
               {t("store.confirmRemove.no")}
             </button>
             {repair.state === "ready" && repair.diagnosis.findings.some((f) => f.code !== "hand_installed") && (
               <button
                 type="button"
-                className="primary"
+                className="install-btn"
                 disabled={busy}
                 onClick={() => {
                   setRepair(null);
@@ -774,28 +882,28 @@ function Detail({
           </div>
         </div>
       )}
-      <div className="store-actions">
-        <button type="button" onClick={onClose}>
+      <div className="store-detail-actions">
+        <button type="button" className="install-btn" onClick={onClose}>
           {t("store.detail.close")}
         </button>
         {p.installed && (
-          <button type="button" disabled={!canInstall || busy} onClick={startRepair}>
+          <button type="button" className="install-btn" disabled={!canInstall || busy} onClick={startRepair}>
             {working?.action === "repair" && working.id === p.id ? t("store.repairing") : t("store.repair")}
           </button>
         )}
         {p.installed && (
-          <button type="button" disabled={!canInstall || busy} onClick={() => setConfirmRemove(true)}>
+          <button type="button" className="install-btn danger-ghost" disabled={!canInstall || busy} onClick={() => setConfirmRemove(true)}>
             {working?.action === "remove" && working.id === p.id ? t("store.removing") : t("store.remove")}
           </button>
         )}
         {p.installed ? (
           hasUpdate(p) && v ? (
-            <button type="button" className="primary" disabled={!canInstall || busy} aria-busy={busy} onClick={() => void onRun(p, "update", v.version)}>
+            <button type="button" className="install-btn" disabled={!canInstall || busy} aria-busy={busy} onClick={() => void onRun(p, "update", v.version)}>
               {working?.action === "update" && working.id === p.id ? t("store.updating") : t("store.updateTo", { version: v.version })}
             </button>
           ) : null
         ) : (
-          <button type="button" className="primary" disabled={!canInstall || !v || busy} aria-busy={busy} onClick={() => v && void onRun(p, "install", v.version)}>
+          <button type="button" className="install-btn" disabled={!canInstall || !v || busy} aria-busy={busy} onClick={() => v && void onRun(p, "install", v.version)}>
             {working?.action === "install" && working.id === p.id ? t("store.installing") : v ? t("store.installVersion", { version: v.version }) : t("store.install")}
           </button>
         )}

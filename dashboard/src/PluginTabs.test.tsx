@@ -56,9 +56,9 @@ describe("the tabs of plugins in the node window", () => {
   it("puts a plugin's tab after General and before the SSH terminal", async () => {
     mockHub({ plugins: [disksPlugin, otherPlugin, noTab] });
     renderPage();
-    const switcher = await screen.findByRole("radiogroup", { name: "What to show of the node" });
-    await within(switcher).findByRole("radio", { name: "Disks" });
-    const names = within(switcher).getAllByRole("radio").map((r) => r.textContent);
+    const switcher = await screen.findByRole("tablist", { name: "What to show of the node" });
+    await within(switcher).findByRole("tab", { name: "Disks" });
+    const names = within(switcher).getAllByRole("tab").map((r) => r.textContent);
     expect(names).toEqual(["General", "Disks", "Backups", "SSH terminal", "File editor"]);
   });
 
@@ -66,14 +66,14 @@ describe("the tabs of plugins in the node window", () => {
     window.localStorage.setItem("regulus.language", "it");
     mockHub({ plugins: [disksPlugin] });
     renderPage();
-    const switcher = await screen.findByRole("radiogroup");
-    expect(await within(switcher).findByRole("radio", { name: "Dischi" })).toBeInTheDocument();
+    const switcher = await screen.findByRole("tablist");
+    expect(await within(switcher).findByRole("tab", { name: "Dischi" })).toBeInTheDocument();
   });
 
   it("opens the plugin's page in a sandboxed frame for this node", async () => {
     mockHub({ plugins: [disksPlugin] });
     renderPage();
-    await userEvent.click(await screen.findByRole("radio", { name: "Disks" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Disks" }));
     const frame = (await screen.findByTitle("Disks")) as HTMLIFrameElement;
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
     expect(frame.getAttribute("src")).toBe("/api/plugins/disks/ui");
@@ -82,7 +82,7 @@ describe("the tabs of plugins in the node window", () => {
   it("hides the core's Physical disks panel only while the Disks plugin is installed", async () => {
     mockHub({ plugins: [disksPlugin] });
     const first = renderPage();
-    await within(await screen.findByRole("radiogroup")).findByRole("radio", { name: "Disks" });
+    await within(await screen.findByRole("tablist")).findByRole("tab", { name: "Disks" });
     expect(screen.queryByRole("heading", { name: "Physical disks" })).not.toBeInTheDocument();
     first.unmount();
 
@@ -102,7 +102,7 @@ describe("the tabs of plugins in the node window", () => {
       mockHub(answer);
       const view = renderPage();
       expect(await screen.findByRole("heading", { name: "Physical disks" })).toBeInTheDocument();
-      const names = within(screen.getByRole("radiogroup")).getAllByRole("radio").map((r) => r.textContent);
+      const names = within(screen.getByRole("tablist")).getAllByRole("tab").map((r) => r.textContent);
       expect(names).toEqual(["General", "SSH terminal", "File editor"]);
       view.unmount();
     }

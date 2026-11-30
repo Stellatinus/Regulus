@@ -35,6 +35,7 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.card.update": "Aggiorna a {version}",
   "store.card.from": "da {source}",
   "store.card.info": "Informazioni su {name}",
+  "store.card.requires": "Richiede",
   "store.card.admin": "Per amministratori",
   "store.channel.stable": "stabile",
   "store.channel.beta": "beta",
