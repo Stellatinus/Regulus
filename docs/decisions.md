@@ -128,7 +128,7 @@ The issue asks for an example with an agent side and a widget, and a guide that 
 
 ## Load measurements over real connections (#370)
 
-`TestHubUnderRealLoad` runs the real binary as a separate hub process, so its CPU and memory are its own, with real mTLS agents, a real WebSocket per dashboard and a database write per user per second, on SQLite and PostgreSQL. The first run (docs/development.md) found nothing to fix at 200 agents and 20 dashboards: a few percent of one CPU, millisecond fan-out. It is loopback on one machine, so network latency and several machines stay unmeasured, and the browser measurement is Chromium's own metrics, not the React Profiler. No per-connection memory is claimed: the hub's start-up peak hides it.
+`TestHubUnderRealLoad` runs the real binary as a separate hub process, so its CPU and memory are its own, with real mTLS agents, a real WebSocket per dashboard and a database write per user per second, on SQLite and PostgreSQL. The first run (docs/development.md) found nothing to fix at 200 agents and 20 dashboards: a few percent of one CPU, millisecond fan-out. It is loopback on one machine, so network latency and several machines stay unmeasured, and the browser measurement is Chromium's own metrics, not the React Profiler. No per-connection memory is claimed: the hub's start-up peak hides it (the per-node figure came later, from a different method: "What one node costs the hub" below).
 
 ## One hub per data directory, and reset-admin does not migrate (audit issue #217)
 
@@ -842,6 +842,17 @@ Proposed on 2026-11-19, **waiting for the maintainer's agreement**; nothing is i
 - **A repeatable run exists** (`TestHubUnderLoad`, `docs/development.md`): N simulated agents, M polling dashboards, CPU, latency and the metrics history, with the hardware and one result written down. At 200 agents and 20 dashboards the hub used about 1.4% of one CPU at the real report rate and 4.4% at ten times it, and the two API calls answered in single-digit milliseconds at p95.
 - **A finding about the measurement, not the hub:** the in-process transport (`internal/inproc`, 1 MiB buffer per direction per connection) makes memory per agent look like 2 MiB. That is the transport of the built-in agent, which only one agent uses; it says nothing about the 200 remote connections, so the test reports the hub's own estimate of the history (about 4 KiB per agent for 30 reports) and says why the heap is not the hub's share.
 - **Not done, and left open on #234:** the same run over real TLS connections, the WebSocket fan-out, the SQLite and PostgreSQL write paths under many dashboards and users, and the browser profile with 50 agents. The documents do not claim a supported scale beyond "this run".
+
+## What one node costs the hub: measured with real agents, over a full history (#606, 2026-11-30)
+
+Method, numbers and limits are in [Footprint of a node on the hub](footprint.md); the script is `scripts/measure-footprint.sh`. What was decided or learned:
+
+- **The figure to quote is the steady state, not the first minutes.** The hub keeps an hour of reports per node in memory, so a node's cost grows for the first hour and then stays flat. Measured with real agents and a 1 s report interval (so that 7 minutes hold more than a full hour at the default 10 s): **about 0.9 MiB of hub RSS per node** (0.85 with 20 nodes, 0.91 with 40). A short run at the default interval cannot resolve it: the Go heap peak left by start-up and enrollment (10 to 40 MB, handed back late by the runtime) is larger than the effect, and the first prototype even read memory going down as nodes were added. Rejected: quoting the ~0.1 MB per node that a five-minute run suggests; it understates the steady state by almost an order of magnitude.
+- **RSS is read as the minimum and the median of one sample a second over a window, after a long settling**, not as one reading, for the same reason. `GOGC`/`GOMEMLIMIT` are passed through the environment so that a change of the runtime can be compared with the same script.
+- **CPU is small and linear**: ~0.005 % of one core per node at the default interval for the hub (about 0.03 % at 1 s). A node adds no operating-system thread to the hub (9 to 10 threads with 0 or 40).
+- **The 256 MiB `metrics_budget` stays as it is.** Its estimate (~0.5 MB of history per host for a full hour) is consistent with 0.9 MiB measured per node, history plus session plus runtime overhead.
+- **Not measured, and not claimed:** anything on ARM or a Pi (#605), the steady state at the default interval after a full hour (the page says how to run it), more than 40 nodes (200 nodes is a linear extrapolation, about 180 MB), a connected dashboard, PostgreSQL, the SD-card write rate at steady state. Loopback and one machine: no network cost.
+- **Nothing here changes a design decision**; it gives #606 and #103 ("supported minimum hardware") a measured per-node cost to work with, and the Go runtime tuning of #601 a repeatable way to be checked.
 
 ## An update must bring the installation up to date, not only the executable (2026-11-26, #526)
 
