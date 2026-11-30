@@ -9,8 +9,9 @@ export type AuditGroup = "security" | "nodes" | "accounts" | "plugins" | "other"
 export const AUDIT_GROUPS: readonly AuditGroup[] = ["security", "nodes", "accounts", "plugins", "other"];
 
 const RULES: readonly [AuditGroup, RegExp][] = [
-  // Sign-in and access: sessions, passwords, two factors, API tokens, setup.
-  ["security", /^(login|password_|reauthenticated$|recovery_|session_|setup$|reset_|two_factor_|api_token_)/],
+  // Sign-in and access: sessions, passwords, two factors, API tokens, setup, and
+  // the backups (a backup holds every key of the hub).
+  ["security", /^(login|password_|reauthenticated$|recovery_|session_|setup$|reset_|two_factor_|api_token_|backup_)/],
   // Accounts and roles.
   ["accounts", /^(user_|role_)/],
   // Servers, their updates and their alerts, and the core's updates.

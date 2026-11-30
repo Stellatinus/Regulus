@@ -20,8 +20,8 @@ describe("auditGroup", () => {
       .filter((k) => k.startsWith("users.event."))
       .map((k) => k.slice("users.event.".length));
     expect(events.length).toBeGreaterThan(30);
-    // backup_restored is the one event that belongs to no group yet.
     const ungrouped = events.filter((e) => auditGroup(e) === "other");
-    expect(ungrouped).toEqual(["backup_restored"]);
+    expect(ungrouped).toEqual([]);
+    expect(auditGroup("backup_created")).toBe("security");
   });
 });

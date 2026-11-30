@@ -62,3 +62,66 @@ func TestBackupAndRestoreCommands(t *testing.T) {
 		t.Errorf("wrong passphrase: %d %s", code, se.String())
 	}
 }
+
+// --with-config adds config.yaml and regulus.env, and a restore puts them in
+// data_dir/restored-config, never in /etc (#418).
+func TestBackupWithConfigAndRestoreIntoARestoredConfigDirectory(t *testing.T) {
+	src := t.TempDir()
+	db, err := storage.Open(context.Background(), storage.Config{DataDir: src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	etc := t.TempDir()
+	cfgFile := filepath.Join(etc, "config.yaml")
+	_ = os.WriteFile(cfgFile, []byte("listen: 127.0.0.1:8080\n"), 0o640)
+	_ = os.WriteFile(filepath.Join(etc, "regulus.env"), []byte("REGULUS_DATABASE_PASSWORD=hunter2\n"), 0o640)
+
+	pp := filepath.Join(t.TempDir(), "pp")
+	_ = os.WriteFile(pp, []byte("a long passphrase\n"), 0o600)
+	out := filepath.Join(t.TempDir(), "hub.rgb")
+	noEnv := func(string) string { return "" }
+	var so, se bytes.Buffer
+	args := []string{out, "--data-dir", src, "--config", cfgFile, "--passphrase-file", pp, "--with-config"}
+	if code := backupCmd(args, noEnv, nil, &so, &se, nil, "1.2.3"); code != 0 {
+		t.Fatalf("backup: %d %s", code, se.String())
+	}
+	if !strings.Contains(so.String(), "regulus.env") {
+		t.Errorf("the output does not say the file holds the configuration: %s", so.String())
+	}
+
+	dst := t.TempDir()
+	so.Reset()
+	if code := restoreCmd([]string{out, "--data-dir", dst, "--passphrase-file", pp}, noEnv, nil, &so, &se, nil); code != 0 {
+		t.Fatalf("restore: %d %s", code, se.String())
+	}
+	got, err := os.ReadFile(filepath.Join(dst, "restored-config", "regulus.env"))
+	if err != nil || !strings.Contains(string(got), "hunter2") {
+		t.Fatalf("regulus.env not restored: %v %q", err, got)
+	}
+	if info, _ := os.Stat(filepath.Join(dst, "restored-config", "regulus.env")); info.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v, want 0600", info.Mode().Perm())
+	}
+	if !strings.Contains(so.String(), "nothing was written to /etc") {
+		t.Errorf("output = %s", so.String())
+	}
+
+	// Without the flag the configuration is not in the file.
+	out2 := filepath.Join(t.TempDir(), "plain.rgb")
+	if code := backupCmd([]string{out2, "--data-dir", src, "--passphrase-file", pp}, noEnv, nil, &so, &se, nil, "1.2.3"); code != 0 {
+		t.Fatal(se.String())
+	}
+	dst2 := t.TempDir()
+	if code := restoreCmd([]string{out2, "--data-dir", dst2, "--passphrase-file", pp}, noEnv, nil, &so, &se, nil); code != 0 {
+		t.Fatal(se.String())
+	}
+	if _, err := os.Stat(filepath.Join(dst2, "restored-config")); !os.IsNotExist(err) {
+		t.Errorf("a backup without --with-config has configuration: %v", err)
+	}
+
+	// A configuration that is not there is an error, not a silent omission.
+	se.Reset()
+	if code := backupCmd([]string{filepath.Join(t.TempDir(), "x.rgb"), "--data-dir", src, "--config", filepath.Join(etc, "nothing.yaml"), "--passphrase-file", pp, "--with-config"}, noEnv, nil, &so, &se, nil, "1.2.3"); code != 1 && code != 2 {
+		t.Errorf("code %d: %s", code, se.String())
+	}
+}

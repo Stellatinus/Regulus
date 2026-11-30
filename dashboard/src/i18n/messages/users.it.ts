@@ -130,6 +130,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Vedere l'inventario hardware: i dischi dei server con i loro numeri di serie e dove si è spostato un disco",
   "users.perm.core.update":
     "Vedere gli aggiornamenti di Regulus, cercarli, scaricarli e scegliere modalità e canale di aggiornamento",
+  "users.perm.backup.create":
+    "Creare e scaricare un backup cifrato dell'hub: il database, le chiavi e l'autorità di certificazione",
   "users.roleDesc.admin": "Tutto, compresi account e ruoli",
   "users.roleDesc.operator": "Lavora con i server; non gestisce gli account",
   "users.roleDesc.viewer": "Sola lettura",
@@ -139,6 +141,9 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.api_token_expired": "token API scaduto",
   "users.event.api_token_revoked": "token API revocato",
   "users.event.api_token_used": "token API usato",
+  "users.event.backup_created": "backup creato",
+  "users.event.backup_downloaded": "backup scaricato",
+  "users.event.backup_failed": "backup non riuscito",
   "users.event.backup_restored": "ripristinato da un backup",
   "users.event.agent_enrolled": "server iscritto",
   "users.event.agent_renamed": "server rinominato",
@@ -242,6 +247,9 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.api_token": "{name}: {permissions}",
   "users.detail.code.api_token_name": "{name}",
   "users.detail.code.api_token_request": "{method} {path}",
+  "users.detail.code.backup_created": "{tables} tabelle, {size}",
+  "users.detail.code.backup_downloaded": "{size}",
+  "users.detail.code.backup_failed": "il motivo è nel log dell'hub",
   "users.detail.code.backup_restored": "backup fatto il {time} dalla versione {version}",
   "users.detail.code.api_token_rate_limited": "troppe verifiche di token fallite da questo indirizzo",
 };

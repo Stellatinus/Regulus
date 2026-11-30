@@ -32,6 +32,11 @@ const (
 	// PermPluginsManage: the plugin store. Installing a plugin puts code on the
 	// servers, so it is not given to roles by default (admin has everything).
 	PermPluginsManage = "plugins.manage"
+	// PermBackupCreate: make and download a backup of the hub (#418). A backup
+	// holds the CA key and the key that opens the two-factor secrets, so it is
+	// not given to roles by default (admin has everything) and needs the proof
+	// of the password.
+	PermBackupCreate = "backup.create"
 )
 
 var catalogue = []Permission{
@@ -45,6 +50,7 @@ var catalogue = []Permission{
 	{PermTokensCreate, "Make, list and revoke their own API tokens"},
 	{PermTokensManage, "List and revoke anybody's API tokens, and make tokens that never expire"},
 	{PermPluginsManage, "See the plugin store, and install, update and remove plugins"},
+	{PermBackupCreate, "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

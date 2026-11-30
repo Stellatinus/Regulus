@@ -14,6 +14,10 @@ export const CATALOGUE: PermissionInfo[] = [
       "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved",
   },
   {
+    id: "backup.create",
+    description: "Make and download an encrypted backup of the hub",
+  },
+  {
     id: "core.update",
     description: "Check for, download and choose how to update Regulus",
   },

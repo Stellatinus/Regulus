@@ -26,7 +26,7 @@ const maxManifest = 1 << 20
 // be private) and checks them: the first entry is the manifest, the format is
 // one this version knows, every part is listed once with the size and SHA-256
 // it has, every listed part is there, and no entry has a name outside
-// manifest.json, secret.key, pki/ and db/. Nothing of the installation is
+// manifest.json, secret.key, pki/, config/ and db/. Nothing of the installation is
 // touched, so a restore verifies first and changes things after.
 func Extract(r io.Reader, passphrase, dir string) (Manifest, error) {
 	id, err := age.NewScryptIdentity(passphrase)
@@ -120,6 +120,8 @@ func validName(name string) bool {
 		return true
 	case strings.HasPrefix(name, pkiPrefix):
 		return !strings.Contains(strings.TrimPrefix(name, pkiPrefix), "/")
+	case strings.HasPrefix(name, configPrefix):
+		return !strings.Contains(strings.TrimPrefix(name, configPrefix), "/")
 	case strings.HasPrefix(name, dbPrefix) && strings.HasSuffix(name, tableSuffix):
 		return !strings.Contains(strings.TrimPrefix(name, dbPrefix), "/")
 	}

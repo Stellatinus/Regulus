@@ -637,6 +637,45 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/backup:
+    post:
+      tags: [accounts]
+      summary: Make and download an encrypted backup of the hub (needs backup.create and a recent proof of the password)
+      description: |
+        The answer is the file itself (`application/octet-stream`, an attachment
+        named `regulus-backup-<UTC time>.rgb`): a tar stream encrypted with the
+        passphrase of the request, in `age`'s passphrase mode. It holds the
+        database as a portable export, `secret.key` and the certificate authority
+        in `pki/`, so it is the whole authority of the hub: keep it and the
+        passphrase safe. The passphrase is never stored; without it the file
+        cannot be opened. The metrics history and the configuration files are
+        not in it (`regulus backup --with-metrics --with-config` on the machine
+        adds them). Open it with `regulus restore` on a stopped hub, or with the
+        `age` tool. One backup is made at a time (409 `backup_busy`). The audit
+        log gets `backup_created` when the file is made, `backup_downloaded` when
+        all of it was sent, and `backup_failed` when it could not be made; none
+        carries the passphrase. An API token cannot call this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passphrase]
+              properties:
+                passphrase: { type: string, minLength: 12, maxLength: 1024 }
+      responses:
+        "200":
+          description: The encrypted backup.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400": { description: "The passphrase has fewer than 12 characters (code passphrase_short), or the body is not valid." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Backups are not available (code backup_unavailable)." }
+        "409": { description: "A backup is being made (code backup_busy)." }
+        "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
   /api/certificates:
     get:
       tags: [agents]

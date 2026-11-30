@@ -79,12 +79,13 @@ func passphrase(file string, confirm bool, stdin *os.File, stderr io.Writer, rea
 func backupCmd(args []string, getenv func(string) string, stdin *os.File, stdout, stderr io.Writer, read passwordReader, ver string) int {
 	file, rest := fileArg(args)
 	var ppFile string
-	var withMetrics bool
+	var withMetrics, withConfig bool
 	cfg, err := config.LoadWith("backup", rest, getenv, stderr, func(fs *flag.FlagSet) {
 		fs.StringVar(&ppFile, "passphrase-file", "", "read the passphrase from the first line of this file instead of asking")
 		fs.BoolVar(&withMetrics, "with-metrics", false, "include the metrics history, the largest table (left out by default)")
+		fs.BoolVar(&withConfig, "with-config", false, "also include the configuration files (config.yaml and regulus.env beside it); they are owned by root, so run it as root")
 		fs.Usage = func() {
-			_, _ = fmt.Fprint(fs.Output(), `Usage: regulus backup FILE [--config FILE] [--data-dir DIR] [--passphrase-file FILE] [--with-metrics]
+			_, _ = fmt.Fprint(fs.Output(), `Usage: regulus backup FILE [--config FILE] [--data-dir DIR] [--passphrase-file FILE] [--with-metrics] [--with-config]
 
 Writes an encrypted backup of the hub: the database (SQLite or PostgreSQL, as
 a portable export), secret.key and the CA in pki/. The file is encrypted with
@@ -92,7 +93,10 @@ a passphrase you type twice (it is never stored: without it the backup cannot
 be opened). Run it as the user that owns the data directory (for the package
 install: sudo -u regulus regulus backup FILE --config /etc/regulus/config.yaml);
 the hub may keep running. The configuration files, which root owns, are not in
-it: copy /etc/regulus/ by hand. FILE must not exist.
+it unless you add --with-config, which reads config.yaml and regulus.env (it can
+hold the database password) and so has to run as root: then the file is as
+secret as those files. A restore puts them in data_dir/restored-config/ for you
+to copy, never into /etc. FILE must not exist.
 
 Flags:
 `)
@@ -133,7 +137,14 @@ Flags:
 		return 1
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	m, err := backup.Create(ctx, backup.CreateOptions{Storage: cfg.Storage(), HubVersion: ver, Passphrase: pp, WithMetrics: withMetrics}, tmp)
+	var configFiles []string
+	if withConfig {
+		if configFiles, err = configFilesOf(rest, getenv); err != nil {
+			_, _ = fmt.Fprintf(stderr, "regulus: %v\n", err)
+			return 1
+		}
+	}
+	m, err := backup.Create(ctx, backup.CreateOptions{Storage: cfg.Storage(), HubVersion: ver, Passphrase: pp, WithMetrics: withMetrics, ConfigFiles: configFiles}, tmp)
 	if err == nil {
 		err = errors.Join(tmp.Chmod(0o600), tmp.Sync())
 	}
@@ -150,9 +161,53 @@ Flags:
 		_, _ = fmt.Fprintf(stderr, "regulus: %v\n", err)
 		return 1
 	}
+	if withConfig {
+		_, _ = fmt.Fprintf(stdout, "The file also holds %s: it is as secret as they are.\n", strings.Join(configFiles, " and "))
+	}
 	_, _ = fmt.Fprintf(stdout, "Backup written to %s (%d tables, schema %d, %s).\nKeep the passphrase: there is no way to open the file without it. Copy the file off this machine.\n",
 		file, len(m.Tables), m.SchemaVersion, m.DatabaseType)
 	return 0
+}
+
+// defaultConfigPath is where the packages put the configuration file.
+const defaultConfigPath = "/etc/regulus/config.yaml"
+
+// configFilesOf lists the configuration files `--with-config` adds: the file
+// named by --config or REGULUS_CONFIG (the packages' /etc/regulus/config.yaml
+// otherwise) and regulus.env in the same directory. A file that does not exist
+// is not listed; one that cannot be read is an error, so a backup that was
+// asked to have the configuration never silently lacks it.
+func configFilesOf(args []string, getenv func(string) string) ([]string, error) {
+	path := getenv("REGULUS_CONFIG")
+	for i, a := range args {
+		name, value, hasValue := strings.Cut(strings.TrimLeft(a, "-"), "=")
+		if strings.HasPrefix(a, "-") && name == "config" {
+			if hasValue {
+				path = value
+			} else if i+1 < len(args) {
+				path = args[i+1]
+			}
+		}
+	}
+	if path == "" {
+		path = defaultConfigPath
+	}
+	var files []string
+	for _, p := range []string{path, filepath.Join(filepath.Dir(path), "regulus.env")} {
+		f, err := os.Open(p)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("--with-config: %w (run it as root)", err)
+		}
+		_ = f.Close()
+		files = append(files, p)
+	}
+	if len(files) == 0 {
+		return nil, fmt.Errorf("--with-config: there is no configuration file at %s (give --config FILE)", path)
+	}
+	return files, nil
 }
 
 func restoreCmd(args []string, getenv func(string) string, stdin *os.File, stdout, stderr io.Writer, read passwordReader) int {
@@ -228,8 +283,14 @@ Flags:
 	if res.MovedTo != "" {
 		_, _ = fmt.Fprintf(stdout, "The files that were here are in %s.\n", res.MovedTo)
 	}
-	_, _ = fmt.Fprintf(stdout, "Agents enrolled after %s must enroll again; agents revoked after it can connect again, so revoke them again.\n"+
-		"Copy /etc/regulus/ (config.yaml, regulus.env) by hand if this is a new machine, then start the hub.\n", m.CreatedAt.Local().Format("2006-01-02 15:04"))
+	_, _ = fmt.Fprintf(stdout, "Agents enrolled after %s must enroll again; agents revoked after it can connect again, so revoke them again.\n",
+		m.CreatedAt.Local().Format("2006-01-02 15:04"))
+	if res.ConfigDir != "" {
+		_, _ = fmt.Fprintf(stdout, "The backup held %s: they are in %s, mode 0600. Look at them and copy them to /etc/regulus/ as root if this is a new machine (nothing was written to /etc), then remove that directory, then start the hub.\n",
+			strings.Join(res.ConfigFiles, " and "), res.ConfigDir)
+	} else {
+		_, _ = fmt.Fprintln(stdout, "Copy /etc/regulus/ (config.yaml, regulus.env) by hand if this is a new machine, then start the hub.")
+	}
 	return 0
 }
 

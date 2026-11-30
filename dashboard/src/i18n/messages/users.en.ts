@@ -125,11 +125,16 @@ export const users = {
     "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved",
   "users.perm.core.update":
     "See the updates of Regulus, check for them, download them and choose the update mode and channel",
+  "users.perm.backup.create":
+    "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority",
   "users.roleDesc.admin": "Everything, including accounts and roles",
   "users.roleDesc.operator": "Works with the servers; does not manage accounts",
   "users.roleDesc.viewer": "Read only",
   "users.event.agent_enroll_failed": "server enrollment failed",
   "users.event.agent_enrolled": "server enrolled",
+  "users.event.backup_created": "backup created",
+  "users.event.backup_downloaded": "backup downloaded",
+  "users.event.backup_failed": "backup failed",
   "users.event.backup_restored": "restored from a backup",
   "users.event.api_token_auth_failed": "API token check failed",
   "users.event.api_token_created": "API token created",
@@ -230,6 +235,9 @@ export const users = {
   "users.detail.code.api_token": "{name}: {permissions}",
   "users.detail.code.api_token_name": "{name}",
   "users.detail.code.api_token_request": "{method} {path}",
+  "users.detail.code.backup_created": "{tables} tables, {size}",
+  "users.detail.code.backup_downloaded": "{size}",
+  "users.detail.code.backup_failed": "see the hub log for the reason",
   "users.detail.code.backup_restored": "backup made {time} by version {version}",
   "users.detail.code.api_token_rate_limited": "too many failed token checks from this address",
 } as const;

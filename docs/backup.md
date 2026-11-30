@@ -1,6 +1,6 @@
 # Hub backup and restore
 
-**Status: design (#253); steps 1 and 2 are implemented (#407 `regulus backup`, #408 `regulus restore`).** The dashboard page, the schedules, the automatic `pre-update` backup, the dashboard restore and a real-machine `[Test]` are not. See [What exists](#what-exists-407-408). Today a backup is a copy of `data_dir` and of the database by hand ([Database](database.md)), and with PostgreSQL a database restored without `secret.key` cannot decrypt the two-factor secrets. The only copy Regulus makes is the SQLite snapshot (`pre-update.db`) that the update helper takes before it swaps the executable and removes when the update ends.
+**Status: design (#253); steps 1, 2 and 3 are implemented (#407 `regulus backup`, #408 `regulus restore`, #418 the dashboard download, the permission and the audit events).** The schedules, the automatic `pre-update` backup, the dashboard restore and a real-machine `[Test]` are not. See [What exists](#what-exists-407-408). Today a backup is a copy of `data_dir` and of the database by hand ([Database](database.md)), and with PostgreSQL a database restored without `secret.key` cannot decrypt the two-factor secrets. The only copy Regulus makes is the SQLite snapshot (`pre-update.db`) that the update helper takes before it swaps the executable and removes when the update ends.
 
 The goal is "install once" ([Design decisions](decisions.md)): a hub that has to be reinstalled, or that lost its disk, must come back with its users, servers, enrolled agents and settings **without enrolling every agent again**. This page is about the hub's own state. Backups of *other* servers are the backup node (#166), and moving data between database backends is #124; both can reuse the format below.
 
@@ -64,11 +64,21 @@ One file, `regulus-backup-<hub id>-<UTC time>.rgb`, which is a `tar` stream of t
 - **Portable:** a backup of SQLite restores into PostgreSQL and the other way round (tested both ways).
 - **Verified:** unit tests on both backends (the parts, wrong passphrase, every flipped byte, a cut file, forward migration from schema 17, a newer schema refused, `--force`, a failed restore that leaves the old files), and a hub test that restores a backup into a new data directory and checks that the admin signs in and an agent enrolled before the backup connects with its old credentials. **Not verified:** a real machine with the package install and a real PostgreSQL server of another host (the `[Test]` of step 6).
 
+## The dashboard download (#418)
+
+- **`POST /api/backup`** with `{"passphrase"}` (the passphrase is in the body, never in the address or a log). It needs `backup.create` (admin only by default) and a recent proof of the password; an API token cannot pass step-up. The passphrase must have **at least 12 characters** (the console takes any: the dashboard is the place a short one is most likely to be typed by someone who does not know what the file holds).
+- **How it is made:** the same `backup.Create` as the console, with the hub's own storage configuration. The encrypted file is built in a temporary file in the data directory (mode 0600, removed when the request ends), then sent with `Content-Length` and `Content-Disposition: attachment`. Building it first means the size is known, a failure is a clean `500` and not a cut download, and `backup_created` is true before the first byte is sent. **One backup at a time** (`409 backup_busy`); a request the browser abandons stops the export.
+- **Audit:** `backup_created` (tables and size), `backup_downloaded` (after the whole file was written to the connection) and `backup_failed` (no reason: it can name a path, so it is in the hub's log only). None carries the passphrase. The three are in the *Sign-in and security* group of Recent activity.
+- **What is not in the dashboard's file:** the metrics history, and the configuration files (the hub cannot read `regulus.env`).
+- **`regulus backup --with-config`** (console, as root) adds `config.yaml` (the one named by `--config` or `REGULUS_CONFIG`, else `/etc/regulus/config.yaml`) and `regulus.env` beside it as `config/` entries of the same file. The command says the file is now as secret as they are. **`regulus restore` never writes into `/etc`:** it runs as the hub's user and the files are for a person to look at, so it puts them in `data_dir/restored-config/` (mode 0600, replaced by a later restore, removed by a failed one) and says to copy them as root and then delete that directory.
+- **Dashboard:** *Settings → Backup* (English and Italian): the two passphrase fields, the warning that a lost passphrase cannot be recovered, the button, the name of the file saved, and what is not included. The step-up dialog is the usual one.
+- **Not done (the later steps of the page):** scheduled backups and a directory on the hub (4), the automatic `pre-update` backup (M5), restore from the dashboard (5), deleting old backups. **Not verified:** the download in a real browser with a large database, and `regulus restore` of a file downloaded from a package-installed hub (`[Test]`).
+
 ## Implementation issues
 
 1. Create a backup: the export of both backends, the format, `age` encryption, `regulus backup`, the manifest and its tests (M4).
 2. Restore on a clean installation: `regulus restore`, verification before writing, forward migration, refusal of a newer schema, the instance lock (M4).
-3. The dashboard: **Settings → Backup**, download, the passphrase dialog, English and Italian (M4).
+3. The dashboard: **Settings → Backup**, download, the passphrase dialog, English and Italian (M4). **Done in #418.**
 4. Scheduled backups and the automatic `pre-update` backup with retention (M5).
 5. Restore from the dashboard (after 2).
 6. `[Test]`: a restore on a real machine, with an enrolled agent that keeps working, and a PostgreSQL hub (M4).

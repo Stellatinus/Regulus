@@ -11,6 +11,17 @@ import (
 // first entry of the restored hub.
 const EventBackupRestored = "backup_restored"
 
+// The audit events of a backup made from the dashboard (#418). None carries the
+// passphrase.
+const (
+	// EventBackupCreated: the file was made (its size and tables are the detail).
+	EventBackupCreated = "backup_created"
+	// EventBackupDownloaded: the whole file was sent to the browser.
+	EventBackupDownloaded = "backup_downloaded"
+	// EventBackupFailed: the file could not be made.
+	EventBackupFailed = "backup_failed"
+)
+
 // RecordRestore writes the audit entry of a restore: when the backup was made
 // (backupTime) and by which release (version). The actor is the console.
 func RecordRestore(ctx context.Context, db *sql.DB, log *slog.Logger, backupTime time.Time, version string) {

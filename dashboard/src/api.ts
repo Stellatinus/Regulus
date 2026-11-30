@@ -200,6 +200,10 @@ const HUB_ERROR_CODES = new Set([
   "invalid_range",
   "too_many_points",
   "history_off",
+  "backup_busy",
+  "backup_failed",
+  "passphrase_short",
+  "backup_unavailable",
   "invalid_before",
   "unsupported_media_type",
   "cross_origin",
@@ -315,6 +319,7 @@ async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
   retried = false,
+  blob = false,
 ): Promise<T> {
   let res: Response;
   try {
@@ -363,7 +368,7 @@ async function request<T>(
       !signal?.aborted
     ) {
       if (await reauthHandler())
-        return request<T>(method, path, body, signal, true);
+        return request<T>(method, path, body, signal, true, blob);
     }
     const key = hubErrorKey(code);
     if (key !== undefined)
@@ -379,6 +384,13 @@ async function request<T>(
     );
   }
   if (res.status === 204) return undefined as T;
+  if (blob) {
+    // A file the hub sends as it is (the backup): keep the bytes and the name
+    // it suggests.
+    const disposition = res.headers?.get?.("Content-Disposition") ?? "";
+    const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+    return { blob: await res.blob(), filename: name ?? "" } as T;
+  }
   // The hub answers JSON. Anything else with a 2xx status comes from
   // something in between (a proxy error page, a captive portal, a login
   // page of a single sign-on gateway): say so with an ApiError instead of
@@ -795,6 +807,19 @@ export const fetchAudit = (limit = 100, signal?: AbortSignal, query: AuditQuery 
   if (query.before) params.set("before", String(query.before));
   return request<AuditEntry[]>("GET", `/api/audit?${params}`, undefined, signal);
 };
+
+// A file made by the hub: its bytes and the name the hub suggests.
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+// createBackup asks the hub for an encrypted backup (POST /api/backup, needs
+// backup.create and a recent proof of the password, which the usual step-up
+// dialog asks for). The passphrase is sent in the body, never in the address,
+// and the hub does not keep it.
+export const createBackup = (passphrase: string, signal?: AbortSignal) =>
+  request<DownloadedFile>("POST", "/api/backup", { passphrase }, signal, false, true);
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {

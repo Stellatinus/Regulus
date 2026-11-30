@@ -48,6 +48,11 @@ const (
 
 	// Backups (#408).
 	CodeBackupRestored = "backup_restored" // time, version: when the backup was made and by which release
+
+	// Backups made from the dashboard (#418).
+	CodeBackupCreated    = "backup_created"    // size, tables
+	CodeBackupDownloaded = "backup_downloaded" // size
+	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
 )
 
 type codeKey struct{}
