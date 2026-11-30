@@ -7,7 +7,8 @@ import { Shell } from "./Shell";
 import { ServersPage } from "./ServersPage";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { naturalType } from "./nodeTypes";
+import { AgentList } from "./AgentList";
+import { naturalType, setNodeType } from "./nodeTypes";
 import { FakeSocket } from "./fake-socket";
 
 const now = new Date().toISOString();
@@ -163,6 +164,20 @@ describe("the Nodes page", () => {
       expect(plain.querySelector(".card-sub")).toBeNull();
       expect(aliased.querySelector(".card-sub")).toHaveTextContent("real-host");
     }
+  });
+
+  it("shows the node type the person chose in the Dashboard's Nodes list, not the role (#494)", async () => {
+    mockHub([hub, base]);
+    setNodeType("web1", "compute");
+    renderPage(<AgentList heading={false} />);
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Type" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Node" })).toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: "Role" })).not.toBeInTheDocument();
+    const row = (name: string) => within(table).getByRole("link", { name }).closest("tr") as HTMLElement;
+    expect(within(row("Web")).getByText("Compute node")).toBeInTheDocument();
+    expect(within(row("Web")).queryByText("agent")).not.toBeInTheDocument();
+    expect(within(row("Hub")).getByText("Primary hub")).toBeInTheDocument();
   });
 
   it("opens a node in a window over the page, with the three parts of the node", async () => {

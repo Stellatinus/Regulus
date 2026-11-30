@@ -6,6 +6,7 @@ import { useSession } from "./session";
 import { useT, type MessageKey } from "./i18n";
 import type { Translator } from "./widgets/registry";
 import { isLimited } from "./limits";
+import { nodeTypeDef, useNodeTypes } from "./nodeTypes";
 
 const REFRESH_MS = 5000;
 
@@ -147,14 +148,15 @@ function StatusCounts({ agents }: { agents: Agent[] }) {
 
 function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
   const t = useT();
+  const typeOf = useNodeTypes();
   return (
     <>
     {counts && <StatusCounts agents={agents} />}
     <table className="cards">
       <thead>
         <tr>
-          <th>{t("servers.fact.server")}</th>
-          <th>{t("servers.fact.role")}</th>
+          <th>{t("servers.list.node")}</th>
+          <th>{t("servers.list.nodeType")}</th>
           <th>{t("servers.fact.system")}</th>
           <th>{t("servers.list.version")}</th>
           <th>{t("servers.fact.status")}</th>
@@ -165,7 +167,7 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
       <tbody>
         {agents.map((a) => (
           <tr key={a.id}>
-            <td data-label={t("servers.fact.server")}>
+            <td data-label={t("servers.list.node")}>
               <span>
                 <a href={serverHref(a.id)} className="mono">
                   {displayName(a)}
@@ -173,10 +175,9 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
                 {a.name && a.hostname && a.name !== a.hostname ? <span className="muted"> {a.hostname}</span> : null}
               </span>
             </td>
-            <td data-label={t("servers.fact.role")}>
-              <span className={agentRole(a) === "hub" ? "status hub" : "muted"}>
-                {roleLabel(a, t)}
-              </span>
+            <td data-label={t("servers.list.nodeType")}>
+              {/* The type the person chose, as the Nodes page shows it; the role stays in the node window (#494). */}
+              <span className={agentRole(a) === "hub" ? "status hub" : "muted"}>{t(nodeTypeDef(typeOf(a)).label)}</span>
             </td>
             <td data-label={t("servers.fact.system")}>{[a.os_version ?? a.os, a.arch].filter(Boolean).join(" ") || "-"}</td>
             <td data-label={t("servers.list.version")}>
