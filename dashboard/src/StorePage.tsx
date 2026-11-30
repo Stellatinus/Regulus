@@ -164,7 +164,7 @@ export const PROGRESS_IDLE_POLL_MS = 5000;
 const STEPS = ["downloading", "verifying", "installing", "removing", "repairing", "testing", "rolling_back"];
 
 // stepText is the text of the current step, in the language of the page.
-function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
+export function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
   if (p?.state === "failed")
     return t("store.step.failed", { reason: storeCodeText(t, p.code ?? "", p.helper_code ?? "") || p.message || t("store.step.unknown") });
   if (!p || !p.step || !STEPS.includes(p.step)) return t("store.step.starting");
@@ -556,6 +556,8 @@ function PluginCard({
   const blocked = !v ? p.versions.find((x) => !x.compatible && !x.yanked) : undefined;
   return (
     <li className="catalog-card" aria-busy={mine ? true : undefined}>
+      {/* The whole card opens the description (#618): one real button, empty and stretched over the card by CSS, so the keyboard and screen readers get a control named after the item, and the i of before is gone. The actions sit above it. */}
+      <button type="button" className="catalog-open" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} />
       <div>
         <div className="catalog-head">
           <div className="catalog-identity">
@@ -585,7 +587,7 @@ function PluginCard({
             {hasUpdate(p) && v && <> · {t("store.card.update", { version: v.version })}</>}
             {p.audience === "admin" && <> · {t("store.card.admin")}</>}
           </span>
-          {/* [Install] [i]: the action first, the description page last (#532). An installed plugin shows Update, Repair and Remove in the same place. */}
+          {/* Install, or for an installed plugin Update, Repair and Remove. Each sits above the stretched card button, so it acts without opening the description (#618). */}
           <div className="catalog-actions">
             {!p.installed ? (
               <button type="button" className="install-btn" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
@@ -607,9 +609,6 @@ function PluginCard({
                 </button>
               </>
             )}
-            <button type="button" className="install-btn info" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} title={t("store.card.info", { name: p.name })}>
-              <span aria-hidden="true">i</span>
-            </button>
           </div>
         </div>
       </div>

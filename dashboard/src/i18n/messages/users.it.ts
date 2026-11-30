@@ -99,6 +99,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.roles.colActions": "Azioni",
   "users.roles.builtIn": " (integrato)",
   "users.roles.nothing": "niente",
+  "users.roles.accountOne": "{count} account",
+  "users.roles.accountMany": "{count} account",
   "users.roles.edit": "Modifica {name}",
   "users.roles.delete": "Elimina il ruolo {name}",
   "users.roles.add": "Aggiungi un ruolo",

@@ -1,7 +1,6 @@
 // Texts of the Updates page (UpdatesPage).
 // Keys start with "updates.". Add the Italian text in updates.it.ts.
 export const updates = {
-  "updates.title": "Updates",
   "updates.loading": "Loading…",
   "updates.unknown": "unknown",
 

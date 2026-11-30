@@ -1,3 +1,4 @@
+import { ChartHover, type HoverSample } from "./ChartHover";
 import { useT } from "./i18n";
 
 export interface ChartSeries {
@@ -21,6 +22,9 @@ interface Props {
   formatValue: (value: number) => string;
   // Only the last windowMs milliseconds are drawn.
   windowMs?: number;
+  // The values are averages over a bucket (the hub's ?step= history), not single
+  // readings; the label under the pointer says so (#615).
+  averaged?: boolean;
 }
 
 export const DEFAULT_WINDOW_MS = 10 * 60 * 1000;
@@ -76,7 +80,7 @@ export function paths(times: number[], values: (number | null)[], start: number,
 
 // Chart draws time series as lines with a light fill, in a box that scales to
 // its container. Colors come from the --series-N custom properties.
-export function Chart({ title, times, series, max, minTop, formatValue, windowMs = DEFAULT_WINDOW_MS }: Props) {
+export function Chart({ title, times, series, max, minTop, formatValue, windowMs = DEFAULT_WINDOW_MS, averaged }: Props) {
   const t = useT();
   const end = times.length > 0 ? times[times.length - 1] : 0;
   const from = firstFrom(times, end - windowMs);
@@ -88,10 +92,21 @@ export function Chart({ title, times, series, max, minTop, formatValue, windowMs
   const visible = from === 0 ? series : series.map((s) => ({ ...s, values: s.values.slice(from) }));
   const top = max ?? niceMax(Math.max(0, ...visible.flatMap((s) => s.values.filter((v): v is number => v !== null))), minTop);
   const start = end - windowMs;
+  const span = Math.max(end - start, 1);
+  const samples: HoverSample[] = visibleTimes.map((at, i) => {
+    const here = visible.map((s, n) => ({ s, n, v: s.values[i] })).filter((m): m is { s: ChartSeries; n: number; v: number } => m.v !== null);
+    return {
+      at,
+      x: (at - start) / span,
+      text: here.length === 1 && visible.length === 1 ? formatValue(here[0].v) : here.map((m) => `${m.s.label}: ${formatValue(m.v)}`).join(", "),
+      marks: here.map((m) => ({ y: 1 - Math.min(m.v, top) / top, color: `var(--series-${(m.n % 2) + 1})` })),
+      averaged,
+    };
+  });
 
   return (
     <figure className="chart">
-      <div className="chart-plot">
+      <ChartHover samples={samples} title={title} className="chart-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={title}>
           {[0, 50, 100].map((y) => (
             <line key={y} className="chart-grid" x1="0" x2="100" y1={y} y2={y} />
@@ -108,7 +123,7 @@ export function Chart({ title, times, series, max, minTop, formatValue, windowMs
         </svg>
         <span className="chart-max">{formatValue(top)}</span>
         <span className="chart-min">{formatValue(0)}</span>
-      </div>
+      </ChartHover>
       <figcaption>
         <span>{t("servers.chart.lastMinutes", { minutes: Math.round(windowMs / 60000) })}</span>
         {visible.length > 1 &&

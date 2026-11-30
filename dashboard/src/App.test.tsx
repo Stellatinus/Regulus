@@ -192,12 +192,12 @@ describe("App", () => {
     window.location.hash = "";
     render(<App />);
 
-    expect(await screen.findByRole("article", { name: "Servers" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "Nodes" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("aria-current", "page");
 
     await user.click(screen.getByRole("link", { name: "Nodes" }));
     expect(await screen.findByRole("heading", { name: "Nodes", level: 2 })).toBeInTheDocument();
-    expect(screen.queryByRole("article", { name: "Servers" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Nodes" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Nodes" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -206,7 +206,7 @@ describe("App", () => {
     window.location.hash = "";
     render(<App />);
 
-    for (const name of ["System", "CPU", "Memory", "Network", "Disk usage", "Servers"]) {
+    for (const name of ["System", "CPU", "Memory", "Network", "Disk usage", "Nodes"]) {
       expect(await screen.findByRole("article", { name })).toBeInTheDocument();
     }
     expect(FakeSocket.last.url).toMatch(/\/api\/stream$/);

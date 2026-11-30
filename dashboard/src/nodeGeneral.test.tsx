@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, MetricsPoint, User } from "./api";
@@ -208,5 +208,71 @@ describe("the bar of parts of the node window", () => {
     expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
     expect(screen.getByText("No file open")).toBeInTheDocument();
     expect(screen.getByText("0 items")).toBeInTheDocument();
+  });
+});
+
+describe("what the node telemetry remembers (#614)", () => {
+  it("keeps Load avg and the level off across windows and reloads, with a default in Settings", async () => {
+    const u = userEvent.setup();
+    await openWindow(web);
+    await u.click(screen.getByRole("button", { name: "Load avg" }));
+    await u.click(screen.getByRole("button", { name: "Partial" }));
+    expect(window.localStorage.getItem("regulus.node.loadAvg")).toBe("off");
+    expect(window.localStorage.getItem("regulus.node.level")).toBe("partial");
+    cleanup();
+    // Another node window, as after a reload: the choice is still there.
+    await openWindow({ ...web, id: "web1" });
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Partial" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("1.50 / 1.25 / 1.00")).not.toBeInTheDocument();
+  });
+
+  it("uses the default of Settings when the person has made no choice, and the own choice wins over it", async () => {
+    window.localStorage.setItem("regulus.node.loadAvg.default", "off");
+    window.localStorage.setItem("regulus.node.level.default", "urgent");
+    const u = userEvent.setup();
+    await openWindow(web);
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Urgent only" })).toHaveAttribute("aria-pressed", "true");
+    await u.click(screen.getByRole("button", { name: "Load avg" }));
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "true");
+    expect(window.localStorage.getItem("regulus.node.loadAvg")).toBe("on");
+  });
+
+  it("still works when the browser refuses to store", async () => {
+    const u = userEvent.setup();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    await openWindow(web);
+    await u.click(screen.getByRole("button", { name: "Load avg" }));
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
+    vi.restoreAllMocks();
+  });
+});
+
+describe("reading the telemetry charts at a point (#615)", () => {
+  it("shows the value and the time under the pointer on every card, with its unit", async () => {
+    await openWindow(web);
+    await waitFor(() => expect(within(card("cpu")).getByText("82%")).toBeInTheDocument());
+    for (const [id, text] of [
+      ["cpu", "82%"],
+      ["ram", "25% (2.0 GiB of 8.0 GiB)"],
+      ["disk", "30%"],
+    ] as const) {
+      const plot = card(id).querySelector(".chart-hover") as HTMLElement;
+      plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 100, bottom: 30, width: 100, height: 30, x: 0, y: 0, toJSON: () => ({}) });
+      fireEvent.pointerMove(plot, { clientX: 40 });
+      expect(card(id).querySelector(".chart-tip-value")).toHaveTextContent(text);
+      expect(card(id).querySelector(".chart-cursor")).not.toBeNull();
+      fireEvent.pointerLeave(plot);
+      expect(card(id).querySelector(".chart-tip")).toBeNull();
+    }
+    // The keyboard reaches the network card as well.
+    const net = card("net").querySelector(".chart-hover") as HTMLElement;
+    expect(net).toHaveAttribute("tabindex", "0");
   });
 });

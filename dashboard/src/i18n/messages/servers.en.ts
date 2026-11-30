@@ -27,7 +27,9 @@ export const servers = {
   "servers.status.incompatible": "incompatible",
 
   // The list of servers (AgentList).
-  "servers.list.heading": "Servers",
+  "servers.list.heading": "Nodes",
+  "servers.list.node": "Node",
+  "servers.list.nodeType": "Type",
   "servers.list.counts": "Servers by status",
   "servers.certs.title": "Certificates end soon",
   "servers.certs.ca": "The hub's CA certificate",
@@ -139,7 +141,7 @@ export const servers = {
   "servers.widget.disk.description": "How full each disk is.",
   "servers.widget.uptime.title": "Uptime",
   "servers.widget.uptime.description": "How long the server has been running.",
-  "servers.widget.agents.title": "Servers",
+  "servers.widget.agents.title": "Nodes",
   "servers.widget.agents.description": "Connected servers with their status, last heartbeat and uptime.",
 
   // Inside the widgets.
@@ -185,6 +187,8 @@ export const servers = {
   "servers.chart.range10": "10 minutes",
   "servers.chart.range60": "1 hour",
   "servers.chart.collecting": "Collecting data…",
+  "servers.chart.hint": "Use the left and right arrow keys to read the value at each point.",
+  "servers.chart.average": "average over the interval",
   "servers.chart.lastMinutes": "last {minutes} min",
 
   // The dashboard.
