@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { lastContact, needsUpdate, roleLabel, statusLabel, versionNote } from "./AgentList";
 import type { Agent, MetricsPoint } from "./api";
 import { daysLeft } from "./CertificateBanner";
@@ -6,9 +6,10 @@ import { DisksPanel } from "./DisksPanel";
 import { formatBytes, formatDuration, formatRate } from "./format";
 import { useT } from "./i18n";
 import { useLiveAgent, useRoster } from "./LiveProvider";
+import { useTelemetryPref } from "./nodePrefs";
 import { PanelBoundary } from "./ui";
 import type { Translator } from "./widgets/registry";
-import { metricCards, netRates, visibleCards, type MetricCard, type MetricsMode } from "./telemetry";
+import { metricCards, netRates, visibleCards, type MetricCard } from "./telemetry";
 
 // General is the first part of the node window. It is built as design v3.2
 // draws it (buildNodeGeneralTabHtml in docs/design-system/regulus-console-v3.2.html):
@@ -21,8 +22,9 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
   // An agent connected only to be updated sends no metrics, and a stale one
   // sends none now: its cards are dimmed.
   const online = agent.status === "connected" && !agent.update_only;
-  const [mode, setMode] = useState<MetricsMode>("complete");
-  const [loadAvg, setLoadAvg] = useState(true);
+  // Both switches are remembered in this browser, with a default in Settings (#614).
+  const [mode, setMode] = useTelemetryPref("level");
+  const [loadAvg, setLoadAvg] = useTelemetryPref("loadAvg");
   const view = useLiveAgent(agent.id);
   const live = view.status === "ready" && view.agent.id === agent.id ? view : null;
   const cards = metricCards(agent, live?.points ?? []);
@@ -43,7 +45,7 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
                   </button>
                 ))}
               </div>
-              <button type="button" className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg((v) => !v)}>
+              <button type="button" className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg(!loadAvg)}>
                 {t("nodes.general.loadAvg")}
               </button>
             </div>

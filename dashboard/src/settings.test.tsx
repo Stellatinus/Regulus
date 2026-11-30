@@ -192,3 +192,18 @@ describe("Mesh updates in Settings (#578)", () => {
     for (const card of cards) expect(card.querySelector(".settings-card-head .settings-card-title")).not.toBeNull();
   });
 });
+
+describe("Metrics and telemetry in Settings (#614)", () => {
+  it("sets the default of Load avg and of the telemetry level for every node, and clears the own choice", async () => {
+    mockHub();
+    window.localStorage.setItem("regulus.node.loadAvg", "on");
+    window.location.hash = "#/settings/metrics";
+    const user = userEvent.setup();
+    renderAs(<SettingsPage />);
+    await user.click(await screen.findByRole("switch", { name: "Load avg" }));
+    expect(window.localStorage.getItem("regulus.node.loadAvg.default")).toBe("off");
+    expect(window.localStorage.getItem("regulus.node.loadAvg")).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Telemetry level" }), "urgent");
+    expect(window.localStorage.getItem("regulus.node.level.default")).toBe("urgent");
+  });
+});

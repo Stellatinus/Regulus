@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, MetricsPoint, User } from "./api";
@@ -208,5 +208,48 @@ describe("the bar of parts of the node window", () => {
     expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
     expect(screen.getByText("No file open")).toBeInTheDocument();
     expect(screen.getByText("0 items")).toBeInTheDocument();
+  });
+});
+
+describe("what the node telemetry remembers (#614)", () => {
+  it("keeps Load avg and the level off across windows and reloads, with a default in Settings", async () => {
+    const u = userEvent.setup();
+    await openWindow(web);
+    await u.click(screen.getByRole("button", { name: "Load avg" }));
+    await u.click(screen.getByRole("button", { name: "Partial" }));
+    expect(window.localStorage.getItem("regulus.node.loadAvg")).toBe("off");
+    expect(window.localStorage.getItem("regulus.node.level")).toBe("partial");
+    cleanup();
+    // Another node window, as after a reload: the choice is still there.
+    await openWindow({ ...web, id: "web1" });
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Partial" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("1.50 / 1.25 / 1.00")).not.toBeInTheDocument();
+  });
+
+  it("uses the default of Settings when the person has made no choice, and the own choice wins over it", async () => {
+    window.localStorage.setItem("regulus.node.loadAvg.default", "off");
+    window.localStorage.setItem("regulus.node.level.default", "urgent");
+    const u = userEvent.setup();
+    await openWindow(web);
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Urgent only" })).toHaveAttribute("aria-pressed", "true");
+    await u.click(screen.getByRole("button", { name: "Load avg" }));
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "true");
+    expect(window.localStorage.getItem("regulus.node.loadAvg")).toBe("on");
+  });
+
+  it("still works when the browser refuses to store", async () => {
+    const u = userEvent.setup();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    await openWindow(web);
+    await u.click(screen.getByRole("button", { name: "Load avg" }));
+    expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
+    vi.restoreAllMocks();
   });
 });
