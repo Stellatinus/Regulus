@@ -276,6 +276,30 @@ func (s store) revokeToken(ctx context.Context, id int64, now time.Time) error {
 	return err
 }
 
+// TokenRetention is how long a token that ended (revoked, or past its expiry)
+// stays in the list, so that its owner and an administrator can still see what
+// happened to it; after that the row is deleted (#417).
+const TokenRetention = 30 * 24 * time.Hour
+
+// pruneTokens deletes the tokens that ended before the cutoff: revoked, or
+// expired. A token that is still usable is never touched, whatever its age.
+// There are at most 50 usable tokens per user, so one statement is enough.
+func (s store) pruneTokens(ctx context.Context, before time.Time) (int64, error) {
+	cut := before.UTC().Format(timeLayout)
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM api_tokens WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR (expires_at IS NOT NULL AND expires_at < ?)`, cut, cut)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// PruneTokens deletes the tokens that ended more than TokenRetention ago. Run
+// calls it on a timer, with the audit log's pruning.
+func (s *Service) PruneTokens(ctx context.Context) (int64, error) {
+	return s.store.pruneTokens(ctx, s.now().Add(-TokenRetention))
+}
+
 // ---- the service ----
 
 // tokenState is what the service keeps in memory about tokens: the buckets of

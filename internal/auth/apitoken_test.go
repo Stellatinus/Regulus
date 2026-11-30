@@ -2,6 +2,7 @@ package auth
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -403,5 +404,74 @@ func TestAPITokenWritesAreAudited(t *testing.T) {
 	}
 	if used != 1 {
 		t.Errorf("api_token_used lines = %d, want 1 (the read is not audited)", used)
+	}
+}
+
+// Tokens that ended more than TokenRetention ago (revoked or expired) are
+// deleted; a usable token is never touched, and a recent ended one stays (#417).
+func TestOldTokenRowsArePruned(t *testing.T) {
+	s := newService(t)
+	now := clockAt(s)
+	setup(t, s)
+	c := tokenAPI(t, s)
+	loginAs(t, c, "admin", goodPassword)
+
+	revoked, _ := makeToken(t, c, map[string]any{"name": "revoked", "no_expiry": true})
+	short, _ := makeToken(t, c, map[string]any{"name": "short", "expires_in_days": 1, "no_expiry": false})
+	forever, _ := makeToken(t, c, map[string]any{"name": "forever", "no_expiry": true})
+	longLived, _ := makeToken(t, c, map[string]any{"name": "long", "expires_in_days": 365})
+	if rec := c.do("DELETE", "/api/tokens/"+itoa(revoked.ID), struct{}{}); rec.Code != http.StatusNoContent {
+		t.Fatalf("revoke: %d", rec.Code)
+	}
+	names := func() map[string]bool {
+		list, err := s.store.listTokens(t.Context(), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]bool{}
+		for _, tok := range list {
+			m[tok.Name] = true
+		}
+		return m
+	}
+
+	// Ended a day ago: kept, so the owner can still see what happened.
+	*now = now.Add(48 * time.Hour)
+	if n, err := s.PruneTokens(t.Context()); err != nil || n != 0 {
+		t.Fatalf("prune soon after: %d, %v", n, err)
+	}
+	if got := names(); len(got) != 4 {
+		t.Fatalf("tokens = %v", got)
+	}
+
+	// Beyond the retention: the revoked and the expired go, the usable stay.
+	*now = now.Add(TokenRetention)
+	n, err := s.PruneTokens(t.Context())
+	if err != nil || n != 2 {
+		t.Fatalf("prune: %d, %v", n, err)
+	}
+	got := names()
+	if got["revoked"] || got["short"] || !got["forever"] || !got["long"] {
+		t.Errorf("tokens after the prune = %v", got)
+	}
+	_, _ = short, forever
+	_ = longLived
+
+	// Run does it on its own.
+	*now = now.Add(400 * 24 * time.Hour)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { s.Run(ctx); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && names()["long"] {
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if names()["long"] {
+		t.Error("Run did not prune the token that expired a year ago")
+	}
+	if !names()["forever"] {
+		t.Error("a token without expiry was pruned")
 	}
 }

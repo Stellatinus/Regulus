@@ -821,6 +821,47 @@ export interface DownloadedFile {
 export const createBackup = (passphrase: string, signal?: AbortSignal) =>
   request<DownloadedFile>("POST", "/api/backup", { passphrase }, signal, false, true);
 
+// One API token (GET /api/tokens): never with its secret, which only the answer
+// that creates it carries (#406, #417).
+export interface ApiToken {
+  id: number;
+  owner: string;
+  name: string;
+  prefix: string;
+  permissions: string[];
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  last_used_ip?: string;
+  revoked_at: string | null;
+}
+
+// The permissions no token can hold (internal/auth/apitoken.go, tokenForbidden).
+export const TOKEN_FORBIDDEN_PERMISSIONS = ["users.manage", "roles.manage", "tokens.manage", "tokens.create"];
+
+// fetchTokens lists the own tokens, or with all (needs tokens.manage) everybody's.
+export const fetchTokens = (all = false, signal?: AbortSignal) =>
+  request<ApiToken[]>("GET", `/api/tokens${all ? "?all=true" : ""}`, undefined, signal);
+
+export interface NewToken {
+  name: string;
+  permissions: string[];
+  // Days; ignored with noExpiry.
+  expiresInDays?: number;
+  noExpiry?: boolean;
+}
+
+// createToken makes a token (it asks for the proof of the password). The
+// secret is in the answer, and nowhere else, ever.
+export const createToken = (t: NewToken) =>
+  request<ApiToken & { token: string }>("POST", "/api/tokens", {
+    name: t.name,
+    permissions: t.permissions,
+    ...(t.noExpiry ? { no_expiry: true } : { expires_in_days: t.expiresInDays }),
+  });
+
+export const revokeToken = (id: number) => request<void>("DELETE", `/api/tokens/${id}`, {});
+
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {
     current_password: currentPassword,
