@@ -559,7 +559,8 @@ paths:
       summary: The servers that run an older version, and the last rollout (needs core.update)
       description: |
         `candidates` are the connected servers that run an older release than the
-        hub and would be updated by a new rollout (the hub is updated first;
+        hub and would be updated by a new rollout; `waiting` are the servers that
+        are not connected yet and last reported an older release (#531) (the hub is updated first;
         servers are updated to the version the hub runs). `agents` is what the
         last rollout did, server by server. The last rollout is kept across a
         restart of the hub; one that was running then is `stopped`.
@@ -2195,12 +2196,16 @@ components:
         message: { type: string }
     RolloutStatus:
       type: object
-      required: [target, state, candidates, agents, started_at, finished_at]
+      required: [target, state, candidates, waiting, agents, started_at, finished_at]
       properties:
         target: { type: string, description: The version the servers are updated to, the one the hub runs. }
         state: { type: string, enum: [idle, running, done, failed, stopped] }
         candidates:
           type: array
+          items: { $ref: "#/components/schemas/RolloutAgent" }
+        waiting:
+          type: array
+          description: The enrolled servers that are not connected and last reported an older version than the hub's (for example right after the hub was updated and restarted). They can be updated once they connect, and then they are `candidates`. Read from the registry, no network call.
           items: { $ref: "#/components/schemas/RolloutAgent" }
         agents:
           type: array
@@ -2583,7 +2588,7 @@ components:
           type: string
           enum: [current, behind, ahead, too_old, unknown]
           description: |
-            For a connected agent, how its release relates to the hub's. The hub
+            For a connected agent, how its release relates to the hub's (also for an offline one that last reported an older release: `behind` or `too_old`, from the registry, #531). The hub
             accepts the same release series and the previous one. `behind`: older
             but supported, worth updating. `ahead`: newer than the hub (update the
             hub). `too_old`: further behind than the hub supports; such an agent

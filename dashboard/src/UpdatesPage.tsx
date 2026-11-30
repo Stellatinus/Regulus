@@ -20,6 +20,7 @@ import {
 import { formatAgo, formatBytes } from "./format";
 import { applyMessageText, rolloutMessageText } from "./hubTexts";
 import { useT, type MessageKey } from "./i18n";
+import { useConnection } from "./LiveProvider";
 import { useSession } from "./session";
 
 // The detail of an index problem is a version or a time (RFC 3339): a time is
@@ -32,6 +33,10 @@ function formatIndexDetail(detail?: string): string {
 import { errorMessage } from "./useApiList";
 
 const POLL_MS = 2000;
+// How often the servers section asks again while no rollout runs: a server
+// that connects after the hub restarted (or was updated) must show up without
+// a reload (#531). The Nodes page reads its list at the same pace.
+const IDLE_POLL_MS = 5000;
 
 // UpdatesPage shows the version of the hub, whether a newer release exists, and
 // lets those with core.update check, download and install it and choose how the
@@ -501,6 +506,31 @@ const AGENT_STATUS: Record<RolloutAgent["status"], MessageKey> = {
   unknown: "updates.agent.unknown",
 };
 
+// WaitingServers names the servers that run an older version than the hub but
+// are not connected: they are offered for an update once they connect (#531).
+function WaitingServers({ waiting }: { waiting: RolloutAgent[] }) {
+  const t = useT();
+  return (
+    <>
+      <p role="status">
+        {waiting.length === 1
+          ? t("updates.rollout.waitingOne")
+          : t("updates.rollout.waitingMany", { count: waiting.length })}
+      </p>
+      <ul aria-label={t("updates.rollout.waitingLabel")}>
+        {waiting.map((a) => (
+          <li key={a.id}>
+            {t("updates.rollout.runs", {
+              name: a.hostname || a.id,
+              version: a.from,
+            })}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 // Servers shows the managed servers that run an older version than the hub and
 // updates them to it, a few at a time, stopping at the first failure.
 function Servers() {
@@ -520,13 +550,33 @@ function Servers() {
     [expired],
   );
 
+  // The state of the servers is read when the section opens, again whenever
+  // the stream to the hub comes back (the hub may have restarted on a new
+  // version, and the answer kept here belongs to the old one, #531), and
+  // every few seconds after that, faster while a rollout runs.
+  const connection = useConnection();
+  const running = rollout?.state === "running";
   useEffect(() => {
     const controller = new AbortController();
     fetchRollout(controller.signal).then(setRollout, (err: unknown) => {
       if (!controller.signal.aborted) fail(err);
     });
     return () => controller.abort();
-  }, [fail]);
+  }, [fail, connection]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setInterval(
+      () => {
+        // A hub that is restarting makes a read fail; the next one answers.
+        fetchRollout(controller.signal).then(setRollout, () => undefined);
+      },
+      running ? POLL_MS : IDLE_POLL_MS,
+    );
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [running]);
 
   // The connected servers, to name those the rollout cannot update. A list
   // that cannot be loaded leaves the exceptions out; it is not an error.
@@ -535,20 +585,8 @@ function Servers() {
     const controller = new AbortController();
     fetchAgents(controller.signal).then(setAgents, () => undefined);
     return () => controller.abort();
-  }, [rollout?.state]);
+  }, [rollout?.state, rollout?.target, connection]);
 
-  const running = rollout?.state === "running";
-  useEffect(() => {
-    if (!running) return;
-    const controller = new AbortController();
-    const timer = window.setInterval(() => {
-      fetchRollout(controller.signal).then(setRollout, () => undefined);
-    }, POLL_MS);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [running]);
 
   const run = async (action: () => Promise<RolloutStatus>) => {
     setError("");
@@ -565,6 +603,7 @@ function Servers() {
   if (rollout === null) return error ? <p role="alert">{error}</p> : null;
 
   const behind = rollout.candidates;
+  const waiting = rollout.waiting ?? [];
   // Connected servers on another version that the rollout cannot update (an
   // agent without the update helper, or not managed by an agent that can be
   // updated): listed as exceptions under "all up to date".
@@ -611,9 +650,13 @@ function Servers() {
         <>
           {behind.length === 0 ? (
             <>
-              <p role="status">
-                {t("updates.rollout.allCurrent", { target: rollout.target })}
-              </p>
+              {waiting.length === 0 ? (
+                <p role="status">
+                  {t("updates.rollout.allCurrent", { target: rollout.target })}
+                </p>
+              ) : (
+                <WaitingServers waiting={waiting} />
+              )}
               {exceptions.length > 0 && (
                 <>
                   <p>{t("updates.rollout.exceptions")}</p>
@@ -647,6 +690,7 @@ function Servers() {
                   </li>
                 ))}
               </ul>
+              {waiting.length > 0 && <WaitingServers waiting={waiting} />}
               <p className="row-actions">
                 <label>
                   {t("updates.rollout.atATime")}

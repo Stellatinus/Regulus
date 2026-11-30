@@ -111,6 +111,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - the channels: alpha, beta and stable offer what they should
 - update modes: manual, download-only and automatic
 - a rollout to several agents, and an agent that fails is judged after the stability window
+- after the hub is updated from the dashboard with agents still on the old version, the Updates page (left open) and the Nodes page show them as behind and updatable without a reload, also while they have not reconnected yet (#531)
 - an update interrupted by a power cut is settled when the machine starts
 - a rollback restores the SQLite database
 - the local update policy file is respected

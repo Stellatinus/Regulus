@@ -128,6 +128,11 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.rollout.behindMany":
     "{count} server eseguono una versione più vecchia.",
   "updates.rollout.behindLabel": "Server indietro",
+  "updates.rollout.waitingOne":
+    "1 server esegue una versione più vecchia e non si è ancora riconnesso. Si potrà aggiornare appena si connette.",
+  "updates.rollout.waitingMany":
+    "{count} server eseguono una versione più vecchia e non si sono ancora riconnessi. Si potranno aggiornare appena si connettono.",
+  "updates.rollout.waitingLabel": "Server indietro non connessi",
   "updates.rollout.runs": "{name} esegue la {version}",
   "updates.rollout.atATime": "Alla volta",
   "updates.rollout.all": "Tutti",

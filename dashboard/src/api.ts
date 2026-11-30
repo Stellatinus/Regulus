@@ -1002,6 +1002,10 @@ export interface RolloutStatus {
   state: "idle" | "running" | "done" | "failed" | "stopped";
   // Connected servers that run an older version.
   candidates: RolloutAgent[];
+  // Enrolled servers that are not connected yet and last reported an older
+  // version (right after the hub was updated and restarted, #531); they can be
+  // updated once they connect. Absent from a hub older than that.
+  waiting?: RolloutAgent[];
   // What the last rollout did, server by server.
   agents: RolloutAgent[];
   wave_size?: number;

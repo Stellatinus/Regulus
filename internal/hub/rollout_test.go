@@ -725,3 +725,59 @@ func TestRolloutSuccessClearsTheFailedTarget(t *testing.T) {
 		t.Errorf("failed target after a success = %q / %q", v, h.rollout.failedTarget)
 	}
 }
+
+// After the hub is updated and restarted the servers have not reconnected yet:
+// the hub knows from its registry which version each last reported, so the
+// servers that are behind are listed at once (#531), as waiting, and the list
+// of servers says they are behind; no network call is involved. When a server
+// connects it becomes a candidate and stops waiting.
+func TestRolloutListsServersThatHaveNotReconnectedYet(t *testing.T) {
+	h, _ := startRolloutHub(t)
+	admin := newAPI(t, h, auth.RoleAdmin)
+	creds := enrollNew(t, h, "web1")
+	stop := runAgentVersion(t, h, creds, "9.8.1")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+	waitFor(t, "the registry to know its version", func() bool {
+		reg, _ := h.Registry(t.Context())
+		return len(reg) == 1 && reg[0].Version == "9.8.1"
+	})
+	stop()
+	waitFor(t, "the agent to be gone", func() bool { return len(h.Agents()) == 0 })
+
+	st := decodeRollout(t, admin.do("GET", "/api/updates/rollout", nil))
+	if len(st.Candidates) != 0 || len(st.Waiting) != 1 || st.Waiting[0].From != "9.8.1" || st.Waiting[0].ID == "" {
+		t.Fatalf("a server that has not reconnected: candidates %+v, waiting %+v", st.Candidates, st.Waiting)
+	}
+	var list []agentJSON
+	rec := admin.do("GET", "/api/agents?all=true", nil)
+	if err := json.NewDecoder(rec.Result().Body).Decode(&list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Status != statusOffline || list[0].Compatibility != "behind" {
+		t.Fatalf("the list of servers = %+v, want one offline server marked behind", list)
+	}
+
+	runAgentVersion(t, h, creds, "9.8.1")
+	waitFor(t, "the agent to come back", func() bool { return len(h.Agents()) == 1 })
+	st = decodeRollout(t, admin.do("GET", "/api/updates/rollout", nil))
+	if len(st.Candidates) != 1 || len(st.Waiting) != 0 {
+		t.Fatalf("a server that is connected again: candidates %+v, waiting %+v", st.Candidates, st.Waiting)
+	}
+}
+
+// A server that is current is not waiting for an update.
+func TestRolloutDoesNotListACurrentServerAsWaiting(t *testing.T) {
+	h, _ := startRolloutHub(t)
+	creds := enrollNew(t, h, "web1")
+	stop := runAgentVersion(t, h, creds, "9.9.9")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+	waitFor(t, "the registry", func() bool {
+		reg, _ := h.Registry(t.Context())
+		return len(reg) == 1 && reg[0].Version == "9.9.9"
+	})
+	stop()
+	waitFor(t, "the agent to be gone", func() bool { return len(h.Agents()) == 0 })
+	if st, _ := h.RolloutStatus(t.Context()); len(st.Waiting) != 0 {
+		t.Fatalf("a current server is waiting: %+v", st.Waiting)
+	}
+}

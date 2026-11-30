@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -887,6 +888,44 @@ describe("UpdatesPage", () => {
     expect(screen.getByRole("list", { name: "Last update" })).toHaveTextContent(
       "web1 (0.1.0): result unknown — the update",
     );
+  });
+
+  // After the hub was updated and restarted its servers have not reconnected:
+  // the page says they are behind and will be updatable, instead of "all up to
+  // date" (#531), and picks them up as candidates on its own when they connect,
+  // without a reload.
+  it("lists servers that have not reconnected, then offers them without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockHub({
+        "GET /api/updates": [{ data: base }],
+        "GET /api/updates/rollout": [
+          { data: { ...idle, waiting: [web1, web2] } },
+          { data: { ...idle, candidates: [web1, web2], waiting: [] } },
+        ],
+      });
+      renderPage();
+      expect(
+        await screen.findByText(
+          "2 servers run an older version and have not reconnected yet. They can be updated as soon as they connect.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("list", { name: "Servers behind that are not connected" }),
+      ).toHaveTextContent("web1 runs 0.1.0");
+      expect(screen.queryByText(/All servers are up to date/)).toBeNull();
+      expect(screen.queryByRole("button", { name: /Update 2 servers/ })).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_500);
+      });
+      expect(
+        await screen.findByRole("button", { name: "Update 2 servers to 0.2.0" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/have not reconnected yet/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says when no server is behind", async () => {

@@ -129,6 +129,13 @@ type RolloutStatus struct {
 	// Candidates are the connected servers that run an older version and would
 	// be updated by a new rollout.
 	Candidates []RolloutAgent `json:"candidates"`
+	// Waiting are the enrolled servers that are not connected, whose last
+	// reported version is older than this hub's: typically the servers of a
+	// hub that was just updated and restarted, before they have reconnected
+	// (#531). They cannot be updated until they connect, then they become
+	// candidates; this list is what the dashboard says so with, instead of
+	// "all current".
+	Waiting []RolloutAgent `json:"waiting"`
 	// Agents is what the last rollout did.
 	Agents     []RolloutAgent `json:"agents"`
 	WaveSize   int            `json:"wave_size,omitempty"`
@@ -220,14 +227,45 @@ func rolloutAgent(a AgentInfo, status string) RolloutAgent {
 
 // RolloutStatus reports the servers that could be updated and what the last
 // rollout did.
-func (h *Hub) RolloutStatus(_ context.Context) (RolloutStatus, error) {
+func (h *Hub) RolloutStatus(ctx context.Context) (RolloutStatus, error) {
 	h.rollout.mu.Lock()
-	defer h.rollout.mu.Unlock()
-	return h.snapshotLocked(), nil
+	st := h.snapshotLocked()
+	h.rollout.mu.Unlock()
+	st.Waiting = h.waiting(ctx)
+	return st, nil
+}
+
+// HubVersion is the release this hub runs.
+func (h *Hub) HubVersion() string { return h.version }
+
+// waiting lists the enrolled servers that are not connected and that last
+// reported an older version than the hub's. It reads the registry only: a
+// server it cannot read is left out, since this is a hint and not a decision.
+func (h *Hub) waiting(ctx context.Context) []RolloutAgent {
+	out := []RolloutAgent{}
+	reg, err := h.fleet.Agents(ctx)
+	if err != nil {
+		return out
+	}
+	connected := map[string]bool{}
+	for _, a := range h.agents.agents() {
+		connected[a.ID] = true
+	}
+	for _, e := range reg {
+		if e.Revoked || connected[e.ID] || e.ID == BuiltinAgentID {
+			continue
+		}
+		if c := update.CheckCompat(h.version, e.Version); c != update.CompatBehind && c != update.CompatTooOld {
+			continue
+		}
+		out = append(out, RolloutAgent{ID: e.ID, Hostname: e.Hostname, From: e.Version, Status: AgentPending})
+	}
+	slices.SortFunc(out, func(a, b RolloutAgent) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 func (h *Hub) snapshotLocked() RolloutStatus {
-	st := RolloutStatus{Target: h.version, State: RolloutIdle, Candidates: []RolloutAgent{}, Agents: []RolloutAgent{}}
+	st := RolloutStatus{Target: h.version, State: RolloutIdle, Candidates: []RolloutAgent{}, Waiting: []RolloutAgent{}, Agents: []RolloutAgent{}}
 	if run := h.rollout.run; run != nil {
 		st = run.status
 		st.Agents = slices.Clone(run.status.Agents)

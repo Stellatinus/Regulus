@@ -124,6 +124,11 @@ export const updates = {
   "updates.rollout.behindOne": "1 server runs an older version.",
   "updates.rollout.behindMany": "{count} servers run an older version.",
   "updates.rollout.behindLabel": "Servers behind",
+  "updates.rollout.waitingOne":
+    "1 server runs an older version and has not reconnected yet. It can be updated as soon as it connects.",
+  "updates.rollout.waitingMany":
+    "{count} servers run an older version and have not reconnected yet. They can be updated as soon as they connect.",
+  "updates.rollout.waitingLabel": "Servers behind that are not connected",
   "updates.rollout.runs": "{name} runs {version}",
   "updates.rollout.atATime": "At a time",
   "updates.rollout.all": "All",
