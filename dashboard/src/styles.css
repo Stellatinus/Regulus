@@ -11,7 +11,9 @@
   --surface-deep: #11141b;
   --ink: #eef0f5;
   --muted: #9aa3b5;
-  --faint: #70798d;
+  /* --faint and --off: 4.6:1 or more on every surface (#571). They carry hints, placeholders, small labels and
+     the offline pill; below 4.5:1 they failed WCAG AA. Measured by contrast.test.ts. */
+  --faint: #8189a0;
   --line: rgba(255, 255, 255, 0.08);
   --line-2: rgba(255, 255, 255, 0.16);
   --line-3: rgba(255, 255, 255, 0.26);
@@ -21,7 +23,7 @@
   --warn: #fbbf24;
   --crit: #f87171;
   --info: #a5b4fc;
-  --off: #70798d;
+  --off: #8189a0;
   --accent-apt: #06b6d4;
   --accent-ubuntu: #f59e0b;
   --accent-mesh: #8b5cf6;
@@ -53,17 +55,17 @@
     --surface-deep: #e8eaf0;
     --ink: #14171f;
     --muted: #4f586b;
-    --faint: #6b7487;
+    --faint: #5f6879;
     --line: rgba(20, 23, 31, 0.1);
     --line-2: rgba(20, 23, 31, 0.2);
     --line-3: rgba(20, 23, 31, 0.34);
     --signal: #14171f;
     --signal-ink: #ffffff;
-    --ok: #0f7a4f;
-    --warn: #a56700;
+    --ok: #0d7249;
+    --warn: #935c00;
     --crit: #c02840;
     --info: #4a45c8;
-    --off: #6b7487;
+    --off: #5f6879;
     --series-1: #4a45c8;
     --series-2: #c0611a;
     --notch-bg: #ffffff;
@@ -84,17 +86,17 @@
   --surface-deep: #e8eaf0;
   --ink: #14171f;
   --muted: #4f586b;
-  --faint: #6b7487;
+  --faint: #5f6879;
   --line: rgba(20, 23, 31, 0.1);
   --line-2: rgba(20, 23, 31, 0.2);
   --line-3: rgba(20, 23, 31, 0.34);
   --signal: #14171f;
   --signal-ink: #ffffff;
-  --ok: #0f7a4f;
-  --warn: #a56700;
+  --ok: #0d7249;
+  --warn: #935c00;
   --crit: #c02840;
   --info: #4a45c8;
-  --off: #6b7487;
+  --off: #5f6879;
   --series-1: #4a45c8;
   --series-2: #c0611a;
   --notch-bg: #ffffff;
