@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginsStatus, User } from "./api";
@@ -138,5 +139,80 @@ describe("PluginsPage", () => {
     act(() => FakeSocket.last.send({ type: "plugins.changed", source: "hub" }));
     expect(await screen.findByText("exit status 7")).toBeInTheDocument();
     expect(screen.getByText("failed")).toBeInTheDocument();
+  });
+});
+
+// Remove in the Installed list (#596).
+describe("PluginsPage, Remove", () => {
+  const manager: User = { ...viewer, username: "ana", permissions: [...VIEWER_PERMISSIONS, "plugins.manage"] };
+  const list = (plugins: PluginsStatus["hub"]["plugins"]): PluginsStatus => ({ hub: { enabled: true, plugins } });
+
+  function mockHub(removal: { status: number; data: unknown }) {
+    let plugins = [{ id: "disks", version: "0.1.0", state: "loaded", restarts: 0 }];
+    const calls: string[] = [];
+    const fn = vi.fn((path: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${path}`);
+      const reply = (status: number, data: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
+      if (method === "DELETE") {
+        if (removal.status < 400) plugins = [];
+        return reply(removal.status, removal.data);
+      }
+      if (path === "/api/plugins") return reply(200, list(plugins));
+      if (path === "/api/store/progress") return reply(200, { progress: null });
+      return reply(200, []);
+    });
+    vi.stubGlobal("fetch", fn);
+    return calls;
+  }
+
+  const renderAs = (u: User) =>
+    render(
+      <LanguageProvider>
+        <SessionContext.Provider value={{ user: u, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+          <PluginsPage />
+        </SessionContext.Provider>
+      </LanguageProvider>,
+    );
+
+  it("gives no button to a person who may not manage plugins", async () => {
+    mockHub({ status: 200, data: {} });
+    renderAs(viewer);
+    await screen.findByText("disks");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
+  });
+
+  it("asks first, and removes only after the second step; the list is read again", async () => {
+    const calls = mockHub({ status: 200, data: { id: "disks" } });
+    const u = userEvent.setup();
+    renderAs(manager);
+    await u.click(await screen.findByRole("button", { name: "Remove: disks" }));
+    const dialog = screen.getByRole("dialog", { name: "Remove disks?" });
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+    await u.click(within(dialog).getByRole("button", { name: "Remove disks" }));
+    expect(await screen.findByText("disks was removed.")).toBeInTheDocument();
+    expect(calls).toContain("DELETE /api/store/plugins/disks");
+    await waitFor(() => expect(screen.queryByText("loaded")).not.toBeInTheDocument());
+  });
+
+  it("changes nothing when the person cancels", async () => {
+    const calls = mockHub({ status: 200, data: {} });
+    const u = userEvent.setup();
+    renderAs(manager);
+    await u.click(await screen.findByRole("button", { name: "Remove: disks" }));
+    await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+    expect(screen.getByText("disks")).toBeInTheDocument();
+  });
+
+  it("shows the reason when the hub refuses the removal, and keeps the plugin", async () => {
+    mockHub({ status: 409, data: { error: "another plugin needs it", code: "busy" } });
+    const u = userEvent.setup();
+    renderAs(manager);
+    await u.click(await screen.findByRole("button", { name: "Remove: disks" }));
+    await u.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove disks" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Not removed/);
+    expect(screen.getByText("disks")).toBeInTheDocument();
   });
 });

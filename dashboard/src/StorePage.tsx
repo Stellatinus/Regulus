@@ -164,7 +164,7 @@ export const PROGRESS_IDLE_POLL_MS = 5000;
 const STEPS = ["downloading", "verifying", "installing", "removing", "repairing", "testing", "rolling_back"];
 
 // stepText is the text of the current step, in the language of the page.
-function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
+export function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
   if (p?.state === "failed")
     return t("store.step.failed", { reason: storeCodeText(t, p.code ?? "", p.helper_code ?? "") || p.message || t("store.step.unknown") });
   if (!p || !p.step || !STEPS.includes(p.step)) return t("store.step.starting");
