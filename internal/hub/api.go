@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -241,6 +242,18 @@ func offlineJSON(e fleet.Agent, src AgentSource) agentJSON {
 type metricsJSON struct {
 	Agent  string      `json:"agent"`
 	Points []pointJSON `json:"points"`
+	// The next fields are set for a request with from or to (#416): where the
+	// points come from ("memory", "1m" or "15m"), how long one point is, and how
+	// long that source keeps its data, so that a client can say a range reaches
+	// further back than the hub keeps.
+	Source           string `json:"source,omitempty"`
+	StepSeconds      int64  `json:"step_seconds,omitempty"`
+	RetentionSeconds int64  `json:"retention_seconds,omitempty"`
+}
+
+// historySource is implemented by sources that keep the stored history.
+type historySource interface {
+	MetricsHistory() *metricsHistory
 }
 
 // pointJSON is one metrics report. Network rates are computed by the hub from
@@ -379,9 +392,20 @@ func toPoint(s MetricsSample, prev *MetricsSample) pointJSON {
 // chart of the whole hour does not download every report; limit (a positive
 // integer) returns only the newest that many points, so a chart of the last
 // minutes does not download the whole hour. They apply in that order.
+//
+// With from and to (RFC 3339) the request is for a range, which can be older
+// than the hour in memory: see serveMetricsRange.
 func metricsHandler(src AgentSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
+		if q := r.URL.Query(); q.Has("from") || q.Has("to") {
+			if q.Has("since") {
+				writeJSONErrorCode(w, http.StatusBadRequest, "since cannot be used with from or to", codeInvalidRange)
+				return
+			}
+			serveMetricsRange(w, r, src, id)
+			return
+		}
 		var since time.Time
 		if v := r.URL.Query().Get("since"); v != "" {
 			t, err := time.Parse(time.RFC3339Nano, v)
@@ -493,4 +517,117 @@ func writeJSONErrorCode(w http.ResponseWriter, status int, msg, code string) {
 // writeInternal answers 500 without saying what went wrong (it is in the log).
 func writeInternal(w http.ResponseWriter) {
 	writeJSONErrorCode(w, http.StatusInternalServerError, "internal error", codeInternal)
+}
+
+// defaultRangePoints is how many points a range without a step is drawn with.
+const defaultRangePoints = 450
+
+// serveMetricsRange answers a request with from and/or to (#416). to defaults
+// to now and from to an hour before it. step (the same duration as without a
+// range, with no upper limit of an hour) is the length of one point; without it
+// the hub picks the shortest that gives about 450 points, a whole number of
+// minutes. The source follows the step (historyPlan): under a minute memory,
+// from a minute the 1-minute tier, from 15 minutes the 15-minute tier, and a
+// coarser tier when the range starts beyond what the finer one keeps. A
+// request that would return more than 1000 points is refused.
+func serveMetricsRange(w http.ResponseWriter, r *http.Request, src AgentSource, id string) {
+	q := r.URL.Query()
+	var hist *metricsHistory
+	if hs, ok := src.(historySource); ok {
+		hist = hs.MetricsHistory()
+	}
+	now := time.Now()
+	if hist != nil {
+		now = hist.now() // the history's clock, which a test sets
+	}
+	to := now
+	var err error
+	if v := q.Get("to"); v != "" {
+		if to, err = time.Parse(time.RFC3339Nano, v); err != nil {
+			writeJSONErrorCode(w, http.StatusBadRequest, "to must be an RFC 3339 timestamp", codeInvalidRange)
+			return
+		}
+	}
+	from := to.Add(-time.Hour)
+	if v := q.Get("from"); v != "" {
+		if from, err = time.Parse(time.RFC3339Nano, v); err != nil {
+			writeJSONErrorCode(w, http.StatusBadRequest, "from must be an RFC 3339 timestamp", codeInvalidRange)
+			return
+		}
+	}
+	if !from.Before(to) {
+		writeJSONErrorCode(w, http.StatusBadRequest, "from must be before to", codeInvalidRange)
+		return
+	}
+	var step time.Duration
+	if v := q.Get("step"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < minMetricsStep {
+			writeJSONErrorCode(w, http.StatusBadRequest, "step must be a duration of at least 1s, such as 1m or 6h", codeInvalidRange)
+			return
+		}
+		step = d
+	} else {
+		step = roundUp(to.Sub(from)/defaultRangePoints, time.Minute)
+	}
+	limit := 0
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			http.Error(w, "limit must be a positive integer", http.StatusBadRequest)
+			return
+		}
+		limit = n
+	}
+	plan, err := hist.plan(from, to, step, now)
+	if err != nil {
+		writeJSONErrorCode(w, http.StatusConflict, err.Error(), codeHistoryOff)
+		return
+	}
+	if n := int64((to.Sub(from) + plan.step - 1) / plan.step); n > maxHistoryPoints {
+		writeJSONErrorCode(w, http.StatusBadRequest,
+			"the range holds "+strconv.FormatInt(n, 10)+" points of "+plan.step.String()+": ask for at most 1000 (a longer step or a shorter range)", codeTooManyPoints)
+		return
+	}
+	if src == nil {
+		http.Error(w, "unknown agent", http.StatusNotFound)
+		return
+	}
+	samples, known := src.Metrics(id)
+	if !known {
+		if reg, ok := src.(registrySource); ok {
+			enrolled, rerr := reg.Registry(r.Context())
+			if rerr != nil {
+				writeInternal(w)
+				return
+			}
+			known = slices.ContainsFunc(enrolled, func(a fleet.Agent) bool { return a.ID == id })
+		}
+	}
+	if !known {
+		http.Error(w, "unknown agent", http.StatusNotFound)
+		return
+	}
+	var points []pointJSON
+	if plan.tier == 0 {
+		points = toPoints(samples) // rates need the report before, so filter after
+		points = slices.DeleteFunc(points, func(p pointJSON) bool { return p.At.Before(from) || !p.At.Before(to) })
+		points = downsample(points, plan.step)
+	} else {
+		if points, err = hist.query(r.Context(), id, plan.tier, from, to, plan.step); err != nil {
+			slog.Default().Error("reading the metrics history", "err", err)
+			writeInternal(w)
+			return
+		}
+	}
+	if points == nil {
+		points = []pointJSON{}
+	}
+	if limit > 0 && len(points) > limit {
+		points = points[len(points)-limit:]
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(metricsJSON{Agent: id, Points: points, Source: plan.source,
+		StepSeconds: int64(plan.step / time.Second), RetentionSeconds: int64(plan.retention / time.Second)})
 }

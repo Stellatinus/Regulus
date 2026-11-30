@@ -352,6 +352,10 @@ func (h *Hub) Metrics(agentID string) (samples []MetricsSample, known bool) {
 	return h.agents.metricsHistory(agentID)
 }
 
+// MetricsHistory returns the stored metrics history, for the API of ranges
+// (#416). It is never nil in a hub made by New.
+func (h *Hub) MetricsHistory() *metricsHistory { return h.history }
+
 // SendCommand sends a command to a connected agent and waits for its result.
 // It returns ErrAgentNotFound if the agent is not connected and
 // ErrAgentDisconnected if it goes away before answering.

@@ -197,6 +197,9 @@ const HUB_ERROR_CODES = new Set([
   "invalid_json",
   "invalid_limit",
   "invalid_group",
+  "invalid_range",
+  "too_many_points",
+  "history_off",
   "invalid_before",
   "unsupported_media_type",
   "cross_origin",
@@ -665,6 +668,34 @@ export async function fetchMetrics(
   );
   // Reports the widgets could not read are dropped (see shapes.ts).
   return toMetricsPoints(res?.points);
+}
+
+// The answer to a request for a range (GET /api/agents/{id}/metrics?from=&to=,
+// #416): where the points come from and how long that source keeps its data.
+export interface MetricsRange {
+  points: MetricsPoint[];
+  source: string;
+  stepSeconds: number;
+  retentionSeconds: number;
+}
+
+// fetchMetricsRange returns the points of an agent between from and to, one per
+// step (seconds; the hub rounds it up to the bucket of the stored tier it reads
+// and refuses more than 1000 points).
+export async function fetchMetricsRange(id: string, from: Date, to: Date, stepSeconds: number, signal?: AbortSignal): Promise<MetricsRange> {
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), step: `${stepSeconds}s` });
+  const res = await request<{ points: unknown; source?: string; step_seconds?: number; retention_seconds?: number } | null>(
+    "GET",
+    `/api/agents/${encodeURIComponent(id)}/metrics?${params}`,
+    undefined,
+    signal,
+  );
+  return {
+    points: toMetricsPoints(res?.points),
+    source: res?.source ?? "",
+    stepSeconds: res?.step_seconds ?? stepSeconds,
+    retentionSeconds: res?.retention_seconds ?? 0,
+  };
 }
 
 // One login session of the signed-in user (GET /api/account/sessions).

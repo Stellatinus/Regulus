@@ -169,6 +169,13 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.chart.range": "Intervallo di tempo",
   "servers.chart.range10": "10 minuti",
   "servers.chart.range60": "1 ora",
+  "servers.chart.range1440": "24 ore",
+  "servers.chart.range10080": "7 giorni",
+  "servers.chart.range129600": "90 giorni",
+  "servers.chart.rangeLabel": "ultimi {range}",
+  "servers.chart.beyondRetention": "L'hub conserva questo intervallo solo per {kept}: la parte più vecchia è vuota.",
+  "servers.chart.unit.hours": "{n} h",
+  "servers.chart.unit.days": "{n} g",
   "servers.chart.collecting": "Raccolta dei dati…",
   "servers.chart.lastMinutes": "ultimi {minutes} min",
 

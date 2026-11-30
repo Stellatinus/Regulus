@@ -739,23 +739,52 @@ paths:
   /api/agents/{id}/metrics:
     get:
       tags: [agents]
-      summary: Recent metrics of an agent
+      summary: Recent metrics of an agent, or a stored range with from and to
       description: |
         The hub keeps the last hour (at most 3600 reports) in memory. Points are
         ordered oldest first. Network rates are computed from the counters of two
         consecutive reports and are null for the first report, after a counter
         reset and for a new interface.
+
+        **A range (`from` and/or `to`, #416).** Older points come from the two
+        tiers the hub stores in its database, which survive a restart: a
+        1-minute tier (default 3 days) and a 15-minute tier (default 90 days).
+        `to` defaults to now and `from` to an hour before `to`. `step` is the
+        length of one point and, here, has no upper limit; without it the hub
+        picks the shortest whole number of minutes that gives about 450 points.
+        The source follows the step: under one minute, memory; from one minute
+        the 1-minute tier; from 15 minutes the 15-minute tier; and the coarser
+        tier when `from` is older than the finer one keeps. A stored step is
+        rounded up to a whole number of the tier's buckets (`step_seconds` says
+        what it is). A request for more than **1000 points** is refused (400
+        `too_many_points`). The answer has `source`, `step_seconds` and
+        `retention_seconds` (how long the source keeps its data: a range that
+        starts before that is partly empty). A stored point has `at` at the start
+        of its step, and carries only what the history keeps: CPU, load 1, memory
+        and swap, one network entry named `total` (the physical interfaces
+        added) and one disk entry whose `used_bytes` is the fullest file system's
+        percentage of 100; load 5 and 15 and uptime are 0. `since` cannot be
+        combined with `from` or `to`. With both tiers turned off a stored range
+        is 409 `history_off`.
       parameters:
         - $ref: "#/components/parameters/AgentID"
         - name: since
           in: query
           description: Return only points received after this time.
           schema: { type: string, format: date-time }
+        - name: from
+          in: query
+          description: Start of a range (RFC 3339, included); see above.
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: End of a range (RFC 3339, excluded); see above.
+          schema: { type: string, format: date-time }
         - name: step
           in: query
           description: >-
             Average the reports into buckets of this length, a Go duration from
-            `1s` to `1h` (such as `30s` or `1m`), aligned to multiples of it
+            `1s` to `1h` (with `from` or `to`: at least `1s`, any length) (such as `30s` or `1m`), aligned to multiples of it
             since the Unix epoch. Each bucket is one point: `at` is its newest
             report's time (so `since` works as without step); CPU, load, used
             and available memory and used swap are means; totals, uptime, disks
@@ -783,9 +812,13 @@ paths:
                   points:
                     type: array
                     items: { $ref: "#/components/schemas/MetricsPoint" }
+                  source: { type: string, enum: [memory, 1m, 15m], description: Only for a range. }
+                  step_seconds: { type: integer, description: Only for a range. }
+                  retention_seconds: { type: integer, description: Only for a range. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Both stored tiers are turned off (code history_off)." }
   /api/agents/{id}/disks:
     get:
       tags: [agents]

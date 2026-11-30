@@ -184,6 +184,13 @@ export const servers = {
   "servers.chart.range": "Time range",
   "servers.chart.range10": "10 minutes",
   "servers.chart.range60": "1 hour",
+  "servers.chart.range1440": "24 hours",
+  "servers.chart.range10080": "7 days",
+  "servers.chart.range129600": "90 days",
+  "servers.chart.rangeLabel": "last {range}",
+  "servers.chart.beyondRetention": "The hub keeps this range for {kept} only, so the older part is empty.",
+  "servers.chart.unit.hours": "{n} h",
+  "servers.chart.unit.days": "{n} d",
   "servers.chart.collecting": "Collecting data…",
   "servers.chart.lastMinutes": "last {minutes} min",
 
