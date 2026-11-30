@@ -177,6 +177,18 @@ describe("the Nodes page", () => {
     expect(within(dialog).getByText("Real-time telemetry")).toBeInTheDocument();
   });
 
+  it("makes the page behind the node window inert while it is open, and gives it back when it closes (#611)", async () => {
+    mockHub([hub, base]);
+    window.location.hash = "#/servers/web1";
+    const view = renderPage(<ServersPage />);
+    await screen.findByRole("dialog", { name: /Web/ });
+    expect(view.container).toHaveAttribute("inert");
+    expect(document.querySelector(".node-backdrop")?.parentElement).not.toHaveAttribute("inert");
+    view.unmount();
+    expect(view.container).not.toHaveAttribute("inert");
+    expect(document.querySelector(".node-backdrop")).toBeNull();
+  });
+
   it("closes the node window with the button, with Escape and with a click outside", async () => {
     mockHub([hub, base]);
     const user = userEvent.setup();

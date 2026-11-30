@@ -2,12 +2,14 @@ import {
   Component,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type ErrorInfo,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useT } from "./i18n";
 
 // PanelBoundary keeps an error inside one panel of a page: the panel shows
@@ -231,6 +233,26 @@ export function useModal() {
   return { open, show, hide, trigger };
 }
 
+// Layer draws its children in their own element at the end of <body>, and makes
+// everything else in <body> inert while it is there: the page behind a window
+// or a modal can no longer be clicked, focused or read by a screen reader, so
+// it does not only look out of reach (#611). Layers stack: a layer opened over
+// another makes that one inert too, and closing it gives it back.
+export function Layer({ children }: { children: ReactNode }) {
+  const [host] = useState(() => document.createElement("div"));
+  useLayoutEffect(() => {
+    document.body.appendChild(host);
+    const others = Array.from(document.body.children).filter((el): el is HTMLElement => el !== host && el instanceof HTMLElement && el.tagName !== "SCRIPT");
+    const before = others.map((el) => el.hasAttribute("inert"));
+    others.forEach((el) => el.setAttribute("inert", ""));
+    return () => {
+      others.forEach((el, i) => el.toggleAttribute("inert", before[i]));
+      host.remove();
+    };
+  }, [host]);
+  return createPortal(children, host);
+}
+
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Modal is a real dialog over the page: labelled by the element `labelId`
@@ -243,35 +265,37 @@ export function Modal({ labelId, onClose, children }: { labelId: string; onClose
     first?.focus();
   }, []);
   return (
-    <div
-      className="node-backdrop edit-backdrop"
-      style={{ zIndex: 90 }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-          return;
-        }
-        if (e.key !== "Tab" || !ref.current) return;
-        const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-        if (items.length === 0) return;
-        const first = items[0];
-        const last = items[items.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }}
-    >
-      <div ref={ref} className="edit-dialog" role="dialog" aria-modal="true" aria-labelledby={labelId}>
-        {children}
+    <Layer>
+      <div
+        className="node-backdrop edit-backdrop"
+        style={{ zIndex: 90 }}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onClose();
+            return;
+          }
+          if (e.key !== "Tab" || !ref.current) return;
+          const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+          if (items.length === 0) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }}
+      >
+        <div ref={ref} className="edit-dialog" role="dialog" aria-modal="true" aria-labelledby={labelId}>
+          {children}
+        </div>
       </div>
-    </div>
+    </Layer>
   );
 }

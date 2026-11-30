@@ -25,6 +25,31 @@ describe("styles.css", () => {
     expect(rule(css, ".widget-body")).not.toContain("user-select");
   });
 
+  // One blur for every window and modal, so they all look alike (#595, #611).
+  it("blurs the page behind every modal and window with the same token", () => {
+    const css = stylesheet();
+    expect(rule(css, ":root")).toContain("--modal-blur: 12px");
+    const shell = readFileSync("src/shell.css", "utf8") as string;
+    for (const [sheet, selector] of [
+      [css, "dialog.modal::backdrop"],
+      [shell, ".store-detail::backdrop"],
+      [shell, ".node-backdrop"],
+    ] as const) {
+      const body = rule(sheet, selector);
+      expect(body, selector).toContain("backdrop-filter: blur(var(--modal-blur))");
+      expect(body, selector).toContain("-webkit-backdrop-filter: blur(var(--modal-blur))");
+    }
+  });
+
+  it("sizes the node window to the visible area on a phone, with no fixed height (#617)", () => {
+    const shell = readFileSync("src/shell.css", "utf8") as string;
+    const phone = shell.slice(shell.indexOf("No fixed height on a phone (#617)"));
+    const body = rule(phone, ".node-window");
+    expect(body).toContain("height: auto");
+    expect(body).toContain("100dvh");
+    expect(rule(shell, ".node-window")).toContain("height: 90dvh");
+  });
+
   it("has balanced braces", () => {
     const css = stylesheet().replace(/\/\*[\s\S]*?\*\//g, "");
     let depth = 0;

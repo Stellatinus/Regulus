@@ -1317,8 +1317,8 @@ span.topo-ctrl-btn {
   inset: 0;
   z-index: 80;
   background: var(--scrim);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--modal-blur));
+  -webkit-backdrop-filter: blur(var(--modal-blur));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1327,6 +1327,8 @@ span.topo-ctrl-btn {
 .node-window {
   width: 90vw;
   height: 90vh;
+  height: 90dvh;
+  max-height: 100%;
   background: var(--bg);
   border: 1px solid var(--line-2);
   border-radius: 22px;
@@ -2140,6 +2142,7 @@ button.node-close,
 .edit-dialog {
   width: min(520px, 92vw);
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   padding: 22px;
   background: var(--surface);
@@ -2521,9 +2524,20 @@ input.switch[type="checkbox"]:checked::after {
     left: 0;
   }
 
+  /* No fixed height on a phone (#617): the window follows the visible area (dvh
+     is the area without the browser bars) and its body scrolls inside, so the
+     header and the close control always stay in view. */
   .node-window {
     width: 96vw;
-    height: 94vh;
+    height: auto;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    min-height: 0;
+  }
+
+  .node-window .node-body {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .node-head,
@@ -2545,6 +2559,23 @@ input.switch[type="checkbox"]:checked::after {
 
   .topology-wrapper {
     height: 480px;
+  }
+}
+
+/* A phone on its side: little height, so the header gives room to the body. */
+@media (max-height: 520px) {
+  .node-window {
+    height: 96dvh;
+    max-height: calc(100dvh - 8px);
+  }
+
+  .node-head {
+    padding: 10px 16px;
+  }
+
+  .node-logo {
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -2985,7 +3016,8 @@ input.switch[type="checkbox"]:checked::after {
 
 .store-detail::backdrop {
   background: var(--scrim);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--modal-blur));
+  -webkit-backdrop-filter: blur(var(--modal-blur));
 }
 
 .store-detail .catalog-head {
