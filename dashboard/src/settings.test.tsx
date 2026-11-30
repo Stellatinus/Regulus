@@ -180,7 +180,7 @@ describe("Mesh updates in Settings (#578)", () => {
       "GET /api/updates": () => ({
         data: { current_version: "0.1.0", platform: "linux/amd64", channel: "stable", mode: "manual", checks_enabled: true, release_build: true, update_available: false, latest: null, staged: null },
       }),
-      "GET /api/updates/rollout": () => ({ data: { state: "idle", agents: [] } }),
+      "GET /api/updates/rollout": () => ({ data: { target: "0.1.0", state: "idle", candidates: [], agents: [], started_at: null, finished_at: null } }),
     });
     window.location.hash = "#/settings/updates";
     renderAs(<SettingsPage />);
