@@ -78,7 +78,8 @@ function StatusPill({ agent }: { agent: Agent }) {
 }
 
 // What sits under a node's name: its host name when that is not the name
-// shown, else its id.
+// shown, else its id. Empty for the hub: then the line is not drawn at all, so
+// the name centres on the axis of the row (#577).
 const subtitle = (a: Agent) => (a.hostname && a.hostname !== displayName(a) ? a.hostname : a.id === "local" ? "" : a.id);
 
 function Arrow() {
@@ -106,7 +107,7 @@ function GridView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agent) => N
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div className="card-name">{displayName(a)}</div>
-                    <div className="card-sub">{subtitle(a) || " "}</div>
+                    {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
                   </div>
                 </div>
                 <StatusPill agent={a} />
@@ -144,7 +145,7 @@ function CompactView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agent) =
               </div>
               <div style={{ minWidth: 0 }}>
                 <div className="card-name">{displayName(a)}</div>
-                <div className="card-sub">{subtitle(a) || " "}</div>
+                {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
               </div>
             </div>
             <div>

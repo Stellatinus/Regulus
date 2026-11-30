@@ -149,6 +149,22 @@ describe("the Nodes page", () => {
     expect(screen.getByRole("button", { name: "Topology view (map of the mesh)" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("draws no empty line under a name with nothing to add, in the cards and in the list (#577)", async () => {
+    // The hub has no alias and its host name is its name: nothing goes under it.
+    const plainHub: Agent = { ...hub, name: "hub.lan" };
+    mockHub([plainHub, { ...base, name: "renamed", hostname: "real-host" }]);
+    const user = userEvent.setup();
+    renderPage(<ServersPage />);
+    await screen.findByRole("link", { name: "Open the node renamed" });
+    for (const view of ["Cards view", "Compact view (list)"]) {
+      if (view !== "Cards view") await user.click(screen.getByRole("button", { name: view }));
+      const plain = screen.getByRole("link", { name: "Open the node hub.lan" });
+      const aliased = screen.getByRole("link", { name: "Open the node renamed" });
+      expect(plain.querySelector(".card-sub")).toBeNull();
+      expect(aliased.querySelector(".card-sub")).toHaveTextContent("real-host");
+    }
+  });
+
   it("opens a node in a window over the page, with the three parts of the node", async () => {
     mockHub([hub, base]);
     window.location.hash = "#/servers/web1";
