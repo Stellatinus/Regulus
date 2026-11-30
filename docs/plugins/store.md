@@ -265,6 +265,15 @@ What the maintainer wants is to give the dashboard to many people: administrator
 - Two named views, **Admin** and **Standard**, which a role is mapped to; a person with an administrator role can switch to the Standard view to see what others see.
 - `audience` of a plugin's entries decides in which view they are *offered*; the permissions decide what works.
 
+## Regulus-Apps and Regulus-Automations copy the index
+
+Two more repositories exist since 2026-11-29 ([#588](https://github.com/Stellatinus/Regulus/issues/588)): [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps) and [Regulus-Automations](https://github.com/Stellatinus/Regulus-Automations). Each copies this page's layout, tag rules, channels, `yanked.txt` and signing (Sigstore, keyless, by its own `publish-index.yml` at `refs/heads/main`, valid for 21 days), so the index has the **same envelope** (`format` 1, `source`, `issued_at`, `expires`) and **a different array**: `apps` or `automations` instead of `plugins`. The differences:
+
+- **Apps:** one package per version for every architecture (a manifest is text; the image is pulled by digest), so `artifact` is one object, not a list per OS and architecture; each version also lists `images` and `permissions`; each app has `category`, `suggested` and `upstream` (from `catalog.yaml`). See [Apps](../apps.md#the-regulus-apps-repository).
+- **Automations:** text too, one package per version; the manifest is **provisional** and the engine does not exist ([Decisions](../decisions.md#the-apps-and-automations-repositories-exist-2026-11-30-588), #476).
+
+What this means for the client built here: **it reads `plugins` only today.** A reader for each new array has to be written (#475), the Store page still lists plugins only, and **the signing identity pin of [#502](https://github.com/Stellatinus/Regulus/issues/502) must cover both repositories**, each with its own identity: a signature of one repository must never be accepted for another. Both index formats are proposals until a client reads them. Nothing here has been tried against a real signed index.
+
 ## Other sources and trust (regulus-plugins#3)
 
 - **Sources are a list in the hub's configuration**: a name, an index address, a **trust level** (`official`, `custom`), the channel to follow, and for `custom` ones the **signing identity** to expect (an identity and an issuer, as in [Releases](../releases.md)).

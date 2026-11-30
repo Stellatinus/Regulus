@@ -19,7 +19,7 @@ It collects what the maintainer asked for on 2026-11-26 after using the design s
 | **Docker management**: an epic with ten design issues (plugin or Portainer app, lifecycle, image updates, statistics, a shell in a container, logs, recreate, volumes, networks across machines, images) | #499, #503 to #512 |
 | The gaps found in the plugin repository's CI: `regulus plugin check`, an index fixture, the pinned signing identity, the test plugins, a first real run, an index heartbeat, parallel builds | #500, #501, #502, regulus-plugins#11 to #14 |
 
-Already open before this page and related: #470 (what the node window needs from the hub), #474 (turn plugins, apps and automations on and off), #475 (the repositories of Regulus Apps and Regulus Automations), #480 (services, containers and logs of a node), #486 (the Settings screens), #432 (the front-end redesign), #467 (Admin and Standard views).
+Already open before this page and related: #470 (what the node window needs from the hub), #474 (turn plugins, apps and automations on and off), #475 (the store for Regulus Apps and Regulus Automations; the repositories exist since 2026-11-29), #480 (services, containers and logs of a node), #486 (the Settings screens), #432 (the front-end redesign), #467 (Admin and Standard views).
 
 ## The node window and the dashboard
 
@@ -39,7 +39,7 @@ Already open before this page and related: #470 (what the node window needs from
 ## Apps, widgets and the repository of apps
 
 - Apps are installed **on a node chosen from the hub** (#495). The maintainer first said "plugins" and corrected it: plugins go on the hubs.
-- The repository of apps is separate and named **Regulus Apps** (`regulus-apps`; "Apps" is preferred to "Applications"), like `regulus-plugins` (#475 decides names, layout and trust). Each app there has a **`widgets/` folder** that attaches its widgets; it is not mandatory.
+- The repository of apps is separate and named **Regulus Apps** (`regulus-apps`; "Apps" is preferred to "Applications"), like `regulus-plugins`. **Update (2026-11-30, #588): it exists**, as [Stellatinus/Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps), and so does [Stellatinus/Regulus-Automations](https://github.com/Stellatinus/Regulus-Automations), both with the structure of Regulus-Plugins. Neither has a released item and no hub reads their indexes; **the store of the dashboard still lists plugins only**, and the client for them is #475. What the repositories hold, and what is still only proposed, is in [Apps](apps.md#the-regulus-apps-repository) and [Decisions](decisions.md#the-apps-and-automations-repositories-exist-2026-11-30-588). Each app there has a **`widgets/` folder** that attaches its widgets; it is not mandatory.
 - **Widgets** come from three sources, the core's defaults, plugins and apps, and appear in the list when a person clicks **Customize** then **Add**. Since the maintainer does not write the apps, a widget is **a descriptor** (YAML, perhaps JSON: to decide) that names a **ready-made template** and says where its data comes from. The reference is Homepage's service widgets (<https://gethomepage.dev/widgets/>): same logic, not the same format. This is complex and **left for the future** (#498); the points to design (format, templates, data sources and their security, audience) are in the issue.
 
 ## Docker management
