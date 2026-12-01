@@ -155,6 +155,30 @@ function storeCodeText(t: ReturnType<typeof useT>, code: string, helper: string)
   return STORE_CODES.has(code) ? t(`store.error.${code}` as MessageKey) : "";
 }
 
+// How long the page waits for the answer of an install, update, removal or
+// repair: the hub waits two minutes for its helper and a download can take
+// longer, so this is only the point where the page stops saying "installing"
+// for good (#524).
+export const ANSWER_DEADLINE_MS = 5 * 60 * 1000;
+
+class NoAnswer extends Error {}
+
+function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new NoAnswer("no answer")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
 // How often the page asks the hub where an install, update or removal is: fast
 // while one is running (here or started elsewhere), slowly otherwise, so a
 // reload, or another administrator's operation, shows up.
@@ -182,7 +206,6 @@ export function StorePage() {
   const t = useT();
   const session = useSession();
   const expired = session?.expired;
-  const canInstall = can(session?.user, STORE_INSTALL_PERMISSION);
   const [state, setState] = useState<State>({ kind: "loading" });
   const [query, setQuery] = useState("");
   const [downloaded, setDownloaded] = useDownloaded();
@@ -208,14 +231,17 @@ export function StorePage() {
       setNotice(null);
       setRemote(null);
       try {
-        const r =
+        const call =
           action === "install"
-            ? await installStorePlugin(p.id, { version, source: p.source })
+            ? installStorePlugin(p.id, { version, source: p.source })
             : action === "update"
-              ? await updateStorePlugin(p.id, version)
+              ? updateStorePlugin(p.id, version)
               : action === "repair"
-                ? await repairStorePlugin(p.id)
-                : await removeStorePlugin(p.id);
+                ? repairStorePlugin(p.id)
+                : removeStorePlugin(p.id);
+        // The hub waits two minutes for its helper and answers; if no answer
+        // comes at all the dialog must still end (#524).
+        const r = await withDeadline(call, ANSWER_DEADLINE_MS);
         const nothing = action === "repair" && (r.actions ?? []).length === 0;
         setNotice({ kind: "done", text: t((nothing ? "store.done.repairNone" : `store.done.${action}`) as MessageKey, { name: p.name, version: r.version ?? version ?? "" }) });
         // What shows plugins (the node window's tabs) reads them again, and so does the catalog.
@@ -223,7 +249,8 @@ export function StorePage() {
         setReload((n) => n + 1);
       } catch (err) {
         const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed", repair: "store.repairFailed" };
-        setNotice({ kind: "error", text: t(failed[action], { message: storeErrorText(t, err) }) });
+        const message = err instanceof NoAnswer ? t("store.error.noAnswer") : storeErrorText(t, err);
+        setNotice({ kind: "error", text: t(failed[action], { message }) });
       } finally {
         setWorking(null);
         setRemote(null);
@@ -319,13 +346,27 @@ export function StorePage() {
     );
 
   const { sources } = state.data;
+  // An install cannot work on a hub without its root helper or without
+  // plugins_dir: say so before the administrator tries (#524).
+  const installerState = state.data.installer?.state ?? "ready";
+  const canInstall = can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "ready";
   const detail = plugins.find((p) => p.id === open);
 
   return (
     <div className="store">
       {!detail && <ActionStatus working={current} notice={notice} progress={shownProgress} bar={!shown.some((p) => p.id === current?.id)} />}
       <SourceList sources={sources} />
-      {!canInstall && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
+      {!can(session?.user, STORE_INSTALL_PERMISSION) && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
+      {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "helper_missing" && (
+        <p role="alert" className="store-note">
+          {t("store.helperMissing")}
+        </p>
+      )}
+      {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "plugins_off" && (
+        <p role="alert" className="store-note">
+          {t("store.pluginsOff")}
+        </p>
+      )}
       {sources.length === 0 ? (
         <Empty title={t("store.empty.noSources.title")} body={t("store.empty.noSources.body")} />
       ) : plugins.length === 0 ? (

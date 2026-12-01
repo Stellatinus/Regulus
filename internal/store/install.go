@@ -47,6 +47,9 @@ type Installer struct {
 	// Wait is how long to wait for the helper (default 2 minutes) and Poll how
 	// often to look (default 200 ms).
 	Wait, Poll time.Duration
+	// UnitDirs are where the root helper's units are looked for (Readiness);
+	// empty means the directories systemd reads them from.
+	UnitDirs []string
 	// Reload makes the hub read the plugins directory again after a change.
 	Reload func()
 	// Audit records an event; may be nil.
@@ -239,6 +242,46 @@ func (i *Installer) Repair(ctx context.Context, by, id string) (Outcome, error) 
 	out.Version, out.Source = in.Version, in.Source
 	out.Actions = append(out.Actions, fmt.Sprintf("installed %s %s again from %s", id, in.Version, in.Source))
 	return out, nil
+}
+
+// Readiness states of an installer (GET /api/store, installer.state).
+const (
+	// ReadyOK: plugins_dir is set and the helper's path unit is installed.
+	ReadyOK = "ready"
+	// ReadyPluginsOff: plugins_dir is not set, so plugins are off.
+	ReadyPluginsOff = "plugins_off"
+	// ReadyHelperMissing: the unit that picks up a request is not on this
+	// machine (an installation made before the store, or one that was not set
+	// up by the installer): an install would wait for nobody.
+	ReadyHelperMissing = "helper_missing"
+)
+
+// Readiness is what GET /api/store says about being able to install.
+type Readiness struct {
+	State string `json:"state"`
+}
+
+// helperUnit is the unit that picks a request up.
+const helperUnit = "regulus-plugin-apply.path"
+
+// Readiness reports whether an install, update or removal can work: plugins_dir
+// set, and the helper's unit present. It looks for the unit file and does not
+// ask systemd (the hub has no right to), so a unit that exists but is disabled
+// is still reported ready; the request then ends with helper_timeout.
+func (i *Installer) Readiness() Readiness {
+	if i == nil || i.PluginsDir == "" {
+		return Readiness{State: ReadyPluginsOff}
+	}
+	dirs := i.UnitDirs
+	if len(dirs) == 0 {
+		dirs = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
+	}
+	for _, d := range dirs {
+		if _, err := os.Stat(filepath.Join(d, helperUnit)); err == nil {
+			return Readiness{State: ReadyOK}
+		}
+	}
+	return Readiness{State: ReadyHelperMissing}
 }
 
 func (i *Installer) ready() error {

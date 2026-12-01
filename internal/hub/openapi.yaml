@@ -2760,6 +2760,18 @@ components:
       type: object
       required: [sources, plugins]
       properties:
+        installer:
+          type: object
+          description: Whether an install can work on this hub (absent when the hub cannot tell).
+          required: [state]
+          properties:
+            state:
+              type: string
+              enum: [ready, plugins_off, helper_missing]
+              description: |
+                `plugins_off`: plugins_dir is not set. `helper_missing`: the unit
+                regulus-plugin-apply.path is not on the machine, so a request would
+                wait for nobody (run `sudo regulus host-sync`).
         sources:
           type: array
           items:

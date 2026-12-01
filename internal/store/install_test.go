@@ -550,3 +550,25 @@ func TestHelperMakesAnUnreadablePluginsDirectoryReadable(t *testing.T) {
 		t.Fatalf("the plugins directory: %v, %v", st, err)
 	}
 }
+
+func TestReadinessSaysWhyAnInstallCannotWork(t *testing.T) {
+	units := t.TempDir()
+	i := &Installer{PluginsDir: "", UnitDirs: []string{units}}
+	if got := i.Readiness().State; got != ReadyPluginsOff {
+		t.Errorf("no plugins_dir: %q", got)
+	}
+	i.PluginsDir = t.TempDir()
+	if got := i.Readiness().State; got != ReadyHelperMissing {
+		t.Errorf("no unit: %q", got)
+	}
+	if err := os.WriteFile(filepath.Join(units, helperUnit), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := i.Readiness().State; got != ReadyOK {
+		t.Errorf("with the unit: %q", got)
+	}
+	var none *Installer
+	if got := none.Readiness().State; got != ReadyPluginsOff {
+		t.Errorf("nil installer: %q", got)
+	}
+}

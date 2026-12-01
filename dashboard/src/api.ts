@@ -1295,6 +1295,8 @@ export interface StorePlugin {
 export interface StoreCatalog {
   sources: StoreSource[];
   plugins: StorePlugin[];
+  // Whether an install can work on this hub (#524); absent on a hub older than that.
+  installer?: { state: "ready" | "plugins_off" | "helper_missing" };
 }
 
 export const fetchStore = (signal?: AbortSignal) =>

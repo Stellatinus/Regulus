@@ -12,6 +12,11 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.kind.other": "Altro",
   "store.loading": "Lettura del catalogo…",
   "store.error": "Non è stato possibile leggere lo store: {message}",
+  "store.helperMissing":
+    "Questo hub non può ancora installare plugin: l'assistente che lo fa come root non è configurato su questa macchina (un'installazione fatta prima dello store). Sulla macchina dell'hub esegui: sudo regulus host-sync — aggiunge l'assistente e plugins_dir, e riavvia l'hub se serve.",
+  "store.pluginsOff":
+    "I plugin sono disattivati su questo hub: plugins_dir non è impostato nella configurazione. Esegui sudo regulus host-sync sulla macchina dell'hub, oppure imposta plugins_dir su una cartella di proprietà di root.",
+  "store.error.noAnswer": "L'hub non ha risposto in tempo. La modifica potrebbe essere ancora in corso o non essere stata fatta: controlla l'elenco prima di riprovare.",
   "store.noPermission": "Per installare plugin serve il permesso {permission}. Puoi sfogliare il catalogo, ma non installare.",
   "store.sources": "Sorgenti",
   "store.source.ok": "Indice verificato",
