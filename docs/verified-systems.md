@@ -80,6 +80,8 @@ The minimum the program must do. Verification of these requirements lists the sy
 
 ## Advanced
 
+- **Small-machine defaults** (#601): on a machine or a cgroup with 512 MB, the hub logs `memory limit set` at start, `regulus config list` shows a `metrics_budget` of 32 MiB, and `GOMEMLIMIT` or an explicit `metrics_budget` wins
+
 The advanced functions. Run after the standard level passed. Verification of these requirements lists the system as working at the advanced level.
 
 **Database**

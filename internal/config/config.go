@@ -186,7 +186,7 @@ func Default() Config {
 		DataDir:             "data",
 		BuiltinAgent:        true,
 		MetricsInterval:     10 * time.Second,
-		MetricsBudget:       DefaultMetricsBudget,
+		MetricsBudget:       defaultMetricsBudget(),
 		MetricsRetention1m:  DefaultRetention1m,
 		MetricsRetention15m: DefaultRetention15m,
 		Database:            Database{Type: storage.TypeSQLite, Port: 5432, Name: "regulus", User: "regulus", SSLMode: "prefer"},

@@ -17,12 +17,14 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"syscall"
 
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/hub"
 	"github.com/CodexCircle/Regulus/internal/logging"
+	"github.com/CodexCircle/Regulus/internal/sysmem"
 	"github.com/CodexCircle/Regulus/internal/webui"
 )
 
@@ -154,6 +156,12 @@ func runHub(args []string) int {
 	defer stop()
 
 	log.Info("starting hub", "version", version)
+	// A soft memory limit from the machine, so a small board's garbage
+	// collector does not let the heap grow to twice the live data (#601); an
+	// explicit GOMEMLIMIT wins.
+	if limit := sysmem.ApplyLimit(os.Getenv, sysmem.Total(), debug.SetMemoryLimit); limit > 0 {
+		log.Info("memory limit set", "bytes", limit)
+	}
 	h, err := hub.New(ctx, cfg, log, webui.FS(), hub.WithVersion(version))
 	if err != nil {
 		log.Error("cannot start hub", "err", err)
