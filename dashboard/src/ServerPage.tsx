@@ -21,6 +21,7 @@ import { General } from "./NodeGeneral";
 import { FilesPart, TerminalPart } from "./NodeAccess";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 import { PluginFrame } from "./PluginFrame";
+import { usePluginsVersion } from "./LiveProvider";
 import { NodeIcon, NODE_TYPES, nodeTypeDef, naturalType, savedNodeType, setNodeType, useNodeTypes, type NodeTypeId } from "./nodeTypes";
 
 const REFRESH_MS = 5000;
@@ -150,6 +151,10 @@ function usePluginTabs(): PluginUI[] {
   // The store sends PLUGINS_CHANGED_EVENT after an install, update or removal:
   // the tabs follow without a reload.
   const [version, setVersion] = useState(0);
+  // The hub also says over the live stream that the plugins changed (#521): a
+  // window open during an install in another window or by another
+  // administrator reads the tabs again.
+  const livePlugins = usePluginsVersion();
   useEffect(() => {
     const again = () => setVersion((n) => n + 1);
     window.addEventListener(PLUGINS_CHANGED_EVENT, again);
@@ -162,7 +167,7 @@ function usePluginTabs(): PluginUI[] {
       () => undefined,
     );
     return () => controller.abort();
-  }, [version]);
+  }, [version, livePlugins]);
   return plugins;
 }
 

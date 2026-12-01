@@ -418,6 +418,12 @@ func TestHelperRefusesWhatTheHubCouldNotCatch(t *testing.T) {
 			m := "id: disks\nversion: 0.1.0\nname: Disks (test only)\napi: 1\ntest_only: true\ncomponents:\n  ui:\n    module: ui/disks.js\n"
 			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: m}, entry{name: "disks/ui/disks.js", mode: 0o644, body: "export {}"}), nil)
 		}, CodeTestOnly},
+		{"an index older than the last one the helper accepted (#521)", func(t *testing.T, e *env2) {
+			if err := os.WriteFile(e.app.lastIssuedFile("test"), []byte(t0.Add(time.Hour).UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			stage(t, e, good(t), nil)
+		}, CodeNotVerified},
 		{"a program that is not executable", func(t *testing.T, e *env2) {
 			m := "id: disks\nversion: 0.1.0\nname: D\napi: 1\ncomponents:\n  hub:\n    command: bin/x\n"
 			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: m}, entry{name: "disks/bin/x", mode: 0o644, body: "x"}), nil)
@@ -637,5 +643,44 @@ func TestInstallTestsThePluginAndReportsAnUnhealthyOne(t *testing.T) {
 	state = func() (string, string, bool) { return "", "", false }
 	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err == nil || !strings.Contains(err.Error(), "does not list") {
 		t.Errorf("an unlisted plugin: %v", err)
+	}
+}
+
+// The helper remembers the issue time of the index it accepted, and removes the
+// .stage-* directories a killed helper left behind, but not a young one (#521).
+func TestTheHelperRemembersTheIndexItAcceptedAndCleansOldStages(t *testing.T) {
+	e := newEnv2(t, "0.1.0-alpha.1")
+	e.svc.o.HubChannel = func(context.Context) update.Channel { return update.Alpha }
+	old := filepath.Join(e.plugins, ".stage-OLD")
+	young := filepath.Join(e.plugins, ".stage-YOUNG")
+	other := filepath.Join(e.plugins, "stage-not-ours")
+	for _, d := range []string{old, young, other} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The helper's clock is the test's (t0): ages are relative to it.
+	past, recent := t0.Add(-3*time.Hour), t0.Add(-time.Minute)
+	for _, c := range []struct {
+		dir string
+		at  time.Time
+	}{{old, past}, {other, past}, {young, recent}} {
+		if err := os.Chtimes(c.dir, c.at, c.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("an old .stage- directory was left: %v", err)
+	}
+	for _, keep := range []string{young, other} {
+		if _, err := os.Stat(keep); err != nil {
+			t.Errorf("%s was removed: %v", keep, err)
+		}
+	}
+	if got := e.app.lastIssued("test"); !got.Equal(t0.Add(-time.Hour)) {
+		t.Errorf("the issue time of the accepted index = %v", got)
 	}
 }
