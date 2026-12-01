@@ -53,7 +53,7 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.server.notFound": "Server non trovato",
   "servers.server.notFoundBody": "Non esiste un server con questo ID.",
   "servers.server.revokedNote":
-    "Questo server è stato revocato e non può più connettersi. Per usarlo di nuovo, elimina la cartella dei dati del suo agente e aggiungilo con un nuovo token.",
+    "Questo server è stato revocato e non può più connettersi. Il suo agente è ancora installato lì: per rimuoverlo, esegui sul server il comando di disinstallazione qui sotto. Per riusare il server, disinstallalo, elimina la cartella dei dati dell'agente e aggiungilo con un nuovo token.",
   "servers.server.incompatibleNote":
     "L'hub rifiuta l'agente di questo server: {reason}. L'agente continua a riprovare e si connette appena viene aggiornato.",
   "servers.server.incompatibleFallback": "la sua versione non funziona con questo hub",
@@ -67,6 +67,10 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.server.revoke": "Revoca questo server",
   "servers.server.revokeConfirm": "Revocare {name}? Verrà disconnesso e non potrà mai più connettersi.",
   "servers.server.revokeYes": "Revoca il server",
+  "servers.server.revokeNote": "Revocare toglie questo server all'hub: viene scollegato e non potrà mai più connettersi. Non disinstalla nulla: l'agente resta sulla macchina e smette di riprovare. Per rimuoverlo, esegui questo sul server:",
+  "servers.server.uninstallCopy": "Copia il comando",
+  "servers.server.uninstallCommand": "Comando di disinstallazione",
+  "servers.server.uninstallHint": "Chiede conferma prima di eliminare la cartella dei dati dell'agente e funziona anche quando l'hub non conosce più il server. Per riusare il server dopo, aggiungilo con un nuovo token.",
   "servers.fact.role": "Ruolo",
   "servers.role.hub": "hub",
   "servers.role.agent": "agent",

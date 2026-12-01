@@ -611,6 +611,19 @@ describe("ServerPage", () => {
 
     expect(await screen.findByRole("status")).toHaveTextContent("revoked");
     expect(screen.queryByRole("button", { name: "Revoke this server" })).not.toBeInTheDocument();
+    // Revoking does not uninstall (#391): the page says so and shows what to run on the machine.
+    expect(screen.getByRole("status")).toHaveTextContent("run the uninstall command below on the server");
+    expect(screen.getByLabelText("Uninstall command")).toHaveTextContent("sh install.sh --uninstall");
+    expect(screen.getByRole("button", { name: "Copy the command" })).toBeInTheDocument();
+  });
+
+  it("tells an administrator, where they revoke, that revoking does not uninstall and what to run", async () => {
+    mockHub({ "GET /api/agents/web1": () => ({ data: online }) });
+    const user = userEvent.setup();
+    renderAs(admin, <ServerPage id="web1" />);
+    await user.click(await screen.findByRole("button", { name: /Edit/ }));
+    expect(await screen.findByText(/It does not uninstall anything/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Uninstall command")).toHaveTextContent("install.sh --uninstall");
   });
 
   it("reports an unknown server", async () => {

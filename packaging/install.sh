@@ -27,6 +27,7 @@ fetch_proto='=https'
 API_URL="https://api.github.com/repos/$REPO/releases"
 CONFIG_DIR=/etc/regulus
 DATA_DIR=/var/lib/regulus
+AGENT_DATA_DIR=/var/lib/regulus-agent
 
 usage() {
 	cat <<'EOF'
@@ -82,6 +83,14 @@ Usage: install.sh [options]
   --insecure-base-url    allow an http:// address with --base-url (a test server). Without it
                          every download uses https only
   --base-url URL         download from URL/v<version>/ instead of GitHub Releases
+  --uninstall            remove the agent from this server: stop and disable its units and
+                         purge the package (settings, the update helper's state). It works
+                         whether or not the hub still knows the server; revoking a server in
+                         the dashboard does not uninstall it. Agent role only: a hub is
+                         removed by hand, it holds the database. It asks before it deletes
+                         the agent's data directory (its key and certificate)
+  --delete-data          with --uninstall: delete the data directory and the regulus user
+                         without asking. Without it, --yes keeps them
   -h, --help             show this help
 
 Without --builtin-agent or --no-builtin-agent, or without --database, the
@@ -399,6 +408,93 @@ quiet_trace() {
 	case $- in
 		*x*) set +x ;;
 	esac
+}
+
+# ---- uninstall (#391) ----
+
+# check_platform_uninstall finds root and runs the removal. It needs neither the
+# network nor a release.
+check_platform_uninstall() {
+	have dpkg || die "dpkg not found: this installer is for Ubuntu and Debian"
+	SUDO=
+	if [ "$(id -u)" -ne 0 ]; then
+		have sudo || die "run this as root, or install sudo"
+		SUDO=sudo
+	fi
+	uninstall
+}
+
+# agent_role_ok succeeds when this server is an agent. The role is what the
+# installer wrote to $CONFIG_DIR/role; a server with no role file is a hub (the
+# default), and a hub is never removed by this script.
+agent_role_ok() {
+	[ -r "$CONFIG_DIR/role" ] && [ "$(head -n 1 "$CONFIG_DIR/role")" = agent ]
+}
+
+running_systemd() { [ -d /run/systemd/system ]; }
+
+# stop_agent_units stops and disables everything the package set up for the agent.
+stop_agent_units() {
+	running_systemd || return 0
+	for u in regulus-agent-update.path regulus-agent.service regulus-agent-update.service regulus-update.path regulus-update-recover.service regulus-update-confirm.service regulus-plugin-apply.path; do
+		$SUDO systemctl disable --now "$u" >/dev/null 2>&1 || true
+	done
+}
+
+# confirm_uninstall asks before anything changes. Without a terminal and without
+# --yes it refuses: a removal is never silent.
+confirm_uninstall() {
+	if [ "$assume_yes" = 1 ]; then return 0; fi
+	can_ask || die "--uninstall needs a terminal to ask on, or --yes"
+	printf 'Remove the Regulus agent from this server? [y/N]: ' >/dev/tty
+	read -r ans </dev/tty || ans=
+	case $ans in y | Y | yes | YES) ;; *) return 1 ;; esac
+}
+
+# ask_delete_data succeeds when the agent's data directory may be deleted:
+# --delete-data says yes, --yes without it says no, a terminal is asked.
+ask_delete_data() {
+	[ "$delete_data" = 1 ] && return 0
+	[ "$assume_yes" = 1 ] && return 1
+	can_ask || return 1
+	printf 'Delete %s (the key and the certificate of this agent)? [y/N]: ' "$AGENT_DATA_DIR" >/dev/tty
+	read -r ans </dev/tty || ans=
+	case $ans in y | Y | yes | YES) return 0 ;; *) return 1 ;; esac
+}
+
+# purge_package and remove_system_user are the two commands that change the
+# system, apart from systemctl, so that the tests replace them.
+purge_package() { $SUDO env DEBIAN_FRONTEND=noninteractive apt-get purge -y regulus; }
+remove_system_user() {
+	$SUDO deluser regulus >/dev/null 2>&1 || true
+	$SUDO delgroup regulus >/dev/null 2>&1 || true
+}
+
+# uninstall removes the agent. It does not talk to the hub, so it works when the
+# hub has revoked or forgotten this server, or cannot be reached.
+uninstall() {
+	agent_role_ok || die "this server is not an agent (no $CONFIG_DIR/role saying so): --uninstall is for agents. A hub holds the database: remove it by hand, see docs/installation.md"
+	say "This removes the Regulus agent from this server: its units are stopped and disabled and the package is purged."
+	say "It does not tell the hub: if the server is still listed in the dashboard, revoke it there too."
+	confirm_uninstall || { say "Nothing was changed."; return 0; }
+	stop_agent_units
+	if package_installed; then
+		purge_package
+	else
+		warn "the package is not installed: only the files below are looked at"
+	fi
+	if [ -d "$AGENT_DATA_DIR" ]; then
+		if ask_delete_data; then
+			$SUDO rm -rf "$AGENT_DATA_DIR"
+			if [ ! -d "$DATA_DIR" ] && id regulus >/dev/null 2>&1; then
+				remove_system_user
+			fi
+			say "Deleted $AGENT_DATA_DIR."
+		else
+			say "Kept $AGENT_DATA_DIR. To enroll this server again with a new token, delete it first: sudo rm -rf $AGENT_DATA_DIR (an agent that finds its credentials there does not enroll)."
+		fi
+	fi
+	say "The Regulus agent was removed."
 }
 
 # can_ask succeeds when the user can be asked: there is a terminal and --yes
@@ -1040,6 +1136,8 @@ main() {
 	db_reuse=0
 	db_local_new=0
 	assume_yes=0
+	uninstall_mode=0
+	delete_data=0
 	self_update=1
 	allow_unsigned=${REGULUS_ALLOW_UNSIGNED:-0}
 	insecure_base_url=0
@@ -1125,6 +1223,8 @@ main() {
 			--no-builtin-agent) builtin_agent=false ;;
 			--no-self-update) self_update=0 ;;
 			--yes | -y) assume_yes=1 ;;
+			--uninstall) uninstall_mode=1 ;;
+			--delete-data) delete_data=1 ;;
 			--require-signature) ;; # the default since #208
 			--allow-unsigned) allow_unsigned=1 ;;
 			--insecure-base-url) insecure_base_url=1 ;;
@@ -1155,6 +1255,12 @@ main() {
 		*) [ "$insecure_base_url" = 1 ] || die "--base-url must start with https:// (--insecure-base-url allows http for a test server)" ;;
 	esac
 	[ "$insecure_base_url" = 1 ] && fetch_proto='=http,https'
+
+	if [ "$uninstall_mode" = 1 ]; then
+		check_platform_uninstall
+		return $?
+	fi
+	[ "$delete_data" = 0 ] || die "--delete-data is for --uninstall"
 
 	check_database_args
 

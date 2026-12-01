@@ -57,7 +57,7 @@ export const servers = {
   "servers.server.notFound": "Server not found",
   "servers.server.notFoundBody": "There is no server with this id.",
   "servers.server.revokedNote":
-    "This server was revoked and cannot connect any more. To use it again, remove its agent data directory and add it with a new token.",
+    "This server was revoked and cannot connect any more. Its agent is still installed there: to remove it, run the uninstall command below on the server. To use the server again, uninstall it, delete its agent data directory and add it with a new token.",
   "servers.server.incompatibleNote":
     "The hub refuses this server's agent: {reason}. The agent keeps trying and connects once it is updated.",
   "servers.server.incompatibleFallback": "its version does not work with this hub",
@@ -72,6 +72,10 @@ export const servers = {
   "servers.server.revokeConfirm": "Revoke {name}? It will be disconnected and can never connect again.",
   "servers.server.revokeYes": "Revoke the server",
   // The node role (docs/glossary.md): the hub's own server is the hub, every other one is an agent.
+  "servers.server.revokeNote": "Revoking takes this server away from the hub: it is disconnected and can never connect again. It does not uninstall anything: the agent stays on the machine and stops retrying. To remove it, run this on the server:",
+  "servers.server.uninstallCopy": "Copy the command",
+  "servers.server.uninstallCommand": "Uninstall command",
+  "servers.server.uninstallHint": "It asks before it deletes the agent's data directory, and it works even when the hub no longer knows the server. To use the server again after that, add it with a new token.",
   "servers.fact.role": "Role",
   "servers.role.hub": "hub",
   "servers.role.agent": "agent",
