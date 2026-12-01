@@ -20,6 +20,7 @@ import {
 import { formatAgo, formatBytes } from "./format";
 import { applyMessageText, rolloutMessageText } from "./hubTexts";
 import { useT, type MessageKey } from "./i18n";
+import { useConnection } from "./LiveProvider";
 import { useSession } from "./session";
 
 // The detail of an index problem is a version or a time (RFC 3339): a time is
@@ -32,6 +33,10 @@ function formatIndexDetail(detail?: string): string {
 import { errorMessage } from "./useApiList";
 
 const POLL_MS = 2000;
+// How often the servers section asks again while no rollout runs: a server
+// that connects after the hub restarted (or was updated) must show up without
+// a reload (#531). The Nodes page reads its list at the same pace.
+const IDLE_POLL_MS = 5000;
 
 // UpdatesPage shows the version of the hub, whether a newer release exists, and
 // lets those with core.update check, download and install it and choose how the
@@ -112,7 +117,9 @@ export function UpdatesPage() {
             busy={busy}
             onCheck={() => void run(checkForUpdates)}
             onDownload={() => void run(downloadUpdate)}
-            onApply={() => run(applyUpdate)}
+            onApply={(confirmLowerLevel) =>
+              run(() => applyUpdate(confirmLowerLevel))
+            }
           />
           <Servers />
           <Settings
@@ -139,12 +146,17 @@ function Version({
   busy: boolean;
   onCheck: () => void;
   onDownload: () => void;
-  onApply: () => Promise<void>;
+  onApply: (confirmLowerLevel: boolean) => Promise<void>;
 }) {
   const t = useT();
   const { latest, staged, last_apply: last } = status;
   const channelName = (c: UpdateChannel) => t(`updates.channel.${c}`);
   const [confirming, setConfirming] = useState(false);
+  // The yes to an update that moves to a less stable level (#487).
+  const low = status.lower_level;
+  // Units an update from the dashboard left behind (#254).
+  const host = status.host;
+  const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
@@ -253,6 +265,61 @@ function Version({
             </p>
           )}
         </>
+      )}
+
+      {host && (
+        <div
+          role="status"
+          className="note warn"
+          aria-label={t("updates.host.label")}
+        >
+          <p>{t("updates.host.intro")}</p>
+          {(host.differ?.length ?? 0) > 0 && (
+            <p>
+              {t("updates.host.differ", { units: (host.differ ?? []).join(", ") })}
+            </p>
+          )}
+          {(host.missing?.length ?? 0) > 0 && (
+            <p>
+              {t("updates.host.missing", {
+                units: (host.missing ?? []).join(", "),
+              })}
+            </p>
+          )}
+          <p>{t("updates.host.fix")}</p>
+          <pre className="notes">
+            {`curl -fsSLO https://github.com/Stellatinus/Regulus/releases/download/v${status.current_version}/install.sh && sh install.sh --version ${status.current_version}`}
+          </pre>
+        </div>
+      )}
+
+      {low && (
+        <div
+          role="alert"
+          className="note warn"
+          aria-label={t("updates.lower.label")}
+        >
+          <p>
+            <strong>
+              {t("updates.lower.warning", {
+                fromLevel: channelName(low.from_level),
+                fromVersion: low.from_version,
+                toLevel: channelName(low.to_level),
+                toVersion: low.to_version,
+              })}
+            </strong>
+          </p>
+          <p>
+            {t("updates.lower.meaning", {
+              fromLevel: channelName(low.from_level),
+              toLevel: channelName(low.to_level),
+            })}{" "}
+            {t("updates.lower.back", {
+              fromLevel: channelName(low.from_level),
+            })}
+          </p>
+          {status.mode === "automatic" && <p>{t("updates.lower.automatic")}</p>}
+        </div>
       )}
 
       {staged && (
@@ -367,18 +434,38 @@ function Version({
       {confirming && staged && status.apply_available && (
         <div role="group" aria-label={t("updates.confirm.label")}>
           <p>{t("updates.confirm.text", { version: staged.version })}</p>
+          {low && (
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={lowerOk}
+                onChange={(e) => setLowerOk(e.target.checked)}
+              />
+              {t("updates.lower.confirm", {
+                toLevel: channelName(low.to_level),
+              })}
+            </label>
+          )}
           <p className="row-actions">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || (low !== undefined && !lowerOk)}
               onClick={() => {
                 setConfirming(false);
-                void onApply();
+                const confirmed = low !== undefined && lowerOk;
+                setLowerOk(false);
+                void onApply(confirmed);
               }}
             >
               {t("updates.action.installNow")}
             </button>
-            <button type="button" onClick={() => setConfirming(false)}>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                setLowerOk(false);
+              }}
+            >
               {t("updates.action.cancel")}
             </button>
           </p>
@@ -516,6 +603,31 @@ const AGENT_STATUS: Record<RolloutAgent["status"], MessageKey> = {
   unknown: "updates.agent.unknown",
 };
 
+// WaitingServers names the servers that run an older version than the hub but
+// are not connected: they are offered for an update once they connect (#531).
+function WaitingServers({ waiting }: { waiting: RolloutAgent[] }) {
+  const t = useT();
+  return (
+    <>
+      <p role="status">
+        {waiting.length === 1
+          ? t("updates.rollout.waitingOne")
+          : t("updates.rollout.waitingMany", { count: waiting.length })}
+      </p>
+      <ul aria-label={t("updates.rollout.waitingLabel")}>
+        {waiting.map((a) => (
+          <li key={a.id}>
+            {t("updates.rollout.runs", {
+              name: a.hostname || a.id,
+              version: a.from,
+            })}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 // Servers shows the managed servers that run an older version than the hub and
 // updates them to it, a few at a time, stopping at the first failure.
 function Servers() {
@@ -526,6 +638,9 @@ function Servers() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [wave, setWave] = useState(1);
+  // The yes to servers that would move to a less stable level, asked once for
+  // the group (#487).
+  const [lowerOk, setLowerOk] = useState(false);
 
   const fail = useCallback(
     (err: unknown) => {
@@ -535,13 +650,33 @@ function Servers() {
     [expired],
   );
 
+  // The state of the servers is read when the section opens, again whenever
+  // the stream to the hub comes back (the hub may have restarted on a new
+  // version, and the answer kept here belongs to the old one, #531), and
+  // every few seconds after that, faster while a rollout runs.
+  const connection = useConnection();
+  const running = rollout?.state === "running";
   useEffect(() => {
     const controller = new AbortController();
     fetchRollout(controller.signal).then(setRollout, (err: unknown) => {
       if (!controller.signal.aborted) fail(err);
     });
     return () => controller.abort();
-  }, [fail]);
+  }, [fail, connection]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setInterval(
+      () => {
+        // A hub that is restarting makes a read fail; the next one answers.
+        fetchRollout(controller.signal).then(setRollout, () => undefined);
+      },
+      running ? POLL_MS : IDLE_POLL_MS,
+    );
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [running]);
 
   // The connected servers, to name those the rollout cannot update. A list
   // that cannot be loaded leaves the exceptions out; it is not an error.
@@ -550,20 +685,8 @@ function Servers() {
     const controller = new AbortController();
     fetchAgents(controller.signal).then(setAgents, () => undefined);
     return () => controller.abort();
-  }, [rollout?.state]);
+  }, [rollout?.state, rollout?.target, connection]);
 
-  const running = rollout?.state === "running";
-  useEffect(() => {
-    if (!running) return;
-    const controller = new AbortController();
-    const timer = window.setInterval(() => {
-      fetchRollout(controller.signal).then(setRollout, () => undefined);
-    }, POLL_MS);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [running]);
 
   const run = async (action: () => Promise<RolloutStatus>) => {
     setError("");
@@ -580,6 +703,9 @@ function Servers() {
   if (rollout === null) return error ? <p role="alert">{error}</p> : null;
 
   const behind = rollout.candidates;
+  const waiting = rollout.waiting ?? [];
+  const lowers = rollout.lowers_level ?? 0;
+  const targetLevel = rollout.target_level ?? "stable";
   // Connected servers on another version that the rollout cannot update (an
   // agent without the update helper, or not managed by an agent that can be
   // updated): listed as exceptions under "all up to date".
@@ -630,9 +756,13 @@ function Servers() {
         <>
           {behind.length === 0 ? (
             <>
-              <p role="status">
-                {t("updates.rollout.allCurrent", { target: rollout.target })}
-              </p>
+              {waiting.length === 0 ? (
+                <p role="status">
+                  {t("updates.rollout.allCurrent", { target: rollout.target })}
+                </p>
+              ) : (
+                <WaitingServers waiting={waiting} />
+              )}
               {exceptions.length > 0 && (
                 <>
                   <p>{t("updates.rollout.exceptions")}</p>
@@ -666,6 +796,40 @@ function Servers() {
                   </li>
                 ))}
               </ul>
+              {waiting.length > 0 && <WaitingServers waiting={waiting} />}
+              {lowers > 0 && (
+                <div
+                  role="alert"
+                  className="note warn"
+                  aria-label={t("updates.lower.label")}
+                >
+                  <p>
+                    <strong>
+                      {t("updates.lower.servers", {
+                        count: lowers,
+                        toLevel: t(`updates.channel.${targetLevel}`),
+                        version: rollout.target,
+                      })}
+                    </strong>
+                  </p>
+                  <p>
+                    {t("updates.lower.serversMeaning", {
+                      toLevel: t(`updates.channel.${targetLevel}`),
+                    })}
+                  </p>
+                  <label className="choice">
+                    <input
+                      type="checkbox"
+                      checked={lowerOk}
+                      onChange={(e) => setLowerOk(e.target.checked)}
+                    />
+                    {t("updates.lower.serversConfirm", {
+                      count: lowers,
+                      toLevel: t(`updates.channel.${targetLevel}`),
+                    })}
+                  </label>
+                </div>
+              )}
               <p className="row-actions">
                 <label>
                   {t("updates.rollout.atATime")}
@@ -681,8 +845,10 @@ function Servers() {
                 </label>
                 <button
                   type="button"
-                  onClick={() => void run(() => startRollout(wave))}
-                  disabled={busy}
+                  onClick={() =>
+                    void run(() => startRollout(wave, lowers > 0 && lowerOk))
+                  }
+                  disabled={busy || (lowers > 0 && !lowerOk)}
                 >
                   {behind.length === 1
                     ? t("updates.rollout.updateOne", { target: rollout.target })

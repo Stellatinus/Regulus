@@ -23,6 +23,9 @@ type Options struct {
 	UnitDirs []string
 	// WriteDir is where a missing unit is written.
 	WriteDir string
+	// PackageDirs are the places a package installs its units, in the order
+	// systemd looks in them; UnitDrift compares the first copy found.
+	PackageDirs []string
 	// PluginsDir is the plugins directory the store's helper writes (root
 	// owned); it is also the value given to plugins_dir.
 	PluginsDir string
@@ -40,12 +43,13 @@ type Options struct {
 // Defaults are the paths of a package installation.
 func Defaults(units fs.FS) Options {
 	return Options{
-		UnitDirs:   []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"},
-		WriteDir:   "/etc/systemd/system",
-		PluginsDir: "/usr/local/lib/regulus/plugins",
-		EnvFile:    "/etc/regulus/regulus.env",
-		ConfigFile: "/etc/regulus/config.yaml",
-		Units:      units,
+		UnitDirs:    []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"},
+		WriteDir:    "/etc/systemd/system",
+		PackageDirs: []string{"/usr/lib/systemd/system", "/lib/systemd/system"},
+		PluginsDir:  "/usr/local/lib/regulus/plugins",
+		EnvFile:     "/etc/regulus/regulus.env",
+		ConfigFile:  "/etc/regulus/config.yaml",
+		Units:       units,
 	}
 }
 

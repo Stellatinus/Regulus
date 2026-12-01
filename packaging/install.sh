@@ -74,6 +74,10 @@ Usage: install.sh [options]
                          history. Without the file the installer uses REGULUS_DATABASE_PASSWORD
                          from the environment, or asks on the terminal without echo. It is
                          written only to /etc/regulus/regulus.env (0640, root:regulus)
+  --allow-lower-level    go on when the version installed here is of a more stable level than
+                         the one to install (stable to beta or alpha, beta to alpha). Without
+                         it the installer warns, names both versions and asks; --yes does not
+                         answer that question, and without a terminal it stops
   --yes, -y              do not ask anything: the defaults are the built-in agent and SQLite
   --allow-unsigned       go on when the signature cannot be verified (a missing or invalid
                          signature stops the installation otherwise). Only the checksum is
@@ -162,6 +166,55 @@ channel_of() {
 		beta | rc) echo beta ;;
 		*) echo alpha ;;
 	esac
+}
+
+# level_rank VERSION prints 0 for a stable level, 1 for beta and 2 for alpha: a
+# higher number is a less stable level (#487).
+level_rank() {
+	case "$(channel_of "$1")" in
+		stable) echo 0 ;;
+		beta) echo 1 ;;
+		*) echo 2 ;;
+	esac
+}
+
+# lowers_level CURRENT TARGET succeeds when installing TARGET on a machine that
+# runs CURRENT moves it to a less stable level (stable to beta or alpha, beta
+# to alpha). The same level, or a more stable one, does not.
+lowers_level() {
+	[ "$(level_rank "$2")" -gt "$(level_rank "$1")" ]
+}
+
+# installed_version prints the version of the Regulus installed here, or
+# nothing when there is none or it does not answer with a version.
+installed_version() {
+	[ -x "${REGULUS_INSTALLED_BIN:-/usr/bin/regulus}" ] || return 0
+	iv=$("${REGULUS_INSTALLED_BIN:-/usr/bin/regulus}" version 2>/dev/null | head -n 1)
+	iv=${iv#v}
+	valid_version "$iv" && printf '%s\n' "$iv"
+	return 0
+}
+
+# confirm_lower_level CURRENT TARGET warns when TARGET is of a less stable level
+# than CURRENT and asks, or stops. --allow-lower-level answers yes; --yes does
+# not, because it only takes the defaults, and without a terminal the
+# installation stops (#487).
+confirm_lower_level() {
+	lowers_level "$1" "$2" || return 0
+	from=$(channel_of "$1")
+	to=$(channel_of "$2")
+	warn "you are on $from $1 and this installs $to $2, a less stable level"
+	warn "a $to release is less tested than a $from one and may need a rollback; to climb back up later, install the newest $from release with --channel $from"
+	[ "$allow_lower_level" = 1 ] && return 0
+	if [ "$assume_yes" != 1 ] && ( : </dev/tty ) 2>/dev/null; then
+		printf 'Install %s anyway? [y/N] ' "$2" >/dev/tty
+		read -r answer </dev/tty || answer=
+		case "$answer" in
+			[yY] | [yY][eE][sS]) return 0 ;;
+		esac
+		die "not installed: $2 is of a less stable level than $1"
+	fi
+	die "$2 is of a less stable level than the $1 installed here; run again with --allow-lower-level to install it anyway"
 }
 
 # offers CHANNEL VERSION succeeds when CHANNEL offers VERSION: stable only
@@ -1040,6 +1093,7 @@ main() {
 	db_reuse=0
 	db_local_new=0
 	assume_yes=0
+	allow_lower_level=0
 	self_update=1
 	allow_unsigned=${REGULUS_ALLOW_UNSIGNED:-0}
 	insecure_base_url=0
@@ -1127,6 +1181,7 @@ main() {
 			--yes | -y) assume_yes=1 ;;
 			--require-signature) ;; # the default since #208
 			--allow-unsigned) allow_unsigned=1 ;;
+			--allow-lower-level) allow_lower_level=1 ;;
 			--insecure-base-url) insecure_base_url=1 ;;
 			--base-url)
 				[ $# -ge 2 ] || die "--base-url needs a value"
@@ -1186,6 +1241,8 @@ main() {
 		version=$(latest_version)
 	fi
 	valid_version "$version" || die "invalid version: $version"
+	current=$(installed_version)
+	[ -z "$current" ] || confirm_lower_level "$current" "$version"
 
 	file=regulus_${version}_linux_${arch}.deb
 	work=$(mktemp -d)

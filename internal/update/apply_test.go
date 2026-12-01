@@ -38,7 +38,7 @@ func TestApplyLeavesARequestForTheHelper(t *testing.T) {
 		t.Fatalf("before: %+v", st)
 	}
 
-	st, err := r.m.Apply(t.Context(), "admin")
+	st, err := r.m.Apply(t.Context(), "admin", ApplyOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +52,7 @@ func TestApplyLeavesARequestForTheHelper(t *testing.T) {
 	if !hasActor(r.audit, EventApplyRequested, "admin") {
 		t.Errorf("events = %+v", r.audit.events)
 	}
-	if _, err := r.m.Apply(t.Context(), "admin"); !errors.Is(err, ErrApplying) {
+	if _, err := r.m.Apply(t.Context(), "admin", ApplyOptions{}); !errors.Is(err, ErrApplying) {
 		t.Errorf("a second request: %v", err)
 	}
 
@@ -66,7 +66,7 @@ func TestApplyLeavesARequestForTheHelper(t *testing.T) {
 func TestApplyRefusals(t *testing.T) {
 	// Turned off.
 	r := newRig(t, "0.1.0", "0.2.0")
-	if _, err := r.m.Apply(t.Context(), "admin"); !errors.Is(err, ErrApplyDisabled) {
+	if _, err := r.m.Apply(t.Context(), "admin", ApplyOptions{}); !errors.Is(err, ErrApplyDisabled) {
 		t.Errorf("disabled: %v", err)
 	}
 	if st := r.status(t); st.ApplyEnabled || st.ApplyAvailable {
@@ -75,7 +75,7 @@ func TestApplyRefusals(t *testing.T) {
 
 	// Nothing downloaded.
 	r = newRig(t, "0.1.0", "0.2.0", func(o *Options) { o.ApplyDir = filepath.Join(t.TempDir(), "a") })
-	if _, err := r.m.Apply(t.Context(), "admin"); !errors.Is(err, ErrNothingToApply) {
+	if _, err := r.m.Apply(t.Context(), "admin", ApplyOptions{}); !errors.Is(err, ErrNothingToApply) {
 		t.Errorf("nothing staged: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestApplyRefusals(t *testing.T) {
 	_, _ = r.m.Check(t.Context())
 	_, _ = r.m.Download(t.Context(), "admin")
 	r.waitStaged(t)
-	if _, err := r.m.Apply(t.Context(), "admin"); !errors.Is(err, ErrNotVerified) {
+	if _, err := r.m.Apply(t.Context(), "admin", ApplyOptions{}); !errors.Is(err, ErrNotVerified) {
 		t.Errorf("unsigned: %v", err)
 	}
 }

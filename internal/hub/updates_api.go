@@ -17,7 +17,7 @@ type UpdateControl interface {
 	SetSettings(ctx context.Context, by string, s update.Settings) (update.Status, error)
 	Check(ctx context.Context) (update.Status, error)
 	Download(ctx context.Context, by string) (update.Status, error)
-	Apply(ctx context.Context, by string) (update.Status, error)
+	Apply(ctx context.Context, by string, opts update.ApplyOptions) (update.Status, error)
 }
 
 type updateHandlers struct {
@@ -79,12 +79,18 @@ func (u updateHandlers) apply(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	var req struct{}
+	// confirm_lower_level is the administrator's yes to an update that moves
+	// to a less stable level (#487). A client that does not know it sends {}
+	// and gets the refusal (409, update_lower_level) for such an update, and
+	// is not affected for any other.
+	var req struct {
+		ConfirmLowerLevel bool `json:"confirm_lower_level"`
+	}
 	if !decodeBody(w, r, &req) {
 		return
 	}
 	by, _ := auth.UserFrom(r.Context())
-	st, err := u.updates.Apply(r.Context(), by.Username)
+	st, err := u.updates.Apply(r.Context(), by.Username, update.ApplyOptions{ConfirmLowerLevel: req.ConfirmLowerLevel})
 	u.reply(w, http.StatusAccepted, st, err)
 }
 
@@ -99,7 +105,7 @@ func (u updateHandlers) reply(w http.ResponseWriter, ok int, st update.Status, e
 	case errors.Is(err, update.ErrChecksOff), errors.Is(err, update.ErrBusy),
 		errors.Is(err, update.ErrNothingToFetch), errors.Is(err, update.ErrNotReleaseBuild),
 		errors.Is(err, update.ErrApplyDisabled), errors.Is(err, update.ErrNothingToApply),
-		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying):
+		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed):
 		writeJSONErr(w, http.StatusConflict, err)
 	case errors.Is(err, update.ErrInvalidSettings):
 		writeJSONErr(w, http.StatusBadRequest, err)
@@ -118,7 +124,7 @@ func (r rolloutHandlers) reply(w http.ResponseWriter, ok int, st RolloutStatus, 
 	switch {
 	case err == nil:
 		writeJSONBody(w, ok, st)
-	case errors.Is(err, ErrRolloutRunning), errors.Is(err, ErrNothingToRoll), errors.Is(err, ErrNotRelease), errors.Is(err, update.ErrChecksOff):
+	case errors.Is(err, ErrRolloutRunning), errors.Is(err, ErrNothingToRoll), errors.Is(err, ErrNotRelease), errors.Is(err, update.ErrChecksOff), errors.Is(err, ErrRolloutLowerLevel):
 		writeJSONErr(w, http.StatusConflict, err)
 	case update.IsUpstream(err):
 		writeJSONErr(w, http.StatusBadGateway, err)

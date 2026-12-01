@@ -138,7 +138,9 @@ type strs struct {
 
 	// --- Pending updates in the Health tab (#71). UpdPending takes the
 	// version of the newer release.
-	ChkUpdates, UpdPending, UpdNone string
+	// UpdPendingLower takes the version, the level the hub runs and the level
+	// of that version, when installing it would lower the level (#487).
+	ChkUpdates, UpdPending, UpdPendingLower, UpdNone string
 	// --- end of the updates health block.
 
 	// --- Reachability from the network in the Health tab (#369).
@@ -357,10 +359,11 @@ var en = strs{
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab (#319).
-	PluginInvalid: "invalid",
-	ChkUpdates:    "Updates",
-	UpdPending:    "Version %s is available: install it from the Updates page of the dashboard",
-	UpdNone:       "no newer release was found at the last check",
+	PluginInvalid:   "invalid",
+	ChkUpdates:      "Updates",
+	UpdPending:      "Version %s is available: install it from the Updates page of the dashboard",
+	UpdPendingLower: "Version %s is available, but it moves this hub from %s to %s, a less stable level: it is never installed by itself, and an administrator must confirm it on the Updates page of the dashboard",
+	UpdNone:         "no newer release was found at the last check",
 
 	// --- Reachability from the network (#369).
 	ChkLAN:       "Network access",

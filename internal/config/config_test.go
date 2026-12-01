@@ -495,3 +495,22 @@ func TestLoadHubPluginSources(t *testing.T) {
 		t.Errorf("a source with no signer must be refused: %v", err)
 	}
 }
+
+func TestUpdatesGitHubTokenComesOnlyFromTheEnvironment(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	cfg, err := Load(nil, env(nil), io.Discard)
+	if err != nil || cfg.Updates.GitHubToken != "" {
+		t.Fatalf("default: %+v, %v", cfg.Updates, err)
+	}
+	cfg, err = Load(nil, env(map[string]string{"REGULUS_UPDATES_GITHUB_TOKEN": " ghp_secret\n"}), io.Discard)
+	if err != nil || cfg.Updates.GitHubToken != "ghp_secret" {
+		t.Fatalf("with a token: %+v, %v", cfg.Updates, err)
+	}
+	if v, _ := cfg.Get("updates.github_token"); v != Masked {
+		t.Errorf("the token is shown as %q", v)
+	}
+	var se *SettingError
+	if _, err := Normalize("updates.github_token", "ghp_secret"); !errors.As(err, &se) || se.Code != ErrPasswordInFile || se.Args[0] != "REGULUS_UPDATES_GITHUB_TOKEN" {
+		t.Fatalf("Normalize: %v", err)
+	}
+}

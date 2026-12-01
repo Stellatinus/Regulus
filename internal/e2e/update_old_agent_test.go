@@ -29,7 +29,8 @@ import (
 //     the old version and the rollout stays "running" until the test ends.
 //
 // It skips, with the reason, while there is only one release, no network, or
-// GitHub's rate limit; CI treats the skip as a warning, like the other tests of
+// GitHub's rate limit for a run without GITHUB_TOKEN (with one the hub reads the
+// release list with it, #447, and the rate limit is a failure); CI treats the skip as a warning, like the other tests of
 // older releases. It also skips when the old agent does not trust the identity
 // that signed the newer release (the repository moved from one organization to
 // another between v0.1.0-alpha.1 and v0.2.0-alpha.1: issue #392). REGULUS_E2E_OLD_BIN
@@ -61,9 +62,14 @@ func TestUpdateOfAnOlderAgentOverMTLS(t *testing.T) {
 
 	hubBin := hubBinaryOf(t, newerVersion)
 	dir := t.TempDir()
-	hub := startHubEnv(t, hubBin, filepath.Join(dir, "hub.log"),
-		// The hub must be allowed to look for releases: this one downloads.
-		[]string{"REGULUS_UPDATES_CHECK=true"},
+	// The hub must be allowed to look for releases: this one downloads. With
+	// a GITHUB_TOKEN the hub reads the release list with it (#447), so the
+	// shared limit of anonymous requests does not stop the rollout in CI.
+	hubEnv := []string{"REGULUS_UPDATES_CHECK=true"}
+	if tok := os.Getenv("GITHUB_TOKEN"); tok != "" {
+		hubEnv = append(hubEnv, "REGULUS_UPDATES_GITHUB_TOKEN="+tok)
+	}
+	hub := startHubEnv(t, hubBin, filepath.Join(dir, "hub.log"), hubEnv,
 		"hub", "--listen", "127.0.0.1:0", "--agent-listen", "127.0.0.1:"+freePort(t),
 		"--data-dir", filepath.Join(dir, "hub"), "--builtin-agent=false", "--metrics-interval", "1s")
 	api := newAPI(t, hub.httpAddr)
@@ -90,12 +96,13 @@ func TestUpdateOfAnOlderAgentOverMTLS(t *testing.T) {
 
 	// Starting a rollout needs a recent proof of the password (step-up).
 	api.do("POST", "/api/account/reauth", map[string]string{"password": password}, 200)
-	// The hub asks GitHub for the release without a token, so it can find the
-	// request limit used up even when this test could still download: that is
-	// the same skip as above, not a failure.
+	// Without GITHUB_TOKEN the hub asks GitHub for the release anonymously, so
+	// it can find the request limit used up even when this test could still
+	// download: that is the skip below. With a token (CI) it is not skipped:
+	// a refusal then is a failure.
 	if code, out := api.send("POST", "/api/updates/rollout", map[string]any{"wave_size": 1}); code != 202 {
-		if code == 502 && strings.Contains(string(out), `"update_upstream"`) && strings.Contains(string(out), "request limit") {
-			t.Skipf("GitHub's rate limit: %s", out)
+		if os.Getenv("GITHUB_TOKEN") == "" && code == 502 && strings.Contains(string(out), `"update_upstream"`) && strings.Contains(string(out), "request limit") {
+			t.Skipf("GitHub's rate limit (no GITHUB_TOKEN, so the hub asked anonymously): %s", out)
 		}
 		t.Fatalf("POST /api/updates/rollout answered %d, want 202: %s", code, out)
 	}

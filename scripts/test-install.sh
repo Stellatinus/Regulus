@@ -95,6 +95,41 @@ check_not "rejects an empty version" valid_version ""
 check_not "rejects shell characters" valid_version '1.2.3;rm'
 check_not "rejects a path" valid_version ../1.2.3
 
+# levels (#487): stable > beta > alpha, a release candidate is beta
+equal "level of a release" "$(level_rank 1.2.3)" 0
+equal "level of a release candidate" "$(level_rank 1.3.0-rc.1)" 1
+equal "level of an alpha" "$(level_rank 1.4.0-alpha.1)" 2
+for pair in "1.1.2 1.1.3-beta.1" "1.1.2 1.1.3-alpha.1" "1.1.3-beta.1 1.1.4-alpha.1" "1.1.2 1.1.3-rc.1" "1.1.3-rc.1 1.1.4-alpha.1"; do
+	# shellcheck disable=SC2086 # two words on purpose
+	check "lowers the level: $pair" lowers_level $pair
+done
+for pair in "1.1.2 1.1.3" "1.1.3-beta.1 1.1.3-beta.2" "1.1.3-alpha.1 1.1.3-alpha.2" "1.1.3-beta.2 1.1.3" "1.1.3-alpha.2 1.1.3" "1.1.3-alpha.2 1.1.3-beta.1" "1.1.3-rc.1 1.1.4-beta.1"; do
+	# shellcheck disable=SC2086
+	check_not "keeps or raises the level: $pair" lowers_level $pair
+done
+allow_lower_level=0
+assume_yes=0
+check "no warning when the level does not drop" in_subshell confirm_lower_level 1.1.2 1.1.3
+check_not "a drop stops without a terminal or the flag" in_subshell confirm_lower_level 1.1.2 1.1.3-alpha.1
+assume_yes=1
+check_not "--yes does not answer the question" in_subshell confirm_lower_level 1.1.2 1.1.3-alpha.1
+allow_lower_level=1
+check "--allow-lower-level goes on" in_subshell confirm_lower_level 1.1.2 1.1.3-alpha.1
+allow_lower_level=0
+assume_yes=1
+warned=$( (confirm_lower_level 1.1.2 1.1.3-alpha.1) 2>&1 || true)
+case "$warned" in
+	*"stable 1.1.2"*"alpha 1.1.3-alpha.1"*"rollback"*"--channel stable"*) pass "the warning names both versions and how to go back" ;;
+	*) fail "the warning names both versions and how to go back (got: $warned)" ;;
+esac
+fakebin=$tmp/fakebin
+printf '#!/bin/sh\necho v1.1.2\n' >"$fakebin"
+chmod +x "$fakebin"
+equal "the installed version is read from the binary" "$(REGULUS_INSTALLED_BIN=$fakebin installed_version)" 1.1.2
+equal "no installed binary, no version" "$(REGULUS_INSTALLED_BIN=$tmp/none installed_version)" ""
+printf '#!/bin/sh\necho dev\n' >"$fakebin"
+equal "a development build is not compared" "$(REGULUS_INSTALLED_BIN=$fakebin installed_version)" ""
+
 # checksums
 dir=$tmp/dl
 mkdir -p "$dir"

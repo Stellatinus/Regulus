@@ -111,9 +111,14 @@ The advanced functions. Run after the standard level passed. Verification of the
 - the channels: alpha, beta and stable offer what they should
 - update modes: manual, download-only and automatic
 - a rollout to several agents, and an agent that fails is judged after the stability window
+- after the hub is updated from the dashboard with agents still on the old version, the Updates page (left open) and the Nodes page show them as behind and updatable without a reload, also while they have not reconnected yet (#531)
 - an update interrupted by a power cut is settled when the machine starts
 - a rollback restores the SQLite database
 - the local update policy file is respected
+- an update to a less stable level (stable to alpha, stable to beta, beta to alpha) shows the warning on the Updates page and in the console's Health tab, asks for the confirmation before installing (`install.sh --version` too, which `--yes` does not answer), is never installed by the automatic mode, and the confirmation is in the audit log; an update to the same or a higher level shows nothing (#487)
+- servers that run a more stable level than the hub are named once for the group before a rollout moves them (#487)
+- after an update from the dashboard to a release that changed a systemd unit, the Updates page names the units that differ from the ones that version ships and the command that refreshes them; after `install.sh` it says nothing (#254)
+- with `REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env` the hub reads the release list with the token (the request limit shows in the response headers of a check) and `regulus config` shows it masked (#447)
 
 **Monitoring**
 

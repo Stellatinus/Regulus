@@ -25,6 +25,7 @@ Regulus v0.3.0  Hub ● running
    log.format             text                       file
    updates.check          true                       default
    updates.apply          false                      default
+   updates.github_token   (empty)                    default
    prometheus.enabled     false                      default
    prometheus.token       (empty)                    default
    console.tui            true                       default
@@ -33,7 +34,6 @@ Regulus v0.3.0  Hub ● running
  Address where remote agents connect (gRPC over TLS); empty keeps remote agents off
  The hub reads it at start: restart it to apply.
  Set from the dashboard (kept in the database). A value in the file or environment wins over it.
-
 
 
 

@@ -226,6 +226,7 @@ func TestUpdateErrorsMapToStatusCodes(t *testing.T) {
 		{update.ErrNotReleaseBuild, http.StatusConflict},
 		{update.ErrApplyDisabled, http.StatusConflict},
 		{update.ErrNotVerified, http.StatusConflict},
+		{&update.LowerLevelError{LowerLevel: update.LowerLevel{FromVersion: "1.1.2", FromLevel: update.Stable, ToVersion: "1.1.3-alpha.1", ToLevel: update.Alpha}}, http.StatusConflict},
 		{fmt.Errorf("%w: x", update.ErrInvalidSettings), http.StatusBadRequest},
 		{errors.New("disk on fire"), http.StatusInternalServerError},
 	} {
@@ -352,5 +353,51 @@ func TestHubReportsTheEmbeddedSigstoreRoot(t *testing.T) {
 	h.noteTrust(update.TrustState{})
 	if st, _ := h.updates.Status(context.Background()); st.TrustFallback != "" {
 		t.Errorf("trust_fallback = %q after a current root, want none", st.TrustFallback)
+	}
+}
+
+// An update that moves a stable hub to an alpha is refused until the
+// administrator confirms it; the confirmation is audited (#487). A client that
+// sends {} (one that has no such check) gets the refusal and nothing breaks.
+func TestUpdatesAPIAsksBeforeLoweringTheLevel(t *testing.T) {
+	rs := newReleaseServer(t, "0.2.0-alpha.1")
+	h := newUpdateHub(t, "0.1.0", rs, func(c *config.Config) { c.Updates.Apply = true })
+	admin := newAPI(t, h, auth.RoleAdmin)
+	if rec := admin.do("PUT", "/api/updates/settings", map[string]string{"mode": "download", "channel": "alpha"}); rec.Code != http.StatusOK {
+		t.Fatalf("settings: %d %s", rec.Code, rec.Body)
+	}
+	admin.do("POST", "/api/updates/check", struct{}{})
+	admin.do("POST", "/api/updates/download", struct{}{})
+	waitFor(t, "the download", func() bool {
+		st := decodeStatus(t, admin.do("GET", "/api/updates", nil))
+		return st.Staged != nil && !st.Downloading
+	})
+	st := decodeStatus(t, admin.do("GET", "/api/updates", nil))
+	if st.LowerLevel == nil || st.LowerLevel.FromLevel != update.Stable || st.LowerLevel.ToLevel != update.Alpha || st.LowerLevel.ToVersion != "0.2.0-alpha.1" {
+		t.Fatalf("status lower_level = %+v", st.LowerLevel)
+	}
+
+	rec := admin.do("POST", "/api/updates/apply", struct{}{})
+	var refused struct {
+		Code string         `json:"code"`
+		Args map[string]any `json:"args"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &refused)
+	if rec.Code != http.StatusConflict || refused.Code != "update_lower_level" || refused.Args["from_level"] != "stable" || refused.Args["to_level"] != "alpha" {
+		t.Fatalf("apply without a confirmation: %d %s", rec.Code, rec.Body)
+	}
+	if rec := admin.do("POST", "/api/updates/apply", map[string]any{"confirm_lower_level": "yes"}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a confirmation that is not a boolean: %d", rec.Code)
+	}
+	if rec := admin.do("POST", "/api/updates/apply", map[string]bool{"confirm_lower_level": true}); rec.Code != http.StatusAccepted {
+		t.Fatalf("apply with the confirmation: %d %s", rec.Code, rec.Body)
+	}
+	entries, _ := h.auth.Audit(t.Context(), 50)
+	var found bool
+	for _, e := range entries {
+		found = found || (e.Event == update.EventLowerLevelConfirmed && e.Actor == "admin" && e.Target == "0.2.0-alpha.1")
+	}
+	if !found {
+		t.Errorf("the confirmation is not in the audit log: %+v", entries)
 	}
 }

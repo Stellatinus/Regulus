@@ -96,7 +96,10 @@ func Latest(releases []Release, channel Channel) (best Release, ok bool) {
 // GitHubSource reads the releases of a repository from the GitHub API. The
 // repository is public, so no token is needed; the unauthenticated limit
 // (60 requests an hour per address) is respected with conditional requests
-// and by the caller checking only every few hours.
+// and by the caller checking only every few hours. A hub that shares its
+// address with many others (a NAT, an office proxy, a CI runner) can set a
+// Token, which raises the limit; it is a rate-limit helper only and plays no
+// part in trust, which comes from the Sigstore signature of checksums.txt.
 type GitHubSource struct {
 	// Repo is "owner/name".
 	Repo string
@@ -104,7 +107,12 @@ type GitHubSource struct {
 	BaseURL string
 	// UserAgent identifies the hub to GitHub.
 	UserAgent string
-	Client    *http.Client
+	// Token is an optional GitHub token, sent as "Authorization: Bearer" to
+	// the release API (BaseURL) and to no other host: not to a redirect to
+	// another host, and never to the hosts that serve downloads (this source
+	// does not download anything). Empty sends no Authorization header.
+	Token  string
+	Client *http.Client
 	// RetryWaits are the pauses before asking again after an answer that
 	// says the server is busy for a moment (502, 503, 504); nil means
 	// defaultRetryWaits. Each retry is one more of the 60 requests an hour.
@@ -264,6 +272,10 @@ func (g *GitHubSource) page(ctx context.Context, n int, etag string) (raw []ghRe
 	if client == nil {
 		client = http.DefaultClient
 	}
+	if g.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+g.Token)
+		client = withoutAuthOnRedirect(client)
+	}
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, "", false, fmt.Errorf("cannot reach the release server: %w", err)
@@ -284,6 +296,30 @@ func (g *GitHubSource) page(ctx context.Context, n int, etag string) (raw []ghRe
 		return nil, "", false, fmt.Errorf("cannot read the list of releases: %w", err)
 	}
 	return raw, res.Header.Get("ETag"), false, nil
+}
+
+// withoutAuthOnRedirect returns a copy of c that drops the Authorization header
+// from a redirect to another host (or from https to http), whatever the Go
+// version does by default, and still applies the redirect policy c had.
+func withoutAuthOnRedirect(c *http.Client) *http.Client {
+	cp := *c
+	prev := c.CheckRedirect
+	cp.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) > 0 {
+			first := via[0].URL
+			if req.URL.Host != first.Host || req.URL.Scheme != first.Scheme {
+				req.Header.Del("Authorization")
+			}
+		}
+		if prev != nil {
+			return prev(req, via)
+		}
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return nil
+	}
+	return &cp
 }
 
 func (g *GitHubSource) convert(raw []ghRelease) []Release {

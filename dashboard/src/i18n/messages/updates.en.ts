@@ -123,6 +123,36 @@ export const updates = {
   "updates.rollout.behindOne": "1 server runs an older version.",
   "updates.rollout.behindMany": "{count} servers run an older version.",
   "updates.rollout.behindLabel": "Servers behind",
+  "updates.host.label": "Units to refresh",
+  "updates.host.intro":
+    "An update from the dashboard replaces only the program, so a release that changes or adds a systemd unit does not put it on this server by itself.",
+  "updates.host.differ":
+    "These units differ from the ones this version ships: {units}.",
+  "updates.host.missing": "These units are not installed: {units}.",
+  "updates.host.fix":
+    "If you did not change them yourself, refresh them once from a terminal on this server:",
+  "updates.lower.label": "Less stable level",
+  "updates.lower.warning":
+    "You are on {fromLevel} {fromVersion} and this installs {toLevel} {toVersion}, a less stable level.",
+  "updates.lower.meaning":
+    "A {toLevel} release is less tested than a {fromLevel} one and may need a rollback.",
+  "updates.lower.back":
+    "To climb back up later, set the channel to {fromLevel} below and update when a newer {fromLevel} release exists. Nothing moves you back up by itself.",
+  "updates.lower.automatic":
+    "The automatic mode never installs an update like this by itself: it only reports it, and an administrator confirms it here.",
+  "updates.lower.confirm":
+    "I understand that this moves this hub to {toLevel}, a less stable level",
+  "updates.lower.servers":
+    "{count} of the servers run a more stable level than {toLevel} {version}, the version of this hub: updating them lowers their level.",
+  "updates.lower.serversMeaning":
+    "A {toLevel} release is less tested and may need a rollback. To bring them back up, the hub must first be updated to a more stable release.",
+  "updates.lower.serversConfirm":
+    "I understand that this moves {count} servers to {toLevel}, a less stable level",
+  "updates.rollout.waitingOne":
+    "1 server runs an older version and has not reconnected yet. It can be updated as soon as it connects.",
+  "updates.rollout.waitingMany":
+    "{count} servers run an older version and have not reconnected yet. They can be updated as soon as they connect.",
+  "updates.rollout.waitingLabel": "Servers behind that are not connected",
   "updates.rollout.runs": "{name} runs {version}",
   "updates.rollout.atATime": "At a time",
   "updates.rollout.all": "All",

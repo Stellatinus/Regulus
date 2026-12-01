@@ -17,6 +17,7 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 | `log.format` (`text`, `json`) | `--log-format` | `REGULUS_LOG_FORMAT` | `text` |
 | `updates.check` (`true`, `false`) | - | `REGULUS_UPDATES_CHECK` | `true` |
 | `updates.apply` (`true`, `false`) | - | `REGULUS_UPDATES_APPLY` | `false` (the installer sets it) |
+| `updates.github_token` | - | `REGULUS_UPDATES_GITHUB_TOKEN` (only; never in the file) | empty: the release list is asked anonymously |
 | `prometheus.enabled` (`true`, `false`) | - | `REGULUS_PROMETHEUS_ENABLED` | `false` |
 | `prometheus.token` (at least 32 characters) | - | `REGULUS_PROMETHEUS_TOKEN` (only; never in the file) | empty |
 | `console.tui` (`true`, `false`) | `--tui`, `--no-tui` (console commands only) | `REGULUS_NO_TUI=1` (the opposite) | `true` |
@@ -28,6 +29,8 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 `metrics_budget` bounds the memory of the hub's in-memory metrics history for all agents together (#333). A typical report costs about 1.3 KB, so the default keeps a full hour at the 10 s interval for about 500 agents; when the estimate goes over the budget the oldest samples of any agent are dropped first, and every agent keeps at least its newest sample. Raise it for a large fleet, lower it on a small VPS. Units are binary (`MB` means MiB). It is read at start.
 
 `metrics_retention_1m` and `metrics_retention_15m` are how long the hub keeps the **stored** metrics history (#405, [Architecture](architecture.md#persistent-metrics-history)): one value a minute for 3 days and one every 15 minutes for 90 days by default, written to the database, so that a restart of the hub does not lose them. A value is days (`3d`) or a duration (`36h`); `0` turns the tier off, and rows an earlier setting left are then deleted by the hourly pruning. While the 15-minute tier is on, the 1-minute rows are kept for at least one hour whatever their retention, because a 15-minute bucket is made from them. Both are read at start. About 100 bytes a row: ten servers use about 13 MB with the defaults (see [Database](database.md)).
+
+`updates.github_token` is an optional GitHub token for the release list (#447). It only raises the rate limit of the GitHub API (60 requests an hour per address without it) for a hub behind a shared address, and the hub sends it to the GitHub API and to no other host. It plays no part in trust: updates are still trusted by the Sigstore signature of `checksums.txt` ([Updates](updates.md)). Like the database password it is read only from the environment (`REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env`), never shown by `regulus config` or the console, and read at start.
 
 `prometheus.enabled` turns on `GET /metrics` (#389, [Metrics for Prometheus](metrics.md)). It needs `prometheus.token`, a secret of at least 32 characters that Prometheus sends as a bearer token; like the database password it is read only from the environment (`REGULUS_PROMETHEUS_TOKEN` in `/etc/regulus/regulus.env`) and never shown by `regulus config` or the console, and the hub refuses to start with the endpoint on and no token. Both are read at start.
 

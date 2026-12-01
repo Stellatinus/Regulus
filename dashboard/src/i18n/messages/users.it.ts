@@ -175,6 +175,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.update_download_failed":
     "download dell'aggiornamento non riuscito",
   "users.event.update_downloaded": "aggiornamento scaricato",
+  "users.event.update_lower_level_confirmed":
+    "aggiornamento a un livello meno stabile confermato",
   "users.event.update_rolled_back": "aggiornamento annullato",
   "users.event.update_rollout_finished": "aggiornamento dei server terminato",
   "users.event.update_rollout_started": "aggiornamento dei server avviato",
@@ -208,6 +210,10 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.role": "ruolo {role}",
   "users.detail.code.from_to": "{from} → {to}",
   "users.detail.code.from_version": "dalla {version}",
+  "users.detail.code.lower_level":
+    "da {from_level} {from_version} a {to_level} {to_version}",
+  "users.detail.code.lower_level_servers":
+    "{servers} server a {to_level} {to_version}, un livello meno stabile di quello che usano",
   "users.detail.code.from_version_message": "dalla {version}: {message}",
   "users.detail.code.other_sessions_ended":
     "le altre sessioni sono state chiuse",

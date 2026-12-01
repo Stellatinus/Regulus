@@ -533,12 +533,23 @@ paths:
         Follow `applying`, then `last_apply` (`applied`, `rolled_back` or
         `failed`). Answers 409 when installing is turned off (`updates.apply`),
         nothing is downloaded, the download was not verified by its signature, or
-        an installation is already running. The body must be empty (`{}`).
+        an installation is already running. **An update to a less stable level**
+        (stable to beta or alpha, beta to alpha; `lower_level` in the status names
+        both ends, a release candidate is beta level) is refused with 409 and the
+        code `update_lower_level` unless the body has `confirm_lower_level: true`;
+        the confirmation is recorded in the audit log
+        (`update_lower_level_confirmed`), and the automatic mode never installs
+        such an update by itself. A client that does not know the field sends `{}`
+        and is refused only for such an update (#487).
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: false }
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm_lower_level: { type: boolean, description: "The administrator's explicit yes to an update that moves to a less stable level." }
       responses:
         "202":
           description: The request was left for the helper.
@@ -559,7 +570,8 @@ paths:
       summary: The servers that run an older version, and the last rollout (needs core.update)
       description: |
         `candidates` are the connected servers that run an older release than the
-        hub and would be updated by a new rollout (the hub is updated first;
+        hub and would be updated by a new rollout; `waiting` are the servers that
+        are not connected yet and last reported an older release (#531) (the hub is updated first;
         servers are updated to the version the hub runs). `agents` is what the
         last rollout did, server by server. The last rollout is kept across a
         restart of the hub; one that was running then is `stopped`.
@@ -599,6 +611,7 @@ paths:
                   type: array
                   items: { type: string }
                 wave_size: { type: integer, minimum: 1, maximum: 100 }
+                confirm_lower_level: { type: boolean, description: "The administrator's yes, once for the whole group, to servers that run a more stable level than the version they would get (the hub's). Without it such a rollout is refused with 409 and the code `rollout_lower_level` (#487)." }
       responses:
         "202":
           description: The rollout started.
@@ -2155,6 +2168,21 @@ components:
             - { $ref: "#/components/schemas/UpdateInfo" }
             - { type: "null" }
         update_available: { type: boolean }
+        host:
+          type: object
+          description: What an update from the dashboard left behind (#254). It replaces only the executable, so a release that changed or added a systemd unit has not put it on the machine. Present only when installing from the dashboard is on and a unit differs from, or is missing against, the ones this version ships; a unit with a copy in /etc/systemd/system is not reported.
+          properties:
+            differ: { type: array, items: { type: string }, description: Units whose installed copy is not the one this version ships. }
+            missing: { type: array, items: { type: string }, description: Units this version ships for a hub that are installed nowhere. }
+        lower_level:
+          type: object
+          description: Present when the release an installation would put on the hub (the downloaded one, or else the newest on the channel) is of a less stable level than the one the hub runs. Installing it needs `confirm_lower_level` (#487).
+          required: [from_version, from_level, to_version, to_level]
+          properties:
+            from_version: { type: string }
+            from_level: { type: string, enum: [stable, beta, alpha] }
+            to_version: { type: string }
+            to_level: { type: string, enum: [stable, beta, alpha] }
         staged:
           oneOf:
             - { $ref: "#/components/schemas/UpdateStaged" }
@@ -2195,16 +2223,22 @@ components:
         message: { type: string }
     RolloutStatus:
       type: object
-      required: [target, state, candidates, agents, started_at, finished_at]
+      required: [target, state, candidates, waiting, agents, started_at, finished_at]
       properties:
         target: { type: string, description: The version the servers are updated to, the one the hub runs. }
         state: { type: string, enum: [idle, running, done, failed, stopped] }
         candidates:
           type: array
           items: { $ref: "#/components/schemas/RolloutAgent" }
+        waiting:
+          type: array
+          description: The enrolled servers that are not connected and last reported an older version than the hub's (for example right after the hub was updated and restarted). They can be updated once they connect, and then they are `candidates`. Read from the registry, no network call.
+          items: { $ref: "#/components/schemas/RolloutAgent" }
         agents:
           type: array
           items: { $ref: "#/components/schemas/RolloutAgent" }
+        target_level: { type: string, enum: [stable, beta, alpha], description: The level of `target`. }
+        lowers_level: { type: integer, description: "How many `candidates` run a more stable level than `target`: updating them moves them to a less stable one and needs `confirm_lower_level` (#487)." }
         wave_size: { type: integer }
         started_by: { type: string }
         started_at: { type: [string, "null"], format: date-time }
@@ -2583,7 +2617,7 @@ components:
           type: string
           enum: [current, behind, ahead, too_old, unknown]
           description: |
-            For a connected agent, how its release relates to the hub's. The hub
+            For a connected agent, how its release relates to the hub's (also for an offline one that last reported an older release: `behind` or `too_old`, from the registry, #531). The hub
             accepts the same release series and the previous one. `behind`: older
             but supported, worth updating. `ahead`: newer than the hub (update the
             hub). `too_old`: further behind than the hub supports; such an agent
