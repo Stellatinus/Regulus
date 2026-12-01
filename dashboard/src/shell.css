@@ -240,7 +240,6 @@ body {
   top: calc(100% + 10px);
   background: var(--glass);
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--line-2);
   border-radius: 16px;
   box-shadow: var(--shadow-pop);
@@ -415,7 +414,6 @@ body {
   border-radius: 999px;
   background: var(--glass);
   backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow-pop), 0 0 0 1px rgba(0, 0, 0, 0.35);
   max-width: 100%;
@@ -1322,7 +1320,6 @@ span.topo-ctrl-btn {
   z-index: 80;
   background: var(--scrim);
   backdrop-filter: blur(var(--modal-blur));
-  -webkit-backdrop-filter: blur(var(--modal-blur));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2531,11 +2528,6 @@ input.switch[type="checkbox"]:checked::after {
   .files-shell {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .server-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
 }
 
 @media (max-width: 680px) {
@@ -3101,7 +3093,6 @@ input.switch[type="checkbox"]:checked::after {
 .store-detail::backdrop {
   background: var(--scrim);
   backdrop-filter: blur(var(--modal-blur));
-  -webkit-backdrop-filter: blur(var(--modal-blur));
 }
 
 .store-detail .catalog-head {

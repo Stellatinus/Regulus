@@ -424,6 +424,10 @@ label > select {
   }
 }
 
+/* Write `backdrop-filter` only, never a hand-written `-webkit-backdrop-filter` beside it: the CSS minifier
+   (lightningcss) then adds the prefix itself and keeps both. With the pair written by hand it kept only the
+   prefixed one for the window blur, the top bar and the pop-ups, and Chrome has no -webkit- alias, so the page
+   behind a window was not blurred in a production build (#637). A test (css.test.ts) keeps it so. */
 /* ---------- panels and dashboard ---------- */
 .panel {
   margin-top: 12px;
@@ -1268,7 +1272,6 @@ p.command input {
 dialog.modal::backdrop {
   background: var(--scrim);
   backdrop-filter: blur(var(--modal-blur));
-  -webkit-backdrop-filter: blur(var(--modal-blur));
 }
 
 .modal {

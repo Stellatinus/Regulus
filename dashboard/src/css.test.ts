@@ -37,7 +37,9 @@ describe("styles.css", () => {
     ] as const) {
       const body = rule(sheet, selector);
       expect(body, selector).toContain("backdrop-filter: blur(var(--modal-blur))");
-      expect(body, selector).toContain("-webkit-backdrop-filter: blur(var(--modal-blur))");
+      // Not written by hand: the minifier adds the prefix itself and keeps both; with a
+      // hand-written pair it kept only the prefixed one and Chrome showed no blur (#637).
+      expect(body, selector).not.toContain("-webkit-backdrop-filter");
     }
   });
 
@@ -59,5 +61,11 @@ describe("styles.css", () => {
       expect(depth).toBeGreaterThanOrEqual(0);
     }
     expect(depth).toBe(0);
+  });
+
+  it("has no hand-written -webkit-backdrop-filter anywhere (#637)", () => {
+    for (const file of ["src/styles.css", "src/shell.css"]) {
+      expect(readFileSync(file, "utf8") as string, file).not.toMatch(/^\s*-webkit-backdrop-filter:/m);
+    }
   });
 });
