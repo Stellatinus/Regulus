@@ -101,6 +101,9 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// goes to the hub with the metrics.
 	plugins, stopPlugins := startPlugins(ctx, cfg, log)
 	opts.Plugins = plugins
+	// The certificate lasts five years; in the last one the agent renews it over
+	// this connection (#128).
+	go creds.RunRenewal(ctx, conn, cfg.DataDir, log)
 	err = agent.Run(ctx, conn, opts)
 	stopPlugins()
 	var rejected *agent.RejectedError

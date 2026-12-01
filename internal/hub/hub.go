@@ -257,6 +257,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.history = newMetricsHistory(db, log, cfg.MetricsRetention1m.Duration(), cfg.MetricsRetention15m.Duration())
 	h.agents.history = h.history
+	h.agents.renew = func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error) {
+		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, csrDER)
+	}
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)

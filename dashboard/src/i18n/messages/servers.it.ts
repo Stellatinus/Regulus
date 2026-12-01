@@ -32,7 +32,7 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.certs.agent": "Il certificato di {name}",
   "servers.certs.ends": "{what} scade il {date}, tra {days} giorni.",
   "servers.certs.ended": "{what} è scaduto il {date}.",
-  "servers.certs.renewAgent": "I certificati degli agent non si rinnovano ancora da soli (#128): revoca il server e registralo di nuovo con un nuovo token.",
+  "servers.certs.renewAgent": "Un agent rinnova da solo il proprio certificato nell'ultimo anno (#128), quindi un server acceso con questa versione non richiede nulla. Per un agent più vecchio, o rimasto spento, revoca il server e registralo di nuovo con un nuovo token.",
   "servers.certs.renewCA": "La CA non si rinnova ancora da sola (#128): una nuova CA vuol dire registrare di nuovo ogni agent.",
   "servers.fact.certificate": "Scadenza del certificato",
   "servers.fact.certificateIn": "{date} (tra {days} giorni)",

@@ -36,6 +36,33 @@ service AgentService {
   // ApplyUpdate command, over the same mTLS connection. The hub serves only
   // the release it runs itself, and the archive of the caller's platform.
   rpc FetchUpdate(FetchUpdateRequest) returns (stream FileChunk);
+
+  // RenewCertificate replaces the caller's client certificate before it ends
+  // (#128), over the mTLS connection the agent already has: the agent sends a
+  // certificate request for the key it already holds and the hub answers with a
+  // new certificate for the same agent id. The hub answers FAILED_PRECONDITION
+  // while the certificate has more than about 13 months left, and refuses an
+  // agent that was revoked like any other call. The old certificate keeps
+  // working for a few days after the new one is issued, so that an answer that
+  // never arrived does not lock the agent out. A hub that does not know this
+  // call answers UNIMPLEMENTED, and the agent goes on with the certificate it
+  // has. An older agent never calls it.
+  rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse);
+}
+
+// RenewCertificateRequest asks for a new client certificate.
+message RenewCertificateRequest {
+  // csr_der is a PKCS#10 certificate request (DER) for the public key the
+  // agent wants in the new certificate. Its subject is ignored.
+  bytes csr_der = 1;
+}
+
+// RenewCertificateResponse carries the new certificate.
+message RenewCertificateResponse {
+  // certificate_der is the new client certificate (DER), for the same agent id.
+  bytes certificate_der = 1;
+  // not_after is when it ends.
+  google.protobuf.Timestamp not_after = 2;
 }
 
 // Messages sent by the agent.

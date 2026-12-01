@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc"
@@ -42,6 +43,10 @@ type Credentials struct {
 	Key     *ecdsa.PrivateKey
 	CertDER []byte
 	CADER   []byte
+
+	// mu guards CertDER once the agent runs: a renewal replaces the certificate
+	// (renew.go) while connections made later present the new one.
+	mu sync.RWMutex
 }
 
 // LoadCredentials reads the credentials saved in dir by Enroll.
@@ -153,13 +158,13 @@ func Enroll(ctx context.Context, hubAddr, fingerprint, token, version, dir strin
 // about 15 minutes later. opts are added after these (a later option wins);
 // tests use them to shorten the keepalive.
 func (c *Credentials) Dial(hubAddr string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
-	tlsCfg, err := pki.PinnedClientTLS(pki.Fingerprint(c.CADER), &tls.Certificate{
-		Certificate: [][]byte{c.CertDER},
-		PrivateKey:  c.Key,
-	})
+	tlsCfg, err := pki.PinnedClientTLS(pki.Fingerprint(c.CADER), nil)
 	if err != nil {
 		return nil, err
 	}
+	// The certificate is read at each handshake, not once: a connection that
+	// is made again after a renewal presents the new certificate (#128).
+	tlsCfg.GetClientCertificate = c.clientCertificate
 	all := append([]grpc.DialOption{
 		grpc.WithTransportCredentials(credentials.NewTLS(tlsCfg)),
 		grpc.WithKeepaliveParams(ClientKeepalive()),

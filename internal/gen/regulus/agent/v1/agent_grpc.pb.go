@@ -36,8 +36,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_Connect_FullMethodName     = "/regulus.agent.v1.AgentService/Connect"
-	AgentService_FetchUpdate_FullMethodName = "/regulus.agent.v1.AgentService/FetchUpdate"
+	AgentService_Connect_FullMethodName          = "/regulus.agent.v1.AgentService/Connect"
+	AgentService_FetchUpdate_FullMethodName      = "/regulus.agent.v1.AgentService/FetchUpdate"
+	AgentService_RenewCertificate_FullMethodName = "/regulus.agent.v1.AgentService/RenewCertificate"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -57,6 +58,17 @@ type AgentServiceClient interface {
 	// ApplyUpdate command, over the same mTLS connection. The hub serves only
 	// the release it runs itself, and the archive of the caller's platform.
 	FetchUpdate(ctx context.Context, in *FetchUpdateRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[FileChunk], error)
+	// RenewCertificate replaces the caller's client certificate before it ends
+	// (#128), over the mTLS connection the agent already has: the agent sends a
+	// certificate request for the key it already holds and the hub answers with a
+	// new certificate for the same agent id. The hub answers FAILED_PRECONDITION
+	// while the certificate has more than about 13 months left, and refuses an
+	// agent that was revoked like any other call. The old certificate keeps
+	// working for a few days after the new one is issued, so that an answer that
+	// never arrived does not lock the agent out. A hub that does not know this
+	// call answers UNIMPLEMENTED, and the agent goes on with the certificate it
+	// has. An older agent never calls it.
+	RenewCertificate(ctx context.Context, in *RenewCertificateRequest, opts ...grpc.CallOption) (*RenewCertificateResponse, error)
 }
 
 type agentServiceClient struct {
@@ -99,6 +111,16 @@ func (c *agentServiceClient) FetchUpdate(ctx context.Context, in *FetchUpdateReq
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_FetchUpdateClient = grpc.ServerStreamingClient[FileChunk]
 
+func (c *agentServiceClient) RenewCertificate(ctx context.Context, in *RenewCertificateRequest, opts ...grpc.CallOption) (*RenewCertificateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenewCertificateResponse)
+	err := c.cc.Invoke(ctx, AgentService_RenewCertificate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -116,6 +138,17 @@ type AgentServiceServer interface {
 	// ApplyUpdate command, over the same mTLS connection. The hub serves only
 	// the release it runs itself, and the archive of the caller's platform.
 	FetchUpdate(*FetchUpdateRequest, grpc.ServerStreamingServer[FileChunk]) error
+	// RenewCertificate replaces the caller's client certificate before it ends
+	// (#128), over the mTLS connection the agent already has: the agent sends a
+	// certificate request for the key it already holds and the hub answers with a
+	// new certificate for the same agent id. The hub answers FAILED_PRECONDITION
+	// while the certificate has more than about 13 months left, and refuses an
+	// agent that was revoked like any other call. The old certificate keeps
+	// working for a few days after the new one is issued, so that an answer that
+	// never arrived does not lock the agent out. A hub that does not know this
+	// call answers UNIMPLEMENTED, and the agent goes on with the certificate it
+	// has. An older agent never calls it.
+	RenewCertificate(context.Context, *RenewCertificateRequest) (*RenewCertificateResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -131,6 +164,9 @@ func (UnimplementedAgentServiceServer) Connect(grpc.BidiStreamingServer[AgentMes
 }
 func (UnimplementedAgentServiceServer) FetchUpdate(*FetchUpdateRequest, grpc.ServerStreamingServer[FileChunk]) error {
 	return status.Error(codes.Unimplemented, "method FetchUpdate not implemented")
+}
+func (UnimplementedAgentServiceServer) RenewCertificate(context.Context, *RenewCertificateRequest) (*RenewCertificateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RenewCertificate not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -171,13 +207,36 @@ func _AgentService_FetchUpdate_Handler(srv interface{}, stream grpc.ServerStream
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_FetchUpdateServer = grpc.ServerStreamingServer[FileChunk]
 
+func _AgentService_RenewCertificate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenewCertificateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RenewCertificate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RenewCertificate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RenewCertificate(ctx, req.(*RenewCertificateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var AgentService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "regulus.agent.v1.AgentService",
 	HandlerType: (*AgentServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "RenewCertificate",
+			Handler:    _AgentService_RenewCertificate_Handler,
+		},
+	},
 	Streams: []grpc.StreamDesc{
 		{
 			StreamName:    "Connect",

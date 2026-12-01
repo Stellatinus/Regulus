@@ -35,7 +35,7 @@ export const servers = {
   "servers.certs.agent": "The certificate of {name}",
   "servers.certs.ends": "{what} ends on {date}, in {days} days.",
   "servers.certs.ended": "{what} ended on {date}.",
-  "servers.certs.renewAgent": "Agent certificates are not renewed automatically yet (#128): revoke the server and enroll it again with a new token.",
+  "servers.certs.renewAgent": "An agent renews its certificate by itself in its last year (#128), so a server that is on and runs this release needs nothing. For an older agent, or one that was off, revoke the server and enroll it again with a new token.",
   "servers.certs.renewCA": "The CA is not renewed automatically yet (#128): a new CA means every agent must enroll again.",
   "servers.fact.certificate": "Certificate ends",
   "servers.fact.certificateIn": "{date} (in {days} days)",

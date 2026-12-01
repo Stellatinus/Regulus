@@ -340,3 +340,167 @@ func TestTheEndOfAnAgentCertificateIsKept(t *testing.T) {
 		t.Fatalf("CertNotAfter = %v, want %v", list[0].CertNotAfter, cert.NotAfter)
 	}
 }
+
+// enrolledAt enrolls an agent with the service's clock at when, and returns its
+// id, its serial and its certificate.
+func enrolledAt(t *testing.T, s *Service, when time.Time) (id, serial string, cert *x509.Certificate) {
+	t.Helper()
+	ctx := context.Background()
+	s.now = func() time.Time { return when }
+	token, _, err := s.CreateToken(ctx, "admin", "db1", time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := s.Enroll(ctx, "10.0.0.1", token, csr(t), "db1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err = x509.ParseCertificate(out.CertificateDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out.AgentID, cert.SerialNumber.Text(16), cert
+}
+
+// The certificate of an agent is renewed in its last year, the new serial
+// replaces the old one, and the old one keeps working for a while (#128).
+func TestACertificateIsRenewedInItsLastYear(t *testing.T) {
+	s, a := newService(t)
+	ctx := context.Background()
+	t0 := time.Now().Add(-4*365*24*time.Hour - 200*24*time.Hour) // five years less ~165 days left
+	id, serial, cert := enrolledAt(t, s, t0)
+	now := time.Now()
+	s.now = func() time.Time { return now }
+
+	// Too early: a hub does not renew a certificate with years left.
+	early, early2, ecert := enrolledAt(t, s, now)
+	_ = early2
+	if _, err := s.Renew(ctx, early, early2, ecert.NotAfter, csr(t)); !errors.Is(err, ErrNotDue) {
+		t.Fatalf("renewing at once: %v", err)
+	}
+	s.now = func() time.Time { return now }
+
+	res, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	renewed, err := x509.ParseCertificate(res.CertificateDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	newSerial := renewed.SerialNumber.Text(16)
+	if newSerial == serial || renewed.Subject.CommonName != id || !renewed.NotAfter.After(cert.NotAfter.Add(3*365*24*time.Hour)) {
+		t.Errorf("renewed: serial %s (was %s), id %q, ends %v (was %v)", newSerial, serial, renewed.Subject.CommonName, renewed.NotAfter, cert.NotAfter)
+	}
+	if len(renewed.URIs) != 1 || renewed.URIs[0].String() != "regulus:agent:"+id {
+		t.Errorf("the new certificate does not carry the agent kind: %v", renewed.URIs)
+	}
+	// Both serials work during the overlap; the new one is in the list.
+	for _, sr := range []string{serial, newSerial} {
+		if err := s.Authorize(ctx, id, sr); err != nil {
+			t.Errorf("serial %s refused during the overlap: %v", sr, err)
+		}
+	}
+	list, _ := s.Agents(ctx)
+	for _, ag := range list {
+		if ag.ID == id && (!ag.CertNotAfter.Equal(renewed.NotAfter.Truncate(time.Nanosecond)) && ag.CertNotAfter.Sub(renewed.NotAfter).Abs() > time.Second) {
+			t.Errorf("cert_not_after = %v, want %v", ag.CertNotAfter, renewed.NotAfter)
+		}
+	}
+	if !strings.Contains(a.text(), EventCertRenewed+"  "+id) {
+		t.Errorf("no renewal event: %s", a.text())
+	}
+
+	// The agent connects with the new certificate: the old serial stops working at once.
+	if err := s.CertificateSeen(ctx, id, newSerial, renewed.NotAfter); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Authorize(ctx, id, serial); !errors.Is(err, ErrRevoked) {
+		t.Errorf("the old serial after the new one was used: %v", err)
+	}
+	if err := s.Authorize(ctx, id, newSerial); err != nil {
+		t.Errorf("the new serial: %v", err)
+	}
+}
+
+// An answer that never reached the agent does not lock it out: it asks again
+// with the certificate it still has, within the overlap, and not after.
+func TestALostAnswerDoesNotLockTheAgentOut(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	t0 := time.Now().Add(-4*365*24*time.Hour - 200*24*time.Hour)
+	id, serial, cert := enrolledAt(t, s, t0)
+	now := time.Now()
+	s.now = func() time.Time { return now }
+
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)); err != nil { // the answer is lost
+		t.Fatal(err)
+	}
+	now = now.Add(24 * time.Hour)
+	res, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)) // the agent asks again with the old one
+	if err != nil {
+		t.Fatalf("asking again with the certificate it still has: %v", err)
+	}
+	second, _ := x509.ParseCertificate(res.CertificateDER)
+	if err := s.Authorize(ctx, id, second.SerialNumber.Text(16)); err != nil {
+		t.Errorf("the certificate of the second answer: %v", err)
+	}
+	if err := s.Authorize(ctx, id, serial); err != nil {
+		t.Errorf("the one the agent still holds: %v", err)
+	}
+	// After the overlap the old one is no good, for connecting and for renewing.
+	now = now.Add(RenewOverlap + time.Hour)
+	if err := s.Authorize(ctx, id, serial); !errors.Is(err, ErrRevoked) {
+		t.Errorf("the old serial after the overlap: %v", err)
+	}
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)); !errors.Is(err, ErrRevoked) {
+		t.Errorf("renewing with a certificate replaced long ago: %v", err)
+	}
+}
+
+func TestARevokedAgentCannotRenew(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	t0 := time.Now().Add(-4*365*24*time.Hour - 200*24*time.Hour)
+	id, serial, cert := enrolledAt(t, s, t0)
+	s.now = time.Now
+	if err := s.Revoke(ctx, "admin", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)); !errors.Is(err, ErrRevoked) {
+		t.Errorf("a revoked agent renewed: %v", err)
+	}
+	if err := s.Authorize(ctx, id, serial); !errors.Is(err, ErrRevoked) {
+		t.Errorf("authorize after revoke: %v", err)
+	}
+	// And a revoked agent that renewed before being revoked is refused too.
+	s2, _ := newService(t)
+	id2, serial2, cert2 := enrolledAt(t, s2, t0)
+	s2.now = time.Now
+	res, err := s2.Renew(ctx, id2, serial2, cert2.NotAfter, csr(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	renewed, _ := x509.ParseCertificate(res.CertificateDER)
+	_ = s2.Revoke(ctx, "admin", id2)
+	for _, sr := range []string{serial2, renewed.SerialNumber.Text(16)} {
+		if err := s2.Authorize(ctx, id2, sr); !errors.Is(err, ErrRevoked) {
+			t.Errorf("serial %s of a revoked agent: %v", sr, err)
+		}
+	}
+}
+
+func TestARenewalWithABadRequestChangesNothing(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	t0 := time.Now().Add(-4*365*24*time.Hour - 200*24*time.Hour)
+	id, serial, cert := enrolledAt(t, s, t0)
+	s.now = time.Now
+	var reqErr *RequestError
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, []byte("not a request")); !errors.As(err, &reqErr) {
+		t.Fatalf("a bad request: %v", err)
+	}
+	if err := s.Authorize(ctx, id, serial); err != nil {
+		t.Errorf("the certificate changed: %v", err)
+	}
+}
