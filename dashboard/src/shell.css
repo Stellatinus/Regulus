@@ -1673,8 +1673,8 @@ button.node-close,
   width: 100%;
   height: 54px;
   border-radius: 9px;
-  background: rgba(11, 13, 17, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
   overflow: hidden;
   padding: 4px 2px 0;
 }
@@ -1767,7 +1767,7 @@ button.node-close,
 .upd-pill.mesh {
   background: rgba(139, 92, 246, 0.14);
   border: 1px solid rgba(139, 92, 246, 0.3);
-  color: #c4b5fd;
+  color: var(--violet-ink);
 }
 
 .upd-pill.ok {
@@ -1791,7 +1791,7 @@ button.node-close,
 .update-run-btn.mesh {
   background: rgba(139, 92, 246, 0.16);
   border: 1px solid rgba(139, 92, 246, 0.36);
-  color: #ddd6fe;
+  color: var(--violet-ink-2);
 }
 
 .update-run-btn.mesh:hover {
@@ -1803,7 +1803,7 @@ button.node-close,
   border-radius: 12px;
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.25);
-  color: #fca5a5;
+  color: var(--rose-ink);
   font-size: 12px;
 }
 
@@ -1818,7 +1818,7 @@ button.node-close,
 .offline-banner.warn {
   background: rgba(245, 158, 11, 0.1);
   border-color: rgba(245, 158, 11, 0.28);
-  color: #fcd34d;
+  color: var(--amber-ink);
 }
 
 .offline-banner .muted {
@@ -2106,7 +2106,7 @@ button.node-close,
   border-radius: 11px;
   background: rgba(139, 92, 246, 0.18);
   border: 1px solid rgba(139, 92, 246, 0.38);
-  color: #ddd6fe;
+  color: var(--violet-ink-2);
   font-size: 11.5px;
   font-weight: 500;
   transition: all 0.16s ease;
@@ -2862,13 +2862,13 @@ input.switch[type="checkbox"]:checked::after {
 .type-badge.plugin {
   background: rgba(139, 92, 246, 0.14);
   border: 1px solid rgba(139, 92, 246, 0.3);
-  color: #c4b5fd;
+  color: var(--violet-ink);
 }
 
 .type-badge.automation {
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.28);
-  color: #fcd34d;
+  color: var(--amber-ink);
 }
 
 .catalog-card .catalog-desc,
@@ -2914,13 +2914,13 @@ input.switch[type="checkbox"]:checked::after {
 .prereq-pill.met {
   background: rgba(16, 185, 129, 0.09);
   border: 1px solid rgba(16, 185, 129, 0.24);
-  color: #6ee7b7;
+  color: var(--green-ink);
 }
 
 .prereq-pill.missing {
   background: rgba(239, 68, 68, 0.1);
   border: 1px solid rgba(239, 68, 68, 0.28);
-  color: #fca5a5;
+  color: var(--rose-ink);
 }
 
 .catalog-footer {
@@ -2979,7 +2979,7 @@ input.switch[type="checkbox"]:checked::after {
 .install-btn.danger-ghost {
   background: rgba(239, 68, 68, 0.08);
   border-color: rgba(239, 68, 68, 0.24);
-  color: #fca5a5;
+  color: var(--rose-ink);
 }
 
 .install-btn.danger-ghost:hover:not(:disabled) {

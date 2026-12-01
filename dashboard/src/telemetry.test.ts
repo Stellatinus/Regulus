@@ -29,11 +29,11 @@ describe("metricCards (the thresholds of design v3.2)", () => {
     expect(calm.some((c) => c.urgent)).toBe(false);
     const busy = metricCards(agent, [point({ cpu_percent: 70, memory_used_bytes: 750, disks: [{ mount_point: "/", filesystem: "ext4", total_bytes: 100, used_bytes: 70 }] })]);
     expect(byId(busy, "cpu").urgent).toBe(true);
-    expect(byId(busy, "cpu").color).toBe("#38bdf8"); // urgent, not amber yet
+    expect(byId(busy, "cpu").color).toBe("var(--chart-cpu)"); // urgent, not amber yet
     expect(byId(busy, "ram").urgent).toBe(true);
-    expect(byId(busy, "ram").color).toBe("#f59e0b");
+    expect(byId(busy, "ram").color).toBe("var(--chart-amber)");
     expect(byId(busy, "disk").urgent).toBe(true);
-    expect(byId(busy, "disk").color).toBe("#06b6d4"); // the disk card keeps its colour
+    expect(byId(busy, "disk").color).toBe("var(--chart-disk)"); // the disk card keeps its colour
   });
 
   it("takes the fullest file system for the disk card and ignores the empty ones", () => {
