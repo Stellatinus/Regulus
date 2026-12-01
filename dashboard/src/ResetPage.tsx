@@ -53,11 +53,11 @@ export function ResetPage() {
       <p>{t("auth.reset.intro")}</p>
       <label>
         {t("auth.reset.password")}
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required />
+        <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} autoComplete="new-password" minLength={10} required />
       </label>
       <label>
         {t("auth.reset.repeat")}
-        <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
+        <input type="password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(""); }} autoComplete="new-password" required />
       </label>
       {error && <p role="alert">{error}</p>}
       <button type="submit" disabled={busy}>

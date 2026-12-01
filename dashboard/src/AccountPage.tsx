@@ -77,6 +77,7 @@ function PasswordForm() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setStatus({ kind: "idle" });
     setBusy(true);
     try {
       await changePassword(current, next);
@@ -95,11 +96,11 @@ function PasswordForm() {
       <h3>{t("account.password.title")}</h3>
       <label>
         {t("account.password.current")}
-        <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+        <input type="password" value={current} onChange={(e) => { setCurrent(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="current-password" required />
       </label>
       <label>
         {t("account.password.new")}
-        <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={10} required />
+        <input type="password" value={next} onChange={(e) => { setNext(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="new-password" minLength={10} required />
       </label>
       {status.kind === "error" && <p role="alert">{status.message}</p>}
       {status.kind === "done" && <p role="status">{t("account.password.changed")}</p>}

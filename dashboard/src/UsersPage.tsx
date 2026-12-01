@@ -334,15 +334,15 @@ function NewUserForm({ roles, onCreated, onCancel }: { roles: RoleInfo[]; onCrea
       <h3 id="new-user-title">{t("users.add.title")}</h3>
       <label>
         {t("users.add.username")}
-        <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" required />
+        <input value={username} onChange={(e) => { setUsername(e.target.value); setError(""); }} autoComplete="off" required />
       </label>
       <label>
         {t("users.add.password")}
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required />
+        <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} autoComplete="new-password" minLength={10} required />
       </label>
       <label>
         {t("users.add.role")}
-        <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+        <select value={role} onChange={(e) => { setRole(e.target.value as Role); setError(""); }}>
           <RoleOptions roles={roles} current="viewer" />
         </select>
       </label>
