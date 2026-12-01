@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  can,
   fetchPlugins,
+  fetchStoreProgress,
+  notifyPluginsChanged,
+  removeStorePlugin,
+  type StoreProgress,
   type PluginsStatus,
   type PluginStatus,
 } from "./api";
@@ -9,6 +14,8 @@ import { formatAgo } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./LiveProvider";
 import { useSession } from "./session";
+import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./StorePage";
+import { Modal } from "./ui";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -61,6 +68,8 @@ export function PluginsPage() {
   const version = usePluginsVersion();
   const [state, setState] = useState<State>({ kind: "loading" });
   const loadedOnce = useRef(false);
+  // Reads the list again after a removal (the live stream would, too).
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -86,7 +95,7 @@ export function PluginsPage() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [expired, version]);
+  }, [expired, version, reload]);
 
   return (
     <section aria-labelledby="plugins-heading">
@@ -109,7 +118,7 @@ export function PluginsPage() {
               <a href="#/plugins/store">{t("plugins.hub.openStore")}</a>
             </p>
           ) : (
-            <PluginTable plugins={state.data.hub.plugins} />
+            <PluginTable plugins={state.data.hub.plugins} canManage={can(session?.user, STORE_INSTALL_PERMISSION)} onRemoved={() => setReload((n) => n + 1)} />
           )}
         </section>
       )}
@@ -117,7 +126,84 @@ export function PluginsPage() {
   );
 }
 
-function PluginTable({ plugins }: { plugins: PluginStatus[] }) {
+// A removal asks first (a second step, never one click), then makes the same
+// call as Remove in the Store (#573) and shows the same steps (#530). The hub
+// decides whether it is allowed: a refusal is shown as it is and nothing
+// changes (#596).
+function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[]; canManage: boolean; onRemoved: () => void }) {
+  const t = useT();
+  const [asking, setAsking] = useState<PluginStatus | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [progress, setProgress] = useState<StoreProgress | null>(null);
+  const [notice, setNotice] = useState<{ kind: "done" | "error"; text: string } | null>(null);
+
+  // While a removal runs, ask the hub which step it is at.
+  useEffect(() => {
+    if (!removing) return;
+    let stopped = false;
+    const timer = setInterval(() => {
+      fetchStoreProgress().then(
+        (r) => !stopped && setProgress(r && typeof r === "object" && r.progress ? r.progress : null),
+        () => undefined,
+      );
+    }, 1000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [removing]);
+
+  const remove = async (p: PluginStatus) => {
+    setAsking(null);
+    setRemoving(p.id);
+    setProgress(null);
+    setNotice(null);
+    try {
+      await removeStorePlugin(p.id);
+      setNotice({ kind: "done", text: t("store.done.remove", { name: p.id }) });
+      notifyPluginsChanged();
+      onRemoved();
+    } catch (err) {
+      setNotice({ kind: "error", text: t("store.removeFailed", { message: storeErrorText(t, err) }) });
+    } finally {
+      setRemoving(null);
+    }
+  };
+
+  return (
+    <>
+      {removing && (
+        <div role="status" aria-busy="true">
+          <p className="muted">{t("store.working.remove", { name: removing })}</p>
+          <p className="muted">{stepText(t, progress)}</p>
+        </div>
+      )}
+      {notice && (
+        <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "notice error" : "muted"}>
+          {notice.text}
+        </p>
+      )}
+      <PluginRows plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
+      {asking && (
+        <Modal labelId="remove-plugin-title" onClose={() => setAsking(null)}>
+          <h3 id="remove-plugin-title">{t("store.confirmRemove.title", { name: asking.id })}</h3>
+          <p>{t("store.confirmRemove.body", { name: asking.id })}</p>
+          <p className="muted">{t("plugins.remove.refusal")}</p>
+          <div className="dialog-actions">
+            <button type="button" onClick={() => setAsking(null)}>
+              {t("store.confirmRemove.no")}
+            </button>
+            <button type="button" className="danger solid" onClick={() => void remove(asking)}>
+              {t("store.confirmRemove.yes", { name: asking.id })}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function PluginRows({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
   const t = useT();
   return (
     <table className="cards">
@@ -129,6 +215,7 @@ function PluginTable({ plugins }: { plugins: PluginStatus[] }) {
           <th>{t("plugins.column.restarts")}</th>
           <th>{t("plugins.column.since")}</th>
           <th>{t("plugins.column.lastError")}</th>
+          {canManage && <th>{t("plugins.column.actions")}</th>}
         </tr>
       </thead>
       <tbody>
@@ -163,6 +250,13 @@ function PluginTable({ plugins }: { plugins: PluginStatus[] }) {
                 )}
                 {hint && <div className="hint">{hint}</div>}
               </td>
+              {canManage && (
+                <td data-label={t("plugins.column.actions")}>
+                  <button type="button" className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
+                    {t("store.remove")}
+                  </button>
+                </td>
+              )}
             </tr>
           );
         })}

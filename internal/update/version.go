@@ -87,6 +87,15 @@ func (v Version) Channel() Channel {
 	}
 }
 
+// LowersLevel reports whether installing target on a machine that runs current
+// moves it to a less stable level: stable > beta > alpha, with the level of a
+// version being its Channel (a release candidate, -rc.N, is beta level). The
+// same level, or a more stable one, is not a lowering. This is about the level
+// only: an older version of the same level is a downgrade, a different matter.
+func LowersLevel(current, target Version) bool {
+	return target.Channel().rank() > current.Channel().rank()
+}
+
 // Compare returns -1, 0 or 1 as v is older than, equal to or newer than o,
 // following SemVer precedence: a pre-release is older than its release.
 func (v Version) Compare(o Version) int {

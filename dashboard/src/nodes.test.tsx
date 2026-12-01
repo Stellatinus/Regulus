@@ -7,7 +7,8 @@ import { Shell } from "./Shell";
 import { ServersPage } from "./ServersPage";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { naturalType } from "./nodeTypes";
+import { AgentList } from "./AgentList";
+import { naturalType, setNodeType } from "./nodeTypes";
 import { FakeSocket } from "./fake-socket";
 
 const now = new Date().toISOString();
@@ -149,6 +150,36 @@ describe("the Nodes page", () => {
     expect(screen.getByRole("button", { name: "Topology view (map of the mesh)" })).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("draws no empty line under a name with nothing to add, in the cards and in the list (#577)", async () => {
+    // The hub has no alias and its host name is its name: nothing goes under it.
+    const plainHub: Agent = { ...hub, name: "hub.lan" };
+    mockHub([plainHub, { ...base, name: "renamed", hostname: "real-host" }]);
+    const user = userEvent.setup();
+    renderPage(<ServersPage />);
+    await screen.findByRole("link", { name: "Open the node renamed" });
+    for (const view of ["Cards view", "Compact view (list)"]) {
+      if (view !== "Cards view") await user.click(screen.getByRole("button", { name: view }));
+      const plain = screen.getByRole("link", { name: "Open the node hub.lan" });
+      const aliased = screen.getByRole("link", { name: "Open the node renamed" });
+      expect(plain.querySelector(".card-sub")).toBeNull();
+      expect(aliased.querySelector(".card-sub")).toHaveTextContent("real-host");
+    }
+  });
+
+  it("shows the node type the person chose in the Dashboard's Nodes list, not the role (#494)", async () => {
+    mockHub([hub, base]);
+    setNodeType("web1", "compute");
+    renderPage(<AgentList heading={false} />);
+    const table = await screen.findByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Type" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Node" })).toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: "Role" })).not.toBeInTheDocument();
+    const row = (name: string) => within(table).getByRole("link", { name }).closest("tr") as HTMLElement;
+    expect(within(row("Web")).getByText("Compute node")).toBeInTheDocument();
+    expect(within(row("Web")).queryByText("agent")).not.toBeInTheDocument();
+    expect(within(row("Hub")).getByText("Primary hub")).toBeInTheDocument();
+  });
+
   it("opens a node in a window over the page, with the three parts of the node", async () => {
     mockHub([hub, base]);
     window.location.hash = "#/servers/web1";
@@ -175,6 +206,18 @@ describe("the Nodes page", () => {
 
     await user.click(within(parts).getByRole("tab", { name: "General" }));
     expect(within(dialog).getByText("Real-time telemetry")).toBeInTheDocument();
+  });
+
+  it("makes the page behind the node window inert while it is open, and gives it back when it closes (#611)", async () => {
+    mockHub([hub, base]);
+    window.location.hash = "#/servers/web1";
+    const view = renderPage(<ServersPage />);
+    await screen.findByRole("dialog", { name: /Web/ });
+    expect(view.container).toHaveAttribute("inert");
+    expect(document.querySelector(".node-backdrop")?.parentElement).not.toHaveAttribute("inert");
+    view.unmount();
+    expect(view.container).not.toHaveAttribute("inert");
+    expect(document.querySelector(".node-backdrop")).toBeNull();
   });
 
   it("closes the node window with the button, with Escape and with a click outside", async () => {

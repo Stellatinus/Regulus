@@ -74,6 +74,9 @@ func (h *Hub) localStatus(ctx context.Context, addr string) localstatus.Status {
 		uctx, cancel := context.WithTimeout(ctx, localDBTimeout)
 		if us, err := h.updates.Status(uctx); err == nil && us.UpdateAvailable && us.Latest != nil {
 			st.UpdateAvailable = us.Latest.Version
+			if ll := us.LowerLevel; ll != nil {
+				st.UpdateLowerFrom, st.UpdateLowerTo = string(ll.FromLevel), string(ll.ToLevel)
+			}
 		}
 		cancel()
 	}

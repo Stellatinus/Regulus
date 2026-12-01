@@ -18,6 +18,9 @@ export const pluginsIt: Record<keyof typeof plugins, string> = {
   "plugins.column.state": "Stato",
   "plugins.column.restarts": "Riavvii",
   "plugins.column.lastError": "Ultimo errore",
+  "plugins.column.actions": "Azioni",
+  "plugins.remove.refusal": "Se l'hub rifiuta (per esempio perché un altro plugin ha bisogno di questo), il motivo viene mostrato e non viene rimosso nulla.",
+  "plugins.remove.dialogLabel": "Rimuovi {name} da questo hub",
   "plugins.column.since": "Da",
 
   "plugins.state.starting": "in avvio",

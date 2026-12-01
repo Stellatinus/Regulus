@@ -12,6 +12,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | add other servers (remote agents) | [Remote agents](remote-agents.md), and **Servers → Add a server** in the dashboard |
 | update the hub and the servers | [Updates](updates.md) |
 | know how releases and channels work | [Releases](releases.md) |
+| know what one more node costs the hub (memory, CPU, disk), and how to measure it again | [Footprint of a node on the hub](footprint.md) |
 | see which operating systems Regulus has been run on, when and on what, and how a system gets verified | [Verified systems](verified-systems.md) |
 | know which versions of hub, agents and helper work together, and what may change in the protocol | [Versioning](versioning.md) |
 | scrape the hub and its servers with Prometheus | [Metrics for Prometheus](metrics.md) |
@@ -35,7 +36,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | know how alerts will tell an administrator that a server is offline or a disk is full (design only) | [Alerts](alerts.md) |
 | read the proposed design of the bell and the notification panel (design only, waiting for agreement) | [Notification panel](notifications.md) |
 | know how a hub will be backed up and restored (design only) | [Hub backup and restore](backup.md) |
-| read the design of apps: the manifest, the volume layout, the catalog and the lifecycle (design only) | [Apps](apps.md) |
+| read the design of apps: the manifest, the volume layout, the catalog, the Regulus-Apps repository and the lifecycle (design only) | [Apps](apps.md) |
 | build and test Regulus | [Development](development.md) and [CONTRIBUTING](../CONTRIBUTING.md) |
 | work on Regulus as an AI coding agent | [AGENTS.md](../AGENTS.md) |
 | report a security problem | [SECURITY](../SECURITY.md) |

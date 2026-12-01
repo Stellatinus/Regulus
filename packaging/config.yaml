@@ -69,6 +69,12 @@ metrics_retention_15m: 90d
 # owned by root and not writable by regulus.
 # plugins_dir: /usr/local/lib/regulus/plugins
 
+# The release list is read from GitHub without a token (60 requests an hour per
+# address). A hub behind a shared address can raise that limit with a GitHub
+# token, read only from the environment: put REGULUS_UPDATES_GITHUB_TOKEN=... in
+# /etc/regulus/regulus.env. It is sent to the GitHub API only and plays no part
+# in trust (docs/updates.md).
+
 # GET /metrics in the Prometheus text format (docs/metrics.md). Off by default.
 # It needs a token of at least 32 characters, which is read only from the
 # environment: put REGULUS_PROMETHEUS_TOKEN=... in /etc/regulus/regulus.env

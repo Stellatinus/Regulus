@@ -111,9 +111,14 @@ The advanced functions. Run after the standard level passed. Verification of the
 - the channels: alpha, beta and stable offer what they should
 - update modes: manual, download-only and automatic
 - a rollout to several agents, and an agent that fails is judged after the stability window
+- after the hub is updated from the dashboard with agents still on the old version, the Updates page (left open) and the Nodes page show them as behind and updatable without a reload, also while they have not reconnected yet (#531)
 - an update interrupted by a power cut is settled when the machine starts
 - a rollback restores the SQLite database
 - the local update policy file is respected
+- an update to a less stable level (stable to alpha, stable to beta, beta to alpha) shows the warning on the Updates page and in the console's Health tab, asks for the confirmation before installing (`install.sh --version` too, which `--yes` does not answer), is never installed by the automatic mode, and the confirmation is in the audit log; an update to the same or a higher level shows nothing (#487)
+- servers that run a more stable level than the hub are named once for the group before a rollout moves them (#487)
+- after an update from the dashboard to a release that changed a systemd unit, the Updates page names the units that differ from the ones that version ships and the command that refreshes them; after `install.sh` it says nothing (#254)
+- with `REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env` the hub reads the release list with the token (the request limit shows in the response headers of a check) and `regulus config` shows it masked (#447)
 
 **Monitoring**
 
@@ -156,6 +161,12 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - Users, Updates, Settings and Disks pages
 - Admin: the **+** of Users and of Roles opens a popup (Escape, Cancel, a click outside and success close it, and the focus goes back to the **+**); Recent activity has the search bar, the refresh icon and the filter button, and filtering by account and by event group works, with a keyboard and on a phone width (#514); the search and the filters are applied by the hub, so an entry older than the last 100 is found, and **Load more** reads the next page (#565)
 - the live indicator: Connecting, Reconnecting and Hub unreachable states
+- Services, Installed: each plugin has a red **Remove** (only for someone with `plugins.manage`); it asks a second time, *Cancel* changes nothing, a confirmed removal shows its steps and the list is updated, and a refused one shows the reason and keeps the plugin (#596)
+- modals and windows blur the page behind them (the install confirmation, the node window, the Roles popup, in dark and light), and the page behind cannot be clicked or tabbed to while one is open (#595, #611)
+- telemetry charts: the dashed line, the mark and the value with its time follow the mouse, a finger and the arrow keys on the node window cards and on the widget charts, also on the one-hour history (it says *average*) (#615)
+- the node window: Load avg and the telemetry level stay as set across nodes and after a reload; the Settings default (Metrics and telemetry) applies until the person changes it (#614)
+- Settings, Mesh updates: drawn like the other categories, at 1440 px and 390 px, dark and light (#578); the Dashboard's Nodes widget shows the node type chosen in the edit dialog (#494); a node with no subtitle is centred in the list and the cards (#577); text contrast in both themes (#571)
+- **on a real phone** (360 to 400 px, portrait and landscape, English and Italian): no sideways scroll; the top bar spans the window; the node window fits with its header and close control and its content scrolls inside; Users and Roles shows small role cards that open the details dialog; Recent activity has refresh and Filter next to the search; Nodes has the toolbar *search, Filter, +* over *count, view type*, and the compact list is one row per node (#617, #619)
 - English and Italian, with no untranslated text and no broken layout
 - the modes (dark, light, system); the colour themes (Regulus Dark, Obsidian OLED, Slate) are **not built yet** (design waiting, #516)
 - a phone and a tablet
@@ -165,12 +176,14 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 **Plugins**
 
 - the example plugin runs on the hub and on a remote agent
+- `regulus plugin check DIR` on the example plugin accepts it, and refuses a copy with a misspelt key, with the key named in the message; `--json` prints the result (#500)
+- a plugin index signed by another identity than the one pinned for its source is shown by the Store as an error that names both identities, and offers no plugin (#502)
 - a plugin that crashes is restarted; one that cannot start is shown as failed
 - a plugin widget appears on the dashboard
 - the plugin store: install, update and remove from a verified source, from the card and from the description page
 - installing, updating and removing a plugin show a progress bar with the current step (downloading with a percentage, verifying, installing, removing); it reappears after a reload of the page and for a second administrator, and a failure ends in an error with its reason (#530)
 - the store's **Downloaded** switch shows only what is installed, is remembered after a reload, and an update is still reachable from its card (#534)
-- a store card shows `[Install] [i]`: Install asks first when the plugin has permissions or needs, and **i** opens the description page (#532)
+- a store card is one target (#532, #618): a click, a tap, Enter and Space on the card open the description page, there is no **i** button in either language, and Install inside the card asks first when the plugin has permissions or needs and does not also open the page
 - the store looks like design v3.2 (#576): the header and tabs, the search box and the category pills (kinds and Downloaded), the cards, the sources list, the progress inside the busy card, the description page and the confirmations; at 1440 px and at 390 px, in English and Italian
 - the Disks plugin installed from the store: its tab (Dischi in Italian) appears in the node window between General and SSH terminal, shows a card for each real disk with its device, interface, model, serial, size, first and last seen and identity, the moves of disks, the note about S.M.A.R.T.; the core's Physical disks panel (device, disk, size, state only) is then not drawn; with the plugin removed, the panel is back; the installed plugin is listed on Services, Installed, as *installed* (#497)
 - a plugin installed from the store is removed from the store (no "only accepts JSON" error), is gone from the plugins directory, from the node's Server page and from the store (shown as not installed), and installs again (#573)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/update"
 )
 
 // AgentSource provides the agent data served by the HTTP API. *Hub implements
@@ -235,7 +236,24 @@ func offlineJSON(e fleet.Agent, src AgentSource) agentJSON {
 		t := e.LastSeen.UTC()
 		out.LastSeenAt = &t
 	}
+	// How the version it last reported relates to the hub's, so that a server
+	// that has not reconnected yet (the hub was just restarted, perhaps on a
+	// new release) is already shown as updatable (#531). Nothing is asked of
+	// the network: it is the hub's own version against the registry's. A
+	// revoked server is not updated, and a refused one says why instead.
+	if out.Status == statusOffline {
+		if hv, ok := src.(hubVersioned); ok {
+			if c := update.CheckCompat(hv.HubVersion(), e.Version); c != update.CompatUnknown {
+				out.Compatibility = string(c)
+			}
+		}
+	}
 	return out
+}
+
+// hubVersioned is implemented by sources that know the release the hub runs.
+type hubVersioned interface {
+	HubVersion() string
 }
 
 // metricsJSON is the JSON form of GET /api/agents/{id}/metrics.

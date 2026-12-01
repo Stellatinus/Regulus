@@ -146,10 +146,10 @@ describe("StorePage", () => {
     await screen.findByRole("heading", { name: "Disks" });
     expect(screen.queryByRole("button", { name: /^Details/ })).not.toBeInTheDocument();
     const disks = screen.getByRole("heading", { name: "Disks" }).closest("li") as HTMLElement;
+    // No "i" button (#618): the card is one button named after the item, and Install.
     const buttons = within(disks).getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Install", "i"]);
-    const info = within(disks).getByRole("button", { name: "Information about Disks" });
-    expect(info).toHaveAttribute("title", "Information about Disks");
+    expect(buttons.map((b) => b.textContent)).toEqual(["", "Install"]);
+    expect(within(disks).getByRole("button", { name: "Information about Disks" })).toHaveClass("catalog-open");
     // An installed plugin with a newer version shows Update where Install was.
     const hello = screen.getByRole("heading", { name: "Hello world" }).closest("li") as HTMLElement;
     expect(within(hello).getByRole("button", { name: "Update: Hello world" })).toBeInTheDocument();
@@ -221,6 +221,20 @@ describe("StorePage", () => {
     const bad = within(dialog).getByText("0.2.0").closest(".spec-row");
     expect(bad).toHaveAttribute("aria-disabled", "true");
     expect(bad).toHaveTextContent("Cannot run here: needs Regulus >=0.5.0");
+  });
+
+  it("opens the details with Enter and with Space on the card (#618)", async () => {
+    const u = userEvent.setup();
+    mock({ "GET /api/store": { body: catalog } });
+    for (const key of ["{Enter}", " "]) {
+      const view = renderPage();
+      const card = await screen.findByRole("button", { name: "Information about Disks" });
+      expect(screen.queryByRole("dialog", { hidden: true })).not.toBeInTheDocument();
+      card.focus();
+      await u.keyboard(key);
+      expect(await screen.findByRole("dialog", { hidden: true })).toHaveTextContent("Disks");
+      view.unmount();
+    }
   });
 
   const detailOf = async (u: ReturnType<typeof userEvent.setup>, name: string) => {

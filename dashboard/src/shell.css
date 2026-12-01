@@ -852,6 +852,10 @@ button.view-btn {
   animation: subtlePulse 2.6s ease-in-out infinite;
 }
 
+.upd-short {
+  display: none;
+}
+
 .update-badges {
   display: flex;
   flex-wrap: wrap;
@@ -1317,8 +1321,8 @@ span.topo-ctrl-btn {
   inset: 0;
   z-index: 80;
   background: var(--scrim);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--modal-blur));
+  -webkit-backdrop-filter: blur(var(--modal-blur));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1327,6 +1331,8 @@ span.topo-ctrl-btn {
 .node-window {
   width: 90vw;
   height: 90vh;
+  height: 90dvh;
+  max-height: 100%;
   background: var(--bg);
   border: 1px solid var(--line-2);
   border-radius: 22px;
@@ -2140,6 +2146,7 @@ button.node-close,
 .edit-dialog {
   width: min(520px, 92vw);
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   padding: 22px;
   background: var(--surface);
@@ -2358,6 +2365,58 @@ input.switch[type="checkbox"]:checked::after {
   color: var(--muted);
 }
 
+.settings-card-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.settings-card-head .settings-card-title {
+  margin: 0;
+}
+
+/* A card whose body is a column of paragraphs, lists, rows and buttons. */
+.settings-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-card-stack > p,
+.settings-card-stack > ul,
+.settings-card-stack > div {
+  margin: 0;
+}
+
+.settings-card-stack ul {
+  padding-left: 18px;
+}
+
+.settings-card fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-card legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* A choice among a few, drawn as a row of the card (design v3.2 .setting-row). */
+.settings-card label.choice {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+
 .auto-list {
   display: flex;
   flex-direction: column;
@@ -2521,9 +2580,20 @@ input.switch[type="checkbox"]:checked::after {
     left: 0;
   }
 
+  /* No fixed height on a phone (#617): the window follows the visible area (dvh
+     is the area without the browser bars) and its body scrolls inside, so the
+     header and the close control always stay in view. */
   .node-window {
     width: 96vw;
-    height: 94vh;
+    height: auto;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    min-height: 0;
+  }
+
+  .node-window .node-body {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .node-head,
@@ -2545,6 +2615,23 @@ input.switch[type="checkbox"]:checked::after {
 
   .topology-wrapper {
     height: 480px;
+  }
+}
+
+/* A phone on its side: little height, so the header gives room to the body. */
+@media (max-height: 520px) {
+  .node-window {
+    height: 96dvh;
+    max-height: calc(100dvh - 8px);
+  }
+
+  .node-head {
+    padding: 10px 16px;
+  }
+
+  .node-logo {
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -2900,13 +2987,41 @@ input.switch[type="checkbox"]:checked::after {
   border-color: rgba(239, 68, 68, 0.4);
 }
 
-/* The "i" of [Install] [i] (#532): the install-btn made square, last in the row. */
-.install-btn.info {
-  padding: 7px 0;
-  width: 30px;
-  text-align: center;
-  font-family: var(--f-mono);
-  font-style: italic;
+/* The card is one target (#618): an empty button covers it, and what must still
+   be clicked on its own (the actions, the requirements, the progress) is lifted
+   above it. The rest of the card lets the click through to the button. */
+.catalog-card {
+  position: relative;
+  cursor: pointer;
+}
+
+.catalog-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.catalog-open:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
+.catalog-card > div {
+  position: relative;
+  pointer-events: none;
+}
+
+.catalog-card .catalog-actions,
+.catalog-card .prereq-block,
+.catalog-card .update-progress-box {
+  pointer-events: auto;
+  cursor: default;
 }
 
 /* A step of an install, update or removal (#530): the design's update-progress-box
@@ -2985,7 +3100,8 @@ input.switch[type="checkbox"]:checked::after {
 
 .store-detail::backdrop {
   background: var(--scrim);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(var(--modal-blur));
+  -webkit-backdrop-filter: blur(var(--modal-blur));
 }
 
 .store-detail .catalog-head {
@@ -3078,3 +3194,346 @@ input.switch[type="checkbox"]:checked::after {
 .audit-chips { margin-bottom: 16px; }
 .popover-field { display: block; margin-bottom: 12px; }
 .popover-field select { width: 100%; }
+
+/* ---------- reading a chart at a point (#615) ----------
+   ChartHover.tsx: a dashed vertical line under the pointer, a mark on each
+   series and a label with the value and its time. Used by the charts of the
+   widgets and by the sparklines of the node window. */
+.chart-hover {
+  position: relative;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.chart-hover:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.sparkline-plot {
+  width: 100%;
+  height: 100%;
+}
+
+.sparkline-box {
+  overflow: visible;
+}
+
+.chart-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--line-3);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.chart-mark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--surface);
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.chart-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  min-width: max-content;
+  max-width: 16rem;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: var(--shadow-pop);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.chart-tip.start {
+  transform: none;
+}
+
+.chart-tip.end {
+  transform: translateX(-100%);
+}
+
+.chart-tip-time {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.chart-tip-value {
+  font-family: var(--f-mono);
+  font-weight: 600;
+}
+
+.chart-tip-note {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* ---------- the shared details dialog (#619) ----------
+   ui.tsx DetailsDialog: title and close button on top, a body that scrolls
+   inside, an optional footer. It is the edit-dialog sized to the window. */
+.details-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 94vw);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  padding: 0;
+}
+
+.details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.details-head h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.details-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+
+.details-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+/* ---------- the phone layout (#619, from the phone test of #309) ----------
+   Phone width only; the desktop layout does not change. */
+.role-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.role-card {
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.role-card-name {
+  font-size: 14px;
+}
+
+.role-card-accounts {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.role-card-perms {
+  max-width: 100%;
+  margin-top: 2px;
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  /* 1. The top bar spans the window, edge to edge, like a navigation bar. */
+  .notch-wrapper {
+    padding: 0;
+  }
+
+  .notch-shell {
+    width: 100%;
+  }
+
+  .organic-notch {
+    flex: 1 1 auto;
+    width: 100%;
+    justify-content: space-between;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.55), inset 0 -1px 0 var(--line);
+  }
+
+  /* 4 and 6. The controls sit next to the search field, so fewer rows stack. */
+  .control-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+  }
+
+  .control-bar .control-actions {
+    display: contents;
+  }
+
+  .control-bar .search-box {
+    flex-basis: auto;
+  }
+
+  .control-bar .filter-popover {
+    left: auto;
+    right: 0;
+    width: min(296px, calc(100vw - 28px));
+  }
+
+  /* Nodes: [search] [Filters] [+] on top; the count at the left and the view
+     type at the right under them. */
+  .nodes-bar {
+    grid-template-areas:
+      "search filter add"
+      "counter view view";
+  }
+
+  .nodes-bar .search-box {
+    grid-area: search;
+  }
+
+  .nodes-bar .filter-wrapper {
+    grid-area: filter;
+  }
+
+  .nodes-bar .control-actions > .icon-btn {
+    grid-area: add;
+  }
+
+  .nodes-bar .counter-chip {
+    grid-area: counter;
+    justify-self: start;
+  }
+
+  .nodes-bar .view-switcher {
+    grid-area: view;
+    justify-self: end;
+  }
+
+  /* 5. The compact list: one row per node. Name and type icon, the type, the
+     update marker, then the state as a dot with the real elapsed time. */
+  .server-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .server-row .card-identity {
+    order: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .server-row .row-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .server-row .row-logo svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .server-row .card-sub,
+  .server-row .card-arrow,
+  .server-row .upd-pill.ok {
+    display: none;
+  }
+
+  .server-row > div:nth-child(2) {
+    order: 1;
+    flex: none;
+  }
+
+  .server-row .update-badges {
+    order: 2;
+    flex: none;
+  }
+
+  .server-row .row-status-col {
+    order: 3;
+    flex: none;
+    gap: 5px;
+  }
+
+  /* The update marker is an arrow here: the word does not fit next to the name in Italian. */
+  .server-row .upd-pill.mesh .upd-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .server-row .upd-pill.mesh .upd-short {
+    display: inline;
+  }
+
+  .server-row .role-pill {
+    padding: 2px 7px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .server-row .status-pill {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  /* The word stays for screen readers; the dot and the time say it for the eye. */
+  .server-row .status-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

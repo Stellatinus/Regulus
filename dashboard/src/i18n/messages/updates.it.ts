@@ -1,7 +1,6 @@
 import type { updates } from "./updates.en";
 
 export const updatesIt: Record<keyof typeof updates, string> = {
-  "updates.title": "Aggiornamenti",
   "updates.loading": "Caricamento…",
   "updates.unknown": "sconosciuta",
 
@@ -128,6 +127,36 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.rollout.behindMany":
     "{count} server eseguono una versione più vecchia.",
   "updates.rollout.behindLabel": "Server indietro",
+  "updates.host.label": "Unit da aggiornare",
+  "updates.host.intro":
+    "Un aggiornamento dalla dashboard sostituisce solo il programma, quindi una release che cambia o aggiunge una unit di systemd non la mette da sola su questo server.",
+  "updates.host.differ":
+    "Queste unit sono diverse da quelle che questa versione distribuisce: {units}.",
+  "updates.host.missing": "Queste unit non sono installate: {units}.",
+  "updates.host.fix":
+    "Se non le hai modificate tu, aggiornale una volta da un terminale su questo server:",
+  "updates.lower.label": "Livello meno stabile",
+  "updates.lower.warning":
+    "Stai usando {fromLevel} {fromVersion} e questo installa {toLevel} {toVersion}, un livello meno stabile.",
+  "updates.lower.meaning":
+    "Una release {toLevel} è meno collaudata di una {fromLevel} e potrebbe richiedere un ripristino.",
+  "updates.lower.back":
+    "Per risalire in seguito, imposta qui sotto il canale su {fromLevel} e aggiorna quando esiste una release {fromLevel} più recente. Nulla ti riporta su da solo.",
+  "updates.lower.automatic":
+    "La modalità automatica non installa mai da sola un aggiornamento come questo: lo segnala soltanto, e un amministratore lo conferma qui.",
+  "updates.lower.confirm":
+    "Ho capito che questo porta l'hub a {toLevel}, un livello meno stabile",
+  "updates.lower.servers":
+    "{count} dei server usano un livello più stabile di {toLevel} {version}, la versione di questo hub: aggiornarli ne abbassa il livello.",
+  "updates.lower.serversMeaning":
+    "Una release {toLevel} è meno collaudata e potrebbe richiedere un ripristino. Per riportarli su, l'hub deve prima essere aggiornato a una release più stabile.",
+  "updates.lower.serversConfirm":
+    "Ho capito che questo porta {count} server a {toLevel}, un livello meno stabile",
+  "updates.rollout.waitingOne":
+    "1 server esegue una versione più vecchia e non si è ancora riconnesso. Si potrà aggiornare appena si connette.",
+  "updates.rollout.waitingMany":
+    "{count} server eseguono una versione più vecchia e non si sono ancora riconnessi. Si potranno aggiornare appena si connettono.",
+  "updates.rollout.waitingLabel": "Server indietro non connessi",
   "updates.rollout.runs": "{name} esegue la {version}",
   "updates.rollout.atATime": "Alla volta",
   "updates.rollout.all": "Tutti",

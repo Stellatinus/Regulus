@@ -4,6 +4,7 @@ import { LanguageSelect, ThemeSwitch } from "./Appearance";
 import { can } from "./api";
 import { FEATURES, useFeature, type Feature } from "./features";
 import { useT, type MessageKey } from "./i18n";
+import { useTelemetryDefault, TELEMETRY_LEVELS } from "./nodePrefs";
 import { useTab } from "./route";
 import { useSession } from "./session";
 import { UpdatesPage } from "./UpdatesPage";
@@ -105,6 +106,7 @@ export function SettingsPage({ category }: { category?: Category }) {
           {current.id === "database" && (
             <ConfigTab title="settings.database.title" desc="settings.database.desc" keys={[["database.*", "settings.key.database"]]} />
           )}
+          {current.id === "metrics" && <NodeViewCard />}
           {current.id === "metrics" && (
             <ConfigTab
               title="settings.metrics.title"
@@ -145,6 +147,40 @@ function AppearanceTab() {
         <p className="hint">{t("settings.language.hint")}</p>
       </div>
     </>
+  );
+}
+
+// NodeViewCard sets what the telemetry of a node shows when its window opens,
+// for every node (#614). The person's own switches in the window win over it.
+function NodeViewCard() {
+  const t = useT();
+  const [loadAvg, setLoadAvg] = useTelemetryDefault("loadAvg");
+  const [level, setLevel] = useTelemetryDefault("level");
+  return (
+    <div className="settings-card">
+      <div className="settings-card-title">{t("settings.nodeView.title")}</div>
+      <p className="settings-card-desc">{t("settings.nodeView.desc")}</p>
+      <div className="settings-row">
+        <div>
+          <label htmlFor="node-view-loadavg">{t("settings.nodeView.loadAvg")}</label>
+          <p>{t("settings.nodeView.loadAvgHint")}</p>
+        </div>
+        <input id="node-view-loadavg" type="checkbox" role="switch" className="switch" checked={loadAvg} onChange={(e) => setLoadAvg(e.target.checked)} />
+      </div>
+      <div className="settings-row">
+        <div>
+          <label htmlFor="node-view-level">{t("settings.nodeView.level")}</label>
+          <p>{t("settings.nodeView.levelHint")}</p>
+        </div>
+        <select id="node-view-level" value={level} onChange={(e) => setLevel(e.target.value as (typeof TELEMETRY_LEVELS)[number])} style={{ width: "auto" }}>
+          {TELEMETRY_LEVELS.map((m) => (
+            <option key={m} value={m}>
+              {t(`nodes.general.level.${m}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
   );
 }
 

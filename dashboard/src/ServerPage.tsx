@@ -14,7 +14,7 @@ import {
 import { serverIdFromHash } from "./route";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
-import { ConfirmButton } from "./ui";
+import { ConfirmButton, Layer } from "./ui";
 import { UninstallCommand } from "./UninstallCommand";
 import { daysLeft } from "./CertificateBanner";
 import { General } from "./NodeGeneral";
@@ -93,40 +93,42 @@ export function ServerPage({
   }, [close]);
 
   return (
-    <div
-      className="node-backdrop"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div ref={windowRef} className="node-window" role="dialog" aria-modal="true" aria-labelledby="server-heading" tabIndex={-1}>
-        {state.kind === "ready" ? (
-          <NodeWindow
-            agent={state.agent}
-            canManage={can(session?.user, "servers.manage")}
-            canSeeDisks={can(session?.user, "inventory.read")}
-            onChanged={reload}
-            onClose={close}
-          />
-        ) : (
-          <>
-            <div className="node-head">
-              <h2 id="server-heading" className="node-name">
-                {state.kind === "missing" ? t("servers.server.notFound") : t("nodes.window.loading")}
-              </h2>
-              <button type="button" className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={close}>
-                <CloseIcon />
-              </button>
-            </div>
-            <div className="node-body single">
-              {state.kind === "loading" && <p>{t("servers.loading")}</p>}
-              {state.kind === "error" && <p role="alert">{t("servers.server.loadError", { message: state.message })}</p>}
-              {state.kind === "missing" && <p>{t("servers.server.notFoundBody")}</p>}
-            </div>
-          </>
-        )}
+    <Layer>
+      <div
+        className="node-backdrop"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) close();
+        }}
+      >
+        <div ref={windowRef} className="node-window" role="dialog" aria-modal="true" aria-labelledby="server-heading" tabIndex={-1}>
+          {state.kind === "ready" ? (
+            <NodeWindow
+              agent={state.agent}
+              canManage={can(session?.user, "servers.manage")}
+              canSeeDisks={can(session?.user, "inventory.read")}
+              onChanged={reload}
+              onClose={close}
+            />
+          ) : (
+            <>
+              <div className="node-head">
+                <h2 id="server-heading" className="node-name">
+                  {state.kind === "missing" ? t("servers.server.notFound") : t("nodes.window.loading")}
+                </h2>
+                <button type="button" className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={close}>
+                  <CloseIcon />
+                </button>
+              </div>
+              <div className="node-body single">
+                {state.kind === "loading" && <p>{t("servers.loading")}</p>}
+                {state.kind === "error" && <p role="alert">{t("servers.server.loadError", { message: state.message })}</p>}
+                {state.kind === "missing" && <p>{t("servers.server.notFoundBody")}</p>}
+              </div>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </Layer>
   );
 }
 
@@ -334,72 +336,74 @@ function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent; canMan
   };
 
   return (
-    <div
-      className="node-backdrop edit-backdrop"
-      style={{ zIndex: 90 }}
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onClose();
-      }}
-    >
-      <form className="edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-node-heading" onSubmit={(e) => void save(e)}>
-        <h3 id="edit-node-heading">{t("nodes.edit.title", { name: displayName(agent) })}</h3>
-        <label>
-          {t("servers.server.nameLabel")}
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
-        </label>
-        <p className="muted" style={{ marginTop: -6 }}>
-          {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
-        </p>
-        <span className="ws-section-title">{t("nodes.edit.type")}</span>
-        {fixed ? (
-          <p className="muted">{t("nodes.edit.typeFixed")}</p>
-        ) : (
-          <>
-            <div className="type-grid" role="group" aria-label={t("nodes.edit.type")}>
-              <button type="button" className="type-option" aria-pressed={type === "auto"} onClick={() => setType("auto")}>
-                <span className={`role-icon-box role-${natural}`}>
-                  <NodeIcon type={natural} size={20} />
-                </span>
-                <span>{t("nodes.edit.typeAuto")}</span>
-              </button>
-              {NODE_TYPES.filter((n) => n.id !== "hub" && n.id !== "hub-backup").map((n) => (
-                <button key={n.id} type="button" className="type-option" aria-pressed={type === n.id} onClick={() => setType(n.id)}>
-                  <span className={`role-icon-box role-${n.id}`}>
-                    <NodeIcon type={n.id} size={20} />
+    <Layer>
+      <div
+        className="node-backdrop edit-backdrop"
+        style={{ zIndex: 90 }}
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
+      >
+        <form className="edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-node-heading" onSubmit={(e) => void save(e)}>
+          <h3 id="edit-node-heading">{t("nodes.edit.title", { name: displayName(agent) })}</h3>
+          <label>
+            {t("servers.server.nameLabel")}
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
+          </label>
+          <p className="muted" style={{ marginTop: -6 }}>
+            {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
+          </p>
+          <span className="ws-section-title">{t("nodes.edit.type")}</span>
+          {fixed ? (
+            <p className="muted">{t("nodes.edit.typeFixed")}</p>
+          ) : (
+            <>
+              <div className="type-grid" role="group" aria-label={t("nodes.edit.type")}>
+                <button type="button" className="type-option" aria-pressed={type === "auto"} onClick={() => setType("auto")}>
+                  <span className={`role-icon-box role-${natural}`}>
+                    <NodeIcon type={natural} size={20} />
                   </span>
-                  <span>{t(n.label)}</span>
+                  <span>{t("nodes.edit.typeAuto")}</span>
                 </button>
-              ))}
-            </div>
-            <p className="muted">{t("nodes.edit.typeLocal")}</p>
-          </>
-        )}
-        {canRevoke && (
-          <>
-            <span className="ws-section-title">{t("nodes.edit.danger")}</span>
-            <p className="muted">{t("servers.server.revokeNote")}</p>
-            <UninstallCommand />
-            <ConfirmButton
-              label={t("servers.server.revoke")}
-              message={t("servers.server.revokeConfirm", { name: displayName(agent) })}
-              confirmLabel={t("servers.server.revokeYes")}
-              onConfirm={() => void revoke()}
-            />
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
-            {t("ui.cancel")}
-          </button>
-          <button type="submit" disabled={busy}>
-            {t("nodes.edit.save")}
-          </button>
-        </div>
-      </form>
-    </div>
+                {NODE_TYPES.filter((n) => n.id !== "hub" && n.id !== "hub-backup").map((n) => (
+                  <button key={n.id} type="button" className="type-option" aria-pressed={type === n.id} onClick={() => setType(n.id)}>
+                    <span className={`role-icon-box role-${n.id}`}>
+                      <NodeIcon type={n.id} size={20} />
+                    </span>
+                    <span>{t(n.label)}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="muted">{t("nodes.edit.typeLocal")}</p>
+            </>
+          )}
+          {canRevoke && (
+            <>
+              <span className="ws-section-title">{t("nodes.edit.danger")}</span>
+              <p className="muted">{t("servers.server.revokeNote")}</p>
+              <UninstallCommand />
+              <ConfirmButton
+                label={t("servers.server.revoke")}
+                message={t("servers.server.revokeConfirm", { name: displayName(agent) })}
+                confirmLabel={t("servers.server.revokeYes")}
+                onConfirm={() => void revoke()}
+              />
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <div className="dialog-actions">
+            <button type="button" onClick={onClose}>
+              {t("ui.cancel")}
+            </button>
+            <button type="submit" disabled={busy}>
+              {t("nodes.edit.save")}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Layer>
   );
 }

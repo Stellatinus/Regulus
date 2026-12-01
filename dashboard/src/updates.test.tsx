@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -551,6 +552,139 @@ describe("UpdatesPage", () => {
     apply_available: true,
   };
 
+  // #487: an update to a less stable level names both ends, says what it
+  // means and how to go back up, and is installed only after an explicit yes
+  // that is sent along; any other update sends {} as before.
+  it("warns and asks for a confirmation before moving to a less stable level", async () => {
+    const lower: UpdateStatus = {
+      ...ready,
+      mode: "automatic",
+      window_start: "03:00",
+      window_end: "05:00",
+      channel: "alpha",
+      lower_level: {
+        from_version: "0.1.0",
+        from_level: "stable",
+        to_version: "0.2.0",
+        to_level: "alpha",
+      },
+    };
+    const calls = mockHub({
+      "GET /api/updates": [{ data: lower }],
+      "POST /api/updates/apply": [
+        { status: 202, data: { ...lower, applying: true, apply_available: false } },
+      ],
+    });
+    renderPage();
+    const warning = await screen.findByRole("alert", {
+      name: "Less stable level",
+    });
+    expect(warning).toHaveTextContent(
+      "You are on stable 0.1.0 and this installs alpha 0.2.0, a less stable level.",
+    );
+    expect(warning).toHaveTextContent("may need a rollback");
+    expect(warning).toHaveTextContent("set the channel to stable");
+    expect(warning).toHaveTextContent("automatic mode never installs");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Install 0.2.0" }),
+    );
+    const install = screen.getByRole("button", { name: "Install now" });
+    expect(install).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /moves this hub to alpha/ }),
+    );
+    await userEvent.click(install);
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        path: "/api/updates/apply",
+        body: { confirm_lower_level: true },
+      }),
+    );
+  });
+
+  // #254: units that an update from the dashboard left behind.
+  it("tells the manual step when units differ from this version's", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            current_version: "0.2.0",
+            host: {
+              differ: ["regulus.service"],
+              missing: ["regulus-update-recover.service"],
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    const note = await screen.findByRole("status", { name: "Units to refresh" });
+    expect(note).toHaveTextContent("replaces only the program");
+    expect(note).toHaveTextContent("differ from the ones this version ships: regulus.service.");
+    expect(note).toHaveTextContent("not installed: regulus-update-recover.service.");
+    expect(note).toHaveTextContent("sh install.sh --version 0.2.0");
+  });
+
+  it("shows nothing about units when there is nothing to refresh", async () => {
+    mockHub({ "GET /api/updates": [{ data: base }] });
+    renderPage();
+    await screen.findByRole("region", { name: "Version" });
+    expect(screen.queryByRole("status", { name: "Units to refresh" })).toBeNull();
+  });
+
+  it("says nothing about levels for an update that does not lower it", async () => {
+    mockHub({ "GET /api/updates": [{ data: ready }] });
+    renderPage();
+    await screen.findByRole("button", { name: "Install 0.2.0" });
+    expect(
+      screen.queryByRole("alert", { name: "Less stable level" }),
+    ).toBeNull();
+  });
+
+  // The servers: once for the group, with how many are on a higher level.
+  it("asks once for the group before moving servers to a less stable level", async () => {
+    const calls = mockHub({
+      "GET /api/updates": [{ data: base }],
+      "GET /api/updates/rollout": [
+        {
+          data: {
+            ...idle,
+            target: "0.2.0-alpha.1",
+            target_level: "alpha",
+            lowers_level: 2,
+            candidates: [web1, web2],
+          },
+        },
+      ],
+      "POST /api/updates/rollout": [
+        { status: 202, data: { ...idle, state: "running", agents: [web1, web2] } },
+      ],
+    });
+    renderPage();
+    const warning = await screen.findByRole("alert", {
+      name: "Less stable level",
+    });
+    expect(warning).toHaveTextContent(
+      "2 of the servers run a more stable level than alpha 0.2.0-alpha.1",
+    );
+    const button = screen.getByRole("button", { name: /Update 2 servers/ });
+    expect(button).toBeDisabled();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /moves 2 servers to alpha/ }),
+    );
+    await userEvent.click(button);
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "POST",
+        path: "/api/updates/rollout",
+        body: { wave_size: 1, confirm_lower_level: true },
+      }),
+    );
+  });
+
   it("installs after a confirmation and follows the restart", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const calls = mockHub({
@@ -887,6 +1021,44 @@ describe("UpdatesPage", () => {
     expect(screen.getByRole("list", { name: "Last update" })).toHaveTextContent(
       "web1 (0.1.0): result unknown — the update",
     );
+  });
+
+  // After the hub was updated and restarted its servers have not reconnected:
+  // the page says they are behind and will be updatable, instead of "all up to
+  // date" (#531), and picks them up as candidates on its own when they connect,
+  // without a reload.
+  it("lists servers that have not reconnected, then offers them without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockHub({
+        "GET /api/updates": [{ data: base }],
+        "GET /api/updates/rollout": [
+          { data: { ...idle, waiting: [web1, web2] } },
+          { data: { ...idle, candidates: [web1, web2], waiting: [] } },
+        ],
+      });
+      renderPage();
+      expect(
+        await screen.findByText(
+          "2 servers run an older version and have not reconnected yet. They can be updated as soon as they connect.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("list", { name: "Servers behind that are not connected" }),
+      ).toHaveTextContent("web1 runs 0.1.0");
+      expect(screen.queryByText(/All servers are up to date/)).toBeNull();
+      expect(screen.queryByRole("button", { name: /Update 2 servers/ })).toBeNull();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_500);
+      });
+      expect(
+        await screen.findByRole("button", { name: "Update 2 servers to 0.2.0" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/have not reconnected yet/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says when no server is behind", async () => {

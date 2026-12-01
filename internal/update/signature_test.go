@@ -24,7 +24,7 @@ func newVirtual(t *testing.T) *ca.VirtualSigstore {
 	return v
 }
 
-func testVerifier() *SigstoreVerifier { return &SigstoreVerifier{withoutSCT: true} }
+func testVerifier() *SigstoreVerifier { return &SigstoreVerifier{WithoutSCT: true} }
 
 func TestSignatureOfTheReleaseWorkflowIsAccepted(t *testing.T) {
 	v := newVirtual(t)
@@ -32,7 +32,7 @@ func TestSignatureOfTheReleaseWorkflowIsAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := testVerifier().verifyEntity(v, entity, "v0.2.0", checksumsText); err != nil {
+	if err := testVerifier().VerifyEntity(v, entity, "v0.2.0", checksumsText); err != nil {
 		t.Fatalf("a valid signature was refused: %v", err)
 	}
 }
@@ -61,7 +61,7 @@ func TestSignatureRefusals(t *testing.T) {
 		"another issuer":                 {sign(v, releaseSigner, "https://accounts.example.com", checksumsText), "v0.2.0", checksumsText},
 		"an untrusted Sigstore":          {sign(other, releaseSigner, signerIssuer, checksumsText), "v0.2.0", checksumsText},
 	} {
-		if err := testVerifier().verifyEntity(v, tc.entity, tc.tag, tc.checksums); err == nil {
+		if err := testVerifier().VerifyEntity(v, tc.entity, tc.tag, tc.checksums); err == nil {
 			t.Errorf("%s: the signature was accepted", name)
 		}
 	}

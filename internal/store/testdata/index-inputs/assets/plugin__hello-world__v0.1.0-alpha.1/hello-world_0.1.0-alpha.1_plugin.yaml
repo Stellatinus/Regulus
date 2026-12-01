@@ -1,0 +1,14 @@
+id: hello-world
+version: 0.1.0-alpha.1
+name: Hello world
+description: A test plugin of the store.
+api: 1
+requires: ">=0.4.0-alpha.1"
+components:
+  agent:
+    command: bin/hello-world
+  hub:
+    command: bin/hello-world
+permissions:
+  - id: hello-world.greet
+    description: Say hello.

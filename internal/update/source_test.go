@@ -274,3 +274,63 @@ func TestGitHubSourceStopsAfterMaxPages(t *testing.T) {
 		t.Errorf("pages read: %d, want %d", calls, maxPages)
 	}
 }
+
+func TestGitHubSourceSendsTheTokenOnlyWhenSet(t *testing.T) {
+	var auth []string
+	h := func(w http.ResponseWriter, r *http.Request) {
+		auth = append(auth, r.Header.Get("Authorization"))
+		_, _ = w.Write([]byte(releasesJSON))
+	}
+	g := newGitHub(t, h)
+	if _, err := g.Releases(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	g.Token = "ghp_example"
+	g.etag, g.cachedOK = "", false
+	if _, err := g.Releases(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(auth) != 2 || auth[0] != "" || auth[1] != "Bearer ghp_example" {
+		t.Fatalf("Authorization headers: %q, want none without a token and a bearer with one", auth)
+	}
+}
+
+// A redirect to another host must not carry the token, and neither must a
+// host that serves a download: the token goes to the configured API only.
+func TestGitHubSourceNeverSendsTheTokenToAnotherHost(t *testing.T) {
+	var leaked atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" {
+			leaked.Add(1)
+		}
+		_, _ = w.Write([]byte(releasesJSON))
+	}))
+	t.Cleanup(other.Close)
+	var sawToken atomic.Int32
+	g := newGitHub(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "Bearer ghp_example" {
+			sawToken.Add(1)
+		}
+		http.Redirect(w, r, other.URL+r.URL.Path, http.StatusFound)
+	})
+	g.Token = "ghp_example"
+	if _, err := g.Releases(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if sawToken.Load() != 1 {
+		t.Errorf("the configured API saw the token %d times, want 1", sawToken.Load())
+	}
+	if leaked.Load() != 0 {
+		t.Errorf("a redirect to another host received the token (%d requests)", leaked.Load())
+	}
+}
+
+func TestGitHubSourceKeepsItsRedirectPolicyWithAToken(t *testing.T) {
+	g := newGitHub(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, r.URL.Path, http.StatusFound) // forever
+	})
+	g.Token = "ghp_example"
+	if _, err := g.Releases(context.Background()); err == nil {
+		t.Fatal("an endless redirect was followed")
+	}
+}

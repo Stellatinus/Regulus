@@ -30,6 +30,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/inproc"
 	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
@@ -37,6 +38,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/storage"
 	pluginstore "github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
+	"github.com/CodexCircle/Regulus/packaging"
 )
 
 // ReleaseRepo is the repository the hub reads releases from.
@@ -283,7 +285,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	src := h.updateSrc
 	if src == nil {
-		src = &update.GitHubSource{Repo: ReleaseRepo, UserAgent: "regulus-hub/" + h.version}
+		src = &update.GitHubSource{Repo: ReleaseRepo, UserAgent: "regulus-hub/" + h.version, Token: cfg.Updates.GitHubToken}
 	}
 	applyDir := ""
 	if cfg.Updates.Apply {
@@ -312,6 +314,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		GOOS:     runtime.GOOS,
 		GOARCH:   runtime.GOARCH,
 		Enabled:  cfg.Updates.Check,
+		// What an update from the dashboard leaves behind: units of the new
+		// version that the package did not put on this machine (#254).
+		HostDrift: func() update.HostDrift {
+			d := hostsync.UnitDrift(hostsync.Defaults(packaging.Units))
+			return update.HostDrift{Differ: d.Differ, Missing: d.Missing}
+		},
 	})
 	h.pluginStore = pluginstore.New(pluginstore.Options{
 		Sources:  append(pluginstore.DefaultSources(), cfg.PluginSources...),

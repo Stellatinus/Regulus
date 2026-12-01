@@ -57,6 +57,12 @@ type Status struct {
 	// check on the hub's channel, empty when there is none or the hub has
 	// not checked (#71). Empty from a hub that does not send it.
 	UpdateAvailable string `json:"update_available,omitempty"`
+	// UpdateLowerFrom and UpdateLowerTo are the levels (stable, beta, alpha) of
+	// the running hub and of that release when installing it would move the
+	// hub to a less stable level (#487); empty otherwise, and from a hub that
+	// does not send them.
+	UpdateLowerFrom string `json:"update_lower_from,omitempty"`
+	UpdateLowerTo   string `json:"update_lower_to,omitempty"`
 }
 
 // Plugin is one plugin of the hub (docs/plugins/runtime.md).

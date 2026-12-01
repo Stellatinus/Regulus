@@ -52,7 +52,10 @@ function UpdateBadges({ agent }: { agent: Agent }) {
   const t = useT();
   const pills: ReactNode[] = [];
   const note = versionNote(agent, t);
-  if (needsUpdate(agent)) pills.push(<span key="u" className="upd-pill mesh" title={note}>{t("nodes.badge.update")}</span>);
+  if (needsUpdate(agent)) pills.push(<span key="u" className="upd-pill mesh" title={note}>
+        <span className="upd-full">{t("nodes.badge.update")}</span>
+        <span className="upd-short" aria-hidden="true">↑</span>
+      </span>);
   else if (agent.compatibility === "ahead") pills.push(<span key="a" className="upd-pill warn" title={note}>{t("nodes.badge.ahead")}</span>);
   if (agent.status === "incompatible") pills.push(<span key="i" className="upd-pill warn" title={note}>{t("nodes.badge.incompatible")}</span>);
   if (isLimited(agent)) pills.push(<span key="l" className="upd-pill warn">{t("servers.metrics.limited")}</span>);
@@ -72,13 +75,14 @@ function StatusPill({ agent }: { agent: Agent }) {
   return (
     <span className={`status-pill ${agent.status}`}>
       <span className={`status-dot ${agent.status}`} aria-hidden="true" />
-      {statusLabel(agent, t)}
+      <span className="status-label">{statusLabel(agent, t)}</span>
     </span>
   );
 }
 
 // What sits under a node's name: its host name when that is not the name
-// shown, else its id.
+// shown, else its id. Empty for the hub: then the line is not drawn at all, so
+// the name centres on the axis of the row (#577).
 const subtitle = (a: Agent) => (a.hostname && a.hostname !== displayName(a) ? a.hostname : a.id === "local" ? "" : a.id);
 
 function Arrow() {
@@ -106,7 +110,7 @@ function GridView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agent) => N
                   </div>
                   <div style={{ minWidth: 0 }}>
                     <div className="card-name">{displayName(a)}</div>
-                    <div className="card-sub">{subtitle(a) || " "}</div>
+                    {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
                   </div>
                 </div>
                 <StatusPill agent={a} />
@@ -144,7 +148,7 @@ function CompactView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agent) =
               </div>
               <div style={{ minWidth: 0 }}>
                 <div className="card-name">{displayName(a)}</div>
-                <div className="card-sub">{subtitle(a) || " "}</div>
+                {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
               </div>
             </div>
             <div>
@@ -245,7 +249,7 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
 
   return (
     <>
-      <section className="control-bar" aria-label={t("nodes.controls")}>
+      <section className="control-bar nodes-bar" aria-label={t("nodes.controls")}>
         <div className="search-box">
           <span className="search-icon" aria-hidden="true">
             {viewIcon(

@@ -31,6 +31,10 @@ var (
 	ErrRolloutRunning = errors.New("an update of the servers is already running")
 	ErrNothingToRoll  = errors.New("no connected server runs an older version than this hub")
 	ErrNotRelease     = errors.New("this hub is not a release build, so it has no release to offer the servers")
+	// ErrRolloutLowerLevel: some of the servers to update run a more stable
+	// level than the version they would get, and the request did not confirm
+	// it (#487). The error returned is a *LowerLevelRolloutError.
+	ErrRolloutLowerLevel = errors.New("some servers would move to a less stable level and the update must be confirmed")
 
 	errBadRollout = errors.New("invalid rollout")
 )
@@ -129,12 +133,52 @@ type RolloutStatus struct {
 	// Candidates are the connected servers that run an older version and would
 	// be updated by a new rollout.
 	Candidates []RolloutAgent `json:"candidates"`
+	// Waiting are the enrolled servers that are not connected, whose last
+	// reported version is older than this hub's: typically the servers of a
+	// hub that was just updated and restarted, before they have reconnected
+	// (#531). They cannot be updated until they connect, then they become
+	// candidates; this list is what the dashboard says so with, instead of
+	// "all current".
+	Waiting []RolloutAgent `json:"waiting"`
+	// TargetLevel is the level of Target (stable, beta or alpha), and
+	// LowersLevel how many of the candidates run a more stable level than it:
+	// updating them moves them to a less stable one and needs a confirmation
+	// (#487).
+	TargetLevel string `json:"target_level,omitempty"`
+	LowersLevel int    `json:"lowers_level"`
 	// Agents is what the last rollout did.
 	Agents     []RolloutAgent `json:"agents"`
 	WaveSize   int            `json:"wave_size,omitempty"`
 	StartedBy  string         `json:"started_by,omitempty"`
 	StartedAt  *time.Time     `json:"started_at"`
 	FinishedAt *time.Time     `json:"finished_at"`
+}
+
+// LowerLevelRolloutError is ErrRolloutLowerLevel with what it is about: how many
+// of the chosen servers run a more stable level than the hub's version, and
+// that version.
+type LowerLevelRolloutError struct {
+	Count     int
+	ToLevel   update.Channel
+	ToVersion string
+}
+
+func (e *LowerLevelRolloutError) Error() string {
+	return fmt.Sprintf("%d of the servers run a more stable level than %s %s and would move to a less stable one; the update must be confirmed", e.Count, e.ToLevel, e.ToVersion)
+}
+func (e *LowerLevelRolloutError) Is(target error) bool { return target == ErrRolloutLowerLevel }
+func (e *LowerLevelRolloutError) Code() string         { return codeRolloutLowerLevel }
+func (e *LowerLevelRolloutError) Args() map[string]any {
+	return map[string]any{"count": strconv.Itoa(e.Count), "to_level": string(e.ToLevel), "to_version": e.ToVersion}
+}
+
+// lowersLevel reports whether the hub's version is of a less stable level than
+// the one this server runs: the update would lower its level (#487). A version
+// that cannot be read is not counted.
+func (h *Hub) lowersLevel(agentVersion string) bool {
+	av, ok1 := update.ParseBuildVersion(agentVersion)
+	hv, ok2 := update.ParseBuildVersion(h.version)
+	return ok1 && ok2 && update.LowersLevel(av, hv)
 }
 
 // RolloutOptions say what a rollout does.
@@ -144,6 +188,11 @@ type RolloutOptions struct {
 	// WaveSize is how many servers are updated at the same time (default 1).
 	// The rollout stops at the first failure.
 	WaveSize int `json:"wave_size"`
+	// ConfirmLowerLevel is the administrator's yes, once for the whole group,
+	// to servers that run a more stable level than the version they would get
+	// (stable to beta or alpha, beta to alpha). Without it such a rollout is
+	// refused. Never set by the hub itself.
+	ConfirmLowerLevel bool `json:"confirm_lower_level"`
 }
 
 // RolloutControl is what the HTTP API needs to update the servers. *Hub
@@ -220,14 +269,45 @@ func rolloutAgent(a AgentInfo, status string) RolloutAgent {
 
 // RolloutStatus reports the servers that could be updated and what the last
 // rollout did.
-func (h *Hub) RolloutStatus(_ context.Context) (RolloutStatus, error) {
+func (h *Hub) RolloutStatus(ctx context.Context) (RolloutStatus, error) {
 	h.rollout.mu.Lock()
-	defer h.rollout.mu.Unlock()
-	return h.snapshotLocked(), nil
+	st := h.snapshotLocked()
+	h.rollout.mu.Unlock()
+	st.Waiting = h.waiting(ctx)
+	return st, nil
+}
+
+// HubVersion is the release this hub runs.
+func (h *Hub) HubVersion() string { return h.version }
+
+// waiting lists the enrolled servers that are not connected and that last
+// reported an older version than the hub's. It reads the registry only: a
+// server it cannot read is left out, since this is a hint and not a decision.
+func (h *Hub) waiting(ctx context.Context) []RolloutAgent {
+	out := []RolloutAgent{}
+	reg, err := h.fleet.Agents(ctx)
+	if err != nil {
+		return out
+	}
+	connected := map[string]bool{}
+	for _, a := range h.agents.agents() {
+		connected[a.ID] = true
+	}
+	for _, e := range reg {
+		if e.Revoked || connected[e.ID] || e.ID == BuiltinAgentID {
+			continue
+		}
+		if c := update.CheckCompat(h.version, e.Version); c != update.CompatBehind && c != update.CompatTooOld {
+			continue
+		}
+		out = append(out, RolloutAgent{ID: e.ID, Hostname: e.Hostname, From: e.Version, Status: AgentPending})
+	}
+	slices.SortFunc(out, func(a, b RolloutAgent) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 func (h *Hub) snapshotLocked() RolloutStatus {
-	st := RolloutStatus{Target: h.version, State: RolloutIdle, Candidates: []RolloutAgent{}, Agents: []RolloutAgent{}}
+	st := RolloutStatus{Target: h.version, State: RolloutIdle, Candidates: []RolloutAgent{}, Waiting: []RolloutAgent{}, Agents: []RolloutAgent{}}
 	if run := h.rollout.run; run != nil {
 		st = run.status
 		st.Agents = slices.Clone(run.status.Agents)
@@ -242,8 +322,15 @@ func (h *Hub) snapshotLocked() RolloutStatus {
 		}
 	}
 	st.Candidates = []RolloutAgent{}
+	st.LowersLevel = 0
 	for _, a := range h.candidates() {
 		st.Candidates = append(st.Candidates, rolloutAgent(a, AgentPending))
+		if h.lowersLevel(a.Version) {
+			st.LowersLevel++
+		}
+	}
+	if hv, ok := update.ParseBuildVersion(h.version); ok {
+		st.TargetLevel = string(hv.Channel())
 	}
 	return st
 }
@@ -281,6 +368,16 @@ func (h *Hub) StartRollout(ctx context.Context, by string, opts RolloutOptions) 
 	if len(chosen) == 0 {
 		return RolloutStatus{}, ErrNothingToRoll
 	}
+	lowering := 0
+	for _, a := range chosen {
+		if h.lowersLevel(a.Version) {
+			lowering++
+		}
+	}
+	if lowering > 0 && !opts.ConfirmLowerLevel {
+		hv, _ := update.ParseBuildVersion(h.version)
+		return RolloutStatus{}, &LowerLevelRolloutError{Count: lowering, ToLevel: hv.Channel(), ToVersion: h.version}
+	}
 	var plats []update.Platform
 	for _, a := range chosen {
 		p := update.Platform{OS: a.System.GetOs(), Arch: a.System.GetArch()}
@@ -313,6 +410,10 @@ func (h *Hub) StartRollout(ctx context.Context, by string, opts RolloutOptions) 
 	// The audit event is a database write: never under rollout.mu, or the
 	// status endpoint would wait for a slow database.
 	h.audit(auth.WithCode(ctx, auth.CodeRolloutStarted, "servers", strconv.Itoa(len(chosen)), "wave", strconv.Itoa(opts.WaveSize)), by, EventRolloutStarted, h.version, fmt.Sprintf("%d servers, %d at a time", len(chosen), opts.WaveSize))
+	if lowering > 0 {
+		hv, _ := update.ParseBuildVersion(h.version)
+		h.audit(auth.WithCode(ctx, auth.CodeLowerLevelServers, "servers", strconv.Itoa(lowering), "to_level", string(hv.Channel()), "to_version", h.version), by, update.EventLowerLevelConfirmed, h.version, fmt.Sprintf("%d servers to %s %s, a less stable level than they run", lowering, hv.Channel(), h.version))
+	}
 	h.log.Info("updating the servers", "target", h.version, "servers", len(chosen), "wave", opts.WaveSize, "by", by)
 	go func() {
 		defer close(run.done)
@@ -637,10 +738,21 @@ func (h *Hub) autoRollout(ctx context.Context) {
 	h.rollout.mu.Lock()
 	skip := h.rolloutRunning() || h.rollout.failedTarget == h.version
 	h.rollout.mu.Unlock()
-	if skip || len(h.candidates()) == 0 {
+	if skip {
 		return
 	}
-	if _, err := h.StartRollout(ctx, update.SystemActor, RolloutOptions{WaveSize: 1}); err != nil &&
+	// A server whose level the update would lower is never updated by itself:
+	// it is left for an administrator, who is asked once for the group (#487).
+	var ids []string
+	for _, a := range h.candidates() {
+		if !h.lowersLevel(a.Version) {
+			ids = append(ids, a.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	if _, err := h.StartRollout(ctx, update.SystemActor, RolloutOptions{WaveSize: 1, Agents: ids}); err != nil &&
 		!errors.Is(err, ErrRolloutRunning) && !errors.Is(err, ErrNothingToRoll) {
 		h.log.Warn("updating the servers automatically", "err", err)
 		h.setFailedTarget(h.version)

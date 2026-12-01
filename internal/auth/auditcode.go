@@ -16,6 +16,8 @@ const (
 	CodeFromTo                 = "from_to"                // from, to
 	CodeFromVersionMessage     = "from_version_message"   // version, message
 	CodeFromVersion            = "from_version"           // version
+	CodeLowerLevel             = "lower_level"            // from_level, from_version, to_level, to_version
+	CodeLowerLevelServers      = "lower_level_servers"    // servers, to_level, to_version
 	CodeOtherSessionsEnded     = "other_sessions_ended"   //
 	CodeResetLinkUsed          = "reset_link_used"        //
 	CodeSessionsEnded          = "sessions_ended"         //

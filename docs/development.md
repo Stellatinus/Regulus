@@ -96,6 +96,8 @@ The CPU figure includes the simulated agents and dashboards, so the hub's own sh
 
 `internal/e2e/load_test.go` (`TestHubUnderRealLoad`) measures what the in-process run above cannot. It runs the real `regulus` binary as the hub in a process of its own (so the CPU and memory are the hub's own), connects N simulated agents over **real mTLS** on a loopback listener (one enrollment and one certificate each), gives each of M users a **real WebSocket** to `/api/stream` and one **database write** a second (a layout save, alternating with `GET /api/agents`), and prints the hub's CPU and memory from `/proc`, the WebSocket events per second and how long a metrics event takes to reach a dashboard after its report, and the latency of the calls.
 
+For what **one more node** costs the hub (memory, CPU, disk, with real agent processes), use `scripts/measure-footprint.sh`; the method and the results are in [Footprint of a node on the hub](footprint.md).
+
 ```sh
 REGULUS_LOAD=1 go test -run TestHubUnderRealLoad -v -count=1 -timeout 20m ./internal/e2e/
 # knobs: REGULUS_LOAD_AGENTS=200 REGULUS_LOAD_DASHBOARDS=20 REGULUS_LOAD_INTERVAL=10s REGULUS_LOAD_SECONDS=60

@@ -62,6 +62,7 @@ export function RangedChart({ agentId, live, title, series, max, minTop, formatV
             minTop={minTop}
             formatValue={formatValue}
             windowMs={range * 60_000}
+            averaged={long}
             rangeLabel={stored ? t("servers.chart.rangeLabel", { range: t(RANGE_LABEL[range]) }) : undefined}
           />
           {kept > 0 && range * 60 > kept && <p className="chart-note">{t("servers.chart.beyondRetention", { kept: keptText })}</p>}

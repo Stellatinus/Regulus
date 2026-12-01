@@ -147,6 +147,13 @@ type Updates struct {
 	// installer turns it on together with that unit; without the unit nothing
 	// would pick the request up.
 	Apply bool `yaml:"apply"`
+	// GitHubToken is an optional GitHub token for the release list (#447). It
+	// only raises the rate limit of the GitHub API (60 requests an hour per
+	// address without it) and plays no part in trust, which comes from the
+	// Sigstore signature of checksums.txt. Like the database password it is
+	// read only from the environment (REGULUS_UPDATES_GITHUB_TOKEN) and never
+	// shown or written to the configuration file.
+	GitHubToken string `yaml:"-"`
 }
 
 // Console configures the interactive terminal console (`regulus`).
@@ -375,6 +382,7 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 		}
 		cfg.Updates.Apply = b
 	}
+	cfg.Updates.GitHubToken = strings.TrimSpace(getenv("REGULUS_UPDATES_GITHUB_TOKEN"))
 	if v := getenv("REGULUS_PROMETHEUS_ENABLED"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {

@@ -1,6 +1,6 @@
 # Apps
 
-**Status: design (#288), not implemented.** An **app** is third-party software (Plex, Radarr, Sonarr, TriliumNext…) that an administrator installs from the dashboard. It runs **in a container** (the decision of 2026-11-19, see [Managers, backends and apps](managers-and-apps.md)), keeps its data in a declared **volume**, and is **not** Regulus code and **not a plugin**: it needs no gRPC and no Regulus API. The container runtime is a backend of the **container manager** (Docker or Podman, #289); everything an app needs from the host (a firewall rule, a VPN, a mount) is asked of the matching **manager**, never done by the app.
+**Status: design (#288), not implemented.** The repository of apps, [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps), now exists (2026-11-29) but holds no app yet and no hub reads its index; see [The Regulus-Apps repository](#the-regulus-apps-repository). An **app** is third-party software (Plex, Radarr, Sonarr, TriliumNext…) that an administrator installs from the dashboard. It runs **in a container** (the decision of 2026-11-19, see [Managers, backends and apps](managers-and-apps.md)), keeps its data in a declared **volume**, and is **not** Regulus code and **not a plugin**: it needs no gRPC and no Regulus API. The container runtime is a backend of the **container manager** (Docker or Podman, #289); everything an app needs from the host (a firewall rule, a VPN, a mount) is asked of the matching **manager**, never done by the app.
 
 ## The app manifest
 
@@ -65,7 +65,40 @@ The directory belongs to the **user the app runs as** (a dedicated unprivileged 
 
 ## The catalog
 
-An **index** like the plugin index (regulus-plugins#1): a signed JSON list of apps with, for each version, the URL of its manifest, its **SHA-256**, and the **Sigstore signature** of the index and of each manifest, verified with the same rules as releases ([Updates](updates.md)). Every entry has a `source` field so that other catalogs can be added later (the trust model for third parties is regulus-plugins#3: not in the first version). **The first catalog is the project's own**, curated by the maintainers: an app is added by a pull request that adds its manifest, reviewed for the rules above, and the first apps are chosen in #301.
+An **index** like the plugin index ([The plugin store](plugins/store.md#the-index)): a signed JSON list of apps with, for each version, the URL of its package, its **SHA-256**, and the **Sigstore signature** of the index, verified with the same rules as releases ([Updates](updates.md)). **The first catalog is the project's own**, curated by the maintainers: an app is added by a pull request that adds its manifest, reviewed for the rules above, and the first apps are chosen in #301. The other catalogs the design had in mind (a `source` per entry, regulus-plugins#3) are not in the first version.
+
+The catalog is built, and **the index is written by `appctl` in [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps)**; what it holds is in the next section. It is a **proposal** until Regulus has a client that reads it (#475).
+
+## The Regulus-Apps repository
+
+The repository exists since 2026-11-29 with the structure of Regulus-Plugins, and it holds **apps and nothing else**: the store client, the container manager and the lifecycle are Regulus'. No workflow has run on GitHub, nothing is released, no app has a directory, and **no hub reads its index**. Where this page and the repository disagree, the design here wins and one of them is a bug.
+
+**Layout.** `apps/<id>/` has `app.yaml` (the manifest above), `catalog.yaml`, `README.md`, `CHANGELOG.md`, `decisions.md`, an optional `icon.svg` and an optional `widgets/` folder (#498, not designed). `yanked.txt` lists yanked versions, which stay downloadable.
+
+**Releases.** A tag `app/<id>/v<version>` must equal `x-regulus.version`, on a commit of `main` where CI passed. Pre-releases are `-alpha.N` and `-beta.N` (no `-rc`, no `-dev`), and the channel comes from the version. **A new version is a new release even when only the image digest changed.**
+
+**The index** (`format` 1, key `apps`, as the plugin index has `plugins`) has, for each app, the title and description, `category`, `suggested`, `upstream` and `homepage`, and for each version: `channel`, `released_at`, the `regulus` range, the `images` it pulls (so the dashboard can show what will be pulled), its `permissions`, the `artifact` (url, sha256, size) and whether it is yanked. Because an app is text and the program is the image pulled by digest, **there is one package per version for every architecture**, not a list per OS and architecture. Signed with Sigstore by `publish-index.yml` at `refs/heads/main` and valid for 21 days. The store client will need a reader for it, and the signing identity pin of #502 applies to this repository too ([plugins/store.md](plugins/store.md#regulus-apps-and-regulus-automations-copy-the-index)).
+
+**What `appctl check` refuses** (and the container manager's validator will refuse the same, as a whole): an `x-regulus` key it does not know, an image without a digest, `privileged`, the host network, PID or IPC namespace, a capability other than `NET_BIND_SERVICE`, devices (a GPU is a declared resource), the runtime's socket, a host path (only `{{ volume.x }}` and `{{ resource.x }}`), a secret written as a value in an environment variable, a build, and a title or description missing in English or Italian. **Not checked:** that a digest exists in its registry, that the image is the one the app claims, that a healthcheck works. **These rules are a copy of a design, not of a parser**: Regulus has no manifest parser yet, so they can drift; the fix is a `regulus app check` that CI runs, as for plugins (#500).
+
+**`catalog.yaml`** holds `category` (a closed list, proposed: `backup`, `development`, `files`, `home`, `media`, `monitoring`, `network`, `productivity`, `security`, `tools`; the Italian names are Regulus' to translate), `suggested` (set by the maintainers, never by the app) and `upstream`. It is outside the manifest on purpose: Regulus reads `x-regulus` strictly.
+
+**Included and integrated software.** Tailscale (preinstalled, a VPN section of Settings, #291, Regulus#589) and restic (the backup backend, #295) are **not** apps. The store may show them as **integration** cards that say *Included*, their detected state and a link to their manager (the maintainer agreed the idea, the details are open in Regulus-Apps#8). Nginx Proxy Manager is open (Regulus-Apps#9).
+
+### What the first apps raised, and only Regulus can answer
+
+The first apps (Plex, Yamtrack, VERT, OctoPrint, Trilium Notes) were written as issues before any parser exists, and they found gaps in the manifest above. Each is a question for the app lifecycle (#288); none is decided, and until it is, the manifest **cannot say** it:
+
+| Gap | Raised by | What is missing |
+|---|---|---|
+| **An optional secret the administrator may type** | Yamtrack (API keys of the metadata providers), Plex (the claim token) | a `secrets` entry with `prompt` that is **optional**; today the administrator is asked for every `prompt` secret, and a Plex claim token expires in minutes, so the dialog should ask for it last |
+| **A template for the address the app is published at** | Yamtrack (Django refuses an origin it does not know), Klipper's Moonraker (trusted clients and CORS) | only `app`, `volume`, `resource` and `secret` exist as templates; something like the published address, filled in after the administrator approves `publish`, is needed |
+| **A volume that is not backed up** | Plex's transcode cache, OctoPrint's timelapses | the roles are `configuration` and `data` and both are backed up; a cache or a large disposable volume has no role |
+| **Several directories for one resource** | Plex libraries (movies, series, music) | one named `resource` is one directory; a `resource` that takes one or more directories, or several named ones created by the administrator, is needed |
+| **An app with no volume** | VERT (it converts in the browser) | the lifecycle and "keep or delete the data" at removal must accept a manifest with no `volumes` and ask nothing |
+| **An optional resource, a GPU** | Plex and VERT (hardware transcoding, optional) | a resource cannot be marked optional, so an app that works with or without a GPU cannot say so |
+
+Related and tracked elsewhere: serial and video devices for 3D-printer apps (Regulus#607, Regulus#608: the manager refuses `devices` today), a restart policy that does not abort a print (a Marlin board resets when the serial port opens), and a hub that hosts apps (Regulus#590).
 
 ## Lifecycle
 
@@ -84,7 +117,17 @@ The ports an app publishes are **shown to the administrator** and are never open
 
 ## Updates
 
-The **same three modes as the core** ([Updates](updates.md)): `manual` (the dashboard says a new version exists), `download` (the image is pulled, not applied; the default) and `automatic` (applied inside a maintenance window), **per app**, with a default for new apps. The check reads the catalog for a newer manifest and the registry for a newer digest of the same tag; a **new digest of an old tag is a notice, not an install**: an image that changes under the same tag is how a compromise arrives.
+The **same three modes as the core** ([Updates](updates.md)): `manual` (the dashboard says a new version exists), `download` (the image is pulled, not applied; the default) and `automatic` (applied inside a maintenance window), **per app**, with a default for new apps (see [Automatic updates are an automation](#automatic-updates-are-an-automation-proposed) for how `automatic` is meant to work). The check reads the catalog for a newer manifest and the registry for a newer digest of the same tag; a **new digest of an old tag is a notice, not an install**: an image that changes under the same tag is how a compromise arrives.
+
+### Automatic updates are an automation (proposed)
+
+The maintainer decided on 2026-11-29 that an administrator can choose **which apps** update automatically and **when**, and that this is handled by an **automation**, `app-auto-update` ([Regulus-Automations](https://github.com/Stellatinus/Regulus-Automations), a draft), **installed the first time** automatic updates are turned on, with the administrator **warned that it will be installed**. That is decided. The rest below is **proposed** in Regulus-Apps#7 and waits for the maintainer; the entry in [Decisions](decisions.md#the-apps-and-automations-repositories-exist-2026-11-30-588) keeps the two apart.
+
+- **One record.** The `automatic` mode of an app **is** "the app is in the automation's `apps` parameter", and the window is its `window` parameter. The Apps page shows the mode and writes the parameter; there is no second list.
+- **The warning** names the automation, its version and the permission it asks (`apps.update`), says it appears under Automations and can be removed there, and is asked once. Turning off the last app does not remove it.
+- **The guards belong to the engine, not to the manifest:** only a newer manifest version of the catalog, never a new digest of an unchanged version (a notice), never a less stable channel, never an update that asks for a new permission or resource (a notice), rollback when the app is not healthy, and no retry loop. Every run is audited and a failure is notified.
+- **Not decided:** one window or one per app, custom apps (excluded unless added by hand), whether an app can declare it must never update by itself, and the replication of the parameters on a redundant hub (#103).
+- **Blocked on** the automation format and engine (#476, #475) and on the app lifecycle with rollback (#288). The implementation issue is #587; nothing of it exists.
 
 ## Redundancy and backup
 
