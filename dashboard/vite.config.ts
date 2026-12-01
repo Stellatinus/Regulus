@@ -1,9 +1,11 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
+// @ts-expect-error a plain JS module without types
+import { compressBuild } from "./vite-compress.js";
 
 // The build output goes where the Go binary embeds it (internal/webui/dist).
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), compressBuild()],
   build: {
     outDir: "../internal/webui/dist",
     emptyOutDir: false,

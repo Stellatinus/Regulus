@@ -1,8 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AutomationsPage } from "./AutomationsPage";
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Dashboard } from "./Dashboard";
-import { ServersPage } from "./ServersPage";
-import { SettingsPage } from "./SettingsPage";
 import { useRoute, useTab, type Route } from "./route";
 import { can } from "./api";
 import { AgentsProvider, useSharedAgents } from "./agents";
@@ -11,12 +8,18 @@ import { useFeature } from "./features";
 import { useConnection } from "./LiveProvider";
 import { useT, type MessageKey } from "./i18n";
 import type { Session } from "./session";
-import { UsersPage } from "./UsersPage";
-import { ServicesPage } from "./ServicesPage";
 import { icons } from "./icons";
 
 // A page the user has no permission for is not offered in the dock and is not
 // opened by its address either: the dashboard opens instead (#621).
+// The pages a first visit does not open are loaded when they are needed, so the
+// first paint carries the shell and the dashboard only (#602).
+const AutomationsPage = lazy(() => import("./AutomationsPage").then((m) => ({ default: m.AutomationsPage })));
+const ServersPage = lazy(() => import("./ServersPage").then((m) => ({ default: m.ServersPage })));
+const SettingsPage = lazy(() => import("./SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const UsersPage = lazy(() => import("./UsersPage").then((m) => ({ default: m.UsersPage })));
+const ServicesPage = lazy(() => import("./ServicesPage").then((m) => ({ default: m.ServicesPage })));
+
 function Page({ route, user }: { route: Route; user: Session["user"] }) {
   const tab = useTab();
   if (route === "/plugins" && !can(user, "plugins.manage")) route = "/";
@@ -283,6 +286,7 @@ function AdminTabs({ user }: { user: Session["user"] }) {
 // online count, live state, settings, account), the current page, and the dock
 // at the bottom with the sections.
 export function Shell({ user, signOut }: Session) {
+  const t = useT();
   const route = useRoute();
   const admin = route === "/users";
   return (
@@ -291,7 +295,9 @@ export function Shell({ user, signOut }: Session) {
       <main className="main-container">
         <CertificateBanner />
         {admin && <AdminTabs user={user} />}
-        <Page route={route} user={user} />
+        <Suspense fallback={<p role="status">{t("auth.loading")}</p>}>
+          <Page route={route} user={user} />
+        </Suspense>
       </main>
       <Dock user={user} route={route} />
     </AgentsProvider>

@@ -790,7 +790,7 @@ func NewHandler(d Deps) http.Handler {
 	}
 	mux.Handle("/api/", protected)
 
-	files := http.FileServerFS(ui)
+	files := staticHandler(ui)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")

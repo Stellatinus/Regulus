@@ -17,6 +17,12 @@ scripts/test-install.sh   # tests of the install script (also part of make test)
 
 For dashboard work, run `npm run dev` in `dashboard/` (proxies `/api` to the hub on `127.0.0.1:8080`).
 
+## How the dashboard is built and compressed (#602)
+
+`make dashboard` runs `npm run build`, which writes into `internal/webui/dist`, and the hub embeds that directory. The build also writes a **brotli (`.br`) and a gzip (`.gz`) copy** of every script, style sheet, page, SVG and JSON file next to it (`dashboard/vite-compress.js`, a Vite plugin with no dependency: Node's `zlib`), only when the copy is smaller. The hub (`internal/hub/static.go`) sends the copy the browser's `Accept-Encoding` allows (brotli first), the original otherwise, with `Vary: Accept-Encoding`; nothing is compressed at run time, which is the point on a small machine. Fonts and images are not touched (they are compressed already). The pages a first visit does not open (Nodes, Settings, Admin, Services, Automations) are loaded on demand (`React.lazy` in `Shell.tsx`), so the first paint carries the shell and the dashboard only. JetBrains Mono is declared in `fonts.css` as `woff2` only (the `.woff` copies are gone), and the two font packages the code never imported are removed from `package.json`.
+
+Measured with `npm run build` (2026-12-01): the first script went from **720 KB** (201 KB gzip) in one file to **567 KB** (166 KB gzip) plus page chunks loaded on demand; with brotli the first script is about **130 KB** on the wire instead of 720 KB; the `.woff` copies were 66 KB. **Not done:** a screenshot comparison of the look (no browser here; nothing visual changed by construction), `make browser-test` was not run, and the size of the Go binary was not measured.
+
 ## Fuzz tests
 
 The /proc parsers of the agent and the network rates of the hub have fuzz targets (`func Fuzz…` in `internal/agent/collector_fuzz_test.go` and `internal/hub/rate_fuzz_test.go`). `go test` runs their seed inputs every time; `make fuzz` and the nightly **Fuzz** workflow look for new inputs. When a fuzzer fails it saves the input under `testdata/fuzz/<Target>` of the package: fix the code and commit that file (or turn it into a named test) with the fix.

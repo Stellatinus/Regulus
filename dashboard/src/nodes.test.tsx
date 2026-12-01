@@ -324,7 +324,8 @@ describe("the shell", () => {
     const dock = await screen.findByRole("navigation", { name: "Main" });
     expect(within(dock).queryByRole("link", { name: "Automations" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("switch", { name: "Automations" }));
+    // The page of Settings is loaded when it is opened (#602).
+    await user.click(await screen.findByRole("switch", { name: "Automations" }));
     expect(within(dock).getByRole("link", { name: "Automations" })).toHaveAttribute("href", "#/automations");
     expect(window.localStorage.getItem("regulus.feature.automations")).toBe("on");
 

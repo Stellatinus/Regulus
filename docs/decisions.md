@@ -1045,3 +1045,7 @@ A viewer saw the whole dock, the system categories of Settings and a Disks tab t
 ## Lab: experimental options are browser-local (#598)
 
 *Settings → Lab* holds options that can change or go away. The first is the minimum time of the welcome animation (0 to 10 seconds; 0 is off). It is stored in this browser (`regulus.lab.welcomeMinSeconds`) like the features (#474), because a setting of the hub needs the hub to store it; the page says so. A person who asked for reduced motion gets no stretch (`welcomeMinMs()` is 0). The animation is design #597 and does not exist: until then the value is saved and nothing reads it. Lab is a **personal** category, so a viewer sees it too.
+
+## The dashboard is compressed at build time and split by page (#602)
+
+Compression is done **once, by the build**, not by the hub on each request: a hub on a Pi Zero 2 W has no CPU to spare. The build writes `.br` and `.gz` next to each compressible file and the hub serves the one the browser accepts (`internal/hub/static.go`); the cost is the binary carrying three copies of the scripts and styles (the compressed ones are about a quarter of the original). Pages a first visit does not open are loaded on demand, so the first script is smaller. The `Content-Security-Policy` is unchanged. The `@fontsource-variable/archivo` and `@fontsource/ibm-plex-mono` packages were never imported and are removed.
