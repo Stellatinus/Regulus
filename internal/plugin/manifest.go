@@ -99,6 +99,12 @@ type NodeTab struct {
 	// Title is the tab's label, English required and Italian optional (it
 	// falls back to English).
 	Title TabTitle `yaml:"title"`
+	// Permission is the permission of the core that a person must hold to see
+	// the tab (for example "inventory.read"). A person without it does not see
+	// the tab at all (#629); the hub keeps refusing the page's calls either way.
+	// Optional: without it the hub takes the one permission the plugin's bridge
+	// operations need, see BridgeNeeds.
+	Permission string `yaml:"permission"`
 }
 
 // TabTitle is the label of a tab in each language the dashboard speaks.
@@ -205,6 +211,9 @@ func (m Manifest) Validate() error {
 }
 
 func (t NodeTab) validate() error {
+	if t.Permission != "" && !permRE.MatchString(t.Permission) {
+		return fmt.Errorf("permission %q is not a permission id (for example inventory.read)", t.Permission)
+	}
 	if len(t.ID) < 2 || len(t.ID) > 40 || !idRE.MatchString(t.ID) {
 		return fmt.Errorf("id %q must be 2 to 40 lower-case letters, digits and single hyphens, starting with a letter", t.ID)
 	}

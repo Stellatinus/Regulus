@@ -15,8 +15,13 @@ import { UsersPage } from "./UsersPage";
 import { ServicesPage } from "./ServicesPage";
 import { icons } from "./icons";
 
-function Page({ route }: { route: Route }) {
+// A page the user has no permission for is not offered in the dock and is not
+// opened by its address either: the dashboard opens instead (#621).
+function Page({ route, user }: { route: Route; user: Session["user"] }) {
   const tab = useTab();
+  if (route === "/plugins" && !can(user, "plugins.manage")) route = "/";
+  if (route === "/automations" && !can(user, "settings.view")) route = "/";
+  if (route === "/users" && adminTabsOf(user).length === 0) route = "/";
   switch (route) {
     case "/servers":
     case "/server":
@@ -217,8 +222,10 @@ function Dock({ user, route }: { user: Session["user"]; route: Route }) {
     { id: "dashboard", href: "#/", label: "nav.dashboard", icon: icons.dashboard, routes: ["/"] },
     { id: "nodes", href: "#/servers", label: "nav.nodes", icon: icons.nodes, routes: ["/servers", "/server"] },
   ];
-  if ((plugins || apps) && can(user, "servers.read")) items.push({ id: "services", href: "#/plugins", label: "nav.services", icon: icons.services, routes: ["/plugins"] });
-  if (automations) items.push({ id: "automations", href: "#/automations", label: "nav.automations", icon: icons.automations, routes: ["/automations"] });
+  // The Services section is the plugin store and the installed plugins: it
+  // needs plugins.manage; a viewer gets no entry for it (#621).
+  if ((plugins || apps) && can(user, "plugins.manage")) items.push({ id: "services", href: "#/plugins", label: "nav.services", icon: icons.services, routes: ["/plugins"] });
+  if (automations && can(user, "settings.view")) items.push({ id: "automations", href: "#/automations", label: "nav.automations", icon: icons.automations, routes: ["/automations"] });
 
   return (
     <nav className="bottom-dock-nav" aria-label={t("nav.main")}>
@@ -284,7 +291,7 @@ export function Shell({ user, signOut }: Session) {
       <main className="main-container">
         <CertificateBanner />
         {admin && <AdminTabs user={user} />}
-        <Page route={route} />
+        <Page route={route} user={user} />
       </main>
       <Dock user={user} route={route} />
     </AgentsProvider>

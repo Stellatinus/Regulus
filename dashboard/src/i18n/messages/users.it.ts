@@ -136,6 +136,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Creare e scaricare un backup cifrato dell'hub: il database, le chiavi e l'autorità di certificazione",
   "users.perm.alerts.read": "Vedere gli allarmi e le regole che li generano",
   "users.perm.alerts.acknowledge": "Prendere in carico un allarme: dire che qualcuno lo ha visto",
+  "users.perm.settings.view":
+    "Vedere le impostazioni di sistema dell'hub: funzioni, rete, database e metriche",
   "users.perm.alerts.manage": "Cambiare le regole degli allarmi: cosa genera un allarme, da quale livello e per quanto tempo",
   "users.roleDesc.admin": "Tutto, compresi account e ruoli",
   "users.roleDesc.operator": "Lavora con i server; non gestisce gli account",

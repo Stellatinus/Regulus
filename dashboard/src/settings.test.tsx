@@ -78,6 +78,22 @@ describe("Settings", () => {
     expect(within(nav).queryByRole("link", { name: "Mesh updates" })).not.toBeInTheDocument();
   });
 
+  it("shows a viewer and an operator only Account and Appearance (#621)", () => {
+    for (const perms of [["servers.read", "layout.edit"], ["servers.read", "servers.manage", "inventory.read"]]) {
+      const { unmount } = renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: perms });
+      const nav = screen.getByRole("navigation", { name: "Categories of settings" });
+      expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Account and security", "Appearance and language"]);
+      unmount();
+    }
+  });
+
+  it("does not open a system category by its address for a viewer, and offers no switch (#621)", () => {
+    window.location.hash = "#/settings/features";
+    renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: ["servers.read"] });
+    expect(screen.queryByRole("switch", { name: "Apps" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Account and security" })).toHaveAttribute("aria-current", "page");
+  });
+
   it("says what the configuration file holds for the categories the dashboard cannot edit yet", () => {
     window.location.hash = "#/settings/metrics";
     renderAs(<SettingsPage />);

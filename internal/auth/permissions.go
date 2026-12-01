@@ -42,6 +42,12 @@ const (
 	PermAlertsRead        = "alerts.read"
 	PermAlertsAcknowledge = "alerts.acknowledge"
 	PermAlertsManage      = "alerts.manage"
+	// PermSettingsView: the system categories of Settings (Features, Network,
+	// Database, Metrics) and the Automations section (#621). They show what the
+	// hub reads from its configuration, so they are for administrators; no
+	// endpoint sits behind them, the permission decides what the dashboard
+	// shows. A viewer and an operator see only Account and Appearance.
+	PermSettingsView = "settings.view"
 )
 
 var catalogue = []Permission{
@@ -59,6 +65,7 @@ var catalogue = []Permission{
 	{PermAlertsRead, "See the alerts and the rules that raise them"},
 	{PermAlertsAcknowledge, "Acknowledge an alert: say that someone has seen it"},
 	{PermAlertsManage, "Change the alert rules: what raises an alert, from which level and for how long"},
+	{PermSettingsView, "See the system settings of the hub: features, network, database and metrics"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

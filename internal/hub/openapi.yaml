@@ -1135,6 +1135,9 @@ paths:
                               type: object
                               required: [en, it]
                               properties: { en: { type: string }, it: { type: string } }
+                            permission:
+                              type: string
+                              description: The permission a person must hold to see the tab (the dashboard hides it otherwise).
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/plugins/{id}/ui:
     get:

@@ -1385,7 +1385,8 @@ export interface PluginUI {
   id: string;
   version: string;
   module: string;
-  node_tab?: { id: string; title: { en: string; it: string } };
+  // permission: what a person must hold to see the tab (#629); absent when anyone may.
+  node_tab?: { id: string; title: { en: string; it: string }; permission?: string };
   permissions: string[];
 }
 

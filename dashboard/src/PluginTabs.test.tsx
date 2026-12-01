@@ -36,9 +36,9 @@ function mockHub(plugins: unknown) {
   );
 }
 
-function renderPage() {
+function renderPage(user: User = admin) {
   return render(
-    <SessionContext.Provider value={{ user: admin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+    <SessionContext.Provider value={{ user, signOut: () => Promise.resolve(), expired: vi.fn() }}>
       <LiveProvider>
         <ServerPage id="web1" />
       </LiveProvider>
@@ -60,6 +60,21 @@ describe("the tabs of plugins in the node window", () => {
     await within(switcher).findByRole("tab", { name: "Disks" });
     const names = within(switcher).getAllByRole("tab").map((r) => r.textContent);
     expect(names).toEqual(["General", "Disks", "Backups", "SSH terminal", "File editor"]);
+  });
+
+  it("does not draw a tab whose permission the person lacks, and keeps it for who holds it (#629)", async () => {
+    const guarded: PluginUI = { ...disksPlugin, node_tab: { ...disksPlugin.node_tab!, permission: "inventory.read" } };
+    mockHub({ plugins: [guarded, otherPlugin] });
+    const viewer: User = { ...admin, role: "viewer", permissions: ["servers.read"] };
+    const first = renderPage(viewer);
+    const switcher = await screen.findByRole("tablist", { name: "What to show of the node" });
+    await within(switcher).findByRole("tab", { name: "Backups" });
+    expect(within(switcher).queryByRole("tab", { name: "Disks" })).not.toBeInTheDocument();
+    first.unmount();
+
+    const operator: User = { ...admin, role: "operator", permissions: ["servers.read", "inventory.read"] };
+    renderPage(operator);
+    expect(await screen.findByRole("tab", { name: "Disks" })).toBeInTheDocument();
   });
 
   it("shows the tab in Italian", async () => {

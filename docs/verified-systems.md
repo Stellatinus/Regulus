@@ -94,7 +94,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - HTTPS listener (`tls_cert`, `tls_key`) in a browser; a replaced certificate is served without a restart
 - `trusted_proxies` behind nginx and Caddy: the client address is the real one
 - two-factor sign-in, a recovery code, and step-up re-authentication on a sensitive action
-- users and roles: a viewer cannot do what an admin can
+- users and roles: a viewer cannot do what an admin can; a viewer sees only the dashboard and the nodes in the dock, only Account and Appearance in Settings and no Disks tab in the node window, and no screen says "you do not have permission" where hiding was possible (#621, #629)
 - an API token: bearer works, read-only by default, revoked token refused
 - `regulus reset-admin` and the reset of a user's credentials
 - the sign-in limit and the session lifetime

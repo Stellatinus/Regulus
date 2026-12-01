@@ -309,6 +309,8 @@ describe("the shell", () => {
     renderShell({ ...admin, role: "viewer", permissions: ["servers.read"] });
     const dock = await screen.findByRole("navigation", { name: "Main" });
     expect(within(dock).queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+    // The plugin store is for those who manage plugins (#621).
+    expect(within(dock).queryByRole("link", { name: "Services" })).not.toBeInTheDocument();
     mockHub([hub]);
     renderShell({ ...admin, role: "none", permissions: [] });
     expect(screen.getAllByRole("navigation", { name: "Main" }).at(-1)).not.toHaveTextContent("Services");

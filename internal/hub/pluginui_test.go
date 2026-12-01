@@ -91,8 +91,9 @@ func TestThePluginUIListHasTheTabsOfInstalledPlugins(t *testing.T) {
 			Module      string   `json:"module"`
 			Permissions []string `json:"permissions"`
 			NodeTab     struct {
-				ID    string                  `json:"id"`
-				Title struct{ EN, IT string } `json:"title"`
+				ID         string                  `json:"id"`
+				Title      struct{ EN, IT string } `json:"title"`
+				Permission string                  `json:"permission"`
 			} `json:"node_tab"`
 		} `json:"plugins"`
 	}
@@ -102,6 +103,10 @@ func TestThePluginUIListHasTheTabsOfInstalledPlugins(t *testing.T) {
 	p := body.Plugins[0]
 	if p.ID != "disks" || p.Version != "0.1.0-alpha.1" || p.Module != "ui/disks.js" || p.NodeTab.ID != "disks" || p.NodeTab.Title.IT != "Dischi" || len(p.Permissions) != 1 || p.Permissions[0] != "disks.read" {
 		t.Errorf("plugin = %+v", p)
+	}
+	// The tab shows only to a person who can use what it reads (#629).
+	if p.NodeTab.Permission != "inventory.read" {
+		t.Errorf("the tab needs %q, want inventory.read", p.NodeTab.Permission)
 	}
 
 	// With no plugins directory the list is empty, never an error.

@@ -67,7 +67,10 @@ components:
       title:
         en: Disks        # required, at most 24 characters
         it: Dischi       # optional; English is shown when it is missing
+      permission: inventory.read   # optional; see below
 ```
+
+`permission` is the permission of the **core** a person must hold to see the tab (#629): a person without it does not see the tab at all, instead of a tab that says "not allowed". It is only what the dashboard shows; the hub keeps refusing the page's calls. When it is missing, the hub uses the one core permission that the bridge operations the plugin requests all need (`disks.read` needs `inventory.read`), and the tab shows to everyone when there is none.
 
 A plugin has at most one tab. The tab is placed after **General**. Other keys under `node_tab` or `title` are refused. Adding it is compatible (an optional key), so `api` stays 1.
 

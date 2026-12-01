@@ -187,7 +187,11 @@ function NodeWindow({
   const typeOf = useNodeTypes();
   const type = typeOf(agent);
   const { lang } = useLanguage();
-  const pluginTabs = usePluginTabs();
+  const session = useSession();
+  const allTabs = usePluginTabs();
+  // A tab that needs a permission the person lacks is not drawn (#629); the
+  // hub refuses its calls anyway.
+  const pluginTabs = allTabs.filter((p) => !p.node_tab?.permission || can(session?.user, p.node_tab.permission));
   const [part, setPart] = useState<Part>("general");
   const [editing, setEditing] = useState(false);
   const parts: { id: Part; label?: MessageKey; text?: string; icon: React.ReactNode }[] = [
@@ -282,7 +286,7 @@ function NodeWindow({
           </span>
         )}
       </div>
-      {part === "general" && <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(pluginTabs)} />}
+      {part === "general" && <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(allTabs)} />}
       {pluginTabs.map((p) => part === `plugin:${p.id}` && <PluginFrame key={p.id} plugin={p} node={agent.id} />)}
       {part === "terminal" && <TerminalPart agent={agent} />}
       {part === "files" && <FilesPart agent={agent} />}

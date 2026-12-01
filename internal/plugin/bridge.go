@@ -47,3 +47,24 @@ func (m Manifest) Requests(permission string) bool {
 	}
 	return false
 }
+
+// BridgeNeeds is the permission of the core that a person needs to use what the
+// plugin asks the bridge for: the Core permission shared by every operation
+// whose plugin permission the manifest requests. It is empty when the plugin
+// requests no operation, or when the operations need different permissions (the
+// manifest then names one in node_tab.permission, or the tab shows to everyone).
+func (m Manifest) BridgeNeeds() string {
+	need := ""
+	for _, o := range Ops {
+		if !m.Requests(o.PluginPermission(m.ID)) {
+			continue
+		}
+		switch {
+		case need == "":
+			need = o.Core
+		case need != o.Core:
+			return ""
+		}
+	}
+	return need
+}

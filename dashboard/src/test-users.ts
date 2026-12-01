@@ -20,6 +20,8 @@ export const CATALOGUE: PermissionInfo[] = [
     id: "backup.create",
     description: "Make and download an encrypted backup of the hub",
   },
+  { id: "settings.view", description: "See the system settings of the hub: features, network, database and metrics" },
+  { id: "plugins.manage", description: "See the plugin store, and install, update and remove plugins" },
   {
     id: "core.update",
     description: "Check for, download and choose how to update Regulus",
