@@ -60,6 +60,11 @@ type Options struct {
 	// sent with every metrics report (MetricsReport.plugins). Nil: the agent
 	// runs no plugins (no plugins directory). It must not block.
 	Plugins func() []*agentv1.PluginStatus
+	// Connected, when set, is called each time the hub has accepted the agent
+	// on a new session (after its welcome). The agent uses it to make a renewed
+	// certificate the one on disk once it has worked (Credentials.Confirm). It
+	// must not block.
+	Connected func()
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -235,6 +240,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		a.log.Info("connected to the hub", "agent", a.id, "protocol_version", welcome.GetProtocolVersion())
 	}
 	a.markConnected()
+	if a.opts.Connected != nil {
+		a.opts.Connected()
+	}
 
 	heartbeat := time.NewTicker(intervalOr(welcome.GetHeartbeatInterval().AsDuration(), defaultHeartbeatInterval))
 	defer heartbeat.Stop()

@@ -88,6 +88,13 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 
 	log.Info("starting agent", "version", version, "agent", creds.AgentID, "hub", cfg.Hub)
 	opts := agent.Options{Version: version, ID: creds.AgentID, Log: log}
+	// A renewed certificate and its new key become the ones on disk once the
+	// hub has accepted the agent with them (#653).
+	opts.Connected = func() {
+		if err := creds.Confirm(cfg.DataDir); err != nil {
+			log.Warn("the renewed certificate could not be made the saved one yet; it is kept in agent.next.pem and works", "err", err)
+		}
+	}
 	if cfg.Updates {
 		opts.UpdateDir = cfg.DataDir
 		opts.Verifier = &update.SigstoreVerifier{Trust: update.PublicTrustReporting(filepath.Join(cfg.DataDir, "tuf"), func(st update.TrustState) {

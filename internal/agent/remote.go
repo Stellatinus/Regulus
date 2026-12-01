@@ -44,9 +44,13 @@ type Credentials struct {
 	CertDER []byte
 	CADER   []byte
 
-	// mu guards CertDER once the agent runs: a renewal replaces the certificate
-	// (renew.go) while connections made later present the new one.
+	// mu guards Key and CertDER once the agent runs: a renewal replaces the
+	// pair (renew.go) while connections made later present the new one.
 	mu sync.RWMutex
+	// pending is true while the pair in use is a renewed one that has not
+	// connected to the hub yet (agent.next.pem holds it, the old agent.key and
+	// agent.crt are still the old pair); presented says a handshake used it.
+	pending, presented bool
 }
 
 // LoadCredentials reads the credentials saved in dir by Enroll.
@@ -80,7 +84,9 @@ func LoadCredentials(dir string) (*Credentials, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse agent certificate: %w", err)
 	}
-	return &Credentials{AgentID: cert.Subject.CommonName, Key: key, CertDER: certBlock.Bytes, CADER: caBlock.Bytes}, nil
+	c := &Credentials{AgentID: cert.Subject.CommonName, Key: key, CertDER: certBlock.Bytes, CADER: caBlock.Bytes}
+	c.useNext(dir)
+	return c, nil
 }
 
 func (c *Credentials) save(dir string) error {
