@@ -635,3 +635,65 @@ func TestOnlyServerManagersTurnRemoteAgentsOn(t *testing.T) {
 		t.Errorf("viewer turning on: status = %d, want 403", rec.Code)
 	}
 }
+
+// Remote agents turned on from the dashboard can be turned off again (#459):
+// the listener stops, connected agents lose their connection but stay enrolled,
+// the saved choice is forgotten, it is audited, and turning them on again brings
+// the agent back.
+func TestTurningRemoteAgentsOffFromTheAPI(t *testing.T) {
+	cfg := config.Default()
+	cfg.BuiltinAgent = false
+	h := startHubWithConfig(t, cfg)
+	admin := newAPI(t, h, auth.RoleAdmin)
+
+	if rec := admin.do("DELETE", "/api/agents/listener", struct{}{}); rec.Code != http.StatusConflict {
+		t.Errorf("turning off what is off: status = %d, want 409", rec.Code)
+	}
+	port := freePort(t)
+	if rec := admin.do("PUT", "/api/agents/listener", map[string]int{"port": port}); rec.Code != http.StatusOK {
+		t.Fatalf("on: %d %s", rec.Code, rec.Body)
+	}
+	creds := enrollNew(t, h, "db1")
+	runAgentVersion(t, h, creds, "9.9.9")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+
+	rec := admin.do("DELETE", "/api/agents/listener", struct{}{})
+	if st := decodeListener(t, rec); rec.Code != http.StatusOK || st.Enabled || !st.Editable {
+		t.Fatalf("off: %d %s", rec.Code, rec.Body)
+	}
+	if h.AgentAddr() != "" {
+		t.Errorf("the listener is still at %q", h.AgentAddr())
+	}
+	waitFor(t, "the agent to lose its connection", func() bool { return len(h.Agents()) == 0 })
+	if saved, err := h.savedAgentListen(t.Context()); err != nil || saved != "" {
+		t.Errorf("the saved choice = %q, %v: the next start would turn it on", saved, err)
+	}
+	if rec := admin.do("POST", "/api/enrollment-tokens", map[string]string{"name": "x"}); rec.Code == http.StatusCreated {
+		t.Error("an enrollment token was made while remote agents are off")
+	}
+	entries, _ := h.auth.Audit(t.Context(), 50)
+	found := false
+	for _, e := range entries {
+		found = found || (e.Event == EventAgentsListenerOff && e.Actor == "admin" && e.Args["servers"] == "1")
+	}
+	if !found {
+		t.Errorf("no %s event by admin with 1 server in %+v", EventAgentsListenerOff, entries)
+	}
+
+	// Turned on again, the enrolled agent comes back without a new token.
+	if rec := admin.do("PUT", "/api/agents/listener", map[string]int{"port": port}); rec.Code != http.StatusOK {
+		t.Fatalf("on again: %d %s", rec.Code, rec.Body)
+	}
+	waitFor(t, "the agent to come back", func() bool { return len(h.Agents()) == 1 })
+}
+
+func TestRemoteAgentsSetInTheConfigurationCannotBeTurnedOffFromTheAPI(t *testing.T) {
+	h := startRemoteHub(t)
+	admin := newAPI(t, h, auth.RoleAdmin)
+	if rec := admin.do("DELETE", "/api/agents/listener", struct{}{}); rec.Code != http.StatusConflict {
+		t.Errorf("status = %d, want 409", rec.Code)
+	}
+	if h.AgentAddr() == "" {
+		t.Error("the listener of the configuration stopped")
+	}
+}

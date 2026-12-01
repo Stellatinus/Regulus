@@ -37,6 +37,7 @@ type FleetControl interface {
 	RenameAgent(ctx context.Context, by, id, name string) error
 	AgentListener(ctx context.Context) (AgentListener, error)
 	EnableAgents(ctx context.Context, by string, port int) (AgentListener, error)
+	DisableAgents(ctx context.Context, by string) (AgentListener, error)
 }
 
 // CreateEnrollment makes a one-time enrollment token, valid for ttl (the

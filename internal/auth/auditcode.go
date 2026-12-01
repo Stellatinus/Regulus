@@ -47,6 +47,8 @@ const (
 	CodeAPITokenLimited = "api_token_rate_limited" //
 
 	// Backups (#408).
+	CodeAgentsOff = "agents_off" // servers: how many remote agents were connected (#459)
+
 	CodeBackupRestored = "backup_restored" // time, version: when the backup was made and by which release
 
 	// Alerts (#415).

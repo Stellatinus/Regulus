@@ -297,6 +297,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [agents]
+      summary: Turn remote agents off (needs servers.manage and a recent proof of the password)
+      description: |
+        Stops the listener: the agents that are connected lose their connection,
+        stay enrolled and try again, so turning remote agents on again brings them
+        back. The saved choice is deleted, so the next start keeps them off.
+        Recorded in the audit log (`agents_listener_off`). Answers 409 when remote
+        agents are off already or the configuration sets `agent_listen` (change it
+        there). The request needs a JSON body: send `{}`.
+      responses:
+        "200":
+          description: Remote agents are off.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentListener" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Off already, or set in the configuration.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/enrollment-tokens/{id}:
     delete:
       tags: [agents]

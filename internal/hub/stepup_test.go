@@ -25,6 +25,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		body         any
 	}{
 		{"PUT", "/api/agents/listener", map[string]any{"port": 8443}},
+		{"DELETE", "/api/agents/listener", struct{}{}},
 		{"POST", "/api/enrollment-tokens", map[string]string{"name": "db1"}},
 		{"DELETE", "/api/agents/agent-nope", struct{}{}},
 		{"PUT", "/api/updates/settings", map[string]string{"mode": "notify"}},
