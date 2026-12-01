@@ -24,6 +24,9 @@ export interface MetricCard {
   color: string;
   // What the sparkline draws: 0 to 100, oldest first.
   history: number[];
+  // The report behind each value of history, same order and length, so a point
+  // of the sparkline can be read back (#615).
+  samples: { at: number; report: MetricsPoint }[];
 }
 
 // The design's thresholds: urgent from, and the colour turns amber from (CPU
@@ -70,11 +73,14 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
   const unreadable = (part: Parameters<typeof missing>[0]) => missing(part, agent, latest);
 
   const cpuNow = ok("cpu") ? (latest?.cpu_percent ?? null) : null;
-  const cpu = cpuNow === null ? [] : thin(points.map((p) => p.cpu_percent).filter((v): v is number => v !== null));
+  // Each series is a list of (value, report), thinned together so a value keeps its report.
+  type Entry = { v: number; p: MetricsPoint };
+  const entries = (list: Entry[]) => thin(list);
+  const cpu = cpuNow === null ? [] : entries(points.flatMap((p) => (p.cpu_percent === null ? [] : [{ v: p.cpu_percent, p }])));
   const ramNow = ok("memory") && latest ? percent(latest.memory_used_bytes, latest.memory_total_bytes) : null;
-  const ram = ramNow === null ? [] : thin(points.map((p) => percent(p.memory_used_bytes, p.memory_total_bytes)));
+  const ram = ramNow === null ? [] : entries(points.map((p) => ({ v: percent(p.memory_used_bytes, p.memory_total_bytes), p })));
   const diskNow = ok("disks") && latest ? diskPercent(latest) : null;
-  const disk = diskNow === null ? [] : thin(points.map(diskPercent).filter((v): v is number => v !== null));
+  const disk = diskNow === null ? [] : entries(points.flatMap((p) => { const v = diskPercent(p); return v === null ? [] : [{ v, p }]; }));
 
   // The design has a link capacity to measure the traffic against; the hub
   // has none, so the traffic is drawn against the busiest report of the
@@ -85,10 +91,10 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
   });
   const known = rates.filter((v): v is number => v !== null);
   const top = Math.max(1, ...known);
-  const net = ok("network") ? thin(known.map((v) => (100 * v) / top)) : [];
+  const net = ok("network") ? entries(points.flatMap((p, i) => (rates[i] === null ? [] : [{ v: (100 * (rates[i] as number)) / top, p }]))) : [];
   const netAvailable = ok("network") && known.length > 0;
 
-  const card = (id: MetricId, pct: number | null, history: number[], partial: boolean, part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
+  const card = (id: MetricId, pct: number | null, list: Entry[], partial: boolean, part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
     id,
     unreadable: unreadable(part),
     available,
@@ -96,7 +102,8 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
     partial,
     urgent: pct !== null && id !== "net" && pct >= URGENT_FROM[id],
     color: (id === "cpu" || id === "ram") && pct !== null && pct >= AMBER_FROM ? AMBER : COLORS[id],
-    history,
+    history: list.map((e) => e.v),
+    samples: list.map((e) => ({ at: Date.parse(e.p.at), report: e.p })),
   });
   return [card("cpu", cpuNow, cpu, true, "cpu"), card("ram", ramNow, ram, true, "memory"), card("disk", diskNow, disk, false, "disks"), card("net", null, net, false, "network", netAvailable)];
 }

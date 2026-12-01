@@ -17,6 +17,9 @@ export const plugins = {
   "plugins.column.state": "State",
   "plugins.column.restarts": "Restarts",
   "plugins.column.lastError": "Last error",
+  "plugins.column.actions": "Actions",
+  "plugins.remove.refusal": "If the hub refuses (for example because another plugin needs this one), the reason is shown and nothing is removed.",
+  "plugins.remove.dialogLabel": "Remove {name} from this hub",
   "plugins.column.since": "Since",
 
   "plugins.state.starting": "starting",

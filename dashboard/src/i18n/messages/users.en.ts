@@ -97,6 +97,8 @@ export const users = {
   "users.roles.colActions": "Actions",
   "users.roles.builtIn": " (built in)",
   "users.roles.nothing": "nothing",
+  "users.roles.accountOne": "{count} account",
+  "users.roles.accountMany": "{count} accounts",
   "users.roles.edit": "Edit {name}",
   "users.roles.delete": "Delete role {name}",
   "users.roles.add": "Add a role",

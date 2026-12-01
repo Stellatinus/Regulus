@@ -36,7 +36,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
           </span>
         </div>
         <div className="ssh-quick-bar">
-          <span className="mono" style={{ fontSize: 10.5, color: "#70798d", marginRight: 4 }}>
+          <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)", marginRight: 4 }}>
             {t("nodes.terminal.quick")}
           </span>
           {QUICK_COMMANDS.map((cmd) => (

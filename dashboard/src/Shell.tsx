@@ -11,7 +11,6 @@ import { useFeature } from "./features";
 import { useConnection } from "./LiveProvider";
 import { useT, type MessageKey } from "./i18n";
 import type { Session } from "./session";
-import { UpdatesPage } from "./UpdatesPage";
 import { UsersPage } from "./UsersPage";
 import { ServicesPage } from "./ServicesPage";
 import { icons } from "./icons";
@@ -29,7 +28,8 @@ function Page({ route }: { route: Route }) {
     case "/users":
       return <UsersPage part={tab === "roles" ? "roles" : tab === "activity" ? "activity" : "accounts"} />;
     case "/updates":
-      return <UpdatesPage />;
+      // The mesh updates are a category of Settings.
+      return <SettingsPage category="updates" />;
     case "/account":
       // The account page moved into Settings.
       return <SettingsPage category="account" />;

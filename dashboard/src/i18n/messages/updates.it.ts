@@ -1,7 +1,6 @@
 import type { updates } from "./updates.en";
 
 export const updatesIt: Record<keyof typeof updates, string> = {
-  "updates.title": "Aggiornamenti",
   "updates.loading": "Caricamento…",
   "updates.unknown": "sconosciuta",
 

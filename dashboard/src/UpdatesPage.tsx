@@ -98,11 +98,18 @@ export function UpdatesPage() {
   };
 
   return (
-    <section aria-labelledby="updates-heading">
-      <h2 id="updates-heading">{t("updates.title")}</h2>
-      {error && <p role="alert">{error}</p>}
+    <>
+      {error && (
+        <p role="alert" className="settings-card">
+          {error}
+        </p>
+      )}
       {status === null ? (
-        !error && <p role="status">{t("updates.loading")}</p>
+        !error && (
+          <p role="status" className="settings-card">
+            {t("updates.loading")}
+          </p>
+        )
       ) : (
         <>
           <Version
@@ -124,7 +131,7 @@ export function UpdatesPage() {
           />
         </>
       )}
-    </section>
+    </>
   );
 }
 
@@ -153,8 +160,12 @@ function Version({
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
-    <section className="panel" aria-labelledby="version-heading">
-      <h3 id="version-heading">{t("updates.version.title")}</h3>
+    <section className="settings-card settings-card-stack" aria-labelledby="version-heading">
+      <div className="settings-card-head">
+        <h3 id="version-heading" className="settings-card-title">
+          {t("updates.version.title")}
+        </h3>
+      </div>
       <p>
         {t("updates.version.runs")}{" "}
         <strong>{status.current_version || t("updates.unknown")}</strong>{" "}
@@ -494,8 +505,12 @@ function Settings({
   };
 
   return (
-    <section className="panel" aria-labelledby="update-settings-heading">
-      <h3 id="update-settings-heading">{t("updates.settings.title")}</h3>
+    <section className="settings-card settings-card-stack" aria-labelledby="update-settings-heading">
+      <div className="settings-card-head">
+        <h3 id="update-settings-heading" className="settings-card-title">
+          {t("updates.settings.title")}
+        </h3>
+      </div>
       <form onSubmit={submit}>
         <fieldset>
           <legend>{t("updates.settings.when")}</legend>
@@ -703,8 +718,12 @@ function Servers() {
   );
   const finished = rollout.state !== "idle" && rollout.state !== "running";
   return (
-    <section className="panel" aria-labelledby="servers-heading">
-      <h3 id="servers-heading">{t("updates.rollout.title")}</h3>
+    <section className="settings-card settings-card-stack" aria-labelledby="servers-heading">
+      <div className="settings-card-head">
+        <h3 id="servers-heading" className="settings-card-title">
+          {t("updates.rollout.title")}
+        </h3>
+      </div>
       {error && <p role="alert">{error}</p>}
       <p>
         {t("updates.rollout.intro")}

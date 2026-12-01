@@ -68,9 +68,11 @@ type SigstoreVerifier struct {
 	// Issuer is the expected OIDC issuer; empty means GitHub Actions.
 	Issuer string
 
-	// withoutSCT drops the certificate timestamp requirement; the virtual
-	// Sigstore of the tests does not issue them.
-	withoutSCT bool
+	// WithoutSCT drops the requirement of a certificate timestamp. The virtual
+	// Sigstore of sigstore-go, which the tests of this package and of
+	// internal/store sign with, does not issue them. Never set it outside a
+	// test: the public Sigstore always issues one.
+	WithoutSCT bool
 }
 
 // Verify implements Verifier.
@@ -87,12 +89,16 @@ func (v *SigstoreVerifier) Verify(ctx context.Context, tag string, checksums, bu
 	if err != nil {
 		return err
 	}
-	return v.verifyEntity(material, &b, tag, checksums)
+	return v.VerifyEntity(material, &b, tag, checksums)
 }
 
-func (v *SigstoreVerifier) verifyEntity(material root.TrustedMaterial, entity verify.SignedEntity, tag string, checksums []byte) error {
+// VerifyEntity is Verify for a bundle already read and for trusted material
+// already chosen. It is what Verify ends with, and what the tests of other
+// packages call with the virtual Sigstore of sigstore-go (a signature made
+// there has no JSON form) to check the identity rules for their own signer.
+func (v *SigstoreVerifier) VerifyEntity(material root.TrustedMaterial, entity verify.SignedEntity, tag string, checksums []byte) error {
 	opts := []verify.VerifierOption{verify.WithTransparencyLog(1), verify.WithObserverTimestamps(1)}
-	if !v.withoutSCT {
+	if !v.WithoutSCT {
 		opts = append(opts, verify.WithSignedCertificateTimestamps(1))
 	}
 	verifier, err := verify.NewVerifier(material, opts...)

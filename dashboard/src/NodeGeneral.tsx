@@ -1,14 +1,16 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { lastContact, needsUpdate, roleLabel, statusLabel, versionNote } from "./AgentList";
 import type { Agent, MetricsPoint } from "./api";
 import { daysLeft } from "./CertificateBanner";
+import { ChartHover, type HoverSample } from "./ChartHover";
 import { DisksPanel } from "./DisksPanel";
 import { formatBytes, formatDuration, formatRate } from "./format";
 import { useT } from "./i18n";
 import { useLiveAgent, useRoster } from "./LiveProvider";
+import { useTelemetryPref } from "./nodePrefs";
 import { PanelBoundary } from "./ui";
 import type { Translator } from "./widgets/registry";
-import { metricCards, netRates, visibleCards, type MetricCard, type MetricsMode } from "./telemetry";
+import { diskPercent, metricCards, netRates, visibleCards, type MetricCard } from "./telemetry";
 
 // General is the first part of the node window. It is built as design v3.2
 // draws it (buildNodeGeneralTabHtml in docs/design-system/regulus-console-v3.2.html):
@@ -21,8 +23,9 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
   // An agent connected only to be updated sends no metrics, and a stale one
   // sends none now: its cards are dimmed.
   const online = agent.status === "connected" && !agent.update_only;
-  const [mode, setMode] = useState<MetricsMode>("complete");
-  const [loadAvg, setLoadAvg] = useState(true);
+  // Both switches are remembered in this browser, with a default in Settings (#614).
+  const [mode, setMode] = useTelemetryPref("level");
+  const [loadAvg, setLoadAvg] = useTelemetryPref("loadAvg");
   const view = useLiveAgent(agent.id);
   const live = view.status === "ready" && view.agent.id === agent.id ? view : null;
   const cards = metricCards(agent, live?.points ?? []);
@@ -43,7 +46,7 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
                   </button>
                 ))}
               </div>
-              <button type="button" className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg((v) => !v)}>
+              <button type="button" className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg(!loadAvg)}>
                 {t("nodes.general.loadAvg")}
               </button>
             </div>
@@ -105,7 +108,7 @@ function TelemetryCard({ card, agent, online, latest }: { card: MetricCard; agen
         <span className="telemetry-value">{value}</span>
       </div>
       <div className="sparkline-box">
-        <Sparkline values={card.history} color={card.color} gradientId={`spark-${id}`} online={live} />
+        <Sparkline values={card.history} color={card.color} gradientId={`spark-${id}`} online={live} samples={live ? readings(card, t) : []} title={t(CARD_LABEL[card.id])} />
       </div>
       <div className="telemetry-sub">
         <span>{caption(card, agent, latest, t)}</span>
@@ -113,6 +116,27 @@ function TelemetryCard({ card, agent, online, latest }: { card: MetricCard; agen
       </div>
     </div>
   );
+}
+
+// readings are what the sparkline says at each of its points: the value of that
+// report with its unit, and its time (#615).
+function readings(card: MetricCard, t: Translator): { at: number; text: string }[] {
+  return card.samples.map(({ at, report }) => {
+    switch (card.id) {
+      case "cpu":
+        return { at, text: `${Math.round(report.cpu_percent ?? 0)}%` };
+      case "ram": {
+        const pct = report.memory_total_bytes > 0 ? Math.round((100 * report.memory_used_bytes) / report.memory_total_bytes) : 0;
+        return { at, text: `${pct}% (${t("nodes.metric.ramSub", { used: formatBytes(report.memory_used_bytes), total: formatBytes(report.memory_total_bytes) })})` };
+      }
+      case "disk":
+        return { at, text: `${Math.round(diskPercent(report) ?? 0)}%` };
+      case "net": {
+        const r = netRates(report);
+        return { at, text: t("nodes.metric.netSub", { down: formatRate(r.down ?? 0), up: formatRate(r.up ?? 0) }) };
+      }
+    }
+  });
 }
 
 function netValue(latest: Latest): string {
@@ -142,7 +166,7 @@ function caption(card: MetricCard, agent: Agent, latest: Latest, t: Translator):
 // Sparkline is the design's renderSparklineSvg: a smooth line over a faded
 // area on a 220 x 48 canvas, values 0 to 100. An agent that is not sending is
 // drawn flat and grey.
-function Sparkline({ values, color, gradientId, online }: { values: number[]; color: string; gradientId: string; online: boolean }) {
+function Sparkline({ values, color, gradientId, online, samples, title }: { values: number[]; color: string; gradientId: string; online: boolean; samples: { at: number; text: string }[]; title: string }) {
   const pts = online && values.length > 0 ? values : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const w = 220;
   const h = 48;
@@ -163,7 +187,12 @@ function Sparkline({ values, color, gradientId, online }: { values: number[]; co
   const last = coords[coords.length - 1];
   const area = `${line} L ${last.x} ${h} L 0 ${h} Z`;
   const stroke = online ? color : "rgba(255,255,255,0.2)";
+  // The same geometry as the line, as fractions of the box, for the point under the pointer.
+  const hover: HoverSample[] = online
+    ? samples.slice(0, coords.length).map((s, i) => ({ at: s.at, text: s.text, x: coords.length > 1 ? i / (coords.length - 1) : 0, marks: [{ y: coords[i].y / h, color: stroke }] }))
+    : [];
   return (
+    <ChartHover samples={hover} title={title} className="sparkline-plot">
     <svg className="sparkline-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -177,6 +206,7 @@ function Sparkline({ values, color, gradientId, online }: { values: number[]; co
       <path d={line} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       {online && <circle cx={last.x} cy={last.y} r="3" fill={stroke} />}
     </svg>
+    </ChartHover>
   );
 }
 

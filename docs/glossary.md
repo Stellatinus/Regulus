@@ -143,6 +143,8 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Store / Plugin store** (*Store dei plugin*): the page of the dashboard and the code behind `GET /api/store` that read the signed indexes of the plugin **sources** and say what a hub can install ([plugins/store.md](plugins/store.md)). Read-only today: nothing is installed.
 - **Source** (*sorgente*): a place plugins come from, an index address plus the identity that must have signed it. The official one is regulus-plugins; others are `plugin_sources` in the hub configuration.
 - **Index** (*indice*): the signed `index.json` of a source: its plugins, their versions, compatibility, permissions and checksums.
+- **Pinned identity** (*identità fissata*): the one signer (the certificate subject of a Sigstore signature) and issuer a source's index must be signed by. The official one is built into Regulus; a `custom` source names its own. An index signed by any other identity is refused ([plugins/store.md](plugins/store.md), "The pin").
+- **`regulus plugin check`**: the command that runs the hub's checks on a plugin directory (manifest, `api` and `requires`, the files it names), for plugin authors and their CI ([plugins/manifest.md](plugins/manifest.md), "Checking a manifest").
 
 ## Naming plan
 

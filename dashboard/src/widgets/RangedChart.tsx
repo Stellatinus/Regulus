@@ -38,7 +38,7 @@ export function RangedChart({ agentId, live, title, series, max, minTop, formatV
         </select>
       </label>
       {shown ? (
-        <Chart title={title} times={shown.times} series={series(shown.points)} max={max} minTop={minTop} formatValue={formatValue} windowMs={range * 60_000} />
+        <Chart title={title} times={shown.times} series={series(shown.points)} max={max} minTop={minTop} formatValue={formatValue} windowMs={range * 60_000} averaged={long} />
       ) : (
         <p className="chart-empty">{t("servers.chart.collecting")}</p>
       )}

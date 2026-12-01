@@ -24,7 +24,9 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.status.revoked": "revocato",
   "servers.status.incompatible": "incompatibile",
 
-  "servers.list.heading": "Server",
+  "servers.list.heading": "Nodi",
+  "servers.list.node": "Nodo",
+  "servers.list.nodeType": "Tipo",
   "servers.list.counts": "Server per stato",
   "servers.certs.title": "Certificati in scadenza",
   "servers.certs.ca": "Il certificato della CA dell'hub",
@@ -128,7 +130,7 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.widget.disk.description": "Quanto è pieno ogni disco.",
   "servers.widget.uptime.title": "Uptime",
   "servers.widget.uptime.description": "Da quanto tempo il server è in funzione.",
-  "servers.widget.agents.title": "Server",
+  "servers.widget.agents.title": "Nodi",
   "servers.widget.agents.description": "I server connessi con il loro stato, l'ultimo heartbeat e l'uptime.",
 
   "servers.widget.waiting": "In attesa del primo rapporto…",
@@ -169,6 +171,8 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.chart.range": "Intervallo di tempo",
   "servers.chart.range10": "10 minuti",
   "servers.chart.range60": "1 ora",
+  "servers.chart.hint": "Usa le frecce sinistra e destra per leggere il valore in ogni punto.",
+  "servers.chart.average": "media sull'intervallo",
   "servers.chart.collecting": "Raccolta dei dati…",
   "servers.chart.lastMinutes": "ultimi {minutes} min",
 
