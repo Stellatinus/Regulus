@@ -54,6 +54,11 @@ func TestAuditFilterReachesEntriesBeyondThePage(t *testing.T) {
 		{"underscore is not a wildcard", AuditFilter{Query: "web-1"}, 0},
 		{"percent alone", AuditFilter{Query: "%"}, 1},
 		{"text and group", AuditFilter{Query: "alice", Group: AuditGroupAccounts}, 1},
+		// The dashboard sends the events whose translated text matched (#654).
+		{"events alone", AuditFilter{Events: []string{"agent_revoked", "plugin_installed"}}, 2},
+		{"events or text", AuditFilter{Query: "bob", Events: []string{"plugin_installed"}}, 2},
+		{"events and an account", AuditFilter{Actor: "carol", Events: []string{"agent_revoked", "user_created"}}, 1},
+		{"an event nobody wrote", AuditFilter{Events: []string{"never_happened"}}, 0},
 	}
 	for _, c := range cases {
 		got, err := s.AuditFiltered(ctx, c.f, 500)
@@ -117,6 +122,10 @@ func TestAuditEndpointFilters(t *testing.T) {
 		{"group=bogus", 400, 0},
 		{"before=abc", 400, 0},
 		{"before=0", 400, 0},
+		{"event=agent_revoked&event=user_created", 200, 2},
+		{"event=Not%20A%20Name", 400, 0},
+		{"event=", 400, 0},
+		{"event=" + strings.Repeat("a", 65), 400, 0},
 	} {
 		rec := c.do("GET", "/api/audit?"+tc.query, nil)
 		if rec.Code != tc.code {

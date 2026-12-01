@@ -219,6 +219,19 @@ describe("UsersPage", () => {
       expect(calls.some((c) => c.path === "/api/audit?limit=100&q=disks")).toBe(true);
     });
 
+    it("sends the events whose text in the page's language contains the search, next to the text (#654)", async () => {
+      window.localStorage.setItem("regulus.language", "it");
+      const calls = mockHub({
+        "GET /api/audit?limit=100": () => ({ data: audit }),
+        "GET /api/audit?limit=100&q=accesso+non+riuscito&event=login_failed": () => ({ data: [audit[4]] }),
+      });
+      renderAs({ ...viewer, username: "ada", role: "auditor", permissions: ["audit.read"] }, <UsersPage part="activity" />);
+      const box = await screen.findByRole("searchbox", { name: "Cerca nelle attività" });
+      await userEvent.setup().type(box, "accesso non riuscito");
+      await waitFor(() => expect(calls.some((c) => c.path.includes("event=login_failed"))).toBe(true));
+      window.localStorage.removeItem("regulus.language");
+    });
+
     it("refreshes by asking the hub again", async () => {
       const calls = await open();
       await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));

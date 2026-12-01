@@ -222,7 +222,17 @@ func (s *Service) handleAudit(w http.ResponseWriter, r *http.Request) {
 		limit = n
 	}
 	q := r.URL.Query()
-	f := AuditFilter{Actor: q.Get("actor"), Group: q.Get("group"), Query: q.Get("q")}
+	f := AuditFilter{Actor: q.Get("actor"), Group: q.Get("group"), Query: q.Get("q"), Events: q["event"]}
+	if len(f.Events) > maxAuditEvents {
+		writeErrorCode(w, http.StatusBadRequest, "too many event names", codeInvalidEvent)
+		return
+	}
+	for _, e := range f.Events {
+		if !validAuditEventName(e) {
+			writeErrorCode(w, http.StatusBadRequest, "event is not an event name", codeInvalidEvent)
+			return
+		}
+	}
 	if f.Group != "" && !ValidAuditGroup(f.Group) {
 		writeErrorCode(w, http.StatusBadRequest, "group is not one of security, nodes, accounts, plugins, other", codeInvalidGroup)
 		return
@@ -241,6 +251,25 @@ func (s *Service) handleAudit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, entries)
+}
+
+// maxAuditEvents bounds the event names one request may list: the dashboard
+// sends the events whose text matches what was typed, and there are fewer than
+// a hundred events.
+const maxAuditEvents = 200
+
+// validAuditEventName accepts what an event name looks like: lower-case
+// letters, digits and underscores, at most 64 characters (#654).
+func validAuditEventName(e string) bool {
+	if e == "" || len(e) > 64 {
+		return false
+	}
+	for _, r := range e {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 func sessionToken(r *http.Request) string {

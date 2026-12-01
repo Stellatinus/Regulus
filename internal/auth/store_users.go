@@ -210,6 +210,11 @@ type AuditFilter struct {
 	// Query is a text matched, ignoring case, anywhere in the actor, the
 	// event, the target, the remote address and the detail.
 	Query string
+	// Events are exact event names. Together with Query an entry matches when
+	// the text is found OR its event is one of these: the dashboard turns what
+	// the person typed into the names of the events whose translated text
+	// contains it, because the hub knows only the English names (#654).
+	Events []string
 	// Before, when positive, keeps only entries with a smaller id: the id of
 	// the last entry of the page before, to read the next one.
 	Before int64
@@ -231,11 +236,21 @@ func (s store) listAudit(ctx context.Context, f AuditFilter, limit int) ([]Audit
 		where = append(where, cond)
 		args = append(args, a...)
 	}
-	if q := strings.ToLower(strings.TrimSpace(f.Query)); q != "" {
+	q := strings.ToLower(strings.TrimSpace(f.Query))
+	if q != "" || len(f.Events) > 0 {
 		var any3 []string
-		for _, col := range []string{"actor", "event", "target", "remote", "detail"} {
-			any3 = append(any3, `LOWER(`+col+`) LIKE ? ESCAPE '\'`)
-			args = append(args, "%"+likeEscape(q)+"%")
+		if q != "" {
+			for _, col := range []string{"actor", "event", "target", "remote", "detail"} {
+				any3 = append(any3, `LOWER(`+col+`) LIKE ? ESCAPE '\'`)
+				args = append(args, "%"+likeEscape(q)+"%")
+			}
+		}
+		if len(f.Events) > 0 {
+			marks := strings.TrimSuffix(strings.Repeat("?,", len(f.Events)), ",")
+			any3 = append(any3, "event IN ("+marks+")")
+			for _, e := range f.Events {
+				args = append(args, e)
+			}
 		}
 		where = append(where, "("+strings.Join(any3, " OR ")+")")
 	}

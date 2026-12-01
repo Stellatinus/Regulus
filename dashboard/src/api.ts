@@ -213,6 +213,7 @@ const HUB_ERROR_CODES = new Set([
   "alerts_unavailable",
   "alert_state_invalid",
   "invalid_before",
+  "invalid_event",
   "unsupported_media_type",
   "cross_origin",
   "login_expired",
@@ -809,6 +810,9 @@ export interface AuditQuery {
   actor?: string;
   group?: string;
   q?: string;
+  // Event names whose translated text contains the typed text: an entry matches
+  // `q` or one of these (#654).
+  events?: string[];
   // The id of the last entry already loaded: the page after it is asked for.
   before?: number;
 }
@@ -818,6 +822,7 @@ export const fetchAudit = (limit = 100, signal?: AbortSignal, query: AuditQuery 
   if (query.actor) params.set("actor", query.actor);
   if (query.group) params.set("group", query.group);
   if (query.q) params.set("q", query.q);
+  for (const e of query.events ?? []) params.append("event", e);
   if (query.before) params.set("before", String(query.before));
   return request<AuditEntry[]>("GET", `/api/audit?${params}`, undefined, signal);
 };

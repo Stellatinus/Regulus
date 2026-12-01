@@ -86,6 +86,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.invalid_limit": "Il limite deve essere un numero positivo.",
   "hub.error.invalid_group": "Il gruppo non è tra i gruppi di eventi noti.",
   "hub.error.invalid_before": "L'id della voce non è valido.",
+  "hub.error.invalid_event": "Il nome dell'evento non è valido.",
   "hub.error.invalid_range": "L'intervallo di tempo non è valido.",
   "hub.error.too_many_points": "L'intervallo conterrebbe troppi punti: scegli un intervallo più breve.",
   "hub.error.history_off": "L'hub non conserva uno storico delle metriche: le due fasce sono disattivate nelle sue impostazioni.",

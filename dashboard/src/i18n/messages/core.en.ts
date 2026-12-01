@@ -85,6 +85,7 @@ export const core = {
   "hub.error.invalid_limit": "The limit must be a positive number.",
   "hub.error.invalid_group": "The group is not one of the known event groups.",
   "hub.error.invalid_before": "The entry id is not valid.",
+  "hub.error.invalid_event": "The event name is not valid.",
   "hub.error.invalid_range": "The time range is not valid.",
   "hub.error.too_many_points": "The range would hold too many points: choose a shorter range.",
   "hub.error.history_off": "The hub does not keep a metrics history: both stored tiers are turned off in its settings.",

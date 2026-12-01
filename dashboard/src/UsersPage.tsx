@@ -22,7 +22,7 @@ import {
   type User,
 } from "./api";
 import { formatAgo } from "./format";
-import { auditEntryDetail, eventText } from "./hubTexts";
+import { auditEntryDetail, eventText, eventsWithText } from "./hubTexts";
 import { AUDIT_GROUPS, type AuditGroup } from "./auditGroups";
 import { RolesPanel } from "./RolesPanel";
 import { useT } from "./i18n";
@@ -387,8 +387,14 @@ function Audit() {
     return () => window.clearTimeout(id);
   }, [search]);
   const query = useMemo<AuditQuery>(
-    () => ({ actor: account || undefined, group: group === "all" ? undefined : group, q: needle || undefined }),
-    [account, group, needle],
+    () => ({
+      actor: account || undefined,
+      group: group === "all" ? undefined : group,
+      q: needle || undefined,
+      // The hub knows English event names only: the events whose text in this language contains the search go with it (#654).
+      events: needle ? eventsWithText(t, needle) : undefined,
+    }),
+    [account, group, needle, t],
   );
   const load = useCallback((signal: AbortSignal) => fetchAudit(AUDIT_PAGE, signal, query), [query]);
   const [entries, reload] = useApiList(load);

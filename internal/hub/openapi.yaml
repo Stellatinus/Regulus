@@ -1665,8 +1665,8 @@ paths:
         filters apply to every entry the hub keeps and combine with AND. To read
         the next page, send `before` with the `id` of the last entry received;
         a page shorter than `limit` is the last one. Text is matched against the
-        English names the hub knows (an event's translated name is not seen by
-        the hub).
+        English names the hub knows; for the translated name of an event the
+        client sends the names of the events it means in `event`.
       parameters:
         - name: limit
           in: query
@@ -1691,6 +1691,14 @@ paths:
             Text, matched ignoring case anywhere in the account, the event name,
             the target, the remote address and the detail (at most 200 characters).
           schema: { type: string }
+        - name: event
+          in: query
+          description: >-
+            An exact event name; repeat it for several (at most 200). An entry
+            matches `q` OR one of these, so a client can search the translated
+            text of an event (#654). A name that is not lower-case letters,
+            digits and `_` is `400` `invalid_event`.
+          schema: { type: array, items: { type: string }, style: form, explode: true }
         - name: before
           in: query
           description: Only entries with an `id` smaller than this, for the next page.
