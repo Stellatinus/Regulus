@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { displayName, statusLabel } from "./AgentList";
 import type { Agent } from "./api";
 import { useT } from "./i18n";
@@ -12,47 +13,106 @@ import { useT } from "./i18n";
 // The quick commands of the design's terminal.
 const QUICK_COMMANDS = ["uname -a", "uptime", "df -h", "free -h", "systemctl", "ls", "clear"];
 
+// TerminalPart holds the terminals of a node (#612). One takes the whole part,
+// two share it side by side, three or more get a bar of tabs on top and show
+// the chosen one. On a phone only one is shown at a time, with the same bar
+// (two get it too there). Each terminal will be its own session on the node
+// (#52); until the node access exists they only hold the layout.
 export function TerminalPart({ agent }: { agent: Agent }) {
+  const t = useT();
+  const [ids, setIds] = useState<number[]>([1]);
+  const [next, setNext] = useState(2);
+  const [chosen, setChosen] = useState(1);
+  const active = ids.includes(chosen) ? chosen : (ids[0] ?? 0);
+  const count = ids.length;
+  const layout = count <= 1 ? "one" : count === 2 ? "two" : "many";
+  const add = () => {
+    setIds([...ids, next]);
+    setChosen(next);
+    setNext(next + 1);
+  };
+  const close = (id: number) => {
+    const rest = ids.filter((x) => x !== id);
+    setIds(rest);
+    if (chosen === id) setChosen(rest[0] ?? 0);
+  };
+  const number = (id: number) => ids.indexOf(id) + 1;
+  return (
+    <div className="node-body single terminals" data-layout={layout}>
+      <div className="terminal-bar" role="tablist" aria-label={t("nodes.terminal.tabs")}>
+        {count >= 2 && ids.map((id) => (
+          <button key={id} type="button" role="tab" aria-selected={id === active} className="terminal-tab" onClick={() => setChosen(id)}>
+            {t("nodes.terminal.tab", { n: number(id) })}
+          </button>
+        ))}
+        <button type="button" className="terminal-add" onClick={add} aria-label={t("nodes.terminal.add")} title={t("nodes.terminal.add")}>
+          +
+        </button>
+      </div>
+      {count === 0 ? (
+        <div className="terminal-empty">
+          <p>{t("nodes.terminal.empty")}</p>
+          <button type="button" onClick={add}>
+            {t("nodes.terminal.add")}
+          </button>
+        </div>
+      ) : (
+        <div className="terminal-grid">
+          {ids.map((id) => (
+            <div key={id} className="terminal-slot" data-active={id === active ? "true" : "false"}>
+              <Terminal agent={agent} label={t("nodes.terminal.tab", { n: number(id) })} onClose={() => close(id)} closeLabel={t("nodes.terminal.close", { n: number(id) })} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Terminal({ agent, label, onClose, closeLabel }: { agent: Agent; label: string; onClose: () => void; closeLabel: string }) {
   const t = useT();
   const name = displayName(agent).toLowerCase();
   const prompt = `${name}:~$`;
   return (
-    <div className="node-body single">
-      <div className="ssh-shell">
-        <div className="ssh-topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div className="ssh-dots" aria-hidden="true">
-              <span className="ssh-dot" style={{ background: "#ef4444" }} />
-              <span className="ssh-dot" style={{ background: "#f59e0b" }} />
-              <span className="ssh-dot" style={{ background: "#10b981" }} />
-            </div>
-            <span className="mono" style={{ fontSize: 11.5, color: "#9aa3b5" }}>
-              {t("nodes.terminal.target", { name, host: agent.hostname || agent.id })}
-            </span>
+    <div className="ssh-shell" role="group" aria-label={label}>
+      <div className="ssh-topbar">
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="ssh-dots" aria-hidden="true">
+            <span className="ssh-dot" style={{ background: "#ef4444" }} />
+            <span className="ssh-dot" style={{ background: "#f59e0b" }} />
+            <span className="ssh-dot" style={{ background: "#10b981" }} />
           </div>
+          <span className="mono" style={{ fontSize: 11.5, color: "#9aa3b5" }}>
+            {t("nodes.terminal.target", { name, host: agent.hostname || agent.id })}
+          </span>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="status-pill offline">
             <span className="status-dot offline" aria-hidden="true" />
             {t("nodes.terminal.state")}
           </span>
+          <button type="button" className="terminal-close" onClick={onClose} aria-label={closeLabel} title={closeLabel}>
+            ×
+          </button>
         </div>
-        <div className="ssh-quick-bar">
-          <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)", marginRight: 4 }}>
-            {t("nodes.terminal.quick")}
-          </span>
-          {QUICK_COMMANDS.map((cmd) => (
-            <button key={cmd} type="button" className="ssh-chip" disabled>
-              {cmd}
-            </button>
-          ))}
-        </div>
-        <div className="ssh-output" role="status">
-          {t("nodes.terminal.body")}
-        </div>
-        <form className="ssh-input-bar" onSubmit={(e) => e.preventDefault()}>
-          <span className="ssh-prompt">{prompt}</span>
-          <input className="ssh-input" type="text" autoComplete="off" disabled aria-label={t("nodes.terminal.input")} placeholder={t("nodes.terminal.placeholder")} />
-        </form>
       </div>
+      <div className="ssh-quick-bar">
+        <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)", marginRight: 4 }}>
+          {t("nodes.terminal.quick")}
+        </span>
+        {QUICK_COMMANDS.map((cmd) => (
+          <button key={cmd} type="button" className="ssh-chip" disabled>
+            {cmd}
+          </button>
+        ))}
+      </div>
+      <div className="ssh-output" role="status">
+        {t("nodes.terminal.body")}
+      </div>
+      <form className="ssh-input-bar" onSubmit={(e) => e.preventDefault()}>
+        <span className="ssh-prompt">{prompt}</span>
+        <input className="ssh-input" type="text" autoComplete="off" disabled aria-label={t("nodes.terminal.input")} placeholder={t("nodes.terminal.placeholder")} />
+      </form>
     </div>
   );
 }

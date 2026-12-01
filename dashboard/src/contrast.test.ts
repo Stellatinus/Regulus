@@ -112,7 +112,7 @@ describe("hue tokens contrast", () => {
   // and the white of a hovered purple button may have one.
   it("leaves no other literal text colour in shell.css", () => {
     const shell = readFileSync("src/shell.css", "utf8") as string;
-    const allowed = /^\.(ssh-|account-avatar|primary-cta-btn)/;
+    const allowed = /^\.(ssh-|terminal-close|account-avatar|primary-cta-btn)/;
     const found: string[] = [];
     for (const m of shell.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
       if (!/(^|\n|;)\s*color:\s*(#|rgb)/.test(m[2])) continue;

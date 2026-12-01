@@ -160,6 +160,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - **Settings → Account and security** (#638) has the same cards as the other categories, in the dark and the light theme at 1440 px and 390 px, and the colours of badges, banners, danger buttons and the telemetry lines are readable in the light theme (#639)
 - **Plugin store without a helper** (#524): on a hub without `regulus-plugin-apply.path` the Store page says so, with `sudo regulus host-sync`, and keeps Install off; after `host-sync` it works
 - **Recent activity in Italian** (#654): searching the Italian text of an event (for example *accesso non riuscito*) finds entries older than the last 100
+- **Several terminals** (#612): in the node window, SSH terminal: one terminal fills the part, two are side by side, three or more get a bar to choose from, at desktop width and at 390 px; × closes one and closing the last shows the add button (the terminals are still off)
 - the CPU, Memory and Network charts offer 24 hours, 7 days and 90 days (#416): after the hub has run for a while and been restarted, the 24-hour and 7-day charts still draw the time before the restart (from the stored 1-minute and 15-minute tiers), a range longer than the retention says so under the chart, and a hub with both tiers off says there is no history; in English and Italian
 - Plugins page: every state is shown with its error; an invalid directory is listed as invalid; it has no section for servers (plugins live on the hubs only, #535)
 - Users, Updates, Settings and Disks pages
