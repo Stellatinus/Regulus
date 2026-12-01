@@ -68,6 +68,9 @@ const (
 	EventAlertResolved     = "alert_resolved"
 	EventAlertAcknowledged = "alert_acknowledged"
 	EventAlertRuleChanged  = "alert_rule_changed"
+	// EventAlertDeliveryFailed: a message about an alert could not be delivered
+	// to a channel after its last try (#414).
+	EventAlertDeliveryFailed = "alert_delivery_failed"
 	// SystemActor is the actor of an event nobody did: the hub's own evaluation.
 	SystemActor = "system"
 )

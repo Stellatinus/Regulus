@@ -1,0 +1,241 @@
+package notify
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/hex"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"time"
+)
+
+// Text is a message in one language.
+type Text struct {
+	Subject string
+	Body    string
+}
+
+// Message is what a part of the hub wants to say. The sender writes the text in
+// each language and the payload for a webhook; the dispatcher picks, for each
+// channel, what fits it.
+type Message struct {
+	// Event is the kind of event, which channels take or not (EventAlerts).
+	Event string
+	// Kind says what changed, for a receiver that filters ("alert.opened").
+	Kind string
+	// Texts has the email text in each language; a channel whose language is
+	// missing gets English.
+	Texts map[string]Text
+	// Payload is the JSON body of a webhook: the data of the event.
+	Payload any
+}
+
+// Failure is a delivery that gave up.
+type Failure struct {
+	Channel  Channel
+	Message  Message
+	Err      error
+	Attempts int
+}
+
+// Dispatcher delivers messages. Send never blocks: it puts the message in a
+// bounded queue, and workers load the channels, deliver, wait and retry.
+type Dispatcher struct {
+	store *Store
+	log   *slog.Logger
+
+	queue   chan task
+	workers int
+	delays  []time.Duration
+	now     func() time.Time
+	tls     *tls.Config
+	client  *http.Client
+	onFail  func(Failure)
+
+	dropped   atomic.Int64
+	wg        sync.WaitGroup
+	timers    sync.Map // retry timers by number, so that Run stops the ones waiting
+	nextTimer atomic.Int64
+	closed    atomic.Bool
+}
+
+// task is a message for the store to fan out (channel nil) or a delivery of
+// one to a channel, which may be a retry.
+type task struct {
+	msg     Message
+	id      string
+	channel *Channel
+	attempt int
+}
+
+// Option changes a Dispatcher.
+type Option func(*Dispatcher)
+
+// DefaultRetryDelays are the waits before the 2nd, 3rd, 4th and 5th attempt of a
+// delivery: a few seconds, then minutes. A longer outage is not retried: the
+// alert is still on the list.
+var DefaultRetryDelays = []time.Duration{5 * time.Second, 30 * time.Second, 2 * time.Minute, 10 * time.Minute}
+
+// QueueSize is how many messages (and retries) wait for a worker. A message
+// that finds the queue full is dropped and counted, which only happens when
+// deliveries are slower than the hub talks.
+const QueueSize = 256
+
+// WithRetryDelays sets the waits between attempts (tests make them short).
+func WithRetryDelays(d ...time.Duration) Option { return func(x *Dispatcher) { x.delays = d } }
+
+// WithTLSConfig sets the TLS configuration of the mail connections (the roots
+// to trust); the host name is always checked.
+func WithTLSConfig(c *tls.Config) Option { return func(x *Dispatcher) { x.tls = c } }
+
+// WithHTTPClient sets the client of the webhooks (its transport and its roots);
+// redirects stay off and the timeout stays.
+func WithHTTPClient(c *http.Client) Option { return func(x *Dispatcher) { x.client = httpClient(c) } }
+
+// WithClock sets the clock (the time of a message and of a signature).
+func WithClock(now func() time.Time) Option { return func(x *Dispatcher) { x.now = now } }
+
+// OnFailure is called, once, when a delivery gave up after its last attempt.
+// The hub records it in the audit log.
+func OnFailure(f func(Failure)) Option { return func(x *Dispatcher) { x.onFail = f } }
+
+// WithWorkers sets how many deliveries run at once (default 4).
+func WithWorkers(n int) Option { return func(x *Dispatcher) { x.workers = max(n, 1) } }
+
+// NewDispatcher makes a dispatcher over the channels of store. Start it with Run.
+func NewDispatcher(store *Store, log *slog.Logger, opts ...Option) *Dispatcher {
+	d := &Dispatcher{
+		store: store, log: log, queue: make(chan task, QueueSize), workers: 4,
+		delays: DefaultRetryDelays, now: time.Now, client: httpClient(nil),
+	}
+	for _, o := range opts {
+		o(d)
+	}
+	return d
+}
+
+// Dropped is how many messages were thrown away because the queue was full.
+func (d *Dispatcher) Dropped() int64 { return d.dropped.Load() }
+
+// Send hands a message over. It returns at once and never waits for the
+// network or the database: the alerts evaluation calls it.
+func (d *Dispatcher) Send(m Message) {
+	if d.closed.Load() {
+		return
+	}
+	d.enqueue(task{msg: m, id: newID()})
+}
+
+func (d *Dispatcher) enqueue(t task) {
+	select {
+	case d.queue <- t:
+	default:
+		d.dropped.Add(1)
+		d.log.Warn("a message was not sent: the delivery queue is full", "event", t.msg.Event, "kind", t.msg.Kind)
+	}
+}
+
+func newID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// Run starts the workers and returns when ctx ends and they have finished what
+// they were doing. Messages still in the queue are dropped.
+func (d *Dispatcher) Run(ctx context.Context) {
+	d.closed.Store(false) // a hub that takes over again starts it again
+	var wg sync.WaitGroup // this run's workers: a second Run does not wait for them
+	for range d.workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case t := <-d.queue:
+					d.handle(ctx, t)
+				}
+			}
+		}()
+	}
+	<-ctx.Done()
+	d.closed.Store(true)
+	d.timers.Range(func(_, v any) bool {
+		if tm, ok := v.(*time.Timer); ok {
+			tm.Stop()
+		}
+		return true
+	})
+	wg.Wait()
+}
+
+func (d *Dispatcher) handle(ctx context.Context, t task) {
+	if t.channel == nil {
+		channels, err := d.store.All(ctx)
+		if err != nil {
+			if ctx.Err() == nil {
+				d.log.Warn("reading the notification channels", "err", err)
+			}
+			return
+		}
+		for _, c := range channels {
+			if c.Takes(t.msg.Event) {
+				c := c
+				d.enqueue(task{msg: t.msg, id: t.id, channel: &c})
+			}
+		}
+		return
+	}
+	err := d.deliver(ctx, *t.channel, t)
+	if err == nil {
+		return
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	if t.attempt < len(d.delays) {
+		next := t
+		next.attempt++
+		d.log.Warn("a notification failed, it will be tried again", "channel", t.channel.Name, "attempt", t.attempt+1, "err", err)
+		key := d.nextTimer.Add(1)
+		d.timers.Store(key, time.AfterFunc(d.delays[t.attempt], func() {
+			d.timers.Delete(key)
+			if !d.closed.Load() {
+				d.enqueue(next)
+			}
+		}))
+		return
+	}
+	d.log.Error("a notification could not be delivered", "channel", t.channel.Name, "attempts", t.attempt+1, "err", err)
+	if d.onFail != nil {
+		d.onFail(Failure{Channel: *t.channel, Message: t.msg, Err: err, Attempts: t.attempt + 1})
+	}
+}
+
+// deliver sends the task's message through the channel once.
+func (d *Dispatcher) deliver(ctx context.Context, c Channel, t task) error {
+	now := d.now()
+	switch c.Kind {
+	case KindEmail:
+		text, ok := t.msg.Texts[c.Language]
+		if !ok {
+			text = t.msg.Texts[LangEN]
+		}
+		return sendEmail(ctx, *c.Email, d.tls, text.Subject, text.Body, t.msg.Event, now)
+	case KindWebhook:
+		body, err := json.Marshal(map[string]any{
+			"id": t.id, "event": t.msg.Event, "kind": t.msg.Kind, "sent_at": now.UTC().Format(time.RFC3339), "data": t.msg.Payload,
+		})
+		if err != nil {
+			return err
+		}
+		return postWebhook(ctx, d.client, *c.Webhook, t.msg.Event, t.id, body, now)
+	}
+	return nil
+}

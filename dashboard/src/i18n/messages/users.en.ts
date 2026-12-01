@@ -142,6 +142,7 @@ export const users = {
   "users.event.alert_resolved": "alert resolved",
   "users.event.alert_acknowledged": "alert acknowledged",
   "users.event.alert_rule_changed": "alert rule changed",
+  "users.event.alert_delivery_failed": "alert delivery failed",
   "users.event.backup_restored": "restored from a backup",
   "users.event.api_token_auth_failed": "API token check failed",
   "users.event.api_token_created": "API token created",
@@ -263,6 +264,7 @@ export const users = {
   "users.alertSeverity.critical": "critical",
   "users.alertOn": "yes",
   "users.alertOff": "no",
+  "users.detail.code.alert_delivery_failed": "could not deliver to {channel} ({kind}) after {attempts} tries; see the hub log",
   "users.detail.code.backup_restored": "backup made {time} by version {version}",
   "users.detail.code.api_token_rate_limited": "too many failed token checks from this address",
 } as const;

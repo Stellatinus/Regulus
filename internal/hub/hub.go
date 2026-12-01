@@ -31,6 +31,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/inproc"
+	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/storage"
@@ -53,8 +54,13 @@ type Hub struct {
 	history *metricsHistory
 	// alerts decides when something is a problem somebody should hear about
 	// (#404, alerts.go); alertEvery is how often it looks.
-	alerts     *alerts.Engine
-	alertEvery time.Duration
+	alerts *alerts.Engine
+	// notifier delivers the messages of the alerts by email and webhook
+	// (#414); notifyStore keeps its channels.
+	notifier    *notify.Dispatcher
+	notifyOpts  []notify.Option
+	notifyStore *notify.Store
+	alertEvery  time.Duration
 	// store holds the database pools; unlockDir releases the lock of the
 	// data directory (see lockDataDir). Close does both.
 	store     *storage.HubDB
@@ -124,6 +130,12 @@ var tuneStorage func(*storage.Config)
 
 // Option customizes a Hub.
 type Option func(*Hub)
+
+// withNotifyOptions changes how messages are delivered (tests set the roots to
+// trust and the waits between tries).
+func withNotifyOptions(o ...notify.Option) Option {
+	return func(h *Hub) { h.notifyOpts = append(h.notifyOpts, o...) }
+}
 
 // WithVersion sets the release version of the hub, reported by the built-in
 // agent.
@@ -250,12 +262,16 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		return fail(err)
 	}
 	h.alerts, h.alertEvery = engine, alertEvery
+	if h.notifyStore, err = notify.NewStore(db, secret); err != nil {
+		return fail(err)
+	}
 	if cfg.MetricsBudget > 0 {
 		h.agents.metrics.budget = int64(cfg.MetricsBudget)
 	}
 	for _, opt := range opts {
 		opt(h)
 	}
+	h.notifier = notify.NewDispatcher(h.notifyStore, log, append([]notify.Option{notify.OnFailure(h.recordDeliveryFailure)}, h.notifyOpts...)...)
 	h.seen.start()
 	h.agents.hubVersion = h.version
 	ver := h.updateVer

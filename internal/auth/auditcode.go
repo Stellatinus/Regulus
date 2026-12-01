@@ -54,6 +54,8 @@ const (
 	CodeAlertResolved     = "alert_resolved"     // condition, server, reason: recovered, subject_gone or rule_disabled
 	CodeAlertAcknowledged = "alert_acknowledged" // condition, server
 	CodeAlertRuleChanged  = "alert_rule_changed" // condition, enabled, threshold, critical, duration, severity
+	// CodeAlertDeliveryFailed is a message that gave up (#414): the channel, its kind and the attempts.
+	CodeAlertDeliveryFailed = "alert_delivery_failed" // channel, kind, attempts
 
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables

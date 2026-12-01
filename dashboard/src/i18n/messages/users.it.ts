@@ -151,6 +151,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.alert_resolved": "allarme risolto",
   "users.event.alert_acknowledged": "allarme preso in carico",
   "users.event.alert_rule_changed": "regola di allarme cambiata",
+  "users.event.alert_delivery_failed": "consegna dell'allarme non riuscita",
   "users.event.backup_restored": "ripristinato da un backup",
   "users.event.agent_enrolled": "server iscritto",
   "users.event.agent_renamed": "server rinominato",
@@ -275,6 +276,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.alertSeverity.critical": "critico",
   "users.alertOn": "sì",
   "users.alertOff": "no",
+  "users.detail.code.alert_delivery_failed": "consegna a {channel} ({kind}) non riuscita dopo {attempts} tentativi; vedi il log dell'hub",
   "users.detail.code.backup_restored": "backup fatto il {time} dalla versione {version}",
   "users.detail.code.api_token_rate_limited": "troppe verifiche di token fallite da questo indirizzo",
 };
