@@ -57,7 +57,6 @@ type Dispatcher struct {
 	onFail  func(Failure)
 
 	dropped   atomic.Int64
-	wg        sync.WaitGroup
 	timers    sync.Map // retry timers by number, so that Run stops the ones waiting
 	nextTimer atomic.Int64
 	closed    atomic.Bool

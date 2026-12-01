@@ -15,6 +15,10 @@ linters:
           - misspell
 
   settings:
+    misspell:
+      # Italian words in the bilingual alert texts (internal/hub/alerts_notify.go).
+      ignore-rules:
+        - certificato
     revive:
       # Only this rule: every package must have an accurate comment (#119).
       rules:
