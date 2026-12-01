@@ -6,19 +6,14 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
 
-	"google.golang.org/protobuf/types/known/timestamppb"
-
 	"github.com/CodexCircle/Regulus/internal/agent"
 	"github.com/CodexCircle/Regulus/internal/config"
-	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/logging"
-	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -103,16 +98,15 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 			}
 		})}
 	}
-	// Plugins run beside the agent, each in its own process: nothing they do
-	// reaches agent.Run, and the agent stops them when it stops. Their state
-	// goes to the hub with the metrics.
-	plugins, stopPlugins := startPlugins(ctx, cfg, log)
-	opts.Plugins = plugins
+	// Plugins are installed on the hubs only (#496, #566): an agent runs none.
+	// A plugins_dir left in an old configuration is ignored, and says so.
+	if cfg.PluginsDir != "" {
+		log.Warn("plugins_dir is ignored: plugins are installed on the hubs only, and this agent runs none", "dir", cfg.PluginsDir)
+	}
 	// The certificate lasts five years; in the last one the agent renews it over
 	// this connection (#128).
 	go creds.RunRenewal(ctx, conn, cfg.DataDir, log)
 	err = agent.Run(ctx, conn, opts)
-	stopPlugins()
 	var rejected *agent.RejectedError
 	if errors.As(err, &rejected) {
 		log.Error("the hub does not accept this agent: it was revoked or removed. To use this server again, remove the agent data directory and enroll with a new token", "dir", cfg.DataDir, "err", err)
@@ -123,43 +117,4 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 		return 1
 	}
 	return 0
-}
-
-// startPlugins runs the plugins of cfg.PluginsDir, if set, until ctx ends.
-// status reports their state for the hub (nil when plugins are off); stop
-// stops them and waits until they are gone.
-func startPlugins(ctx context.Context, cfg config.Agent, log *slog.Logger) (status func() []*agentv1.PluginStatus, stop func()) {
-	if cfg.PluginsDir == "" {
-		return nil, func() {}
-	}
-	ctx, cancel := context.WithCancel(ctx)
-	sup := &plugin.Supervisor{
-		Dir:         cfg.PluginsDir,
-		RunDir:      filepath.Join(cfg.DataDir, "plugins-run"),
-		DataDir:     filepath.Join(cfg.DataDir, "plugins-data"),
-		Role:        plugin.RoleAgent,
-		CoreVersion: version,
-		Log:         log.With("component", "plugins"),
-	}
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if err := sup.Run(ctx); err != nil {
-			log.Error("plugins are not running", "err", err)
-		}
-	}()
-	return func() []*agentv1.PluginStatus { return pluginReport(sup.Status()) }, func() { cancel(); <-done }
-}
-
-// pluginReport turns the supervisor's view into the agent protocol's.
-func pluginReport(sts []plugin.Status) []*agentv1.PluginStatus {
-	out := make([]*agentv1.PluginStatus, 0, len(sts))
-	for _, st := range sts {
-		p := &agentv1.PluginStatus{Id: st.ID, Version: st.Version, State: st.State, Restarts: uint32(max(st.Restarts, 0)), LastError: st.LastError}
-		if !st.Since.IsZero() {
-			p.Since = timestamppb.New(st.Since)
-		}
-		out = append(out, p)
-	}
-	return out
 }

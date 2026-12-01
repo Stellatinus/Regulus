@@ -85,7 +85,7 @@ type pluginsBody struct {
 		Problem string       `json:"problem"`
 		Plugins []pluginJSON `json:"plugins"`
 	} `json:"hub"`
-	Agents []agentPluginsJSON `json:"agents"`
+	Agents json.RawMessage `json:"agents"`
 }
 
 func getPlugins(t *testing.T, h http.Handler) pluginsBody {
@@ -136,7 +136,7 @@ func TestTheHubRunsItsPlugins(t *testing.T) {
 	})
 
 	body := getPlugins(t, handler)
-	if !body.Hub.Enabled || body.Hub.Problem != "" || len(body.Hub.Plugins) != 2 || len(body.Agents) != 0 {
+	if !body.Hub.Enabled || body.Hub.Problem != "" || len(body.Hub.Plugins) != 2 || body.Agents != nil {
 		t.Fatalf("body = %+v", body)
 	}
 	ex := body.hubPlugin("example-hello")
@@ -184,7 +184,7 @@ func TestPluginsAreOffByDefault(t *testing.T) {
 	cfg.BuiltinAgent = false
 	h := startHubWithConfig(t, cfg)
 	body := getPlugins(t, NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Plugins: h, Log: quiet()}))
-	if body.Hub.Enabled || body.Hub.Plugins == nil || len(body.Hub.Plugins) != 0 || body.Agents == nil {
+	if body.Hub.Enabled || body.Hub.Plugins == nil || len(body.Hub.Plugins) != 0 || body.Agents != nil {
 		t.Fatalf("body = %+v", body)
 	}
 	if _, err := os.Stat(filepath.Join(h.cfg.DataDir, "plugins-run")); !os.IsNotExist(err) {
@@ -209,9 +209,9 @@ func TestAnUnreadablePluginsDirectoryIsReported(t *testing.T) {
 	}
 }
 
-// What an agent reports about its plugins is shown per agent, cleaned, and
-// kept out of the metrics history.
-func TestAgentPluginsAreShown(t *testing.T) {
+// Plugins are on the hubs only (#566): what an older agent still reports about
+// its plugins is dropped, never shown, stored or pushed.
+func TestAnOlderAgentsPluginReportIsIgnored(t *testing.T) {
 	h := startHub(t)
 	stream := connect(t, h)
 	if err := stream.Send(helloMsg(protocol.Version, "web1")); err != nil {
@@ -220,45 +220,25 @@ func TestAgentPluginsAreShown(t *testing.T) {
 	if _, err := stream.Recv(); err != nil {
 		t.Fatal(err)
 	}
-	since := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	report := &agentv1.MetricsReport{
 		CollectedAt:    timestamppb.Now(),
 		PluginsEnabled: true,
-		Plugins: []*agentv1.PluginStatus{
-			{Id: "example-hello", Version: "0.1.0", State: "running", Since: timestamppb.New(since)},
-			{Id: "docker", Version: "1.0.0", State: "failed", Restarts: 6, LastError: "bad\x1b[31m exit"},
-		},
+		Plugins:        []*agentv1.PluginStatus{{Id: "docker", Version: "1.0.0", State: "failed", Restarts: 6}},
 	}
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 		t.Fatal(err)
 	}
+	waitFor(t, "the report", func() bool { s, _ := h.Metrics("web1"); return len(s) == 1 })
 	handler := NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Plugins: h, Log: quiet()})
-	waitFor(t, "the report", func() bool { return len(getPlugins(t, handler).Agents) == 1 })
-
-	body := getPlugins(t, handler)
-	a := body.Agents[0]
-	if a.ID != "web1" || len(a.Plugins) != 2 {
-		t.Fatalf("agents = %+v", body.Agents)
-	}
-	if p := a.Plugins[0]; p.ID != "example-hello" || p.State != "running" || p.Since == nil || !p.Since.Equal(since) {
-		t.Errorf("first = %+v", p)
-	}
-	if p := a.Plugins[1]; p.State != "failed" || p.Restarts != 6 || strings.ContainsRune(p.LastError, 0x1b) {
-		t.Errorf("second = %+v", p)
+	if body := getPlugins(t, handler); body.Agents != nil || len(body.Hub.Plugins) != 0 {
+		t.Errorf("an agent's plugins were shown: %+v", body)
 	}
 	samples, _ := h.Metrics("web1")
 	for _, s := range samples {
-		if len(s.Report.GetPlugins()) != 0 {
+		if len(s.Report.GetPlugins()) != 0 || s.Report.GetPluginsEnabled() {
 			t.Error("the plugins were kept in the metrics history")
 		}
 	}
-
-	// A later report without a plugins directory removes the agent.
-	time.Sleep(60 * time.Millisecond) // past the minimum gap between reports
-	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: &agentv1.MetricsReport{CollectedAt: timestamppb.Now()}}}); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "the agent to leave the list", func() bool { return len(getPlugins(t, handler).Agents) == 0 })
 }
 
 // Every signed-in user with servers.read sees the plugins, viewers included.
@@ -316,16 +296,14 @@ func TestInvalidHubPluginsAreShownAndChangesArePushed(t *testing.T) {
 	}
 }
 
-// An agent's report pushes "plugins.changed" only when its plugins changed.
-func TestAgentPluginChangesArePushed(t *testing.T) {
+// An agent's plugin report no longer pushes "plugins.changed" (#566).
+func TestAnAgentPluginReportPushesNoPluginsChanged(t *testing.T) {
 	h := startHub(t)
 	stream, _ := register(t, h, "a1")
 	waitFor(t, "agent", func() bool { return len(h.Agents()) == 1 })
 	conn, ctx := dialStream(t, h)
 	next(t, ctx, conn, "snapshot")
-
-	send := func(state string) {
-		t.Helper()
+	for _, state := range []string{"running", "failed"} {
 		report := &agentv1.MetricsReport{
 			CollectedAt: timestamppb.Now(), PluginsEnabled: true,
 			Plugins: []*agentv1.PluginStatus{{Id: "p", Version: "1", State: state}},
@@ -335,12 +313,7 @@ func TestAgentPluginChangesArePushed(t *testing.T) {
 		}
 		time.Sleep(60 * time.Millisecond) // past the minimum gap between reports
 	}
-	send("running")
-	send("running") // the same: no event
-	send("failed")
-
-	var changes []map[string]any
-	for metrics := 0; metrics < 3; {
+	for metrics := 0; metrics < 2; {
 		_, data, err := conn.Read(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -353,15 +326,7 @@ func TestAgentPluginChangesArePushed(t *testing.T) {
 		case "agent.metrics":
 			metrics++
 		case "plugins.changed":
-			changes = append(changes, msg)
-		}
-	}
-	if len(changes) != 2 {
-		t.Fatalf("events = %v, want two", changes)
-	}
-	for _, ev := range changes {
-		if ev["source"] != "agent" || ev["id"] != "a1" {
-			t.Errorf("event = %v", ev)
+			t.Fatalf("an agent's plugin report pushed %v", msg)
 		}
 	}
 }

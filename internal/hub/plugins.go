@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 )
 
@@ -149,25 +148,7 @@ type pluginsEvent struct {
 
 var hubPluginsChanged = pluginsEvent{Type: "plugins.changed", Source: "hub"}
 
-// samePlugins reports whether two reports of an agent's plugins show the same
-// thing, so that only a change is pushed. Since is left out: it moves only
-// with the state.
-func samePlugins(aOn bool, a []*agentv1.PluginStatus, bOn bool, b []*agentv1.PluginStatus) bool {
-	if aOn != bOn || len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		x, y := a[i], b[i]
-		if x.GetId() != y.GetId() || x.GetVersion() != y.GetVersion() || x.GetState() != y.GetState() ||
-			x.GetRestarts() != y.GetRestarts() || x.GetLastError() != y.GetLastError() {
-			return false
-		}
-	}
-	return true
-}
-
-// pluginJSON is one plugin in GET /api/plugins, the same shape for the hub and
-// for agents.
+// pluginJSON is one plugin in GET /api/plugins.
 type pluginJSON struct {
 	ID        string     `json:"id"`
 	Version   string     `json:"version"`
@@ -183,15 +164,8 @@ type hubPluginsJSON struct {
 	Plugins []pluginJSON `json:"plugins"`
 }
 
-type agentPluginsJSON struct {
-	ID      string       `json:"id"`
-	Name    string       `json:"name,omitempty"`
-	Plugins []pluginJSON `json:"plugins"`
-}
-
 type pluginsJSON struct {
-	Hub    hubPluginsJSON     `json:"hub"`
-	Agents []agentPluginsJSON `json:"agents"`
+	Hub hubPluginsJSON `json:"hub"`
 }
 
 func sinceJSON(t time.Time) *time.Time {
@@ -202,12 +176,13 @@ func sinceJSON(t time.Time) *time.Time {
 	return &t
 }
 
-// pluginsHandler serves GET /api/plugins. Agents are listed when they are
-// connected and report a plugins directory; an agent without one, the
-// built-in agent and agents older than the report are left out.
-func pluginsHandler(src PluginSource, agents AgentSource) http.HandlerFunc {
+// pluginsHandler serves GET /api/plugins: the state of the hub's plugins.
+// Plugins are installed on the hubs only (#496, #566): an agent runs none and
+// reports none, so there is no list of agents' plugins; an older agent that still
+// sends the report is ignored.
+func pluginsHandler(src PluginSource) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		out := pluginsJSON{Hub: hubPluginsJSON{Plugins: []pluginJSON{}}, Agents: []agentPluginsJSON{}}
+		out := pluginsJSON{Hub: hubPluginsJSON{Plugins: []pluginJSON{}}}
 		if src != nil {
 			hp := src.HubPlugins()
 			out.Hub.Enabled, out.Hub.Problem = hp.Enabled, hp.Problem
@@ -216,33 +191,6 @@ func pluginsHandler(src PluginSource, agents AgentSource) http.HandlerFunc {
 					ID: st.ID, Version: st.Version, State: st.State, Restarts: st.Restarts,
 					LastError: st.LastError, Since: sinceJSON(st.Since),
 				})
-			}
-		}
-		if agents != nil {
-			names := map[string]string{}
-			if reg, ok := agents.(registrySource); ok {
-				enrolled, err := reg.Registry(r.Context())
-				if err != nil {
-					writeInternal(w)
-					return
-				}
-				for _, e := range enrolled {
-					names[e.ID] = e.Name
-				}
-			}
-			for _, a := range agents.Agents() {
-				if !a.PluginsEnabled || a.UpdateOnly {
-					continue
-				}
-				ap := agentPluginsJSON{ID: a.ID, Name: names[a.ID], Plugins: []pluginJSON{}}
-				for _, p := range a.Plugins {
-					j := pluginJSON{ID: p.GetId(), Version: p.GetVersion(), State: p.GetState(), Restarts: int(p.GetRestarts()), LastError: p.GetLastError()}
-					if p.GetSince() != nil {
-						j.Since = sinceJSON(p.GetSince().AsTime())
-					}
-					ap.Plugins = append(ap.Plugins, j)
-				}
-				out.Agents = append(out.Agents, ap)
 			}
 		}
 		writeJSONBody(w, http.StatusOK, out)

@@ -77,11 +77,6 @@ type AgentInfo struct {
 	// as the agent sent it in Hello (#337); nil when it sent none (an older
 	// agent, or no update was ever installed there).
 	UpdateResult *agentv1.UpdateResult
-	// PluginsEnabled and Plugins are what the agent last reported about its
-	// plugins (MetricsReport.plugins); they are kept here, not in the metrics
-	// history.
-	PluginsEnabled bool
-	Plugins        []*agentv1.PluginStatus
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -428,9 +423,8 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		if sanitizeReport(p.Metrics) {
 			s.logReportProblem(sess, "an agent report listed too many disks or interfaces; the rest was cut")
 		}
-		// The plugins are the current state, not history: they are kept with
-		// the agent and left out of the stored report.
-		enabled, plugins := p.Metrics.GetPluginsEnabled(), p.Metrics.GetPlugins()
+		// An older agent may still report the plugins it runs: plugins are on the
+		// hubs only (#566), so the report is dropped, not stored or shown.
 		p.Metrics.Plugins, p.Metrics.PluginsEnabled = nil, false
 		// So are the physical disks: they go to the disks table when they
 		// change, not into the metrics history.
@@ -444,12 +438,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		}
 		s.mu.Lock()
 		sess.info.LastMetrics = p.Metrics
-		same := samePlugins(sess.info.PluginsEnabled, sess.info.Plugins, enabled, plugins)
-		sess.info.PluginsEnabled, sess.info.Plugins = enabled, plugins
 		s.mu.Unlock()
-		if !same {
-			s.events.publish(pluginsEvent{Type: "plugins.changed", Source: "agent", ID: sess.info.ID})
-		}
 		if sample, prev := s.metrics.add(sess.info.ID, p.Metrics); sample.Report != nil {
 			point := toPoint(sample, prev)
 			s.events.publish(metricsEvent{Type: "agent.metrics", ID: sess.info.ID, Point: point})

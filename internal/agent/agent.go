@@ -56,10 +56,6 @@ type Options struct {
 	// MinBackoff and MaxBackoff bound the wait between reconnection attempts
 	// (defaults 1s and 30s).
 	MinBackoff, MaxBackoff time.Duration
-	// Plugins, if set, returns the state of the plugins this agent runs; it is
-	// sent with every metrics report (MetricsReport.plugins). Nil: the agent
-	// runs no plugins (no plugins directory). It must not block.
-	Plugins func() []*agentv1.PluginStatus
 	// Connected, when set, is called each time the hub has accepted the agent
 	// on a new session (after its welcome). The agent uses it to make a renewed
 	// certificate the one on disk once it has worked (Credentials.Confirm). It
@@ -397,10 +393,6 @@ func (a *agent) startCollection(ctx context.Context, reports chan<- *agentv1.Met
 		if err != nil {
 			a.log.Warn("collecting metrics failed", "err", err)
 			return
-		}
-		if a.opts.Plugins != nil && report != nil {
-			report.PluginsEnabled = true
-			report.Plugins = a.opts.Plugins()
 		}
 		select {
 		case reports <- report:

@@ -90,7 +90,7 @@ Where they are shown:
 - **`GET /api/plugins`** (permission `servers.read`): the hub's plugins and, for each connected agent with a plugins directory, the plugins it reported with its last metrics (every metrics interval, 10 s by default). See [HTTP API](../http-api.md) and `internal/hub/openapi.yaml`.
 - **`/api/stream`**: a `plugins.changed` event (`source` `hub`, or `agent` with its `id`) when a plugin of the hub changes state, restart count or last error, or when an agent's report differs from its last one. It carries no state; the client reads `GET /api/plugins` again.
 - **The console** (Status tab) and **`regulus status`** (text, `--plain` as `plugin.<id>=<state> <version> restarts=<n>`, `--json`): the hub's plugins, when the hub has a plugins directory. The **Health** tab has a `plugins` check that warns when one is `failed`, `incompatible` or `invalid`, or when the directory cannot be read.
-- **The agent protocol**: `MetricsReport.plugins` and `plugins_enabled` (see [Versioning](../versioning.md)). An agent older than these fields reports none.
+- **The agent protocol** (#566): `MetricsReport.plugins` and `plugins_enabled` are **deprecated and ignored**: an agent runs no plugin and reports none, and the hub drops what an older agent still sends. The field numbers stay in `agent.proto` and are not reused ([Versioning](../versioning.md)); they are reserved when the generated code can be rebuilt with the proto tools (`make proto`), which this change did not have.
 - **The dashboard's Plugins page** ([Dashboard](../dashboard.md)): the same as the API, read again when the live stream says something changed.
 
 ## Why a crash cannot take the agent down

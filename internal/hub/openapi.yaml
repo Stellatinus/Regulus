@@ -2910,17 +2910,6 @@ components:
             plugins:
               type: array
               items: { $ref: "#/components/schemas/Plugin" }
-        agents:
-          type: array
-          items:
-            type: object
-            required: [id, plugins]
-            properties:
-              id: { type: string }
-              name: { type: string, description: "The display name, absent when none was given" }
-              plugins:
-                type: array
-                items: { $ref: "#/components/schemas/Plugin" }
     Store:
       type: object
       required: [sources, plugins]

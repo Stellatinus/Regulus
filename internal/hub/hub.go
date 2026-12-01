@@ -718,7 +718,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/store/plugins/{id}/diagnosis", handler: need(auth.PermPluginsManage, storeDiagnosisHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/repair", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRepairHandler(d.StoreInstaller))))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
-		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins, d.Agents))},
+		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins))},
 		{pattern: "GET /api/plugins/ui", handler: http.HandlerFunc(pui.list)},
 		{pattern: "GET /api/plugins/{id}/ui", handler: http.HandlerFunc(pui.page)},
 		{pattern: "GET /api/plugins/{id}/module", handler: http.HandlerFunc(pui.module)},
