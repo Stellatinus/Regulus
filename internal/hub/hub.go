@@ -349,6 +349,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		DataDir:    cfg.DataDir,
 		PluginsDir: cfg.PluginsDir,
 		Reload:     h.ReloadPlugins,
+		Health: func(id string) (string, string, bool) {
+			for _, p := range h.HubPlugins().Plugins {
+				if p.ID == id {
+					return p.State, p.LastError, true
+				}
+			}
+			return "", "", false
+		},
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			authn.Record(ctx, actor, event, target, detail)
 		},

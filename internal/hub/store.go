@@ -115,7 +115,7 @@ func storeStatus(err error) int {
 	case store.ErrCodeAlreadyInstalled, store.ErrCodeBusy, store.ErrCodeUpToDate, store.ErrCodeSourceAmbiguous,
 		store.ErrCodeNoSource, store.ErrCodePluginsOff:
 		return http.StatusConflict
-	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer:
+	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer, store.ErrCodeUnhealthy:
 		return http.StatusUnprocessableEntity
 	case store.ErrCodeSourceUnavail, store.ErrCodeDownload:
 		return http.StatusBadGateway

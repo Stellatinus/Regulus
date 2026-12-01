@@ -117,6 +117,7 @@ const STORE_CODES = new Set([
   "source_unavailable",
   "download_failed",
   "helper_timeout",
+  "plugin_unhealthy",
 ]);
 const HELPER_CODES = new Set([
   "not_verified",
@@ -141,7 +142,9 @@ const HELPER_CODES = new Set([
 export function storeErrorText(t: ReturnType<typeof useT>, err: unknown): string {
   if (err instanceof ApiError && err.code) {
     const text = storeCodeText(t, err.code, String(err.args?.helper_code ?? ""));
-    if (text) return text;
+    // The supervisor's reason for an unhealthy plugin (its own words, in English).
+    const reason = err.code === "plugin_unhealthy" ? String(err.args?.reason ?? "") : "";
+    if (text) return reason ? `${text} (${reason})` : text;
   }
   return apiErrorText(t, err);
 }

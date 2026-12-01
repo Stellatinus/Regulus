@@ -1371,7 +1371,7 @@ paths:
         the page does not lose it. `state` is `running`, `done` or `failed`.
         While running, `step` is `downloading` (with `percent` 0 to 100),
         `verifying`, `installing` or `removing` (`percent` is -1: the size is not
-        known); `testing` and `rolling_back` are reserved and not reported yet.
+        known); `testing` follows `installing` after an install or an update (the hub waits up to 15 seconds for the plugin to run or, for a page-only plugin, to be loaded; `percent` is -1); `rolling_back` is reserved and not reported yet.
         A failed one has `code` (and `helper_code` when the root helper refused),
         the codes of the install answers, and an English `message`. `progress` is
         null when there is nothing to show. See docs/plugins/store.md.

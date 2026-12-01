@@ -572,3 +572,66 @@ func TestReadinessSaysWhyAnInstallCannotWork(t *testing.T) {
 		t.Errorf("nil installer: %q", got)
 	}
 }
+
+// After the helper installs, the hub tests the plugin: it reports the step, a
+// plugin that does not become healthy ends the install in an error with the
+// reason, and the plugin stays installed (there is no rollback yet, #517).
+func TestInstallTestsThePluginAndReportsAnUnhealthyOne(t *testing.T) {
+	e := newEnv2(t, "0.1.0-alpha.1")
+	e.svc.o.HubChannel = func(context.Context) update.Channel { return update.Alpha }
+	e.inst.HealthPoll, e.inst.HealthWait = time.Millisecond, 200*time.Millisecond
+
+	var steps []string
+	state := func() (string, string, bool) { return "running", "", true }
+	e.inst.Health = func(string) (string, string, bool) {
+		if p, ok := e.inst.Progress(); ok && (len(steps) == 0 || steps[len(steps)-1] != p.Step) {
+			steps = append(steps, p.Step)
+		}
+		return state()
+	}
+	// Healthy: the step "testing" was reported and the install ends well.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) == 0 || steps[len(steps)-1] != StepTesting {
+		t.Errorf("steps seen while testing = %v, want to end with %q", steps, StepTesting)
+	}
+	if p, ok := e.inst.Progress(); !ok || p.State != "done" {
+		t.Errorf("progress after a healthy install = %+v %v", p, ok)
+	}
+
+	// A program that exits at once: the supervisor says failed with its reason.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Remove(context.Background(), "ann", "disks") }); err != nil {
+		t.Fatal(err)
+	}
+	state = func() (string, string, bool) { return "failed", "exited at once: status 3", true }
+	_, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") })
+	var se *Error
+	if !errors.As(err, &se) || se.Code() != ErrCodeUnhealthy || !strings.Contains(se.Error(), "exited at once: status 3") || se.Args()["state"] != "failed" {
+		t.Fatalf("unhealthy install: %v", err)
+	}
+	if p, ok := e.inst.Progress(); !ok || p.State != "failed" || p.Code != ErrCodeUnhealthy {
+		t.Errorf("progress after an unhealthy install = %+v %v", p, ok)
+	}
+	// The plugin is installed (no rollback), so Repair or Remove are on its card.
+	if _, err := os.Stat(filepath.Join(e.plugins, "disks", "current")); err != nil {
+		t.Errorf("the unhealthy plugin was removed: %v", err)
+	}
+
+	// A plugin that never gets out of "restarting" ends in an error at the deadline.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Remove(context.Background(), "ann", "disks") }); err != nil {
+		t.Fatal(err)
+	}
+	state = func() (string, string, bool) { return "restarting", "connection refused", true }
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err == nil || !strings.Contains(err.Error(), "restarting") {
+		t.Errorf("a plugin that keeps restarting: %v", err)
+	}
+	// One the hub does not list at all is an error too, not a hang.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Remove(context.Background(), "ann", "disks") }); err != nil {
+		t.Fatal(err)
+	}
+	state = func() (string, string, bool) { return "", "", false }
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err == nil || !strings.Contains(err.Error(), "does not list") {
+		t.Errorf("an unlisted plugin: %v", err)
+	}
+}

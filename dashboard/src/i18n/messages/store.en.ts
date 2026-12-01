@@ -105,6 +105,7 @@ export const store = {
   "store.error.version_not_offered": "The source does not offer that version.",
   "store.error.source_unavailable": "The source could not be read right now. Try again later.",
   "store.error.download_failed": "The package could not be downloaded. Try again later.",
+  "store.error.plugin_unhealthy": "The plugin was installed but does not become healthy, so it is not working. It stays installed: see its state on the Plugins page, then repair or remove it.",
   "store.error.helper_timeout": "The root helper did not answer within two minutes. Check whether the change was made before trying again.",
   "store.error.helper_failed": "The root helper refused the change ({code}).",
   "store.error.helper.not_verified": "The signed index or the package could not be verified.",

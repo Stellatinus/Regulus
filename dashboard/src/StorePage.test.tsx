@@ -128,6 +128,21 @@ describe("StorePage", () => {
     }
   });
 
+  it("shows the reason an installed plugin is not healthy, and says it stays installed (#567)", async () => {
+    const u = userEvent.setup();
+    const plain: StoreCatalog = {
+      ...catalog,
+      plugins: [{ id: "plain", name: "Plain", source: "regulus-plugins", installed: null, latest: "1.0.0", versions: [{ version: "1.0.0", channel: "stable", compatible: true, yanked: false }] }],
+    };
+    mock({
+      "GET /api/store": { body: plain },
+      "POST /api/store/plugins/plain/install": { status: 422, body: { error: "x", code: "plugin_unhealthy", args: { state: "failed", reason: "exited at once: status 3" } } },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Install: Plain" }));
+    expect(await screen.findByText(/does not become healthy.*stays installed.*exited at once: status 3/, undefined, { timeout: 2000 })).toBeInTheDocument();
+  });
+
   it("searches and filters", async () => {
     const u = userEvent.setup();
     mock({ "GET /api/store": { body: catalog } });
