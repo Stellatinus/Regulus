@@ -129,6 +129,22 @@ func (h *Hub) recordDeliveryFailure(f notify.Failure) {
 		auth.CodeAlertDeliveryFailed, "channel", f.Channel.Name, "kind", f.Channel.Kind, "attempts", fmt.Sprint(f.Attempts))
 }
 
+// alertChannels is the channel store for the API, or nil when there is none
+// (a nil *notify.Store in an interface is not nil).
+func (h *Hub) alertChannels() AlertChannels {
+	if h.notifyStore == nil {
+		return nil
+	}
+	return h.notifyStore
+}
+
+func (h *Hub) channelTester() ChannelTester {
+	if h.notifier == nil {
+		return nil
+	}
+	return h.notifier
+}
+
 // Notifications returns the delivery of messages, for the API that manages the
 // channels (a later step, docs/alerts.md).
 func (h *Hub) Notifications() (*notify.Store, *notify.Dispatcher) { return h.notifyStore, h.notifier }

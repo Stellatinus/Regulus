@@ -58,6 +58,12 @@ const (
 	CodeAlertResolved     = "alert_resolved"     // condition, server, reason: recovered, subject_gone or rule_disabled
 	CodeAlertAcknowledged = "alert_acknowledged" // condition, server
 	CodeAlertRuleChanged  = "alert_rule_changed" // condition, enabled, threshold, critical, duration, severity
+	// A delivery channel (#650): channel, kind and, for a change, the names of the fields.
+	CodeAlertChannelCreated    = "alert_channel_created"
+	CodeAlertChannelChanged    = "alert_channel_changed" // fields
+	CodeAlertChannelDeleted    = "alert_channel_deleted"
+	CodeAlertChannelTestSent   = "alert_channel_test_sent"
+	CodeAlertChannelTestFailed = "alert_channel_test_failed"
 	// CodeAlertDeliveryFailed is a message that gave up (#414): the channel, its kind and the attempts.
 	CodeAlertDeliveryFailed = "alert_delivery_failed" // channel, kind, attempts
 

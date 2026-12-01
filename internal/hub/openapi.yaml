@@ -721,6 +721,112 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "The alert is not open: acknowledged already, or resolved (code alert_not_open)." }
+  /api/alerts/channels:
+    get:
+      tags: [agents]
+      summary: The delivery channels of the alerts (needs alerts.manage)
+      description: >-
+        Email and webhook channels. A password, a webhook URL and a signing secret
+        are never returned: `password_set`, `url_set` and `secret_set` say whether
+        they are stored.
+      responses:
+        "200":
+          description: The channels, in the order they were made.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AlertChannel" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [agents]
+      summary: Make a channel (needs alerts.manage and a recent proof of the password)
+      description: >-
+        `kind` is `email` (with `email`: host, port, security `starttls`, `tls` or
+        `none`, username, from, to, password) or `webhook` (with `webhook`: url,
+        https only, and secret). A channel is on, takes `alerts` and writes in `en`
+        unless the request says otherwise. A webhook made without a secret gets one
+        of 64 characters, returned once as `generated_secret` and never again.
+        A value that makes no sense is 400 `alert_channel_invalid`, a name another
+        channel has is 409 `alert_channel_name_taken`. Audited
+        (`alert_channel_changed`, never with a secret). An API token cannot call it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "201":
+          description: The channel.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertChannel" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Another channel has that name (alert_channel_name_taken). }
+  /api/alerts/channels/{id}:
+    patch:
+      tags: [agents]
+      summary: Change a channel (needs alerts.manage and a recent proof of the password)
+      description: >-
+        The fields sent change, the others stay; a password, URL or secret that is
+        not sent is kept. The kind cannot change. Audited with the names of the
+        fields changed.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertChannelInput" }
+      responses:
+        "200":
+          description: The channel as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertChannel" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: Another channel has that name (alert_channel_name_taken). }
+    delete:
+      tags: [agents]
+      summary: Delete a channel (needs alerts.manage and a recent proof of the password)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/alerts/channels/{id}/test:
+    post:
+      tags: [agents]
+      summary: Send one test message through a channel (needs alerts.manage and a recent proof of the password)
+      description: >-
+        Sends now, once, even when the channel is off, and answers what happened:
+        `200` `{"sent": true}`, or `502` `alert_channel_test_failed` (the reason is
+        in no answer and no log line: a server's own words can carry a host or the
+        secret URL). One test every 10 seconds for the whole hub: a faster one is
+        `429` `alert_channel_test_limited` with `Retry-After`. Audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: The message was delivered. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "502": { description: The message could not be delivered. }
   /api/alerts/rules:
     get:
       tags: [agents]
@@ -2700,6 +2806,57 @@ components:
         acknowledged_by: { type: string }
         resolved_at: { type: [string, "null"], format: date-time }
         resolve_reason: { type: string, description: "recovered, subject_gone or rule_disabled" }
+    AlertChannel:
+      type: object
+      required: [id, name, kind, enabled, events, language]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        kind: { type: string, enum: [email, webhook] }
+        enabled: { type: boolean }
+        events: { type: array, items: { type: string, enum: [alerts] } }
+        language: { type: string, enum: [en, it] }
+        email:
+          type: object
+          properties:
+            host: { type: string }
+            port: { type: integer }
+            security: { type: string, enum: [starttls, tls, none] }
+            username: { type: string }
+            from: { type: string }
+            to: { type: array, items: { type: string } }
+            password_set: { type: boolean }
+        webhook:
+          type: object
+          properties:
+            url_set: { type: boolean }
+            secret_set: { type: boolean }
+        generated_secret:
+          type: string
+          description: The signing secret made for a webhook created without one; only in the answer that creates it.
+    AlertChannelInput:
+      type: object
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [email, webhook], description: Required to make a channel; cannot change. }
+        enabled: { type: boolean }
+        events: { type: array, items: { type: string } }
+        language: { type: string, enum: [en, it] }
+        email:
+          type: object
+          properties:
+            host: { type: string }
+            port: { type: integer }
+            security: { type: string, enum: [starttls, tls, none] }
+            username: { type: string }
+            from: { type: string }
+            to: { type: array, items: { type: string } }
+            password: { type: string, description: Never returned. }
+        webhook:
+          type: object
+          properties:
+            url: { type: string, description: https only; never returned. }
+            secret: { type: string, description: At least 16 characters; never returned. }
     AlertRule:
       type: object
       required: [condition, enabled, threshold, critical_threshold, duration_seconds, recovery_seconds, reminder_seconds, severity, effective_recovery_seconds]
