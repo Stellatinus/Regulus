@@ -48,8 +48,12 @@ export function TwoFactor({ onChange }: { onChange?: () => void }) {
   };
 
   return (
-    <section className="panel" aria-labelledby="two-factor-heading">
-      <h3 id="two-factor-heading">{t("account.twoFactor.title")}</h3>
+    <section className="settings-card account-card" aria-labelledby="two-factor-heading">
+      <div className="settings-card-head">
+        <h3 id="two-factor-heading" className="settings-card-title">
+          {t("account.twoFactor.title")}
+        </h3>
+      </div>
       {load.kind === "loading" && <p>{t("account.loading")}</p>}
       {load.kind === "error" && <p role="alert">{t("account.twoFactor.loadError", { message: load.message })}</p>}
       {codes && (

@@ -210,6 +210,18 @@ describe("Mesh updates in Settings (#578)", () => {
   });
 });
 
+describe("Account and security in Settings (#638)", () => {
+  it("draws its sections as cards with the head of the other categories, and no .panel is left", async () => {
+    window.location.hash = "#/settings/account";
+    renderAs(<SettingsPage />);
+    expect(await screen.findByRole("heading", { name: "Your sessions" })).toBeInTheDocument();
+    const cards = Array.from(document.querySelectorAll(".settings-content > .settings-card"));
+    expect(cards.length).toBeGreaterThanOrEqual(3);
+    expect(document.querySelector(".settings-content .panel")).toBeNull();
+    for (const card of cards) expect(card.querySelector(".settings-card-head .settings-card-title")).not.toBeNull();
+  });
+});
+
 describe("Metrics and telemetry in Settings (#614)", () => {
   it("sets the default of Load avg and of the telemetry level for every node, and clears the own choice", async () => {
     mockHub();

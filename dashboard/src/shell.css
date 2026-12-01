@@ -2342,11 +2342,6 @@ input.switch[type="checkbox"]:checked::after {
   min-width: 0;
 }
 
-.settings-content .panel {
-  margin-top: 0;
-  max-width: none;
-}
-
 .settings-card {
   padding: 20px;
   background: var(--surface);
@@ -2368,6 +2363,11 @@ input.switch[type="checkbox"]:checked::after {
 .settings-card-head {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
+}
+
+/* The cards of Account and security hold forms and lists straight under the head. */
+.settings-card.account-card .settings-card-head {
+  margin-bottom: 14px;
 }
 
 .settings-card-head .settings-card-title {
