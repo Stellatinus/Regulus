@@ -84,7 +84,7 @@ func (s *Service) PruneAudit(ctx context.Context) error {
 	return s.store.pruneAudit(ctx, s.now().Add(-AuditRetention))
 }
 
-// Run prunes the audit log when it starts and then every hour, until ctx is
+// Run prunes the audit log and the old tokens when it starts and then every hour, until ctx is
 // cancelled. The hub starts it once.
 func (s *Service) Run(ctx context.Context) {
 	tick := time.NewTicker(auditPruneEvery)
@@ -96,6 +96,9 @@ func (s *Service) Run(ctx context.Context) {
 		// of a SQLite database after the caller thinks everything stopped.
 		if err := s.PruneAudit(context.WithoutCancel(ctx)); err != nil {
 			s.log.Error("pruning the audit log", "err", err)
+		}
+		if _, err := s.PruneTokens(context.WithoutCancel(ctx)); err != nil {
+			s.log.Error("pruning the old API tokens", "err", err)
 		}
 		select {
 		case <-ctx.Done():

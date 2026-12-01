@@ -941,8 +941,14 @@ td.wrap {
   background: repeating-linear-gradient(90deg, var(--series-2) 0 5px, transparent 5px 8px);
 }
 
-.chart-empty {
+.chart-empty,
+.chart-note {
   color: var(--muted);
+}
+
+.chart-note {
+  font-size: 0.85em;
+  margin: 0.25rem 0 0;
 }
 
 /* ---------- tables ---------- */

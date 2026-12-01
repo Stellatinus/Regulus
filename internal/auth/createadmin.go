@@ -11,6 +11,17 @@ import (
 // first entry of the restored hub.
 const EventBackupRestored = "backup_restored"
 
+// The audit events of a backup made from the dashboard (#418). None carries the
+// passphrase.
+const (
+	// EventBackupCreated: the file was made (its size and tables are the detail).
+	EventBackupCreated = "backup_created"
+	// EventBackupDownloaded: the whole file was sent to the browser.
+	EventBackupDownloaded = "backup_downloaded"
+	// EventBackupFailed: the file could not be made.
+	EventBackupFailed = "backup_failed"
+)
+
 // RecordRestore writes the audit entry of a restore: when the backup was made
 // (backupTime) and by which release (version). The actor is the console.
 func RecordRestore(ctx context.Context, db *sql.DB, log *slog.Logger, backupTime time.Time, version string) {
@@ -48,3 +59,18 @@ func CreateFirstAdmin(ctx context.Context, db *sql.DB, username, password string
 	s.RecordCode(ctx, ConsoleActor, EventSetup, user.Username, "first admin (create-admin command)", CodeCreateAdminCommand)
 	return user, nil
 }
+
+// The audit events of the alerts (#415, docs/alerts.md). The hub records
+// alert_opened and alert_resolved itself, with the actor "system"; the other
+// two are a person's.
+const (
+	EventAlertOpened       = "alert_opened"
+	EventAlertResolved     = "alert_resolved"
+	EventAlertAcknowledged = "alert_acknowledged"
+	EventAlertRuleChanged  = "alert_rule_changed"
+	// EventAlertDeliveryFailed: a message about an alert could not be delivered
+	// to a channel after its last try (#414).
+	EventAlertDeliveryFailed = "alert_delivery_failed"
+	// SystemActor is the actor of an event nobody did: the hub's own evaluation.
+	SystemActor = "system"
+)

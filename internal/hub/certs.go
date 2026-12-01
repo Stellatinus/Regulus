@@ -38,7 +38,7 @@ const (
 
 // What the log says about renewing, until #128 makes it automatic.
 const (
-	renewAgentHint = "agent certificates are not renewed automatically yet (#128): revoke the server and enroll it again with a new token"
+	renewAgentHint = "an agent renews its certificate by itself in its last year (#128), so one that is still on and runs this release needs nothing; an older agent, or one that was off, must be revoked and enrolled again: revoke the server and enroll it again with a new token"
 	renewCAHint    = "the CA is not renewed automatically yet (#128): a new CA means every agent must enroll again"
 )
 

@@ -205,21 +205,18 @@ describe("UsersPage", () => {
       expect(screen.queryByRole("textbox", { name: /Filter by user/ })).not.toBeInTheDocument();
     });
 
-    it("searches the user, the event and the target", async () => {
-      await open();
+    it("sends the search to the hub, which looks at every entry it keeps (#565)", async () => {
+      const calls = mockHub({
+        "GET /api/audit?limit=100": () => ({ data: audit }),
+        "GET /api/audit?limit=100&q=disks": () => ({ data: [audit[4]] }),
+      });
+      renderAs({ ...viewer, username: "ada", role: "auditor", permissions: ["audit.read"] }, <UsersPage part="activity" />);
+      await screen.findByText("user created");
       const user = userEvent.setup();
-      const search = screen.getByRole("searchbox", { name: "Search the activity" });
-      await user.type(search, "disks");
-      expect(screen.getAllByRole("row")).toHaveLength(2); // header and one entry
-      await user.clear(search);
-      await user.type(search, "sign-in failed"); // the text of the event, not its name
-      expect(screen.getByText("sign-in failed")).toBeInTheDocument();
-      expect(screen.queryByText("user created")).not.toBeInTheDocument();
-      await user.clear(search);
-      await user.type(search, "ada");
+      await user.type(screen.getByRole("searchbox", { name: "Search the activity" }), "disks");
+      await waitFor(() => expect(screen.queryByText("user created")).not.toBeInTheDocument());
       expect(screen.getByText("plugin installed")).toBeInTheDocument();
-      await user.type(search, "zzz");
-      expect(screen.getByText("No entry matches the filter.")).toBeInTheDocument();
+      expect(calls.some((c) => c.path === "/api/audit?limit=100&q=disks")).toBe(true);
     });
 
     it("refreshes by asking the hub again", async () => {
@@ -228,45 +225,77 @@ describe("UsersPage", () => {
       await waitFor(() => expect(calls.filter((c) => c.path === "/api/audit?limit=100")).toHaveLength(2));
     });
 
-    it("filters by account and by event group from the panel, shows that a filter is on, and clears it", async () => {
-      await open();
+    it("filters by account and by event group on the hub, shows that a filter is on, and clears it", async () => {
+      const calls = mockHub({
+        "GET /api/audit?limit=100": () => ({ data: audit }),
+        "GET /api/audit?limit=100&actor=admin": () => ({ data: [audit[0], audit[1], audit[3]] }),
+        "GET /api/audit?limit=100&actor=admin&group=nodes": () => ({ data: [audit[3]] }),
+      });
+      renderAs({ ...viewer, username: "ada", role: "auditor", permissions: ["audit.read"] }, <UsersPage part="activity" />);
+      await screen.findByText("user created");
       const user = userEvent.setup();
       const button = screen.getByRole("button", { name: /Filter/ });
       await user.click(button);
       expect(button).toHaveAttribute("aria-expanded", "true");
       const panel = screen.getByRole("group", { name: "Filter the activity" });
-      // The accounts and the groups come from the entries.
+      // The accounts come from the entries seen; the groups are all of them.
       expect(within(panel).getAllByRole("option").map((o) => o.textContent)).toEqual([
         "All accounts", "ada", "admin", "eve",
-        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins and automations",
+        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins and automations", "Other",
       ]);
       await user.selectOptions(within(panel).getByLabelText("Account"), "admin");
-      expect(screen.queryByText("sign-in failed")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText("sign-in failed")).not.toBeInTheDocument());
       expect(screen.getByText("user created")).toBeInTheDocument();
       await user.selectOptions(within(panel).getByLabelText("Event group"), "nodes");
-      expect(screen.queryByText("user created")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText("user created")).not.toBeInTheDocument());
       expect(screen.getByText("update downloaded")).toBeInTheDocument();
       expect(screen.getByLabelText("2 filters active")).toBeInTheDocument();
+      expect(calls.map((c) => c.path)).toContain("/api/audit?limit=100&actor=admin&group=nodes");
       await user.click(within(panel).getByRole("button", { name: "Clear filters" }));
+      expect(await screen.findByText("sign-in failed")).toBeInTheDocument();
       expect(screen.queryByLabelText(/filters active/)).not.toBeInTheDocument();
-      expect(screen.getByText("sign-in failed")).toBeInTheDocument();
       // Escape closes the panel and gives the focus back to its button.
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("group", { name: "Filter the activity" })).not.toBeInTheDocument();
       expect(button).toHaveFocus();
     });
 
-    it("has a chip for each group that is present, and the chip is the group filter", async () => {
-      await open();
+    it("has a chip for each group, and the chip is the group filter", async () => {
+      mockHub({
+        "GET /api/audit?limit=100": () => ({ data: audit }),
+        "GET /api/audit?limit=100&group=accounts": () => ({ data: [audit[1]] }),
+      });
+      renderAs({ ...viewer, username: "ada", role: "auditor", permissions: ["audit.read"] }, <UsersPage part="activity" />);
+      await screen.findByText("user created");
       const user = userEvent.setup();
       const chips = screen.getByRole("group", { name: "Event group" });
       expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual([
-        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins and automations",
+        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins and automations", "Other",
       ]);
       await user.click(within(chips).getByRole("button", { name: "Accounts and roles" }));
+      await waitFor(() => expect(screen.queryByText("sign-in failed")).not.toBeInTheDocument());
       expect(screen.getByText("user created")).toBeInTheDocument();
-      expect(screen.queryByText("sign-in failed")).not.toBeInTheDocument();
       expect(within(chips).getByRole("button", { name: "Accounts and roles" })).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("loads older entries with Load more, from the id of the last one, until the hub has no more", async () => {
+      const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => entry(from - i, "admin", "login", `t${from - i}`));
+      const calls = mockHub({
+        "GET /api/audit?limit=100": () => ({ data: page(250, 100) }),
+        "GET /api/audit?limit=100&before=151": () => ({ data: page(150, 100) }),
+        "GET /api/audit?limit=100&before=51": () => ({ data: page(50, 30) }),
+      });
+      renderAs({ ...viewer, username: "ada", role: "auditor", permissions: ["audit.read"] }, <UsersPage part="activity" />);
+      await screen.findByText("t250");
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Load more" }));
+      expect(await screen.findByText("t150")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Load more" }));
+      expect(await screen.findByText("t21")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+      expect(calls.map((c) => c.path)).toEqual([
+        "/api/audit?limit=100", "/api/audit?limit=100&before=151", "/api/audit?limit=100&before=51",
+      ]);
     });
   });
 

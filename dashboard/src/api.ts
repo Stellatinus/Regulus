@@ -198,6 +198,21 @@ const HUB_ERROR_CODES = new Set([
   "internal_error",
   "invalid_json",
   "invalid_limit",
+  "invalid_group",
+  "invalid_range",
+  "too_many_points",
+  "history_off",
+  "backup_busy",
+  "backup_failed",
+  "passphrase_short",
+  "backup_unavailable",
+  "alert_not_found",
+  "alert_not_open",
+  "alert_rule_invalid",
+  "alert_condition_unknown",
+  "alerts_unavailable",
+  "alert_state_invalid",
+  "invalid_before",
   "unsupported_media_type",
   "cross_origin",
   "login_expired",
@@ -312,6 +327,7 @@ async function request<T>(
   body?: unknown,
   signal?: AbortSignal,
   retried = false,
+  blob = false,
 ): Promise<T> {
   let res: Response;
   try {
@@ -360,7 +376,7 @@ async function request<T>(
       !signal?.aborted
     ) {
       if (await reauthHandler())
-        return request<T>(method, path, body, signal, true);
+        return request<T>(method, path, body, signal, true, blob);
     }
     const key = hubErrorKey(code);
     if (key !== undefined)
@@ -376,6 +392,13 @@ async function request<T>(
     );
   }
   if (res.status === 204) return undefined as T;
+  if (blob) {
+    // A file the hub sends as it is (the backup): keep the bytes and the name
+    // it suggests.
+    const disposition = res.headers?.get?.("Content-Disposition") ?? "";
+    const name = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+    return { blob: await res.blob(), filename: name ?? "" } as T;
+  }
   // The hub answers JSON. Anything else with a 2xx status comes from
   // something in between (a proxy error page, a captive portal, a login
   // page of a single sign-on gateway): say so with an ApiError instead of
@@ -467,6 +490,12 @@ export const fetchAgentListener = () =>
 
 export const enableRemoteAgents = (port: number) =>
   request<AgentListener>("PUT", "/api/agents/listener", { port });
+
+// disableRemoteAgents turns remote agents off (needs servers.manage and a recent
+// proof of the password): the listener stops, the connected agents lose their
+// connection and stay enrolled (#459).
+export const disableRemoteAgents = () =>
+  request<AgentListener>("DELETE", "/api/agents/listener", {});
 
 // createEnrollment makes a token; ttl is how long it can be used, a Go
 // duration such as "15m" or "24h" (1 minute to 7 days; the hub's default, one
@@ -667,6 +696,34 @@ export async function fetchMetrics(
   return toMetricsPoints(res?.points);
 }
 
+// The answer to a request for a range (GET /api/agents/{id}/metrics?from=&to=,
+// #416): where the points come from and how long that source keeps its data.
+export interface MetricsRange {
+  points: MetricsPoint[];
+  source: string;
+  stepSeconds: number;
+  retentionSeconds: number;
+}
+
+// fetchMetricsRange returns the points of an agent between from and to, one per
+// step (seconds; the hub rounds it up to the bucket of the stored tier it reads
+// and refuses more than 1000 points).
+export async function fetchMetricsRange(id: string, from: Date, to: Date, stepSeconds: number, signal?: AbortSignal): Promise<MetricsRange> {
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), step: `${stepSeconds}s` });
+  const res = await request<{ points: unknown; source?: string; step_seconds?: number; retention_seconds?: number } | null>(
+    "GET",
+    `/api/agents/${encodeURIComponent(id)}/metrics?${params}`,
+    undefined,
+    signal,
+  );
+  return {
+    points: toMetricsPoints(res?.points),
+    source: res?.source ?? "",
+    stepSeconds: res?.step_seconds ?? stepSeconds,
+    retentionSeconds: res?.retention_seconds ?? 0,
+  };
+}
+
 // One login session of the signed-in user (GET /api/account/sessions).
 export interface SessionInfo {
   id: string;
@@ -746,8 +803,78 @@ export const updateRole = (
 export const deleteRole = (name: Role) =>
   request<void>("DELETE", `/api/roles/${encodeURIComponent(name)}`, {});
 
-export const fetchAudit = (limit = 100, signal?: AbortSignal) =>
-  request<AuditEntry[]>("GET", `/api/audit?limit=${limit}`, undefined, signal);
+// The filters GET /api/audit takes (#565); the hub applies them to every entry
+// it keeps, not only to the page.
+export interface AuditQuery {
+  actor?: string;
+  group?: string;
+  q?: string;
+  // The id of the last entry already loaded: the page after it is asked for.
+  before?: number;
+}
+
+export const fetchAudit = (limit = 100, signal?: AbortSignal, query: AuditQuery = {}) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (query.actor) params.set("actor", query.actor);
+  if (query.group) params.set("group", query.group);
+  if (query.q) params.set("q", query.q);
+  if (query.before) params.set("before", String(query.before));
+  return request<AuditEntry[]>("GET", `/api/audit?${params}`, undefined, signal);
+};
+
+// A file made by the hub: its bytes and the name the hub suggests.
+export interface DownloadedFile {
+  blob: Blob;
+  filename: string;
+}
+
+// createBackup asks the hub for an encrypted backup (POST /api/backup, needs
+// backup.create and a recent proof of the password, which the usual step-up
+// dialog asks for). The passphrase is sent in the body, never in the address,
+// and the hub does not keep it.
+export const createBackup = (passphrase: string, signal?: AbortSignal) =>
+  request<DownloadedFile>("POST", "/api/backup", { passphrase }, signal, false, true);
+
+// One API token (GET /api/tokens): never with its secret, which only the answer
+// that creates it carries (#406, #417).
+export interface ApiToken {
+  id: number;
+  owner: string;
+  name: string;
+  prefix: string;
+  permissions: string[];
+  created_at: string;
+  expires_at: string | null;
+  last_used_at: string | null;
+  last_used_ip?: string;
+  revoked_at: string | null;
+}
+
+// The permissions no token can hold (internal/auth/apitoken.go, tokenForbidden).
+export const TOKEN_FORBIDDEN_PERMISSIONS = ["users.manage", "roles.manage", "tokens.manage", "tokens.create"];
+
+// fetchTokens lists the own tokens, or with all (needs tokens.manage) everybody's.
+export const fetchTokens = (all = false, signal?: AbortSignal) =>
+  request<ApiToken[]>("GET", `/api/tokens${all ? "?all=true" : ""}`, undefined, signal);
+
+export interface NewToken {
+  name: string;
+  permissions: string[];
+  // Days; ignored with noExpiry.
+  expiresInDays?: number;
+  noExpiry?: boolean;
+}
+
+// createToken makes a token (it asks for the proof of the password). The
+// secret is in the answer, and nowhere else, ever.
+export const createToken = (t: NewToken) =>
+  request<ApiToken & { token: string }>("POST", "/api/tokens", {
+    name: t.name,
+    permissions: t.permissions,
+    ...(t.noExpiry ? { no_expiry: true } : { expires_in_days: t.expiresInDays }),
+  });
+
+export const revokeToken = (id: number) => request<void>("DELETE", `/api/tokens/${id}`, {});
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {

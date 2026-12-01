@@ -22,6 +22,8 @@ interface Props {
   formatValue: (value: number) => string;
   // Only the last windowMs milliseconds are drawn.
   windowMs?: number;
+  // Replaces "last N min" under the chart, for ranges of hours and days.
+  rangeLabel?: string;
   // The values are averages over a bucket (the hub's ?step= history), not single
   // readings; the label under the pointer says so (#615).
   averaged?: boolean;
@@ -80,7 +82,7 @@ export function paths(times: number[], values: (number | null)[], start: number,
 
 // Chart draws time series as lines with a light fill, in a box that scales to
 // its container. Colors come from the --series-N custom properties.
-export function Chart({ title, times, series, max, minTop, formatValue, windowMs = DEFAULT_WINDOW_MS, averaged }: Props) {
+export function Chart({ title, times, series, max, minTop, formatValue, windowMs = DEFAULT_WINDOW_MS, rangeLabel, averaged }: Props) {
   const t = useT();
   const end = times.length > 0 ? times[times.length - 1] : 0;
   const from = firstFrom(times, end - windowMs);
@@ -125,7 +127,7 @@ export function Chart({ title, times, series, max, minTop, formatValue, windowMs
         <span className="chart-min">{formatValue(0)}</span>
       </ChartHover>
       <figcaption>
-        <span>{t("servers.chart.lastMinutes", { minutes: Math.round(windowMs / 60000) })}</span>
+        <span>{rangeLabel ?? t("servers.chart.lastMinutes", { minutes: Math.round(windowMs / 60000) })}</span>
         {visible.length > 1 &&
           visible.map((s, n) => (
             <span key={s.label} className="chart-legend">

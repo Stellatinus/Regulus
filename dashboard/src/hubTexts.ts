@@ -150,6 +150,14 @@ export function auditEntryDetail(
         .map((id) => permissionText(t, id, id))
         .join(", ");
     }
+    // The alerts (#415): the condition, the reason it resolved and the
+    // severity are ids; they are shown by their texts.
+    for (const [arg, area] of [["condition", "alertCondition"], ["reason", "alertReason"], ["severity", "alertSeverity"]] as const) {
+      if (args[arg] !== undefined && e.code.startsWith("alert_"))
+        args[arg] = known(t, `users.${area}.${args[arg]}`, args[arg]);
+    }
+    if (e.code === "alert_rule_changed" && args.enabled !== undefined)
+      args.enabled = t(args.enabled === "true" ? "users.alertOn" : "users.alertOff");
     if (e.code === "rollout_state")
       return known(t, `users.detail.rollout.${args.state}`, e.detail);
     if (args.apply_code !== undefined) {

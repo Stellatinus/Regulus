@@ -27,7 +27,9 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -126,6 +128,8 @@ type agentServer struct {
 	disks func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time)
 	// history, when set, takes every report into the stored history (#405).
 	history *metricsHistory
+	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
+	renew func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error)
 
 	mu       sync.Mutex
 	sessions map[string]*session

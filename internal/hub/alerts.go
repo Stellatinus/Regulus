@@ -13,16 +13,22 @@ import (
 // certificate dates, the rollout and the active-hub lock) and runs it on a
 // timer in the hub that holds the lock, with the other timers.
 //
-// What is not here yet: delivery (email and webhooks, internal/notify), the API
-// and the Alerts page. Until then a change of state is a line in the log.
+// The API is in alerts_api.go (#415) and the delivery by email and webhook in
+// alerts_notify.go (#414). What is not here yet: the API of the channels and the
+// Alerts page.
 
 // alertEvery is how often the rules are evaluated.
 const alertEvery = 30 * time.Second
 
-// alertLog is the notifier until delivery exists: one log line for each change
-// of state, which is the message the design promises.
+// alertLog is the notifier of the engine: it records the audit event of an alert
+// that opened or resolved, hands the message to the delivery (alerts_notify.go)
+// and writes one log line for each change of state.
 func (h *Hub) alertLog() alerts.Notifier {
-	return alerts.NotifierFunc(func(_ context.Context, c alerts.Change) {
+	return alerts.NotifierFunc(func(ctx context.Context, c alerts.Change) {
+		h.recordAlertChange(ctx, c)
+		if h.notifier != nil {
+			h.notifier.Send(alertMessage(c))
+		}
 		a := c.Alert
 		level := h.log.Warn
 		if c.Kind == alerts.Resolved {
@@ -31,6 +37,14 @@ func (h *Hub) alertLog() alerts.Notifier {
 		level("alert "+string(c.Kind), "condition", a.Condition, "subject", a.Subject, "name", a.SubjectName,
 			"severity", a.Severity, "id", a.ID, "reason", c.Reason)
 	})
+}
+
+// alertControl is the engine for the API, or nil (not a typed nil) without one.
+func (h *Hub) alertControl() AlertControl {
+	if h.alerts == nil {
+		return nil
+	}
+	return h.alerts
 }
 
 // Alerts returns the alert engine, for the API step of the design.

@@ -36,7 +36,7 @@ func TestFloodOfUnauthenticatedFailuresKeepsThePrivilegedHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	all, err := s.store.listAudit(ctx, 100000)
+	all, err := s.store.listAudit(ctx, AuditFilter{}, 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestAuditIsPrunedByAgeNotByCount(t *testing.T) {
 	if err := s.PruneAudit(ctx); err != nil {
 		t.Fatal(err)
 	}
-	all, _ := s.store.listAudit(ctx, 10)
+	all, _ := s.store.listAudit(ctx, AuditFilter{}, 10)
 	if len(all) != 1 || all[0].Target != "recent" {
 		t.Fatalf("after the retention only the recent event stays: %+v", all)
 	}

@@ -15,6 +15,7 @@ import { serverIdFromHash } from "./route";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 import { ConfirmButton, Layer } from "./ui";
+import { UninstallCommand } from "./UninstallCommand";
 import { daysLeft } from "./CertificateBanner";
 import { General } from "./NodeGeneral";
 import { FilesPart, TerminalPart } from "./NodeAccess";
@@ -382,6 +383,8 @@ function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent; canMan
           {canRevoke && (
             <>
               <span className="ws-section-title">{t("nodes.edit.danger")}</span>
+              <p className="muted">{t("servers.server.revokeNote")}</p>
+              <UninstallCommand />
               <ConfirmButton
                 label={t("servers.server.revoke")}
                 message={t("servers.server.revokeConfirm", { name: displayName(agent) })}

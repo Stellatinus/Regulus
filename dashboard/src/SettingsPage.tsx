@@ -8,6 +8,7 @@ import { useTelemetryDefault, TELEMETRY_LEVELS } from "./nodePrefs";
 import { useTab } from "./route";
 import { useSession } from "./session";
 import { UpdatesPage } from "./UpdatesPage";
+import { BackupSettings } from "./BackupPage";
 
 // SettingsPage is behind "Settings" in the account menu: a list of categories
 // on the left and the chosen one on the right (design system v3). The address
@@ -19,7 +20,7 @@ import { UpdatesPage } from "./UpdatesPage";
 // metrics), which the dashboard cannot edit yet (#483); the mesh updates are
 // the Updates page.
 
-type Category = "account" | "appearance" | "features" | "network" | "database" | "metrics" | "updates";
+type Category = "account" | "appearance" | "features" | "network" | "database" | "metrics" | "backup" | "updates";
 
 interface Item {
   id: Category;
@@ -43,6 +44,7 @@ const ITEMS: Item[] = [
   { id: "network", label: "settings.cat.network", group: "system", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></>) },
   { id: "database", label: "settings.cat.database", group: "system", icon: svg(<><ellipse cx="10" cy="5.5" rx="6" ry="2.4" /><path d="M4 5.5v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5.5M4 10v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V10" /></>) },
   { id: "metrics", label: "settings.cat.metrics", group: "system", icon: svg(<path d="M3 13l3.5-4 3 2.5L14 6l3 2" />) },
+  { id: "backup", label: "settings.cat.backup", group: "system", permission: "backup.create", icon: svg(<><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5" /><path d="M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2" /></>) },
   { id: "updates", label: "settings.cat.updates", group: "system", permission: "core.update", icon: svg(<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M15.5 4.5v3h-3" />) },
 ];
 
@@ -117,6 +119,7 @@ export function SettingsPage({ category }: { category?: Category }) {
               ]}
             />
           )}
+          {current.id === "backup" && <BackupSettings />}
           {current.id === "updates" && <UpdatesPage />}
         </div>
       </div>

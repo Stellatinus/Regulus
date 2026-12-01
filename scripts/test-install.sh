@@ -899,6 +899,65 @@ case $out in *"did not answer within 30 seconds"*) pass "an active service that 
 out=$(report_case 0 1 inactive no)
 case $out in *"did not answer within 30 seconds"*) pass "a service that stopped during the upgrade still warns" ;; *) fail "a service that stopped during the upgrade still warns" ;; esac
 
+# --uninstall (#391): the system is replaced by stubs that write what they were
+# asked to do to a log, and the directories are temporary ones.
+uninstall_case() { # role delete_data assume_yes  -> prints the log; the status is the function's
+	(
+		CONFIG_DIR=$tmp/un-etc
+		AGENT_DATA_DIR=$tmp/un-data
+		DATA_DIR=$tmp/un-nohub
+		SUDO=
+		rm -rf "$CONFIG_DIR" "$AGENT_DATA_DIR" "$tmp/un-log"
+		mkdir -p "$CONFIG_DIR" "$AGENT_DATA_DIR"
+		echo key >"$AGENT_DATA_DIR/agent.key"
+		[ -z "$1" ] || echo "$1" >"$CONFIG_DIR/role"
+		delete_data=$2
+		assume_yes=$3
+		log() { echo "$*" >>"$tmp/un-log"; }
+		systemctl() { log "systemctl $*"; }
+		purge_package() { log "purge regulus"; }
+		remove_system_user() { log "deluser regulus"; }
+		id() { return 0; }
+		package_installed() { return 0; }
+		running_systemd() { return 0; }
+		can_ask() { return 1; }
+		fetch() { log "NETWORK $*"; return 1; } # the hub, GitHub: nothing is needed
+		uninstall >"$tmp/un-out" 2>&1
+		status=$?
+		[ ! -f "$tmp/un-log" ] || cat "$tmp/un-log"
+		return $status
+	)
+}
+un_has() { printf '%s\n' "$out" | grep -q -- "$1"; }
+
+out=$(uninstall_case "" 0 1); st=$?
+equal "uninstall refuses a server that is not an agent" "$st" 1
+[ -z "$out" ] && pass "uninstall changes nothing on a server that is not an agent" || fail "uninstall changes nothing on a server that is not an agent"
+out=$(uninstall_case hub 0 1); st=$?
+equal "uninstall refuses a hub" "$st" 1
+
+out=$(uninstall_case agent 0 1); st=$?
+equal "uninstall of an agent succeeds" "$st" 0
+un_has "systemctl disable --now regulus-agent.service" && pass "uninstall stops and disables the agent unit" || fail "uninstall stops and disables the agent unit"
+un_has "systemctl disable --now regulus-agent-update.path" && pass "uninstall stops the update path" || fail "uninstall stops the update path"
+un_has "purge regulus" && pass "uninstall purges the package" || fail "uninstall purges the package"
+[ -d "$tmp/un-data" ] && pass "--yes alone keeps the data directory" || fail "--yes alone keeps the data directory"
+un_has "deluser" && fail "--yes alone keeps the user" || pass "--yes alone keeps the user"
+un_has NETWORK && fail "uninstall needs no network (it works when the hub does not know the server)" || pass "uninstall needs no network (it works when the hub does not know the server)"
+grep -q "enroll this server again" "$tmp/un-out" && pass "uninstall says how to enroll again when it keeps the data" || fail "uninstall says how to enroll again when it keeps the data"
+
+out=$(uninstall_case agent 1 1); st=$?
+equal "uninstall --delete-data succeeds" "$st" 0
+[ ! -d "$tmp/un-data" ] && pass "--delete-data deletes the data directory" || fail "--delete-data deletes the data directory"
+un_has "deluser regulus" && pass "--delete-data removes the user when there is no hub" || fail "--delete-data removes the user when there is no hub"
+
+# Without a terminal and without --yes it does not go ahead, and says so.
+out=$(uninstall_case agent 0 0); st=$?
+equal "uninstall with no terminal and no --yes is refused" "$st" 1
+un_has "purge" && fail "a refused uninstall does not purge" || pass "a refused uninstall does not purge"
+check "the help lists --uninstall" help_lists --uninstall
+check_not "--delete-data without --uninstall is refused" run_script --delete-data
+
 if [ "$failures" -ne 0 ]; then
 	printf '%d test(s) failed\n' "$failures"
 	exit 1

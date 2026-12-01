@@ -49,7 +49,22 @@ const (
 	CodeAPITokenLimited = "api_token_rate_limited" //
 
 	// Backups (#408).
+	CodeAgentsOff = "agents_off" // servers: how many remote agents were connected (#459)
+
 	CodeBackupRestored = "backup_restored" // time, version: when the backup was made and by which release
+
+	// Alerts (#415).
+	CodeAlertOpened       = "alert_opened"       // condition, server, severity
+	CodeAlertResolved     = "alert_resolved"     // condition, server, reason: recovered, subject_gone or rule_disabled
+	CodeAlertAcknowledged = "alert_acknowledged" // condition, server
+	CodeAlertRuleChanged  = "alert_rule_changed" // condition, enabled, threshold, critical, duration, severity
+	// CodeAlertDeliveryFailed is a message that gave up (#414): the channel, its kind and the attempts.
+	CodeAlertDeliveryFailed = "alert_delivery_failed" // channel, kind, attempts
+
+	// Backups made from the dashboard (#418).
+	CodeBackupCreated    = "backup_created"    // size, tables
+	CodeBackupDownloaded = "backup_downloaded" // size
+	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
 )
 
 type codeKey struct{}

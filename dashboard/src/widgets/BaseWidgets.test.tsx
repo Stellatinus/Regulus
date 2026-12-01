@@ -58,12 +58,14 @@ interface Hub {
   agents: Agent[];
   history: Record<string, MetricsPoint[]>;
   agentsStatus: number;
+  // What the hub says about a stored range (from=, #416).
+  retentionSeconds: number;
   // Every request path the dashboard made, query included.
   paths: string[];
 }
 
 function mockHub(init: Partial<Hub> = {}): Hub {
-  const hub: Hub = { agents: [agent("local")], history: { local: [point(-10), point(0)] }, agentsStatus: 200, paths: [], ...init };
+  const hub: Hub = { agents: [agent("local")], history: { local: [point(-10), point(0)] }, agentsStatus: 200, retentionSeconds: 90 * 86400, paths: [], ...init };
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string) => {
@@ -72,6 +74,9 @@ function mockHub(init: Partial<Hub> = {}): Hub {
         Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
       if (path === "/api/agents") return hub.agentsStatus >= 400 ? reply(hub.agentsStatus, { error: "no" }) : reply(200, hub.agents);
       const m = /^\/api\/agents\/([^/]+)\/metrics/.exec(path);
+      if (m && path.includes("from=")) {
+        return reply(200, { agent: m[1], points: hub.history[m[1]] ?? [], source: "15m", step_seconds: 1800, retention_seconds: hub.retentionSeconds });
+      }
       if (m) return reply(200, { agent: m[1], points: hub.history[m[1]] ?? [] });
       return reply(404, { error: "not found" });
     }),
@@ -296,6 +301,36 @@ describe("choosing the server", () => {
       fireEvent.change(screen.getByRole("combobox", { name: "Time range" }), { target: { value: "10" } });
     });
     expect(screen.getByText("last 10 min")).toBeInTheDocument();
+  });
+});
+
+describe("stored ranges (#416)", () => {
+  const pick = async (minutes: string) => {
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Time range" }), { target: { value: minutes } });
+    });
+  };
+
+  it("offers 24 hours, 7 days and 90 days, and asks the hub for them with from, to and a step", async () => {
+    const hub = mockHub({ history: { local: [point(-3000), point(-1500), point(-10), point(0)] } });
+    await show(<CpuWidget {...props()} />);
+    const select = screen.getByRole("combobox", { name: "Time range" });
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["10 minutes", "1 hour", "24 hours", "7 days", "90 days"]);
+    await pick("10080");
+    const stored = hub.paths.filter((p) => p.includes("from="));
+    expect(stored).toHaveLength(1);
+    const q = new URL(stored[0], "http://hub").searchParams;
+    expect(Date.parse(q.get("to") ?? "") - Date.parse(q.get("from") ?? "")).toBe(7 * 86400 * 1000);
+    expect(q.get("step")).toBe("1344s"); // 7 days in about 450 points
+    expect(screen.getByText("last 7 days")).toBeInTheDocument();
+    expect(screen.queryByText(/keeps this range/)).not.toBeInTheDocument();
+  });
+
+  it("says when the range is longer than what the hub keeps", async () => {
+    mockHub({ retentionSeconds: 3 * 86400, history: { local: [point(-3000), point(-1500), point(-10), point(0)] } });
+    await show(<CpuWidget {...props()} />);
+    await pick("10080");
+    expect(screen.getByText("The hub keeps this range for 3 d only, so the older part is empty.")).toBeInTheDocument();
   });
 });
 

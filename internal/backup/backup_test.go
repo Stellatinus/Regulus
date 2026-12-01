@@ -265,11 +265,13 @@ func TestRestoreMigratesForwardAndRefusesANewerSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeAll()
-	// Schema 17 is before the alerts, the API tokens and the metrics history.
+	// Schema 17 is before the alerts, their channels, the API tokens and the metrics history.
 	var old []storage.ImportTable
 	for _, tb := range tables {
 		switch tb.Name {
-		case "alert_rules", "alerts", "api_tokens", "metric_buckets":
+		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels":
+		case "agents":
+			old = append(old, dropColumns(tb, "cert_prev_serial", "cert_prev_until")) // schema 22 (#128)
 		default:
 			old = append(old, tb)
 		}
@@ -323,4 +325,33 @@ func TestBackupRestoresOnTheOtherBackend(t *testing.T) {
 	if users != 2 {
 		t.Errorf("users = %d", users)
 	}
+}
+
+// dropColumns makes the table as an older schema had it, without the columns a
+// later migration added.
+func dropColumns(tb storage.ImportTable, names ...string) storage.ImportTable {
+	var keep []int
+	var cols []string
+	for i, c := range tb.Columns {
+		drop := false
+		for _, n := range names {
+			drop = drop || c == n
+		}
+		if !drop {
+			keep = append(keep, i)
+			cols = append(cols, c)
+		}
+	}
+	next := tb.Next
+	return storage.ImportTable{Table: storage.Table{Name: tb.Name, Columns: cols}, Next: func() ([]any, bool, error) {
+		row, ok, err := next()
+		if err != nil || !ok {
+			return nil, ok, err
+		}
+		out := make([]any, 0, len(keep))
+		for _, i := range keep {
+			out = append(out, row[i])
+		}
+		return out, true, nil
+	}}
 }

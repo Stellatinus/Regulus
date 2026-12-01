@@ -64,6 +64,7 @@ describe("Settings", () => {
       "Network and core",
       "Database",
       "Metrics and telemetry",
+      "Backup",
       "Mesh updates",
     ]);
     expect(within(nav).getByRole("link", { name: "Appearance and language" })).toHaveAttribute("aria-current", "page");

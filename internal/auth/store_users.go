@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/storage"
@@ -200,9 +201,48 @@ func (s store) addAudit(ctx context.Context, e AuditEntry) error {
 	return err
 }
 
-func (s store) listAudit(ctx context.Context, limit int) ([]AuditEntry, error) {
+// AuditFilter narrows the audit log (#565). The zero value matches everything.
+type AuditFilter struct {
+	// Actor is the exact account name.
+	Actor string
+	// Group is one of AuditGroups ("" for every event).
+	Group string
+	// Query is a text matched, ignoring case, anywhere in the actor, the
+	// event, the target, the remote address and the detail.
+	Query string
+	// Before, when positive, keeps only entries with a smaller id: the id of
+	// the last entry of the page before, to read the next one.
+	Before int64
+}
+
+func (s store) listAudit(ctx context.Context, f AuditFilter, limit int) ([]AuditEntry, error) {
+	where := []string{"1 = 1"}
+	var args []any
+	if f.Before > 0 {
+		where = append(where, "id < ?")
+		args = append(args, f.Before)
+	}
+	if f.Actor != "" {
+		where = append(where, "actor = ?")
+		args = append(args, f.Actor)
+	}
+	if f.Group != "" {
+		cond, a := groupClause(f.Group)
+		where = append(where, cond)
+		args = append(args, a...)
+	}
+	if q := strings.ToLower(strings.TrimSpace(f.Query)); q != "" {
+		var any3 []string
+		for _, col := range []string{"actor", "event", "target", "remote", "detail"} {
+			any3 = append(any3, `LOWER(`+col+`) LIKE ? ESCAPE '\'`)
+			args = append(args, "%"+likeEscape(q)+"%")
+		}
+		where = append(where, "("+strings.Join(any3, " OR ")+")")
+	}
+	args = append(args, limit)
 	rows, err := s.read().QueryContext(ctx,
-		`SELECT id, at, actor, event, target, remote, detail, detail_code, detail_args FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
+		`SELECT id, at, actor, event, target, remote, detail, detail_code, detail_args FROM audit_log WHERE `+
+			strings.Join(where, " AND ")+` ORDER BY id DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}

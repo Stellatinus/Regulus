@@ -22,6 +22,9 @@ const (
 	manifestName = "manifest.json"
 	secretName   = "secret.key"
 	pkiPrefix    = "pki/"
+	// configPrefix holds the configuration files `regulus backup --with-config`
+	// adds (config.yaml, regulus.env). They are never made by the dashboard.
+	configPrefix = "config/"
 	dbPrefix     = "db/"
 	tableSuffix  = ".jsonl"
 )

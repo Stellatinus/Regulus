@@ -34,6 +34,12 @@ type CreateOptions struct {
 	Passphrase string
 	// WithMetrics includes the metrics history (#405), left out by default.
 	WithMetrics bool
+	// ConfigFiles are paths of configuration files to include as config/<name>
+	// (`regulus backup --with-config`, #418). Only the console passes them: they
+	// are owned by root and may hold the database password, so the hub itself
+	// (and so the dashboard) never reads them. A file that cannot be read is an
+	// error, not a silent omission.
+	ConfigFiles []string
 	// WorkFactor is the scrypt work factor of age; zero means age's default.
 	// Tests lower it.
 	WorkFactor int
@@ -112,6 +118,11 @@ func Create(ctx context.Context, opts CreateOptions, w io.Writer) (Manifest, err
 			if err := copyIfExists(filepath.Join(pki, e.Name()), pkiPrefix+e.Name(), stageFile); err != nil {
 				return Manifest{}, err
 			}
+		}
+	}
+	for _, path := range opts.ConfigFiles {
+		if err := copyIfExists(path, configPrefix+filepath.Base(path), stageFile); err != nil {
+			return Manifest{}, fmt.Errorf("add %s: %w", path, err)
 		}
 	}
 	sort.Slice(m.Parts, func(i, j int) bool { return m.Parts[i].Name < m.Parts[j].Name })

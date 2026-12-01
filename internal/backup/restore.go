@@ -37,7 +37,17 @@ type Restored struct {
 	Manifest Manifest
 	// MovedTo is the directory the old files went to, empty when there were none.
 	MovedTo string
+	// ConfigDir is where the configuration files of the backup were put
+	// (data_dir/restored-config, mode 0700), empty when it had none. A restore
+	// never writes into /etc: it runs as the hub's user, and the files are for
+	// the administrator to look at and copy.
+	ConfigDir string
+	// ConfigFiles are their names.
+	ConfigFiles []string
 }
+
+// RestoredConfigDir is the directory of Restored.ConfigDir inside the data directory.
+const RestoredConfigDir = "restored-config"
 
 // Restore puts a backup into an empty data directory and database. It checks
 // the whole file first (decryption, format, schema, every checksum) in a
@@ -110,6 +120,19 @@ func Restore(ctx context.Context, r io.Reader, opts RestoreOptions) (Restored, e
 	if err := copyKeys(stage, cfg.DataDir); err != nil {
 		return undo(err)
 	}
+	if entries, err := os.ReadDir(filepath.Join(stage, "config")); err == nil && len(entries) > 0 {
+		dir := filepath.Join(cfg.DataDir, RestoredConfigDir)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return undo(err)
+		}
+		for _, e := range entries {
+			if err := copyConfig(filepath.Join(stage, "config", e.Name()), filepath.Join(dir, e.Name())); err != nil {
+				return undo(err)
+			}
+			out.ConfigFiles = append(out.ConfigFiles, e.Name())
+		}
+		out.ConfigDir = dir
+	}
 	return out, nil
 }
 
@@ -162,6 +185,7 @@ func removeNew(cfg storage.Config) {
 	}
 	_ = os.Remove(filepath.Join(cfg.DataDir, secretFile))
 	_ = os.RemoveAll(filepath.Join(cfg.DataDir, pkiDir))
+	_ = os.RemoveAll(filepath.Join(cfg.DataDir, RestoredConfigDir))
 }
 
 func openTables(stage string, m Manifest) ([]storage.ImportTable, func(), error) {
@@ -229,4 +253,21 @@ func copyKeys(stage, dataDir string) error {
 		}
 	}
 	return nil
+}
+
+// copyConfig writes one restored configuration file, replacing an earlier one
+// of an earlier restore, with mode 0600.
+func copyConfig(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	_ = os.Remove(dst)
+	f, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, cerr := io.Copy(f, in)
+	return errors.Join(cerr, f.Sync(), f.Close())
 }

@@ -1,5 +1,7 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { changePassword, fetchSessions, revokeSession, type SessionInfo } from "./api";
+import { can, changePassword, fetchSessions, revokeSession, type SessionInfo } from "./api";
+import { ApiTokens } from "./ApiTokens";
+import { useSession } from "./session";
 import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
 import { useT } from "./i18n";
@@ -33,11 +35,13 @@ export function AccountPage() {
 // AccountSecurity is the password, the second factor and the sessions: the
 // "Account and security" tab of Settings.
 export function AccountSecurity() {
+  const user = useSession()?.user;
   return (
     <>
       <PasswordForm />
       <TwoFactor />
       <Sessions />
+      {(can(user, "tokens.create") || can(user, "tokens.manage")) && <ApiTokens />}
     </>
   );
 }

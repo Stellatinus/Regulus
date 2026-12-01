@@ -297,6 +297,29 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [agents]
+      summary: Turn remote agents off (needs servers.manage and a recent proof of the password)
+      description: |
+        Stops the listener: the agents that are connected lose their connection,
+        stay enrolled and try again, so turning remote agents on again brings them
+        back. The saved choice is deleted, so the next start keeps them off.
+        Recorded in the audit log (`agents_listener_off`). Answers 409 when remote
+        agents are off already or the configuration sets `agent_listen` (change it
+        there). The request needs a JSON body: send `{}`.
+      responses:
+        "200":
+          description: Remote agents are off.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AgentListener" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Off already, or set in the configuration.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/enrollment-tokens/{id}:
     delete:
       tags: [agents]
@@ -650,6 +673,146 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/alerts:
+    get:
+      tags: [agents]
+      summary: The alerts, newest first (needs alerts.read)
+      description: >-
+        An alert says that one condition is true for one subject (a server, the
+        hub, a certificate); see `docs/alerts.md`. By default the alerts still to
+        look at, open and acknowledged; `state` takes one state, a comma-separated
+        list, or `all`. Resolved alerts are kept 90 days.
+      parameters:
+        - name: state
+          in: query
+          schema: { type: string, example: "open,acknowledged" }
+        - name: limit
+          in: query
+          description: At most this many (default 200, at most 1000).
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The alerts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Alert" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/alerts/{id}/acknowledge:
+    post:
+      tags: [agents]
+      summary: Acknowledge an open alert (needs alerts.acknowledge)
+      description: >-
+        Says that someone has seen it. An acknowledged alert stays on the list and
+        sends nothing more until it resolves. Audited (`alert_acknowledged`). Send
+        `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The alert, acknowledged.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Alert" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The alert is not open: acknowledged already, or resolved (code alert_not_open)." }
+  /api/alerts/rules:
+    get:
+      tags: [agents]
+      summary: The rule of every condition (needs alerts.read)
+      responses:
+        "200":
+          description: The rules, in the order of the design.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AlertRule" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/alerts/rules/{condition}:
+    patch:
+      tags: [agents]
+      summary: Change the rule of a condition (needs alerts.manage)
+      description: >-
+        The fields sent change, the others stay. It applies at the next
+        evaluation (every 30 seconds). Audited (`alert_rule_changed`). A number
+        that does not make sense (a percentage over 100, a critical threshold below
+        the threshold, an unknown severity) is 400 with code `alert_rule_invalid`
+        and nothing is saved. Durations are seconds, from 0 to a year.
+      parameters:
+        - name: condition
+          in: path
+          required: true
+          schema: { type: string, enum: [agent_offline, disk_full, memory_high, cpu_high, certificate_ending, update_failed, hub_lock_lost] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled: { type: boolean }
+                threshold: { type: number }
+                critical_threshold: { type: number }
+                duration_seconds: { type: integer }
+                recovery_seconds: { type: integer }
+                reminder_seconds: { type: integer }
+                severity: { type: string, enum: [warning, critical] }
+      responses:
+        "200":
+          description: The rule as it is now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertRule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/backup:
+    post:
+      tags: [accounts]
+      summary: Make and download an encrypted backup of the hub (needs backup.create and a recent proof of the password)
+      description: |
+        The answer is the file itself (`application/octet-stream`, an attachment
+        named `regulus-backup-<UTC time>.rgb`): a tar stream encrypted with the
+        passphrase of the request, in `age`'s passphrase mode. It holds the
+        database as a portable export, `secret.key` and the certificate authority
+        in `pki/`, so it is the whole authority of the hub: keep it and the
+        passphrase safe. The passphrase is never stored; without it the file
+        cannot be opened. The metrics history and the configuration files are
+        not in it (`regulus backup --with-metrics --with-config` on the machine
+        adds them). Open it with `regulus restore` on a stopped hub, or with the
+        `age` tool. One backup is made at a time (409 `backup_busy`). The audit
+        log gets `backup_created` when the file is made, `backup_downloaded` when
+        all of it was sent, and `backup_failed` when it could not be made; none
+        carries the passphrase. An API token cannot call this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passphrase]
+              properties:
+                passphrase: { type: string, minLength: 12, maxLength: 1024 }
+      responses:
+        "200":
+          description: The encrypted backup.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "400": { description: "The passphrase has fewer than 12 characters (code passphrase_short), or the body is not valid." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Backups are not available (code backup_unavailable)." }
+        "409": { description: "A backup is being made (code backup_busy)." }
+        "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
   /api/certificates:
     get:
       tags: [agents]
@@ -752,23 +915,52 @@ paths:
   /api/agents/{id}/metrics:
     get:
       tags: [agents]
-      summary: Recent metrics of an agent
+      summary: Recent metrics of an agent, or a stored range with from and to
       description: |
         The hub keeps the last hour (at most 3600 reports) in memory. Points are
         ordered oldest first. Network rates are computed from the counters of two
         consecutive reports and are null for the first report, after a counter
         reset and for a new interface.
+
+        **A range (`from` and/or `to`, #416).** Older points come from the two
+        tiers the hub stores in its database, which survive a restart: a
+        1-minute tier (default 3 days) and a 15-minute tier (default 90 days).
+        `to` defaults to now and `from` to an hour before `to`. `step` is the
+        length of one point and, here, has no upper limit; without it the hub
+        picks the shortest whole number of minutes that gives about 450 points.
+        The source follows the step: under one minute, memory; from one minute
+        the 1-minute tier; from 15 minutes the 15-minute tier; and the coarser
+        tier when `from` is older than the finer one keeps. A stored step is
+        rounded up to a whole number of the tier's buckets (`step_seconds` says
+        what it is). A request for more than **1000 points** is refused (400
+        `too_many_points`). The answer has `source`, `step_seconds` and
+        `retention_seconds` (how long the source keeps its data: a range that
+        starts before that is partly empty). A stored point has `at` at the start
+        of its step, and carries only what the history keeps: CPU, load 1, memory
+        and swap, one network entry named `total` (the physical interfaces
+        added) and one disk entry whose `used_bytes` is the fullest file system's
+        percentage of 100; load 5 and 15 and uptime are 0. `since` cannot be
+        combined with `from` or `to`. With both tiers turned off a stored range
+        is 409 `history_off`.
       parameters:
         - $ref: "#/components/parameters/AgentID"
         - name: since
           in: query
           description: Return only points received after this time.
           schema: { type: string, format: date-time }
+        - name: from
+          in: query
+          description: Start of a range (RFC 3339, included); see above.
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: End of a range (RFC 3339, excluded); see above.
+          schema: { type: string, format: date-time }
         - name: step
           in: query
           description: >-
             Average the reports into buckets of this length, a Go duration from
-            `1s` to `1h` (such as `30s` or `1m`), aligned to multiples of it
+            `1s` to `1h` (with `from` or `to`: at least `1s`, any length) (such as `30s` or `1m`), aligned to multiples of it
             since the Unix epoch. Each bucket is one point: `at` is its newest
             report's time (so `since` works as without step); CPU, load, used
             and available memory and used swap are means; totals, uptime, disks
@@ -796,9 +988,13 @@ paths:
                   points:
                     type: array
                     items: { $ref: "#/components/schemas/MetricsPoint" }
+                  source: { type: string, enum: [memory, 1m, 15m], description: Only for a range. }
+                  step_seconds: { type: integer, description: Only for a range. }
+                  retention_seconds: { type: integer, description: Only for a range. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Both stored tiers are turned off (code history_off)." }
   /api/agents/{id}/disks:
     get:
       tags: [agents]
@@ -1459,14 +1655,42 @@ paths:
   /api/audit:
     get:
       tags: [accounts]
-      summary: Recent account events, newest first (needs audit.read)
+      summary: Account events, newest first, filtered on the server (needs audit.read)
       description: >-
         The hub keeps events for 90 days. Failed logins and invalid enrollment
-        tokens, which anyone can cause, are limited to the newest 5000.
+        tokens, which anyone can cause, are limited to the newest 5000. The
+        filters apply to every entry the hub keeps and combine with AND. To read
+        the next page, send `before` with the `id` of the last entry received;
+        a page shorter than `limit` is the last one. Text is matched against the
+        English names the hub knows (an event's translated name is not seen by
+        the hub).
       parameters:
         - name: limit
           in: query
           description: How many events to return (default 100, at most 500).
+          schema: { type: integer, minimum: 1 }
+        - name: actor
+          in: query
+          description: Only the events of this account (exact name).
+          schema: { type: string }
+        - name: group
+          in: query
+          description: >-
+            Only the events of one group, read from the event's name (the same
+            rules as the dashboard). `security` is sign-in, passwords, two-factor,
+            sessions and API tokens; `accounts` is users and roles; `nodes` is
+            servers (agents, enrollment), updates and alerts; `plugins` is plugins
+            and automations; `other` is every event no other group matches.
+          schema: { type: string, enum: [security, nodes, accounts, plugins, other] }
+        - name: q
+          in: query
+          description: >-
+            Text, matched ignoring case anywhere in the account, the event name,
+            the target, the remote address and the detail (at most 200 characters).
+          schema: { type: string }
+        - name: before
+          in: query
+          description: Only entries with an `id` smaller than this, for the next page.
           schema: { type: integer, minimum: 1 }
       responses:
         "200":
@@ -2443,6 +2667,41 @@ components:
         last_used_at: { type: string, format: date-time }
         expires_at: { type: string, format: date-time }
         current: { type: boolean, description: True for the session that made the request. }
+    Alert:
+      type: object
+      required: [id, condition, subject, subject_name, state, severity, value, opened_at, updated_at, last_notified_at, acknowledged_at, resolved_at]
+      properties:
+        id: { type: integer }
+        condition: { type: string, description: "agent_offline, disk_full, memory_high, cpu_high, certificate_ending, update_failed or hub_lock_lost" }
+        subject:
+          type: string
+          description: "agent:<id>, agent:<id>:disk:<mount>, agent:<id>:update, cert:ca, cert:listener, cert:agent:<id> or hub"
+        subject_name: { type: string }
+        agent_id: { type: string }
+        state: { type: string, enum: [open, acknowledged, resolved] }
+        severity: { type: string, enum: [warning, critical] }
+        value: { type: [number, "null"], description: "The number that tripped the rule (a percentage, or days)." }
+        args: { type: object, additionalProperties: { type: string }, description: "What a message about the alert is built from (server, mount, percent, days...)." }
+        opened_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        last_notified_at: { type: string, format: date-time }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        acknowledged_by: { type: string }
+        resolved_at: { type: [string, "null"], format: date-time }
+        resolve_reason: { type: string, description: "recovered, subject_gone or rule_disabled" }
+    AlertRule:
+      type: object
+      required: [condition, enabled, threshold, critical_threshold, duration_seconds, recovery_seconds, reminder_seconds, severity, effective_recovery_seconds]
+      properties:
+        condition: { type: string }
+        enabled: { type: boolean }
+        threshold: { type: number, description: "A percentage (disk, memory, CPU) or days (certificate); at or above for a percentage, at or below for days." }
+        critical_threshold: { type: number, description: "0 means one severity." }
+        duration_seconds: { type: integer, description: "How long the condition must hold before the alert opens." }
+        recovery_seconds: { type: integer, description: "How long it must be false before the alert resolves; 0 means the duration (never under a minute)." }
+        reminder_seconds: { type: integer, description: "0 means no reminder." }
+        severity: { type: string, enum: [warning, critical] }
+        effective_recovery_seconds: { type: integer }
     AuditEntry:
       type: object
       required: [id, at, actor, event, target, remote, detail]

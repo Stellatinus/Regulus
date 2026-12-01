@@ -366,22 +366,97 @@ func nameOr(name, fallback string) string {
 // Authorize checks that the agent may connect with the certificate that has
 // this serial number: the agent exists, is not revoked, and the certificate is
 // the one the hub issued for it.
+//
+// After a renewal (#128) the serial of the certificate it replaced is accepted
+// too, until RenewOverlap has passed or the agent has connected with the new
+// one: an answer that never reached the agent must not lock it out.
 func (s *Service) Authorize(ctx context.Context, id, serial string) error {
 	var (
-		want    string
-		revoked sql.NullString
+		want       string
+		revoked    sql.NullString
+		prev, till sql.NullString
 	)
-	err := s.rd.QueryRowContext(ctx, `SELECT cert_serial, revoked_at FROM agents WHERE id = ?`, id).Scan(&want, &revoked)
+	err := s.rd.QueryRowContext(ctx, `SELECT cert_serial, revoked_at, cert_prev_serial, cert_prev_until FROM agents WHERE id = ?`, id).Scan(&want, &revoked, &prev, &till)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if revoked.Valid || want != serial {
+	if revoked.Valid {
 		return ErrRevoked
 	}
-	return nil
+	if want == serial {
+		return nil
+	}
+	if prev.Valid && prev.String == serial && till.Valid && till.String > ts(s.now()) {
+		return nil
+	}
+	return ErrRevoked
+}
+
+// SetClock replaces the clock the service reads (time.Now). Tests of the hub use
+// it to enroll an agent whose certificate is about to end.
+func (s *Service) SetClock(now func() time.Time) { s.now = now }
+
+// RenewWindow is how much of its life a certificate must have left before the
+// hub renews it: a little more than the year in which an agent asks (#128), so
+// an agent whose clock is slightly off is not refused for being early.
+const RenewWindow = 400 * 24 * time.Hour
+
+// RenewOverlap is how long the certificate that was replaced keeps working.
+const RenewOverlap = 7 * 24 * time.Hour
+
+// EventCertRenewed is the audit event of a renewal.
+const EventCertRenewed = "agent_cert_renewed"
+
+// ErrNotDue is the answer to a renewal asked for too early.
+var ErrNotDue = errors.New("the certificate is not due for renewal yet")
+
+// Renewed is a certificate that replaced another.
+type Renewed struct {
+	CertificateDER []byte
+	NotAfter       time.Time
+}
+
+// Renew gives an agent a new client certificate for the key of csrDER, over
+// the connection it made with the certificate that has serial and ends at
+// notAfter. It is for an agent that is enrolled and not revoked and whose
+// current certificate has at most RenewWindow left. The new serial replaces the
+// old one in a single statement that also checks the old one is still the
+// current: of two renewals started from the same certificate, one wins; a certificate
+// that was replaced more than RenewOverlap ago, or by a renewal the agent has
+// already used, cannot renew (ErrRevoked). The old
+// serial still works for RenewOverlap (see Authorize).
+func (s *Service) Renew(ctx context.Context, id, serial string, notAfter time.Time, csrDER []byte) (Renewed, error) {
+	now := s.now()
+	if notAfter.Sub(now) > RenewWindow {
+		return Renewed{}, ErrNotDue
+	}
+	certDER, newSerial, err := s.ca.SignClient(csrDER, id, now)
+	if err != nil {
+		return Renewed{}, &RequestError{err}
+	}
+	leaf, err := x509.ParseCertificate(certDER)
+	if err != nil {
+		return Renewed{}, err
+	}
+	// The certificate the agent holds becomes the one that still works. It is
+	// the current one, or, when an answer never arrived and the agent asks
+	// again with the certificate it still has, the previous one (within the
+	// overlap): it is then the only one the agent is known to hold.
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE agents SET cert_prev_serial = ?, cert_prev_until = ?, cert_serial = ?, cert_not_after = ?
+		 WHERE id = ? AND revoked_at IS NULL AND (cert_serial = ? OR (cert_prev_serial = ? AND cert_prev_until > ?))`,
+		serial, ts(now.Add(RenewOverlap)), newSerial, ts(leaf.NotAfter), id, serial, serial, ts(now))
+	if err != nil {
+		return Renewed{}, err
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return Renewed{}, ErrRevoked
+	}
+	s.record(ctx, "", EventCertRenewed, id, "until "+leaf.NotAfter.UTC().Format("2006-01-02"))
+	return Renewed{CertificateDER: certDER, NotAfter: leaf.NotAfter}, nil
 }
 
 // CertificateSeen records when the certificate an agent connected with ends,
@@ -390,6 +465,13 @@ func (s *Service) Authorize(ctx context.Context, id, serial string) error {
 // can run on every connection.
 func (s *Service) CertificateSeen(ctx context.Context, id, serial string, notAfter time.Time) error {
 	end := ts(notAfter)
+	// The agent connected with the certificate of its last renewal: the one it
+	// replaced is not needed any more (#128).
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE agents SET cert_prev_serial = NULL, cert_prev_until = NULL WHERE id = ? AND cert_serial = ? AND cert_prev_serial IS NOT NULL`,
+		id, serial); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE agents SET cert_not_after = ? WHERE id = ? AND cert_serial = ? AND (cert_not_after IS NULL OR cert_not_after <> ?)`,
 		end, id, serial, end)

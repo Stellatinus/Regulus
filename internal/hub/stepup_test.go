@@ -25,6 +25,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		body         any
 	}{
 		{"PUT", "/api/agents/listener", map[string]any{"port": 8443}},
+		{"DELETE", "/api/agents/listener", struct{}{}},
 		{"POST", "/api/enrollment-tokens", map[string]string{"name": "db1"}},
 		{"DELETE", "/api/agents/agent-nope", struct{}{}},
 		{"PUT", "/api/updates/settings", map[string]string{"mode": "notify"}},
@@ -34,6 +35,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
 		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
+		{"POST", "/api/backup", map[string]string{"passphrase": "a long enough passphrase"}},
 	}
 	for _, r := range routes {
 		rec := admin.do(r.method, r.path, r.body)

@@ -44,7 +44,7 @@ func RequireAnyPermission(permissions []string, next http.Handler) http.Handler 
 //	PATCH  /api/users/{username}       change role or enable/disable
 //	DELETE /api/users/{username}       delete an account
 //	POST   /api/users/{username}/reset make a one-time password reset token
-//	GET    /api/audit                  recent account events
+//	GET    /api/audit                  account events (filters: actor, group, q, before, limit)
 //	GET    /api/roles                  the roles and the permissions (users.manage or roles.manage)
 //	POST   /api/roles                  create a role
 //	PATCH  /api/roles/{name}           change a custom role
@@ -221,7 +221,21 @@ func (s *Service) handleAudit(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
-	entries, err := s.Audit(r.Context(), limit)
+	q := r.URL.Query()
+	f := AuditFilter{Actor: q.Get("actor"), Group: q.Get("group"), Query: q.Get("q")}
+	if f.Group != "" && !ValidAuditGroup(f.Group) {
+		writeErrorCode(w, http.StatusBadRequest, "group is not one of security, nodes, accounts, plugins, other", codeInvalidGroup)
+		return
+	}
+	if v := q.Get("before"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 {
+			writeErrorCode(w, http.StatusBadRequest, "before must be an entry id", codeInvalidBefore)
+			return
+		}
+		f.Before = n
+	}
+	entries, err := s.AuditFiltered(r.Context(), f, limit)
 	if err != nil {
 		s.fail(w, err)
 		return

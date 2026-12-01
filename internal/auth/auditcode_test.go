@@ -14,7 +14,7 @@ func TestAuditEntriesKeepTheirCodeAndArguments(t *testing.T) {
 	s.RecordCode(ctx, "hub", "update_agent_updated", "a1", "v1 to v2", CodeFromTo, "from", "v1", "to", "v2")
 	s.audit(ctx, "hub", "something", "", "free text") // no code
 
-	all, err := s.store.listAudit(ctx, 100)
+	all, err := s.store.listAudit(ctx, AuditFilter{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestAuditRowWithoutCodeStillReads(t *testing.T) {
 	if _, err := s.store.db.ExecContext(ctx, `INSERT INTO audit_log (at, actor, event, target, remote, detail) VALUES ('2020-01-01T00:00:00Z', 'a', 'login', '', '', 'old text')`); err != nil {
 		t.Fatal(err)
 	}
-	all, err := s.store.listAudit(ctx, 10)
+	all, err := s.store.listAudit(ctx, AuditFilter{}, 10)
 	if err != nil || len(all) == 0 {
 		t.Fatalf("list = %v, %v", all, err)
 	}
@@ -61,7 +61,7 @@ func TestFailedPasswordCheckIsRecordedWithACode(t *testing.T) {
 	if err := s.checkPasswordFor(ctx, admin, "definitely not the password", "re-authentication", CodeReauthentication); err == nil {
 		t.Fatal("a wrong password was accepted")
 	}
-	all, err := s.store.listAudit(ctx, 100)
+	all, err := s.store.listAudit(ctx, AuditFilter{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { UninstallCommand } from "./UninstallCommand";
 import { lastContact, needsUpdate, roleLabel, statusLabel, versionNote } from "./AgentList";
 import type { Agent, MetricsPoint } from "./api";
 import { daysLeft } from "./CertificateBanner";
@@ -325,6 +326,7 @@ function ConnectionNotice({ agent }: { agent: Agent }) {
         {lastKnown ? `: ${since}` : null}
       </p>
       <p>{detail}</p>
+      {agent.status === "revoked" && <UninstallCommand />}
       {lastKnown && <p className="muted">{t("servers.server.lastKnown")}</p>}
     </div>
   );

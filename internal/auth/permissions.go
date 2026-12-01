@@ -32,6 +32,16 @@ const (
 	// PermPluginsManage: the plugin store. Installing a plugin puts code on the
 	// servers, so it is not given to roles by default (admin has everything).
 	PermPluginsManage = "plugins.manage"
+	// PermBackupCreate: make and download a backup of the hub (#418). A backup
+	// holds the CA key and the key that opens the two-factor secrets, so it is
+	// not given to roles by default (admin has everything) and needs the proof
+	// of the password.
+	PermBackupCreate = "backup.create"
+	// The alerts (#415, docs/alerts.md): see them and the rules; acknowledge one;
+	// change the rules.
+	PermAlertsRead        = "alerts.read"
+	PermAlertsAcknowledge = "alerts.acknowledge"
+	PermAlertsManage      = "alerts.manage"
 )
 
 var catalogue = []Permission{
@@ -45,6 +55,10 @@ var catalogue = []Permission{
 	{PermTokensCreate, "Make, list and revoke their own API tokens"},
 	{PermTokensManage, "List and revoke anybody's API tokens, and make tokens that never expire"},
 	{PermPluginsManage, "See the plugin store, and install, update and remove plugins"},
+	{PermBackupCreate, "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority"},
+	{PermAlertsRead, "See the alerts and the rules that raise them"},
+	{PermAlertsAcknowledge, "Acknowledge an alert: say that someone has seen it"},
+	{PermAlertsManage, "Change the alert rules: what raises an alert, from which level and for how long"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 
@@ -81,8 +95,8 @@ type builtinRole struct {
 
 var builtinRoles = []builtinRole{
 	{name: RoleAdmin, description: "Everything, including accounts and roles", all: true},
-	{name: RoleOperator, description: "Works with the servers; does not manage accounts", perms: []string{PermServersRead, PermServersManage, PermLayoutEdit, PermInventoryRead}},
-	{name: RoleViewer, description: "Read only", perms: []string{PermServersRead, PermLayoutEdit}},
+	{name: RoleOperator, description: "Works with the servers; does not manage accounts", perms: []string{PermServersRead, PermServersManage, PermLayoutEdit, PermInventoryRead, PermAlertsRead, PermAlertsAcknowledge}},
+	{name: RoleViewer, description: "Read only", perms: []string{PermServersRead, PermLayoutEdit, PermAlertsRead}},
 }
 
 func builtin(name Role) (builtinRole, bool) {

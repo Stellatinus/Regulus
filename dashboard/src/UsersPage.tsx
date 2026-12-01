@@ -4,6 +4,8 @@ import {
   createUser,
   deleteUser,
   fetchAudit,
+  type AuditEntry,
+  type AuditQuery,
   fetchRoles,
   fetchSecurity,
   fetchUsers,
@@ -21,7 +23,7 @@ import {
 } from "./api";
 import { formatAgo } from "./format";
 import { auditEntryDetail, eventText } from "./hubTexts";
-import { AUDIT_GROUPS, auditGroup, type AuditGroup } from "./auditGroups";
+import { AUDIT_GROUPS, type AuditGroup } from "./auditGroups";
 import { RolesPanel } from "./RolesPanel";
 import { useT } from "./i18n";
 import { useSession } from "./session";
@@ -369,13 +371,38 @@ const GROUP_LABEL: Record<AuditGroup, MessageKey> = {
 // the event groups and the entries. The hub's API cannot filter yet, so the
 // search and the filters work on the entries loaded (the last 100); #514 says
 // the server side is a separate issue.
+// AUDIT_PAGE is how many entries one request asks for.
+const AUDIT_PAGE = 100;
+
 function Audit() {
   const t = useT();
-  const load = useCallback((signal: AbortSignal) => fetchAudit(100, signal), []);
-  const [entries, reload] = useApiList(load);
   const [search, setSearch] = useState("");
   const [account, setAccount] = useState("");
   const [group, setGroup] = useState<AuditGroup | "all">("all");
+  // The hub searches and filters every entry it keeps (#565); the text is sent
+  // once typing pauses.
+  const [needle, setNeedle] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => setNeedle(search.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [search]);
+  const query = useMemo<AuditQuery>(
+    () => ({ actor: account || undefined, group: group === "all" ? undefined : group, q: needle || undefined }),
+    [account, group, needle],
+  );
+  const load = useCallback((signal: AbortSignal) => fetchAudit(AUDIT_PAGE, signal, query), [query]);
+  const [entries, reload] = useApiList(load);
+  // Older pages, appended by "Load more". They belong to the first page that
+  // preceded them (`base`) and count for nothing once a new query or a refresh
+  // replaces it.
+  const [olderState, setOlder] = useState<{ base: unknown; items: AuditEntry[]; done: boolean; busy: boolean; error: string }>({
+    base: null,
+    items: [],
+    done: false,
+    busy: false,
+    error: "",
+  });
+  const older = olderState.base === entries ? olderState : { base: entries, items: [], done: false, busy: false, error: "" };
   const [filterOpen, setFilterOpen] = useState(false);
   const filterWrapper = useRef<HTMLDivElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
@@ -399,20 +426,28 @@ function Audit() {
     };
   }, [filterOpen]);
 
-  const items = useMemo(() => (entries.kind === "ready" ? entries.items : []), [entries]);
-  // The accounts and the groups come from the entries themselves, not from a list.
-  const accounts = useMemo(() => [...new Set(items.map((a) => a.actor).filter(Boolean))].sort((x, y) => x.localeCompare(y)), [items]);
-  const groups = useMemo(() => AUDIT_GROUPS.filter((g) => items.some((a) => auditGroup(a.event) === g)), [items]);
+  const items = useMemo(() => (entries.kind === "ready" ? [...entries.items, ...older.items] : []), [entries, older.items]);
+  // The accounts offered are the ones seen so far: they are kept while a
+  // filter narrows the list, or the chosen account would be the only one left.
+  const [seen, setSeen] = useState<string[]>([]);
+  const unseen = [...items.map((a) => a.actor), account].filter((a) => a && !seen.includes(a));
+  if (unseen.length > 0) setSeen([...seen, ...new Set(unseen)]);
+  const accounts = useMemo(() => [...seen].sort((x, y) => x.localeCompare(y)), [seen]);
+  const groups = AUDIT_GROUPS;
   const active = (account ? 1 : 0) + (group !== "all" ? 1 : 0);
-
-  const needle = search.trim().toLowerCase();
-  const shown = items.filter(
-    (a) =>
-      (account === "" || a.actor === account) &&
-      (group === "all" || auditGroup(a.event) === group) &&
-      (!needle ||
-        [a.actor, a.event, eventText(t, a.event), a.target, a.remote, a.detail ? auditEntryDetail(t, a) : ""].some((v) => (v ?? "").toLowerCase().includes(needle))),
-  );
+  const shown = items;
+  const canLoadMore = entries.kind === "ready" && !older.done && items.length > 0 && items.length % AUDIT_PAGE === 0;
+  const loadMore = () => {
+    const last = items[items.length - 1];
+    if (!last) return;
+    const base = entries;
+    const mine = (o: typeof olderState) => (o.base === base ? o : { base, items: [], done: false, busy: false, error: "" });
+    setOlder((o) => ({ ...mine(o), busy: true, error: "" }));
+    fetchAudit(AUDIT_PAGE, undefined, { ...query, before: last.id }).then(
+      (page) => setOlder((o) => ({ base, items: [...mine(o).items, ...page], done: page.length < AUDIT_PAGE, busy: false, error: "" })),
+      (err: unknown) => setOlder((o) => ({ ...mine(o), busy: false, error: errorMessage(err) })),
+    );
+  };
   const clear = () => {
     setAccount("");
     setGroup("all");
@@ -516,8 +551,8 @@ function Audit() {
       )}
       {entries.kind === "loading" && <p>{t("users.loading")}</p>}
       {entries.kind === "error" && <p role="alert">{t("users.audit.loadFailed", { message: entries.message })}</p>}
-      {entries.kind === "ready" && entries.items.length === 0 && <p>{t("users.audit.empty")}</p>}
-      {entries.kind === "ready" && entries.items.length > 0 && shown.length === 0 && <p>{t("users.audit.noMatch")}</p>}
+      {entries.kind === "ready" && entries.items.length === 0 && !(account || group !== "all" || needle) && <p>{t("users.audit.empty")}</p>}
+      {entries.kind === "ready" && entries.items.length === 0 && (account || group !== "all" || needle) && <p>{t("users.audit.noMatch")}</p>}
       {entries.kind === "ready" && shown.length > 0 && (
         <table className="cards">
           <thead>
@@ -543,6 +578,14 @@ function Audit() {
             ))}
           </tbody>
         </table>
+      )}
+      {older.error && <p role="alert">{t("users.audit.loadFailed", { message: older.error })}</p>}
+      {canLoadMore && (
+        <p>
+          <button type="button" className="btn" disabled={older.busy} onClick={loadMore}>
+            {older.busy ? t("users.audit.loadingMore") : t("users.audit.loadMore")}
+          </button>
+        </p>
       )}
     </section>
   );
