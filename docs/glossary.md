@@ -146,6 +146,11 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Pinned identity** (*identità fissata*): the one signer (the certificate subject of a Sigstore signature) and issuer a source's index must be signed by. The official one is built into Regulus; a `custom` source names its own. An index signed by any other identity is refused ([plugins/store.md](plugins/store.md), "The pin").
 - **`regulus plugin check`**: the command that runs the hub's checks on a plugin directory (manifest, `api` and `requires`, the files it names), for plugin authors and their CI ([plugins/manifest.md](plugins/manifest.md), "Checking a manifest").
 
+- **Test-only plugin** (`test_only: true` in `plugin.yaml`, #627): a fixture of the platform that breaks on purpose (`plugins/example-broken`); its name says *(test only)*, and the store's helper refuses to install it. See [the test plugin](plugins/test-plugin.md).
+- **Lab** (*Settings → Lab*, #598): experimental interface options kept in this browser only; they can change or go away.
+- **`settings.view`** (#621): the permission for the system categories of Settings and the Automations section; `admin` only by default. A person is shown only what they can use.
+- **Channel** (of the alerts, #650): where a message about an alert goes, an email or a signed webhook; made and tested through `/api/alerts/channels`, never shown with its password, URL or secret.
+
 ## Naming plan
 
 - **Who decides.** The maintainer decides the final nomenclature, later, and it is explained in this file.
