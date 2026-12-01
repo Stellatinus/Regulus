@@ -76,6 +76,10 @@ A plugin has at most one tab. The tab is placed after **General**. Other keys un
 
 `command` and `module` are paths **relative to the plugin directory and inside it**: no leading `/`, no `..`, no `\`, already clean (`bin/x`, not `./bin/x` or `bin//x`). When the plugin starts, symbolic links are followed and the result must still be inside the plugin directory and be an executable regular file. `args` are passed as they are; no shell is involved.
 
+### `test_only`
+
+`test_only: true` marks a **fixture of the platform** that breaks on purpose ([the test plugin](test-plugin.md), #627). The `name` must contain *test only*, and the store's root helper refuses a package with this key (`test_only`), so it is installed only from a directory on a development hub. A real plugin never sets it.
+
 ### Permissions
 
 Each permission has an `id` that starts with the plugin id and a dot (`docker.containers.read`), and a `description`, which is what an administrator reads before allowing it. An id may appear only once.

@@ -110,6 +110,7 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.error.plugin_unhealthy": "Il plugin è stato installato ma non diventa sano, quindi non funziona. Resta installato: guarda il suo stato nella pagina Plugin, poi riparalo o rimuovilo.",
   "store.error.helper_timeout": "L'assistente root non ha risposto entro due minuti. Controlla se la modifica è stata fatta prima di riprovare.",
   "store.error.helper_failed": "L'assistente root ha rifiutato la modifica ({code}).",
+  "store.error.helper.test_only": "Questo pacchetto è un oggetto di prova della piattaforma. Lo store non lo installa mai.",
   "store.error.helper.not_verified": "Non è stato possibile verificare l'indice firmato o il pacchetto.",
   "store.error.helper.checksum": "Il pacchetto non corrisponde al checksum dell'indice firmato.",
   "store.error.helper.incompatible": "Questa versione non può essere eseguita su questo hub.",

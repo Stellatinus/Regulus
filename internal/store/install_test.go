@@ -414,6 +414,10 @@ func TestHelperRefusesWhatTheHubCouldNotCatch(t *testing.T) {
 		{"manifest names a module that is not there", func(t *testing.T, e *env2) {
 			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: manifestYAML("disks", "0.1.0")}), nil)
 		}, CodeBadManifest},
+		{"a test fixture (test_only) is never installed from the store (#627)", func(t *testing.T, e *env2) {
+			m := "id: disks\nversion: 0.1.0\nname: Disks (test only)\napi: 1\ntest_only: true\ncomponents:\n  ui:\n    module: ui/disks.js\n"
+			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: m}, entry{name: "disks/ui/disks.js", mode: 0o644, body: "export {}"}), nil)
+		}, CodeTestOnly},
 		{"a program that is not executable", func(t *testing.T, e *env2) {
 			m := "id: disks\nversion: 0.1.0\nname: D\napi: 1\ncomponents:\n  hub:\n    command: bin/x\n"
 			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: m}, entry{name: "disks/bin/x", mode: 0o644, body: "x"}), nil)

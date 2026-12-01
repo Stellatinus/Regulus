@@ -61,6 +61,10 @@ type Manifest struct {
 	// permissions an administrator can give to roles (#61); the plugin gets
 	// none of them by itself (regulus-plugins#1).
 	Permissions []Permission `yaml:"permissions"`
+	// TestOnly marks a fixture of the platform that breaks on purpose (#627). The
+	// name must say so, and the store's helper refuses to install it from an
+	// index: it is only installed from a directory on a development hub.
+	TestOnly bool `yaml:"test_only"`
 	// Provides names integration points other plugins can use. Reserved: no
 	// plugin can depend on another yet (docs/plugins/README.md).
 	Provides []string `yaml:"provides"`
@@ -162,6 +166,9 @@ func (m Manifest) Validate() error {
 	}
 	if strings.TrimSpace(m.Name) == "" {
 		return errors.New("name must not be empty")
+	}
+	if m.TestOnly && !strings.Contains(strings.ToLower(m.Name), "test only") {
+		return errors.New(`a test_only plugin must say so in its name ("... (test only)"), so nobody takes it for a real one`)
 	}
 	if m.API == 0 {
 		return errors.New("api must name the plugin API version the plugin speaks (1)")

@@ -22,14 +22,17 @@ import (
 // Codes of a failed Result. They are part of the API (docs/http-api.md): the
 // dashboard translates them.
 const (
-	CodeBadRequest       = "bad_request"
-	CodeUnknownSource    = "unknown_source"
-	CodeNotVerified      = "not_verified"
-	CodeIncompatible     = "incompatible"
-	CodeYanked           = "yanked"
-	CodeChecksum         = "checksum"
-	CodeUnsafePackage    = "unsafe_package"
-	CodeBadManifest      = "bad_manifest"
+	CodeBadRequest    = "bad_request"
+	CodeUnknownSource = "unknown_source"
+	CodeNotVerified   = "not_verified"
+	CodeIncompatible  = "incompatible"
+	CodeYanked        = "yanked"
+	CodeChecksum      = "checksum"
+	CodeUnsafePackage = "unsafe_package"
+	CodeBadManifest   = "bad_manifest"
+	// CodeTestOnly: the package is a fixture of the platform (test_only in its
+	// manifest), which the store never installs (#627).
+	CodeTestOnly         = "test_only"
 	CodeAlreadyInstalled = "already_installed"
 	CodeNotInstalled     = "not_installed"
 	CodeSourceMismatch   = "source_mismatch"
@@ -410,6 +413,9 @@ func checkUnpacked(dir, id, version string) *applyError {
 	m, err := plugin.ParseManifest(f)
 	if err != nil {
 		return failErr(CodeBadManifest, err, "plugin.yaml is not valid")
+	}
+	if m.TestOnly {
+		return fail(CodeTestOnly, "%s is a test fixture (test_only): it is installed from a directory on a development hub, never from the store", m.ID)
 	}
 	if m.ID != id || m.Version != version {
 		return fail(CodeBadManifest, "plugin.yaml says %s %s, the index %s %s", m.ID, m.Version, id, version)

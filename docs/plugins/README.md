@@ -36,6 +36,8 @@ The code is in `internal/plugin` (manifest, discovery, supervisor), `internal/pl
 | Third-party plugins | regulus-plugins#3 | after the internal system is stable |
 | Skills for the AI assistant | #68 | `skills` is not accepted in the manifest yet |
 
+The platform has a **test plugin that breaks on purpose**, never in the store: [the test plugin](test-plugin.md).
+
 ## Core and plugins are versioned separately
 
 The **core** (hub, agent, dashboard) has one version number and one release (`vX.Y.Z`). Each **plugin** has its own version and is released on its own, with tags of the form `plugin/<id>/vX.Y.Z` *(proposed)*. A plugin can therefore be updated without updating the core, and the other way round. The release listing of the core already ignores those tags and reads further pages when plugin releases fill the first one (#213).

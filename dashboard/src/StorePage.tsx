@@ -131,6 +131,7 @@ const HELPER_CODES = new Set([
   "source_mismatch",
   "hand_installed",
   "plugins_dir",
+  "test_only",
   "internal",
 ]);
 

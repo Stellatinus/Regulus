@@ -108,6 +108,7 @@ export const store = {
   "store.error.plugin_unhealthy": "The plugin was installed but does not become healthy, so it is not working. It stays installed: see its state on the Plugins page, then repair or remove it.",
   "store.error.helper_timeout": "The root helper did not answer within two minutes. Check whether the change was made before trying again.",
   "store.error.helper_failed": "The root helper refused the change ({code}).",
+  "store.error.helper.test_only": "This package is a test fixture of the platform. The store never installs it.",
   "store.error.helper.not_verified": "The signed index or the package could not be verified.",
   "store.error.helper.checksum": "The package does not match the checksum in the signed index.",
   "store.error.helper.incompatible": "This version cannot run on this hub.",

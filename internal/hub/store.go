@@ -124,7 +124,7 @@ func storeStatus(err error) int {
 	case store.ErrCodeHelperFailed:
 		switch e.Helper {
 		case store.CodeNotVerified, store.CodeIncompatible, store.CodeYanked, store.CodeChecksum, store.CodeUnsafePackage,
-			store.CodeBadManifest, store.CodeBadRequest, store.CodeUnknownSource:
+			store.CodeBadManifest, store.CodeBadRequest, store.CodeUnknownSource, store.CodeTestOnly:
 			return http.StatusUnprocessableEntity
 		case store.CodeAlreadyInstalled, store.CodeNotInstalled, store.CodeSourceMismatch, store.CodeHandInstalled:
 			return http.StatusConflict
