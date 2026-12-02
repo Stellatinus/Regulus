@@ -541,4 +541,3 @@ func TestOpenTunnelNeedsAnId(t *testing.T) {
 		t.Fatalf("result = %v", res)
 	}
 }
-
