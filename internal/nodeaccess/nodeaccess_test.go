@@ -73,6 +73,9 @@ func (f *fakeHost) write(abs, content string, mode os.FileMode) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		f.t.Fatal(err)
 	}
+	// A file left by an earlier write may be read-only (0440): a process that is
+	// not root cannot open it for writing, so it is replaced.
+	_ = os.Remove(p)
 	if err := os.WriteFile(p, []byte(content), mode); err != nil {
 		f.t.Fatal(err)
 	}

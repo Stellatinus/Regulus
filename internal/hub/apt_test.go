@@ -88,16 +88,16 @@ func (b *aptBox) serve(t *testing.T, dir string) {
 			b.mu.Lock()
 			b.ops = append(b.ops, req.Op)
 			res := apt.Result{ID: req.ID, Op: req.Op, Outcome: apt.OutcomeDone, Message: req.Op + " finished"}
-			switch {
-			case req.Op == b.failOn:
+			switch req.Op {
+			case b.failOn:
 				res.Outcome, res.Message, res.Code = apt.OutcomeFailed, req.Op+" failed: exit status 100", apt.CodeFailed
 				res.Args = map[string]string{"op": req.Op, "detail": "E: Could not get lock"}
-			case req.Op == apt.OpUpdate:
+			case apt.OpUpdate:
 				b.refreshT = time.Now()
-			case req.Op == apt.OpUpgrade:
+			case apt.OpUpgrade:
 				b.pending, b.reboot = nil, true
 				_ = os.WriteFile(b.rebootFile, nil, 0o644)
-			case req.Op == apt.OpUpgradeSecurity:
+			case apt.OpUpgradeSecurity:
 				var left []string
 				for _, p := range b.pending {
 					if !strings.HasSuffix(p, ":security") {

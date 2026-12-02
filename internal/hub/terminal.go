@@ -473,10 +473,6 @@ func (t *terminalService) Serve(w http.ResponseWriter, r *http.Request) {
 	if !t.stateRefusal(w, r, user, agentID) {
 		return
 	}
-	cols, _ := strconv.Atoi(q.Get("cols"))
-	rows, _ := strconv.Atoi(q.Get("rows"))
-	cols, rows = nodessh.ClampSize(cols, rows)
-
 	ctx, cancel := context.WithCancelCause(context.WithoutCancel(r.Context()))
 	defer cancel(nil)
 	sess := &terminalSession{userID: user.ID, user: user.Username, agentID: agentID, started: time.Now()}

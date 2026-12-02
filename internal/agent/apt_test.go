@@ -21,11 +21,10 @@ import (
 // aptMachine is a pretend machine: the commands apt would be asked, answered
 // from a state a test changes.
 type aptMachine struct {
-	mu      sync.Mutex
-	list    string
-	sim     string
-	holds   string
-	changed int
+	mu    sync.Mutex
+	list  string
+	sim   string
+	holds string
 }
 
 func (m *aptMachine) Run(_ context.Context, name string, args ...string) ([]byte, error) {

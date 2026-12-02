@@ -278,20 +278,20 @@ func (s *agentServer) Tunnel(stream grpc.BidiStreamingServer[agentv1.TunnelReque
 
 	// Frames to the agent come from the connection, in pieces of at most
 	// tunnelFrameMax.
-	sent := make(chan error, 1)
+	sent := make(chan struct{})
 	go func() {
+		defer close(sent)
 		buf := make([]byte, tunnelFrameMax)
 		for {
 			n, err := conn.out.read(buf, nil)
 			if n > 0 {
 				if serr := stream.Send(&agentv1.TunnelResponse{Frame: &agentv1.TunnelResponse_Data{Data: append([]byte(nil), buf[:n]...)}}); serr != nil {
 					conn.remoteGone()
-					sent <- serr
 					return
 				}
 			}
 			if err != nil {
-				sent <- stream.Send(&agentv1.TunnelResponse{Frame: &agentv1.TunnelResponse_Close{Close: ""}})
+				_ = stream.Send(&agentv1.TunnelResponse{Frame: &agentv1.TunnelResponse_Close{Close: ""}})
 				return
 			}
 		}

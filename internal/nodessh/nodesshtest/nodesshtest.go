@@ -214,16 +214,16 @@ func (s *Server) session(ch ssh.Channel, reqs <-chan *ssh.Request) {
 			}
 			cmd := strings.TrimSpace(string(line))
 			line = line[:0]
-			switch {
-			case cmd == "":
-			case cmd == "exit":
+			switch cmd {
+			case "":
+			case "exit":
 				_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{0}))
 				return
-			case cmd == "size":
+			case "size":
 				s.mu.Lock()
 				_, _ = fmt.Fprintf(ch, "size %dx%d\r\n", s.cols, s.rows)
 				s.mu.Unlock()
-			case cmd == "big":
+			case "big":
 				_, _ = ch.Write(bytes.Repeat([]byte("0123456789abcdef"), 6400)) // 100 KiB
 				_, _ = io.WriteString(ch, "\r\nbig done\r\n")
 			default:

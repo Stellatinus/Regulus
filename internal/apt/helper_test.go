@@ -196,7 +196,7 @@ func TestRequestDirIsUnderTheDataDir(t *testing.T) {
 	if got := Dir("/var/lib/regulus"); got != "/var/lib/regulus/apt-apply" {
 		t.Errorf("Dir = %q", got)
 	}
-	if NewID() == NewID() {
+	if a, b := NewID(), NewID(); a == b {
 		t.Error("two requests got the same id")
 	}
 }
