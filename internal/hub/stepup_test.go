@@ -31,6 +31,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"PUT", "/api/updates/settings", map[string]string{"mode": "notify"}},
 		{"POST", "/api/updates/rollout", map[string]any{}},
 		{"POST", "/api/updates/apply", map[string]any{}},
+		{"POST", "/api/updates/apt/apply", map[string]any{"agents": []string{"x"}, "scope": "all", "confirm": true}},
 		{"POST", "/api/store/plugins/disks/install", map[string]any{}},
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
@@ -48,7 +49,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		}
 	}
 	// Reading and harmless actions are not affected.
-	for _, r := range []struct{ method, path string }{{"GET", "/api/enrollment-tokens"}, {"GET", "/api/updates"}, {"POST", "/api/updates/rollout/stop"}} {
+	for _, r := range []struct{ method, path string }{{"GET", "/api/enrollment-tokens"}, {"GET", "/api/updates"}, {"POST", "/api/updates/rollout/stop"}, {"GET", "/api/updates/apt"}, {"POST", "/api/updates/apt/refresh"}, {"POST", "/api/updates/apt/stop"}} {
 		var body any
 		if r.method == "POST" {
 			body = map[string]any{}

@@ -65,6 +65,12 @@ const (
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size
 	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
+
+	// Packages of the operating system (#451).
+	CodeAptStarted    = "apt_started"     // servers, scope (empty for a refresh, security or all for an apply)
+	CodeAptServerDone = "apt_server_done" // op, upgradable, security (what is left)
+	CodeAptFailed     = "apt_failed"      // op, detail: the helper's own text, English
+	CodeAptFinished   = "apt_finished"    // state: stopped, done or failed
 )
 
 type codeKey struct{}

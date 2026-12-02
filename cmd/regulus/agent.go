@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/CodexCircle/Regulus/internal/agent"
+	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/config"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/logging"
@@ -95,6 +96,13 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 				log.Warn("the Sigstore trusted root could not be fetched: releases are verified with the root compiled into this binary, which does not know about keys revoked since", "reason", st.Reason)
 			}
 		})}
+	}
+	// The state of the operating system's packages is always read (without
+	// privileges); the commands that change it go through the root helper, which
+	// the installer sets up together with the agent's own updates (#451).
+	opts.Apt = agent.AptOptions{Enabled: true}
+	if cfg.Updates {
+		opts.Apt.Dir = apt.Dir(cfg.DataDir)
 	}
 	// Plugins run beside the agent, each in its own process: nothing they do
 	// reaches agent.Run, and the agent stops them when it stops. Their state

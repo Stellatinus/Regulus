@@ -82,6 +82,12 @@ type AgentInfo struct {
 	// history.
 	PluginsEnabled bool
 	Plugins        []*agentv1.PluginStatus
+	// Apt is the last state of the operating system's packages the agent
+	// reported (Heartbeat.apt, #451); nil until it reports one, which is also
+	// what an agent older than the field looks like.
+	Apt *agentv1.AptState
+	// AptAt is when the hub received it.
+	AptAt time.Time
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -401,8 +407,15 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		now := time.Now()
 		res := p.Heartbeat.GetUpdateResult()
 		keep := sanitizeUpdateResult(res)
+		apState := p.Heartbeat.GetApt()
+		if sess.info.UpdateOnly || !sanitizeApt(apState) {
+			apState = nil
+		}
 		s.mu.Lock()
 		sess.info.LastHeartbeat = now
+		if apState != nil {
+			sess.info.Apt, sess.info.AptAt = apState, now
+		}
 		if keep && !proto.Equal(sess.info.UpdateResult, res) {
 			// The helper wrote a new result while this session lives (#411):
 			// a rollout waiting for this server reads it as an event.

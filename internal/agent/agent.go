@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -60,6 +62,12 @@ type Options struct {
 	// sent with every metrics report (MetricsReport.plugins). Nil: the agent
 	// runs no plugins (no plugins directory). It must not block.
 	Plugins func() []*agentv1.PluginStatus
+	// Apt turns on the state of the operating system's packages (#451): read
+	// without privileges, sent with the heartbeats when it changed, and the
+	// commands AptRefresh and AptUpgrade handed to the root helper. The zero
+	// value reports nothing, which the hub shows as "this server does not
+	// report its packages".
+	Apt AptOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -93,6 +101,18 @@ type agent struct {
 	// log to one line per episode.
 	collecting  atomic.Bool
 	stuckLogged atomic.Bool
+
+	// The state of the packages (apt.go): the last one read, the one the hub
+	// was told (this session's loop only), a signal that the state changed so
+	// the loop sends it now, and whether a command is running.
+	aptMu       sync.Mutex
+	aptCur      *agentv1.AptState
+	aptReported *agentv1.AptState
+	aptChanged  chan struct{}
+	aptBusy     atomic.Bool
+	// aptResend makes the next heartbeat carry the state even when it did not
+	// change: a command ended, and the hub waits for the answer.
+	aptResend atomic.Bool
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -132,6 +152,11 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		client: agentv1.NewAgentServiceClient(conn),
 		system: systemInfo(),
 		id:     opts.ID,
+
+		aptChanged: make(chan struct{}, 1),
+	}
+	if opts.Apt.Enabled {
+		go a.watchApt(ctx)
 	}
 
 	backoff := opts.MinBackoff
@@ -190,6 +215,8 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	// What the hub has been told of the helper's result: Hello's, then each
 	// heartbeat that carried a different one (#411).
 	reported := a.lastUpdateResult()
+	// A new connection tells the hub the state of the packages again.
+	a.aptReported = nil
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:    protocol.Version,
 		MinProtocolVersion: protocol.MinSupported,
@@ -300,6 +327,10 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			}
 		case <-metrics.C:
 			a.startCollection(ctx, reports)
+		case <-a.aptChanged:
+			if err := a.sendHeartbeat(stream, &reported); err != nil {
+				return true, sendErr(err)
+			}
 		case report := <-reports:
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 				return true, sendErr(err)
@@ -312,6 +343,18 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			if au, ok := cmd.GetKind().(*agentv1.Command_ApplyUpdate); ok {
 				// Fetching takes a while; heartbeats go on meanwhile.
 				a.startUpdate(ctx, cmd.GetId(), au.ApplyUpdate, results)
+				continue
+			}
+			switch k := cmd.GetKind().(type) {
+			case *agentv1.Command_AptRefresh:
+				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, results)
+				continue
+			case *agentv1.Command_AptUpgrade:
+				op := apt.OpUpgrade
+				if k.AptUpgrade.GetSecurityOnly() {
+					op = apt.OpUpgradeSecurity
+				}
+				a.startApt(ctx, cmd.GetId(), op, results)
 				continue
 			}
 			res := a.runCommand(cmd, heartbeat, metrics)
@@ -355,15 +398,28 @@ func (a *agent) startUpdate(ctx context.Context, id string, au *agentv1.ApplyUpd
 // Hello would tell the hub.
 func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reported **agentv1.UpdateResult) error {
 	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now()}
-	if cur := a.lastUpdateResult(); cur != nil && !proto.Equal(cur, *reported) {
+	cur := a.lastUpdateResult()
+	newResult := cur != nil && !proto.Equal(cur, *reported)
+	if newResult {
 		hb.UpdateResult = cur
-		if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
-			return err
-		}
-		*reported = cur
-		return nil
 	}
-	return stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}})
+	// The state of the packages goes only when it changed since the one the
+	// hub has (#451): it can list two hundred packages.
+	apState := a.aptSnapshot()
+	newApt := apState != nil && (a.aptResend.Swap(false) || !proto.Equal(apState, a.aptReported))
+	if newApt {
+		hb.Apt = apState
+	}
+	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
+		return err
+	}
+	if newResult {
+		*reported = cur
+	}
+	if newApt {
+		a.aptReported = apState
+	}
+	return nil
 }
 
 // startCollection collects a report beside the loop and hands it back on

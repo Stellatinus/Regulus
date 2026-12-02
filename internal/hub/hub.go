@@ -91,6 +91,7 @@ type Hub struct {
 	fleet     *fleet.Service
 	updates   *update.Manager
 	rollout   *rolloutState
+	apt       *aptState       // refresh and upgrade of the servers' packages (apt.go)
 	updateSrc update.Source   // nil: the GitHub releases of ReleaseRepo
 	updateVer update.Verifier // nil: the Sigstore signature of the release workflow
 	agentAddr atomic.Value    // string: where the agent listener is bound, once it is
@@ -292,6 +293,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		applyDir = update.ApplyDir(cfg.DataDir)
 	}
 	h.rollout = newRolloutState()
+	h.apt = newAptState()
 	stager := &update.Stager{
 		Dir:      filepath.Join(cfg.DataDir, "updates"),
 		Verifier: ver,
@@ -402,6 +404,7 @@ func (h *Hub) AgentConn() (*grpc.ClientConn, error) {
 func (h *Hub) Close() error {
 	h.closeOnce.Do(func() {
 		h.rollout.stop()
+		h.apt.stop()
 		h.updates.Close()
 		h.seen.close() // records the connected agents a last time, before the database closes
 		h.closeErr = h.store.Close()
@@ -425,7 +428,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl()}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl()}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -568,6 +571,7 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			Version: h.version,
 			ID:      BuiltinAgentID,
 			Log:     h.log.With("component", "builtin-agent"),
+			Apt:     h.aptOptions(),
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -617,6 +621,8 @@ type Deps struct {
 	// Rollout updates the managed servers to the version of the hub. May be nil
 	// in tests; the endpoints then answer 404.
 	Rollout RolloutControl
+	// Apt refreshes and upgrades the packages of the servers (#451). May be nil: the endpoints then answer 404.
+	Apt AptControl
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -669,6 +675,7 @@ func apiRoutes(d Deps) []route {
 	l := listenerHandlers{fleet: d.Fleet}
 	u := updateHandlers{updates: d.Updates}
 	r := rolloutHandlers{rollout: d.Rollout}
+	ap := aptHandlers{apt: d.Apt}
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
@@ -727,6 +734,10 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/updates/rollout", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(r.start)))), needsAuth: true},
 		{pattern: "POST /api/updates/rollout/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(r.stop))), needsAuth: true},
 		{pattern: "POST /api/updates/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.apply)))), needsAuth: true},
+		{pattern: "GET /api/updates/apt", handler: need(auth.PermCoreUpdate, http.HandlerFunc(ap.status)), needsAuth: true},
+		{pattern: "POST /api/updates/apt/refresh", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.refresh))), needsAuth: true},
+		{pattern: "POST /api/updates/apt/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(ap.apply)))), needsAuth: true},
+		{pattern: "POST /api/updates/apt/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.stop))), needsAuth: true},
 		{pattern: "POST /api/backup", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.create)))), needsAuth: true},
 		{pattern: "GET /api/alerts", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.list)), needsAuth: true},
 		{pattern: "GET /api/alerts/rules", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.rules)), needsAuth: true},
