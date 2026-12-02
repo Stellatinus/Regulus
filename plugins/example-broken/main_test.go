@@ -127,7 +127,12 @@ func TestThePlatformShowsEachWayOfBreakingAndRecovers(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan error, 1)
 		go func() { done <- s.Run(ctx) }()
-		return s, modePath, func() { cancel(); <-done; _ = os.RemoveAll(sock) }
+		return s, modePath, func() {
+			cancel()
+			err := <-done // the supervisor returns the context error on shutdown; nothing to check
+			_ = err
+			_ = os.RemoveAll(sock)
+		}
 	}
 	state := func(s *plugin.Supervisor) plugin.Status {
 		for _, st := range s.Status() {
