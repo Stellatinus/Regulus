@@ -425,7 +425,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl()}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl()}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -604,7 +604,9 @@ type Deps struct {
 	// nil in tests; the endpoints then answer 404.
 	Disks   DiskSource
 	Layouts LayoutStore
-	Log     *slog.Logger
+	// QuickCommands keeps each user's terminal quick commands; nil answers 404.
+	QuickCommands QuickCommandStore
+	Log           *slog.Logger
 	// Auth protects the API. A nil Auth leaves it open, which is only meant for
 	// tests.
 	Auth *auth.Service
@@ -665,6 +667,7 @@ type route struct {
 // ones of the auth package. They must all be described in openapi.yaml.
 func apiRoutes(d Deps) []route {
 	h := layoutHandlers{layouts: d.Layouts, log: d.Log}
+	qc := quickCommandHandlers{store: d.QuickCommands, log: d.Log}
 	f := fleetHandlers{fleet: d.Fleet, version: d.Version}
 	l := listenerHandlers{fleet: d.Fleet}
 	u := updateHandlers{updates: d.Updates}
@@ -698,6 +701,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
+		{pattern: "GET /api/me/quick-commands", handler: need(permTerminalOpen, http.HandlerFunc(qc.get))},
+		{pattern: "PUT /api/me/quick-commands", handler: need(permTerminalOpen, auth.RequireJSON(http.HandlerFunc(qc.put)))},
 		{pattern: "GET /api/store", handler: need(auth.PermPluginsManage, storeHandler(d.Store))},
 		{pattern: "GET /api/store/progress", handler: need(auth.PermPluginsManage, storeProgressHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/install", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeInstallHandler(d.StoreInstaller))))},
