@@ -787,6 +787,19 @@ Decided by the maintainer, replacing the PAM design of the next section **for th
 - **sshd is only touched through a drop-in limited to `regulus-ssh`**, validated with `sshd -t` and rolled back on failure.
 - **Not decided / not verified on a real machine:** `Match User` with `AuthorizedKeysFile` on Ubuntu 22.04, 24.04 and 26.04; sudoers drop-in; behaviour with an `sshd` that has `AllowUsers` (the command refuses and says why). A `[Test]` issue covers it.
 
+### SSH terminal, hub side: how it was built (2026-12-02)
+
+What the hub side of the section above decided where the agreed text left room. Tested with a fake agent and an in-process `sshd`; **not verified on a real machine** (#81).
+
+- **The key is sealed like the two-factor secrets, under a purpose of its own.** `auth.SecretBox` (AES-256-GCM, key derived from `secret.key` with the HKDF info `regulus node ssh keys v1`), tied to the agent id. **Why:** the same mechanism as asked, but a value sealed for the two-factor secrets or the notification channels never opens here, and a row copied to another node does not. Table `node_ssh` has no foreign key: the built-in agent (`local`) has no row in `agents`.
+- **The handover is trusted only for the agent in the connection**, rate limited to one per connection every 10 seconds and validated (`nodessh.Check`) before anything is stored. **A node that reports SSH off loses its key on the hub**, and so does a revoked node; the hub deletes on the first report of "off" and again only after a report of "on".
+- **One tunnel, one stream, issued by the hub.** The id is random, valid 30 seconds, claimable once and only by the agent it was issued to; a wrong agent does not burn it. **The built-in agent is identified by the in-process transport** (only code in the hub process can dial it), not by a certificate, and may claim only `local` tunnels. **Why not `net.Pipe`:** an SSH handshake has both ends write before they read, which deadlocks an unbuffered pipe; the connection adapter has bounded queues (256 KiB per direction) and deadlines.
+- **The ticket is bound to the login session, and every use burns it.** A stolen ticket is useless without the session cookie of the user it was made for, and a wrong try cannot be repeated with the right session.
+- **Refusals are audited (`terminal_denied`) with a reason**, including the ones the permission and step-up wrappers make before the handler runs (an audited wrapper reads the 403 they write).
+- **Revocation: events where the hub has them, a 30-second check otherwise.** Node revoked, disconnected, SSH turned off, hub stopping: the session ends at once. Logout, a disabled account and a role that loses `terminal.open` are found by the 30-second session check (the one the live stream uses); the hub has no event for them yet. **Open:** hooking those three into an event would make them immediate (docs/node-access.md says "within seconds").
+- **Buffering is bounded but above the 1 MiB of the design:** the SSH library's channel window (2 MiB) cannot be lowered; see [node-access.md](node-access.md).
+- **No two-factor requirement beyond the step-up** (the revision does not ask for one).
+
 ## Web terminal and file browser (#236, #237, proposed; the terminal part superseded above)
 
 Proposed on 2026-11-19, **waiting for the maintainer's agreement**; nothing is implemented. The full design, with the threat model, is [node-access.md](node-access.md); the prototype is `design-drafts/node-access-v2.html`.

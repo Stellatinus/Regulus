@@ -64,6 +64,8 @@ What it does today, on a hub that installs its updates from the dashboard (`regu
 - adds `REGULUS_PLUGINS_DIR=/usr/local/lib/regulus/plugins` to `/etc/regulus/regulus.env` when neither that file nor `config.yaml` says anything about `plugins_dir` (an empty value is a choice too), and restarts the hub **once** so that it reads it;
 - enables `regulus-plugin-apply.path`.
 
+**The SSH terminal's hub side adds nothing outside the executable.** The table `node_ssh` is migration 0023 (expand-only, `reader-min` 15), which every hub applies when it starts on the new executable, and the permission `terminal.open` is in the code, so the built-in `admin` role of an existing hub has it with the update and no role is rewritten. What the nodes need (the account, the key, the `sshd` drop-in) is made by `regulus node-access enable` on the node, never by an update; see [Node access](node-access.md).
+
 **The rule for contributors:** when a change adds something outside the executable, assume the previous version's installation does not have it. Add it to `hostsync.Sync`, make it idempotent, and test it against an installation without it. It is the same rule for a new unit, directory, setting, user or file.
 
 **Limits.** The sync runs after an update, so a hub gets it **with the first update to a release that contains it** (the update that installs that release runs the new executable's sync right away). A hub that is not updated from the dashboard (a package upgrade) already gets these files from the package's post-install script. The agent's own files are not covered yet (it has nothing to add today). **Not verified on a real machine** until the `[Test]` issue for #526 is done: the tests use a fake directory tree and a fake `systemctl`.
