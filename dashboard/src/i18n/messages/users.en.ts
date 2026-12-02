@@ -136,6 +136,7 @@ export const users = {
   "users.perm.terminal.open":
     "Open a terminal on a server from the browser, on the servers that turned SSH access on",
   "users.perm.alerts.manage": "Change the alert rules: what raises an alert, from which level and for how long",
+  "users.perm.terminal.open": "Open a terminal on a node and keep their own quick commands",
   "users.roleDesc.admin": "Everything, including accounts and roles",
   "users.roleDesc.operator": "Works with the servers; does not manage accounts",
   "users.roleDesc.viewer": "Read only",

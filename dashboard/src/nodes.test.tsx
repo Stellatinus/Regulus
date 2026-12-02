@@ -194,10 +194,9 @@ describe("the Nodes page", () => {
 
     await user.click(within(parts).getByRole("tab", { name: "SSH terminal" }));
     expect(within(parts).getByRole("tab", { name: "SSH terminal" })).toHaveAttribute("aria-selected", "true");
-    // Drawn as the design draws it, but off: no node access exists yet (#236).
-    expect(within(dialog).getByText(/designed \(#236\) but not built yet/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "uname -a" })).toBeDisabled();
-    expect(within(dialog).getByRole("textbox", { name: "Command" })).toBeDisabled();
+    // This user's role has no terminal permission: a note, no terminal (the
+    // states of the terminal itself are in nodeGeneral.test.tsx).
+    expect(within(dialog).getByText("Your role has no access to the terminal")).toBeInTheDocument();
     expect(within(dialog).queryByText("Real-time telemetry")).not.toBeInTheDocument();
 
     await user.click(within(parts).getByRole("tab", { name: "File editor" }));
