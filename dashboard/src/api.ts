@@ -153,6 +153,16 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "terminal_unavailable",
+  "terminal_ssh_off",
+  "terminal_ssh_key_missing",
+  "terminal_ssh_unsupported",
+  "terminal_node_offline",
+  "terminal_ticket_invalid",
+  "terminal_insecure",
+  "terminal_limit_user",
+  "terminal_limit_node",
+  "terminal_limit_hub",
   "plugin_not_found",
   "plugin_no_ui",
   "plugin_unsafe_module",

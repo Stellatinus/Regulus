@@ -8,11 +8,13 @@ The goal is "install once" ([Design decisions](decisions.md)): a hub that has to
 
 | Part | How it is taken | Why it is needed |
 |---|---|---|
-| The database | SQLite: a consistent copy with `VACUUM INTO`, while the hub runs. PostgreSQL: a **logical export through the hub's own connection**, table by table in one `REPEATABLE READ` transaction (see the decision below). | users, roles, sessions' hashes, agents and their certificate serials, settings, audit log |
+| The database | **Holds the SSH keys of the nodes** (table `node_ssh`, the terminal of [node access](node-access.md)): private keys that open a root-equivalent account on every node that turned the feature on, encrypted with a key derived from `secret.key`, which is in the same file. SQLite: a consistent copy with `VACUUM INTO`, while the hub runs. PostgreSQL: a **logical export through the hub's own connection**, table by table in one `REPEATABLE READ` transaction (see the decision below). | users, roles, sessions' hashes, agents and their certificate serials, settings, audit log |
 | `secret.key` | a copy of the file | without it the two-factor secrets in the database cannot be read |
 | `pki/` (`ca.crt`, `ca.key`, the listener certificate) | a copy | every enrolled agent pins the CA; a new CA means enrolling everything again |
 | The manifest | generated | hub version, schema version, database type, creation time, the list of parts with their SHA-256 |
 | The metrics history tables (#387) | **left out by default** (`--with-metrics` includes them) | the largest table, and it can be rebuilt by waiting |
+
+**The file now contains SSH keys.** Since the SSH terminal, the database part holds one private key per node that turned SSH access on (`node_ssh`). They are sealed with `secret.key` and the file is encrypted with the passphrase, but whoever opens the backup holds both, so treat it like the CA key: keep it off shared storage and give it a strong passphrase. A restored hub still logs in to those nodes with no new enrollment; a node that turned the feature off after the backup reports it in its next heartbeat and the hub drops the key.
 
 **Not included:** `/etc/regulus/config.yaml`, `regulus.env` and `agent.yaml`. They are owned by root and the hub runs as `regulus`, so the hub cannot read `regulus.env` (it can hold the database password), and a backup that contains it would put a root secret into a file the hub's user can write. `regulus backup` run by an administrator on the machine can add them with `--with-config` (it reads them as root, and says so); the dashboard never does. The page for restore lists them as the files to copy by hand otherwise. Also not included: `updates/`, `tuf/`, `update-apply/`, `regulus.sock`, `hub.lock` and `running.json`: they are caches or live state.
 

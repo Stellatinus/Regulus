@@ -48,6 +48,13 @@ const (
 	// endpoint sits behind them, the permission decides what the dashboard
 	// shows. A viewer and an operator see only Account and Appearance.
 	PermSettingsView = "settings.view"
+	// PermTerminalOpen: open a shell on a server from the browser (the SSH
+	// terminal, docs/node-access.md "Revision of 2026-12-02"). It is a root
+	// shell on every server that turned the feature on, so it is for
+	// administrators: the built-in admin has it, operator and viewer do not,
+	// and a custom role may be given it. Every session also needs a recent
+	// proof of the password.
+	PermTerminalOpen = "terminal.open"
 )
 
 var catalogue = []Permission{
@@ -66,6 +73,7 @@ var catalogue = []Permission{
 	{PermAlertsAcknowledge, "Acknowledge an alert: say that someone has seen it"},
 	{PermAlertsManage, "Change the alert rules: what raises an alert, from which level and for how long"},
 	{PermSettingsView, "See the system settings of the hub: features, network, database and metrics"},
+	{PermTerminalOpen, "Open a terminal on a server from the browser, on the servers that turned SSH access on"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

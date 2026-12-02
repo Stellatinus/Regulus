@@ -32,6 +32,7 @@ import (
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/inproc"
+	"github.com/CodexCircle/Regulus/internal/nodessh"
 	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/plugin"
@@ -63,6 +64,10 @@ type Hub struct {
 	notifyOpts  []notify.Option
 	notifyStore *notify.Store
 	alertEvery  time.Duration
+	// nodessh keeps the SSH keys the nodes handed over; term is the SSH
+	// terminal (nodessh.go, terminal.go).
+	nodessh *nodessh.Store
+	term    *terminalService
 	// store holds the database pools; unlockDir releases the lock of the
 	// data directory (see lockDataDir). Close does both.
 	store     *storage.HubDB
@@ -242,7 +247,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		}
 	})
 	h.agents.stats = h.stats
+	h.term = newTerminalService(h)
+	h.agents.sshEnrolled = h.storeSSHEnrolled
+	h.agents.sshOff = func(ctx context.Context, agentID string) {
+		h.dropSSHKey(ctx, agentID, "the node reported SSH access off")
+	}
 	h.agents.gone = func(agentID string) {
+		h.term.closeAgent(agentID, closeNodeGone)
 		h.seen.put("disks-gone/"+agentID, func(ctx context.Context) error { return h.releaseContested(ctx, agentID) })
 	}
 	h.seen.onWrite = func(took time.Duration, err error) {
@@ -270,6 +281,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if h.notifyStore, err = notify.NewStore(db, secret); err != nil {
 		return fail(err)
 	}
+	if h.nodessh, err = nodessh.NewStore(db, secret); err != nil {
+		return fail(err)
+	}
+	h.nodessh.ReadFrom(store.Read)
 	if cfg.MetricsBudget > 0 {
 		h.agents.metrics.budget = int64(cfg.MetricsBudget)
 	}
@@ -433,7 +448,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester()}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -457,6 +472,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 		return err
 	}
 	defer h.stopAgentListener()
+	defer h.term.closeAll(closeHubShutdown)
 
 	if h.cfg.BuiltinAgent {
 		stopAgent, err := h.startBuiltinAgent(ctx)
@@ -662,6 +678,9 @@ type Deps struct {
 	// Backup makes the backup downloaded from the dashboard (#418). May be nil:
 	// the endpoint then answers 404.
 	Backup BackupControl
+	// Terminal serves the SSH state of a node and the terminal (terminal.go).
+	// May be nil: the routes then answer 404 terminal_unavailable.
+	Terminal TerminalControl
 }
 
 // route is a protected API endpoint.
@@ -685,6 +704,7 @@ func apiRoutes(d Deps) []route {
 	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
+	term := terminalRoutes{t: d.Terminal}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -708,6 +728,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/metrics", handler: need(auth.PermServersRead, metricsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/disks", handler: need(auth.PermInventoryRead, agentDisksHandler(d.Disks))},
+		{pattern: "GET /api/agents/{id}/ssh", handler: need(auth.PermServersRead, sshHandler(d.Terminal))},
+		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, stepUp(auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
+		{pattern: "GET /api/agents/{id}/terminal", handler: need(auth.PermTerminalOpen, auth.RefuseTokens(http.HandlerFunc(term.serve))), needsAuth: true},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},

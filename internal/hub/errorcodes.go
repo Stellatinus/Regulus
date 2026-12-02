@@ -119,6 +119,7 @@ func allErrorCodes() []string {
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 		update.CodeLowerLevel, codeRolloutLowerLevel,
 	}
+	codes = append(codes, terminalCodes()...)
 	codes = append(codes, pluginUICodes()...)
 	codes = append(codes, update.SettingsErrorCodes...)
 	for _, c := range errorCodes {

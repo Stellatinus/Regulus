@@ -133,10 +133,17 @@ export const users = {
   "users.perm.alerts.acknowledge": "Acknowledge an alert: say that someone has seen it",
   "users.perm.settings.view":
     "See the system settings of the hub: features, network, database and metrics",
+  "users.perm.terminal.open":
+    "Open a terminal on a server from the browser, on the servers that turned SSH access on",
   "users.perm.alerts.manage": "Change the alert rules: what raises an alert, from which level and for how long",
   "users.roleDesc.admin": "Everything, including accounts and roles",
   "users.roleDesc.operator": "Works with the servers; does not manage accounts",
   "users.roleDesc.viewer": "Read only",
+  "users.event.terminal_opened": "terminal opened",
+  "users.event.terminal_closed": "terminal closed",
+  "users.event.terminal_denied": "terminal refused",
+  "users.event.node_ssh_enabled": "SSH access turned on at a server",
+  "users.event.node_ssh_disabled": "SSH access turned off at a server",
   "users.event.agent_enroll_failed": "server enrollment failed",
   "users.event.agent_enrolled": "server enrolled",
   "users.event.backup_created": "backup created",
@@ -284,5 +291,10 @@ export const users = {
   "users.alertOff": "no",
   "users.detail.code.alert_delivery_failed": "could not deliver to {channel} ({kind}) after {attempts} tries; see the hub log",
   "users.detail.code.backup_restored": "backup made {time} by version {version}",
+  "users.detail.code.terminal_opened": "as {account}",
+  "users.detail.code.terminal_closed": "{reason}, {seconds} s, {bytes_in} B typed, {bytes_out} B shown",
+  "users.detail.code.terminal_denied": "{reason}",
+  "users.detail.code.node_ssh_enabled": "account {account}",
+  "users.detail.code.node_ssh_disabled": "account {account}",
   "users.detail.code.api_token_rate_limited": "too many failed token checks from this address",
 } as const;

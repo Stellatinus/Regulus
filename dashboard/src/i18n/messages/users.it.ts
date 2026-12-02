@@ -138,10 +138,17 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.perm.alerts.acknowledge": "Prendere in carico un allarme: dire che qualcuno lo ha visto",
   "users.perm.settings.view":
     "Vedere le impostazioni di sistema dell'hub: funzioni, rete, database e metriche",
+  "users.perm.terminal.open":
+    "Aprire un terminale su un server dal browser, sui server che hanno attivato l'accesso SSH",
   "users.perm.alerts.manage": "Cambiare le regole degli allarmi: cosa genera un allarme, da quale livello e per quanto tempo",
   "users.roleDesc.admin": "Tutto, compresi account e ruoli",
   "users.roleDesc.operator": "Lavora con i server; non gestisce gli account",
   "users.roleDesc.viewer": "Sola lettura",
+  "users.event.terminal_opened": "terminale aperto",
+  "users.event.terminal_closed": "terminale chiuso",
+  "users.event.terminal_denied": "terminale rifiutato",
+  "users.event.node_ssh_enabled": "accesso SSH attivato su un server",
+  "users.event.node_ssh_disabled": "accesso SSH disattivato su un server",
   "users.event.agent_enroll_failed": "iscrizione del server non riuscita",
   "users.event.api_token_auth_failed": "verifica del token API fallita",
   "users.event.api_token_created": "token API creato",
@@ -296,5 +303,10 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.alertOff": "no",
   "users.detail.code.alert_delivery_failed": "consegna a {channel} ({kind}) non riuscita dopo {attempts} tentativi; vedi il log dell'hub",
   "users.detail.code.backup_restored": "backup fatto il {time} dalla versione {version}",
+  "users.detail.code.terminal_opened": "come {account}",
+  "users.detail.code.terminal_closed": "{reason}, {seconds} s, {bytes_in} B digitati, {bytes_out} B mostrati",
+  "users.detail.code.terminal_denied": "{reason}",
+  "users.detail.code.node_ssh_enabled": "account {account}",
+  "users.detail.code.node_ssh_disabled": "account {account}",
   "users.detail.code.api_token_rate_limited": "troppe verifiche di token fallite da questo indirizzo",
 };

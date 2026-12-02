@@ -1139,6 +1139,118 @@ paths:
                     items: { $ref: "#/components/schemas/Disk" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agents/{id}/ssh:
+    get:
+      tags: [agents]
+      summary: The SSH state of a server, for the terminal (needs servers.read)
+      description: |
+        Whether the terminal can be opened on a server (docs/node-access.md,
+        "Revision of 2026-12-02"). It never carries key material. `state` is
+        `off` (the server did not turn SSH access on at the server, or turned it
+        off; the hub holds no key), `on` (it is on and the hub holds the key),
+        `key_missing` (the server says it is on and the hub has no key yet) or
+        `unsupported` (the agent is too old). `username` is the local account the
+        hub logs in as, `regulus-ssh`. `since` is when the hub stored the key; it
+        is present only when `state` is `on`. Nothing here can turn SSH access on:
+        only the server can (`regulus node-access enable`).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, username]
+                properties:
+                  state: { type: string, enum: [off, "on", key_missing, unsupported] }
+                  username: { type: string, example: regulus-ssh }
+                  since: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/terminal/ticket:
+    post:
+      tags: [agents]
+      summary: A one-time ticket to open a terminal on a server (needs terminal.open and a recent proof of the password)
+      description: |
+        Step 1 of opening a terminal. Needs `terminal.open` (the built-in `admin`
+        role has it; `operator` and `viewer` do not) and a recent proof of the
+        password (`403` `reauth_required`; an API token never passes). The answer
+        is a ticket for `GET /api/agents/{id}/terminal`: it can be used once,
+        within 60 seconds, by the same user from the same login session, for this
+        server only. It is refused over plain HTTP unless the browser is on the
+        hub machine (`403` `terminal_insecure`). Refusals: `409`
+        `terminal_ssh_off`, `terminal_ssh_key_missing`, `terminal_ssh_unsupported`
+        (the state of `GET /api/agents/{id}/ssh` is not `on`) and
+        `terminal_node_offline` (the server is not connected); `429`
+        `terminal_limit_user`, `terminal_limit_node`, `terminal_limit_hub` (3
+        terminals per user, 4 per server, 20 on the hub). Every refusal is
+        audited as `terminal_denied` with its reason. Send `{}` as the body.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The ticket.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticket, expires_in]
+                properties:
+                  ticket: { type: string }
+                  expires_in: { type: integer, description: Seconds the ticket lives (60). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The server's SSH access is not on, or the server is not connected (codes terminal_ssh_off, terminal_ssh_key_missing, terminal_ssh_unsupported, terminal_node_offline).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub); see `Retry-After`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/agents/{id}/terminal:
+    get:
+      tags: [agents]
+      summary: A terminal on a server, over WebSocket (needs terminal.open and a ticket)
+      description: |
+        Upgrades to a WebSocket that is a shell on the server: the hub logs in to
+        the node's sshd as `regulus-ssh` with the key the node handed over,
+        through a tunnel on the agent's own connection, and checks the node's
+        host key against the one pinned at enrollment. Query: `ticket` (from
+        `POST /api/agents/{id}/terminal/ticket`, once), `cols` and `rows` (the
+        size of the terminal, default 80x24, at most 500x200).
+
+        **Binary frames** carry the terminal bytes in both directions, at most 32
+        KiB each. A **text frame from the browser** is JSON,
+        `{"type":"resize","cols":N,"rows":N}`; other text is ignored. Before it
+        closes, the hub sends a **text frame** `{"type":"closed","reason":"<code>"}`;
+        `reason` is `client_closed`, `shell_exit`, `idle` (no input for 15
+        minutes), `max_duration` (8 hours), `session_ended` (logout, disabled
+        account or the permission was lost; checked every 30 seconds),
+        `node_disconnected`, `node_revoked`, `ssh_disabled` (the node turned SSH
+        access off), `hub_shutdown`, `client_too_slow`, `bad_frame`,
+        `host_key_mismatch` (refused, audited), `ssh_refused`, `connect_failed` or
+        `agent_unsupported`. A page from another origin is refused. Refused over
+        plain HTTP unless the browser is on the hub machine (`403`
+        `terminal_insecure`). An API token cannot open it. The audit log gets
+        `terminal_opened`, `terminal_closed` (reason, duration, bytes) and
+        `terminal_denied` (reason); never what was typed or shown.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+        - { name: ticket, in: query, required: true, schema: { type: string } }
+        - { name: cols, in: query, schema: { type: integer } }
+        - { name: rows, in: query, schema: { type: integer } }
+      responses:
+        "101":
+          description: Switching protocols.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "No permission, plain HTTP (terminal_insecure), or an invalid, expired or used ticket (terminal_ticket_invalid).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The server's SSH access is not on, or it is not connected (codes terminal_ssh_off, terminal_ssh_key_missing, terminal_ssh_unsupported, terminal_node_offline).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/disks/moves:
     get:
       tags: [agents]
