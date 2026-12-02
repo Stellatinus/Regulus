@@ -1737,6 +1737,77 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/me/quick-commands:
+    get:
+      tags: [dashboard]
+      summary: Terminal quick commands of the logged-in user (needs terminal.open)
+      description: |
+        The user's commands and chains of commands, in order. A user who has
+        none yet gets a default set (`uname -a`, `uptime`, `df -h`, `free -h`,
+        `systemctl --failed`, `ls -la`, `clear` and the chain "Update system"),
+        saved on this first read so that it can be edited or deleted; a list the
+        user emptied is not filled again.
+      responses:
+        "200":
+          description: The commands.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuickCommands" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [dashboard]
+      summary: Replace the terminal quick commands of the logged-in user (needs terminal.open)
+      description: |
+        Replaces the whole list and keeps its order. At most 50 commands, 64 KiB
+        in all; a name has 1 to 60 characters; a chain has 1 to 20 steps of 1 to
+        1000 characters without a line break or NUL. An item with the id of one of
+        the user's current commands keeps it; any other item gets a new id.
+        `stop_on_error` defaults to true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commands]
+              properties:
+                commands:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name, steps]
+                    properties:
+                      id: { type: string }
+                      name: { type: string, minLength: 1, maxLength: 60 }
+                      steps:
+                        type: array
+                        minItems: 1
+                        maxItems: 20
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [command]
+                          properties:
+                            command: { type: string, minLength: 1, maxLength: 1000 }
+                      stop_on_error: { type: boolean, default: true }
+      responses:
+        "200":
+          description: The list as stored, with the ids of the new items.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuickCommands" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: The body is larger than 64 KiB.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/users:
     get:
       tags: [accounts]
@@ -3341,6 +3412,26 @@ components:
       properties:
         layout: {}
         updated_at: { type: [string, "null"], format: date-time }
+    QuickCommands:
+      type: object
+      required: [commands]
+      properties:
+        commands:
+          type: array
+          items:
+            type: object
+            required: [id, name, steps, stop_on_error]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              steps:
+                type: array
+                items:
+                  type: object
+                  required: [command]
+                  properties:
+                    command: { type: string }
+              stop_on_error: { type: boolean }
     StreamSnapshot:
       type: object
       required: [type, stale_after_seconds, agents]
