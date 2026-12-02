@@ -170,7 +170,7 @@ func TestEnableCreatesWhatTheFeatureNeeds(t *testing.T) {
 		t.Error("the authorized key is not the public half of the handed-off key")
 	}
 	// The private key is nowhere else on the node.
-	filepath.WalkDir(f.root, func(p string, d os.DirEntry, _ error) error {
+	_ = filepath.WalkDir(f.root, func(p string, d os.DirEntry, _ error) error {
 		if d.IsDir() || strings.HasSuffix(p, HandoffFile) {
 			return nil
 		}

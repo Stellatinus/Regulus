@@ -132,6 +132,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - container limits (memory, CPU, swap from the cgroup) in a real Docker and LXC container
 - an agent on a system without `/proc` reports what it could not read
 - `regulus console` in a real terminal: Settings, Actions, the log and the reachability check
+- SSH access of a node (node side only; the dashboard's terminal is verified separately): `sudo regulus node-access enable` on a machine with a running `sshd` creates the user `regulus-ssh`, the key file, the sshd drop-in and the sudoers file, and `ssh -i` with the key handed to the hub logs in as `regulus-ssh` while a password login does not; `regulus node-access status` says on; `disable` locks it again; on a machine whose `sshd_config` has an `AllowUsers` that excludes the account, `enable` refuses and changes nothing
 
 **Backup node and switching (not implemented yet: #103)**
 
@@ -199,6 +200,11 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - `regulus config`, including `config set`, and `regulus version`
 - the console in English and Italian
+- `regulus node-access enable`, `status`, `disable` and `disable --purge` as root on Debian or Ubuntu with `openssh-server`, and on a node without `sshd` (refuses with a clear message and changes nothing); `enable` again keeps the key, `enable --rotate` makes a new one, `enable --no-sudo` leaves no sudoers file; `sshd` keeps accepting the administrator's own logins throughout
+- the console action *SSH access for the dashboard terminal* (Actions, `s`), on the hub's console and on the agent's: it asks first, naming the user `regulus-ssh`, sudo and the hub, and turns access on and off through `sudo -n regulus node-access`; in English and Italian
+- the key handoff on a real agent: after `enable` the agent sends the key to the hub within one heartbeat, deletes `ssh-handoff.json` when the hub confirms, and sends it again after a reconnection if the hub never confirmed; the heartbeat reports SSH access off after `disable`
+- the tunnel on a real agent: the hub's `open_tunnel` makes the agent connect to `127.0.0.1` on the port of `sshd` and relay bytes both ways; a fifth concurrent tunnel is refused; with access off the agent answers "ssh access is not enabled on this node"
+- an update from the dashboard on a node where SSH access is on brings the sshd drop-in and the sudoers file up to date (`host-sync`), and creates nothing on a node where it is off
 
 **HTTP API**
 

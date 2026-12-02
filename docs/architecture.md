@@ -332,6 +332,8 @@ For a reading map of the biggest files, see [code-map.md](code-map.md).
 | `internal/capability` | draft model of agent capabilities, permissions and presets (#168 to #170); not wired to anything yet |
 | `internal/protocol` | protocol version of the agent–hub contract |
 | `internal/inproc` | in-memory gRPC transport (built-in agent) |
+| `internal/nodeaccess` | `regulus node-access`: turns SSH access for the dashboard terminal on or off on this node (account, key, sshd drop-in, sudoers, handoff file) |
+| `internal/hostsync` | what an update leaves to do outside the executable (`regulus host-sync`, as root), including the files of SSH access where it is on |
 | `internal/gen` | generated Go code for `proto/` (do not edit) |
 | `internal/webui` | embeds the compiled dashboard |
 | `dashboard` | React + TypeScript dashboard |
