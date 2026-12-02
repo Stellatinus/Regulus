@@ -1,58 +1,112 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { displayName, statusLabel } from "./AgentList";
-import type { Agent } from "./api";
+import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api";
 import { useT } from "./i18n";
+import { useCan } from "./session";
+import { TerminalsPart } from "./TerminalsPart";
 
 // The SSH terminal and the File editor of the node window, drawn as design
 // v3.2 draws them (buildNodeSshTabHtml and buildNodeFilesTabHtml in
-// docs/design-system/regulus-console-v3.2.html). Neither works yet: there is
-// no node access (#236, #237), so every control is off and a note says so. The
-// design's example content (a fake shell session, example files) is not
-// copied.
+// docs/design-system/regulus-console-v3.2.html). The terminal is real: this
+// file decides whether it can be used (the role, the node's own SSH switch)
+// and shows the reason when not; TerminalsPart draws the terminals. The File
+// editor is not built yet (#237): every control is off and a note says so.
 
-// The quick commands of the design's terminal.
-const QUICK_COMMANDS = ["uname -a", "uptime", "df -h", "free -h", "systemctl", "ls", "clear"];
+type SshView = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ok"; status: SshStatus };
 
 export function TerminalPart({ agent }: { agent: Agent }) {
   const t = useT();
+  const allowed = useCan("terminal.open");
+  const [again, setAgain] = useState(0);
+  // The answer for one node and one check; an older one counts as loading.
+  const key = `${agent.id}:${again}`;
+  const [result, setResult] = useState<{ key: string; view: SshView } | null>(null);
+  const ssh: SshView = result?.key === key ? result.view : { kind: "loading" };
+  useEffect(() => {
+    if (!allowed) return;
+    const controller = new AbortController();
+    fetchSshStatus(agent.id, controller.signal).then(
+      (status) => setResult({ key, view: { kind: "ok", status } }),
+      (err: unknown) => {
+        if (!controller.signal.aborted) setResult({ key, view: { kind: "error", message: apiErrorText(t, err) } });
+      },
+    );
+    return () => controller.abort();
+    // the language does not refetch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, allowed]);
+
+  if (allowed && ssh.kind === "ok" && ssh.status.state === "on") return <TerminalsPart agent={agent} username={ssh.status.username || "regulus-ssh"} />;
+
   const name = displayName(agent).toLowerCase();
-  const prompt = `${name}:~$`;
+  const recheck = (
+    <button type="button" className="action-btn" onClick={() => setAgain((n) => n + 1)}>
+      {t("nodes.terminal.card.recheck")}
+    </button>
+  );
+  const command = <code className="ssh-command mono">{t("nodes.terminal.card.offCommand")}</code>;
+  let pill: { cls: string; text: string };
+  let card: ReactNode;
+  if (!allowed) {
+    pill = { cls: "offline", text: t("nodes.terminal.pill.noAccess") };
+    card = <StateCard title={t("nodes.terminal.card.noAccessTitle")}>{t("nodes.terminal.card.noAccessBody")}</StateCard>;
+  } else if (ssh.kind === "loading") {
+    pill = { cls: "stale", text: t("nodes.terminal.pill.loading") };
+    card = <StateCard>{t("nodes.terminal.card.loading")}</StateCard>;
+  } else if (ssh.kind === "error") {
+    pill = { cls: "offline", text: t("nodes.terminal.pill.off") };
+    card = (
+      <StateCard action={recheck}>
+        <span role="alert">{t("nodes.terminal.card.loadError", { message: ssh.message })}</span>
+      </StateCard>
+    );
+  } else if (ssh.status.state === "unsupported") {
+    pill = { cls: "stale", text: t("nodes.terminal.pill.unsupported") };
+    card = <StateCard title={t("nodes.terminal.card.unsupportedTitle")}>{t("nodes.terminal.card.unsupportedBody")}</StateCard>;
+  } else if (ssh.status.state === "key_missing") {
+    pill = { cls: "stale", text: t("nodes.terminal.pill.keyMissing") };
+    card = (
+      <StateCard title={t("nodes.terminal.card.keyMissingTitle")} action={recheck}>
+        {t("nodes.terminal.card.keyMissingBody")} {command}
+      </StateCard>
+    );
+  } else {
+    pill = { cls: "offline", text: t("nodes.terminal.pill.off") };
+    card = (
+      <StateCard title={t("nodes.terminal.card.offTitle")} action={recheck}>
+        {t("nodes.terminal.card.offBody")} {command}
+      </StateCard>
+    );
+  }
   return (
-    <div className="node-body single">
+    <div className="node-body fill term-part">
       <div className="ssh-shell">
         <div className="ssh-topbar">
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="ssh-topbar-left">
             <div className="ssh-dots" aria-hidden="true">
-              <span className="ssh-dot" style={{ background: "#ef4444" }} />
-              <span className="ssh-dot" style={{ background: "#f59e0b" }} />
-              <span className="ssh-dot" style={{ background: "#10b981" }} />
+              <span className="ssh-dot red" />
+              <span className="ssh-dot amber" />
+              <span className="ssh-dot green" />
             </div>
-            <span className="mono" style={{ fontSize: 11.5, color: "#9aa3b5" }}>
-              {t("nodes.terminal.target", { name, host: agent.hostname || agent.id })}
-            </span>
+            <span className="mono ssh-target">{t("nodes.terminal.target", { user: "regulus-ssh", name, host: agent.hostname || agent.id })}</span>
           </div>
-          <span className="status-pill offline">
-            <span className="status-dot offline" aria-hidden="true" />
-            {t("nodes.terminal.state")}
+          <span className={`status-pill ${pill.cls}`}>
+            <span className={`status-dot ${pill.cls}`} aria-hidden="true" />
+            {pill.text}
           </span>
         </div>
-        <div className="ssh-quick-bar">
-          <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)", marginRight: 4 }}>
-            {t("nodes.terminal.quick")}
-          </span>
-          {QUICK_COMMANDS.map((cmd) => (
-            <button key={cmd} type="button" className="ssh-chip" disabled>
-              {cmd}
-            </button>
-          ))}
-        </div>
-        <div className="ssh-output" role="status">
-          {t("nodes.terminal.body")}
-        </div>
-        <form className="ssh-input-bar" onSubmit={(e) => e.preventDefault()}>
-          <span className="ssh-prompt">{prompt}</span>
-          <input className="ssh-input" type="text" autoComplete="off" disabled aria-label={t("nodes.terminal.input")} placeholder={t("nodes.terminal.placeholder")} />
-        </form>
+        {card}
       </div>
+    </div>
+  );
+}
+
+function StateCard({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="ssh-state-card" role="status">
+      {title && <strong>{title}</strong>}
+      <p>{children}</p>
+      {action}
     </div>
   );
 }

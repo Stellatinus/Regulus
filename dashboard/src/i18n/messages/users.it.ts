@@ -137,6 +137,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.perm.alerts.read": "Vedere gli allarmi e le regole che li generano",
   "users.perm.alerts.acknowledge": "Prendere in carico un allarme: dire che qualcuno lo ha visto",
   "users.perm.alerts.manage": "Cambiare le regole degli allarmi: cosa genera un allarme, da quale livello e per quanto tempo",
+  "users.perm.terminal.open": "Aprire un terminale su un nodo e tenere i propri comandi rapidi",
   "users.roleDesc.admin": "Tutto, compresi account e ruoli",
   "users.roleDesc.operator": "Lavora con i server; non gestisce gli account",
   "users.roleDesc.viewer": "Sola lettura",

@@ -232,7 +232,7 @@ Then: update #68 (the file manager is core, not a plugin example) and #63 (the a
 
 ## Open points
 
-- **xterm.js and the CSP.** The hub forbids inline `<style>` (#201). xterm.js adds style elements for its DOM renderer; the canvas or WebGL renderer, or a nonce for that one element, must be checked before choosing the version.
+- **xterm.js and the CSP.** *Settled in the dashboard build (2026-12-02), checked in Chromium under the hub's CSP:* the DOM renderer of xterm.js injects `<style>` elements, which `default-src 'self'` refuses; the dashboard uses xterm 5.5.0 with the **canvas renderer** (`@xterm/addon-canvas`), whose drawing needs no style element, imports the stylesheet of xterm as a file through Vite, and makes the one `<style>` that `open()` creates for the DOM renderer an inert `<div>` for the length of that synchronous call, so the browser reports no violation. No nonce and no change of the CSP. xterm 6 has no canvas renderer (only WebGL), which is why 5.5.0 is pinned. See [dashboard.md](dashboard.md), "Terminals of the node window".
 - **`connect()` on the helper socket from the agent's sandbox** (`ProtectSystem=strict`): expected to work (a socket is not a file write), to verify on a real machine.
 - **SELinux on RHEL-like systems** may need a policy for a root helper that starts logins; not designed.
 - **Detach and reattach** a terminal after a dropped connection: out of the first version.

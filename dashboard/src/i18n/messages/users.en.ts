@@ -132,6 +132,7 @@ export const users = {
   "users.perm.alerts.read": "See the alerts and the rules that raise them",
   "users.perm.alerts.acknowledge": "Acknowledge an alert: say that someone has seen it",
   "users.perm.alerts.manage": "Change the alert rules: what raises an alert, from which level and for how long",
+  "users.perm.terminal.open": "Open a terminal on a node and keep their own quick commands",
   "users.roleDesc.admin": "Everything, including accounts and roles",
   "users.roleDesc.operator": "Works with the servers; does not manage accounts",
   "users.roleDesc.viewer": "Read only",

@@ -1398,3 +1398,52 @@ export const fetchPluginUIs = (signal?: AbortSignal) =>
 // with a code (ApiError.code).
 export const callPluginOp = (id: string, op: string, params?: unknown) =>
   request<unknown>("POST", `/api/plugins/${encodeURIComponent(id)}/call`, { op, params });
+
+// The SSH terminal of a node (docs/node-access.md). GET /api/agents/{id}/ssh
+// tells whether the node has switched SSH access on: "off" (the node's own
+// key is not turned on), "on", "key_missing" (the node is on but has no key
+// for the hub) or "unsupported" (an agent too old to know about it).
+export type SshState = "off" | "on" | "key_missing" | "unsupported";
+
+export interface SshStatus {
+  state: SshState;
+  username?: string;
+  since?: string;
+}
+
+export const fetchSshStatus = (id: string, signal?: AbortSignal) =>
+  request<SshStatus>("GET", `/api/agents/${encodeURIComponent(id)}/ssh`, undefined, signal);
+
+// requestTerminalTicket asks for the one-time ticket (valid 60 seconds) that
+// opens the terminal socket. It needs the step-up (permission terminal.open):
+// request() opens the password dialog and repeats the request by itself.
+export const requestTerminalTicket = (id: string) =>
+  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`).then((r) => r.ticket);
+
+// terminalSocketURL is the WebSocket address of a terminal session; binary
+// frames both ways are the terminal's bytes.
+export function terminalSocketURL(id: string, ticket: string, cols: number, rows: number): string {
+  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+  return `${scheme}://${window.location.host}/api/agents/${encodeURIComponent(id)}/terminal?ticket=${encodeURIComponent(ticket)}&cols=${cols}&rows=${rows}`;
+}
+
+// A quick command of a user (GET and PUT /api/me/quick-commands, permission
+// terminal.open): a name and one or more steps run one after the other.
+export interface QuickCommand {
+  id: string;
+  name: string;
+  steps: { command: string }[];
+  stop_on_error: boolean;
+}
+
+// The limits the hub checks, so the editor can say what is wrong before it asks.
+export const QUICK_MAX_COMMANDS = 50;
+export const QUICK_MAX_STEPS = 20;
+export const QUICK_MAX_COMMAND_LENGTH = 1000;
+
+export const fetchQuickCommands = (signal?: AbortSignal) =>
+  request<{ commands: QuickCommand[] }>("GET", "/api/me/quick-commands", undefined, signal).then((r) => r.commands ?? []);
+
+// saveQuickCommands replaces the whole list.
+export const saveQuickCommands = (commands: QuickCommand[]) =>
+  request<{ commands: QuickCommand[] } | undefined>("PUT", "/api/me/quick-commands", { commands }).then((r) => r?.commands ?? commands);
