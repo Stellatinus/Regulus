@@ -19,8 +19,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides in seconds whether a pull request changes only documents, so the
-  # jobs below skip what a document cannot break (#488). A push to main and a
+  # Decides in seconds whether a pull request changes only documents, or only
+  # the dashboard, so the jobs below skip what such a change cannot break (#488):
+  # for the dashboard that is the whole backend (Go, databases, mTLS end to end,
+  # packages, protobuf). What the dashboard can break still runs: its own checks,
+  # the browser tests, the build and the reproducible build. A push to main and a
   # manual run always run everything.
   changes:
     name: What changed
@@ -28,6 +31,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs_only: ${{ steps.diff.outputs.docs_only }}
+      dashboard_only: ${{ steps.diff.outputs.dashboard_only }}
+      skip_backend: ${{ steps.diff.outputs.skip_backend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,15 +44,15 @@ jobs:
           if [ "$EVENT" = pull_request ]; then
             sh scripts/ci-changes.sh | tee -a "$GITHUB_OUTPUT"
           else
-            echo docs_only=false | tee -a "$GITHUB_OUTPUT"
+            printf 'docs_only=false\ndashboard_only=false\nskip_backend=false\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
-  # The one test that reads documents (a stale repository name in any text
-  # file, #231): it runs for a documents-only change, where the Go jobs do not.
+  # The one test that reads text files (a stale repository name in any of them,
+  # #231): it runs when the backend jobs are skipped (documents or dashboard only).
   docs:
     name: Documents (the tests that read them)
     needs: changes
-    if: needs.changes.outputs.docs_only == 'true'
+    if: needs.changes.outputs.skip_backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -60,7 +65,7 @@ jobs:
   go-lint:
     name: Go lint and vet
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -78,7 +83,7 @@ jobs:
   go-test:
     name: Go tests (race)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -99,7 +104,7 @@ jobs:
   go-one-connection:
     name: Hub tests with one SQLite connection
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -158,22 +163,22 @@ jobs:
     # expanded is reported with an unexpanded name, which a required check on its
     # name would wait for forever. A documents-only change skips its steps (#488).
     steps:
-      - name: Nothing to test (documents only)
-        if: needs.changes.outputs.docs_only == 'true'
-        run: echo "only documents changed"
+      - name: Nothing to test (only documents or the dashboard changed)
+        if: needs.changes.outputs.skip_backend == 'true'
+        run: echo "only documents or the dashboard changed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         with:
           go-version-file: go.mod
-      - if: needs.changes.outputs.docs_only != 'true'
+      - if: needs.changes.outputs.skip_backend != 'true'
         run: go test -race ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/hub/... ./internal/update/... ./cmd/...
 
   postgres-tls:
     name: Go tests on PostgreSQL with TLS (verify-full)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -230,7 +235,7 @@ jobs:
   release-config:
     name: Release configuration (goreleaser check)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -276,35 +281,35 @@ jobs:
       matrix:
         image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04"]
     steps:
-      - name: Nothing to test (documents only)
-        if: needs.changes.outputs.docs_only == 'true'
-        run: echo "only documents changed"
+      - name: Nothing to test (only documents or the dashboard changed)
+        if: needs.changes.outputs.skip_backend == 'true'
+        run: echo "only documents or the dashboard changed"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         with:
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         with:
           go-version-file: go.mod
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         with:
           version: v2.12.0 # the version release.yml builds with
           install-only: true
       - name: Build the packages (snapshot, nothing signed or published)
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         run: goreleaser release --snapshot --clean --skip=publish,sign,sbom,announce
       # Install, reinstall, upgrade, remove and purge the real .deb in a plain
       # container, and look at the user, the modes and the files (#400).
       - name: Install, upgrade, remove and purge the .deb
-        if: needs.changes.outputs.docs_only != 'true'
+        if: needs.changes.outputs.skip_backend != 'true'
         run: |
           deb=$(ls dist/regulus_*_linux_amd64.deb)
           docker run --rm -v "$PWD":/src:ro "${{ matrix.image }}" \
@@ -313,7 +318,7 @@ jobs:
   scripts:
     name: Scripts (install and release)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -369,7 +374,7 @@ jobs:
   e2e:
     name: End-to-end (hub and remote agent binaries over mTLS)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # For TestPreviousReleaseServesOnTheCurrentSchema on PostgreSQL (#383).
@@ -447,7 +452,7 @@ jobs:
   proto:
     name: Protobuf (generated code up to date)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
