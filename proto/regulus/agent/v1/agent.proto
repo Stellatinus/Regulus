@@ -194,6 +194,45 @@ message Heartbeat {
   // Added without a new version (add-only, docs/versioning.md); an older hub
   // ignores it and an older agent does not send it.
   UpdateResult update_result = 2;
+  // The state of the operating system's packages (apt), sent only when it
+  // changed since the last one the hub has, and again after every connection
+  // (#451). Number 3 is used by another change of this file; this field is
+  // number 4 on purpose. An older hub ignores it and an older agent never
+  // sends it, which the dashboard reads as "this server does not report".
+  AptState apt = 4;
+}
+
+// AptState is what an agent reads, without privileges, about the packages of
+// its machine (docs/updates.md, "System packages (apt)"). It is only a report:
+// changing anything goes through the fixed commands AptRefresh and AptUpgrade.
+message AptState {
+  // When the package lists were last refreshed successfully (apt-get update),
+  // by the agent's clock; unset when that cannot be told.
+  google.protobuf.Timestamp refreshed_at = 1;
+  // Packages that "apt-get upgrade" would install now (held ones are not
+  // counted here).
+  uint32 upgradable = 2;
+  // How many of them come from a security pocket (a suite ending in
+  // "-security").
+  uint32 security = 3;
+  // Packages that are on hold or that "apt-get upgrade" would keep back.
+  uint32 held = 4;
+  // /var/run/reboot-required exists.
+  bool reboot_required = 5;
+  // The upgradable packages, security ones first, at most 200; upgradable is
+  // the real count.
+  repeated AptPackage packages = 6;
+  // False on a machine without apt (not a Debian family system, or no apt-get):
+  // every other field is then empty.
+  bool supported = 7;
+}
+
+// AptPackage is one upgradable package.
+message AptPackage {
+  string name = 1;
+  string old_version = 2;
+  string new_version = 3;
+  bool security = 4;
 }
 
 // MetricsReport is a snapshot of the machine state.
@@ -311,7 +350,24 @@ message Command {
     Ping ping = 2;
     SetIntervals set_intervals = 3;
     ApplyUpdate apply_update = 4;
+    // 5 and 6 belong to another change of this file.
+    AptRefresh apt_refresh = 7;
+    AptUpgrade apt_upgrade = 8;
   }
+}
+
+// AptRefresh asks the agent to refresh the package lists ("apt-get update"),
+// through the root helper of its server, and to report the new state (#451).
+// The command carries no argument: what runs is fixed on the machine.
+message AptRefresh {}
+
+// AptUpgrade asks the agent to upgrade the packages already installed
+// ("apt-get upgrade", or only the security ones), through the root helper. It
+// never installs a package that is not there and never takes a name from the
+// hub.
+message AptUpgrade {
+  // Upgrade only the packages that come from a security pocket.
+  bool security_only = 1;
 }
 
 // Ping asks the agent to answer with a successful CommandResult.
