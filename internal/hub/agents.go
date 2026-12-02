@@ -134,6 +134,9 @@ type agentServer struct {
 	// update-only session.
 	sshEnrolled func(ctx context.Context, agentID string, e *agentv1.SshEnrolled) (string, error)
 	sshOff      func(ctx context.Context, agentID string)
+	// sshGap is the least time between two handovers of one connection, in
+	// nanoseconds (an atomic so that a test can change it).
+	sshGap atomic.Int64
 	// tunnels are the tunnels of the SSH terminal issued to agents and not
 	// yet claimed, and the count of the live ones (tunnel.go).
 	tunnels *tunnelRegistry
@@ -218,7 +221,7 @@ type session struct {
 }
 
 func newAgentServer(log *slog.Logger) *agentServer {
-	return &agentServer{
+	s := &agentServer{
 		log:               log,
 		heartbeatInterval: defaultHeartbeatInterval,
 		metricsInterval:   defaultMetricsInterval,
@@ -229,6 +232,8 @@ func newAgentServer(log *slog.Logger) *agentServer {
 		rejected:          map[string]Rejection{},
 		tunnels:           newTunnelRegistry(),
 	}
+	s.sshGap.Store(int64(defaultSSHEnrollGap))
+	return s
 }
 
 // Connect serves one agent stream: registration, then heartbeats, metrics and

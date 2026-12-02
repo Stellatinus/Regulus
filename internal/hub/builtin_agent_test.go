@@ -22,10 +22,17 @@ func startHubWithConfig(t *testing.T, cfg config.Config, opts ...Option) *Hub {
 // startHubIn is startHubWithConfig in the data directory cfg names.
 func startHubIn(t *testing.T, cfg config.Config, opts ...Option) *Hub {
 	t.Helper()
+	return startHubLogged(t, cfg, io.Discard, opts...)
+}
+
+// startHubLogged is startHubIn with the hub's log going to logw, for a test
+// that checks what the log holds.
+func startHubLogged(t *testing.T, cfg config.Config, logw io.Writer, opts ...Option) *Hub {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	useTestDatabase(t, &cfg)
 	cfg.Updates.Check = false // tests never reach for the network
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	log := slog.New(slog.NewTextHandler(logw, nil))
 	h, err := New(ctx, cfg, log, fstest.MapFS{},
 		append([]Option{WithVersion("9.9.9"), WithAgentIntervals(50*time.Millisecond, 50*time.Millisecond)}, opts...)...)
 	if err != nil {

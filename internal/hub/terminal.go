@@ -28,16 +28,21 @@ import (
 // the audit. The key and the SSH client are in internal/nodessh, the tunnel to
 // the node in tunnel.go.
 
-// The limits of the terminal (docs/node-access.md, "Controls"). Variables so
-// that a test need not wait or open many.
-var (
-	terminalIdle        = 15 * time.Minute // no input
-	terminalMaxDuration = 8 * time.Hour
-	maxTerminalsUser    = 3
-	maxTerminalsNode    = 4
-	maxTerminalsHub     = 20
-	ticketTTL           = time.Minute
-)
+// terminalLimits are the limits of the terminal (docs/node-access.md,
+// "Controls"). They are fields of the service, not constants, so that a test
+// need not wait or open many.
+type terminalLimits struct {
+	Idle        time.Duration // no input
+	MaxDuration time.Duration
+	PerUser     int
+	PerNode     int
+	Total       int
+	TicketTTL   time.Duration
+}
+
+func defaultTerminalLimits() terminalLimits {
+	return terminalLimits{Idle: 15 * time.Minute, MaxDuration: 8 * time.Hour, PerUser: 3, PerNode: 4, Total: 20, TicketTTL: time.Minute}
+}
 
 const (
 	// terminalFrameMax is the largest frame either way.
@@ -55,8 +60,8 @@ const (
 const (
 	closeClient       = "client_closed"     // the browser left
 	closeShellExit    = "shell_exit"        // the shell ended
-	closeIdle         = "idle"              // no input for terminalIdle
-	closeMaxDuration  = "max_duration"      // terminalMaxDuration passed
+	closeIdle         = "idle"              // no input for the idle time
+	closeMaxDuration  = "max_duration"      // the longest session passed
 	closeSessionEnded = "session_ended"     // logout, account disabled, or the permission was lost
 	closeNodeGone     = "node_disconnected" // the agent's connection ended
 	closeNodeRevoked  = "node_revoked"      // the server was revoked
@@ -114,12 +119,27 @@ type terminalService struct {
 	tickets *ticketStore
 
 	mu       sync.Mutex
+	lim      terminalLimits
 	nextID   uint64
 	sessions map[uint64]*terminalSession
 }
 
 func newTerminalService(h *Hub) *terminalService {
-	return &terminalService{hub: h, tickets: newTicketStore(), sessions: map[uint64]*terminalSession{}}
+	return &terminalService{hub: h, tickets: newTicketStore(), lim: defaultTerminalLimits(), sessions: map[uint64]*terminalSession{}}
+}
+
+// limits returns the limits in force.
+func (t *terminalService) limits() terminalLimits {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.lim
+}
+
+// setLimits changes the limits (tests).
+func (t *terminalService) setLimits(f func(*terminalLimits)) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	f(&t.lim)
 }
 
 // Terminal returns the terminal of the hub, for Deps.
@@ -142,7 +162,7 @@ func (t *terminalService) SSHStatus(ctx context.Context, agentID string) (SSHSta
 
 // ticketStore keeps the one-time tickets of the terminal. A ticket is made by
 // a request that passed the permission and the proof of the password, lives
-// ticketTTL, and is bound to the user, the node and the login session that
+// the ticket TTL, and is bound to the user, the node and the login session that
 // asked: the WebSocket must present it from the same session. Only the hash of
 // a ticket is kept.
 type ticketStore struct {
@@ -168,7 +188,7 @@ func ticketKey(token string) string {
 }
 
 // issue makes a ticket, or reports false when too many wait.
-func (s *ticketStore) issue(userID int64, agentID, session string) (string, bool) {
+func (s *ticketStore) issue(userID int64, agentID, session string, ttl time.Duration) (string, bool) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", false
@@ -185,7 +205,7 @@ func (s *ticketStore) issue(userID int64, agentID, session string) (string, bool
 	if len(s.tickets) >= maxTickets {
 		return "", false
 	}
-	s.tickets[ticketKey(token)] = ticket{userID: userID, agentID: agentID, session: session, expires: now.Add(ticketTTL)}
+	s.tickets[ticketKey(token)] = ticket{userID: userID, agentID: agentID, session: session, expires: now.Add(ttl)}
 	return token, true
 }
 
@@ -236,11 +256,11 @@ func (t *terminalService) admit(s *terminalSession) (code string, ok bool) {
 		}
 	}
 	switch {
-	case user >= maxTerminalsUser:
+	case user >= t.lim.PerUser:
 		return codeTerminalLimitUser, false
-	case node >= maxTerminalsNode:
+	case node >= t.lim.PerNode:
 		return codeTerminalLimitNode, false
-	case len(t.sessions) >= maxTerminalsHub:
+	case len(t.sessions) >= t.lim.Total:
 		return codeTerminalLimitHub, false
 	}
 	t.nextID++
@@ -270,11 +290,11 @@ func (t *terminalService) limitsFor(userID int64, agentID string) (code string, 
 		}
 	}
 	switch {
-	case user >= maxTerminalsUser:
+	case user >= t.lim.PerUser:
 		return codeTerminalLimitUser, false
-	case node >= maxTerminalsNode:
+	case node >= t.lim.PerNode:
 		return codeTerminalLimitNode, false
-	case len(t.sessions) >= maxTerminalsHub:
+	case len(t.sessions) >= t.lim.Total:
 		return codeTerminalLimitHub, false
 	}
 	return "", true
@@ -422,13 +442,14 @@ func (t *terminalService) Ticket(w http.ResponseWriter, r *http.Request) {
 		limitRefusal(w, code)
 		return
 	}
-	token, ok := t.tickets.issue(user.ID, agentID, sessionID)
+	ttl := t.limits().TicketTTL
+	token, ok := t.tickets.issue(user.ID, agentID, sessionID, ttl)
 	if !ok {
 		w.Header().Set("Retry-After", "30")
 		writeJSONErrorCode(w, http.StatusTooManyRequests, "too many terminals are being opened: try again in a moment", codeTerminalLimitHub)
 		return
 	}
-	writeJSONBody(w, http.StatusOK, map[string]any{"ticket": token, "expires_in": int(ticketTTL.Seconds())})
+	writeJSONBody(w, http.StatusOK, map[string]any{"ticket": token, "expires_in": int(ttl.Seconds())})
 }
 
 // Serve implements TerminalControl: GET /api/agents/{id}/terminal?ticket=&cols=&rows=.
@@ -477,6 +498,7 @@ func (t *terminalService) Serve(w http.ResponseWriter, r *http.Request) {
 	conn.SetReadLimit(terminalFrameMax)
 	shell, reason := t.open(ctx, r, sess)
 	if shell == nil {
+		t.remove(sess)
 		t.finish(ctx, r, conn, sess, reason, false)
 		return
 	}
@@ -484,6 +506,10 @@ func (t *terminalService) Serve(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = shell.Close() }()
 
 	reason = t.relay(ctx, r, conn, shell, sess)
+	// The tunnel and the place in the limits are freed before the socket is
+	// closed: the close handshake can wait for a browser that does not answer.
+	_ = shell.Close()
+	t.remove(sess)
 	t.finish(ctx, r, conn, sess, reason, true)
 }
 
@@ -532,13 +558,17 @@ func (t *terminalService) open(ctx context.Context, r *http.Request, sess *termi
 
 // relay moves the bytes until the session ends, and returns why.
 func (t *terminalService) relay(ctx context.Context, r *http.Request, conn *websocket.Conn, shell *nodessh.Session, sess *terminalSession) string {
+	// A WebSocket call whose context ends closes the connection at once, with
+	// no close frame, so the calls below do not use ctx: when a session ends
+	// the browser must still be told why (finish).
+	wsCtx := context.WithoutCancel(ctx)
 	// Shell to browser.
 	go func() {
 		buf := make([]byte, terminalFrameMax)
 		for {
 			n, err := shell.Read(buf)
 			if n > 0 {
-				wctx, cancel := context.WithTimeout(ctx, terminalWriteTimeout)
+				wctx, cancel := context.WithTimeout(wsCtx, terminalWriteTimeout)
 				werr := conn.Write(wctx, websocket.MessageBinary, buf[:n])
 				cancel()
 				if werr != nil {
@@ -564,10 +594,12 @@ func (t *terminalService) relay(ctx context.Context, r *http.Request, conn *webs
 	// Browser to shell.
 	go func() {
 		for {
-			typ, data, err := conn.Read(ctx)
+			typ, data, err := conn.Read(wsCtx)
 			if err != nil {
 				if ctx.Err() == nil {
-					if websocket.CloseStatus(err) == websocket.StatusMessageTooBig {
+					// The library closes the socket itself, with status 1009,
+					// for a frame over the read limit.
+					if strings.Contains(err.Error(), "read limited") {
 						sess.end(closeBadFrame)
 					} else {
 						sess.end(closeClient)
@@ -606,9 +638,10 @@ func (t *terminalService) relay(ctx context.Context, r *http.Request, conn *webs
 	}
 	recheck := time.NewTicker(sessionRecheck)
 	defer recheck.Stop()
-	idleTick := time.NewTicker(max(10*time.Millisecond, min(terminalIdle/4, 10*time.Second)))
+	lim := t.limits()
+	idleTick := time.NewTicker(max(10*time.Millisecond, min(lim.Idle/4, 10*time.Second)))
 	defer idleTick.Stop()
-	maxLife := time.NewTimer(terminalMaxDuration)
+	maxLife := time.NewTimer(lim.MaxDuration)
 	defer maxLife.Stop()
 	ping := time.NewTicker(pingInterval)
 	defer ping.Stop()
@@ -624,13 +657,13 @@ func (t *terminalService) relay(ctx context.Context, r *http.Request, conn *webs
 				sess.end(closeSessionEnded)
 			}
 		case <-idleTick.C:
-			if time.Since(time.Unix(0, sess.lastInput.Load())) >= terminalIdle {
+			if time.Since(time.Unix(0, sess.lastInput.Load())) >= lim.Idle {
 				sess.end(closeIdle)
 			}
 		case <-maxLife.C:
 			sess.end(closeMaxDuration)
 		case <-ping.C:
-			pctx, cancel := context.WithTimeout(ctx, writeTimeout)
+			pctx, cancel := context.WithTimeout(wsCtx, writeTimeout)
 			err := conn.Ping(pctx)
 			cancel()
 			if err != nil && ctx.Err() == nil {

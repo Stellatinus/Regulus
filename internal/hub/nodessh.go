@@ -50,10 +50,10 @@ type SSHStatus struct {
 	Since time.Time
 }
 
-// sshEnrollGap is the least time between two handovers from one agent
+// defaultSSHEnrollGap is the least time between two handovers from one agent
 // connection; an agent is a remote machine and each one is a database write
-// and an audit entry.
-const sshEnrollGap = 10 * time.Second
+// and an audit entry (agentServer.sshGap holds the value in force).
+const defaultSSHEnrollGap = 10 * time.Second
 
 // sshWorkTimeout bounds the storing of a handover and the answer to it.
 const sshWorkTimeout = 30 * time.Second
@@ -94,7 +94,7 @@ func (s *agentServer) startSSHEnrolled(sess *session, e *agentv1.SshEnrolled) {
 		return
 	}
 	now := time.Now()
-	if now.Sub(sess.sshLastEnroll) < sshEnrollGap {
+	if now.Sub(sess.sshLastEnroll) < time.Duration(s.sshGap.Load()) {
 		s.log.Warn("an agent handed over its SSH access again too soon; ignored", "agent", sess.info.ID)
 		clear(e.PrivateKey)
 		return

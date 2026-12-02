@@ -159,7 +159,7 @@ func (s *agentServer) openTunnel(ctx context.Context, agentID string) (net.Conn,
 	}
 	defer s.tunnels.forget(id, p)
 
-	cmdCtx, cancel := context.WithTimeout(ctx, tunnelTTL)
+	cmdCtx, cancel := context.WithTimeout(ctx, s.tunnels.ttl)
 	defer cancel()
 	answer := make(chan error, 1)
 	go func() {
@@ -175,7 +175,7 @@ func (s *agentServer) openTunnel(ctx context.Context, agentID string) (net.Conn,
 		answer <- err
 	}()
 
-	timeout := time.NewTimer(tunnelTTL)
+	timeout := time.NewTimer(s.tunnels.ttl)
 	defer timeout.Stop()
 	for {
 		select {
