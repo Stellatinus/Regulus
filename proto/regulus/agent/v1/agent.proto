@@ -48,6 +48,68 @@ service AgentService {
   // call answers UNIMPLEMENTED, and the agent goes on with the certificate it
   // has. An older agent never calls it.
   rpc RenewCertificate(RenewCertificateRequest) returns (RenewCertificateResponse);
+
+  // Tunnel carries the bytes of one SSH terminal session (docs/node-access.md,
+  // "Revision of 2026-12-02"). The hub never connects to a node: it sends the
+  // command OpenTunnel on Connect, and the agent then calls this RPC. The
+  // agent's first frame names the tunnel (open); the agent dials
+  // 127.0.0.1:22 on its own machine and relays bytes both ways, and the hub
+  // runs its SSH client over the stream. The hub accepts a tunnel only for an
+  // id it issued to the agent in the client certificate, within 30 seconds.
+  // Each tunnel is its own stream, so a noisy shell never delays heartbeats.
+  // Added without a new version; an older hub answers UNIMPLEMENTED and an
+  // older agent answers "unsupported command" to OpenTunnel.
+  rpc Tunnel(stream TunnelRequest) returns (stream TunnelResponse);
+}
+
+// TunnelRequest is a message from the agent on a tunnel.
+message TunnelRequest {
+  oneof frame {
+    // First frame: which tunnel this stream is.
+    TunnelOpen open = 1;
+    // Bytes read from the node's sshd, at most 32 KiB per frame.
+    bytes data = 2;
+    // Last frame: why the relay ended (empty when it ended normally).
+    string close = 3;
+  }
+}
+
+// TunnelResponse is a message from the hub on a tunnel.
+message TunnelResponse {
+  oneof frame {
+    // Bytes of the hub's SSH client, at most 32 KiB per frame.
+    bytes data = 1;
+    // Last frame: the hub ended the session; the agent closes its side.
+    string close = 2;
+  }
+}
+
+message TunnelOpen {
+  string tunnel_id = 1;
+}
+
+// SshEnrolled is the hand-over of a node's SSH access to the hub: the node
+// turned it on locally ("regulus node-access enable"), and the agent passes on
+// what that command left in its handoff file. The private key goes to the hub
+// only; the node keeps the public half.
+message SshEnrolled {
+  // Local account the hub logs in with, for example "regulus-ssh".
+  string username = 1;
+  // OpenSSH public key, one line.
+  string public_key = 2;
+  // OpenSSH private key (PEM), ed25519, no passphrase.
+  bytes private_key = 3;
+  // The node's sshd host key (OpenSSH public key line), pinned by the hub.
+  string host_key = 4;
+  // Port of the node's sshd on 127.0.0.1, 22 when zero.
+  uint32 port = 5;
+}
+
+// SshAccess is the node's own state of SSH access, reported in every
+// heartbeat so the hub knows when it was turned off.
+message SshAccess {
+  bool enabled = 1;
+  string username = 2;
 }
 
 // RenewCertificateRequest asks for a new client certificate.
@@ -72,6 +134,9 @@ message AgentMessage {
     Heartbeat heartbeat = 2;
     MetricsReport metrics = 3;
     CommandResult command_result = 4;
+    // Handing over a new SSH access (see SshEnrolled); the hub answers with
+    // Command.ssh_enrolled_ack when it stored it.
+    SshEnrolled ssh_enrolled = 5;
   }
 }
 
@@ -194,6 +259,8 @@ message Heartbeat {
   // Added without a new version (add-only, docs/versioning.md); an older hub
   // ignores it and an older agent does not send it.
   UpdateResult update_result = 2;
+  // The node's SSH access state (see SshAccess). Absent from an older agent.
+  SshAccess ssh_access = 3;
 }
 
 // MetricsReport is a snapshot of the machine state.
@@ -311,7 +378,21 @@ message Command {
     Ping ping = 2;
     SetIntervals set_intervals = 3;
     ApplyUpdate apply_update = 4;
+    // Ask the agent to open a tunnel to its own sshd (see Tunnel).
+    OpenTunnel open_tunnel = 5;
+    // The hub stored the SSH access the agent handed over: the agent may
+    // delete its handoff file.
+    SshEnrolledAck ssh_enrolled_ack = 6;
   }
+}
+
+message OpenTunnel {
+  string tunnel_id = 1;
+}
+
+message SshEnrolledAck {
+  // Public key the hub stored, so the agent deletes the matching file only.
+  string public_key = 1;
 }
 
 // Ping asks the agent to answer with a successful CommandResult.
