@@ -328,6 +328,7 @@ const (
 	codeInvalidLimit     = "invalid_limit"
 	codeInvalidGroup     = "invalid_group"
 	codeInvalidBefore    = "invalid_before"
+	codeInvalidEvent     = "invalid_event"
 	codeUnsupportedMedia = "unsupported_media_type"
 	codeCrossOrigin      = "cross_origin"
 )
@@ -338,7 +339,7 @@ const (
 // dashboard has a text for each (#354).
 func ErrorCodes() []string {
 	codes := []string{
-		codeInternal, codeInvalidJSON, codeInvalidLimit, codeInvalidGroup, codeInvalidBefore, codeUnsupportedMedia, codeCrossOrigin,
+		codeInternal, codeInvalidJSON, codeInvalidLimit, codeInvalidGroup, codeInvalidBefore, codeInvalidEvent, codeUnsupportedMedia, codeCrossOrigin,
 		"login_expired", "reauth_required",
 		StepUpUnavailableCode, NotForTokensCode, codeTokenInvalid, codeTokenLimited, "rate_limited",
 	}

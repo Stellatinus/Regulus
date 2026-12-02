@@ -3,6 +3,9 @@ package hub
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -164,4 +167,147 @@ func TestAnExpiredCertificateIsRefusedAndTheAgentMustEnrollAgain(t *testing.T) {
 	if _, err := creds.RenewIfDue(ctx, conn, t.TempDir(), time.Now()); err == nil {
 		t.Error("an agent with an expired certificate renewed over mTLS")
 	}
+}
+
+// A renewal also makes a new key, and key and certificate are replaced together:
+// the pair goes into one file, the old files stay until the new pair has
+// connected, and a crash at any step leaves an agent that can connect (#653).
+func TestARenewalRotatesTheKeyAndAnyCrashLeavesAnAgentThatCanConnect(t *testing.T) {
+	h := startRemoteHub(t)
+	dir := t.TempDir()
+	creds := enrollAged(t, h, dir)
+	oldKey := *creds.Key
+	oldKeyPEM, _ := os.ReadFile(filepath.Join(dir, "agent.key"))
+	oldCertPEM, _ := os.ReadFile(filepath.Join(dir, "agent.crt"))
+	runAgentVersion(t, h, creds, "9.9.9")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+
+	conn, err := creds.Dial(h.AgentAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	if renewed, err := creds.RenewIfDue(context.Background(), conn, dir, time.Now()); err != nil || !renewed {
+		t.Fatalf("renewed = %v, %v", renewed, err)
+	}
+	if creds.Key.PublicKey.Equal(&oldKey.PublicKey) {
+		t.Fatal("the renewed agent kept its old key")
+	}
+	// The old pair is untouched on disk, the new one is in one file.
+	if k, _ := os.ReadFile(filepath.Join(dir, "agent.key")); string(k) != string(oldKeyPEM) {
+		t.Error("agent.key changed before the new pair connected")
+	}
+	if c, _ := os.ReadFile(filepath.Join(dir, "agent.crt")); string(c) != string(oldCertPEM) {
+		t.Error("agent.crt changed before the new pair connected")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "agent.next.pem")); err != nil {
+		t.Fatalf("the new pair is not on disk: %v", err)
+	}
+
+	// Crash 1: the agent dies right after the renewal. The next start loads the
+	// new pair whole and connects with it.
+	loaded, err := agent.LoadCredentials(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.Key.PublicKey.Equal(&creds.Key.PublicKey) {
+		t.Fatal("the next start did not load the new key")
+	}
+	connected := make(chan struct{}, 8)
+	conn2, err := loaded.Dial(h.AgentAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = agent.Run(ctx, conn2, agent.Options{
+			Version: "9.9.9", ID: loaded.AgentID, Log: quiet(), MinBackoff: 20 * time.Millisecond, MaxBackoff: 50 * time.Millisecond,
+			Connected: func() {
+				if err := loaded.Confirm(dir); err != nil {
+					t.Errorf("confirm: %v", err)
+				}
+				connected <- struct{}{}
+			},
+		})
+		_ = conn2.Close()
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+	select {
+	case <-connected:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the agent did not connect with its new pair")
+	}
+	// Confirmed: agent.key and agent.crt are the new pair, agent.next.pem is gone.
+	if _, err := os.Stat(filepath.Join(dir, "agent.next.pem")); !os.IsNotExist(err) {
+		t.Errorf("agent.next.pem is still there: %v", err)
+	}
+	final, err := agent.LoadCredentials(dir)
+	if err != nil || !final.Key.PublicKey.Equal(&creds.Key.PublicKey) {
+		t.Fatalf("after the confirmation the files hold %v (%v)", final, err)
+	}
+}
+
+// A damaged agent.next.pem (a crash cannot make one, the file is renamed whole,
+// but a disk can) is ignored: the old pair is used and the agent still connects.
+func TestADamagedNextPairIsIgnoredAndTheOldPairStillConnects(t *testing.T) {
+	h := startRemoteHub(t)
+	dir := t.TempDir()
+	creds := enrollAged(t, h, dir)
+	if err := os.WriteFile(filepath.Join(dir, "agent.next.pem"), []byte("-----BEGIN EC PRIVATE KEY-----\nnot a key\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := agent.LoadCredentials(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !loaded.Key.PublicKey.Equal(&creds.Key.PublicKey) {
+		t.Fatal("a damaged next file replaced the old key")
+	}
+	runAgentVersion(t, h, loaded, "9.9.9")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+}
+
+// A crash during the confirmation, after the key was written and before the
+// certificate, leaves agent.next.pem, which is preferred and whole: the agent
+// connects and finishes the confirmation.
+func TestACrashDuringTheConfirmationLeavesAPairThatConnects(t *testing.T) {
+	h := startRemoteHub(t)
+	dir := t.TempDir()
+	creds := enrollAged(t, h, dir)
+	runAgentVersion(t, h, creds, "9.9.9")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+	conn, _ := creds.Dial(h.AgentAddr())
+	t.Cleanup(func() { _ = conn.Close() })
+	if renewed, err := creds.RenewIfDue(context.Background(), conn, dir, time.Now()); err != nil || !renewed {
+		t.Fatalf("renewed = %v, %v", renewed, err)
+	}
+	// The crash: the new key is already agent.key, the certificate is the old one.
+	next, err := os.ReadFile(filepath.Join(dir, "agent.next.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyEnd := strings.Index(string(next), "-----END EC PRIVATE KEY-----\n") + len("-----END EC PRIVATE KEY-----\n")
+	if err := os.WriteFile(filepath.Join(dir, "agent.key"), next[:keyEnd], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := agent.LoadCredentials(dir)
+	if err != nil {
+		t.Fatalf("a crash during the confirmation made the credentials unloadable: %v", err)
+	}
+	if !loaded.Key.PublicKey.Equal(&creds.Key.PublicKey) {
+		t.Fatal("the next start did not use the whole pair")
+	}
+	runAgentVersion(t, h, loaded, "9.9.9")
+	waitFor(t, "the registry to hold the renewed certificate", func() bool {
+		reg, _ := h.fleet.Agents(context.Background())
+		end, _ := loaded.NotAfter()
+		for _, a := range reg {
+			if a.ID == creds.AgentID {
+				return a.CertNotAfter.Sub(end).Abs() < time.Second
+			}
+		}
+		return false
+	})
 }

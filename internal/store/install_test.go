@@ -414,6 +414,16 @@ func TestHelperRefusesWhatTheHubCouldNotCatch(t *testing.T) {
 		{"manifest names a module that is not there", func(t *testing.T, e *env2) {
 			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: manifestYAML("disks", "0.1.0")}), nil)
 		}, CodeBadManifest},
+		{"a test fixture (test_only) is never installed from the store (#627)", func(t *testing.T, e *env2) {
+			m := "id: disks\nversion: 0.1.0\nname: Disks (test only)\napi: 1\ntest_only: true\ncomponents:\n  ui:\n    module: ui/disks.js\n"
+			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: m}, entry{name: "disks/ui/disks.js", mode: 0o644, body: "export {}"}), nil)
+		}, CodeTestOnly},
+		{"an index older than the last one the helper accepted (#521)", func(t *testing.T, e *env2) {
+			if err := os.WriteFile(e.app.lastIssuedFile("test"), []byte(t0.Add(time.Hour).UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			stage(t, e, good(t), nil)
+		}, CodeNotVerified},
 		{"a program that is not executable", func(t *testing.T, e *env2) {
 			m := "id: disks\nversion: 0.1.0\nname: D\napi: 1\ncomponents:\n  hub:\n    command: bin/x\n"
 			stage(t, e, pkg(t, entry{name: "disks/plugin.yaml", mode: 0o644, body: m}, entry{name: "disks/bin/x", mode: 0o644, body: "x"}), nil)
@@ -548,5 +558,129 @@ func TestHelperMakesAnUnreadablePluginsDirectoryReadable(t *testing.T) {
 	}
 	if st, err := os.Stat(e.plugins); err != nil || st.Mode().Perm() != 0o755 {
 		t.Fatalf("the plugins directory: %v, %v", st, err)
+	}
+}
+
+func TestReadinessSaysWhyAnInstallCannotWork(t *testing.T) {
+	units := t.TempDir()
+	i := &Installer{PluginsDir: "", UnitDirs: []string{units}}
+	if got := i.Readiness().State; got != ReadyPluginsOff {
+		t.Errorf("no plugins_dir: %q", got)
+	}
+	i.PluginsDir = t.TempDir()
+	if got := i.Readiness().State; got != ReadyHelperMissing {
+		t.Errorf("no unit: %q", got)
+	}
+	if err := os.WriteFile(filepath.Join(units, helperUnit), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := i.Readiness().State; got != ReadyOK {
+		t.Errorf("with the unit: %q", got)
+	}
+	var none *Installer
+	if got := none.Readiness().State; got != ReadyPluginsOff {
+		t.Errorf("nil installer: %q", got)
+	}
+}
+
+// After the helper installs, the hub tests the plugin: it reports the step, a
+// plugin that does not become healthy ends the install in an error with the
+// reason, and the plugin stays installed (there is no rollback yet, #517).
+func TestInstallTestsThePluginAndReportsAnUnhealthyOne(t *testing.T) {
+	e := newEnv2(t, "0.1.0-alpha.1")
+	e.svc.o.HubChannel = func(context.Context) update.Channel { return update.Alpha }
+	e.inst.HealthPoll, e.inst.HealthWait = time.Millisecond, 200*time.Millisecond
+
+	var steps []string
+	state := func() (string, string, bool) { return "running", "", true }
+	e.inst.Health = func(string) (string, string, bool) {
+		if p, ok := e.inst.Progress(); ok && (len(steps) == 0 || steps[len(steps)-1] != p.Step) {
+			steps = append(steps, p.Step)
+		}
+		return state()
+	}
+	// Healthy: the step "testing" was reported and the install ends well.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err != nil {
+		t.Fatal(err)
+	}
+	if len(steps) == 0 || steps[len(steps)-1] != StepTesting {
+		t.Errorf("steps seen while testing = %v, want to end with %q", steps, StepTesting)
+	}
+	if p, ok := e.inst.Progress(); !ok || p.State != "done" {
+		t.Errorf("progress after a healthy install = %+v %v", p, ok)
+	}
+
+	// A program that exits at once: the supervisor says failed with its reason.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Remove(context.Background(), "ann", "disks") }); err != nil {
+		t.Fatal(err)
+	}
+	state = func() (string, string, bool) { return "failed", "exited at once: status 3", true }
+	_, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") })
+	var se *Error
+	if !errors.As(err, &se) || se.Code() != ErrCodeUnhealthy || !strings.Contains(se.Error(), "exited at once: status 3") || se.Args()["state"] != "failed" {
+		t.Fatalf("unhealthy install: %v", err)
+	}
+	if p, ok := e.inst.Progress(); !ok || p.State != "failed" || p.Code != ErrCodeUnhealthy {
+		t.Errorf("progress after an unhealthy install = %+v %v", p, ok)
+	}
+	// The plugin is installed (no rollback), so Repair or Remove are on its card.
+	if _, err := os.Stat(filepath.Join(e.plugins, "disks", "current")); err != nil {
+		t.Errorf("the unhealthy plugin was removed: %v", err)
+	}
+
+	// A plugin that never gets out of "restarting" ends in an error at the deadline.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Remove(context.Background(), "ann", "disks") }); err != nil {
+		t.Fatal(err)
+	}
+	state = func() (string, string, bool) { return "restarting", "connection refused", true }
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err == nil || !strings.Contains(err.Error(), "restarting") {
+		t.Errorf("a plugin that keeps restarting: %v", err)
+	}
+	// One the hub does not list at all is an error too, not a hang.
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Remove(context.Background(), "ann", "disks") }); err != nil {
+		t.Fatal(err)
+	}
+	state = func() (string, string, bool) { return "", "", false }
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err == nil || !strings.Contains(err.Error(), "does not list") {
+		t.Errorf("an unlisted plugin: %v", err)
+	}
+}
+
+// The helper remembers the issue time of the index it accepted, and removes the
+// .stage-* directories a killed helper left behind, but not a young one (#521).
+func TestTheHelperRemembersTheIndexItAcceptedAndCleansOldStages(t *testing.T) {
+	e := newEnv2(t, "0.1.0-alpha.1")
+	e.svc.o.HubChannel = func(context.Context) update.Channel { return update.Alpha }
+	old := filepath.Join(e.plugins, ".stage-OLD")
+	young := filepath.Join(e.plugins, ".stage-YOUNG")
+	other := filepath.Join(e.plugins, "stage-not-ours")
+	for _, d := range []string{old, young, other} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The helper's clock is the test's (t0): ages are relative to it.
+	past, recent := t0.Add(-3*time.Hour), t0.Add(-time.Minute)
+	for _, c := range []struct {
+		dir string
+		at  time.Time
+	}{{old, past}, {other, past}, {young, recent}} {
+		if err := os.Chtimes(c.dir, c.at, c.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.do(func() (Outcome, error) { return e.inst.Install(context.Background(), "ann", "disks", "", "") }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Errorf("an old .stage- directory was left: %v", err)
+	}
+	for _, keep := range []string{young, other} {
+		if _, err := os.Stat(keep); err != nil {
+			t.Errorf("%s was removed: %v", keep, err)
+		}
+	}
+	if got := e.app.lastIssued("test"); !got.Equal(t0.Add(-time.Hour)) {
+		t.Errorf("the issue time of the accepted index = %v", got)
 	}
 }

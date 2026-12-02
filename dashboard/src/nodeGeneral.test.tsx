@@ -211,6 +211,46 @@ describe("the bar of parts of the node window", () => {
   });
 });
 
+describe("several terminals on a node (#612)", () => {
+  const layout = () => document.querySelector(".terminals")?.getAttribute("data-layout");
+  const shells = () => screen.getAllByRole("group", { name: /^Terminal \d$/ });
+
+  it("gives one terminal the whole part, two a half each, and three or more a bar to choose from", async () => {
+    const u = userEvent.setup();
+    await openWindow(web);
+    await u.click(screen.getByRole("tab", { name: "SSH terminal" }));
+    expect(layout()).toBe("one");
+    expect(shells()).toHaveLength(1);
+    expect(screen.queryByRole("tab", { name: "Terminal 1" })).not.toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "Open another terminal" }));
+    expect(layout()).toBe("two");
+    expect(shells()).toHaveLength(2);
+    expect(document.querySelectorAll('.terminal-slot[data-active="false"]')).toHaveLength(1); // the phone shows the chosen one
+
+    await u.click(screen.getByRole("button", { name: "Open another terminal" }));
+    expect(layout()).toBe("many");
+    const bar = screen.getByRole("tablist", { name: "Terminals" });
+    expect(within(bar).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Terminal 1", "Terminal 2", "Terminal 3"]);
+    expect(within(bar).getByRole("tab", { name: "Terminal 3" })).toHaveAttribute("aria-selected", "true");
+    await u.click(within(bar).getByRole("tab", { name: "Terminal 1" }));
+    expect(document.querySelector('.terminal-slot[data-active="true"] [aria-label="Terminal 1"]')).not.toBeNull();
+  });
+
+  it("closes a terminal, and closing the last leaves an empty state with the add button", async () => {
+    const u = userEvent.setup();
+    await openWindow(web);
+    await u.click(screen.getByRole("tab", { name: "SSH terminal" }));
+    await u.click(screen.getByRole("button", { name: "Open another terminal" }));
+    await u.click(screen.getByRole("button", { name: "Close terminal 1" }));
+    expect(layout()).toBe("one");
+    await u.click(screen.getByRole("button", { name: "Close terminal 1" }));
+    expect(screen.getByText("No terminal is open on this node.")).toBeInTheDocument();
+    await u.click(screen.getAllByRole("button", { name: "Open another terminal" })[0]);
+    expect(shells()).toHaveLength(1);
+  });
+});
+
 describe("what the node telemetry remembers (#614)", () => {
   it("keeps Load avg and the level off across windows and reloads, with a default in Settings", async () => {
     const u = userEvent.setup();

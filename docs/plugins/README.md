@@ -25,7 +25,7 @@ The code is in `internal/plugin` (manifest, discovery, supervisor), `internal/pl
 |---|---|---|
 | Manifest format, validation, version ranges | #19 | **implemented**, unit tests |
 | Discovery of the plugins directory | #19 | **implemented**, unit tests |
-| Runtime: separate processes, gRPC on a Unix socket, identity check, health checks, restart with backoff, giving up, stopping the process group | #19 | **implemented** for the agent (`plugins_dir`), tests with real processes; **not verified** on a real server (no `[Test]` run yet) |
+| Runtime: separate processes, gRPC on a Unix socket, identity check, health checks, restart with backoff, giving up, stopping the process group | #19 | **implemented** for the hub (`plugins_dir`; plugins are on the hubs only, #496, #566: the agent-side runtime was removed), tests with real processes; **not verified** on a real server (no `[Test]` run yet) |
 | Running plugins on the hub | #262 | **implemented** (`plugins_dir` of the hub), tests with real processes; **not verified** on an installed hub |
 | State of the plugins outside the log | #262 | **implemented**: `GET /api/plugins` (hub; the `agents` list it still returns is not shown by the dashboard since #535 and goes with the agent component, see #496), the console's Status tab and `regulus status` (hub); agents report theirs with their metrics; and the dashboard's **Plugins** page (`dashboard/src/PluginsPage.tsx`), which reads `GET /api/plugins` again when the hub pushes `plugins.changed`. The page was opened on a real hub with no plugin directory on 2026-11-24 and said so; it has **not been checked** with a running plugin on an installed hub (#310, #327) |
 | The host side of plugin features (what a plugin can ask Regulus for, how its data reaches the dashboard) | #19 follow-up | **not designed**: today a plugin can only prove it runs and is healthy |
@@ -35,6 +35,8 @@ The code is in `internal/plugin` (manifest, discovery, supervisor), `internal/pl
 | Example plugin and developer guide | regulus-plugins#2 | **done as far as the system goes**: the example (agent and hub component, state in its data directory, health, a provisional widget), a step-by-step guide and a packaging script. A *real* plugin that does something for the dashboard needs the host side (open question 1) and the widget loader (#21) |
 | Third-party plugins | regulus-plugins#3 | after the internal system is stable |
 | Skills for the AI assistant | #68 | `skills` is not accepted in the manifest yet |
+
+The platform has a **test plugin that breaks on purpose**, never in the store: [the test plugin](test-plugin.md).
 
 ## Core and plugins are versioned separately
 

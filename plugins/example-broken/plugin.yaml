@@ -1,0 +1,22 @@
+# A test fixture of the platform, never a plugin to use: it breaks on purpose so
+# the Health warnings, the restart logic and the Repair action can be tried
+# (#627, docs/plugins/test-plugin.md). It is marked test_only: the store helper
+# refuses it, so it cannot be installed from a signed index by mistake. Install
+# it from a directory on a development hub, like the Hello World example.
+id: example-broken
+version: 0.1.0
+name: Broken example (test only)
+description: A plugin that fails in the ways you choose. For testing the platform; never install it on a hub you use.
+api: 1
+requires: ">=0.0.0"
+test_only: true
+components:
+  hub:
+    command: bin/example-broken
+  ui:
+    module: ui/controls.js
+permissions:
+  - id: example-broken.read
+    description: See that the broken example is running.
+  - id: example-broken.root
+    description: Never granted on purpose, to try what a plugin that asks for more than it was given does.

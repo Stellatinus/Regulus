@@ -349,6 +349,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		DataDir:    cfg.DataDir,
 		PluginsDir: cfg.PluginsDir,
 		Reload:     h.ReloadPlugins,
+		Health: func(id string) (string, string, bool) {
+			for _, p := range h.HubPlugins().Plugins {
+				if p.ID == id {
+					return p.State, p.LastError, true
+				}
+			}
+			return "", "", false
+		},
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			authn.Record(ctx, actor, event, target, detail)
 		},
@@ -425,7 +433,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl()}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester()}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -647,6 +655,10 @@ type Deps struct {
 	// Alerts serves the alerts and their rules (#415). May be nil: the
 	// endpoints then answer 404.
 	Alerts AlertControl
+	// Channels and ChannelTester serve the delivery channels of the alerts
+	// (#650). May be nil: the routes then answer 404 alert_channels_unavailable.
+	Channels      AlertChannels
+	ChannelTester ChannelTester
 	// Backup makes the backup downloaded from the dashboard (#418). May be nil:
 	// the endpoint then answers 404.
 	Backup BackupControl
@@ -670,6 +682,7 @@ func apiRoutes(d Deps) []route {
 	u := updateHandlers{updates: d.Updates}
 	r := rolloutHandlers{rollout: d.Rollout}
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
+	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
 	// Without authentication (tests that exercise the handlers alone) there is
@@ -698,14 +711,14 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
-		{pattern: "GET /api/store", handler: need(auth.PermPluginsManage, storeHandler(d.Store))},
+		{pattern: "GET /api/store", handler: need(auth.PermPluginsManage, storeHandler(d.Store, d.StoreInstaller))},
 		{pattern: "GET /api/store/progress", handler: need(auth.PermPluginsManage, storeProgressHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/install", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeInstallHandler(d.StoreInstaller))))},
 		{pattern: "POST /api/store/plugins/{id}/update", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeUpdateHandler(d.StoreInstaller))))},
 		{pattern: "GET /api/store/plugins/{id}/diagnosis", handler: need(auth.PermPluginsManage, storeDiagnosisHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/repair", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRepairHandler(d.StoreInstaller))))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
-		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins, d.Agents))},
+		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins))},
 		{pattern: "GET /api/plugins/ui", handler: http.HandlerFunc(pui.list)},
 		{pattern: "GET /api/plugins/{id}/ui", handler: http.HandlerFunc(pui.page)},
 		{pattern: "GET /api/plugins/{id}/module", handler: http.HandlerFunc(pui.module)},
@@ -729,6 +742,11 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/updates/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.apply)))), needsAuth: true},
 		{pattern: "POST /api/backup", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.create)))), needsAuth: true},
 		{pattern: "GET /api/alerts", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.list)), needsAuth: true},
+		{pattern: "GET /api/alerts/channels", handler: need(auth.PermAlertsManage, http.HandlerFunc(ch.list)), needsAuth: true},
+		{pattern: "POST /api/alerts/channels", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.create)))), needsAuth: true},
+		{pattern: "PATCH /api/alerts/channels/{id}", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.change)))), needsAuth: true},
+		{pattern: "DELETE /api/alerts/channels/{id}", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.remove)))), needsAuth: true},
+		{pattern: "POST /api/alerts/channels/{id}/test", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.test)))), needsAuth: true},
 		{pattern: "GET /api/alerts/rules", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.rules)), needsAuth: true},
 		{pattern: "PATCH /api/alerts/rules/{condition}", handler: need(auth.PermAlertsManage, auth.RequireJSON(http.HandlerFunc(al.setRule))), needsAuth: true},
 		{pattern: "POST /api/alerts/{id}/acknowledge", handler: need(auth.PermAlertsAcknowledge, auth.RequireJSON(http.HandlerFunc(al.acknowledge))), needsAuth: true},
@@ -790,7 +808,7 @@ func NewHandler(d Deps) http.Handler {
 	}
 	mux.Handle("/api/", protected)
 
-	files := http.FileServerFS(ui)
+	files := staticHandler(ui)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")

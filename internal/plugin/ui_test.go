@@ -51,6 +51,26 @@ func TestNodeTabInTheManifest(t *testing.T) {
 	}
 }
 
+func TestNodeTabPermissionAndWhatTheBridgeNeeds(t *testing.T) {
+	withPerm := strings.Replace(tabManifest, "      id: disks\n", "      id: disks\n      permission: inventory.read\n", 1)
+	m, err := ParseManifest(strings.NewReader(withPerm))
+	if err != nil || m.Components.UI.NodeTab.Permission != "inventory.read" {
+		t.Fatalf("%v, %+v", err, m.Components.UI.NodeTab)
+	}
+	if _, err := ParseManifest(strings.NewReader(strings.Replace(withPerm, "inventory.read", "Inventory Read", 1))); err == nil {
+		t.Error("a permission that is not an id was accepted")
+	}
+	// No permission requested: nothing is needed. disks.read maps to the two
+	// inventory operations, which share one permission of the core.
+	if need := m.BridgeNeeds(); need != "" {
+		t.Errorf("need = %q without a requested permission", need)
+	}
+	m.Permissions = []Permission{{ID: "disks.read", Description: "x"}}
+	if need := m.BridgeNeeds(); need != "inventory.read" {
+		t.Errorf("need = %q", need)
+	}
+}
+
 func writeUIPlugin(t *testing.T, root string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Join(root, "ui"), 0o755); err != nil {

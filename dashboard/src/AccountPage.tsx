@@ -51,8 +51,12 @@ export function AccountSecurity() {
 function Appearance() {
   const t = useT();
   return (
-    <section aria-labelledby="appearance-heading" className="panel">
-      <h3 id="appearance-heading">{t("account.appearance.title")}</h3>
+    <section aria-labelledby="appearance-heading" className="settings-card account-card">
+      <div className="settings-card-head">
+        <h3 id="appearance-heading" className="settings-card-title">
+          {t("account.appearance.title")}
+        </h3>
+      </div>
       <p className="label" id="theme-label">
         {t("app.theme")}
       </p>
@@ -77,6 +81,7 @@ function PasswordForm() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setStatus({ kind: "idle" });
     setBusy(true);
     try {
       await changePassword(current, next);
@@ -91,15 +96,17 @@ function PasswordForm() {
   };
 
   return (
-    <form className="panel" onSubmit={(e) => void submit(e)}>
-      <h3>{t("account.password.title")}</h3>
+    <form className="settings-card account-card" onSubmit={(e) => void submit(e)}>
+      <div className="settings-card-head">
+        <h3 className="settings-card-title">{t("account.password.title")}</h3>
+      </div>
       <label>
         {t("account.password.current")}
-        <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+        <input type="password" value={current} onChange={(e) => { setCurrent(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="current-password" required />
       </label>
       <label>
         {t("account.password.new")}
-        <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={10} required />
+        <input type="password" value={next} onChange={(e) => { setNext(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="new-password" minLength={10} required />
       </label>
       {status.kind === "error" && <p role="alert">{status.message}</p>}
       {status.kind === "done" && <p role="status">{t("account.password.changed")}</p>}
@@ -127,8 +134,12 @@ function Sessions() {
   };
 
   return (
-    <section aria-labelledby="sessions-heading" className="panel">
-      <h3 id="sessions-heading">{t("account.sessions.title")}</h3>
+    <section aria-labelledby="sessions-heading" className="settings-card account-card">
+      <div className="settings-card-head">
+        <h3 id="sessions-heading" className="settings-card-title">
+          {t("account.sessions.title")}
+        </h3>
+      </div>
       {sessions.kind === "loading" && <p>{t("account.loading")}</p>}
       {sessions.kind === "error" && <p role="alert">{t("account.sessions.loadError", { message: sessions.message })}</p>}
       {error && <p role="alert">{error}</p>}

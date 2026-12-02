@@ -67,11 +67,18 @@ components:
       title:
         en: Disks        # required, at most 24 characters
         it: Dischi       # optional; English is shown when it is missing
+      permission: inventory.read   # optional; see below
 ```
+
+`permission` is the permission of the **core** a person must hold to see the tab (#629): a person without it does not see the tab at all, instead of a tab that says "not allowed". It is only what the dashboard shows; the hub keeps refusing the page's calls. When it is missing, the hub uses the one core permission that the bridge operations the plugin requests all need (`disks.read` needs `inventory.read`), and the tab shows to everyone when there is none.
 
 A plugin has at most one tab. The tab is placed after **General**. Other keys under `node_tab` or `title` are refused. Adding it is compatible (an optional key), so `api` stays 1.
 
 `command` and `module` are paths **relative to the plugin directory and inside it**: no leading `/`, no `..`, no `\`, already clean (`bin/x`, not `./bin/x` or `bin//x`). When the plugin starts, symbolic links are followed and the result must still be inside the plugin directory and be an executable regular file. `args` are passed as they are; no shell is involved.
+
+### `test_only`
+
+`test_only: true` marks a **fixture of the platform** that breaks on purpose ([the test plugin](test-plugin.md), #627). The `name` must contain *test only*, and the store's root helper refuses a package with this key (`test_only`), so it is installed only from a directory on a development hub. A real plugin never sets it.
 
 ### Permissions
 

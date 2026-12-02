@@ -11,6 +11,11 @@ export const store = {
   "store.loading": "Reading the catalog…",
   "store.error": "The store could not be read: {message}",
   "store.noPermission": "Installing plugins needs the {permission} permission. You can browse the catalog, but not install.",
+  "store.helperMissing":
+    "This hub cannot install plugins yet: the helper that does it as root is not set up on this machine (an installation made before the store). On the hub machine run: sudo regulus host-sync — it adds the helper and plugins_dir, and restarts the hub if it has to.",
+  "store.pluginsOff":
+    "Plugins are off on this hub: plugins_dir is not set in its configuration. Run sudo regulus host-sync on the hub machine, or set plugins_dir to a directory owned by root.",
+  "store.error.noAnswer": "The hub did not answer in time. The change may still be running or may not have been made: check the list before trying again.",
   "store.sources": "Sources",
   "store.source.ok": "Index verified",
   "store.source.error": "Index not usable",
@@ -100,8 +105,10 @@ export const store = {
   "store.error.version_not_offered": "The source does not offer that version.",
   "store.error.source_unavailable": "The source could not be read right now. Try again later.",
   "store.error.download_failed": "The package could not be downloaded. Try again later.",
+  "store.error.plugin_unhealthy": "The plugin was installed but does not become healthy, so it is not working. It stays installed: see its state on the Plugins page, then repair or remove it.",
   "store.error.helper_timeout": "The root helper did not answer within two minutes. Check whether the change was made before trying again.",
   "store.error.helper_failed": "The root helper refused the change ({code}).",
+  "store.error.helper.test_only": "This package is a test fixture of the platform. The store never installs it.",
   "store.error.helper.not_verified": "The signed index or the package could not be verified.",
   "store.error.helper.checksum": "The package does not match the checksum in the signed index.",
   "store.error.helper.incompatible": "This version cannot run on this hub.",

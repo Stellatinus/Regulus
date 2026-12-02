@@ -164,6 +164,83 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
     ));
 
+  // A phone, and a phone on its side, in both languages and both themes (#637):
+  // what #617 and #619 fixed by hand and checked with screenshots is checked
+  // here against the real hub: no sideways scroll, the top bar spans the
+  // window, the compact list is one line a row, the node window fits the screen
+  // with its header and close button in view and its body scrolling, and a
+  // window blurs the page behind it, which is inert.
+  const phones = [
+    { name: "phone 360x640", viewport: { width: 360, height: 640 } },
+    { name: "phone on its side 780x360", viewport: { width: 780, height: 360 } },
+  ];
+  for (const phone of phones) {
+    for (const [locale, scheme] of [["en-US", "dark"], ["it-IT", "light"], ["en-US", "light"], ["it-IT", "dark"]]) {
+      it(`keeps the dashboard usable on a ${phone.name} (${locale}, ${scheme})`, () =>
+        scenario(
+          `phone ${phone.viewport.width}x${phone.viewport.height} ${locale} ${scheme}`,
+          async (page) => {
+            const it = locale === "it-IT";
+            await signIn(page); // the sign-in form is in English: the language is chosen after it
+            if (it) {
+              await page.evaluate(() => window.localStorage.setItem("regulus.language", "it"));
+              await page.reload();
+              await page.getByRole("link", { name: "Nodi" }).waitFor();
+            }
+            const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            for (const route of ["/servers", "/users", "/settings/appearance"]) {
+              await page.goto(`/#${route}`);
+              await page.waitForLoadState("networkidle");
+              assert.ok((await overflow()) <= 0, `${route}: the page is ${await overflow()}px wider than the screen`);
+            }
+
+            // The top bar spans the window.
+            await page.goto("/#/servers");
+            await page.getByRole("link", { name: it ? "Apri il nodo web1" : "Open the node web1" }).waitFor({ timeout: 30000 });
+            const header = await page.locator(".top-header").boundingBox();
+            assert.ok(header && header.x <= 1 && Math.abs(header.width - phone.viewport.width) <= 2, `the top bar is ${header?.width}px wide on a ${phone.viewport.width}px screen`);
+
+            // The compact list: one line a row.
+            await page.getByRole("button", { name: it ? "Vista compatta (elenco)" : "Compact view (list)" }).click();
+            const row = await page.locator(".server-row").first().boundingBox();
+            assert.ok(row, "no row in the compact list");
+            const lineHeight = await page.locator(".server-row .card-name").first().evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.4);
+            assert.ok(row.height <= lineHeight * 4.5, `a compact row is ${row.height}px high (a line is ${lineHeight}px)`);
+            assert.ok((await overflow()) <= 0, "the compact list scrolls sideways");
+
+            // The node window fits the screen; its header and close button are in view.
+            await page.locator(".server-row").first().click();
+            const win = page.locator(".node-window");
+            await win.waitFor();
+            const box = await win.boundingBox();
+            assert.ok(box && box.x >= -1 && box.y >= -1 && box.x + box.width <= phone.viewport.width + 1 && box.y + box.height <= phone.viewport.height + 1,
+              `the node window is ${JSON.stringify(box)} on a ${phone.viewport.width}x${phone.viewport.height} screen`);
+            const close = await page.getByRole("button", { name: it ? "Chiudi la finestra del nodo" : "Close the node window" }).boundingBox();
+            assert.ok(close && close.y >= 0 && close.y + close.height <= phone.viewport.height && close.x + close.width <= phone.viewport.width, "the close button is not in view");
+            const headBox = await page.locator(".node-head").boundingBox();
+            assert.ok(headBox && headBox.y >= -1 && headBox.y + headBox.height <= phone.viewport.height, "the header of the window is not in view");
+            const bodyScroll = await page.locator(".node-window .node-body").first().evaluate((el) => getComputedStyle(el).overflowY);
+            assert.ok(["auto", "scroll"].includes(bodyScroll), `the body of the window does not scroll (overflow-y: ${bodyScroll})`);
+
+            // A window blurs the page behind it, and the page is inert.
+            const blurInfo = await page.locator(".node-backdrop").first().evaluate((el) => {
+              const cs = getComputedStyle(el);
+              return { cls: el.className, blur: cs.backdropFilter, webkit: cs.webkitBackdropFilter, token: cs.getPropertyValue("--modal-blur"), display: cs.display };
+            });
+            assert.ok(blurInfo.blur && blurInfo.blur !== "none", `the page behind the window is not blurred: ${JSON.stringify(blurInfo)}`);
+            const inert = await page.evaluate(() => [...document.body.children].filter((el) => el.hasAttribute("inert")).length);
+            assert.ok(inert >= 1, "the page behind the window is not inert");
+
+            // Closing gives the page back.
+            await page.getByRole("button", { name: it ? "Chiudi la finestra del nodo" : "Close the node window" }).click();
+            await page.locator(".node-window").waitFor({ state: "detached" });
+            assert.equal(await page.evaluate(() => [...document.body.children].filter((el) => el.hasAttribute("inert")).length), 0, "the page stayed inert");
+          },
+          { viewport: phone.viewport, isMobile: true, hasTouch: true, locale: "en-US", colorScheme: scheme },
+        ));
+    }
+  }
+
   it("shows a refused sign-in in Italian, then lets the next try through", () =>
     scenario(
       "sign-in errors",

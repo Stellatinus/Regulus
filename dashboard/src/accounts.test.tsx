@@ -219,6 +219,19 @@ describe("UsersPage", () => {
       expect(calls.some((c) => c.path === "/api/audit?limit=100&q=disks")).toBe(true);
     });
 
+    it("sends the events whose text in the page's language contains the search, next to the text (#654)", async () => {
+      window.localStorage.setItem("regulus.language", "it");
+      const calls = mockHub({
+        "GET /api/audit?limit=100": () => ({ data: audit }),
+        "GET /api/audit?limit=100&q=accesso+non+riuscito&event=login_failed": () => ({ data: [audit[4]] }),
+      });
+      renderAs({ ...viewer, username: "ada", role: "auditor", permissions: ["audit.read"] }, <UsersPage part="activity" />);
+      const box = await screen.findByRole("searchbox", { name: "Cerca nelle attività" });
+      await userEvent.setup().type(box, "accesso non riuscito");
+      await waitFor(() => expect(calls.some((c) => c.path.includes("event=login_failed"))).toBe(true));
+      window.localStorage.removeItem("regulus.language");
+    });
+
     it("refreshes by asking the hub again", async () => {
       const calls = await open();
       await userEvent.setup().click(screen.getByRole("button", { name: "Refresh" }));
@@ -407,6 +420,33 @@ describe("UsersPage", () => {
     await user.click(screen.getByRole("button", { name: "Add user" }));
     // The popup stays open with the refusal in it.
     expect(await within(screen.getByRole("dialog")).findByRole("alert")).toHaveTextContent("that username is taken");
+  });
+
+  it("drops the refusal as soon as a field changes, and shows the result of the next attempt (#622)", async () => {
+    let taken = true;
+    const calls = mockHub({
+      "GET /api/users": () => ({ data: [admin] }),
+      "GET /api/audit?limit=100": () => ({ data: [] }),
+      "POST /api/users": () => (taken ? { status: 409, data: { error: "that username is taken" } } : { status: 201, data: viewer }),
+    });
+    renderAs(admin, <UsersPage />);
+    await screen.findByText("admin (you)");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add a user" }));
+    const dialog = screen.getByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Username"), "tester");
+    await user.type(within(dialog).getByLabelText("Password"), "correct horse battery");
+    await user.click(within(dialog).getByRole("button", { name: "Add user" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("that username is taken");
+
+    // Changing the name takes the message away: it was about the old name.
+    await user.type(within(dialog).getByLabelText("Username"), "one");
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+
+    taken = false;
+    await user.click(within(dialog).getByRole("button", { name: "Add user" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(2);
   });
 
   it("changes a role, disables and deletes", async () => {

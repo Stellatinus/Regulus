@@ -9,6 +9,7 @@ import { useTab } from "./route";
 import { useSession } from "./session";
 import { UpdatesPage } from "./UpdatesPage";
 import { BackupSettings } from "./BackupPage";
+import { useWelcomeMinSeconds, WELCOME_CHOICES } from "./lab";
 
 // SettingsPage is behind "Settings" in the account menu: a list of categories
 // on the left and the chosen one on the right (design system v3). The address
@@ -20,7 +21,7 @@ import { BackupSettings } from "./BackupPage";
 // metrics), which the dashboard cannot edit yet (#483); the mesh updates are
 // the Updates page.
 
-type Category = "account" | "appearance" | "features" | "network" | "database" | "metrics" | "backup" | "updates";
+type Category = "account" | "appearance" | "lab" | "features" | "network" | "database" | "metrics" | "backup" | "updates";
 
 interface Item {
   id: Category;
@@ -40,10 +41,11 @@ const svg = (d: ReactNode) => (
 const ITEMS: Item[] = [
   { id: "account", label: "settings.cat.account", group: "personal", icon: svg(<><circle cx="10" cy="7" r="3.2" /><path d="M4.2 16.5c1-2.8 3.2-4.2 5.8-4.2s4.8 1.4 5.8 4.2" /></>) },
   { id: "appearance", label: "settings.cat.appearance", group: "personal", icon: svg(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5v13M3.5 10h13" strokeOpacity="0.55" /></>) },
-  { id: "features", label: "settings.cat.features", group: "system", icon: svg(<path d="M10 3L16.5 6.75V13.25L10 17L3.5 13.25V6.75L10 3ZM3.5 6.75L10 10.5L16.5 6.75M10 10.5V17" />) },
-  { id: "network", label: "settings.cat.network", group: "system", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></>) },
-  { id: "database", label: "settings.cat.database", group: "system", icon: svg(<><ellipse cx="10" cy="5.5" rx="6" ry="2.4" /><path d="M4 5.5v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5.5M4 10v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V10" /></>) },
-  { id: "metrics", label: "settings.cat.metrics", group: "system", icon: svg(<path d="M3 13l3.5-4 3 2.5L14 6l3 2" />) },
+  { id: "lab", label: "settings.cat.lab", group: "personal", icon: svg(<path d="M8 3.5h4M9 3.5v4.2L4.8 15a1.4 1.4 0 0 0 1.2 2h8a1.4 1.4 0 0 0 1.2-2L11 7.7V3.5M6.8 12h6.4" />) },
+  { id: "features", label: "settings.cat.features", group: "system", permission: "settings.view", icon: svg(<path d="M10 3L16.5 6.75V13.25L10 17L3.5 13.25V6.75L10 3ZM3.5 6.75L10 10.5L16.5 6.75M10 10.5V17" />) },
+  { id: "network", label: "settings.cat.network", group: "system", permission: "settings.view", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></>) },
+  { id: "database", label: "settings.cat.database", group: "system", permission: "settings.view", icon: svg(<><ellipse cx="10" cy="5.5" rx="6" ry="2.4" /><path d="M4 5.5v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5.5M4 10v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V10" /></>) },
+  { id: "metrics", label: "settings.cat.metrics", group: "system", permission: "settings.view", icon: svg(<path d="M3 13l3.5-4 3 2.5L14 6l3 2" />) },
   { id: "backup", label: "settings.cat.backup", group: "system", permission: "backup.create", icon: svg(<><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5" /><path d="M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2" /></>) },
   { id: "updates", label: "settings.cat.updates", group: "system", permission: "core.update", icon: svg(<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M15.5 4.5v3h-3" />) },
 ];
@@ -89,6 +91,7 @@ export function SettingsPage({ category }: { category?: Category }) {
         <div className="settings-content">
           {current.id === "account" && <AccountSecurity />}
           {current.id === "appearance" && <AppearanceTab />}
+          {current.id === "lab" && <LabTab />}
           {current.id === "features" && <FeaturesTab />}
           {current.id === "network" && (
             <ConfigTab
@@ -176,6 +179,31 @@ function NodeViewCard() {
           {TELEMETRY_LEVELS.map((m) => (
             <option key={m} value={m}>
               {t(`nodes.general.level.${m}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+// LabTab holds the experimental options, kept in this browser (#598).
+function LabTab() {
+  const t = useT();
+  const [seconds, setSeconds] = useWelcomeMinSeconds();
+  return (
+    <div className="settings-card">
+      <div className="settings-card-title">{t("settings.lab.title")}</div>
+      <p className="settings-card-desc">{t("settings.lab.desc")}</p>
+      <div className="settings-row">
+        <div>
+          <label htmlFor="lab-welcome">{t("settings.lab.welcome")}</label>
+          <p>{t("settings.lab.welcomeHint")}</p>
+        </div>
+        <select id="lab-welcome" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} style={{ width: "auto" }}>
+          {WELCOME_CHOICES.map((n) => (
+            <option key={n} value={n}>
+              {n}
             </option>
           ))}
         </select>

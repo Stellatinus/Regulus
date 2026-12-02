@@ -208,6 +208,10 @@ type SourceJSON struct {
 type CatalogueJSON struct {
 	Sources []SourceJSON `json:"sources"`
 	Plugins []PluginJSON `json:"plugins"`
+	// Installer says whether an install can work on this hub at all, so the
+	// page does not offer a button that cannot (#524). Absent when the hub has
+	// no installer.
+	Installer *Readiness `json:"installer,omitempty"`
 }
 
 // Options of a Service.

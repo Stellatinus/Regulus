@@ -3,10 +3,8 @@ package agent
 import (
 	"context"
 	"crypto/ecdsa"
-	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -20,6 +18,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
 // The renewal of the agent's client certificate (#128, docs/decisions.md). The
@@ -37,8 +36,11 @@ const (
 
 // clientCertificate is the certificate presented at a handshake.
 func (c *Credentials) clientCertificate(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pending {
+		c.presented = true
+	}
 	return &tls.Certificate{Certificate: [][]byte{c.CertDER}, PrivateKey: c.Key}, nil
 }
 
@@ -71,9 +73,12 @@ func (c *Credentials) RenewIfDue(ctx context.Context, conn grpc.ClientConnInterf
 	if end.Sub(now) > RenewBefore {
 		return false, nil
 	}
-	// The same key: only the certificate file changes, so a crash cannot leave a
-	// key that does not match its certificate. A new key is a later step.
-	csr, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: pkix.Name{CommonName: "regulus-agent"}}, c.Key)
+	// A new key for the new certificate (#653). Two files cannot be replaced
+	// together, so the pair goes into one file, agent.next.pem, written whole and
+	// renamed into place; the old agent.key and agent.crt stay as they are until
+	// the pair has connected to the hub once (Confirm). A crash at any step leaves
+	// the old pair alone or the new pair whole.
+	key, csr, err := pki.NewAgentKey()
 	if err != nil {
 		return false, err
 	}
@@ -89,27 +94,28 @@ func (c *Credentials) RenewIfDue(ctx context.Context, conn grpc.ClientConnInterf
 		}
 		return false, fmt.Errorf("renew the certificate: %w", err)
 	}
-	if err := c.checkRenewed(res.GetCertificateDer(), end); err != nil {
+	if err := c.checkRenewed(res.GetCertificateDer(), key, end); err != nil {
 		return false, fmt.Errorf("the hub's new certificate is not usable: %w", err)
 	}
-	if err := saveCertificate(dir, res.GetCertificateDer()); err != nil {
+	if err := saveNext(dir, key, res.GetCertificateDer()); err != nil {
 		return false, fmt.Errorf("save the new certificate: %w", err)
 	}
 	c.mu.Lock()
-	c.CertDER = res.GetCertificateDer()
+	c.Key, c.CertDER = key, res.GetCertificateDer()
+	c.pending, c.presented = true, false
 	c.mu.Unlock()
 	return true, nil
 }
 
 // checkRenewed refuses a certificate that is not for this agent, this key, this
 // hub's CA, or that does not last longer than the one it replaces.
-func (c *Credentials) checkRenewed(der []byte, oldEnd time.Time) error {
+func (c *Credentials) checkRenewed(der []byte, key *ecdsa.PrivateKey, oldEnd time.Time) error {
 	cert, err := x509.ParseCertificate(der)
 	if err != nil {
 		return err
 	}
 	pub, ok := cert.PublicKey.(*ecdsa.PublicKey)
-	if !ok || !pub.Equal(&c.Key.PublicKey) {
+	if !ok || !pub.Equal(&key.PublicKey) {
 		return errors.New("it is for another key")
 	}
 	if cert.Subject.CommonName != c.AgentID {
@@ -130,22 +136,110 @@ func (c *Credentials) checkRenewed(der []byte, oldEnd time.Time) error {
 	return nil
 }
 
-// saveCertificate replaces agent.crt: the new file is written beside it and
-// renamed over it, so the file is always a whole certificate.
-func saveCertificate(dir string, der []byte) error {
-	tmp, err := os.CreateTemp(dir, ".agent.crt-")
+// nextFile holds a renewed pair, the key and the certificate, in one file.
+const nextFile = "agent.next.pem"
+
+// writeAtomic writes data to dir/name through a temporary file in the same
+// directory: the file is flushed and renamed into place, and the directory is
+// flushed, so name is always whole, old or new.
+func writeAtomic(dir, name string, data []byte, mode os.FileMode) error {
+	tmp, err := os.CreateTemp(dir, "."+name+"-")
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.Remove(tmp.Name()) }()
-	if _, err := tmp.Write(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})); err != nil {
+	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
 		return err
 	}
-	if err := errors.Join(tmp.Chmod(0o644), tmp.Sync(), tmp.Close()); err != nil {
+	if err := errors.Join(tmp.Chmod(mode), tmp.Sync(), tmp.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), filepath.Join(dir, certFile))
+	if err := os.Rename(tmp.Name(), filepath.Join(dir, name)); err != nil {
+		return err
+	}
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		_ = d.Close()
+	}
+	return nil
+}
+
+func pairPEM(key *ecdsa.PrivateKey, der []byte) ([]byte, error) {
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return nil, err
+	}
+	out := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
+	return append(out, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})...), nil
+}
+
+// saveNext writes the renewed pair to agent.next.pem.
+func saveNext(dir string, key *ecdsa.PrivateKey, der []byte) error {
+	data, err := pairPEM(key, der)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(dir, nextFile, data, 0o600)
+}
+
+// useNext makes the credentials the renewed pair of agent.next.pem when there is
+// one and it is whole and for this agent, this CA and this key; a file that is
+// not (damaged, or for another agent) is ignored and the old pair is used.
+func (c *Credentials) useNext(dir string) {
+	data, err := os.ReadFile(filepath.Join(dir, nextFile))
+	if err != nil {
+		return
+	}
+	keyBlock, rest := pem.Decode(data)
+	certBlock, _ := pem.Decode(rest)
+	if keyBlock == nil || certBlock == nil {
+		return
+	}
+	key, err := x509.ParseECPrivateKey(keyBlock.Bytes)
+	if err != nil {
+		return
+	}
+	if err := c.checkRenewed(certBlock.Bytes, key, time.Time{}); err != nil {
+		return
+	}
+	c.mu.Lock()
+	c.Key, c.CertDER = key, certBlock.Bytes
+	c.pending, c.presented = true, false
+	c.mu.Unlock()
+}
+
+// Confirm makes a renewed pair the pair of agent.key and agent.crt, once a
+// handshake has used it and the hub has accepted the agent on that connection:
+// until then the old files stay. It writes the key and then the certificate,
+// each whole, and only then removes agent.next.pem, which is preferred at the
+// next start, so a crash in between leaves a pair that works. It does nothing
+// for a pair that is already confirmed or has not been presented.
+func (c *Credentials) Confirm(dir string) error {
+	c.mu.Lock()
+	if !c.pending || !c.presented {
+		c.mu.Unlock()
+		return nil
+	}
+	key, der := c.Key, c.CertDER
+	c.mu.Unlock()
+	keyDER, err := x509.MarshalECPrivateKey(key)
+	if err != nil {
+		return err
+	}
+	if err := writeAtomic(dir, keyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER}), 0o600); err != nil {
+		return err
+	}
+	if err := writeAtomic(dir, certFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644); err != nil {
+		return err
+	}
+	if err := os.Remove(filepath.Join(dir, nextFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	c.mu.Lock()
+	c.pending = false
+	c.mu.Unlock()
+	return nil
 }
 
 // RunRenewal looks at the certificate when it starts (after a short wait, so a

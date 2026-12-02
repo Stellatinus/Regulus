@@ -22,14 +22,17 @@ import (
 // Codes of a failed Result. They are part of the API (docs/http-api.md): the
 // dashboard translates them.
 const (
-	CodeBadRequest       = "bad_request"
-	CodeUnknownSource    = "unknown_source"
-	CodeNotVerified      = "not_verified"
-	CodeIncompatible     = "incompatible"
-	CodeYanked           = "yanked"
-	CodeChecksum         = "checksum"
-	CodeUnsafePackage    = "unsafe_package"
-	CodeBadManifest      = "bad_manifest"
+	CodeBadRequest    = "bad_request"
+	CodeUnknownSource = "unknown_source"
+	CodeNotVerified   = "not_verified"
+	CodeIncompatible  = "incompatible"
+	CodeYanked        = "yanked"
+	CodeChecksum      = "checksum"
+	CodeUnsafePackage = "unsafe_package"
+	CodeBadManifest   = "bad_manifest"
+	// CodeTestOnly: the package is a fixture of the platform (test_only in its
+	// manifest), which the store never installs (#627).
+	CodeTestOnly         = "test_only"
 	CodeAlreadyInstalled = "already_installed"
 	CodeNotInstalled     = "not_installed"
 	CodeSourceMismatch   = "source_mismatch"
@@ -219,6 +222,7 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 		return "", aerr
 	}
 	a.step(req.Plugin, req.Action, req.Version, StepVerifying)
+	a.cleanStages(a.now())
 
 	// The index again, from the staged copy, with the source's own signer.
 	sdir := stagedDir(a.DataDir, req.Plugin, req.Version)
@@ -239,6 +243,13 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 	ix, err := ParseIndex(indexData, a.now())
 	if err != nil {
 		return "", failErr(CodeNotVerified, err, "the index cannot be used")
+	}
+	// A replay of an older signed index would bring back versions that were
+	// yanked since: the helper, which does not trust the hub, keeps the issue
+	// time of the last index it accepted for each source and refuses an older
+	// one (#521).
+	if err := CheckNotOlder(ix, a.lastIssued(src.Name)); err != nil {
+		return "", failErr(CodeNotVerified, err, "the index of %s is older than the last one this machine accepted", src.Name)
 	}
 	var iv *IndexVersion
 	for i := range ix.Plugins {
@@ -355,6 +366,7 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 		return from, failErr(CodeInternal, err, "cannot set the owner of the record")
 	}
 	pruneVersions(pdir, req.Version, oldTarget)
+	a.recordIssued(src.Name, ix.IssuedAt)
 	return from, nil
 }
 
@@ -410,6 +422,9 @@ func checkUnpacked(dir, id, version string) *applyError {
 	m, err := plugin.ParseManifest(f)
 	if err != nil {
 		return failErr(CodeBadManifest, err, "plugin.yaml is not valid")
+	}
+	if m.TestOnly {
+		return fail(CodeTestOnly, "%s is a test fixture (test_only): it is installed from a directory on a development hub, never from the store", m.ID)
 	}
 	if m.ID != id || m.Version != version {
 		return fail(CodeBadManifest, "plugin.yaml says %s %s, the index %s %s", m.ID, m.Version, id, version)
@@ -511,4 +526,73 @@ func (a *Applier) remove(req Request) (from string, aerr *applyError) {
 		return from, failErr(CodeInternal, err, "cannot remove %s", pdir)
 	}
 	return from, nil
+}
+
+// lastIssuedFile is where the helper keeps, in StateDir, the issue time of the
+// last index it accepted for a source (#521). The name is the source's, made
+// safe as a file name.
+func (a *Applier) lastIssuedFile(source string) string {
+	var b strings.Builder
+	for _, r := range source {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteRune('_')
+		}
+	}
+	return filepath.Join(a.StateDir, "plugin-index-"+b.String()+".issued")
+}
+
+// lastIssued is the issue time of the last index accepted for the source, or
+// the zero time (none yet, or no StateDir).
+func (a *Applier) lastIssued(source string) time.Time {
+	if a.StateDir == "" {
+		return time.Time{}
+	}
+	data, err := os.ReadFile(a.lastIssuedFile(source))
+	if err != nil {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339, strings.TrimSpace(string(data)))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
+}
+
+// recordIssued keeps the issue time of an index that was accepted and used. A
+// failure to write it is not a failure of the install: the next one just has
+// less to compare with.
+func (a *Applier) recordIssued(source string, issued time.Time) {
+	if a.StateDir == "" || issued.IsZero() || !issued.After(a.lastIssued(source)) {
+		return
+	}
+	if err := os.MkdirAll(a.StateDir, 0o755); err != nil {
+		return
+	}
+	_ = os.WriteFile(a.lastIssuedFile(source), []byte(issued.UTC().Format(time.RFC3339)+"\n"), 0o644)
+}
+
+// staleStageAge is how old a .stage-* directory must be before it is removed:
+// a request being handled right now owns a young one.
+const staleStageAge = time.Hour
+
+// cleanStages removes the .stage-* directories a killed helper left in the
+// plugins directory (#521). Only real directories with that prefix and older
+// than staleStageAge are removed; one the helper is using is young.
+func (a *Applier) cleanStages(now time.Time) {
+	entries, err := os.ReadDir(a.PluginsDir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), ".stage-") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || now.Sub(info.ModTime()) < staleStageAge {
+			continue
+		}
+		_ = os.RemoveAll(filepath.Join(a.PluginsDir, e.Name()))
+	}
 }

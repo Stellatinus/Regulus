@@ -22,7 +22,7 @@ import {
   type User,
 } from "./api";
 import { formatAgo } from "./format";
-import { auditEntryDetail, eventText } from "./hubTexts";
+import { auditEntryDetail, eventText, eventsWithText } from "./hubTexts";
 import { AUDIT_GROUPS, type AuditGroup } from "./auditGroups";
 import { RolesPanel } from "./RolesPanel";
 import { useT } from "./i18n";
@@ -334,15 +334,15 @@ function NewUserForm({ roles, onCreated, onCancel }: { roles: RoleInfo[]; onCrea
       <h3 id="new-user-title">{t("users.add.title")}</h3>
       <label>
         {t("users.add.username")}
-        <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" required />
+        <input value={username} onChange={(e) => { setUsername(e.target.value); setError(""); }} autoComplete="off" required />
       </label>
       <label>
         {t("users.add.password")}
-        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" minLength={10} required />
+        <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} autoComplete="new-password" minLength={10} required />
       </label>
       <label>
         {t("users.add.role")}
-        <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+        <select value={role} onChange={(e) => { setRole(e.target.value as Role); setError(""); }}>
           <RoleOptions roles={roles} current="viewer" />
         </select>
       </label>
@@ -387,8 +387,14 @@ function Audit() {
     return () => window.clearTimeout(id);
   }, [search]);
   const query = useMemo<AuditQuery>(
-    () => ({ actor: account || undefined, group: group === "all" ? undefined : group, q: needle || undefined }),
-    [account, group, needle],
+    () => ({
+      actor: account || undefined,
+      group: group === "all" ? undefined : group,
+      q: needle || undefined,
+      // The hub knows English event names only: the events whose text in this language contains the search go with it (#654).
+      events: needle ? eventsWithText(t, needle) : undefined,
+    }),
+    [account, group, needle, t],
   );
   const load = useCallback((signal: AbortSignal) => fetchAudit(AUDIT_PAGE, signal, query), [query]);
   const [entries, reload] = useApiList(load);

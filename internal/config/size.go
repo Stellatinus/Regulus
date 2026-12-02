@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/CodexCircle/Regulus/internal/sysmem"
 )
 
 // ByteSize is an amount of memory or disk in bytes. In the configuration it is
@@ -20,6 +22,17 @@ const (
 	// history of a few agents would not fit.
 	MinMetricsBudget ByteSize = 4 << 20
 )
+
+// totalMemory is how much memory the process may use (internal/sysmem); a test
+// replaces it so the default does not depend on the machine it runs on.
+var totalMemory = sysmem.Total
+
+// defaultMetricsBudget is the default of metrics_budget on this machine: the
+// smaller of DefaultMetricsBudget and a sixteenth of the memory, never below
+// 16 MiB (#601). It is only a default: what an administrator writes wins.
+func defaultMetricsBudget() ByteSize {
+	return ByteSize(sysmem.MetricsBudget(uint64(totalMemory()), 16<<20, uint64(DefaultMetricsBudget)))
+}
 
 var sizeUnits = []struct {
 	suffix string

@@ -46,6 +46,9 @@ type tabTitleJSON struct {
 type nodeTabJSON struct {
 	ID    string       `json:"id"`
 	Title tabTitleJSON `json:"title"`
+	// Permission is what a person must hold to see the tab, or empty (#629).
+	// The dashboard hides the tab without it; the bridge refuses the calls.
+	Permission string `json:"permission,omitempty"`
 }
 
 type uiPluginJSON struct {
@@ -64,7 +67,11 @@ func (p pluginUI) list(w http.ResponseWriter, _ *http.Request) {
 		m := u.Manifest
 		e := uiPluginJSON{ID: m.ID, Version: m.Version, Module: m.Components.UI.Module, Permissions: []string{}}
 		if t := m.Components.UI.NodeTab; t != nil {
-			e.NodeTab = &nodeTabJSON{ID: t.ID, Title: tabTitleJSON{EN: t.Title.EN, IT: t.Title.TitleFor("it")}}
+			need := t.Permission
+			if need == "" {
+				need = m.BridgeNeeds()
+			}
+			e.NodeTab = &nodeTabJSON{ID: t.ID, Title: tabTitleJSON{EN: t.Title.EN, IT: t.Title.TitleFor("it")}, Permission: need}
 		}
 		for _, perm := range m.Permissions {
 			e.Permissions = append(e.Permissions, perm.ID)

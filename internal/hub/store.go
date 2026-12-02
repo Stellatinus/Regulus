@@ -60,14 +60,27 @@ func storeProgressHandler(in StoreInstaller) http.HandlerFunc {
 
 // storeHandler serves GET /api/store: the sources with their state and the
 // plugins they offer, each version marked compatible or not with the reason.
-func storeHandler(src StoreSource) http.HandlerFunc {
+//
+// It also says whether an install can work on this hub (installer.state: ready,
+// plugins_off or helper_missing), when the installer can tell (#524).
+func storeHandler(src StoreSource, in StoreInstaller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if src == nil {
-			writeJSONBody(w, http.StatusOK, store.CatalogueJSON{Sources: []store.SourceJSON{}, Plugins: []store.PluginJSON{}})
-			return
+		out := store.CatalogueJSON{Sources: []store.SourceJSON{}, Plugins: []store.PluginJSON{}}
+		if src != nil {
+			out = src.Catalogue(r.Context())
 		}
-		writeJSONBody(w, http.StatusOK, src.Catalogue(r.Context()))
+		if rd, ok := in.(storeReadiness); ok && in != nil {
+			ready := rd.Readiness()
+			out.Installer = &ready
+		}
+		writeJSONBody(w, http.StatusOK, out)
 	}
+}
+
+// storeReadiness is what an installer that can say whether it will work adds
+// to StoreInstaller (*store.Installer does).
+type storeReadiness interface {
+	Readiness() store.Readiness
 }
 
 type storeBody struct {
@@ -102,7 +115,7 @@ func storeStatus(err error) int {
 	case store.ErrCodeAlreadyInstalled, store.ErrCodeBusy, store.ErrCodeUpToDate, store.ErrCodeSourceAmbiguous,
 		store.ErrCodeNoSource, store.ErrCodePluginsOff:
 		return http.StatusConflict
-	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer:
+	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer, store.ErrCodeUnhealthy:
 		return http.StatusUnprocessableEntity
 	case store.ErrCodeSourceUnavail, store.ErrCodeDownload:
 		return http.StatusBadGateway
@@ -111,7 +124,7 @@ func storeStatus(err error) int {
 	case store.ErrCodeHelperFailed:
 		switch e.Helper {
 		case store.CodeNotVerified, store.CodeIncompatible, store.CodeYanked, store.CodeChecksum, store.CodeUnsafePackage,
-			store.CodeBadManifest, store.CodeBadRequest, store.CodeUnknownSource:
+			store.CodeBadManifest, store.CodeBadRequest, store.CodeUnknownSource, store.CodeTestOnly:
 			return http.StatusUnprocessableEntity
 		case store.CodeAlreadyInstalled, store.CodeNotInstalled, store.CodeSourceMismatch, store.CodeHandInstalled:
 			return http.StatusConflict

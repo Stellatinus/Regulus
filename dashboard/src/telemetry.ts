@@ -33,8 +33,9 @@ export interface MetricCard {
 // and memory only).
 export const URGENT_FROM: Record<MetricId, number> = { cpu: 70, ram: 75, disk: 70, net: 75 };
 export const AMBER_FROM = 75;
-export const AMBER = "#f59e0b";
-const COLORS: Record<MetricId, string> = { cpu: "#38bdf8", ram: "#10b981", disk: "#06b6d4", net: "#8b5cf6" };
+// The colours are tokens, so the light theme has its own (#639).
+export const AMBER = "var(--chart-amber)";
+const COLORS: Record<MetricId, string> = { cpu: "var(--chart-cpu)", ram: "var(--chart-ram)", disk: "var(--chart-disk)", net: "var(--chart-net)" };
 
 // The sparkline is a few dozen points, not the ten minutes of reports.
 const SPARK_POINTS = 40;

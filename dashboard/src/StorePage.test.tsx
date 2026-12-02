@@ -5,7 +5,7 @@ import { ApiError, PLUGINS_CHANGED_EVENT, setReauthHandler, type StoreCatalog, t
 import { LanguageProvider } from "./i18n";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
-import { hasUpdate, offered, StorePage, STORE_INSTALL_PERMISSION, storeErrorText } from "./StorePage";
+import { ANSWER_DEADLINE_MS, hasUpdate, offered, StorePage, STORE_INSTALL_PERMISSION, storeErrorText } from "./StorePage";
 
 const user = (permissions: string[]): User => ({ username: "eve", role: "admin", permissions, created_at: "", disabled: false, two_factor: false });
 const manager = user([...ADMIN_PERMISSIONS, STORE_INSTALL_PERMISSION]);
@@ -78,6 +78,69 @@ describe("StorePage", () => {
     expect(screen.getByText(/Update to 0\.2\.0/)).toBeInTheDocument();
     // The newest version of Disks cannot run here, so the offered one is 0.1.0.
     expect(screen.getByText("v0.1.0 · regulus-plugins")).toBeInTheDocument();
+  });
+
+  it("says before anyone tries that the hub has no helper, in both languages, and offers no install (#524)", async () => {
+    mock({ "GET /api/store": { body: { ...catalog, installer: { state: "helper_missing" } } } });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("sudo regulus host-sync");
+    for (const b of screen.getAllByRole("button", { name: /^Install:/ })) expect(b).toBeDisabled();
+  });
+
+  it("says plugins are off when plugins_dir is not set (#524)", async () => {
+    mock({ "GET /api/store": { body: { ...catalog, installer: { state: "plugins_off" } } } });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("plugins_dir");
+  });
+
+  it("does not say it when the hub is ready or does not tell (older hub)", async () => {
+    mock({ "GET /api/store": { body: { ...catalog, installer: { state: "ready" } } } });
+    renderPage();
+    await screen.findByRole("heading", { name: "Disks" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("ends the dialog with an error when the hub never answers an install (#524)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const plain: StoreCatalog = {
+        ...catalog,
+        plugins: [{ id: "plain", name: "Plain", source: "regulus-plugins", installed: null, latest: "1.0.0", versions: [{ version: "1.0.0", channel: "stable", compatible: true, yanked: false }] }],
+      };
+      const reply = (body: unknown) => Promise.resolve({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve(body) });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: string, init?: RequestInit) => {
+          if (url === "/api/store" && (init?.method ?? "GET") === "GET") return reply(plain);
+          if (url === "/api/store/progress") return reply({ progress: null });
+          return new Promise(() => undefined); // the install: no answer, ever
+        }),
+      );
+      const u = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+      renderPage();
+      await u.click(await screen.findByRole("button", { name: "Install: Plain" }));
+      await vi.advanceTimersByTimeAsync(ANSWER_DEADLINE_MS + 1000);
+      expect(await screen.findByText(/did not answer in time/)).toBeInTheDocument();
+      // The buttons work again.
+      expect(screen.getByRole("button", { name: "Install: Plain" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the reason an installed plugin is not healthy, and says it stays installed (#567)", async () => {
+    const u = userEvent.setup();
+    const plain: StoreCatalog = {
+      ...catalog,
+      plugins: [{ id: "plain", name: "Plain", source: "regulus-plugins", installed: null, latest: "1.0.0", versions: [{ version: "1.0.0", channel: "stable", compatible: true, yanked: false }] }],
+    };
+    mock({
+      "GET /api/store": { body: plain },
+      "POST /api/store/plugins/plain/install": { status: 422, body: { error: "x", code: "plugin_unhealthy", args: { state: "failed", reason: "exited at once: status 3" } } },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Install: Plain" }));
+    expect(await screen.findByText(/does not become healthy.*stays installed.*exited at once: status 3/, undefined, { timeout: 2000 })).toBeInTheDocument();
   });
 
   it("searches and filters", async () => {

@@ -197,14 +197,14 @@ function Sparkline({ values, color, gradientId, online, samples, title }: { valu
     <svg className="sparkline-svg" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.32" />
-          <stop offset="100%" stopColor={stroke} stopOpacity="0.01" />
+          <stop offset="0%" style={{ stopColor: stroke }} stopOpacity="0.32" />
+          <stop offset="100%" style={{ stopColor: stroke }} stopOpacity="0.01" />
         </linearGradient>
       </defs>
-      <line x1="0" y1="16" x2={w} y2="16" stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
-      <line x1="0" y1="32" x2={w} y2="32" stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
+      <line x1="0" y1="16" x2={w} y2="16" stroke="var(--line)" strokeDasharray="3 3" />
+      <line x1="0" y1="32" x2={w} y2="32" stroke="var(--line)" strokeDasharray="3 3" />
       <path d={area} fill={`url(#${gradientId})`} />
-      <path d={line} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={line} fill="none" style={{ stroke }} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       {online && <circle cx={last.x} cy={last.y} r="3" fill={stroke} />}
     </svg>
     </ChartHover>

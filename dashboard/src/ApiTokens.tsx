@@ -41,8 +41,12 @@ export function ApiTokens() {
   };
 
   return (
-    <section aria-labelledby="tokens-heading" className="panel">
-      <h3 id="tokens-heading">{t("account.tokens.title")}</h3>
+    <section aria-labelledby="tokens-heading" className="settings-card account-card">
+      <div className="settings-card-head">
+        <h3 id="tokens-heading" className="settings-card-title">
+          {t("account.tokens.title")}
+        </h3>
+      </div>
       <p>{t("account.tokens.desc")}</p>
       {own && <NewToken onMade={(name, token) => { setSecret({ name, token }); reload(); }} />}
       {secret && (

@@ -210,9 +210,16 @@ const HUB_ERROR_CODES = new Set([
   "alert_not_open",
   "alert_rule_invalid",
   "alert_condition_unknown",
+  "alert_channel_not_found",
+  "alert_channel_invalid",
+  "alert_channel_name_taken",
+  "alert_channel_test_failed",
+  "alert_channels_unavailable",
+  "alert_channel_test_limited",
   "alerts_unavailable",
   "alert_state_invalid",
   "invalid_before",
+  "invalid_event",
   "unsupported_media_type",
   "cross_origin",
   "login_expired",
@@ -809,6 +816,9 @@ export interface AuditQuery {
   actor?: string;
   group?: string;
   q?: string;
+  // Event names whose translated text contains the typed text: an entry matches
+  // `q` or one of these (#654).
+  events?: string[];
   // The id of the last entry already loaded: the page after it is asked for.
   before?: number;
 }
@@ -818,6 +828,7 @@ export const fetchAudit = (limit = 100, signal?: AbortSignal, query: AuditQuery 
   if (query.actor) params.set("actor", query.actor);
   if (query.group) params.set("group", query.group);
   if (query.q) params.set("q", query.q);
+  for (const e of query.events ?? []) params.append("event", e);
   if (query.before) params.set("before", String(query.before));
   return request<AuditEntry[]>("GET", `/api/audit?${params}`, undefined, signal);
 };
@@ -1295,6 +1306,8 @@ export interface StorePlugin {
 export interface StoreCatalog {
   sources: StoreSource[];
   plugins: StorePlugin[];
+  // Whether an install can work on this hub (#524); absent on a hub older than that.
+  installer?: { state: "ready" | "plugins_off" | "helper_missing" };
 }
 
 export const fetchStore = (signal?: AbortSignal) =>
@@ -1385,7 +1398,8 @@ export interface PluginUI {
   id: string;
   version: string;
   module: string;
-  node_tab?: { id: string; title: { en: string; it: string } };
+  // permission: what a person must hold to see the tab (#629); absent when anyone may.
+  node_tab?: { id: string; title: { en: string; it: string }; permission?: string };
   permissions: string[];
 }
 

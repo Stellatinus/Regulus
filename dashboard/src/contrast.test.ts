@@ -80,3 +80,46 @@ describe("colour tokens contrast (WCAG AA)", () => {
     }
   });
 });
+
+// Text and graphics drawn in a hue (the update and plugin badges, the offline
+// banners, the telemetry lines) are tokens with a value per theme (#639).
+describe("hue tokens contrast", () => {
+  const HUES: [string, number][] = [
+    ["--violet-ink", 4.5],
+    ["--violet-ink-2", 4.5],
+    ["--rose-ink", 4.5],
+    ["--amber-ink", 4.5],
+    ["--green-ink", 4.5],
+    // Lines and bars are graphics: 3:1 (WCAG 1.4.11).
+    ["--chart-cpu", 3],
+    ["--chart-ram", 3],
+    ["--chart-disk", 3],
+    ["--chart-net", 3],
+    ["--chart-amber", 3],
+  ];
+  for (const [theme, t] of Object.entries(themes)) {
+    for (const [fg, min] of HUES) {
+      for (const bg of ["--bg", "--surface", "--surface-2", "--surface-deep"]) {
+        it(`${theme}: ${fg} on ${bg} is at least ${min}:1`, () => {
+          expect(contrast(t[fg], t[bg]), `${t[fg]} on ${t[bg]}`).toBeGreaterThanOrEqual(min);
+        });
+      }
+    }
+  }
+
+  // A colour written straight into a `color:` of shell.css is not measured above.
+  // Only the SSH terminal (dark in both themes, on purpose), the account avatar
+  // and the white of a hovered purple button may have one.
+  it("leaves no other literal text colour in shell.css", () => {
+    const shell = readFileSync("src/shell.css", "utf8") as string;
+    const allowed = /^\.(ssh-|terminal-close|account-avatar|primary-cta-btn)/;
+    const found: string[] = [];
+    for (const m of shell.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      if (!/(^|\n|;)\s*color:\s*(#|rgb)/.test(m[2])) continue;
+      const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim();
+      if (!allowed.test(selector)) found.push(selector);
+    }
+    expect(found).toEqual([]);
+  });
+});
+

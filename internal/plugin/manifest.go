@@ -61,6 +61,10 @@ type Manifest struct {
 	// permissions an administrator can give to roles (#61); the plugin gets
 	// none of them by itself (regulus-plugins#1).
 	Permissions []Permission `yaml:"permissions"`
+	// TestOnly marks a fixture of the platform that breaks on purpose (#627). The
+	// name must say so, and the store's helper refuses to install it from an
+	// index: it is only installed from a directory on a development hub.
+	TestOnly bool `yaml:"test_only"`
 	// Provides names integration points other plugins can use. Reserved: no
 	// plugin can depend on another yet (docs/plugins/README.md).
 	Provides []string `yaml:"provides"`
@@ -99,6 +103,12 @@ type NodeTab struct {
 	// Title is the tab's label, English required and Italian optional (it
 	// falls back to English).
 	Title TabTitle `yaml:"title"`
+	// Permission is the permission of the core that a person must hold to see
+	// the tab (for example "inventory.read"). A person without it does not see
+	// the tab at all (#629); the hub keeps refusing the page's calls either way.
+	// Optional: without it the hub takes the one permission the plugin's bridge
+	// operations need, see BridgeNeeds.
+	Permission string `yaml:"permission"`
 }
 
 // TabTitle is the label of a tab in each language the dashboard speaks.
@@ -157,6 +167,9 @@ func (m Manifest) Validate() error {
 	if strings.TrimSpace(m.Name) == "" {
 		return errors.New("name must not be empty")
 	}
+	if m.TestOnly && !strings.Contains(strings.ToLower(m.Name), "test only") {
+		return errors.New(`a test_only plugin must say so in its name ("... (test only)"), so nobody takes it for a real one`)
+	}
 	if m.API == 0 {
 		return errors.New("api must name the plugin API version the plugin speaks (1)")
 	}
@@ -205,6 +218,9 @@ func (m Manifest) Validate() error {
 }
 
 func (t NodeTab) validate() error {
+	if t.Permission != "" && !permRE.MatchString(t.Permission) {
+		return fmt.Errorf("permission %q is not a permission id (for example inventory.read)", t.Permission)
+	}
 	if len(t.ID) < 2 || len(t.ID) > 40 || !idRE.MatchString(t.ID) {
 		return fmt.Errorf("id %q must be 2 to 40 lower-case letters, digits and single hyphens, starting with a letter", t.ID)
 	}

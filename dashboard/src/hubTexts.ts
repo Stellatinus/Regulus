@@ -32,6 +32,20 @@ export const roleText = (
 export const eventText = (t: Translate, event: string) =>
   known(t, `users.event.${event}`, event.replace(/_/g, " "));
 
+// eventsWithText is the names of the events whose text, in the language of the
+// page, contains what was typed (ignoring case). The hub knows the English names
+// only, so the page turns "accesso non riuscito" into the events it means and
+// sends them next to the text (#654). One copy of the texts: the catalog.
+export function eventsWithText(t: Translate, typed: string): string[] {
+  const needle = typed.trim().toLowerCase();
+  if (!needle) return [];
+  const prefix = "users.event.";
+  return Object.keys(catalogs.en)
+    .filter((k) => k.startsWith(prefix))
+    .map((k) => k.slice(prefix.length))
+    .filter((event) => eventText(t, event).toLowerCase().includes(needle));
+}
+
 // The `detail` of an audit entry is free text the hub writes in English from a
 // few fixed forms (internal/auth, internal/hub, internal/update). The hub
 // stores the English text, so the dashboard recognises the forms and shows

@@ -6,6 +6,7 @@ import { AutomationsPage, loadAutomations } from "./AutomationsPage";
 import { LiveProvider } from "./LiveProvider";
 import { ServicesPage } from "./ServicesPage";
 import { SettingsPage } from "./SettingsPage";
+import { clampSeconds, welcomeMinMs } from "./lab";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
@@ -60,6 +61,7 @@ describe("Settings", () => {
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Account and security",
       "Appearance and language",
+      "Lab",
       "Plugins, apps, automations",
       "Network and core",
       "Database",
@@ -76,6 +78,22 @@ describe("Settings", () => {
     const nav = screen.getByRole("navigation", { name: "Categories of settings" });
     expect(within(nav).getByRole("link", { name: "Account and security" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).queryByRole("link", { name: "Mesh updates" })).not.toBeInTheDocument();
+  });
+
+  it("shows a viewer and an operator only Account and Appearance (#621)", () => {
+    for (const perms of [["servers.read", "layout.edit"], ["servers.read", "servers.manage", "inventory.read"]]) {
+      const { unmount } = renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: perms });
+      const nav = screen.getByRole("navigation", { name: "Categories of settings" });
+      expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Account and security", "Appearance and language", "Lab"]);
+      unmount();
+    }
+  });
+
+  it("does not open a system category by its address for a viewer, and offers no switch (#621)", () => {
+    window.location.hash = "#/settings/features";
+    renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: ["servers.read"] });
+    expect(screen.queryByRole("switch", { name: "Apps" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Account and security" })).toHaveAttribute("aria-current", "page");
   });
 
   it("says what the configuration file holds for the categories the dashboard cannot edit yet", () => {
@@ -189,6 +207,52 @@ describe("Mesh updates in Settings (#578)", () => {
     const cards = Array.from(document.querySelectorAll(".settings-content > .settings-card"));
     expect(cards.length).toBeGreaterThanOrEqual(2);
     // No card of the old page style, and every card has the head of the others.
+    expect(document.querySelector(".settings-content .panel")).toBeNull();
+    for (const card of cards) expect(card.querySelector(".settings-card-head .settings-card-title")).not.toBeNull();
+  });
+});
+
+describe("Lab in Settings (#598)", () => {
+  it("saves the minimum time of the welcome animation in this browser, with bounds, and 0 is off", async () => {
+    window.location.hash = "#/settings/lab";
+    const user = userEvent.setup();
+    renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: ["servers.read"] });
+    expect(screen.getByText(/can change or go away/)).toBeInTheDocument();
+    const box = screen.getByLabelText("Welcome animation: minimum time (seconds)");
+    expect(box).toHaveValue("0");
+    await user.selectOptions(box, "3");
+    expect(window.localStorage.getItem("regulus.lab.welcomeMinSeconds")).toBe("3");
+    await user.selectOptions(box, "0");
+    expect(window.localStorage.getItem("regulus.lab.welcomeMinSeconds")).toBe("0");
+  });
+});
+
+describe("welcomeMinMs", () => {
+  it("clamps what is stored, is 0 when off or when reduced motion is asked", () => {
+    expect(clampSeconds(-4)).toBe(0);
+    expect(clampSeconds("abc")).toBe(0);
+    expect(clampSeconds(99)).toBe(10);
+    expect(clampSeconds(2.3)).toBe(2.5);
+    window.localStorage.setItem("regulus.lab.welcomeMinSeconds", "2");
+    expect(welcomeMinMs()).toBe(2000);
+    window.localStorage.setItem("regulus.lab.welcomeMinSeconds", "500");
+    expect(welcomeMinMs()).toBe(10000);
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    try {
+      expect(welcomeMinMs()).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("Account and security in Settings (#638)", () => {
+  it("draws its sections as cards with the head of the other categories, and no .panel is left", async () => {
+    window.location.hash = "#/settings/account";
+    renderAs(<SettingsPage />);
+    expect(await screen.findByRole("heading", { name: "Your sessions" })).toBeInTheDocument();
+    const cards = Array.from(document.querySelectorAll(".settings-content > .settings-card"));
+    expect(cards.length).toBeGreaterThanOrEqual(3);
     expect(document.querySelector(".settings-content .panel")).toBeNull();
     for (const card of cards) expect(card.querySelector(".settings-card-head .settings-card-title")).not.toBeNull();
   });

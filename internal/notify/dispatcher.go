@@ -238,3 +238,27 @@ func (d *Dispatcher) deliver(ctx context.Context, c Channel, t task) error {
 	}
 	return nil
 }
+
+// TestTimeout bounds a test message: a mail server or a receiver that does not
+// answer is reported, not waited for.
+const TestTimeout = 20 * time.Second
+
+// SendTest delivers one test message through c, once, and waits for the answer
+// (no retry: the person is looking). The text says it is a test and promises
+// nothing about alerts. The error is the delivery's own and can name hosts and
+// URLs: the caller reports a generic failure and keeps this one for the log
+// only after removing what is secret, or not at all.
+func (d *Dispatcher) SendTest(ctx context.Context, c Channel) error {
+	ctx, cancel := context.WithTimeout(ctx, TestTimeout)
+	defer cancel()
+	msg := Message{
+		Event: EventAlerts,
+		Kind:  "test",
+		Texts: map[string]Text{
+			LangEN: {Subject: "Regulus: test message", Body: "This is a test message from Regulus. If you can read it, this channel works."},
+			LangIT: {Subject: "Regulus: messaggio di prova", Body: "Questo è un messaggio di prova di Regulus. Se lo leggi, questo canale funziona."},
+		},
+		Payload: map[string]any{"test": true},
+	}
+	return d.deliver(ctx, c, task{msg: msg, id: newID()})
+}

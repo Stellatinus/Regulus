@@ -293,3 +293,31 @@ func TestStoreDiagnosisAndRepairRoutes(t *testing.T) {
 		}
 	}
 }
+
+// readyInstaller is a fakeInstaller that says whether it can work (#524).
+type readyInstaller struct {
+	fakeInstaller
+	state string
+}
+
+func (f *readyInstaller) Readiness() store.Readiness { return store.Readiness{State: f.state} }
+
+func TestStoreCatalogueSaysWhetherAnInstallCanWork(t *testing.T) {
+	for _, state := range []string{store.ReadyOK, store.ReadyPluginsOff, store.ReadyHelperMissing} {
+		a := storeAPIWith(t, auth.RoleAdmin, &readyInstaller{state: state})
+		rec := a.do("GET", "/api/store", nil)
+		var body struct {
+			Installer *struct {
+				State string `json:"state"`
+			} `json:"installer"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK || body.Installer == nil || body.Installer.State != state {
+			t.Errorf("%s: %d %s", state, rec.Code, rec.Body)
+		}
+	}
+	// An installer that cannot tell says nothing: the page then offers the buttons.
+	rec := storeAPIWith(t, auth.RoleAdmin, &fakeInstaller{}).do("GET", "/api/store", nil)
+	if strings.Contains(rec.Body.String(), `"installer"`) {
+		t.Errorf("an installer without Readiness was reported: %s", rec.Body)
+	}
+}

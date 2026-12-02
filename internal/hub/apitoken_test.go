@@ -45,7 +45,7 @@ func TestAPITokenReadsAndIsRefusedOnEveryStepUpRoute(t *testing.T) {
 	}
 
 	// The widest token a user can make: it still cannot pass a step-up.
-	wide := token(auth.PermServersRead, auth.PermServersManage, auth.PermCoreUpdate, auth.PermPluginsManage)
+	wide := token(auth.PermServersRead, auth.PermServersManage, auth.PermCoreUpdate, auth.PermPluginsManage, auth.PermAlertsManage)
 	for _, r := range []struct {
 		method, path string
 		body         any
@@ -60,6 +60,10 @@ func TestAPITokenReadsAndIsRefusedOnEveryStepUpRoute(t *testing.T) {
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
 		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
+		{"POST", "/api/alerts/channels", map[string]any{}},
+		{"PATCH", "/api/alerts/channels/1", map[string]any{}},
+		{"DELETE", "/api/alerts/channels/1", struct{}{}},
+		{"POST", "/api/alerts/channels/1/test", map[string]any{}},
 	} {
 		rec := call(wide, r.method, r.path, r.body)
 		var body struct {

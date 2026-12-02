@@ -514,3 +514,31 @@ func TestUpdatesGitHubTokenComesOnlyFromTheEnvironment(t *testing.T) {
 		t.Fatalf("Normalize: %v", err)
 	}
 }
+
+func TestDefaultMetricsBudgetFollowsTheMemoryOfTheMachine(t *testing.T) {
+	defer func(f func() uint64) { totalMemory = f }(totalMemory)
+	for _, c := range []struct {
+		total uint64
+		want  ByteSize
+	}{
+		{0, DefaultMetricsBudget},
+		{512 << 20, 32 << 20},
+		{16 << 30, DefaultMetricsBudget},
+	} {
+		totalMemory = func() uint64 { return c.total }
+		if got := Default().MetricsBudget; got != c.want {
+			t.Errorf("memory %d: budget %v, want %v", c.total, got, c.want)
+		}
+	}
+	// What an administrator writes wins over the default.
+	totalMemory = func() uint64 { return 512 << 20 }
+	cfg, err := Load(nil, func(k string) string {
+		if k == "REGULUS_METRICS_BUDGET" {
+			return "128MiB"
+		}
+		return ""
+	}, os.Stderr)
+	if err != nil || cfg.MetricsBudget != 128<<20 {
+		t.Errorf("explicit budget: %v, %v", cfg.MetricsBudget, err)
+	}
+}

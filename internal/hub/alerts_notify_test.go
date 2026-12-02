@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -142,7 +143,11 @@ func TestAnAlertThatOpensRisesAndResolvesIsDeliveredByEmailAndWebhook(t *testing
 
 	waitUntil(t, "three webhooks and three emails", func() bool { return len(hook.got()) == 3 && len(smtp.Sent()) == 3 })
 	time.Sleep(100 * time.Millisecond) // nothing more is coming
-	if got := strings.Join(hook.got(), " "); got != "alert.opened:disk_full alert.escalated:disk_full alert.resolved:disk_full" {
+	// The dispatcher delivers with several workers, so the order of arrival is
+	// not the order of the changes: compare the set.
+	gotHooks := hook.got()
+	sort.Strings(gotHooks)
+	if got := strings.Join(gotHooks, " "); got != "alert.escalated:disk_full alert.opened:disk_full alert.resolved:disk_full" {
 		t.Errorf("webhooks = %s", got)
 	}
 	if hook.forged.Load() != 0 {
@@ -152,10 +157,20 @@ func TestAnAlertThatOpensRisesAndResolvesIsDeliveredByEmailAndWebhook(t *testing
 		t.Errorf("%d webhooks and %d emails, want 3 and 3", len(hook.got()), len(smtp.Sent()))
 	}
 	// The channel is Italian: the mail says so, and carries the server and the disk.
-	first := smtp.Sent()[0].Data
-	for _, want := range []string{"Disco pieno", "db1", "aperto"} {
-		if !strings.Contains(decodeQP(first), want) {
-			t.Errorf("the first email lacks %q:\n%s", want, first)
+	// The mails also arrive in any order: the one that opened the alert says "aperto".
+	var opened string
+	for _, m := range smtp.Sent() {
+		if strings.Contains(decodeQP(m.Data), "aperto") {
+			opened = m.Data
+			break
+		}
+	}
+	if opened == "" {
+		t.Fatalf("no email says \"aperto\":\n%s", smtp.Sent()[0].Data)
+	}
+	for _, want := range []string{"Disco pieno", "db1"} {
+		if !strings.Contains(decodeQP(opened), want) {
+			t.Errorf("the opening email lacks %q:\n%s", want, opened)
 		}
 	}
 	if smtp.Plain != 0 {

@@ -47,6 +47,19 @@ type Installer struct {
 	// Wait is how long to wait for the helper (default 2 minutes) and Poll how
 	// often to look (default 200 ms).
 	Wait, Poll time.Duration
+	// UnitDirs are where the root helper's units are looked for (Readiness);
+	// empty means the directories systemd reads them from.
+	UnitDirs []string
+	// Health reports the state of a plugin the hub runs, as the supervisor
+	// knows it: the state ("starting", "running", "restarting", "failed",
+	// "incompatible", "invalid", "loaded"), its last error, and whether the
+	// plugin is listed at all. After an install or an update the installer
+	// waits (HealthWait) until it is running or loaded, or has failed (#567).
+	// Nil: the step is skipped.
+	Health func(id string) (state, lastError string, found bool)
+	// HealthWait is how long to wait for a healthy plugin (default 15 seconds)
+	// and HealthPoll how often to look (default 200 ms).
+	HealthWait, HealthPoll time.Duration
 	// Reload makes the hub read the plugins directory again after a change.
 	Reload func()
 	// Audit records an event; may be nil.
@@ -241,6 +254,46 @@ func (i *Installer) Repair(ctx context.Context, by, id string) (Outcome, error) 
 	return out, nil
 }
 
+// Readiness states of an installer (GET /api/store, installer.state).
+const (
+	// ReadyOK: plugins_dir is set and the helper's path unit is installed.
+	ReadyOK = "ready"
+	// ReadyPluginsOff: plugins_dir is not set, so plugins are off.
+	ReadyPluginsOff = "plugins_off"
+	// ReadyHelperMissing: the unit that picks up a request is not on this
+	// machine (an installation made before the store, or one that was not set
+	// up by the installer): an install would wait for nobody.
+	ReadyHelperMissing = "helper_missing"
+)
+
+// Readiness is what GET /api/store says about being able to install.
+type Readiness struct {
+	State string `json:"state"`
+}
+
+// helperUnit is the unit that picks a request up.
+const helperUnit = "regulus-plugin-apply.path"
+
+// Readiness reports whether an install, update or removal can work: plugins_dir
+// set, and the helper's unit present. It looks for the unit file and does not
+// ask systemd (the hub has no right to), so a unit that exists but is disabled
+// is still reported ready; the request then ends with helper_timeout.
+func (i *Installer) Readiness() Readiness {
+	if i == nil || i.PluginsDir == "" {
+		return Readiness{State: ReadyPluginsOff}
+	}
+	dirs := i.UnitDirs
+	if len(dirs) == 0 {
+		dirs = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
+	}
+	for _, d := range dirs {
+		if _, err := os.Stat(filepath.Join(d, helperUnit)); err == nil {
+			return Readiness{State: ReadyOK}
+		}
+	}
+	return Readiness{State: ReadyHelperMissing}
+}
+
 func (i *Installer) ready() error {
 	if i.PluginsDir == "" {
 		return errf(ErrCodePluginsOff, "plugins are off: set plugins_dir (a directory owned by root) in the hub's configuration")
@@ -296,13 +349,73 @@ func (i *Installer) run(ctx context.Context, by, event, action string, o Offer, 
 	if err != nil {
 		return fail(err)
 	}
-	i.progress.finish(nil)
 	i.reload()
 	i.audit(ctx, by, event, id, fmt.Sprintf("version %s from %s", version, o.Source.Name))
+	// The package is in place and the plugins are read again: test it. A
+	// program that exits at once, or a manifest the supervisor refuses, ends the
+	// bar in an error with the reason. There is no rollback yet (#517): the
+	// plugin stays installed, and Repair or Remove are on its card.
+	i.progress.step(StepTesting, -1)
+	if err := i.waitHealthy(ctx, id, version); err != nil {
+		return fail(err)
+	}
+	i.progress.finish(nil)
 	if res.From != "" {
 		from = res.From
 	}
 	return Outcome{Plugin: id, Action: action, Version: version, From: from, Source: o.Source.Name}, nil
+}
+
+// waitHealthy waits until the supervisor says the plugin runs (or is only a page
+// in the dashboard), up to HealthWait. It fails at once when the supervisor
+// says the plugin failed, cannot run here or is invalid.
+func (i *Installer) waitHealthy(ctx context.Context, id, version string) error {
+	if i.Health == nil {
+		return nil
+	}
+	wait, poll := i.HealthWait, i.HealthPoll
+	if wait == 0 {
+		wait = 15 * time.Second
+	}
+	if poll == 0 {
+		poll = 200 * time.Millisecond
+	}
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	tick := time.NewTicker(poll)
+	defer tick.Stop()
+	last := ""
+	for {
+		state, lastErr, found := i.Health(id)
+		switch {
+		case found && (state == "running" || state == "loaded"):
+			return nil
+		case found && (state == "failed" || state == "incompatible" || state == "invalid"):
+			return unhealthy(id, version, state, lastErr)
+		}
+		if found {
+			last = lastErr
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline.C:
+			if !found {
+				return unhealthy(id, version, "unknown", "the hub does not list it")
+			}
+			return unhealthy(id, version, state, last)
+		case <-tick.C:
+		}
+	}
+}
+
+func unhealthy(id, version, state, reason string) error {
+	msg := fmt.Sprintf("%s %s was installed but is not healthy (%s)", id, version, state)
+	if reason != "" {
+		msg += ": " + reason
+	}
+	msg += "; it stays installed: repair or remove it"
+	return &Error{CodeStr: ErrCodeUnhealthy, Msg: msg, Extra: map[string]any{"state": state, "reason": reason}}
 }
 
 func (i *Installer) reload() {

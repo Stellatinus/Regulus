@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -122,4 +123,20 @@ func mustVersion(t *testing.T, s string) update.Version {
 		t.Fatal(err)
 	}
 	return v
+}
+
+func TestATestOnlyPluginMustSayItInItsName(t *testing.T) {
+	const base = "id: broken\nversion: 0.1.0\nname: %s\napi: 1\ntest_only: true\ncomponents:\n  ui:\n    module: ui/x.js\n"
+	ok, err := ParseManifest(strings.NewReader(fmt.Sprintf(base, "Broken (test only)")))
+	if err != nil || !ok.TestOnly {
+		t.Fatalf("a marked fixture: %v, %+v", err, ok)
+	}
+	if _, err := ParseManifest(strings.NewReader(fmt.Sprintf(base, "Broken"))); err == nil || !strings.Contains(err.Error(), "test only") {
+		t.Errorf("a test_only plugin with an innocent name was accepted: %v", err)
+	}
+	// A normal plugin is not test_only.
+	m, err := ParseManifest(strings.NewReader("id: disks\nversion: 0.1.0\nname: Disks\napi: 1\ncomponents:\n  ui:\n    module: ui/x.js\n"))
+	if err != nil || m.TestOnly {
+		t.Errorf("%v %+v", err, m)
+	}
 }

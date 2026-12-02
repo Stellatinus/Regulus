@@ -21,6 +21,7 @@ import { General } from "./NodeGeneral";
 import { FilesPart, TerminalPart } from "./NodeAccess";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 import { PluginFrame } from "./PluginFrame";
+import { usePluginsVersion } from "./LiveProvider";
 import { NodeIcon, NODE_TYPES, nodeTypeDef, naturalType, savedNodeType, setNodeType, useNodeTypes, type NodeTypeId } from "./nodeTypes";
 
 const REFRESH_MS = 5000;
@@ -150,6 +151,10 @@ function usePluginTabs(): PluginUI[] {
   // The store sends PLUGINS_CHANGED_EVENT after an install, update or removal:
   // the tabs follow without a reload.
   const [version, setVersion] = useState(0);
+  // The hub also says over the live stream that the plugins changed (#521): a
+  // window open during an install in another window or by another
+  // administrator reads the tabs again.
+  const livePlugins = usePluginsVersion();
   useEffect(() => {
     const again = () => setVersion((n) => n + 1);
     window.addEventListener(PLUGINS_CHANGED_EVENT, again);
@@ -162,7 +167,7 @@ function usePluginTabs(): PluginUI[] {
       () => undefined,
     );
     return () => controller.abort();
-  }, [version]);
+  }, [version, livePlugins]);
   return plugins;
 }
 
@@ -187,7 +192,11 @@ function NodeWindow({
   const typeOf = useNodeTypes();
   const type = typeOf(agent);
   const { lang } = useLanguage();
-  const pluginTabs = usePluginTabs();
+  const session = useSession();
+  const allTabs = usePluginTabs();
+  // A tab that needs a permission the person lacks is not drawn (#629); the
+  // hub refuses its calls anyway.
+  const pluginTabs = allTabs.filter((p) => !p.node_tab?.permission || can(session?.user, p.node_tab.permission));
   const [part, setPart] = useState<Part>("general");
   const [editing, setEditing] = useState(false);
   const parts: { id: Part; label?: MessageKey; text?: string; icon: React.ReactNode }[] = [
@@ -282,7 +291,7 @@ function NodeWindow({
           </span>
         )}
       </div>
-      {part === "general" && <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(pluginTabs)} />}
+      {part === "general" && <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(allTabs)} />}
       {pluginTabs.map((p) => part === `plugin:${p.id}` && <PluginFrame key={p.id} plugin={p} node={agent.id} />)}
       {part === "terminal" && <TerminalPart agent={agent} />}
       {part === "files" && <FilesPart agent={agent} />}

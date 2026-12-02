@@ -260,17 +260,17 @@ function RoleForm({
       )}
       <label>
         {t("users.roles.name")}
-        <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" required />
+        <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="off" required />
       </label>
       <label>
         {t("users.roles.description")}
-        <input value={description} onChange={(e) => setDescription(e.target.value)} autoComplete="off" />
+        <input value={description} onChange={(e) => { setDescription(e.target.value); setError(""); }} autoComplete="off" />
       </label>
       <fieldset>
         <legend>{t("users.roles.permissions")}</legend>
         {permissions.map((p) => (
           <label key={p.id} className="check">
-            <input type="checkbox" checked={granted.has(p.id)} onChange={() => toggle(p.id)} />
+            <input type="checkbox" checked={granted.has(p.id)} onChange={() => { toggle(p.id); setError(""); }} />
             <span>
               {p.id} <span className="hint">{permissionText(t, p.id, p.description)}</span>
             </span>

@@ -25,6 +25,8 @@ const (
 	ErrCodeDownload         = "download_failed"
 	ErrCodeHelperTimeout    = "helper_timeout"
 	ErrCodeHelperFailed     = "helper_failed"
+	// ErrCodeUnhealthy: the plugin was installed and does not become healthy (#567).
+	ErrCodeUnhealthy = "plugin_unhealthy"
 )
 
 // Error is a refusal with a stable code. The hub answers with it ("code") and
@@ -34,6 +36,8 @@ type Error struct {
 	Msg     string
 	// Helper is the code the root helper gave, when it is what refused.
 	Helper string
+	// Extra is more of the answer's args (plugin_unhealthy: state, reason).
+	Extra map[string]any
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -43,10 +47,17 @@ func (e *Error) Code() string { return e.CodeStr }
 
 // Args is unused today; it is there so the hub can pass it on.
 func (e *Error) Args() map[string]any {
-	if e.Helper == "" {
+	if e.Helper == "" && len(e.Extra) == 0 {
 		return nil
 	}
-	return map[string]any{"helper_code": e.Helper}
+	out := map[string]any{}
+	for k, v := range e.Extra {
+		out[k] = v
+	}
+	if e.Helper != "" {
+		out["helper_code"] = e.Helper
+	}
+	return out
 }
 
 func errf(code, format string, args ...any) *Error {
