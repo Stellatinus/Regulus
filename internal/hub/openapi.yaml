@@ -673,6 +673,132 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/updates/apt:
+    get:
+      tags: [updates]
+      summary: The packages of the connected servers, and the last apt run (needs core.update)
+      description: |
+        What each connected server reported about its operating system's packages
+        (#451): how many upgradable, how many of them security updates, held
+        packages, whether a restart is required, when the package lists were last
+        refreshed, and the upgradable packages with old and new version (at most
+        200 each). `reporting` is false for a server whose agent does not send its
+        packages (an older agent, or one that has not yet); `supported` is false on
+        a machine without apt. `fresh` says the lists were refreshed within the last
+        hour, which an apply requires. `run` is the current or the last refresh or
+        apply across servers, kept in memory (the audit log keeps the history).
+      responses:
+        "200":
+          description: The state of the packages.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/updates/apt/refresh:
+    post:
+      tags: [updates]
+      summary: Refresh the package lists of the chosen servers (needs core.update)
+      description: |
+        Runs `apt-get update` on each chosen server, one at a time, through the
+        root helper of that server (`apt.update`); a server that fails does not stop
+        the others. Nothing that is installed changes. The servers are listed by id:
+        there is no "all". Answers 409 when a run is already going or a chosen
+        server cannot be updated (`apt_server_unavailable`: not connected, does not
+        report its packages, has no apt, or is kept only for its own update).
+        Follow it with `GET /api/updates/apt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [agents]
+              properties:
+                agents:
+                  type: array
+                  items: { type: string }
+      responses:
+        "202":
+          description: The refresh started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: A run is going, or a chosen server cannot be updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/updates/apt/apply:
+    post:
+      tags: [updates]
+      summary: Upgrade the packages of the chosen servers (needs core.update and a recent proof of the password)
+      description: |
+        Upgrades the installed packages of each chosen server, one at a time, and
+        stops at the first failure (servers not reached are `skipped`). `scope`
+        `security` upgrades only the packages that come from a security pocket
+        (`apt.upgrade_security`); `all` is `apt-get upgrade` (`apt.upgrade`): it
+        never installs a package that is not installed, removes one, or upgrades the
+        distribution release, and it does not restart the machine. The request names
+        servers and a scope, never a package. It needs `confirm: true` (the
+        administrator's yes after seeing the list of packages), and every chosen
+        server with something to upgrade must have had its lists refreshed within
+        the last hour (`apt_refresh_required`, 409): refresh first. 409 as well
+        when a run is going, a server cannot be updated, or nothing is left to
+        upgrade (`apt_nothing_to_do`). Audited (`update_apt_apply_started`,
+        `update_apt_server_done`, `update_apt_failed`, `update_apt_finished`).
+        Follow it with `GET /api/updates/apt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [agents, scope, confirm]
+              properties:
+                agents:
+                  type: array
+                  items: { type: string }
+                scope: { type: string, enum: [security, all] }
+                confirm: { type: boolean }
+      responses:
+        "202":
+          description: The apply started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: A run is going, the lists are old, a server cannot be updated, or nothing is left to upgrade.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/updates/apt/stop:
+    post:
+      tags: [updates]
+      summary: Visit no more servers in the current apt run (needs core.update)
+      description: The server being worked on finishes; the others are `skipped`. The body must be empty (`{}`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The state of the packages.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/alerts:
     get:
       tags: [agents]
@@ -2467,6 +2593,68 @@ components:
         started_by: { type: string }
         started_at: { type: [string, "null"], format: date-time }
         finished_at: { type: [string, "null"], format: date-time }
+    AptStatus:
+      type: object
+      required: [servers, run]
+      properties:
+        servers:
+          type: array
+          description: The connected servers, the hub's own first.
+          items: { $ref: "#/components/schemas/AptServer" }
+        run:
+          description: The current or the last run; null before the first since the hub started.
+          oneOf:
+            - { $ref: "#/components/schemas/AptRun" }
+            - { type: "null" }
+    AptServer:
+      type: object
+      required: [id, reporting, supported, refreshed_at, upgradable, security, held, reboot_required, packages, fresh]
+      properties:
+        id: { type: string }
+        hostname: { type: string }
+        reporting: { type: boolean, description: False for a server whose agent has not sent its packages (an older agent). }
+        supported: { type: boolean, description: False on a machine without apt; the numbers are then zero. }
+        refreshed_at: { type: [string, "null"], format: date-time, description: When the lists were last refreshed on the server, by its clock. }
+        upgradable: { type: integer, description: Packages that `apt-get upgrade` would install now (held ones are not counted). }
+        security: { type: integer, description: How many of them come from a security pocket (a suite named `-security`). }
+        held: { type: integer, description: Packages on hold or that `apt-get upgrade` would keep back. }
+        reboot_required: { type: boolean, description: /var/run/reboot-required exists. The hub never restarts a server. }
+        packages:
+          type: array
+          description: At most 200, security updates first.
+          items: { $ref: "#/components/schemas/AptPackage" }
+        fresh: { type: boolean, description: The lists were refreshed within the last hour; an apply needs it. }
+    AptPackage:
+      type: object
+      required: [name, old_version, new_version, security]
+      properties:
+        name: { type: string }
+        old_version: { type: string }
+        new_version: { type: string }
+        security: { type: boolean }
+    AptRun:
+      type: object
+      required: [kind, state, servers, started_at, finished_at]
+      properties:
+        kind: { type: string, enum: [refresh, apply] }
+        scope: { type: string, enum: [security, all], description: Only for an apply. }
+        state: { type: string, enum: [running, done, failed, stopped] }
+        servers:
+          type: array
+          items: { $ref: "#/components/schemas/AptRunServer" }
+        started_by: { type: string }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+    AptRunServer:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        hostname: { type: string }
+        status: { type: string, enum: [pending, running, done, failed, skipped] }
+        message: { type: string, description: What happened, in English (the helper's own words for a failure). }
+        code: { type: string, description: A code for a translation of `message`; see `updates.apt.msg.<code>` in the dashboard. }
+        args: { type: object, additionalProperties: { type: string } }
     UpdateApplyResult:
       type: object
       required: [version, outcome, at]

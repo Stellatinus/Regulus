@@ -67,10 +67,15 @@ const (
 	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
 
 	// Packages of the operating system (#451).
-	CodeAptStarted    = "apt_started"     // servers, scope (empty for a refresh, security or all for an apply)
-	CodeAptServerDone = "apt_server_done" // op, upgradable, security (what is left)
-	CodeAptFailed     = "apt_failed"      // op, detail: the helper's own text, English
-	CodeAptFinished   = "apt_finished"    // state: stopped, done or failed
+	CodeAptRefreshStarted = "apt_refresh_started" // servers
+	CodeAptApplySecurity  = "apt_apply_security"  // servers
+	CodeAptApplyAll       = "apt_apply_all"       // servers
+	CodeAptRefreshed      = "apt_refreshed"       // upgradable, security
+	CodeAptUpgraded       = "apt_upgraded"        // upgradable, security (what is left)
+	CodeAptFailed         = "apt_failed"          // op, detail: the helper's own text, English
+	CodeAptFinishedDone   = "apt_finished_done"   //
+	CodeAptFinishedFailed = "apt_finished_failed" //
+	CodeAptFinishedStop   = "apt_finished_stopped"
 )
 
 type codeKey struct{}

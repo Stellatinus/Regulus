@@ -346,7 +346,7 @@ func (h *Hub) StartAptRefresh(ctx context.Context, by string, ids []string) (Apt
 	if err != nil {
 		return AptStatus{}, err
 	}
-	h.audit(auth.WithCode(ctx, auth.CodeAptStarted, "servers", strconv.Itoa(len(chosen)), "scope", ""), by, EventAptRefreshStarted, "", fmt.Sprintf("%d servers", len(chosen)))
+	h.audit(auth.WithCode(ctx, auth.CodeAptRefreshStarted, "servers", strconv.Itoa(len(chosen))), by, EventAptRefreshStarted, "", fmt.Sprintf("%d servers", len(chosen)))
 	h.log.Info("refreshing the package lists", "servers", len(chosen), "by", by)
 	go func() {
 		defer close(run.done)
@@ -390,7 +390,7 @@ func (h *Hub) StartAptApply(ctx context.Context, by string, opts AptApplyOptions
 	if err != nil {
 		return AptStatus{}, err
 	}
-	h.audit(auth.WithCode(ctx, auth.CodeAptStarted, "servers", strconv.Itoa(len(chosen)), "scope", opts.Scope), by, EventAptApplyStarted, opts.Scope, fmt.Sprintf("%d servers, %s", len(chosen), opts.Scope))
+	h.audit(auth.WithCode(ctx, applyStartedCode(opts.Scope), "servers", strconv.Itoa(len(chosen))), by, EventAptApplyStarted, opts.Scope, fmt.Sprintf("%d servers, %s", len(chosen), opts.Scope))
 	h.log.Info("upgrading packages", "servers", len(chosen), "scope", opts.Scope, "by", by)
 	go func() {
 		defer close(run.done)
@@ -418,7 +418,7 @@ func (h *Hub) StopApt(ctx context.Context, by string) (AptStatus, error) {
 	h.apt.mu.Unlock()
 	run.cancel()
 	<-run.done
-	h.audit(auth.WithCode(ctx, auth.CodeAptFinished, "state", RolloutStopped), by, EventAptFinished, run.status.Kind, RolloutStopped)
+	h.audit(auth.WithCode(ctx, aptFinishedCode(RolloutStopped)), by, EventAptFinished, run.status.Kind, RolloutStopped)
 	return h.AptStatus(ctx)
 }
 
@@ -451,7 +451,7 @@ func (h *Hub) runApt(ctx context.Context, run *aptRunState, by string, one func(
 	// The audit entry is written before the state turns final, so that whoever
 	// sees "done" or "failed" finds it in the log (as for a rollout).
 	if !stopped {
-		h.audit(auth.WithCode(context.Background(), auth.CodeAptFinished, "state", final), by, EventAptFinished, run.status.Kind, final)
+		h.audit(auth.WithCode(context.Background(), aptFinishedCode(final)), by, EventAptFinished, run.status.Kind, final)
 	}
 	h.apt.mu.Lock()
 	for i := range run.status.Servers {
@@ -551,7 +551,7 @@ func (h *Hub) aptRefreshOne(ctx context.Context, run *aptRunState, id, by string
 	h.apt.mu.Unlock()
 	info := h.waitApt(ctx, id, since)
 	h.setApt(run, id, AptDone, "", "")
-	h.audit(auth.WithCode(context.Background(), auth.CodeAptServerDone, "op", apt.OpUpdate, "upgradable", strconv.Itoa(int(info.Apt.GetUpgradable())), "security", strconv.Itoa(int(info.Apt.GetSecurity()))), by, EventAptServerDone, id, fmt.Sprintf("%s: %d upgradable, %d security", apt.OpUpdate, info.Apt.GetUpgradable(), info.Apt.GetSecurity()))
+	h.audit(auth.WithCode(context.Background(), auth.CodeAptRefreshed, "upgradable", strconv.Itoa(int(info.Apt.GetUpgradable())), "security", strconv.Itoa(int(info.Apt.GetSecurity()))), by, EventAptServerDone, id, fmt.Sprintf("%s: %d upgradable, %d security", apt.OpUpdate, info.Apt.GetUpgradable(), info.Apt.GetSecurity()))
 	return true
 }
 
@@ -576,7 +576,7 @@ func (h *Hub) aptUpgradeOne(ctx context.Context, run *aptRunState, id, scope, by
 	}
 	after := h.waitApt(ctx, id, since)
 	h.setApt(run, id, AptDone, "", "", "upgradable", strconv.Itoa(int(after.Apt.GetUpgradable())), "reboot", strconv.FormatBool(after.Apt.GetRebootRequired()))
-	h.audit(auth.WithCode(context.Background(), auth.CodeAptServerDone, "op", op, "upgradable", strconv.Itoa(int(after.Apt.GetUpgradable())), "security", strconv.Itoa(int(after.Apt.GetSecurity()))), by, EventAptServerDone, id, fmt.Sprintf("%s: %d upgradable, %d security left", op, after.Apt.GetUpgradable(), after.Apt.GetSecurity()))
+	h.audit(auth.WithCode(context.Background(), auth.CodeAptUpgraded, "upgradable", strconv.Itoa(int(after.Apt.GetUpgradable())), "security", strconv.Itoa(int(after.Apt.GetSecurity()))), by, EventAptServerDone, id, fmt.Sprintf("%s: %d upgradable, %d security left", op, after.Apt.GetUpgradable(), after.Apt.GetSecurity()))
 	return true
 }
 
@@ -592,4 +592,23 @@ func (s *aptState) stop() {
 	if run != nil {
 		<-run.done
 	}
+}
+
+// applyStartedCode is the audit code of the start of an apply, by scope.
+func applyStartedCode(scope string) string {
+	if scope == AptScopeSecurity {
+		return auth.CodeAptApplySecurity
+	}
+	return auth.CodeAptApplyAll
+}
+
+// aptFinishedCode is the audit code of the end of a run, by its state.
+func aptFinishedCode(state string) string {
+	switch state {
+	case RolloutDone:
+		return auth.CodeAptFinishedDone
+	case RolloutStopped:
+		return auth.CodeAptFinishedStop
+	}
+	return auth.CodeAptFinishedFailed
 }

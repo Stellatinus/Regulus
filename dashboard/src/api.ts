@@ -256,6 +256,13 @@ const HUB_ERROR_CODES = new Set([
   "rollout_nothing_to_roll",
   "rollout_not_release",
   "rollout_wave_size",
+  "apt_running",
+  "apt_no_servers",
+  "apt_confirm_required",
+  "apt_nothing_to_do",
+  "apt_scope",
+  "apt_refresh_required",
+  "apt_server_unavailable",
   "port_invalid",
   "agents_on",
   "agents_in_config",
@@ -1177,6 +1184,85 @@ export const startRollout = (waveSize: number, confirmLowerLevel = false) =>
 
 export const stopRollout = () =>
   request<RolloutStatus>("POST", "/api/updates/rollout/stop", {});
+
+// System packages (apt) of the connected servers (#451): what each agent
+// reported, and the refresh or apply that visits the servers one at a time.
+export interface AptPackage {
+  name: string;
+  old_version: string;
+  new_version: string;
+  security: boolean;
+}
+
+export interface AptServer {
+  id: string;
+  hostname?: string;
+  // False for a server whose agent does not send its packages (an older one).
+  reporting: boolean;
+  // False on a machine without apt.
+  supported: boolean;
+  refreshed_at: string | null;
+  upgradable: number;
+  security: number;
+  held: number;
+  reboot_required: boolean;
+  // At most 200, security updates first.
+  packages: AptPackage[];
+  // The lists were refreshed within the last hour: an apply needs it.
+  fresh: boolean;
+}
+
+export type AptRunServerStatus =
+  | "pending"
+  | "running"
+  | "done"
+  | "failed"
+  | "skipped";
+
+export interface AptRunServer {
+  id: string;
+  hostname?: string;
+  status: AptRunServerStatus;
+  message?: string;
+  code?: string;
+  args?: Record<string, string>;
+}
+
+export interface AptRun {
+  kind: "refresh" | "apply";
+  scope?: "security" | "all";
+  state: "running" | "done" | "failed" | "stopped";
+  servers: AptRunServer[];
+  started_by?: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AptStatus {
+  // The connected servers, the hub's own first.
+  servers: AptServer[];
+  run: AptRun | null;
+}
+
+export const fetchApt = (signal?: AbortSignal) =>
+  request<AptStatus>("GET", "/api/updates/apt", undefined, signal);
+
+export const refreshApt = (agents: string[]) =>
+  request<AptStatus>("POST", "/api/updates/apt/refresh", { agents });
+
+export const applyApt = (
+  agents: string[],
+  scope: "security" | "all",
+  confirm: boolean,
+) =>
+  request<AptStatus>("POST", "/api/updates/apt/apply", {
+    agents,
+    scope,
+    confirm,
+  });
+
+export const stopApt = () =>
+  request<AptStatus>("POST", "/api/updates/apt/stop", {});
 
 // Plugins: what the hub and each agent run (GET /api/plugins, servers.read).
 // See docs/plugins/runtime.md for the states. An agent of a newer release may
