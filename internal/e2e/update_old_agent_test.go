@@ -100,7 +100,12 @@ func TestUpdateOfAnOlderAgentOverMTLS(t *testing.T) {
 	// it can find the request limit used up even when this test could still
 	// download: that is the skip below. With a token (CI) it is not skipped:
 	// a refusal then is a failure.
-	if code, out := api.send("POST", "/api/updates/rollout", map[string]any{"wave_size": 1}); code != 202 {
+	//
+	// The two newest releases may sit on different levels (an older beta next
+	// to a newer alpha): the hub then asks for a yes to move the agent to a less
+	// stable level, which has nothing to do with what this test checks, so the
+	// request confirms it.
+	if code, out := api.send("POST", "/api/updates/rollout", map[string]any{"wave_size": 1, "confirm_lower_level": true}); code != 202 {
 		if os.Getenv("GITHUB_TOKEN") == "" && code == 502 && strings.Contains(string(out), `"update_upstream"`) && strings.Contains(string(out), "request limit") {
 			t.Skipf("GitHub's rate limit (no GITHUB_TOKEN, so the hub asked anonymously): %s", out)
 		}

@@ -15,22 +15,36 @@ git config commit.gpgsign false
 
 fail=0
 commit() { git add -A && git commit -q -m "$1"; }
-expect() { # expect WANT DESCRIPTION [ARGS...]
+expect() { # expect WANT DESCRIPTION [ARGS...]: WANT is docs_only; the backend is skipped exactly when it is true
 	want=$1 what=$2
 	shift 2
-	got=$(sh "$script" "$@")
-	if [ "$got" = "docs_only=$want" ]; then
+	got=$(sh "$script" "$@" | tr '\n' ' ')
+	if [ "$got" = "docs_only=$want dashboard_only=false skip_backend=$want " ]; then
 		echo "ok   $what"
 	else
-		echo "FAIL $what: got '$got', want 'docs_only=$want'"
+		echo "FAIL $what: got '$got', want docs_only=$want dashboard_only=false skip_backend=$want"
+		fail=1
+	fi
+}
+expect_dashboard() { # expect_dashboard WANT DESCRIPTION [ARGS...]: WANT is dashboard_only (and skip_backend)
+	want=$1 what=$2
+	shift 2
+	got=$(sh "$script" "$@" | tr '\n' ' ')
+	if [ "$got" = "docs_only=false dashboard_only=$want skip_backend=$want " ]; then
+		echo "ok   $what"
+	else
+		echo "FAIL $what: got '$got', want docs_only=false dashboard_only=$want skip_backend=$want"
 		fail=1
 	fi
 }
 
-mkdir -p docs cmd .github/ISSUE_TEMPLATE .github/workflows
+mkdir -p docs cmd dashboard/src internal/webui .github/ISSUE_TEMPLATE .github/workflows
 echo a >docs/a.md
 echo a >README.md
 echo a >cmd/main.go
+echo a >dashboard/src/app.tsx
+echo a >dashboard/package-lock.json
+echo a >internal/webui/webui.go
 echo a >.github/workflows/ci.yml
 commit base
 git tag t-base
@@ -74,6 +88,29 @@ commit "a path that git quotes"
 expect false "a quoted path"
 
 expect true "an explicit range" t-base t-doc
+
+echo b >>dashboard/src/app.tsx
+commit "the dashboard"
+expect_dashboard true "the dashboard only"
+
+echo b >>dashboard/package-lock.json
+echo b >>docs/a.md
+commit "the dashboard lockfile and a document"
+expect_dashboard true "the dashboard and documents"
+
+echo b >>dashboard/src/app.tsx
+echo b >>cmd/main.go
+commit "the dashboard and code"
+expect_dashboard false "the dashboard with code runs everything"
+
+echo b >>dashboard/src/app.tsx
+echo b >>.github/workflows/ci.yml
+commit "the dashboard and a workflow"
+expect_dashboard false "the dashboard with a workflow runs everything"
+
+echo b >>internal/webui/webui.go
+commit "the embedding of the dashboard"
+expect_dashboard false "internal/webui is backend"
 
 [ "$fail" = 0 ] && echo "all ci-changes checks passed"
 exit "$fail"
