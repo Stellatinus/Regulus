@@ -150,6 +150,9 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Lab** (*Settings → Lab*, #598): experimental interface options kept in this browser only; they can change or go away.
 - **`settings.view`** (#621): the permission for the system categories of Settings and the Automations section; `admin` only by default. A person is shown only what they can use.
 - **Channel** (of the alerts, #650): where a message about an alert goes, an email or a signed webhook; made and tested through `/api/alerts/channels`, never shown with its password, URL or secret.
+- **SSH access** (of a node, 2026-12-02): the dedicated local account `regulus-ssh` on a node, its key pair (private half encrypted in the hub database, public half in `/etc/regulus/ssh/authorized_keys`) and the drop-in that makes `sshd` accept it. Off by default; turned on on the node itself with `regulus node-access enable` or from its console. It is what the dashboard's SSH terminal logs in with. See [node access](node-access.md).
+- **Tunnel** (of a terminal): the agent stream (`AgentService.Tunnel`) the hub asks the agent to open so its SSH client reaches the node's `sshd` on `127.0.0.1:22` without any inbound port.
+- **Quick command / chain** (SSH terminal): a saved command, or an ordered list of commands run one after another, each starting when the previous has finished (it stops at the first failure unless told not to). Kept per user on the hub.
 
 ## Naming plan
 
