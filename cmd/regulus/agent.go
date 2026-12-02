@@ -87,7 +87,7 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	defer func() { _ = conn.Close() }()
 
 	log.Info("starting agent", "version", version, "agent", creds.AgentID, "hub", cfg.Hub)
-	opts := agent.Options{Version: version, ID: creds.AgentID, Log: log}
+	opts := agent.Options{Version: version, ID: creds.AgentID, Log: log, SSHHandoffDir: cfg.DataDir}
 	if cfg.Updates {
 		opts.UpdateDir = cfg.DataDir
 		opts.Verifier = &update.SigstoreVerifier{Trust: update.PublicTrustReporting(filepath.Join(cfg.DataDir, "tuf"), func(st update.TrustState) {

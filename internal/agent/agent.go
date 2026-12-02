@@ -60,6 +60,18 @@ type Options struct {
 	// sent with every metrics report (MetricsReport.plugins). Nil: the agent
 	// runs no plugins (no plugins directory). It must not block.
 	Plugins func() []*agentv1.PluginStatus
+	// SSHHandoffDir is the directory where `regulus node-access enable` leaves
+	// ssh-handoff.json for this agent: the agent's data directory, or the hub's
+	// for the built-in agent. Empty: no handoff is looked for.
+	SSHHandoffDir string
+	// SSHAuthorizedKeys is the file whose presence says SSH access is on
+	// (default /etc/regulus/ssh/authorized_keys); tests change it.
+	SSHAuthorizedKeys string
+	// SSHDialAddr is where the node's sshd listens (default 127.0.0.1 and the
+	// Port of its configuration, 22 without one); tests change it.
+	SSHDialAddr string
+	// SSHDialTimeout bounds the connection to sshd (default 30 s).
+	SSHDialTimeout time.Duration
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -93,6 +105,10 @@ type agent struct {
 	// log to one line per episode.
 	collecting  atomic.Bool
 	stuckLogged atomic.Bool
+	// tunnels counts the open SSH tunnels (ssh.go); handoffErrLogged keeps an
+	// unreadable handoff file to one log line.
+	tunnels          atomic.Int32
+	handoffErrLogged atomic.Bool
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -278,6 +294,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	// Collected reports come back here; see startCollection.
 	reports := make(chan *agentv1.MetricsReport, 1)
 
+	// handoffSent is the public key of the handoff this connection has sent.
+	handoffSent := ""
+
 	// Report right away so the hub has data without waiting for a full interval.
 	if err := a.sendHeartbeat(stream, &reported); err != nil {
 		return true, sendErr(err)
@@ -289,6 +308,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		metrics.Stop()
 	} else {
 		a.startCollection(ctx, reports)
+		// A key the node left for the hub goes along with every new connection
+		// until the hub confirms it.
+		if err := a.sendHandoff(stream, &handoffSent); err != nil {
+			return true, sendErr(err)
+		}
 	}
 
 	// Only this goroutine sends on the stream, which gRPC requires.
@@ -297,6 +321,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		case <-heartbeat.C:
 			if err := a.sendHeartbeat(stream, &reported); err != nil {
 				return true, sendErr(err)
+			}
+			// The node's command may have left the file since the last tick.
+			if !updateOnly {
+				if err := a.sendHandoff(stream, &handoffSent); err != nil {
+					return true, sendErr(err)
+				}
 			}
 		case <-metrics.C:
 			a.startCollection(ctx, reports)
@@ -312,6 +342,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			if au, ok := cmd.GetKind().(*agentv1.Command_ApplyUpdate); ok {
 				// Fetching takes a while; heartbeats go on meanwhile.
 				a.startUpdate(ctx, cmd.GetId(), au.ApplyUpdate, results)
+				continue
+			}
+			if ot, ok := cmd.GetKind().(*agentv1.Command_OpenTunnel); ok && !updateOnly {
+				// Dialing sshd and the relay itself take a while.
+				a.startTunnel(ctx, cmd.GetId(), ot.OpenTunnel, results)
 				continue
 			}
 			res := a.runCommand(cmd, heartbeat, metrics)
@@ -354,7 +389,7 @@ func (a *agent) startUpdate(ctx context.Context, id string, au *agentv1.ApplyUpd
 // that refuses a request changes nothing and does not restart the agent, so no
 // Hello would tell the hub.
 func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reported **agentv1.UpdateResult) error {
-	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now()}
+	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess()}
 	if cur := a.lastUpdateResult(); cur != nil && !proto.Equal(cur, *reported) {
 		hb.UpdateResult = cur
 		if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
@@ -421,6 +456,8 @@ func (a *agent) runCommand(cmd *agentv1.Command, heartbeat, metrics *time.Ticker
 			metrics.Reset(m)
 		}
 		res.Success = true
+	case *agentv1.Command_SshEnrolledAck:
+		return a.ackHandoff(res, k.SshEnrolledAck.GetPublicKey())
 	default:
 		res.Error = "unsupported command"
 	}
