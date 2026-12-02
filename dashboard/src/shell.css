@@ -3621,10 +3621,21 @@ button.pkg-tag.pkg-more:disabled {
   gap: 12px;
 }
 
-.update-select {
+/* A tick for a server: a plain label beside the checkbox, not the settings card's boxed choice. */
+label.update-check {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+label.update-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
 }
 
 .update-select .ws-section-title {

@@ -69,7 +69,7 @@ An earlier pull request (#572) marked the node window as built where it was not 
 |---|---|---|
 | Ping and Restart (header file and "Controllo rapido nodo" in General) | not drawn | no command can be sent to a node (the issue asks for it) |
 | IP address chip in the header, and in the terminal and file editor texts | not drawn | the agent does not report addresses |
-| Updates hub: *Pacchetti APT* and *Sistema Ubuntu* | not drawn; *Regulus Mesh* is | the hub has no package or OS update data |
+| Updates hub: *Pacchetti APT* and *Sistema Ubuntu* | **System packages (apt)** is drawn (#451) on the Updates page, with *Regulus Mesh*; the node window still draws only *Regulus Mesh*; *Sistema Ubuntu* is not drawn | see "The Updates page against v3.2" below |
 | CPU model and RAM speed in the cards and rows | "N cores" and the total memory | the agent reports the number of CPUs and the memory, not the model |
 | "Tunnel mTLS WireGuard" under Network | the received and sent rates | Regulus's tunnel is mTLS, not WireGuard, and the rates are what the hub has |
 | Network urgency at 75% of a link | never urgent | the hub knows no link capacity; the history is drawn against the busiest report of the window |
@@ -93,6 +93,10 @@ An earlier pull request (#572) marked the node window as built where it was not 
 - **A name with nothing under it** (#577) is centred on the axis of the row: the subtitle line is not drawn when empty, instead of a blank line.
 - **Phone layout** (#619): below 680 px the top bar is full width; the control bars put the search field, **Filter** and **+** in one row; the compact node list is one row per node; roles are cards that open the details dialog. Described in [Dashboard](dashboard.md).
 
+## The Updates page against v3.2 (#451)
+
+Rebuilt from the file's updates part (`.updates-stack`, `.update-card`, `.update-card-head`, `.update-title-row`, `.upd-pill`, `.update-run-btn`, `.pkg-tags`, `.offline-banner`, the section head), for **every server**, with real data. **Matched:** the stack of cards per server, the cyan APT card (pill with the count, description, run button, package tags), the violet Regulus Mesh card (*from → to* pill, the version when current), the offline banner and the disabled buttons, light and dark theme, and a 390 px layout where the card's buttons go under its text. **Added (the file has none):** a tick for each server and a toolbar over them; the pills *N security*, *N held* and *Restart required*; a confirmation dialog with the dry run; the run's progress by server; the Regulus-update cards of the hub and of the servers (version, rollout, settings), which the design draws in Settings, below the stack. **Not built:** the *Sistema Ubuntu* card (a release upgrade is out of scope: the page draws no working one), *Aggiorna Tutto*, a percentage progress bar, the example changelog text under Mesh. **Not verified:** the screens were compared with the file at 1280 px and 390 px, dark and light, against a real hub with a real agent whose package lists were empty (packages were added to the answer in the browser to draw the cards); not on a phone.
+
 ## What the data does not give yet
 
 The reference shows facts Regulus does not have. The dashboard leaves them out instead of inventing them:
@@ -101,7 +105,10 @@ The reference shows facts Regulus does not have. The dashboard leaves them out i
 |---|---|---|
 | IP address of a node (the copy chip in the header) | the host name, else the id; the chip is not drawn | the agent reports its addresses (issue) |
 | Seven node types per node | the hub is the hub; every other server is *generic* unless the type picked in the edit dialog, which is a look kept **in this browser** | node types on the hub ([#164](https://github.com/Stellatinus/Regulus/issues/164), [node-types.md](node-types.md)) |
-| Updates by APT, Ubuntu and Regulus Mesh | one card, **Regulus Mesh**: the agent's version, or *its version → the hub's* and *Update Mesh* (which opens the Updates page) when the agent runs an older Regulus than the hub; the APT and Ubuntu cards are not drawn | package and OS updates per node (issue) |
+| Updates by APT, Ubuntu and Regulus Mesh | in the node window one card, **Regulus Mesh**; the APT card is on the Updates page (#451); the Ubuntu card (a release upgrade) is not drawn | a design and a decision for release upgrades, if wanted |
+| *Aggiorna Tutto* per server (one button for every pending category) | not built: the Updates page has the toolbar (*Refresh package lists*, *Apply security updates*, *Apply all updates*) for the servers ticked, and the Mesh buttons | a decision on chaining apt and Mesh |
+| The packages as tags with no versions | package tags with the versions in the tooltip; a confirmation lists the dry run | |
+| A progress bar that fills (simulated) | an indeterminate bar while a server is being worked on: the helper does not report a percentage | |
 | Services and containers of a node, a log console | the services list is drawn as an empty state; the log part is not shown | node services and logs (#508) |
 | Ping, restart | not shown | node commands (issue) |
 | A person's full name and email | the username only; nothing is shown until the data exists | the profile design agreed, then a build (#559) |

@@ -241,7 +241,7 @@ export function ServerUpdates({
         role="group"
         aria-label={t("updates.apt.toolbar")}
       >
-        <label className="choice">
+        <label className="update-check">
           <input
             type="checkbox"
             checked={allSelected}
@@ -304,7 +304,7 @@ export function ServerUpdates({
         rows.map((r) => (
           <div key={r.id} className="update-server">
             <div className="ws-section-head">
-              <label className="choice update-select">
+              <label className="update-check update-select">
                 <input
                   type="checkbox"
                   checked={selected.has(r.id)}
