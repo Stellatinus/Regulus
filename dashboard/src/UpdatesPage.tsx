@@ -174,6 +174,10 @@ function useRollout(hubVersion: string): [
   const [error, setError] = useState("");
   const running = rollout?.state === "running";
   useEffect(() => {
+    // The hub's version arrives with the page's own state; reading before it
+    // would read twice, and again when it changes means "an update finished"
+    // (the servers behind it are not the same as before).
+    if (!hubVersion) return;
     const controller = new AbortController();
     fetchRollout(controller.signal).then(
       (r) => {
