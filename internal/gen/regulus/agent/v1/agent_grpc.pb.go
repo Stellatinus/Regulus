@@ -39,6 +39,7 @@ const (
 	AgentService_Connect_FullMethodName          = "/regulus.agent.v1.AgentService/Connect"
 	AgentService_FetchUpdate_FullMethodName      = "/regulus.agent.v1.AgentService/FetchUpdate"
 	AgentService_RenewCertificate_FullMethodName = "/regulus.agent.v1.AgentService/RenewCertificate"
+	AgentService_Tunnel_FullMethodName           = "/regulus.agent.v1.AgentService/Tunnel"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -69,6 +70,17 @@ type AgentServiceClient interface {
 	// call answers UNIMPLEMENTED, and the agent goes on with the certificate it
 	// has. An older agent never calls it.
 	RenewCertificate(ctx context.Context, in *RenewCertificateRequest, opts ...grpc.CallOption) (*RenewCertificateResponse, error)
+	// Tunnel carries the bytes of one SSH terminal session (docs/node-access.md,
+	// "Revision of 2026-12-02"). The hub never connects to a node: it sends the
+	// command OpenTunnel on Connect, and the agent then calls this RPC. The
+	// agent's first frame names the tunnel (open); the agent dials
+	// 127.0.0.1:22 on its own machine and relays bytes both ways, and the hub
+	// runs its SSH client over the stream. The hub accepts a tunnel only for an
+	// id it issued to the agent in the client certificate, within 30 seconds.
+	// Each tunnel is its own stream, so a noisy shell never delays heartbeats.
+	// Added without a new version; an older hub answers UNIMPLEMENTED and an
+	// older agent answers "unsupported command" to OpenTunnel.
+	Tunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelRequest, TunnelResponse], error)
 }
 
 type agentServiceClient struct {
@@ -121,6 +133,19 @@ func (c *agentServiceClient) RenewCertificate(ctx context.Context, in *RenewCert
 	return out, nil
 }
 
+func (c *agentServiceClient) Tunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelRequest, TunnelResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &AgentService_ServiceDesc.Streams[2], AgentService_Tunnel_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[TunnelRequest, TunnelResponse]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_TunnelClient = grpc.BidiStreamingClient[TunnelRequest, TunnelResponse]
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -149,6 +174,17 @@ type AgentServiceServer interface {
 	// call answers UNIMPLEMENTED, and the agent goes on with the certificate it
 	// has. An older agent never calls it.
 	RenewCertificate(context.Context, *RenewCertificateRequest) (*RenewCertificateResponse, error)
+	// Tunnel carries the bytes of one SSH terminal session (docs/node-access.md,
+	// "Revision of 2026-12-02"). The hub never connects to a node: it sends the
+	// command OpenTunnel on Connect, and the agent then calls this RPC. The
+	// agent's first frame names the tunnel (open); the agent dials
+	// 127.0.0.1:22 on its own machine and relays bytes both ways, and the hub
+	// runs its SSH client over the stream. The hub accepts a tunnel only for an
+	// id it issued to the agent in the client certificate, within 30 seconds.
+	// Each tunnel is its own stream, so a noisy shell never delays heartbeats.
+	// Added without a new version; an older hub answers UNIMPLEMENTED and an
+	// older agent answers "unsupported command" to OpenTunnel.
+	Tunnel(grpc.BidiStreamingServer[TunnelRequest, TunnelResponse]) error
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -167,6 +203,9 @@ func (UnimplementedAgentServiceServer) FetchUpdate(*FetchUpdateRequest, grpc.Ser
 }
 func (UnimplementedAgentServiceServer) RenewCertificate(context.Context, *RenewCertificateRequest) (*RenewCertificateResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RenewCertificate not implemented")
+}
+func (UnimplementedAgentServiceServer) Tunnel(grpc.BidiStreamingServer[TunnelRequest, TunnelResponse]) error {
+	return status.Error(codes.Unimplemented, "method Tunnel not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -225,6 +264,13 @@ func _AgentService_RenewCertificate_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_Tunnel_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(AgentServiceServer).Tunnel(&grpc.GenericServerStream[TunnelRequest, TunnelResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type AgentService_TunnelServer = grpc.BidiStreamingServer[TunnelRequest, TunnelResponse]
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -248,6 +294,12 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 			StreamName:    "FetchUpdate",
 			Handler:       _AgentService_FetchUpdate_Handler,
 			ServerStreams: true,
+		},
+		{
+			StreamName:    "Tunnel",
+			Handler:       _AgentService_Tunnel_Handler,
+			ServerStreams: true,
+			ClientStreams: true,
 		},
 	},
 	Metadata: "regulus/agent/v1/agent.proto",
