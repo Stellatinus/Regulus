@@ -631,7 +631,7 @@ describe("UpdatesPage", () => {
   it("shows nothing about units when there is nothing to refresh", async () => {
     mockHub({ "GET /api/updates": [{ data: base }] });
     renderPage();
-    await screen.findByRole("region", { name: "Version" });
+    await screen.findByRole("region", { name: "Regulus Mesh on this hub" });
     expect(screen.queryByRole("status", { name: "Units to refresh" })).toBeNull();
   });
 
@@ -736,7 +736,7 @@ describe("UpdatesPage", () => {
       await screen.findByText(/Updated to 0.2.0 from 0.1.0/),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByRole("region", { name: "Version" })).getByText(
+      within(screen.getByRole("region", { name: "Regulus Mesh on this hub" })).getByText(
         "0.2.0",
         { selector: "strong" },
       ),

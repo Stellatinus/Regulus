@@ -21,6 +21,7 @@ import { formatAgo, formatBytes } from "./format";
 import { applyMessageText, rolloutMessageText } from "./hubTexts";
 import { useT, type MessageKey } from "./i18n";
 import { useConnection } from "./LiveProvider";
+import { ServerUpdates } from "./ServerUpdates";
 import { useSession } from "./session";
 
 // The detail of an index problem is a version or a time (RFC 3339): a time is
@@ -49,6 +50,7 @@ export function UpdatesPage() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [rollout, setRollout, rolloutError] = useRollout();
 
   // fail ends the login on a 401 and shows anything else.
   const fail = useCallback(
@@ -112,6 +114,11 @@ export function UpdatesPage() {
         )
       ) : (
         <>
+          <ServerUpdates
+            status={status}
+            rollout={rollout}
+            onRollout={setRollout}
+          />
           <Version
             status={status}
             busy={busy}
@@ -121,7 +128,11 @@ export function UpdatesPage() {
               run(() => applyUpdate(confirmLowerLevel))
             }
           />
-          <Servers />
+          <Servers
+            rollout={rollout}
+            setRollout={setRollout}
+            loadError={rolloutError}
+          />
           <Settings
             key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
             status={status}
@@ -133,6 +144,55 @@ export function UpdatesPage() {
       )}
     </>
   );
+}
+
+// useRollout keeps the state of updating the servers for the whole page (the
+// per-server cards and the section below them read the same one). It is read
+// when the page opens, again whenever the stream to the hub comes back (the
+// hub may have restarted on a new version, and the answer kept here belongs to
+// the old one, #531), and every few seconds after that, faster while a rollout
+// runs.
+function useRollout(): [
+  RolloutStatus | null,
+  (r: RolloutStatus) => void,
+  string,
+] {
+  const session = useSession();
+  const expired = session?.expired;
+  const connection = useConnection();
+  const [rollout, setRollout] = useState<RolloutStatus | null>(null);
+  const [error, setError] = useState("");
+  const running = rollout?.state === "running";
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRollout(controller.signal).then(
+      (r) => {
+        setRollout(r);
+        setError("");
+      },
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) expired?.();
+        else setError(errorMessage(err));
+      },
+    );
+    return () => controller.abort();
+  }, [expired, connection]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setInterval(
+      () => {
+        // A hub that is restarting makes a read fail; the next one answers.
+        fetchRollout(controller.signal).then(setRollout, () => undefined);
+      },
+      running ? POLL_MS : IDLE_POLL_MS,
+    );
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [running]);
+  return [rollout, setRollout, error];
 }
 
 function Version({
@@ -630,12 +690,20 @@ function WaitingServers({ waiting }: { waiting: RolloutAgent[] }) {
 
 // Servers shows the managed servers that run an older version than the hub and
 // updates them to it, a few at a time, stopping at the first failure.
-function Servers() {
+function Servers({
+  rollout,
+  setRollout,
+  loadError,
+}: {
+  rollout: RolloutStatus | null;
+  setRollout: (r: RolloutStatus) => void;
+  loadError: string;
+}) {
   const t = useT();
   const session = useSession();
   const expired = session?.expired;
-  const [rollout, setRollout] = useState<RolloutStatus | null>(null);
-  const [error, setError] = useState("");
+  const [actionError, setError] = useState("");
+  const error = actionError || loadError;
   const [busy, setBusy] = useState(false);
   const [wave, setWave] = useState(1);
   // The yes to servers that would move to a less stable level, asked once for
@@ -650,33 +718,7 @@ function Servers() {
     [expired],
   );
 
-  // The state of the servers is read when the section opens, again whenever
-  // the stream to the hub comes back (the hub may have restarted on a new
-  // version, and the answer kept here belongs to the old one, #531), and
-  // every few seconds after that, faster while a rollout runs.
   const connection = useConnection();
-  const running = rollout?.state === "running";
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchRollout(controller.signal).then(setRollout, (err: unknown) => {
-      if (!controller.signal.aborted) fail(err);
-    });
-    return () => controller.abort();
-  }, [fail, connection]);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setInterval(
-      () => {
-        // A hub that is restarting makes a read fail; the next one answers.
-        fetchRollout(controller.signal).then(setRollout, () => undefined);
-      },
-      running ? POLL_MS : IDLE_POLL_MS,
-    );
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [running]);
 
   // The connected servers, to name those the rollout cannot update. A list
   // that cannot be loaded leaves the exceptions out; it is not an error.

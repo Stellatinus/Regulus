@@ -125,8 +125,21 @@ type AptRun struct {
 	FinishedAt *time.Time     `json:"finished_at"`
 }
 
+// AptWindow is the maintenance window of the update settings (the one that
+// bounds the automatic mode of Regulus's own updates), read for the apply: it
+// advises and never blocks.
+type AptWindow struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
+	// Open says whether the hub's local time is inside it now.
+	Open bool `json:"open"`
+}
+
 // AptStatus is the answer of GET /api/updates/apt.
 type AptStatus struct {
+	// Window is the maintenance window if one is set; an apply outside it is
+	// allowed, and the page says so before it asks for the confirmation.
+	Window *AptWindow `json:"window,omitempty"`
 	// Servers are the connected servers, the hub's own first.
 	Servers []AptServer `json:"servers"`
 	// Run is the current or the last run; nil before the first since the hub
@@ -263,8 +276,13 @@ func (h *Hub) aptServer(info AgentInfo) AptServer {
 }
 
 // AptStatus reports the connected servers and the current or last run.
-func (h *Hub) AptStatus(context.Context) (AptStatus, error) {
+func (h *Hub) AptStatus(ctx context.Context) (AptStatus, error) {
 	st := AptStatus{Servers: []AptServer{}}
+	if h.updates != nil {
+		if set, err := h.updates.Settings(ctx); err == nil && set.WindowStart != "" && set.WindowEnd != "" {
+			st.Window = &AptWindow{Start: set.WindowStart, End: set.WindowEnd, Open: set.InWindow(time.Now())}
+		}
+	}
 	infos := h.agents.agents()
 	slices.SortStableFunc(infos, func(a, b AgentInfo) int {
 		switch {

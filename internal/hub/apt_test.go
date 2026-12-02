@@ -16,6 +16,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/agent"
 	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/config"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -463,5 +464,32 @@ func TestSanitizeApt(t *testing.T) {
 	none := &agentv1.AptState{Supported: false, Upgradable: 5, RebootRequired: true, Packages: []*agentv1.AptPackage{{Name: "x"}}}
 	if !sanitizeApt(none) || none.Upgradable != 0 || none.RebootRequired || len(none.Packages) != 0 {
 		t.Errorf("unsupported = %+v", none)
+	}
+}
+
+// The maintenance window of the update settings is read for the apply: the page
+// is told whether it is open, and nothing is blocked either way.
+func TestAptStatusCarriesTheMaintenanceWindow(t *testing.T) {
+	h, _ := startRolloutHub(t, func(c *config.Config) { c.Updates.Apply = true })
+	admin := newAPI(t, h, auth.RoleAdmin)
+	if st := getApt(t, admin); st.Window != nil {
+		t.Fatalf("a window before one was set: %+v", st.Window)
+	}
+	// A window that opens in two hours, then one that is open now.
+	now := time.Now()
+	closedFrom, closedTo := now.Add(2*time.Hour).Format("15:04"), now.Add(3*time.Hour).Format("15:04")
+	if _, err := h.updates.SetSettings(context.Background(), "admin", update.Settings{Mode: update.ModeAutomatic, Channel: update.Alpha, WindowStart: closedFrom, WindowEnd: closedTo}); err != nil {
+		t.Fatal(err)
+	}
+	st := getApt(t, admin)
+	if st.Window == nil || st.Window.Start != closedFrom || st.Window.End != closedTo || st.Window.Open {
+		t.Fatalf("window = %+v", st.Window)
+	}
+	openFrom, openTo := now.Add(-time.Hour).Format("15:04"), now.Add(time.Hour).Format("15:04")
+	if _, err := h.updates.SetSettings(context.Background(), "admin", update.Settings{Mode: update.ModeAutomatic, Channel: update.Alpha, WindowStart: openFrom, WindowEnd: openTo}); err != nil {
+		t.Fatal(err)
+	}
+	if st := getApt(t, admin); st.Window == nil || !st.Window.Open {
+		t.Fatalf("window = %+v", st.Window)
 	}
 }

@@ -8,7 +8,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.channel.beta": "beta",
   "updates.channel.alpha": "alpha",
 
-  "updates.version.title": "Versione",
+  "updates.version.title": "Regulus Mesh su questo hub",
   "updates.version.runs": "Questo hub esegue",
   "updates.version.platform": "({platform}).",
   "updates.version.devBuild":
@@ -110,7 +110,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.settings.channelBeta": "Beta (release e beta)",
   "updates.settings.channelAlpha": "Alpha (ogni release, alpha comprese)",
 
-  "updates.rollout.title": "Server",
+  "updates.rollout.title": "Regulus Mesh sui server",
   "updates.rollout.intro":
     "I server gestiti da questo hub vengono aggiornati alla versione che esegue l'hub (",
   "updates.rollout.introAfter":
@@ -268,4 +268,115 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "L'installazione sul server ha annullato l'aggiornamento alla {version}: {detail}",
   "updates.rolloutMsg.helper_failed":
     "L'installazione sul server non ha potuto installare la versione {version}: {detail}",
+
+  // Il blocco di aggiornamenti per server del design (#451): i pacchetti del
+  // sistema operativo (apt) e Regulus Mesh, ciascuno con il suo pulsante.
+  "updates.stack.title": "Aggiornamenti per server",
+  "updates.stack.intro":
+    "Spunta i server, aggiorna le liste dei pacchetti, poi applica. I pacchetti del sistema operativo e Regulus Mesh sono separati: ognuno ha il suo pulsante.",
+  "updates.stack.loading": "Caricamento dei server…",
+  "updates.stack.none": "Nessun server è connesso.",
+  "updates.stack.selectAll": "Seleziona tutti i server",
+  "updates.stack.select": "Seleziona {name}",
+  "updates.stack.selected": "{count} selezionati",
+  "updates.stack.hubBadge": "questo hub",
+  "updates.stack.offline":
+    "Nodo offline: gli aggiornamenti remoti sono sospesi fino al ripristino della connessione.",
+  "updates.stack.label": "Aggiornamenti di {name}",
+
+  "updates.apt.title": "Pacchetti di sistema (apt)",
+  "updates.apt.toolbar": "Aggiornamenti dei pacchetti dei server selezionati",
+  "updates.apt.refreshSelected": "Aggiorna le liste dei pacchetti",
+  "updates.apt.applySecurity": "Applica gli aggiornamenti di sicurezza",
+  "updates.apt.applyAll": "Applica tutti gli aggiornamenti",
+  "updates.apt.stop": "Fermati dopo questo server",
+  "updates.apt.order":
+    "L'applicazione passa un server alla volta, si ferma al primo errore e richiede le liste aggiornate nell'ultima ora. Regulus non riavvia mai un server.",
+  "updates.apt.noneSelected": "Seleziona almeno un server.",
+  "updates.apt.pill.one": "1 pacchetto",
+  "updates.apt.pill.many": "{count} pacchetti",
+  "updates.apt.pill.upToDate": "Aggiornato",
+  "updates.apt.pill.security": "{count} di sicurezza",
+  "updates.apt.pill.held": "{count} trattenuti",
+  "updates.apt.pill.reboot": "Riavvio richiesto",
+  "updates.apt.pill.unknown": "Sconosciuto",
+  "updates.apt.pill.noApt": "Senza apt",
+  "updates.apt.heldTitle":
+    "Trattenuti: bloccati, oppure richiedono un pacchetto nuovo, quindi apt upgrade li lascia com'è.",
+  "updates.apt.desc.refreshed": "Liste dei pacchetti aggiornate {ago}.",
+  "updates.apt.desc.never":
+    "Le liste dei pacchetti non sono state aggiornate su questo server, oppure l'ora non è nota.",
+  "updates.apt.desc.stale":
+    "Aggiorna la lista prima di applicare: applicare richiede un aggiornamento dell'ultima ora.",
+  "updates.apt.desc.reboot":
+    "Serve un riavvio. Regulus non riavvia i server: fallo tu.",
+  "updates.apt.desc.current": "Nessun pacchetto è in attesa di aggiornamento.",
+  "updates.apt.desc.notReporting":
+    "L'agente di questo server non comunica i suoi pacchetti. Aggiorna l'agente (Regulus Mesh, sotto) per gestirli da qui.",
+  "updates.apt.desc.noApt":
+    "Questo server non usa apt, quindi qui non c'è nulla da gestire.",
+  "updates.apt.refresh": "Aggiorna lista",
+  "updates.apt.refreshing": "Aggiornamento…",
+  "updates.apt.upgrade": "Aggiorna {count}",
+  "updates.apt.upgradeSecurity": "Solo sicurezza ({count})",
+  "updates.apt.working": "In corso…",
+  "updates.apt.more": "+{count} altri",
+  "updates.apt.tag": "{name}: da {old} a {new}",
+  "updates.apt.tagSecurity": "{name}: aggiornamento di sicurezza, da {old} a {new}",
+  "updates.apt.packagesLabel": "Pacchetti aggiornabili di {name}",
+
+  "updates.apt.confirm.titleSecurity": "Applica gli aggiornamenti di sicurezza",
+  "updates.apt.confirm.titleAll": "Applica tutti gli aggiornamenti",
+  "updates.apt.confirm.intro":
+    "Questo aggiorna pacchetti già installati su {count} server, uno alla volta, e si ferma al primo errore. Non installa programmi nuovi, non ne rimuove, non cambia la versione della distribuzione e non riavvia nessun server.",
+  "updates.apt.confirm.introOne":
+    "Questo aggiorna pacchetti già installati su questo server. Non installa programmi nuovi, non ne rimuove, non cambia la versione della distribuzione e non riavvia il server.",
+  "updates.apt.confirm.dryRun":
+    "Prova a vuoto (apt-get -s upgrade) all'ultima lettura di {name}: finora non è stato cambiato nulla.",
+  "updates.apt.confirm.stale":
+    "Le liste dei pacchetti di {name} non sono state aggiornate nell'ultima ora. Chiudi e aggiornale prima.",
+  "updates.apt.confirm.nothing": "{name}: niente da aggiornare per questa scelta.",
+  "updates.apt.confirm.outsideWindow":
+    "Siamo fuori dalla finestra di manutenzione che hai impostato ({start}-{end}, ora dell'hub). La finestra consiglia soltanto: puoi applicare adesso.",
+  "updates.apt.confirm.skipped":
+    "{count} server selezionati non comunicano i pacchetti, o non hanno apt, e restano esclusi.",
+  "updates.apt.confirm.package": "{name}: {old} → {new}",
+  "updates.apt.confirm.security": "sicurezza",
+  "updates.apt.confirm.apply": "Applica a {count} server",
+  "updates.apt.confirm.applyOne": "Applica a questo server",
+  "updates.apt.confirm.cancel": "Annulla",
+
+  "updates.apt.run.label": "Esecuzione sui pacchetti",
+  "updates.apt.run.refresh": "Aggiornamento delle liste dei pacchetti",
+  "updates.apt.run.applySecurity": "Applicazione degli aggiornamenti di sicurezza",
+  "updates.apt.run.applyAll": "Applicazione di tutti gli aggiornamenti",
+  "updates.apt.run.running": "in corso",
+  "updates.apt.run.done": "terminata",
+  "updates.apt.run.failed": "fermata da un errore",
+  "updates.apt.run.stopped": "fermata",
+  "updates.apt.status.pending": "in attesa",
+  "updates.apt.status.running": "al lavoro",
+  "updates.apt.status.done": "fatto",
+  "updates.apt.status.failed": "fallito",
+  "updates.apt.status.skipped": "non provato",
+  "updates.apt.run.row": "{name}: {status}",
+  "updates.apt.run.rowMessage": "{name}: {status} — {message}",
+  "updates.apt.msg.apt_nothing_to_do": "niente da aggiornare su questo server",
+  "updates.apt.msg.apt_stopped": "non raggiunto: l'esecuzione si è fermata",
+  "updates.apt.msg.apt_not_connected": "il server non è connesso",
+  "updates.apt.msg.apt_agent_too_old":
+    "questo agente è troppo vecchio per gestire i pacchetti: aggiornalo",
+
+  "updates.mesh.title": "Regulus Mesh",
+  "updates.mesh.hubCurrent": "Questo hub esegue la versione {version}.",
+  "updates.mesh.hubAvailable":
+    "La versione {version} è disponibile. Installala da «Regulus Mesh su questo hub», sotto.",
+  "updates.mesh.agentCurrent": "Esegue la stessa release dell'hub.",
+  "updates.mesh.agentBehind": "Esegue una release più vecchia dell'hub ({target}).",
+  "updates.mesh.agentOther": "Esegue la versione {version}.",
+  "updates.mesh.update": "Aggiorna Mesh",
+  "updates.mesh.updating": "Aggiornamento…",
+  "updates.mesh.lowers":
+    "Questo porta il server a {level}, un livello meno stabile di quello che usa ora.",
+  "updates.mesh.lowersConfirm": "Porta {name} a {level}",
 };

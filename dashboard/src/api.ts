@@ -1148,6 +1148,8 @@ export interface RolloutAgent {
   message?: string;
   code?: string;
   args?: Record<string, string>;
+  // A candidate whose level the update would lower (#487).
+  lowers_level?: boolean;
 }
 
 export interface RolloutStatus {
@@ -1176,10 +1178,15 @@ export interface RolloutStatus {
 export const fetchRollout = (signal?: AbortSignal) =>
   request<RolloutStatus>("GET", "/api/updates/rollout", undefined, signal);
 
-export const startRollout = (waveSize: number, confirmLowerLevel = false) =>
+export const startRollout = (
+  waveSize: number,
+  confirmLowerLevel = false,
+  agents?: string[],
+) =>
   request<RolloutStatus>("POST", "/api/updates/rollout", {
     wave_size: waveSize,
     ...(confirmLowerLevel ? { confirm_lower_level: true } : {}),
+    ...(agents && agents.length > 0 ? { agents } : {}),
   });
 
 export const stopRollout = () =>
@@ -1239,6 +1246,9 @@ export interface AptRun {
 }
 
 export interface AptStatus {
+  // The maintenance window of the update settings, when one is set (the hub's
+  // local time): an apply outside it is allowed, with a warning.
+  window?: { start: string; end: string; open: boolean };
   // The connected servers, the hub's own first.
   servers: AptServer[];
   run: AptRun | null;

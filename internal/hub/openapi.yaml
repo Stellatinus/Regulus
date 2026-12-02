@@ -2571,6 +2571,7 @@ components:
         from: { type: string, description: The version the server ran. }
         status: { type: string, enum: [pending, offered, installing, updated, failed, skipped, unknown], description: "`installing` lasts until the server has stayed connected with the new version for 30 seconds (its installer can still roll it back until then). `unknown`: the rollout was stopped, or the hub restarted, while it waited for this server." }
         message: { type: string }
+        lowers_level: { type: boolean, description: "Only for a candidate: updating it would lower its level (it runs a more stable level than the hub's version), which needs `confirm_lower_level` (#487)." }
     RolloutStatus:
       type: object
       required: [target, state, candidates, waiting, agents, started_at, finished_at]
@@ -2597,6 +2598,14 @@ components:
       type: object
       required: [servers, run]
       properties:
+        window:
+          type: object
+          description: The maintenance window of the update settings, when one is set (the hub's local time). An apply outside it is allowed; the dashboard warns before it asks for the confirmation. The window never blocks an apply.
+          required: [start, end, open]
+          properties:
+            start: { type: string, example: "03:00" }
+            end: { type: string, example: "05:00" }
+            open: { type: boolean }
         servers:
           type: array
           description: The connected servers, the hub's own first.
