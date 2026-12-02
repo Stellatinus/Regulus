@@ -146,6 +146,10 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Pinned identity** (*identità fissata*): the one signer (the certificate subject of a Sigstore signature) and issuer a source's index must be signed by. The official one is built into Regulus; a `custom` source names its own. An index signed by any other identity is refused ([plugins/store.md](plugins/store.md), "The pin").
 - **`regulus plugin check`**: the command that runs the hub's checks on a plugin directory (manifest, `api` and `requires`, the files it names), for plugin authors and their CI ([plugins/manifest.md](plugins/manifest.md), "Checking a manifest").
 
+- **SSH access** (of a node, 2026-12-02): the dedicated local account `regulus-ssh` on a node, its key pair (private half encrypted in the hub database, public half in `/etc/regulus/ssh/authorized_keys`) and the drop-in that makes `sshd` accept it. Off by default; turned on on the node itself with `regulus node-access enable` or from its console. It is what the dashboard's SSH terminal logs in with. See [node access](node-access.md).
+- **Tunnel** (of a terminal): the agent stream (`AgentService.Tunnel`) the hub asks the agent to open so its SSH client reaches the node's `sshd` on `127.0.0.1:22` without any inbound port.
+- **Quick command / chain** (SSH terminal): a saved command, or an ordered list of commands run one after another, each starting when the previous has finished (it stops at the first failure unless told not to). Kept per user on the hub.
+
 ## Naming plan
 
 - **Who decides.** The maintainer decides the final nomenclature, later, and it is explained in this file.

@@ -774,7 +774,19 @@ The draft `internal/capability` turned `relay` and `inbound-listener` on in the 
 - **The listener follows the capabilities**: `inbound-listener` is effective only while a consent-needing capability is effective (`PermissionNeedsConsent`), because `allow` names capabilities only.
 - **Unknown names are refused** in an override and in the allow list (`ErrUnknown`), and the allow list may hold only capabilities that need consent (`ErrNoConsentNeeded`), as node-type-changes.md says for the file.
 
-## Web terminal and file browser (#236, #237, proposed)
+## SSH terminal: SSH with a key on the hub, one account per node, turned on at the node (2026-12-02)
+
+Decided by the maintainer, replacing the PAM design of the next section **for the terminal**. The file browser (#237) is still a proposal. Full text, protocol and handoff: [node-access.md](node-access.md), "Revision of 2026-12-02".
+
+- **SSH, not PAM.** The hub is an SSH client; the node's `sshd` the server; the bytes go through a tunnel on the agent's mTLS connection to `127.0.0.1:22`. **Why:** the maintainer judged a key kept on the hub easier and safer than relaying passwords through the hub (a compromised hub would capture every typed password; a key is never shown and is per node). **Rejected:** PAM session helper (more moving parts, a root helper per connection); an SSH key shared by all nodes (one leak opens everything).
+- **Dedicated account `regulus-ssh`**, password locked, key only, `NOPASSWD` sudo by default (the maintainer wants the account to be able to do everything an administrator does; `--no-sudo` for less). **Accepted risk:** the hub holds keys that are root-equivalent on every node that opted in.
+- **Turned on per node, from the node's console**, off by default; the hub cannot turn it on. The enabling command generates the key pair on the node, keeps the public half, hands the private half to the agent once; the hub stores it **encrypted with its secret key** in the database (`node_ssh`), so it is backed up and replicated to a backup hub.
+- **Only administrators** may open a terminal (`terminal.open`, in the `admin` role; operator and viewer have none). A session needs a recent password proof (step-up).
+- **Host key pinning:** the node's sshd host key is sent with the enrollment and checked on every session.
+- **sshd is only touched through a drop-in limited to `regulus-ssh`**, validated with `sshd -t` and rolled back on failure.
+- **Not decided / not verified on a real machine:** `Match User` with `AuthorizedKeysFile` on Ubuntu 22.04, 24.04 and 26.04; sudoers drop-in; behaviour with an `sshd` that has `AllowUsers` (the command refuses and says why). A `[Test]` issue covers it.
+
+## Web terminal and file browser (#236, #237, proposed; the terminal part superseded above)
 
 Proposed on 2026-11-19, **waiting for the maintainer's agreement**; nothing is implemented. The full design, with the threat model, is [node-access.md](node-access.md); the prototype is `design-drafts/node-access-v2.html`.
 
