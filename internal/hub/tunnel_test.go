@@ -130,7 +130,6 @@ func TestTunnelConnClosesBothWays(t *testing.T) {
 type tunnelRig struct {
 	h    *Hub
 	a, b *grpcAgent
-	bID  string
 }
 
 type grpcAgent struct {

@@ -121,7 +121,6 @@ func (a *agent) startApt(ctx context.Context, id, op string, results chan<- *age
 		return
 	}
 	go func() {
-		defer a.aptBusy.Store(false)
 		res := &agentv1.CommandResult{CommandId: id}
 		if err := a.doApt(ctx, op); err != nil {
 			a.log.Warn("apt operation failed", "op", op, "err", err)
@@ -129,6 +128,9 @@ func (a *agent) startApt(ctx context.Context, id, op string, results chan<- *age
 		} else {
 			res.Success = true
 		}
+		// Free the slot before the result is delivered: the hub may send the
+		// next command the moment it sees this result.
+		a.aptBusy.Store(false)
 		select {
 		case results <- res:
 		case <-ctx.Done():
