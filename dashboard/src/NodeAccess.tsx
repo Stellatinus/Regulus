@@ -45,6 +45,8 @@ export function TerminalPart({ agent }: { agent: Agent }) {
     </button>
   );
   const command = <code className="ssh-command mono">{t("nodes.terminal.card.offCommand")}</code>;
+  // The key is generated again, so the hub gets a new one (enable alone keeps the old key).
+  const rotateCommand = <code className="ssh-command mono">{t("nodes.terminal.card.rotateCommand")}</code>;
   let pill: { cls: string; text: string };
   let card: ReactNode;
   if (!allowed) {
@@ -67,7 +69,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
     pill = { cls: "stale", text: t("nodes.terminal.pill.keyMissing") };
     card = (
       <StateCard title={t("nodes.terminal.card.keyMissingTitle")} action={recheck}>
-        {t("nodes.terminal.card.keyMissingBody")} {command}
+        {t("nodes.terminal.card.keyMissingBody")} {rotateCommand}
       </StateCard>
     );
   } else {

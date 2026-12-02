@@ -93,6 +93,7 @@ export const nodesIt: Record<keyof typeof nodes, string> = {
   "nodes.terminal.card.offTitle": "L'accesso SSH è spento su questo nodo",
   "nodes.terminal.card.offBody": "Sul nodo apri la console di Regulus e scegli Impostazioni → Terminale SSH → Abilita, oppure esegui:",
   "nodes.terminal.card.offCommand": "sudo regulus node-access enable",
+  "nodes.terminal.card.rotateCommand": "sudo regulus node-access enable --rotate",
   "nodes.terminal.card.keyMissingTitle": "Su questo nodo manca la chiave dell'hub",
   "nodes.terminal.card.keyMissingBody": "L'accesso SSH è acceso, ma il nodo non ha la chiave dell'hub, quindi l'hub non può entrare. Sul nodo esegui:",
   "nodes.terminal.card.unsupportedTitle": "L'agent di questo nodo è troppo vecchio",

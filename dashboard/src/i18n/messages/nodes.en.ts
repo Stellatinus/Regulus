@@ -92,6 +92,7 @@ export const nodes = {
   "nodes.terminal.card.offTitle": "SSH access is off on this node",
   "nodes.terminal.card.offBody": "On the node, open the Regulus console and choose Settings → SSH terminal → Enable, or run:",
   "nodes.terminal.card.offCommand": "sudo regulus node-access enable",
+  "nodes.terminal.card.rotateCommand": "sudo regulus node-access enable --rotate",
   "nodes.terminal.card.keyMissingTitle": "The hub's key is missing on this node",
   "nodes.terminal.card.keyMissingBody": "SSH access is on, but the node does not have the key of the hub, so the hub cannot log in. On the node, run:",
   "nodes.terminal.card.unsupportedTitle": "The agent of this node is too old",
