@@ -141,7 +141,6 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.perm.terminal.open":
     "Aprire un terminale su un server dal browser, sui server che hanno attivato l'accesso SSH",
   "users.perm.alerts.manage": "Cambiare le regole degli allarmi: cosa genera un allarme, da quale livello e per quanto tempo",
-  "users.perm.terminal.open": "Aprire un terminale su un nodo e tenere i propri comandi rapidi",
   "users.roleDesc.admin": "Tutto, compresi account e ruoli",
   "users.roleDesc.operator": "Lavora con i server; non gestisce gli account",
   "users.roleDesc.viewer": "Sola lettura",

@@ -108,11 +108,11 @@ describe("hue tokens contrast", () => {
   }
 
   // A colour written straight into a `color:` of shell.css is not measured above.
-  // Only the SSH terminal (dark in both themes, on purpose), the account avatar
+  // Only the SSH terminal and its overlay (dark in both themes, on purpose), the account avatar
   // and the white of a hovered purple button may have one.
   it("leaves no other literal text colour in shell.css", () => {
     const shell = readFileSync("src/shell.css", "utf8") as string;
-    const allowed = /^\.(ssh-|terminal-close|account-avatar|primary-cta-btn)/;
+    const allowed = /^\.(ssh-|term-overlay|terminal-close|account-avatar|primary-cta-btn)/;
     const found: string[] = [];
     for (const m of shell.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
       if (!/(^|\n|;)\s*color:\s*(#|rgb)/.test(m[2])) continue;
