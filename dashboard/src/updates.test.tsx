@@ -668,12 +668,14 @@ describe("UpdatesPage", () => {
       name: "Less stable level",
     });
     expect(warning).toHaveTextContent(
-      "2 of the servers run a more stable level than alpha 0.2.0-alpha.1",
+      "2 of the servers run a more stable level than alpha (0.1.0)",
     );
     const button = screen.getByRole("button", { name: /Update 2 servers/ });
     expect(button).toBeDisabled();
     await userEvent.click(
-      screen.getByRole("checkbox", { name: /moves 2 servers to alpha/ }),
+      screen.getByRole("checkbox", {
+        name: /Force the move to a less stable release \(0\.1\.0 → 0\.2\.0 alpha 1\)/,
+      }),
     );
     await userEvent.click(button);
     await waitFor(() =>
@@ -683,6 +685,42 @@ describe("UpdatesPage", () => {
         body: { wave_size: 1, confirm_lower_level: true },
       }),
     );
+  });
+
+  it("words the warning for one beta server and an alpha hub the way a person says it", async () => {
+    const beta = { id: "agent-3", hostname: "ubuserve", from: "0.4.1-beta.4" } as const;
+    mockHub({
+      "GET /api/updates": [{ data: base }],
+      "GET /api/updates/rollout": [
+        {
+          data: {
+            ...idle,
+            target: "0.5.0-alpha.1",
+            target_level: "alpha",
+            lowers_level: 1,
+            candidates: [beta],
+          },
+        },
+      ],
+    });
+    renderPage();
+    const warning = await screen.findByRole("alert", {
+      name: "Less stable level",
+    });
+    expect(warning).toHaveTextContent(
+      "A server runs a more stable level than alpha (0.4.1 beta 4). Updating it to a less stable version is not recommended.",
+    );
+    expect(warning).toHaveTextContent(
+      "You can still update by forcing the move to a less stable release.",
+    );
+    expect(
+      screen.getByRole("checkbox", {
+        name: /Force the move to a less stable release \(0\.4\.1 beta 4 → 0\.5\.0 alpha 1\)/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "What the levels mean" }),
+    ).toHaveAttribute("href", expect.stringContaining("release-levels"));
   });
 
   it("installs after a confirmation and follows the restart", async () => {

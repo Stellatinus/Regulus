@@ -17,7 +17,12 @@ import {
   fetchAgents,
   type Agent,
 } from "./api";
-import { formatAgo, formatBytes } from "./format";
+import {
+  formatAgo,
+  formatBytes,
+  levelLowers,
+  versionLabel,
+} from "./format";
 import { applyMessageText, rolloutMessageText } from "./hubTexts";
 import { useT, type MessageKey } from "./i18n";
 import { useConnection } from "./LiveProvider";
@@ -31,6 +36,11 @@ function formatIndexDetail(detail?: string): string {
   return Number.isNaN(ms) ? detail : new Date(ms).toLocaleString();
 }
 import { errorMessage } from "./useApiList";
+
+// What the levels mean (alpha, beta, stable; major, minor, tiny). The docs on
+// GitHub until Regulus has a site of its own (#666).
+const LEVELS_DOC_URL =
+  "https://github.com/Stellatinus/Regulus/blob/main/docs/release-levels.md";
 
 const POLL_MS = 2000;
 // How often the servers section asks again while no rollout runs: a server
@@ -121,7 +131,7 @@ export function UpdatesPage() {
               run(() => applyUpdate(confirmLowerLevel))
             }
           />
-          <Servers />
+          <Servers hubVersion={status.current_version} />
           <Settings
             key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
             status={status}
@@ -630,7 +640,7 @@ function WaitingServers({ waiting }: { waiting: RolloutAgent[] }) {
 
 // Servers shows the managed servers that run an older version than the hub and
 // updates them to it, a few at a time, stopping at the first failure.
-function Servers() {
+function Servers({ hubVersion }: { hubVersion: string }) {
   const t = useT();
   const session = useSession();
   const expired = session?.expired;
@@ -650,8 +660,10 @@ function Servers() {
     [expired],
   );
 
-  // The state of the servers is read when the section opens, again whenever
-  // the stream to the hub comes back (the hub may have restarted on a new
+  // The state of the servers is read when the section opens, again when the
+  // hub's version changes (an update just finished: the servers behind it are
+  // not the same as before, and the page must not wait for a reload), again
+  // whenever the stream to the hub comes back (the hub may have restarted on a new
   // version, and the answer kept here belongs to the old one, #531), and
   // every few seconds after that, faster while a rollout runs.
   const connection = useConnection();
@@ -662,7 +674,7 @@ function Servers() {
       if (!controller.signal.aborted) fail(err);
     });
     return () => controller.abort();
-  }, [fail, connection]);
+  }, [fail, connection, hubVersion]);
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setInterval(
@@ -706,6 +718,16 @@ function Servers() {
   const waiting = rollout.waiting ?? [];
   const lowers = rollout.lowers_level ?? 0;
   const targetLevel = rollout.target_level ?? "stable";
+  const toLevelName = t(`updates.channel.${targetLevel}`);
+  // The versions of the servers that would move to a less stable level, as a
+  // person says them ("0.4.1 beta 4").
+  const lowerFrom = [
+    ...new Set(
+      behind
+        .filter((a) => levelLowers(a.from, rollout.target))
+        .map((a) => versionLabel(a.from)),
+    ),
+  ].join(", ");
   // Connected servers on another version that the rollout cannot update (an
   // agent without the update helper, or not managed by an agent that can be
   // updated): listed as exceptions under "all up to date".
@@ -805,17 +827,20 @@ function Servers() {
                 >
                   <p>
                     <strong>
-                      {t("updates.lower.servers", {
-                        count: lowers,
-                        toLevel: t(`updates.channel.${targetLevel}`),
-                        version: rollout.target,
-                      })}
+                      {t(
+                        lowers === 1
+                          ? "updates.lower.serversOne"
+                          : "updates.lower.serversMany",
+                        {
+                          count: lowers,
+                          toLevel: toLevelName,
+                          versions: lowerFrom,
+                        },
+                      )}
                     </strong>
                   </p>
                   <p>
-                    {t("updates.lower.serversMeaning", {
-                      toLevel: t(`updates.channel.${targetLevel}`),
-                    })}
+                    {t("updates.lower.serversMeaning", { toLevel: toLevelName })}
                   </p>
                   <label className="choice">
                     <input
@@ -823,10 +848,11 @@ function Servers() {
                       checked={lowerOk}
                       onChange={(e) => setLowerOk(e.target.checked)}
                     />
-                    {t("updates.lower.serversConfirm", {
-                      count: lowers,
-                      toLevel: t(`updates.channel.${targetLevel}`),
-                    })}
+                    {t("updates.lower.serversConfirm")} ({lowerFrom} →{" "}
+                    {versionLabel(rollout.target)}){" "}
+                    <a href={LEVELS_DOC_URL} target="_blank" rel="noreferrer">
+                      {t("updates.lower.levelsLink")}
+                    </a>
                   </label>
                 </div>
               )}

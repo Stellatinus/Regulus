@@ -15,6 +15,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | know what one more node costs the hub (memory, CPU, disk), and how to measure it again | [Footprint of a node on the hub](footprint.md) |
 | see which operating systems Regulus has been run on, when and on what, and how a system gets verified | [Verified systems](verified-systems.md) |
 | know which versions of hub, agents and helper work together, and what may change in the protocol | [Versioning](versioning.md) |
+| know what alpha, beta and stable and the three parts of a version number mean | [Release levels](release-levels.md) |
 | scrape the hub and its servers with Prometheus | [Metrics for Prometheus](metrics.md) |
 | use the API | [HTTP API](http-api.md) and `internal/hub/openapi.yaml` (also served at `/api/openapi.yaml`) |
 | learn what the dashboard offers | [Dashboard](dashboard.md) |
