@@ -320,6 +320,10 @@ type AgentOptions struct {
 	Refresh time.Duration
 	// Restart restarts the agent's unit; nil means the action is not offered.
 	Restart func(ctx context.Context) error
+	// SSHState and SSHSwitch read and change SSH access for the dashboard's
+	// terminal on this server (see Hooks); both nil hides it.
+	SSHState  func(ctx context.Context) SSHState
+	SSHSwitch func(ctx context.Context, on bool) (string, error)
 }
 
 // RunAgent opens the full-screen agent console.
@@ -337,6 +341,9 @@ type AgentModel struct {
 	loaded        bool
 	logsTab       bool
 	confirm       bool
+	sshConfirm    string // "ssh-on", "ssh-off" or ""
+	ssh           SSHState
+	sshLoaded     bool
 	notice        string
 	noticeIsErr   bool
 	width, height int
@@ -356,7 +363,11 @@ type (
 )
 
 // Init loads the first snapshot.
-func (m AgentModel) Init() tea.Cmd { return tea.Batch(m.collect(), m.tick()) }
+func (m AgentModel) Init() tea.Cmd {
+	return tea.Batch(m.collect(), loadSSHState(m.opt.SSHState), m.tick())
+}
+
+func (m AgentModel) sshOffered() bool { return m.opt.SSHState != nil && m.opt.SSHSwitch != nil }
 
 func (m AgentModel) tick() tea.Cmd {
 	if m.opt.Refresh <= 0 {
@@ -382,7 +393,12 @@ func (m AgentModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case agentTickMsg:
-		return m, tea.Batch(m.collect(), m.tick())
+		return m, tea.Batch(m.collect(), loadSSHState(m.opt.SSHState), m.tick())
+	case sshStateMsg:
+		m.ssh, m.sshLoaded = SSHState(msg), true
+	case sshDoneMsg:
+		m.notice, m.noticeIsErr = sshResult(msg)
+		return m, loadSSHState(m.opt.SSHState)
 	case agentSnapMsg:
 		m.snap, m.logs, m.loaded = msg.snap, msg.logs, true
 		m.logErr = ""
@@ -403,6 +419,15 @@ func (m AgentModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.sshConfirm != "" {
+		what := m.sshConfirm
+		m.sshConfirm = ""
+		if k.String() == "y" && m.sshOffered() {
+			m.notice, m.noticeIsErr = T.MsgSSHWorking, false
+			return m, switchSSH(m.opt.SSHSwitch, what == "ssh-on")
+		}
+		return m, nil
+	}
 	if m.confirm {
 		m.confirm = false
 		if k.String() == "y" && m.opt.Restart != nil {
@@ -431,6 +456,16 @@ func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "r":
 		if m.opt.Restart != nil {
 			m.confirm = true
+		}
+	case "s":
+		switch {
+		case !m.sshOffered():
+		case !m.sshLoaded:
+			m.notice, m.noticeIsErr = T.SSHLabel+": "+T.Loading+".", true
+		case m.ssh.Enabled:
+			m.sshConfirm = "ssh-off"
+		default:
+			m.sshConfirm = "ssh-on"
 		}
 	}
 	return m, nil
@@ -495,6 +530,10 @@ func (m AgentModel) View() string {
 	switch {
 	case m.confirm:
 		status = warnStyle.Render(T.AgentRestartAsk + " " + T.HelpConfirm)
+	case m.sshConfirm == "ssh-on":
+		status = warnStyle.Render(T.SSHAsk + " " + T.HelpConfirm)
+	case m.sshConfirm == "ssh-off":
+		status = warnStyle.Render(T.SSHOffAsk + " " + T.HelpConfirm)
 	case m.notice != "":
 		style := goodStyle
 		if m.noticeIsErr {
@@ -506,7 +545,10 @@ func (m AgentModel) View() string {
 	if m.opt.Restart == nil {
 		help = T.HelpQuit
 	}
-	if m.confirm {
+	if m.sshOffered() {
+		help += "  " + T.HelpSSH
+	}
+	if m.confirm || m.sshConfirm != "" {
 		help = T.HelpConfirm
 	}
 	if !m.opt.Unicode {
@@ -531,6 +573,11 @@ func (m AgentModel) statusBody() []string {
 	}
 	if h := agentHint(m.snap); h != "" {
 		out = append(out, "", " "+warnStyle.Render(h))
+	}
+	if m.sshOffered() && m.sshLoaded {
+		out = append(out, "", " "+headStyle.Render(T.SSHLabel), " "+sshNow(m.ssh))
+		title, info := sshAction(m.ssh)
+		out = append(out, " "+mutedStyle.Render("s  "+title+": "+info))
 	}
 	out = append(out, "", " "+mutedStyle.Render(T.AgentHintLog))
 	return out

@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/CodexCircle/Regulus/internal/nodeaccess"
 )
 
 // Options say where things are; Defaults is what a package installs.
@@ -38,6 +40,10 @@ type Options struct {
 	Units fs.FS
 	// Run runs a command (systemctl); nil uses the real one.
 	Run func(ctx context.Context, name string, args ...string) error
+	// NodeAccess re-asserts the sshd drop-in and the sudoers file of SSH access
+	// on a node where it is already on, and does nothing where it is off
+	// (nodeaccess.Reassert). Nil skips the step.
+	NodeAccess func(ctx context.Context) ([]string, error)
 }
 
 // Defaults are the paths of a package installation.
@@ -50,6 +56,9 @@ func Defaults(units fs.FS) Options {
 		EnvFile:     "/etc/regulus/regulus.env",
 		ConfigFile:  "/etc/regulus/config.yaml",
 		Units:       units,
+		NodeAccess: func(ctx context.Context) ([]string, error) {
+			return nodeaccess.Reassert(ctx, nodeaccess.RealHost())
+		},
 	}
 }
 
@@ -76,11 +85,34 @@ func run(ctx context.Context, name string, args ...string) error {
 // update.
 //
 // Today: the plugin store's root helper on a hub that installs its updates
-// (units, the plugins directory, plugins_dir, the helper enabled).
+// (units, the plugins directory, plugins_dir, the helper enabled), and, on any
+// node where SSH access is already on, its sshd drop-in and sudoers file.
 func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	if o.Run == nil {
 		o.Run = run
 	}
+	var errs []error
+	// Independent of the hub's helpers: it applies to a server that runs only
+	// the agent too. Where SSH access is off it creates nothing.
+	if o.NodeAccess != nil {
+		nc, nerr := o.NodeAccess(ctx)
+		for _, c := range nc {
+			changes = append(changes, "ssh access: "+c)
+		}
+		if nerr != nil {
+			errs = append(errs, fmt.Errorf("ssh access: %w", nerr))
+		}
+	}
+	pc, perr := syncPlugins(ctx, o)
+	changes = append(changes, pc...)
+	if perr != nil {
+		errs = append(errs, perr)
+	}
+	return changes, errors.Join(errs...)
+}
+
+// syncPlugins is the plugin store's part of Sync.
+func syncPlugins(ctx context.Context, o Options) (changes []string, err error) {
 	// Only a hub that installs updates from the dashboard has the root
 	// helpers; the installer and the package decide the same way.
 	if o.Run(ctx, "systemctl", "is-enabled", "--quiet", hubUpdateUnit) != nil {

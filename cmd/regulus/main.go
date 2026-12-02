@@ -1,5 +1,7 @@
 // Command regulus is the single Regulus executable. The role it plays is
-// chosen with a subcommand; without one it opens the console. Three
+// chosen with a subcommand; without one it opens the console. node-access
+// turns SSH access for the dashboard's terminal on or off on the machine it
+// runs on (root for enable and disable). Three
 // subcommands are root helpers: update-apply (core updates) and plugin-apply
 // (install, update and remove a plugin of the Store), which systemd starts for
 // the hub and which do nothing unless it left a request, and host-sync, which
@@ -70,6 +72,8 @@ func main() {
 		os.Exit(runPlugin(os.Args[2:]))
 	case "host-sync":
 		os.Exit(runHostSync(os.Args[2:]))
+	case "node-access":
+		os.Exit(runNodeAccess(os.Args[2:]))
 	case "verify-release":
 		os.Exit(runVerifyRelease(os.Args[2:]))
 	case "help", "-h", "--help":
@@ -125,6 +129,9 @@ Commands:
            put on this machine what this version needs outside the executable
            (units, directories, settings); runs as root after every update, you
            do not need to
+  node-access
+           turn SSH access for the dashboard's terminal on or off on this server
+           (enable|disable|status); see 'regulus node-access help'
   verify-release
            check the signature of a release's checksums.txt (install.sh runs it)
   version  print the version (also --version and -v)

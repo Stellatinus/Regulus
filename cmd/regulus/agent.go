@@ -82,7 +82,7 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	defer func() { _ = conn.Close() }()
 
 	log.Info("starting agent", "version", version, "agent", creds.AgentID, "hub", cfg.Hub)
-	opts := agent.Options{Version: version, ID: creds.AgentID, Log: log}
+	opts := agent.Options{Version: version, ID: creds.AgentID, Log: log, SSHHandoffDir: cfg.DataDir}
 	// A renewed certificate and its new key become the ones on disk once the
 	// hub has accepted the agent with them (#653).
 	opts.Connected = func() {

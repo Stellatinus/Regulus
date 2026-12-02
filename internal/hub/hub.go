@@ -592,6 +592,9 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			Version: h.version,
 			ID:      BuiltinAgentID,
 			Log:     h.log.With("component", "builtin-agent"),
+			// `regulus node-access enable` on the hub's own machine leaves
+			// its handoff file in the hub's data directory.
+			SSHHandoffDir: h.cfg.DataDir,
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)

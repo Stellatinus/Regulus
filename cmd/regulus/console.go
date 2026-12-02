@@ -328,6 +328,8 @@ func agentCommand(c commonFlags, e env, interactive bool) int {
 				Unicode:    console.UnicodeTerminal(e.getenv),
 				Refresh:    2 * time.Second,
 				Restart:    func(ctx context.Context) error { return restartUnit(ctx, console.AgentUnit) },
+				SSHState:   sshStateHook,
+				SSHSwitch:  sshSwitchHook,
 			})
 			if err != nil {
 				_, _ = fmt.Fprintf(e.stderr, "regulus: the console failed: %v\n", err)
@@ -359,6 +361,8 @@ func hostHooks(e env, file string) console.Hooks {
 	return console.Hooks{
 		Restart:    restartService,
 		ResetAdmin: func(ctx context.Context) (string, error) { return resetAdminLink(ctx, e, file) },
+		SSHState:   sshStateHook,
+		SSHSwitch:  sshSwitchHook,
 	}
 }
 

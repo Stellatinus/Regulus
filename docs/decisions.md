@@ -785,7 +785,6 @@ Decided by the maintainer, replacing the PAM design of the next section **for th
 - **Only administrators** may open a terminal (`terminal.open`, in the `admin` role; operator and viewer have none). A session needs a recent password proof (step-up).
 - **Host key pinning:** the node's sshd host key is sent with the enrollment and checked on every session.
 - **sshd is only touched through a drop-in limited to `regulus-ssh`**, validated with `sshd -t` and rolled back on failure.
-- **Not decided / not verified on a real machine:** `Match User` with `AuthorizedKeysFile` on Ubuntu 22.04, 24.04 and 26.04; sudoers drop-in; behaviour with an `sshd` that has `AllowUsers` (the command refuses and says why). A `[Test]` issue covers it.
 
 ### SSH terminal, hub side: how it was built (2026-12-02)
 
@@ -799,6 +798,8 @@ What the hub side of the section above decided where the agreed text left room. 
 - **Revocation: events where the hub has them, a 30-second check otherwise.** Node revoked, disconnected, SSH turned off, hub stopping: the session ends at once. Logout, a disabled account and a role that loses `terminal.open` are found by the 30-second session check (the one the live stream uses); the hub has no event for them yet. **Open:** hooking those three into an event would make them immediate (docs/node-access.md says "within seconds").
 - **Buffering is bounded but above the 1 MiB of the design:** the SSH library's channel window (2 MiB) cannot be lowered; see [node-access.md](node-access.md).
 - **No two-factor requirement beyond the step-up** (the revision does not ask for one).
+- **Node-side choices made while building it (2026-12-02):** the account's password is `*` while access is on (a locked `!` account would make some `sshd` setups refuse a key) and it is locked with a `nologin` shell by `disable`; `enable` **refuses** when the main `sshd_config` does not include `sshd_config.d/*.conf` (the drop-in would be silently ignored) or when a global `AllowUsers`, `AllowGroups`, `DenyUsers` or `DenyGroups` excludes the account, and changes nothing; `/etc/regulus` gets the "others may search" bit because `sshd` reads the key file as the account; the agent dials the `Port` of the sshd configuration, not always 22; the agent dials `sshd` **before** it opens the `Tunnel` stream, so the hub never waits on a tunnel with nothing behind it; at most 4 tunnels at once per agent; `host-sync` re-asserts our two files only where access is already on and never creates the sudoers file. Details: [node-access.md](node-access.md), "What the node side does today".
+- **Not decided / not verified on a real machine:** `Match User` with `AuthorizedKeysFile` on Ubuntu 22.04, 24.04 and 26.04; sudoers drop-in; the whole node side (`regulus node-access`, the handoff, the tunnel: unit-tested with a fake runner only); behaviour with an `sshd` that has `AllowUsers` (the command refuses and says why). A `[Test]` issue covers it.
 
 ## Web terminal and file browser (#236, #237, proposed; the terminal part superseded above)
 
