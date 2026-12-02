@@ -67,10 +67,29 @@ const (
 	// CodeAlertDeliveryFailed is a message that gave up (#414): the channel, its kind and the attempts.
 	CodeAlertDeliveryFailed = "alert_delivery_failed" // channel, kind, attempts
 
+	// The SSH terminal (docs/node-access.md, "Revision of 2026-12-02"). Never
+	// content: who, which node, why it ended, how long and how many bytes.
+	CodeTerminalOpened  = "terminal_opened"   // account: the local account of the node
+	CodeTerminalClosed  = "terminal_closed"   // reason, seconds, bytes_in, bytes_out
+	CodeTerminalDenied  = "terminal_denied"   // reason
+	CodeNodeSSHEnabled  = "node_ssh_enabled"  // account
+	CodeNodeSSHDisabled = "node_ssh_disabled" // account
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size
 	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
+
+	// Packages of the operating system (#451).
+	CodeAptRefreshStarted = "apt_refresh_started" // servers
+	CodeAptApplySecurity  = "apt_apply_security"  // servers
+	CodeAptApplyAll       = "apt_apply_all"       // servers
+	CodeAptRefreshed      = "apt_refreshed"       // upgradable, security
+	CodeAptUpgraded       = "apt_upgraded"        // upgradable, security (what is left)
+	CodeAptFailed         = "apt_failed"          // op, detail: the helper's own text, English
+	CodeAptFinishedDone   = "apt_finished_done"   //
+	CodeAptFinishedFailed = "apt_finished_failed" //
+	CodeAptFinishedStop   = "apt_finished_stopped"
 )
 
 type codeKey struct{}

@@ -1,8 +1,11 @@
 // Command regulus is the single Regulus executable. The role it plays is
-// chosen with a subcommand; without one it opens the console. Three
-// subcommands are root helpers: update-apply (core updates) and plugin-apply
-// (install, update and remove a plugin of the Store), which systemd starts for
-// the hub and which do nothing unless it left a request, and host-sync, which
+// chosen with a subcommand; without one it opens the console. node-access
+// turns SSH access for the dashboard's terminal on or off on the machine it
+// runs on (root for enable and disable). Four subcommands are root helpers:
+// update-apply (core updates), plugin-apply (install, update and remove a
+// plugin of the Store) and apt-apply (refresh and upgrade the operating
+// system's packages, three fixed operations), which systemd starts for the hub
+// and which do nothing unless it left a request, and host-sync, which
 // puts on the machine what this version needs outside the executable and runs
 // after every update. `plugin check DIR` is for plugin authors: it runs the
 // checks the hub makes on a plugin directory, and touches nothing.
@@ -66,10 +69,14 @@ func main() {
 		os.Exit(runUpdateApply(os.Args[2:]))
 	case "plugin-apply":
 		os.Exit(runPluginApply(os.Args[2:]))
+	case "apt-apply":
+		os.Exit(runAptApply(os.Args[2:]))
 	case "plugin":
 		os.Exit(runPlugin(os.Args[2:]))
 	case "host-sync":
 		os.Exit(runHostSync(os.Args[2:]))
+	case "node-access":
+		os.Exit(runNodeAccess(os.Args[2:]))
 	case "verify-release":
 		os.Exit(runVerifyRelease(os.Args[2:]))
 	case "help", "-h", "--help":
@@ -119,12 +126,19 @@ Commands:
   plugin-apply
            install, update or remove the plugin the hub asked for; systemd runs it
            as root (regulus-plugin-apply.service), you do not need to
+  apt-apply
+           refresh or upgrade the operating system's packages, one of three fixed
+           operations; systemd runs it as root (regulus-apt.service and
+           regulus-agent-apt.service), you do not need to
   plugin   tools for plugin authors: 'regulus plugin check DIR' says whether a
            plugin directory is one this Regulus accepts (--json for tools)
   host-sync
            put on this machine what this version needs outside the executable
            (units, directories, settings); runs as root after every update, you
            do not need to
+  node-access
+           turn SSH access for the dashboard's terminal on or off on this server
+           (enable|disable|status); see 'regulus node-access help'
   verify-release
            check the signature of a release's checksums.txt (install.sh runs it)
   version  print the version (also --version and -v)

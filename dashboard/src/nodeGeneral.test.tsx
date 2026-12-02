@@ -9,6 +9,12 @@ import { ServerPage } from "./ServerPage";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
+// xterm needs a canvas, which jsdom has not: the terminals are drawn by a fake.
+vi.mock("@xterm/xterm", () => import("./fake-xterm"));
+vi.mock("@xterm/addon-fit", async () => ({ FitAddon: (await import("./fake-xterm")).FitAddon }));
+vi.mock("@xterm/addon-canvas", async () => ({ CanvasAddon: (await import("./fake-xterm")).CanvasAddon }));
+vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
+
 const now = new Date().toISOString();
 const admin: User = { username: "ana", role: "admin", permissions: ADMIN_PERMISSIONS, created_at: now, disabled: false, two_factor: false };
 
@@ -48,21 +54,24 @@ const point: MetricsPoint = {
   networks: [{ interface: "eth0", rx_bytes: 1, tx_bytes: 1, rx_bytes_per_sec: 2048, tx_bytes_per_sec: 1024 }],
 };
 
+// The answer of GET /api/agents/{id}/ssh.
+let ssh: { state: string; username?: string } = { state: "off" };
+
 function mockHub(agent: Agent) {
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string) => {
-      const data = path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
+      const data = path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
       return Promise.resolve({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve(data) });
     }),
   );
 }
 
-async function openWindow(agent: Agent, agents: Agent[] = [agent]) {
+async function openWindow(agent: Agent, agents: Agent[] = [agent], user: User = admin) {
   mockHub(agent);
   render(
     <LanguageProvider>
-      <SessionContext.Provider value={{ user: admin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+      <SessionContext.Provider value={{ user, signOut: () => Promise.resolve(), expired: vi.fn() }}>
         <LiveProvider>
           <ServerPage id={agent.id} />
         </LiveProvider>
@@ -194,15 +203,9 @@ describe("the bar of parts of the node window", () => {
     expect(screen.getByRole("button", { name: "Close the node window" })).toBeInTheDocument();
   });
 
-  it("draws the terminal and the file editor off, with a note that says why", async () => {
+  it("draws the File editor off, with a note that says why", async () => {
     const u = userEvent.setup();
     await openWindow(web);
-    await u.click(screen.getByRole("tab", { name: "SSH terminal" }));
-    expect(screen.getAllByRole("button", { name: /^(uname -a|uptime|df -h|free -h|systemctl|ls|clear)$/ })).toHaveLength(7);
-    for (const chip of screen.getAllByRole("button", { name: /^(uname -a|uptime|df -h|free -h|systemctl|ls|clear)$/ })) expect(chip).toBeDisabled();
-    expect(screen.getByRole("textbox", { name: "Command" })).toBeDisabled();
-    expect(screen.getByText("web:~$")).toBeInTheDocument();
-
     await u.click(screen.getByRole("tab", { name: "File editor" }));
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
@@ -211,43 +214,77 @@ describe("the bar of parts of the node window", () => {
   });
 });
 
-describe("several terminals on a node (#612)", () => {
-  const layout = () => document.querySelector(".terminals")?.getAttribute("data-layout");
-  const shells = () => screen.getAllByRole("group", { name: /^Terminal \d$/ });
-
-  it("gives one terminal the whole part, two a half each, and three or more a bar to choose from", async () => {
+describe("the terminal part of the node window", () => {
+  const termAdmin: User = { ...admin, permissions: [...ADMIN_PERMISSIONS, "terminal.open"] };
+  const open = async (user: User = termAdmin) => {
     const u = userEvent.setup();
-    await openWindow(web);
+    await openWindow(web, [web], user);
     await u.click(screen.getByRole("tab", { name: "SSH terminal" }));
-    expect(layout()).toBe("one");
-    expect(shells()).toHaveLength(1);
-    expect(screen.queryByRole("tab", { name: "Terminal 1" })).not.toBeInTheDocument();
+    return u;
+  };
 
-    await u.click(screen.getByRole("button", { name: "Open another terminal" }));
-    expect(layout()).toBe("two");
-    expect(shells()).toHaveLength(2);
-    expect(document.querySelectorAll('.terminal-slot[data-active="false"]')).toHaveLength(1); // the phone shows the chosen one
-
-    await u.click(screen.getByRole("button", { name: "Open another terminal" }));
-    expect(layout()).toBe("many");
-    const bar = screen.getByRole("tablist", { name: "Terminals" });
-    expect(within(bar).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Terminal 1", "Terminal 2", "Terminal 3"]);
-    expect(within(bar).getByRole("tab", { name: "Terminal 3" })).toHaveAttribute("aria-selected", "true");
-    await u.click(within(bar).getByRole("tab", { name: "Terminal 1" }));
-    expect(document.querySelector('.terminal-slot[data-active="true"] [aria-label="Terminal 1"]')).not.toBeNull();
+  it("says SSH access is off on the node, and how to turn it on there", async () => {
+    ssh = { state: "off" };
+    await open();
+    expect(await screen.findByText("SSH access is off on this node")).toBeInTheDocument();
+    expect(screen.getByText(/On the node, open the Regulus console and choose Settings → SSH terminal → Enable, or run:/)).toBeInTheDocument();
+    expect(screen.getByText("sudo regulus node-access enable")).toBeInTheDocument();
+    expect(screen.getByText("SSH off")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(document.querySelector(".term-tabs")).toBeNull();
   });
 
-  it("closes a terminal, and closing the last leaves an empty state with the add button", async () => {
+  it("tells a missing key and an agent that is too old apart", async () => {
+    ssh = { state: "key_missing" };
+    await open();
+    expect(await screen.findByText("The hub's key is missing on this node")).toBeInTheDocument();
+    expect(screen.getByText("Key missing")).toBeInTheDocument();
+    cleanup();
+    ssh = { state: "unsupported" };
+    await open();
+    expect(await screen.findByText("The agent of this node is too old")).toBeInTheDocument();
+    expect(screen.getByText("Agent too old")).toBeInTheDocument();
+  });
+
+  it("checks again when asked, and opens the terminals once SSH is on", async () => {
+    ssh = { state: "off" };
+    const u = await open();
+    await screen.findByText("SSH access is off on this node");
+    ssh = { state: "on", username: "regulus-ssh" };
+    await u.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByRole("tablist", { name: "Terminals" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Terminal 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quick commands" })).toBeInTheDocument();
+  });
+
+  it("gives a role without the terminal permission a note and no terminal, and never asks for the SSH state", async () => {
+    ssh = { state: "on" };
+    const operator: User = { ...admin, role: "operator", permissions: ADMIN_PERMISSIONS };
+    await open(operator);
+    expect(screen.getByText("Your role has no access to the terminal")).toBeInTheDocument();
+    expect(screen.getByText("No access")).toBeInTheDocument();
+    expect(document.querySelector(".term-tabs")).toBeNull();
+    const fetched = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0]);
+    expect(fetched.some((p) => p.endsWith("/ssh"))).toBe(false);
+  });
+
+  it("is in Italian", async () => {
+    window.localStorage.setItem("regulus.language", "it");
+    ssh = { state: "off" };
     const u = userEvent.setup();
-    await openWindow(web);
-    await u.click(screen.getByRole("tab", { name: "SSH terminal" }));
-    await u.click(screen.getByRole("button", { name: "Open another terminal" }));
-    await u.click(screen.getByRole("button", { name: "Close terminal 1" }));
-    expect(layout()).toBe("one");
-    await u.click(screen.getByRole("button", { name: "Close terminal 1" }));
-    expect(screen.getByText("No terminal is open on this node.")).toBeInTheDocument();
-    await u.click(screen.getAllByRole("button", { name: "Open another terminal" })[0]);
-    expect(shells()).toHaveLength(1);
+    mockHub(web);
+    render(
+      <LanguageProvider>
+        <SessionContext.Provider value={{ user: termAdmin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+          <LiveProvider>
+            <ServerPage id="web1" />
+          </LiveProvider>
+        </SessionContext.Provider>
+      </LanguageProvider>,
+    );
+    await u.click(await screen.findByRole("tab", { name: "Terminale SSH" }));
+    expect(await screen.findByText("L'accesso SSH è spento su questo nodo")).toBeInTheDocument();
+    expect(screen.getByText("SSH spento")).toBeInTheDocument();
   });
 });
 

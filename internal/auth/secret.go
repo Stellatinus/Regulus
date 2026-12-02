@@ -102,7 +102,13 @@ func syncDir(dir string) {
 type sealer struct{ aead cipher.AEAD }
 
 func newSealer(secret []byte) (*sealer, error) {
-	key, err := hkdf.Key(sha256.New, secret, nil, "regulus totp secrets v1", 32)
+	return newSealerFor("regulus totp secrets v1", secret)
+}
+
+// newSealerFor derives the key for one purpose: the purpose is the HKDF info,
+// so a value sealed for one use never opens for another.
+func newSealerFor(purpose string, secret []byte) (*sealer, error) {
+	key, err := hkdf.Key(sha256.New, secret, nil, purpose, 32)
 	if err != nil {
 		return nil, err
 	}

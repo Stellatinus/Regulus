@@ -115,6 +115,14 @@ type strs struct {
 	AgentHelp, AgentRestartAsk                                      string
 	AgentMsgRestarting, AgentMsgRestarted, AgentMsgFailed           string
 
+	// SSH access of this node for the dashboard's terminal (docs/node-access.md):
+	// the action, its confirmations, the state line and the results. SSHAsk
+	// names what is created and says where the private key goes.
+	ActSSH, ActSSHInfo, ActSSHOff, ActSSHOffInfo string
+	SSHAsk, SSHOffAsk, SSHNow, SSHLabel          string
+	MsgSSHWorking, MsgSSHOn, MsgSSHOff           string
+	MsgSSHFailed, WhySSH, HelpSSH                string
+
 	// Certificate end dates (#245), kept in a block of their own. CertAgent
 	// takes the agent; CertEnds takes the certificate, the date and the days
 	// left; CertEnded the certificate and the date.
@@ -333,6 +341,21 @@ var en = strs{
 	AgentMsgRestarting:   "Restarting the agent…",
 	AgentMsgRestarted:    "The agent service was restarted.",
 	AgentMsgFailed:       "Could not restart: %s. Run: sudo systemctl restart regulus-agent",
+
+	ActSSH:        "Turn on SSH access for the dashboard terminal",
+	ActSSHInfo:    "Creates the user regulus-ssh (key login only, sudo without a password) and sends its private key to the hub, so an administrator can open a terminal on this server from the dashboard. Off until you do this here. Needs root or sudo without a password.",
+	ActSSHOff:     "Turn off SSH access for the dashboard terminal",
+	ActSSHOffInfo: "Removes the key, the sshd and sudo settings and locks the user regulus-ssh. The hub can no longer open a terminal here. Needs root or sudo without a password.",
+	SSHAsk:        "Create the user regulus-ssh (sudo without a password) and send its private key to the hub?",
+	SSHOffAsk:     "Turn off SSH access and lock the user regulus-ssh?",
+	SSHNow:        "Now: %s",
+	SSHLabel:      "SSH access",
+	MsgSSHWorking: "Working…",
+	MsgSSHOn:      "SSH access is on. The private key goes to the hub through the agent and is deleted from this server.",
+	MsgSSHOff:     "SSH access is off.",
+	MsgSSHFailed:  "SSH access was not changed: %s",
+	WhySSH:        "run: sudo regulus node-access enable (or disable)",
+	HelpSSH:       "s SSH access",
 
 	// Certificate end dates (#245).
 	Certificates:   "Certificates",

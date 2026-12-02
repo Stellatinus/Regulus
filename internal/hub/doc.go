@@ -25,6 +25,11 @@
 //     the in-process connection of the built-in agent, refusal of agents
 //     whose version is not accepted, and the agent listener's checks (a
 //     certificate on every call but Enroll, the keepalive policy).
+//   - nodessh.go, tunnel.go, terminal.go, terminal_routes.go: the SSH terminal
+//     (docs/node-access.md): the key a node hands over and the state it reports,
+//     the tunnel the agent opens on its own connection so the hub's SSH client
+//     (internal/nodessh) reaches the node's sshd, and the one-time ticket, the
+//     WebSocket, the live-session registry with its limits and the audit.
 //   - seen.go: the presence writer, which records when agents were seen off
 //     the handshake path, every minute for connected agents and at Close.
 //   - fleet_api.go: enrollment tokens and the list of enrolled agents, on top of
@@ -45,6 +50,7 @@
 // The hub does not own the details of accounts and sessions (package auth),
 // certificates (pki), the registry of agents (fleet), release download and
 // verification (update), how plugins are found, started and restarted
-// (plugin) or the agent logic itself (agent). Redundancy and
+// (plugin), the SSH keys and the SSH client (nodessh) or the agent logic itself
+// (agent). Redundancy and
 // failover (#103) do not exist yet.
 package hub

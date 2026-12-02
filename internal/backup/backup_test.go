@@ -26,6 +26,7 @@ func hubDir(t *testing.T) (storage.Config, string) {
 		`INSERT INTO users (username, password_hash, role, created_at) VALUES ('admin', 'hash-a', 'admin', '2026-01-01T00:00:00Z')`,
 		`INSERT INTO users (username, password_hash, role, created_at) VALUES ('gina', 'hash-g', 'viewer', '2026-01-02T00:00:00Z')`,
 		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES ('tok', 1, '2026-01-01T00:00:00Z', '2099-01-01T00:00:00Z')`,
+		`INSERT INTO node_ssh (agent_id, username, public_key, private_key_enc, host_key, port, state, created_at, updated_at) VALUES ('agent-1', 'regulus-ssh', 'ssh-ed25519 AAAApub', 'SEALEDBLOB', 'ssh-ed25519 AAAAhost', 22, 'on', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`,
 		`INSERT INTO metric_buckets (agent_id, tier, start, samples, load1, mem_used, mem_total, swap_used, swap_total) VALUES ('a', 1, 60, 2, 0.5, 1, 2, 3, 4)`,
 	} {
 		if _, err := db.Exec(q); err != nil {
@@ -102,6 +103,30 @@ func TestBackupDecryptsVerifiesAndHasTheListedParts(t *testing.T) {
 	_, withM := create(t, cfg, true)
 	if !names(withM)["db/metric_buckets.jsonl"] || !withM.WithMetrics {
 		t.Error("--with-metrics did not include the metrics history")
+	}
+}
+
+// The SSH keys of the nodes (table node_ssh, docs/node-access.md) are part of
+// the database, so they are in every backup and come back with a restore: the
+// encrypted key as it was, and the secret.key that opens it travels with it.
+func TestBackupHoldsTheSSHKeysOfTheNodesAndRestoreBringsThemBack(t *testing.T) {
+	cfg, _ := hubDir(t)
+	file, m := create(t, cfg, false)
+	if !names(m)["db/node_ssh.jsonl"] {
+		t.Fatalf("db/node_ssh.jsonl is not in the backup: %v", m.Parts)
+	}
+	if !names(m)["secret.key"] {
+		t.Fatal("the key that opens the SSH keys is not in the backup")
+	}
+	target := storagetest.Config(t, t.TempDir())
+	if _, err := Restore(context.Background(), bytes.NewReader(file), RestoreOptions{Storage: target, Passphrase: pass}); err != nil {
+		t.Fatal(err)
+	}
+	var user, pub, enc, host, state string
+	var port int
+	query(t, target, `SELECT username, public_key, private_key_enc, host_key, port, state FROM node_ssh WHERE agent_id = 'agent-1'`, &user, &pub, &enc, &host, &port, &state)
+	if user != "regulus-ssh" || pub != "ssh-ed25519 AAAApub" || enc != "SEALEDBLOB" || host != "ssh-ed25519 AAAAhost" || port != 22 || state != "on" {
+		t.Errorf("node_ssh = %s %s %s %s %d %s", user, pub, enc, host, port, state)
 	}
 }
 
@@ -265,11 +290,11 @@ func TestRestoreMigratesForwardAndRefusesANewerSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeAll()
-	// Schema 17 is before the alerts, their channels, the API tokens and the metrics history.
+	// Schema 17 is before the alerts, their channels, the API tokens, the metrics history and the quick commands.
 	var old []storage.ImportTable
 	for _, tb := range tables {
 		switch tb.Name {
-		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels":
+		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels", "node_ssh", "terminal_quick_commands":
 		case "agents":
 			old = append(old, dropColumns(tb, "cert_prev_serial", "cert_prev_until")) // schema 22 (#128)
 		default:

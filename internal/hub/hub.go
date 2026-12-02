@@ -32,6 +32,7 @@ import (
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/inproc"
+	"github.com/CodexCircle/Regulus/internal/nodessh"
 	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/plugin"
@@ -63,6 +64,10 @@ type Hub struct {
 	notifyOpts  []notify.Option
 	notifyStore *notify.Store
 	alertEvery  time.Duration
+	// nodessh keeps the SSH keys the nodes handed over; term is the SSH
+	// terminal (nodessh.go, terminal.go).
+	nodessh *nodessh.Store
+	term    *terminalService
 	// store holds the database pools; unlockDir releases the lock of the
 	// data directory (see lockDataDir). Close does both.
 	store     *storage.HubDB
@@ -91,6 +96,7 @@ type Hub struct {
 	fleet     *fleet.Service
 	updates   *update.Manager
 	rollout   *rolloutState
+	apt       *aptState       // refresh and upgrade of the servers' packages (apt.go)
 	updateSrc update.Source   // nil: the GitHub releases of ReleaseRepo
 	updateVer update.Verifier // nil: the Sigstore signature of the release workflow
 	agentAddr atomic.Value    // string: where the agent listener is bound, once it is
@@ -242,7 +248,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		}
 	})
 	h.agents.stats = h.stats
+	h.term = newTerminalService(h)
+	h.agents.sshEnrolled = h.storeSSHEnrolled
+	h.agents.sshOff = func(ctx context.Context, agentID string) {
+		h.dropSSHKey(ctx, agentID, "the node reported SSH access off")
+	}
 	h.agents.gone = func(agentID string) {
+		h.term.closeAgent(agentID, closeNodeGone)
 		h.seen.put("disks-gone/"+agentID, func(ctx context.Context) error { return h.releaseContested(ctx, agentID) })
 	}
 	h.seen.onWrite = func(took time.Duration, err error) {
@@ -270,6 +282,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if h.notifyStore, err = notify.NewStore(db, secret); err != nil {
 		return fail(err)
 	}
+	if h.nodessh, err = nodessh.NewStore(db, secret); err != nil {
+		return fail(err)
+	}
+	h.nodessh.ReadFrom(store.Read)
 	if cfg.MetricsBudget > 0 {
 		h.agents.metrics.budget = int64(cfg.MetricsBudget)
 	}
@@ -292,6 +308,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		applyDir = update.ApplyDir(cfg.DataDir)
 	}
 	h.rollout = newRolloutState()
+	h.apt = newAptState()
 	stager := &update.Stager{
 		Dir:      filepath.Join(cfg.DataDir, "updates"),
 		Verifier: ver,
@@ -410,6 +427,7 @@ func (h *Hub) AgentConn() (*grpc.ClientConn, error) {
 func (h *Hub) Close() error {
 	h.closeOnce.Do(func() {
 		h.rollout.stop()
+		h.apt.stop()
 		h.updates.Close()
 		h.seen.close() // records the connected agents a last time, before the database closes
 		h.closeErr = h.store.Close()
@@ -433,7 +451,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester()}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -457,6 +475,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 		return err
 	}
 	defer h.stopAgentListener()
+	defer h.term.closeAll(closeHubShutdown)
 
 	if h.cfg.BuiltinAgent {
 		stopAgent, err := h.startBuiltinAgent(ctx)
@@ -576,6 +595,10 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			Version: h.version,
 			ID:      BuiltinAgentID,
 			Log:     h.log.With("component", "builtin-agent"),
+			// `regulus node-access enable` on the hub's own machine leaves
+			// its handoff file in the hub's data directory.
+			SSHHandoffDir: h.cfg.DataDir,
+			Apt:           h.aptOptions(),
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -612,7 +635,9 @@ type Deps struct {
 	// nil in tests; the endpoints then answer 404.
 	Disks   DiskSource
 	Layouts LayoutStore
-	Log     *slog.Logger
+	// QuickCommands keeps each user's terminal quick commands; nil answers 404.
+	QuickCommands QuickCommandStore
+	Log           *slog.Logger
 	// Auth protects the API. A nil Auth leaves it open, which is only meant for
 	// tests.
 	Auth *auth.Service
@@ -625,6 +650,8 @@ type Deps struct {
 	// Rollout updates the managed servers to the version of the hub. May be nil
 	// in tests; the endpoints then answer 404.
 	Rollout RolloutControl
+	// Apt refreshes and upgrades the packages of the servers (#451). May be nil: the endpoints then answer 404.
+	Apt AptControl
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -662,6 +689,9 @@ type Deps struct {
 	// Backup makes the backup downloaded from the dashboard (#418). May be nil:
 	// the endpoint then answers 404.
 	Backup BackupControl
+	// Terminal serves the SSH state of a node and the terminal (terminal.go).
+	// May be nil: the routes then answer 404 terminal_unavailable.
+	Terminal TerminalControl
 }
 
 // route is a protected API endpoint.
@@ -677,14 +707,17 @@ type route struct {
 // ones of the auth package. They must all be described in openapi.yaml.
 func apiRoutes(d Deps) []route {
 	h := layoutHandlers{layouts: d.Layouts, log: d.Log}
+	qc := quickCommandHandlers{store: d.QuickCommands, log: d.Log}
 	f := fleetHandlers{fleet: d.Fleet, version: d.Version}
 	l := listenerHandlers{fleet: d.Fleet}
 	u := updateHandlers{updates: d.Updates}
 	r := rolloutHandlers{rollout: d.Rollout}
+	ap := aptHandlers{apt: d.Apt}
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
 	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
+	term := terminalRoutes{t: d.Terminal}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -708,9 +741,14 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/metrics", handler: need(auth.PermServersRead, metricsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/disks", handler: need(auth.PermInventoryRead, agentDisksHandler(d.Disks))},
+		{pattern: "GET /api/agents/{id}/ssh", handler: need(auth.PermServersRead, sshHandler(d.Terminal))},
+		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, stepUp(auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
+		{pattern: "GET /api/agents/{id}/terminal", handler: need(auth.PermTerminalOpen, auth.RefuseTokens(http.HandlerFunc(term.serve))), needsAuth: true},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
+		{pattern: "GET /api/me/quick-commands", handler: need(auth.PermTerminalOpen, http.HandlerFunc(qc.get))},
+		{pattern: "PUT /api/me/quick-commands", handler: need(auth.PermTerminalOpen, auth.RequireJSON(http.HandlerFunc(qc.put)))},
 		{pattern: "GET /api/store", handler: need(auth.PermPluginsManage, storeHandler(d.Store, d.StoreInstaller))},
 		{pattern: "GET /api/store/progress", handler: need(auth.PermPluginsManage, storeProgressHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/install", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeInstallHandler(d.StoreInstaller))))},
@@ -740,6 +778,10 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/updates/rollout", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(r.start)))), needsAuth: true},
 		{pattern: "POST /api/updates/rollout/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(r.stop))), needsAuth: true},
 		{pattern: "POST /api/updates/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.apply)))), needsAuth: true},
+		{pattern: "GET /api/updates/apt", handler: need(auth.PermCoreUpdate, http.HandlerFunc(ap.status)), needsAuth: true},
+		{pattern: "POST /api/updates/apt/refresh", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.refresh))), needsAuth: true},
+		{pattern: "POST /api/updates/apt/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(ap.apply)))), needsAuth: true},
+		{pattern: "POST /api/updates/apt/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.stop))), needsAuth: true},
 		{pattern: "POST /api/backup", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.create)))), needsAuth: true},
 		{pattern: "GET /api/alerts", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.list)), needsAuth: true},
 		{pattern: "GET /api/alerts/channels", handler: need(auth.PermAlertsManage, http.HandlerFunc(ch.list)), needsAuth: true},

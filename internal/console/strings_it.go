@@ -211,6 +211,21 @@ var it = strs{
 	AgentMsgRestarted:    "Il servizio dell'agent è stato riavviato.",
 	AgentMsgFailed:       "Impossibile riavviare: %s. Esegui: sudo systemctl restart regulus-agent",
 
+	ActSSH:        "Attiva l'accesso SSH per il terminale della dashboard",
+	ActSSHInfo:    "Crea l'utente regulus-ssh (solo accesso con chiave, sudo senza password) e invia la sua chiave privata all'hub, così un amministratore può aprire un terminale su questo server dalla dashboard. Spento finché non lo fai qui. Servono root o sudo senza password.",
+	ActSSHOff:     "Disattiva l'accesso SSH per il terminale della dashboard",
+	ActSSHOffInfo: "Rimuove la chiave, le impostazioni di sshd e di sudo e blocca l'utente regulus-ssh. L'hub non potrà più aprire un terminale qui. Servono root o sudo senza password.",
+	SSHAsk:        "Creare l'utente regulus-ssh (sudo senza password) e inviare la sua chiave privata all'hub?",
+	SSHOffAsk:     "Disattivare l'accesso SSH e bloccare l'utente regulus-ssh?",
+	SSHNow:        "Ora: %s",
+	SSHLabel:      "Accesso SSH",
+	MsgSSHWorking: "In corso…",
+	MsgSSHOn:      "L'accesso SSH è attivo. La chiave privata va all'hub tramite l'agent e viene eliminata da questo server.",
+	MsgSSHOff:     "L'accesso SSH è spento.",
+	MsgSSHFailed:  "L'accesso SSH non è stato modificato: %s",
+	WhySSH:        "esegui: sudo regulus node-access enable (o disable)",
+	HelpSSH:       "s accesso SSH",
+
 	// Scadenza dei certificati (#245).
 	Certificates:   "Certificati",
 	CertNoneSoon:   "nessuno scade entro 90 giorni; il primo a scadere:",

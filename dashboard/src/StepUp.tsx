@@ -12,6 +12,7 @@ import {
   setReauthHandler,
 } from "./api";
 import { useT } from "./i18n";
+import { Layer } from "./ui";
 
 // StepUp is the dialog of step-up re-authentication (#279). Sensitive actions
 // (users, roles, enrollment tokens, updates...) need a recent proof of the
@@ -128,55 +129,59 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
   }, [open]);
 
   if (!open) return null;
+  // In a Layer of its own: a window opened before it (the node window, for the
+  // terminal) makes the rest of the page inert, and the dialog must stay usable.
   return (
-    <dialog
-      className="modal"
-      aria-labelledby="step-up-heading"
-      ref={dialog}
-      onKeyDown={keys}
-      onCancel={(e) => {
-        e.preventDefault(); // Escape: finish() closes it
-        finish(false);
-      }}
-    >
-      <form onSubmit={submit}>
-        <h2 id="step-up-heading">{t("auth.stepUp.title")}</h2>
-        <p>{t("auth.stepUp.intro")}</p>
-        <label>
-          {t("auth.stepUp.password")}
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            autoFocus
-            required
-          />
-        </label>
-        {askCode && (
-          <>
-            <label>
-              {t("auth.stepUp.code")}
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                autoComplete="one-time-code"
-                required
-              />
-            </label>
-            <p className="hint">{t("auth.stepUp.codeHint")}</p>
-          </>
-        )}
-        {error && <p role="alert">{error}</p>}
-        <p className="row-actions">
-          <button type="submit" className="primary" disabled={busy}>
-            {t("auth.stepUp.confirm")}
-          </button>
-          <button type="button" onClick={() => finish(false)}>
-            {t("auth.stepUp.cancel")}
-          </button>
-        </p>
-      </form>
-    </dialog>
+    <Layer>
+      <dialog
+        className="modal"
+        aria-labelledby="step-up-heading"
+        ref={dialog}
+        onKeyDown={keys}
+        onCancel={(e) => {
+          e.preventDefault(); // Escape: finish() closes it
+          finish(false);
+        }}
+      >
+        <form onSubmit={submit}>
+          <h2 id="step-up-heading">{t("auth.stepUp.title")}</h2>
+          <p>{t("auth.stepUp.intro")}</p>
+          <label>
+            {t("auth.stepUp.password")}
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              autoFocus
+              required
+            />
+          </label>
+          {askCode && (
+            <>
+              <label>
+                {t("auth.stepUp.code")}
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  autoComplete="one-time-code"
+                  required
+                />
+              </label>
+              <p className="hint">{t("auth.stepUp.codeHint")}</p>
+            </>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <p className="row-actions">
+            <button type="submit" className="primary" disabled={busy}>
+              {t("auth.stepUp.confirm")}
+            </button>
+            <button type="button" onClick={() => finish(false)}>
+              {t("auth.stepUp.cancel")}
+            </button>
+          </p>
+        </form>
+      </dialog>
+    </Layer>
   );
 }

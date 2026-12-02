@@ -153,6 +153,16 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "terminal_unavailable",
+  "terminal_ssh_off",
+  "terminal_ssh_key_missing",
+  "terminal_ssh_unsupported",
+  "terminal_node_offline",
+  "terminal_ticket_invalid",
+  "terminal_insecure",
+  "terminal_limit_user",
+  "terminal_limit_node",
+  "terminal_limit_hub",
   "plugin_not_found",
   "plugin_no_ui",
   "plugin_unsafe_module",
@@ -263,6 +273,13 @@ const HUB_ERROR_CODES = new Set([
   "rollout_nothing_to_roll",
   "rollout_not_release",
   "rollout_wave_size",
+  "apt_running",
+  "apt_no_servers",
+  "apt_confirm_required",
+  "apt_nothing_to_do",
+  "apt_scope",
+  "apt_refresh_required",
+  "apt_server_unavailable",
   "port_invalid",
   "agents_on",
   "agents_in_config",
@@ -1152,6 +1169,8 @@ export interface RolloutAgent {
   message?: string;
   code?: string;
   args?: Record<string, string>;
+  // A candidate whose level the update would lower (#487).
+  lowers_level?: boolean;
 }
 
 export interface RolloutStatus {
@@ -1180,14 +1199,101 @@ export interface RolloutStatus {
 export const fetchRollout = (signal?: AbortSignal) =>
   request<RolloutStatus>("GET", "/api/updates/rollout", undefined, signal);
 
-export const startRollout = (waveSize: number, confirmLowerLevel = false) =>
+export const startRollout = (
+  waveSize: number,
+  confirmLowerLevel = false,
+  agents?: string[],
+) =>
   request<RolloutStatus>("POST", "/api/updates/rollout", {
     wave_size: waveSize,
     ...(confirmLowerLevel ? { confirm_lower_level: true } : {}),
+    ...(agents && agents.length > 0 ? { agents } : {}),
   });
 
 export const stopRollout = () =>
   request<RolloutStatus>("POST", "/api/updates/rollout/stop", {});
+
+// System packages (apt) of the connected servers (#451): what each agent
+// reported, and the refresh or apply that visits the servers one at a time.
+export interface AptPackage {
+  name: string;
+  old_version: string;
+  new_version: string;
+  security: boolean;
+}
+
+export interface AptServer {
+  id: string;
+  hostname?: string;
+  // False for a server whose agent does not send its packages (an older one).
+  reporting: boolean;
+  // False on a machine without apt.
+  supported: boolean;
+  refreshed_at: string | null;
+  upgradable: number;
+  security: number;
+  held: number;
+  reboot_required: boolean;
+  // At most 200, security updates first.
+  packages: AptPackage[];
+  // The lists were refreshed within the last hour: an apply needs it.
+  fresh: boolean;
+}
+
+export type AptRunServerStatus =
+  | "pending"
+  | "running"
+  | "done"
+  | "failed"
+  | "skipped";
+
+export interface AptRunServer {
+  id: string;
+  hostname?: string;
+  status: AptRunServerStatus;
+  message?: string;
+  code?: string;
+  args?: Record<string, string>;
+}
+
+export interface AptRun {
+  kind: "refresh" | "apply";
+  scope?: "security" | "all";
+  state: "running" | "done" | "failed" | "stopped";
+  servers: AptRunServer[];
+  started_by?: string;
+  started_at: string | null;
+  finished_at: string | null;
+}
+
+export interface AptStatus {
+  // The maintenance window of the update settings, when one is set (the hub's
+  // local time): an apply outside it is allowed, with a warning.
+  window?: { start: string; end: string; open: boolean };
+  // The connected servers, the hub's own first.
+  servers: AptServer[];
+  run: AptRun | null;
+}
+
+export const fetchApt = (signal?: AbortSignal) =>
+  request<AptStatus>("GET", "/api/updates/apt", undefined, signal);
+
+export const refreshApt = (agents: string[]) =>
+  request<AptStatus>("POST", "/api/updates/apt/refresh", { agents });
+
+export const applyApt = (
+  agents: string[],
+  scope: "security" | "all",
+  confirm: boolean,
+) =>
+  request<AptStatus>("POST", "/api/updates/apt/apply", {
+    agents,
+    scope,
+    confirm,
+  });
+
+export const stopApt = () =>
+  request<AptStatus>("POST", "/api/updates/apt/stop", {});
 
 // Plugins: what the hub and each agent run (GET /api/plugins, servers.read).
 // See docs/plugins/runtime.md for the states. An agent of a newer release may
@@ -1412,3 +1518,52 @@ export const fetchPluginUIs = (signal?: AbortSignal) =>
 // with a code (ApiError.code).
 export const callPluginOp = (id: string, op: string, params?: unknown) =>
   request<unknown>("POST", `/api/plugins/${encodeURIComponent(id)}/call`, { op, params });
+
+// The SSH terminal of a node (docs/node-access.md). GET /api/agents/{id}/ssh
+// tells whether the node has switched SSH access on: "off" (the node's own
+// key is not turned on), "on", "key_missing" (the node is on but has no key
+// for the hub) or "unsupported" (an agent too old to know about it).
+export type SshState = "off" | "on" | "key_missing" | "unsupported";
+
+export interface SshStatus {
+  state: SshState;
+  username?: string;
+  since?: string;
+}
+
+export const fetchSshStatus = (id: string, signal?: AbortSignal) =>
+  request<SshStatus>("GET", `/api/agents/${encodeURIComponent(id)}/ssh`, undefined, signal);
+
+// requestTerminalTicket asks for the one-time ticket (valid 60 seconds) that
+// opens the terminal socket. It needs the step-up (permission terminal.open):
+// request() opens the password dialog and repeats the request by itself.
+export const requestTerminalTicket = (id: string) =>
+  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`).then((r) => r.ticket);
+
+// terminalSocketURL is the WebSocket address of a terminal session; binary
+// frames both ways are the terminal's bytes.
+export function terminalSocketURL(id: string, ticket: string, cols: number, rows: number): string {
+  const scheme = window.location.protocol === "https:" ? "wss" : "ws";
+  return `${scheme}://${window.location.host}/api/agents/${encodeURIComponent(id)}/terminal?ticket=${encodeURIComponent(ticket)}&cols=${cols}&rows=${rows}`;
+}
+
+// A quick command of a user (GET and PUT /api/me/quick-commands, permission
+// terminal.open): a name and one or more steps run one after the other.
+export interface QuickCommand {
+  id: string;
+  name: string;
+  steps: { command: string }[];
+  stop_on_error: boolean;
+}
+
+// The limits the hub checks, so the editor can say what is wrong before it asks.
+export const QUICK_MAX_COMMANDS = 50;
+export const QUICK_MAX_STEPS = 20;
+export const QUICK_MAX_COMMAND_LENGTH = 1000;
+
+export const fetchQuickCommands = (signal?: AbortSignal) =>
+  request<{ commands: QuickCommand[] }>("GET", "/api/me/quick-commands", undefined, signal).then((r) => r.commands ?? []);
+
+// saveQuickCommands replaces the whole list.
+export const saveQuickCommands = (commands: QuickCommand[]) =>
+  request<{ commands: QuickCommand[] } | undefined>("PUT", "/api/me/quick-commands", { commands }).then((r) => r?.commands ?? commands);

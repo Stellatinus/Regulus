@@ -77,6 +77,15 @@ type AgentInfo struct {
 	// as the agent sent it in Hello (#337); nil when it sent none (an older
 	// agent, or no update was ever installed there).
 	UpdateResult *agentv1.UpdateResult
+	// SSH is what the agent said about its SSH access in its last heartbeat
+	// (nodessh.go).
+	SSH SSHReport
+	// Apt is the last state of the operating system's packages the agent
+	// reported (Heartbeat.apt, #451); nil until it reports one, which is also
+	// what an agent older than the field looks like.
+	Apt *agentv1.AptState
+	// AptAt is when the hub received it.
+	AptAt time.Time
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -125,6 +134,18 @@ type agentServer struct {
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
 	renew func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error)
+	// sshEnrolled, when set, stores the SSH access an agent handed over and
+	// returns the public key to confirm to it; sshOff is told that an agent
+	// reports its SSH access off (nodessh.go). Neither is called for an
+	// update-only session.
+	sshEnrolled func(ctx context.Context, agentID string, e *agentv1.SshEnrolled) (string, error)
+	sshOff      func(ctx context.Context, agentID string)
+	// sshGap is the least time between two handovers of one connection, in
+	// nanoseconds (an atomic so that a test can change it).
+	sshGap atomic.Int64
+	// tunnels are the tunnels of the SSH terminal issued to agents and not
+	// yet claimed, and the count of the live ones (tunnel.go).
+	tunnels *tunnelRegistry
 
 	mu       sync.Mutex
 	sessions map[string]*session
@@ -197,10 +218,16 @@ type session struct {
 	// did not change (set by another goroutine, see recheckDisks).
 	diskRecheck atomic.Bool
 	reportsLogd bool // a dropped or cut report was already logged for this stream
+
+	// The SSH handover and state (nodessh.go). sshLastEnroll and sshOffDone
+	// belong to the serve goroutine; sshBusy is set while a handover is stored.
+	sshLastEnroll time.Time
+	sshOffDone    bool
+	sshBusy       atomic.Bool
 }
 
 func newAgentServer(log *slog.Logger) *agentServer {
-	return &agentServer{
+	s := &agentServer{
 		log:               log,
 		heartbeatInterval: defaultHeartbeatInterval,
 		metricsInterval:   defaultMetricsInterval,
@@ -209,7 +236,10 @@ func newAgentServer(log *slog.Logger) *agentServer {
 		events:            newBroker(),
 		sessions:          map[string]*session{},
 		rejected:          map[string]Rejection{},
+		tunnels:           newTunnelRegistry(),
 	}
+	s.sshGap.Store(int64(defaultSSHEnrollGap))
+	return s
 }
 
 // Connect serves one agent stream: registration, then heartbeats, metrics and
@@ -396,8 +426,15 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		now := time.Now()
 		res := p.Heartbeat.GetUpdateResult()
 		keep := sanitizeUpdateResult(res)
+		apState := p.Heartbeat.GetApt()
+		if sess.info.UpdateOnly || !sanitizeApt(apState) {
+			apState = nil
+		}
 		s.mu.Lock()
 		sess.info.LastHeartbeat = now
+		if apState != nil {
+			sess.info.Apt, sess.info.AptAt = apState, now
+		}
 		if keep && !proto.Equal(sess.info.UpdateResult, res) {
 			// The helper wrote a new result while this session lives (#411):
 			// a rollout waiting for this server reads it as an event.
@@ -406,6 +443,9 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		}
 		s.mu.Unlock()
 		s.events.publish(heartbeatEvent{Type: "agent.heartbeat", ID: sess.info.ID, At: now.UTC()})
+		s.noteSSHAccess(sess, p.Heartbeat.GetSshAccess())
+	case *agentv1.AgentMessage_SshEnrolled:
+		s.startSSHEnrolled(sess, p.SshEnrolled)
 	case *agentv1.AgentMessage_Metrics:
 		if sess.info.UpdateOnly {
 			// Its reports are in a format this hub may no longer read right;

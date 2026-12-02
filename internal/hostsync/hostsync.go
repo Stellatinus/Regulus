@@ -14,6 +14,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/CodexCircle/Regulus/internal/nodeaccess"
 )
 
 // Options say where things are; Defaults is what a package installs.
@@ -38,6 +40,10 @@ type Options struct {
 	Units fs.FS
 	// Run runs a command (systemctl); nil uses the real one.
 	Run func(ctx context.Context, name string, args ...string) error
+	// NodeAccess re-asserts the sshd drop-in and the sudoers file of SSH access
+	// on a node where it is already on, and does nothing where it is off
+	// (nodeaccess.Reassert). Nil skips the step.
+	NodeAccess func(ctx context.Context) ([]string, error)
 }
 
 // Defaults are the paths of a package installation.
@@ -50,13 +56,24 @@ func Defaults(units fs.FS) Options {
 		EnvFile:     "/etc/regulus/regulus.env",
 		ConfigFile:  "/etc/regulus/config.yaml",
 		Units:       units,
+		NodeAccess: func(ctx context.Context) ([]string, error) {
+			return nodeaccess.Reassert(ctx, nodeaccess.RealHost())
+		},
 	}
 }
 
 const (
-	hubUpdateUnit = "regulus-update.path"
-	hubService    = "regulus.service"
-	pluginsEnv    = "REGULUS_PLUGINS_DIR"
+	hubUpdateUnit   = "regulus-update.path"
+	agentUpdateUnit = "regulus-agent-update.path"
+	hubService      = "regulus.service"
+	pluginsEnv      = "REGULUS_PLUGINS_DIR"
+)
+
+// The root helper of the system packages (#451), for a hub and for an agent:
+// each is a path unit and the service it starts.
+var (
+	aptHubUnits   = []string{"regulus-apt.path", "regulus-apt.service"}
+	aptAgentUnits = []string{"regulus-agent-apt.path", "regulus-agent-apt.service"}
 )
 
 // pluginUnits are the files of the plugin store's helper.
@@ -75,21 +92,81 @@ func run(ctx context.Context, name string, args ...string) error {
 // fails, and returns the failures joined; the caller must not let them fail an
 // update.
 //
-// Today: the plugin store's root helper on a hub that installs its updates
-// (units, the plugins directory, plugins_dir, the helper enabled).
+// Today: on a hub that installs its updates (units, the plugins directory,
+// plugins_dir, the plugin store's helper enabled), on a hub and on an agent that
+// install theirs the root helper of the system packages (#451), and, on any
+// node where SSH access is already on, its sshd drop-in and sudoers file.
 func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	if o.Run == nil {
 		o.Run = run
 	}
-	// Only a hub that installs updates from the dashboard has the root
-	// helpers; the installer and the package decide the same way.
-	if o.Run(ctx, "systemctl", "is-enabled", "--quiet", hubUpdateUnit) != nil {
-		return nil, nil
-	}
 	var errs []error
 	note := func(format string, a ...any) { changes = append(changes, fmt.Sprintf(format, a...)) }
 	fail := func(e error) { errs = append(errs, e) }
+	// Independent of the hub's helpers: it applies to a server that runs only
+	// the agent too. Where SSH access is off it creates nothing.
+	if o.NodeAccess != nil {
+		nc, nerr := o.NodeAccess(ctx)
+		for _, c := range nc {
+			note("ssh access: %s", c)
+		}
+		if nerr != nil {
+			fail(fmt.Errorf("ssh access: %w", nerr))
+		}
+	}
+	// Only a machine that installs updates from the dashboard has the root
+	// helpers; the installer and the package decide the same way.
+	isHub := o.Run(ctx, "systemctl", "is-enabled", "--quiet", hubUpdateUnit) == nil
+	isAgent := o.Run(ctx, "systemctl", "is-enabled", "--quiet", agentUpdateUnit) == nil
+	if isHub {
+		syncPlugins(ctx, o, note, fail)
+		syncApt(ctx, o, aptHubUnits, note, fail)
+	}
+	if isAgent {
+		syncApt(ctx, o, aptAgentUnits, note, fail)
+	}
+	return changes, errors.Join(errs...)
+}
 
+// syncApt puts the units of the system packages' helper on the machine when it
+// has none of them, and enables the path unit then. A unit that exists, from
+// the package or an administrator, is left alone, and so is whether it is
+// enabled: an administrator who disabled the helper keeps it disabled. The
+// directory the agent and the helper share is made by the agent itself.
+func syncApt(ctx context.Context, o Options, names []string, note func(string, ...any), fail func(error)) {
+	wrote := false
+	for _, name := range names {
+		if unitExists(o.UnitDirs, name) {
+			continue
+		}
+		data, rerr := fs.ReadFile(o.Units, name)
+		if rerr != nil {
+			fail(fmt.Errorf("the embedded %s: %w", name, rerr))
+			continue
+		}
+		if werr := writeFile(filepath.Join(o.WriteDir, name), data, 0o644); werr != nil {
+			fail(werr)
+			continue
+		}
+		wrote = true
+		note("wrote %s", filepath.Join(o.WriteDir, name))
+	}
+	if !wrote {
+		return
+	}
+	if rerr := o.Run(ctx, "systemctl", "daemon-reload"); rerr != nil {
+		fail(rerr)
+	}
+	if eerr := o.Run(ctx, "systemctl", "enable", "--now", names[0]); eerr != nil {
+		fail(eerr)
+	} else {
+		note("enabled %s", names[0])
+	}
+}
+
+// syncPlugins is the plugin store's helper of a hub that installs its updates:
+// its units, the plugins directory, plugins_dir, and the helper enabled.
+func syncPlugins(ctx context.Context, o Options, note func(string, ...any), fail func(error)) {
 	wroteUnit := false
 	for _, name := range pluginUnits {
 		if unitExists(o.UnitDirs, name) {
@@ -152,7 +229,6 @@ func Sync(ctx context.Context, o Options) (changes []string, err error) {
 			note("restarted %s to read plugins_dir", hubService)
 		}
 	}
-	return changes, errors.Join(errs...)
 }
 
 // ensureReadableDir creates dir when it is missing (0755, whatever the umask)

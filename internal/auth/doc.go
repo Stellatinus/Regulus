@@ -14,8 +14,11 @@
 //     Require, and /api/tokens.
 //   - stepup.go: step-up re-authentication, the recent proof of the password
 //     that sensitive actions need (RequireStepUp, POST /api/account/reauth).
-//   - secret.go: the key (secret.key in the data directory) that protects
-//     the TOTP secrets stored in the database.
+//   - secret.go, secretbox.go: the key (secret.key in the data directory) that
+//     protects the TOTP secrets stored in the database, and SecretBox, the same
+//     mechanism for other packages (the SSH keys of the nodes).
+//   - connection.go: what a feature that binds something to one login session
+//     needs to ask of a request (SessionID, IsHTTPS, FromLoopback).
 //   - store*.go: the database access, split by topic. Nothing outside the
 //     package touches these tables.
 //   - *_http.go, http.go: the routes and the middleware.

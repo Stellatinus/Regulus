@@ -84,6 +84,11 @@ The minimum the program must do. Verification of these requirements lists the sy
 
 The advanced functions. Run after the standard level passed. Verification of these requirements lists the system as working at the advanced level.
 
+**Terminal**
+
+- a terminal opened from the dashboard of a node with SSH access on: the shell works, and the quick commands and a two-step chain (*Update system*) run to the end with their exit status (#236)
+- three terminals in the grid and one parked in the dock keep their sessions while tabs are reordered and renamed
+
 **Database**
 
 - `install.sh --db-local` installs PostgreSQL, creates the role and database, and the hub runs on it
@@ -120,6 +125,10 @@ The advanced functions. Run after the standard level passed. Verification of the
 - an update to a less stable level (stable to alpha, stable to beta, beta to alpha) shows the warning on the Updates page and in the console's Health tab, asks for the confirmation before installing (`install.sh --version` too, which `--yes` does not answer), is never installed by the automatic mode, and the confirmation is in the audit log; an update to the same or a higher level shows nothing (#487)
 - servers that run a more stable level than the hub are named once for the group before a rollout moves them (#487); the warning says in words a person reads that a server runs a more stable level (with its version, e.g. `0.4.1 beta 4`), that updating is not recommended, and offers "Force the move to a less stable release (0.4.1 beta 4 → 0.5.0 alpha 1)" with a link to what the levels mean; after the hub was updated the servers section updates by itself, with no reload
 - after an update from the dashboard to a release that changed a systemd unit, the Updates page names the units that differ from the ones that version ships and the command that refreshes them; after `install.sh` it says nothing (#254)
+- the Updates page shows, for each server, the system packages (apt): the count, the security updates, held packages, "restart required" and when the lists were refreshed, matching `apt list --upgradable` on the server (#451)
+- **Refresh list** runs `apt-get update` through the root helper and the numbers change; **Apply security updates** upgrades only packages from a `-security` pocket and **Apply all updates** runs `apt-get upgrade`; an apply is refused with the lists older than an hour; with two servers ticked they are done one at a time and a failure (for example a locked dpkg) stops the run
+- a server updated from the dashboard to the first release with the apt helper has `regulus-apt.path` (hub) or `regulus-agent-apt.path` (agent) after `host-sync`, and an administrator who disabled it keeps it disabled
+- no request, log or audit entry of the apt operations carries a package name chosen by the browser, and Regulus never restarts the server
 - with `REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env` the hub reads the release list with the token (the request limit shows in the response headers of a check) and `regulus config` shows it masked (#447)
 
 **Monitoring**
@@ -128,12 +137,18 @@ The advanced functions. Run after the standard level passed. Verification of the
 - the metrics history of the last hour survives a restart of the hub
 - the audit log records sign-ins, changes and updates
 
+**SSH terminal (hub and one node; not run on a real machine yet)**
+
+- a node that ran `regulus node-access enable` shows SSH access `on` in the node window, and its first terminal opens as `regulus-ssh` after the proof of the password (the hub holds the key, encrypted; `regulus node-access disable` on the node makes the hub drop the key within a heartbeat and the terminal refuse to open)
+- an operator and a viewer have no terminal (no ticket, no WebSocket), an administrator has one, and a terminal over plain HTTP from another machine is refused
+
 **The system itself**
 
 - disk identity: with the Disks plugin installed, its tab shows the identity, the serial, a disk moved between two servers and a contested disk; without it the core's Physical disks panel shows only device, disk, size and state (no serial, identity or moves)
 - container limits (memory, CPU, swap from the cgroup) in a real Docker and LXC container
 - an agent on a system without `/proc` reports what it could not read
 - `regulus console` in a real terminal: Settings, Actions, the log and the reachability check
+- SSH access of a node (node side only; the dashboard's terminal is verified separately): `sudo regulus node-access enable` on a machine with a running `sshd` creates the user `regulus-ssh`, the key file, the sshd drop-in and the sudoers file, and `ssh -i` with the key handed to the hub logs in as `regulus-ssh` while a password login does not; `regulus node-access status` says on; `disable` locks it again; on a machine whose `sshd_config` has an `AllowUsers` that excludes the account, `enable` refuses and changes nothing
 
 **Backup node and switching (not implemented yet: #103)**
 
@@ -149,8 +164,12 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - every widget shows correct values; the range choice (10 minutes, 1 hour) works
 - widgets can be added, removed, arranged and the layout is kept
+- the SSH terminal of the node window (#236): a role without `terminal.open` sees a note and no terminal; with SSH access off on the node it shows the card with `sudo regulus node-access enable`, with the key missing or an old agent the matching card; once the node switched it on, opening a terminal asks for the password, then a shell opens and works (typing, colours, a full-screen program such as `top` or `vim`, resizing the window, 5000 lines of scrollback); the hub's CSP reports no violation in the browser console; a program that writes OSC 52 does not change the clipboard; closing from the node (switch off, shell `exit`) shows the reason and **Open again** works
+- terminal tabs and views: the terminals are tabs (*Terminal 1*, *Terminal 2*); rename by double click, the pencil and F2 (Enter saves, Escape cancels, 31 characters are refused); drag a tab to reorder it, and Alt+Left and Alt+Right do the same from the keyboard; with two terminals the view is shared (side by side), with three it is single; the view switch gives shared (a grid of up to four) or single; at 390 px the view is always single and the tabs scroll; one terminal fills the whole window part at 1440 px and at 390 px, light and dark theme
+- the terminal dock: dropping a tab on the dock (or the arrow on the tab) parks it as a chip; the parked session keeps running and its chip shows a dot when it prints; the button on the chip brings it back with its history intact; reordering, parking, restoring and changing the view never reconnect a terminal; names, order, view and the parked set are still there after a reload, and the terminals come back closed
+- quick commands: the chips of the user (*Update system* is there after a first sign-in) run in the terminal they sit in; a chain shows *1/2*, *2/2*, waits for each step to finish before the next, stops at a failing step with its exit status when *Stop on error* is on, **Stop** ends it, and a step that waits for input is ended by Stop; the editor adds, renames, reorders and removes commands and steps, refuses what is over the limits with a message, and saves
 - Nodes page: cards, compact list and map; the node window; the pencil renames and revokes a node, and is the only place to do it (#515)
-- the node window looks like design v3.2 (#574, #575): the bar of parts under the header (arrows, Home and End move between the tabs), General with the four telemetry cards (a card is highlighted above 70% of CPU or disk, 75% of memory; the levels and Load avg work), the Updates hub, the identity rows and the empty services section; SSH terminal and File editor are drawn and off with a note; at 1440 px and at 390 px, with a real agent, in English and Italian
+- the node window looks like design v3.2 (#574, #575): the bar of parts under the header (arrows, Home and End move between the tabs), General with the four telemetry cards (a card is highlighted above 70% of CPU or disk, 75% of memory; the levels and Load avg work), the Updates hub, the identity rows and the empty services section; the File editor is drawn and off with a note; at 1440 px and at 390 px, with a real agent, in English and Italian
 - **Turn off remote agents** (#459): from the Nodes page the administrator turns remote agents off (after the confirmation that names the connected servers and the proof of the password), the servers disconnect and stay enrolled, a restart of the hub keeps them off, and turning them on again brings the agents back without a new token; in English and Italian
 - **Agent certificate renewal** (#128, #653): after a renewal the agent has a **new key** (`agent.next.pem` appears, then `agent.key` and `agent.crt` hold the new pair after the next connection and `agent.next.pem` is gone); killing the agent right after the renewal, and during the next connection, leaves an agent that connects;
 - **Agent certificate renewal** (#128): on a test hub whose clock enrolls an agent four and a half years in the past, the agent renews its certificate by itself within a day, the dashboard shows the new end date, the agent stays connected and reconnects (restart the agent) with the new certificate and no token; a revoked agent is refused; an agent whose certificate has ended is refused and enrolls again with a new token
@@ -166,10 +185,12 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - **Plugin test after install** (#567): with a plugin whose program exits at once (the test-only plugin of #627, or one broken by hand), Install ends in *Failed* with the supervisor's reason after the step *Testing*, the plugin stays installed and Repair or Remove are offered; a healthy plugin passes the step
 - **Plugin store without a helper** (#524): on a hub without `regulus-plugin-apply.path` the Store page says so, with `sudo regulus host-sync`, and keeps Install off; after `host-sync` it works
 - **Recent activity in Italian** (#654): searching the Italian text of an event (for example *accesso non riuscito*) finds entries older than the last 100
+- **SSH terminal, hub side** (docs/node-access.md, "Revision of 2026-12-02"; the tests of the hub use a fake agent and an in-process `sshd`, so none of this has run on a real system yet): on a node with `sshd` running, `sudo regulus node-access enable` makes `GET /api/agents/{id}/ssh` answer `on` within a few seconds, with no key in the answer; an administrator gets a ticket after the password proof (`POST .../terminal/ticket`), opens the WebSocket, types `whoami` (`regulus-ssh`), `sudo -n true` (works unless `--no-sudo`), resizes the window (`stty size` follows), closes, and Recent activity shows `terminal_opened` and `terminal_closed` with the reason, the seconds and the bytes and no content; a ticket works once and not after a minute; an operator, a viewer and an API token are refused; three terminals per user, four per node and twenty on the hub, and the fourth is refused; a terminal ends after 15 minutes without input, after 8 hours, at logout and when the account is disabled (within 30 seconds), when the node is revoked, and when `regulus node-access disable` is run on the node (`ssh_disabled`); a changed host key of the node (reinstall `sshd` keys) is refused and audited as `host_key_mismatch`; the built-in agent of the hub's own server works the same way; a hub backup restored on a second machine still opens the terminal on a node that opted in, with no new enrollment; the terminal over plain HTTP from another machine is refused and from the hub machine itself is allowed
 - **Several terminals** (#612): in the node window, SSH terminal: one terminal fills the part, two are side by side, three or more get a bar to choose from, at desktop width and at 390 px; × closes one and closing the last shows the add button (the terminals are still off)
 - the CPU, Memory and Network charts offer 24 hours, 7 days and 90 days (#416): after the hub has run for a while and been restarted, the 24-hour and 7-day charts still draw the time before the restart (from the stored 1-minute and 15-minute tiers), a range longer than the retention says so under the chart, and a hub with both tiers off says there is no history; in English and Italian
 - Plugins page: every state is shown with its error; an invalid directory is listed as invalid; it has no section for servers (plugins live on the hubs only, #535)
 - Users, Updates, Settings and Disks pages
+- the Updates page looks like the updates part of design v3.2 (#451): per server a cyan System packages (apt) card and a violet Regulus Mesh card, in the dark and the light theme, in English and Italian, and at 390 px without a horizontal scrollbar; a server that is offline shows the banner and its buttons are disabled
 - Admin: the **+** of Users and of Roles opens a popup (Escape, Cancel, a click outside and success close it, and the focus goes back to the **+**); Recent activity has the search bar, the refresh icon and the filter button, and filtering by account and by event group works, with a keyboard and on a phone width (#514); the search and the filters are applied by the hub, so an entry older than the last 100 is found, and **Load more** reads the next page (#565)
 - the live indicator: Connecting, Reconnecting and Hub unreachable states
 - Services, Installed: each plugin has a red **Remove** (only for someone with `plugins.manage`); it asks a second time, *Cancel* changes nothing, a confirmed removal shows its steps and the list is updated, and a refused one shows the reason and keeps the plugin (#596)
@@ -210,6 +231,11 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - `regulus config`, including `config set`, and `regulus version`
 - the console in English and Italian
+- `regulus node-access enable`, `status`, `disable` and `disable --purge` as root on Debian or Ubuntu with `openssh-server`, and on a node without `sshd` (refuses with a clear message and changes nothing); `enable` again keeps the key, `enable --rotate` makes a new one, `enable --no-sudo` leaves no sudoers file; `sshd` keeps accepting the administrator's own logins throughout
+- the console action *SSH access for the dashboard terminal* (Actions, `s`), on the hub's console and on the agent's: it asks first, naming the user `regulus-ssh`, sudo and the hub, and turns access on and off through `sudo -n regulus node-access`; in English and Italian
+- the key handoff on a real agent: after `enable` the agent sends the key to the hub within one heartbeat, deletes `ssh-handoff.json` when the hub confirms, and sends it again after a reconnection if the hub never confirmed; the heartbeat reports SSH access off after `disable`
+- the tunnel on a real agent: the hub's `open_tunnel` makes the agent connect to `127.0.0.1` on the port of `sshd` and relay bytes both ways; a fifth concurrent tunnel is refused; with access off the agent answers "ssh access is not enabled on this node"
+- an update from the dashboard on a node where SSH access is on brings the sshd drop-in and the sudoers file up to date (`host-sync`), and creates nothing on a node where it is off
 
 **HTTP API**
 

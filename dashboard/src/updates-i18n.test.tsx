@@ -133,7 +133,7 @@ describe("UpdatesPage in Italian", () => {
       </LanguageProvider>,
     );
     expect(
-      await screen.findByRole("heading", { name: "Versione" }),
+      await screen.findByRole("heading", { name: "Regulus Mesh su questo hub" }),
     ).toBeInTheDocument();
     expect(
       await screen.findByRole("status", { name: "Aggiornamento disponibile" }),

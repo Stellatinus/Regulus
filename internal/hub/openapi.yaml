@@ -673,6 +673,132 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/updates/apt:
+    get:
+      tags: [updates]
+      summary: The packages of the connected servers, and the last apt run (needs core.update)
+      description: |
+        What each connected server reported about its operating system's packages
+        (#451): how many upgradable, how many of them security updates, held
+        packages, whether a restart is required, when the package lists were last
+        refreshed, and the upgradable packages with old and new version (at most
+        200 each). `reporting` is false for a server whose agent does not send its
+        packages (an older agent, or one that has not yet); `supported` is false on
+        a machine without apt. `fresh` says the lists were refreshed within the last
+        hour, which an apply requires. `run` is the current or the last refresh or
+        apply across servers, kept in memory (the audit log keeps the history).
+      responses:
+        "200":
+          description: The state of the packages.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/updates/apt/refresh:
+    post:
+      tags: [updates]
+      summary: Refresh the package lists of the chosen servers (needs core.update)
+      description: |
+        Runs `apt-get update` on each chosen server, one at a time, through the
+        root helper of that server (`apt.update`); a server that fails does not stop
+        the others. Nothing that is installed changes. The servers are listed by id:
+        there is no "all". Answers 409 when a run is already going or a chosen
+        server cannot be updated (`apt_server_unavailable`: not connected, does not
+        report its packages, has no apt, or is kept only for its own update).
+        Follow it with `GET /api/updates/apt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [agents]
+              properties:
+                agents:
+                  type: array
+                  items: { type: string }
+      responses:
+        "202":
+          description: The refresh started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: A run is going, or a chosen server cannot be updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/updates/apt/apply:
+    post:
+      tags: [updates]
+      summary: Upgrade the packages of the chosen servers (needs core.update and a recent proof of the password)
+      description: |
+        Upgrades the installed packages of each chosen server, one at a time, and
+        stops at the first failure (servers not reached are `skipped`). `scope`
+        `security` upgrades only the packages that come from a security pocket
+        (`apt.upgrade_security`); `all` is `apt-get upgrade` (`apt.upgrade`): it
+        never installs a package that is not installed, removes one, or upgrades the
+        distribution release, and it does not restart the machine. The request names
+        servers and a scope, never a package. It needs `confirm: true` (the
+        administrator's yes after seeing the list of packages), and every chosen
+        server with something to upgrade must have had its lists refreshed within
+        the last hour (`apt_refresh_required`, 409): refresh first. 409 as well
+        when a run is going, a server cannot be updated, or nothing is left to
+        upgrade (`apt_nothing_to_do`). Audited (`update_apt_apply_started`,
+        `update_apt_server_done`, `update_apt_failed`, `update_apt_finished`).
+        Follow it with `GET /api/updates/apt`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [agents, scope, confirm]
+              properties:
+                agents:
+                  type: array
+                  items: { type: string }
+                scope: { type: string, enum: [security, all] }
+                confirm: { type: boolean }
+      responses:
+        "202":
+          description: The apply started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: A run is going, the lists are old, a server cannot be updated, or nothing is left to upgrade.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/updates/apt/stop:
+    post:
+      tags: [updates]
+      summary: Visit no more servers in the current apt run (needs core.update)
+      description: The server being worked on finishes; the others are `skipped`. The body must be empty (`{}`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The state of the packages.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AptStatus" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/alerts:
     get:
       tags: [agents]
@@ -1139,6 +1265,118 @@ paths:
                     items: { $ref: "#/components/schemas/Disk" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agents/{id}/ssh:
+    get:
+      tags: [agents]
+      summary: The SSH state of a server, for the terminal (needs servers.read)
+      description: |
+        Whether the terminal can be opened on a server (docs/node-access.md,
+        "Revision of 2026-12-02"). It never carries key material. `state` is
+        `off` (the server did not turn SSH access on at the server, or turned it
+        off; the hub holds no key), `on` (it is on and the hub holds the key),
+        `key_missing` (the server says it is on and the hub has no key yet) or
+        `unsupported` (the agent is too old). `username` is the local account the
+        hub logs in as, `regulus-ssh`. `since` is when the hub stored the key; it
+        is present only when `state` is `on`. Nothing here can turn SSH access on:
+        only the server can (`regulus node-access enable`).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, username]
+                properties:
+                  state: { type: string, enum: [off, "on", key_missing, unsupported] }
+                  username: { type: string, example: regulus-ssh }
+                  since: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/terminal/ticket:
+    post:
+      tags: [agents]
+      summary: A one-time ticket to open a terminal on a server (needs terminal.open and a recent proof of the password)
+      description: |
+        Step 1 of opening a terminal. Needs `terminal.open` (the built-in `admin`
+        role has it; `operator` and `viewer` do not) and a recent proof of the
+        password (`403` `reauth_required`; an API token never passes). The answer
+        is a ticket for `GET /api/agents/{id}/terminal`: it can be used once,
+        within 60 seconds, by the same user from the same login session, for this
+        server only. It is refused over plain HTTP unless the browser is on the
+        hub machine (`403` `terminal_insecure`). Refusals: `409`
+        `terminal_ssh_off`, `terminal_ssh_key_missing`, `terminal_ssh_unsupported`
+        (the state of `GET /api/agents/{id}/ssh` is not `on`) and
+        `terminal_node_offline` (the server is not connected); `429`
+        `terminal_limit_user`, `terminal_limit_node`, `terminal_limit_hub` (3
+        terminals per user, 4 per server, 20 on the hub). Every refusal is
+        audited as `terminal_denied` with its reason. Send `{}` as the body.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The ticket.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticket, expires_in]
+                properties:
+                  ticket: { type: string }
+                  expires_in: { type: integer, description: Seconds the ticket lives (60). }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The server's SSH access is not on, or the server is not connected (codes terminal_ssh_off, terminal_ssh_key_missing, terminal_ssh_unsupported, terminal_node_offline).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub); see `Retry-After`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/agents/{id}/terminal:
+    get:
+      tags: [agents]
+      summary: A terminal on a server, over WebSocket (needs terminal.open and a ticket)
+      description: |
+        Upgrades to a WebSocket that is a shell on the server: the hub logs in to
+        the node's sshd as `regulus-ssh` with the key the node handed over,
+        through a tunnel on the agent's own connection, and checks the node's
+        host key against the one pinned at enrollment. Query: `ticket` (from
+        `POST /api/agents/{id}/terminal/ticket`, once), `cols` and `rows` (the
+        size of the terminal, default 80x24, at most 500x200).
+
+        **Binary frames** carry the terminal bytes in both directions, at most 32
+        KiB each. A **text frame from the browser** is JSON,
+        `{"type":"resize","cols":N,"rows":N}`; other text is ignored. Before it
+        closes, the hub sends a **text frame** `{"type":"closed","reason":"<code>"}`;
+        `reason` is `client_closed`, `shell_exit`, `idle` (no input for 15
+        minutes), `max_duration` (8 hours), `session_ended` (logout, disabled
+        account or the permission was lost; checked every 30 seconds),
+        `node_disconnected`, `node_revoked`, `ssh_disabled` (the node turned SSH
+        access off), `hub_shutdown`, `client_too_slow`, `bad_frame`,
+        `host_key_mismatch` (refused, audited), `ssh_refused`, `connect_failed` or
+        `agent_unsupported`. A page from another origin is refused. Refused over
+        plain HTTP unless the browser is on the hub machine (`403`
+        `terminal_insecure`). An API token cannot open it. The audit log gets
+        `terminal_opened`, `terminal_closed` (reason, duration, bytes) and
+        `terminal_denied` (reason); never what was typed or shown.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+        - { name: ticket, in: query, required: true, schema: { type: string } }
+        - { name: cols, in: query, schema: { type: integer } }
+        - { name: rows, in: query, schema: { type: integer } }
+      responses:
+        "101":
+          description: Switching protocols.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "No permission, plain HTTP (terminal_insecure), or an invalid, expired or used ticket (terminal_ticket_invalid).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The server's SSH access is not on, or it is not connected (codes terminal_ssh_off, terminal_ssh_key_missing, terminal_ssh_unsupported, terminal_node_offline).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/disks/moves:
     get:
       tags: [agents]
@@ -1622,6 +1860,77 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "413":
           description: The layout is larger than 64 KiB.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/me/quick-commands:
+    get:
+      tags: [dashboard]
+      summary: Terminal quick commands of the logged-in user (needs terminal.open)
+      description: |
+        The user's commands and chains of commands, in order. A user who has
+        none yet gets a default set (`uname -a`, `uptime`, `df -h`, `free -h`,
+        `systemctl --failed`, `ls -la`, `clear` and the chain "Update system"),
+        saved on this first read so that it can be edited or deleted; a list the
+        user emptied is not filled again.
+      responses:
+        "200":
+          description: The commands.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuickCommands" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [dashboard]
+      summary: Replace the terminal quick commands of the logged-in user (needs terminal.open)
+      description: |
+        Replaces the whole list and keeps its order. At most 50 commands, 64 KiB
+        in all; a name has 1 to 60 characters; a chain has 1 to 20 steps of 1 to
+        1000 characters without a line break or NUL. An item with the id of one of
+        the user's current commands keeps it; any other item gets a new id.
+        `stop_on_error` defaults to true.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [commands]
+              properties:
+                commands:
+                  type: array
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [name, steps]
+                    properties:
+                      id: { type: string }
+                      name: { type: string, minLength: 1, maxLength: 60 }
+                      steps:
+                        type: array
+                        minItems: 1
+                        maxItems: 20
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required: [command]
+                          properties:
+                            command: { type: string, minLength: 1, maxLength: 1000 }
+                      stop_on_error: { type: boolean, default: true }
+      responses:
+        "200":
+          description: The list as stored, with the ids of the new items.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QuickCommands" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413":
+          description: The body is larger than 64 KiB.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -2562,6 +2871,7 @@ components:
         from: { type: string, description: The version the server ran. }
         status: { type: string, enum: [pending, offered, installing, updated, failed, skipped, unknown], description: "`installing` lasts until the server has stayed connected with the new version for 30 seconds (its installer can still roll it back until then). `unknown`: the rollout was stopped, or the hub restarted, while it waited for this server." }
         message: { type: string }
+        lowers_level: { type: boolean, description: "Only for a candidate: updating it would lower its level (it runs a more stable level than the hub's version), which needs `confirm_lower_level` (#487)." }
     RolloutStatus:
       type: object
       required: [target, state, candidates, waiting, agents, started_at, finished_at]
@@ -2584,6 +2894,76 @@ components:
         started_by: { type: string }
         started_at: { type: [string, "null"], format: date-time }
         finished_at: { type: [string, "null"], format: date-time }
+    AptStatus:
+      type: object
+      required: [servers, run]
+      properties:
+        window:
+          type: object
+          description: The maintenance window of the update settings, when one is set (the hub's local time). An apply outside it is allowed; the dashboard warns before it asks for the confirmation. The window never blocks an apply.
+          required: [start, end, open]
+          properties:
+            start: { type: string, example: "03:00" }
+            end: { type: string, example: "05:00" }
+            open: { type: boolean }
+        servers:
+          type: array
+          description: The connected servers, the hub's own first.
+          items: { $ref: "#/components/schemas/AptServer" }
+        run:
+          description: The current or the last run; null before the first since the hub started.
+          oneOf:
+            - { $ref: "#/components/schemas/AptRun" }
+            - { type: "null" }
+    AptServer:
+      type: object
+      required: [id, reporting, supported, refreshed_at, upgradable, security, held, reboot_required, packages, fresh]
+      properties:
+        id: { type: string }
+        hostname: { type: string }
+        reporting: { type: boolean, description: False for a server whose agent has not sent its packages (an older agent). }
+        supported: { type: boolean, description: False on a machine without apt; the numbers are then zero. }
+        refreshed_at: { type: [string, "null"], format: date-time, description: When the lists were last refreshed on the server, by its clock. }
+        upgradable: { type: integer, description: Packages that `apt-get upgrade` would install now (held ones are not counted). }
+        security: { type: integer, description: How many of them come from a security pocket (a suite named `-security`). }
+        held: { type: integer, description: Packages on hold or that `apt-get upgrade` would keep back. }
+        reboot_required: { type: boolean, description: /var/run/reboot-required exists. The hub never restarts a server. }
+        packages:
+          type: array
+          description: At most 200, security updates first.
+          items: { $ref: "#/components/schemas/AptPackage" }
+        fresh: { type: boolean, description: The lists were refreshed within the last hour; an apply needs it. }
+    AptPackage:
+      type: object
+      required: [name, old_version, new_version, security]
+      properties:
+        name: { type: string }
+        old_version: { type: string }
+        new_version: { type: string }
+        security: { type: boolean }
+    AptRun:
+      type: object
+      required: [kind, state, servers, started_at, finished_at]
+      properties:
+        kind: { type: string, enum: [refresh, apply] }
+        scope: { type: string, enum: [security, all], description: Only for an apply. }
+        state: { type: string, enum: [running, done, failed, stopped] }
+        servers:
+          type: array
+          items: { $ref: "#/components/schemas/AptRunServer" }
+        started_by: { type: string }
+        started_at: { type: [string, "null"], format: date-time }
+        finished_at: { type: [string, "null"], format: date-time }
+    AptRunServer:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        hostname: { type: string }
+        status: { type: string, enum: [pending, running, done, failed, skipped] }
+        message: { type: string, description: What happened, in English (the helper's own words for a failure). }
+        code: { type: string, description: A code for a translation of `message`; see `updates.apt.msg.<code>` in the dashboard. }
+        args: { type: object, additionalProperties: { type: string } }
     UpdateApplyResult:
       type: object
       required: [version, outcome, at]
@@ -3229,6 +3609,26 @@ components:
       properties:
         layout: {}
         updated_at: { type: [string, "null"], format: date-time }
+    QuickCommands:
+      type: object
+      required: [commands]
+      properties:
+        commands:
+          type: array
+          items:
+            type: object
+            required: [id, name, steps, stop_on_error]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              steps:
+                type: array
+                items:
+                  type: object
+                  required: [command]
+                  properties:
+                    command: { type: string }
+              stop_on_error: { type: boolean }
     StreamSnapshot:
       type: object
       required: [type, stale_after_seconds, agents]

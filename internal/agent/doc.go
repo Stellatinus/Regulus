@@ -16,6 +16,13 @@
 //     exchanges a single-use token for credentials, Credentials.Dial opens the
 //     connection).
 //
+// It also serves SSH access for the dashboard's terminal when the node turned
+// it on locally (ssh.go): it reports the state in every heartbeat, passes the
+// key that `regulus node-access enable` left in the handoff file on to the hub
+// (and deletes the file when the hub confirms), and relays the bytes of one
+// tunnel to the node's sshd on 127.0.0.1. It never turns the access on or off
+// and never keeps or logs the private key.
+//
 // Reading order: agent.go (Run and Options), collector.go and sysinfo.go (what is
 // measured), update.go (applying an update), remote.go (enrollment, and the remote
 // connection with its keepalive). Reports collected while no connection is up

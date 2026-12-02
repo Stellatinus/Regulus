@@ -98,3 +98,12 @@ Sizes are lines on `main` on 2026-10-29. Line numbers are approximate and drift;
 ## Splits: rules
 
 A split, when approved, is its own pull request per file: **no behaviour change, a pure move**, and the existing tests pass unchanged. Nothing in `internal/hub`, `internal/agent` or `internal/pki` is split while #103 is being implemented, to avoid merge conflicts.
+
+## The SSH terminal (internal/nodessh, internal/hub)
+
+Not in the size table (each file is small); where the pieces are, so a newcomer need not search.
+
+- `internal/nodessh/check.go`: what a node may hand over (`Check`: the account `regulus-ssh`, an ed25519 pair that matches, a host key, a port); `store.go`: the table `node_ssh` (`Store`: `Save`, `Get`, `Info`, `SetState`, `Delete`; the private key sealed with `auth.SecretBox`); `client.go`: the SSH client over any `net.Conn` (`Connect`, pinned host key, PTY, shell, no forwarding); `nodesshtest`: the fake `sshd` of the tests.
+- `internal/hub/nodessh.go`: `AgentMessage.ssh_enrolled` and `Heartbeat.ssh_access` (`startSSHEnrolled`, `noteSSHAccess`, `Hub.SSHStatus`), and `GET /api/agents/{id}/ssh`.
+- `internal/hub/tunnel.go`: the registry of issued tunnels, `openTunnel`, the `Tunnel` RPC and the stream shown as a `net.Conn` (`tunnelConn`, `byteQueue`).
+- `internal/hub/terminal.go`: the tickets, the registry of live sessions with the limits, the WebSocket (`Serve`: `open`, `relay`, `finish`) and the audit; `terminal_routes.go`: the route handlers and the audit of refusals made before a handler runs.

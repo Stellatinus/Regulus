@@ -12,6 +12,12 @@
 // (UnitDrift, read-only) so the Updates page can say which ones an update from
 // the dashboard left behind; it never rewrites a unit that is there (#254).
 //
+// On a node where SSH access for the dashboard's terminal is already on (the
+// authorized key file of `regulus node-access enable` exists), it also rewrites
+// the sshd drop-in and the sudoers file when this version writes them
+// differently (nodeaccess.Reassert). On a node where it is off it creates
+// nothing: only the explicit enable does.
+//
 // It does not run the update, restart the hub for any other reason than a
 // setting it just added, download anything, or decide what a version needs
 // beyond the list in Sync. Adding to that list is part of any change that adds

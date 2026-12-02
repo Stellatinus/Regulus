@@ -82,6 +82,11 @@ type RolloutAgent struct {
 	// reported). The codes are the rollout* ones below.
 	Code string            `json:"code,omitempty"`
 	Args map[string]string `json:"args,omitempty"`
+	// LowersLevel marks a candidate whose level the update would lower (it runs
+	// a more stable level than the hub's version, #487), so that the Updates
+	// page can ask for the confirmation for one server too. Only set for the
+	// candidates.
+	LowersLevel bool `json:"lowers_level,omitempty"`
 }
 
 // The codes of a rollout step's message. The dashboard has a text for each in
@@ -324,10 +329,12 @@ func (h *Hub) snapshotLocked() RolloutStatus {
 	st.Candidates = []RolloutAgent{}
 	st.LowersLevel = 0
 	for _, a := range h.candidates() {
-		st.Candidates = append(st.Candidates, rolloutAgent(a, AgentPending))
+		c := rolloutAgent(a, AgentPending)
 		if h.lowersLevel(a.Version) {
 			st.LowersLevel++
+			c.LowersLevel = true
 		}
+		st.Candidates = append(st.Candidates, c)
 	}
 	if hv, ok := update.ParseBuildVersion(h.version); ok {
 		st.TargetLevel = string(hv.Channel())
