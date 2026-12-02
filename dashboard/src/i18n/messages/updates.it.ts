@@ -146,12 +146,14 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "La modalità automatica non installa mai da sola un aggiornamento come questo: lo segnala soltanto, e un amministratore lo conferma qui.",
   "updates.lower.confirm":
     "Ho capito che questo porta l'hub a {toLevel}, un livello meno stabile",
-  "updates.lower.servers":
-    "{count} dei server usano un livello più stabile di {toLevel} {version}, la versione di questo hub: aggiornarli ne abbassa il livello.",
+  "updates.lower.serversOne":
+    "Un server usa un livello più stabile rispetto ad {toLevel} ({versions}). È sconsigliabile aggiornarlo a una versione meno stabile.",
+  "updates.lower.serversMany":
+    "{count} dei server usano un livello più stabile rispetto ad {toLevel} ({versions}). È sconsigliabile aggiornarli a una versione meno stabile.",
   "updates.lower.serversMeaning":
-    "Una release {toLevel} è meno collaudata e potrebbe richiedere un ripristino. Per riportarli su, l'hub deve prima essere aggiornato a una release più stabile.",
-  "updates.lower.serversConfirm":
-    "Ho capito che questo porta {count} server a {toLevel}, un livello meno stabile",
+    "Una release {toLevel} è meno collaudata e potrebbe richiedere un ripristino. È possibile aggiornare forzando il passaggio a una release meno stabile.",
+  "updates.lower.serversConfirm": "Forza il passaggio a una release meno stabile",
+  "updates.lower.levelsLink": "Cosa significano i livelli",
   "updates.rollout.waitingOne":
     "1 server esegue una versione più vecchia e non si è ancora riconnesso. Si potrà aggiornare appena si connette.",
   "updates.rollout.waitingMany":

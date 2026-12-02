@@ -51,3 +51,29 @@ export const formatRate = (bytesPerSecond: number) => `${formatBytes(bytesPerSec
 export function formatPercent(percent: number): string {
   return `${percent >= 10 ? Math.round(percent) : percent.toFixed(1)}%`;
 }
+
+// The level of a version string: stable, beta (beta or rc) or alpha (any other
+// pre-release). The same rule as update.Version.Channel on the hub.
+export type VersionLevel = "stable" | "beta" | "alpha";
+export function versionLevel(version: string): VersionLevel {
+  const pre = version.replace(/^v/, "").split("+")[0].split("-").slice(1).join("-");
+  if (!pre) return "stable";
+  const kind = pre.split(".")[0].toLowerCase();
+  return kind === "beta" || kind === "rc" ? "beta" : "alpha";
+}
+
+const LEVEL_RANK: Record<VersionLevel, number> = { stable: 0, beta: 1, alpha: 2 };
+
+// levelLowers: installing target on a machine that runs current moves it to a
+// less stable level (stable > beta > alpha).
+export const levelLowers = (current: string, target: string) =>
+  LEVEL_RANK[versionLevel(target)] > LEVEL_RANK[versionLevel(current)];
+
+// versionLabel writes a version the way a person says it: 0.4.1-beta.4 becomes
+// "0.4.1 beta 4". A release stays as it is.
+export function versionLabel(version: string): string {
+  const v = version.replace(/^v/, "").split("+")[0];
+  const i = v.indexOf("-");
+  if (i < 0) return v;
+  return `${v.slice(0, i)} ${v.slice(i + 1).replace(/[.-]/g, " ")}`;
+}

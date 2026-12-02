@@ -70,3 +70,18 @@ describe("in Italian", () => {
     expect(formatAgo(null)).toBe("never");
   });
 });
+
+describe("version levels", () => {
+  it("reads the level and says a version the way a person does", async () => {
+    const { versionLevel, levelLowers, versionLabel } = await import("./format");
+    expect(versionLevel("0.5.0")).toBe("stable");
+    expect(versionLevel("0.4.1-beta.4")).toBe("beta");
+    expect(versionLevel("1.0.0-rc.1")).toBe("beta");
+    expect(versionLevel("0.5.0-alpha.1")).toBe("alpha");
+    expect(levelLowers("0.4.1-beta.4", "0.5.0-alpha.1")).toBe(true);
+    expect(levelLowers("0.5.0-alpha.1", "0.4.1-beta.4")).toBe(false);
+    expect(levelLowers("0.4.1-beta.4", "0.4.1-beta.5")).toBe(false);
+    expect(versionLabel("0.4.1-beta.4")).toBe("0.4.1 beta 4");
+    expect(versionLabel("v1.0.0")).toBe("1.0.0");
+  });
+});

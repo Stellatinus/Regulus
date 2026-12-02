@@ -118,7 +118,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - a rollback restores the SQLite database
 - the local update policy file is respected
 - an update to a less stable level (stable to alpha, stable to beta, beta to alpha) shows the warning on the Updates page and in the console's Health tab, asks for the confirmation before installing (`install.sh --version` too, which `--yes` does not answer), is never installed by the automatic mode, and the confirmation is in the audit log; an update to the same or a higher level shows nothing (#487)
-- servers that run a more stable level than the hub are named once for the group before a rollout moves them (#487)
+- servers that run a more stable level than the hub are named once for the group before a rollout moves them (#487); the warning says in words a person reads that a server runs a more stable level (with its version, e.g. `0.4.1 beta 4`), that updating is not recommended, and offers "Force the move to a less stable release (0.4.1 beta 4 → 0.5.0 alpha 1)" with a link to what the levels mean; after the hub was updated the servers section updates by itself, with no reload
 - after an update from the dashboard to a release that changed a systemd unit, the Updates page names the units that differ from the ones that version ships and the command that refreshes them; after `install.sh` it says nothing (#254)
 - with `REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env` the hub reads the release list with the token (the request limit shows in the response headers of a check) and `regulus config` shows it masked (#447)
 
