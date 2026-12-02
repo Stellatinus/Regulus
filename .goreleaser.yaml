@@ -59,6 +59,16 @@ nfpms:
         dst: /usr/lib/systemd/system/regulus-plugin-apply.path
       - src: packaging/regulus-plugin-apply.service
         dst: /usr/lib/systemd/system/regulus-plugin-apply.service
+      # The root helper of the system packages (refresh, upgrade): three fixed
+      # operations, for the hub's server and for an agent.
+      - src: packaging/regulus-apt.path
+        dst: /usr/lib/systemd/system/regulus-apt.path
+      - src: packaging/regulus-apt.service
+        dst: /usr/lib/systemd/system/regulus-apt.service
+      - src: packaging/regulus-agent-apt.path
+        dst: /usr/lib/systemd/system/regulus-agent-apt.path
+      - src: packaging/regulus-agent-apt.service
+        dst: /usr/lib/systemd/system/regulus-agent-apt.service
       - src: packaging/regulus-agent-update.path
         dst: /usr/lib/systemd/system/regulus-agent-update.path
       - src: packaging/regulus-agent-update.service

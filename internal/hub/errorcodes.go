@@ -51,6 +51,11 @@ var errorCodes = []struct {
 	{ErrRolloutRunning, "rollout_running"},
 	{ErrNothingToRoll, "rollout_nothing_to_roll"},
 	{ErrNotRelease, "rollout_not_release"},
+	{ErrAptRunning, "apt_running"},
+	{ErrAptNoServers, "apt_no_servers"},
+	{ErrAptConfirm, "apt_confirm_required"},
+	{ErrAptNothing, "apt_nothing_to_do"},
+	{errAptScope, "apt_scope"},
 	{ErrInvalidPort, "port_invalid"},
 	{ErrAgentsOn, "agents_on"},
 	{ErrAgentsInConfig, "agents_in_config"},
@@ -117,7 +122,7 @@ func allErrorCodes() []string {
 		codeAlertNotFound, codeAlertNotOpen, codeAlertRuleBad, codeAlertCondition, codeAlertsUnavailab, codeAlertState, "invalid_limit",
 		codeChannelNotFound, codeChannelInvalid, codeChannelNameTaken, codeChannelTestFailed, codeChannelsUnavail, codeChannelTestLimited,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
-		update.CodeLowerLevel, codeRolloutLowerLevel,
+		update.CodeLowerLevel, codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable",
 	}
 	codes = append(codes, terminalCodes()...)
 	codes = append(codes, pluginUICodes()...)

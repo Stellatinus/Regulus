@@ -14,6 +14,10 @@ import (
 var units = fstest.MapFS{
 	"regulus-plugin-apply.path":    {Data: []byte("[Path]\n")},
 	"regulus-plugin-apply.service": {Data: []byte("[Service]\n")},
+	"regulus-apt.path":             {Data: []byte("[Path]\n")},
+	"regulus-apt.service":          {Data: []byte("[Service]\n")},
+	"regulus-agent-apt.path":       {Data: []byte("[Path]\n")},
+	"regulus-agent-apt.service":    {Data: []byte("[Service]\n")},
 }
 
 type rig struct {
@@ -95,7 +99,16 @@ func TestAnOldInstallationGetsTheHelper(t *testing.T) {
 			t.Errorf("did not run %q (ran %v)", want, r.calls)
 		}
 	}
-	if len(changes) != 7 { // the units (2), the two directories, plugins_dir, the helper, the restart
+	// The system packages' helper (#451): its two units written, and enabled.
+	for _, name := range aptHubUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err != nil {
+			t.Errorf("%s was not written: %v", name, err)
+		}
+	}
+	if !r.called("systemctl enable --now regulus-apt.path") {
+		t.Errorf("did not enable regulus-apt.path (ran %v)", r.calls)
+	}
+	if len(changes) != 10 { // the units (2), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them
 		t.Errorf("changes = %v", changes)
 	}
 }
@@ -168,13 +181,14 @@ func TestAUnitFromThePackageIsNotCopied(t *testing.T) {
 	r := newRig(t)
 	pkg := r.o.UnitDirs[1]
 	_ = os.MkdirAll(pkg, 0o755)
-	for _, name := range pluginUnits {
+	all := append(append([]string{}, pluginUnits...), aptHubUnits...)
+	for _, name := range all {
 		_ = os.WriteFile(filepath.Join(pkg, name), []byte("from the package\n"), 0o644)
 	}
 	if _, err := Sync(context.Background(), r.o); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range pluginUnits {
+	for _, name := range all {
 		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err == nil {
 			t.Errorf("%s was written next to the package's", name)
 		}
@@ -194,7 +208,7 @@ func TestOnlyAHubThatInstallsItsUpdates(t *testing.T) {
 	if _, err := os.Stat(r.o.PluginsDir); err == nil {
 		t.Error("created the plugins directory on a machine that is not such a hub")
 	}
-	if len(r.calls) != 1 {
+	if len(r.calls) != 2 { // is the hub's update unit enabled, is the agent's
 		t.Errorf("ran %v", r.calls)
 	}
 }
@@ -267,5 +281,59 @@ func TestAnInstallationWithUnreadableDirectoriesIsRepaired(t *testing.T) {
 		if strings.Contains(c, "readable") {
 			t.Errorf("a second run changed modes again: %q", c)
 		}
+	}
+}
+
+// An agent that installs its updates (regulus-agent-update.path enabled) and was
+// updated from the dashboard has no unit for the system packages' helper: the
+// sync writes the agent's two, not the hub's, and enables the path unit (#451).
+func TestAnAgentGetsTheAptHelper(t *testing.T) {
+	r := newRig(t)
+	r.enabled[hubUpdateUnit] = false
+	r.enabled[agentUpdateUnit] = true
+	changes, err := Sync(context.Background(), r.o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range aptAgentUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err != nil {
+			t.Errorf("%s was not written: %v", name, err)
+		}
+	}
+	for _, name := range aptHubUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err == nil {
+			t.Errorf("%s (the hub's) was written on an agent", name)
+		}
+	}
+	if !r.called("systemctl enable --now regulus-agent-apt.path") || !r.called("systemctl daemon-reload") {
+		t.Errorf("ran %v", r.calls)
+	}
+	if len(changes) != 3 { // two units and enabling the path
+		t.Errorf("changes = %v", changes)
+	}
+	// Nothing of the hub's: no plugins directory, no setting, no restart.
+	if _, err := os.Stat(r.o.PluginsDir); err == nil {
+		t.Error("created the plugins directory on an agent")
+	}
+	if r.called("systemctl try-restart") {
+		t.Error("restarted a service on an agent")
+	}
+}
+
+// The helper of an installation that already has its units is not touched, and
+// an administrator who disabled it keeps it disabled; a second run is silent.
+func TestAptHelperRespectsTheAdministratorAndIsIdempotent(t *testing.T) {
+	r := newRig(t)
+	if _, err := Sync(context.Background(), r.o); err != nil {
+		t.Fatal(err)
+	}
+	r.enabled["regulus-apt.path"] = false // the administrator turned it off
+	r.calls = nil
+	changes, err := Sync(context.Background(), r.o)
+	if err != nil || len(changes) != 0 {
+		t.Fatalf("second run: %v, %v", changes, err)
+	}
+	if r.called("systemctl enable") {
+		t.Errorf("enabled again what an administrator disabled: %v", r.calls)
 	}
 }

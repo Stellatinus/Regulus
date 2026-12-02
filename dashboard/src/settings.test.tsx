@@ -203,7 +203,7 @@ describe("Mesh updates in Settings (#578)", () => {
     });
     window.location.hash = "#/settings/updates";
     renderAs(<SettingsPage />);
-    expect(await screen.findByRole("heading", { name: "Version" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Regulus Mesh on this hub" })).toBeInTheDocument();
     const cards = Array.from(document.querySelectorAll(".settings-content > .settings-card"));
     expect(cards.length).toBeGreaterThanOrEqual(2);
     // No card of the old page style, and every card has the head of the others.

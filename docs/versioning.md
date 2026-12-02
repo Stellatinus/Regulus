@@ -69,6 +69,10 @@ The root helper of version N writes `pending.json`. After a power cut, the helpe
 
 The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of the same build over mTLS and checks that a Hello with a newer or older protocol version is refused with the reason. Not checked yet: a real binary of an older release against a new hub; it needs a published release to download in the test.
 
+## System packages (#451)
+
+`Heartbeat.apt` (4, `AptState`), `Command.apt_refresh` (7) and `Command.apt_upgrade` (8) were added without a new protocol version: an older hub ignores the field, an older agent never sends it and answers an apt command "unsupported command" (the page then says the agent is too old for it). The update contract is untouched. The helper's files (`apt-apply/request.json` and `result.json`) are new and add-only from here.
+
 ## When you change something
 
 1. Changing a `.proto` file: add fields, never reuse a number. Run `make proto` and `make proto-breaking`.

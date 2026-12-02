@@ -149,3 +149,32 @@ func reportTooSoon(last, now time.Time, interval time.Duration) bool {
 	}
 	return now.Sub(last) < interval/minReportGapFraction
 }
+
+// maxAptPackages bounds the packages of an apt state, as the protocol says (the
+// agent cuts at 200 as well).
+const maxAptPackages = 200
+
+// sanitizeApt limits what an agent says about its packages (#451), in place:
+// the list is cut, the texts are cleaned, and a state of a machine without apt
+// carries nothing else. It reports false for nil.
+func sanitizeApt(a *agentv1.AptState) bool {
+	if a == nil {
+		return false
+	}
+	if !a.GetSupported() {
+		a.RefreshedAt, a.Upgradable, a.Security, a.Held, a.RebootRequired, a.Packages = nil, 0, 0, 0, false, nil
+		return true
+	}
+	if len(a.Packages) > maxAptPackages {
+		a.Packages = a.Packages[:maxAptPackages]
+	}
+	for _, p := range a.Packages {
+		p.Name = cleanText(p.GetName())
+		p.OldVersion = cleanText(p.GetOldVersion())
+		p.NewVersion = cleanText(p.GetNewVersion())
+	}
+	// The counts cannot be below what is listed.
+	a.Upgradable = max(a.GetUpgradable(), uint32(len(a.Packages))) //nolint:gosec // bounded by maxAptPackages
+	a.Security = min(a.GetSecurity(), a.GetUpgradable())
+	return true
+}

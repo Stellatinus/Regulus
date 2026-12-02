@@ -142,6 +142,10 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 
 ## Plugin store terms
 
+- **System packages (apt)** (*Pacchetti di sistema (apt)*): the operating system's packages of a server as the Updates page manages them: observed without privileges, refreshed and upgraded through three fixed operations of a root helper (`apt.update`, `apt.upgrade`, `apt.upgrade_security`). Not Regulus's own updates (that is **Regulus Mesh** on the same page), and never an install of a program ([Updates](updates.md#system-packages-apt-451)).
+- **Regulus Mesh**: the design's name for Regulus itself as software on a server: its version and the update to the hub's (or the hub's own update). Code: `internal/update`, `internal/hub/rollout.go`.
+- **Fixed operation** (*operazione fissa*): one of a closed list a root helper accepts by name; the request carries nothing else. The apt helper has three, the update helper installs a version it checks itself.
+- **Held package** (*pacchetto trattenuto*): a package on hold (`apt-mark hold`) or one that `apt-get upgrade` would keep back because it needs a new package; counted, never upgraded by the page.
 - **Store / Plugin store** (*Store dei plugin*): the page of the dashboard and the code behind `GET /api/store` that read the signed indexes of the plugin **sources** and say what a hub can install ([plugins/store.md](plugins/store.md)). Read-only today: nothing is installed.
 - **Source** (*sorgente*): a place plugins come from, an index address plus the identity that must have signed it. The official one is regulus-plugins; others are `plugin_sources` in the hub configuration.
 - **Index** (*indice*): the signed `index.json` of a source: its plugins, their versions, compatibility, permissions and checksums.

@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh or upgrade the system packages the hub asked this agent for
+Documentation=https://github.com/Stellatinus/Regulus
+
+[Path]
+# The agent (an unprivileged user) leaves this file when the hub asks it to
+# refresh the package lists or to upgrade. It names one of three fixed
+# operations and nothing else: regulus-agent-apt.service checks the name itself.
+PathExists=/var/lib/regulus-agent/apt-apply/request.json
+Unit=regulus-agent-apt.service
+
+[Install]
+WantedBy=multi-user.target

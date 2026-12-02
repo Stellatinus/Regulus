@@ -186,3 +186,73 @@ func (h *Hub) noteTrust(st update.TrustState) {
 		h.updates.SetTrustFallback(st.Reason)
 	}
 }
+
+type aptHandlers struct {
+	apt AptControl
+}
+
+func (a aptHandlers) reply(w http.ResponseWriter, ok int, st AptStatus, err error) {
+	switch {
+	case err == nil:
+		writeJSONBody(w, ok, st)
+	case errors.Is(err, ErrAptRunning), errors.Is(err, ErrAptNothing), errors.Is(err, ErrAptRefreshRequired), errors.Is(err, ErrAptServer):
+		writeJSONErr(w, http.StatusConflict, err)
+	case errors.Is(err, ErrAptNoServers), errors.Is(err, ErrAptConfirm), errors.Is(err, errAptScope):
+		writeJSONErr(w, http.StatusBadRequest, err)
+	default:
+		writeInternal(w)
+	}
+}
+
+func (a aptHandlers) status(w http.ResponseWriter, r *http.Request) {
+	if a.apt == nil {
+		http.NotFound(w, r)
+		return
+	}
+	st, err := a.apt.AptStatus(r.Context())
+	a.reply(w, http.StatusOK, st, err)
+}
+
+func (a aptHandlers) refresh(w http.ResponseWriter, r *http.Request) {
+	if a.apt == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req struct {
+		Agents []string `json:"agents"`
+	}
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	by, _ := auth.UserFrom(r.Context())
+	st, err := a.apt.StartAptRefresh(r.Context(), by.Username, req.Agents)
+	a.reply(w, http.StatusAccepted, st, err)
+}
+
+func (a aptHandlers) apply(w http.ResponseWriter, r *http.Request) {
+	if a.apt == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req AptApplyOptions
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	by, _ := auth.UserFrom(r.Context())
+	st, err := a.apt.StartAptApply(r.Context(), by.Username, req)
+	a.reply(w, http.StatusAccepted, st, err)
+}
+
+func (a aptHandlers) stop(w http.ResponseWriter, r *http.Request) {
+	if a.apt == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var body struct{}
+	if !decodeBody(w, r, &body) {
+		return
+	}
+	by, _ := auth.UserFrom(r.Context())
+	st, err := a.apt.StopApt(r.Context(), by.Username)
+	a.reply(w, http.StatusOK, st, err)
+}

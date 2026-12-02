@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/CodexCircle/Regulus/internal/agent"
+	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/logging"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -102,6 +103,13 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// A plugins_dir left in an old configuration is ignored, and says so.
 	if cfg.PluginsDir != "" {
 		log.Warn("plugins_dir is ignored: plugins are installed on the hubs only, and this agent runs none", "dir", cfg.PluginsDir)
+	}
+	// The state of the operating system's packages is always read (without
+	// privileges); the commands that change it go through the root helper, which
+	// the installer sets up together with the agent's own updates (#451).
+	opts.Apt = agent.AptOptions{Enabled: true}
+	if cfg.Updates {
+		opts.Apt.Dir = apt.Dir(cfg.DataDir)
 	}
 	// The certificate lasts five years; in the last one the agent renews it over
 	// this connection (#128).

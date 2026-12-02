@@ -89,6 +89,16 @@ if systemctl is-enabled --quiet regulus-update.path 2>/dev/null; then
 	install -d -m 0755 -o root -g root /usr/local/lib/regulus /usr/local/lib/regulus/plugins || true
 	systemctl enable --now regulus-plugin-apply.path || true
 fi
+# The root helper of the system packages (the Updates page's apt part), on a hub
+# and on an agent that install their updates from the dashboard. On an upgrade
+# from a package that did not have it, it is enabled here; an administrator who
+# disabled it stays disabled only until the next upgrade, as for the units above.
+if systemctl is-enabled --quiet regulus-update.path 2>/dev/null; then
+	systemctl enable --now regulus-apt.path || true
+fi
+if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
+	systemctl enable --now regulus-agent-apt.path || true
+fi
 if [ "$fresh" = true ] && [ "$role" = agent ]; then
 	echo "Regulus agent is installed; the installer enrolls it and starts the service."
 elif [ "$fresh" = true ]; then

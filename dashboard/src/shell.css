@@ -4101,3 +4101,127 @@ input.switch[type="checkbox"]:checked::after {
     white-space: nowrap;
   }
 }
+
+/* ---------- Updates page: the design's per-server stack, with apt (#451) ----------
+   .updates-stack, .update-card, .update-run-btn and .upd-pill are the design's (above);
+   these are the cyan APT variants, the package tags, and the bar that ticks servers. */
+.upd-pill.apt {
+  background: color-mix(in srgb, var(--accent-apt) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-apt) 28%, transparent);
+  color: color-mix(in srgb, var(--accent-apt) 55%, var(--ink));
+}
+
+.update-run-btn.apt {
+  background: color-mix(in srgb, var(--accent-apt) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-apt) 34%, transparent);
+  color: color-mix(in srgb, var(--accent-apt) 50%, var(--ink));
+}
+
+.update-run-btn.apt:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-apt) 24%, transparent);
+}
+
+.update-run-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.update-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pkg-tags {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pkg-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.pkg-tag.security {
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--warn);
+}
+
+button.pkg-tag.pkg-more {
+  min-height: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+button.pkg-tag.pkg-more:disabled {
+  cursor: default;
+}
+
+.update-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.update-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.update-server {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A tick for a server: a plain label beside the checkbox, not the settings card's boxed choice. */
+label.update-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+label.update-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+}
+
+.update-select .ws-section-title {
+  margin: 0;
+}
+
+.apt-dry-run {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  /* The design's card head puts the text and the buttons side by side; on a phone the buttons go under the text. */
+  .update-card-head {
+    flex-direction: column;
+  }
+
+  .update-card-actions,
+  .update-toolbar-actions {
+    justify-content: flex-start;
+    margin-left: 0;
+    width: 100%;
+  }
+}
