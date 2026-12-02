@@ -48,6 +48,11 @@ type Hooks struct {
 	ResetAdmin func(ctx context.Context) (link string, err error)
 	// Restart restarts the hub's service.
 	Restart func(ctx context.Context) error
+	// SSHState reads whether SSH access for the dashboard's terminal is on for
+	// this server; SSHSwitch turns it on or off (`regulus node-access`) and
+	// returns what the command printed. Both nil hides the action.
+	SSHState  func(ctx context.Context) SSHState
+	SSHSwitch func(ctx context.Context, on bool) (string, error)
 }
 
 // Options configures the console.
@@ -97,8 +102,12 @@ type Model struct {
 	notice       string
 	noticeIsErr  bool
 	needsRestart bool
-	confirm      string // "restart", "reset", "agents", "agents-off" or ""
+	confirm      string // "restart", "reset", "agents", "agents-off", "ssh-on", "ssh-off" or ""
 	resetLink    string
+
+	// SSH access of this server (sshaccess.go).
+	ssh       SSHState
+	sshLoaded bool
 }
 
 // New returns the console model.
@@ -139,7 +148,7 @@ type (
 
 // Init loads the first snapshot.
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(m.collect(), m.tick())
+	return tea.Batch(m.collect(), loadSSHState(m.opt.Hooks.SSHState), m.tick())
 }
 
 func (m Model) tick() tea.Cmd {
@@ -241,7 +250,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 	case tickMsg:
-		cmds := []tea.Cmd{m.collect(), m.tick()}
+		cmds := []tea.Cmd{m.collect(), loadSSHState(m.opt.Hooks.SSHState), m.tick()}
 		if m.tab == tabLogs && m.follow == nil {
 			cmds = append(cmds, m.loadLogs())
 		}
@@ -252,6 +261,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.sel >= len(m.snap.Settings) {
 			m.sel = 0
 		}
+	case sshStateMsg:
+		m.ssh, m.sshLoaded = SSHState(msg), true
+	case sshDoneMsg:
+		text, isErr := sshResult(msg)
+		m.say(text, isErr)
+		return m, loadSSHState(m.opt.Hooks.SSHState)
 	case logLinesMsg:
 		if m.follow == nil || m.follow.gen != msg.gen {
 			return m, nil
@@ -390,7 +405,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.logLevel = (m.logLevel + 1) % len(T.LogFilters)
 			m.logScroll = 0
 		}
-	case "r", "p", "a":
+	case "r", "p", "a", "s":
 		return m.ask(k)
 	case "esc":
 		m.notice, m.resetLink = "", ""
@@ -473,6 +488,12 @@ func (m Model) answer(k string) (tea.Model, tea.Cmd) {
 			}
 			return opMsg{kind: kind}
 		}
+	case "ssh-on", "ssh-off":
+		if hooks.SSHSwitch == nil {
+			return m, nil
+		}
+		m.say(T.MsgSSHWorking, false)
+		return m, switchSSH(hooks.SSHSwitch, what == "ssh-on")
 	case "reset":
 		m.say(T.MsgMakingLink, false)
 		return m, func() tea.Msg {
@@ -694,6 +715,10 @@ func (m Model) footer(w int) []string {
 		status = warnStyle.Render(T.AgentsAsk + " " + T.HelpConfirm)
 	case m.confirm == "agents-off":
 		status = warnStyle.Render(T.AgentsOffAsk + " " + T.HelpConfirm)
+	case m.confirm == "ssh-on":
+		status = warnStyle.Render(T.SSHAsk + " " + T.HelpConfirm)
+	case m.confirm == "ssh-off":
+		status = warnStyle.Render(T.SSHOffAsk + " " + T.HelpConfirm)
 	case m.notice != "":
 		style := goodStyle
 		if m.noticeIsErr {
@@ -1007,7 +1032,26 @@ func (m Model) actions() []action {
 		// The same key turns them off: turning on what is on is no action.
 		agents.title, agents.info = T.ActAgentsOff, T.ActAgentsOffInfo
 	}
-	return []action{restart, reset, agents}
+	acts := []action{restart, reset, agents}
+	if m.sshOffered() {
+		title, info := sshAction(m.ssh)
+		acts = append(acts, action{key: "s", title: title, info: info, why: m.sshBlocker()})
+	}
+	return acts
+}
+
+// sshOffered reports whether the SSH access action is shown: the command gave
+// the console the means to read and change it.
+func (m Model) sshOffered() bool {
+	return m.opt.Hooks.SSHState != nil && m.opt.Hooks.SSHSwitch != nil
+}
+
+// sshBlocker says why SSH access cannot be changed yet, or "".
+func (m Model) sshBlocker() string {
+	if !m.sshLoaded {
+		return T.Loading
+	}
+	return ""
 }
 
 // agentsOn reports whether remote agents are on, so the action turns them off.
@@ -1054,6 +1098,18 @@ func (m Model) ask(k string) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.confirm = confirm
+	case "s":
+		if !m.sshOffered() {
+			return m, nil
+		}
+		if why := m.sshBlocker(); why != "" {
+			m.say(T.SSHLabel+": "+why+".", true)
+			return m, nil
+		}
+		m.confirm = "ssh-on"
+		if m.ssh.Enabled {
+			m.confirm = "ssh-off"
+		}
 	}
 	return m, nil
 }
@@ -1071,6 +1127,9 @@ func (m Model) actionsBody() []string {
 		out = append(out, "      "+mutedStyle.Render(a.info))
 		if a.why != "" {
 			out = append(out, "      "+warnStyle.Render(T.ActUnavailable+": "+a.why))
+		}
+		if a.key == "s" && m.sshLoaded {
+			out = append(out, "      "+sshNow(m.ssh))
 		}
 	}
 
