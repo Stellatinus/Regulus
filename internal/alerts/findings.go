@@ -57,7 +57,7 @@ func findings(rules map[Condition]Rule, s Snapshot) (out []finding, skipped func
 		if !a.Connected {
 			notReporting[a.ID] = true
 		}
-		if r, ok := on(AgentOffline); ok && !a.Connected {
+		if r, ok := on(AgentOffline); ok && !a.Connected && !a.PlannedStop {
 			since := a.LastSeen
 			if since.IsZero() {
 				// Never connected (enrolled, nothing yet): it counts from now.

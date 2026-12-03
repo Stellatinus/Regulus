@@ -55,6 +55,12 @@ const (
 	// and a custom role may be given it. Every session also needs a recent
 	// proof of the password.
 	PermTerminalOpen = "terminal.open"
+	// PermServersPower: restart or shut down a server from the node window
+	// (#705). It takes a machine away, and a shut down one cannot be switched on
+	// again from Regulus, so it is for administrators: the built-in admin has it,
+	// operator and viewer do not, and a custom role may be given it. Every
+	// request also needs a recent proof of the password.
+	PermServersPower = "servers.power"
 )
 
 var catalogue = []Permission{
@@ -74,6 +80,7 @@ var catalogue = []Permission{
 	{PermAlertsManage, "Change the alert rules: what raises an alert, from which level and for how long"},
 	{PermSettingsView, "See the system settings of the hub: features, network, database and metrics"},
 	{PermTerminalOpen, "Open a terminal on a server from the browser, on the servers that turned SSH access on"},
+	{PermServersPower, "Restart or shut down a server from its node window"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

@@ -99,6 +99,14 @@ fi
 if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
 	systemctl enable --now regulus-agent-apt.path || true
 fi
+# The root helper of the power commands (restart and shut down from the node
+# window, #705), on a hub and on an agent, with the same rule as the apt helper.
+if systemctl is-enabled --quiet regulus-update.path 2>/dev/null; then
+	systemctl enable --now regulus-power.path || true
+fi
+if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
+	systemctl enable --now regulus-agent-power.path || true
+fi
 if [ "$fresh" = true ] && [ "$role" = agent ]; then
 	echo "Regulus agent is installed; the installer enrolls it and starts the service."
 elif [ "$fresh" = true ]; then

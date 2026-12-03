@@ -271,6 +271,22 @@ message Heartbeat {
   // number 4 on purpose. An older hub ignores it and an older agent never
   // sends it, which the dashboard reads as "this server does not report".
   AptState apt = 4;
+  // Whether this node can be restarted or shut down from the hub (#705): its
+  // root helper is installed. Absent from an older agent, which the dashboard
+  // reads as "this agent is too old for it".
+  PowerState power = 5;
+}
+
+// PowerState says whether the node can run the two power commands, PowerRestart
+// and PowerShutdown. They go through a root helper with two fixed operations
+// (system.reboot, system.poweroff), so a node without the helper cannot.
+message PowerState {
+  bool available = 1;
+  // Why it is not available, as a code: "no_helper" (the unit of the root
+  // helper is not installed on the node, which an update that has not been
+  // brought up to date by `regulus host-sync` leaves), "disabled" (the node
+  // does not manage itself from the hub). Empty when available.
+  string reason = 2;
 }
 
 // AptState is what an agent reads, without privileges, about the packages of
@@ -428,8 +444,20 @@ message Command {
     SshEnrolledAck ssh_enrolled_ack = 6;
     AptRefresh apt_refresh = 7;
     AptUpgrade apt_upgrade = 8;
+    // Restart or switch off the machine, through the root helper (#705). Neither
+    // carries an argument: what runs is fixed on the machine.
+    PowerRestart power_restart = 9;
+    PowerShutdown power_shutdown = 10;
   }
 }
+
+// PowerRestart asks the agent to reboot its machine. The agent answers once the
+// root helper took the request; the connection then goes away and comes back.
+message PowerRestart {}
+
+// PowerShutdown asks the agent to power its machine off. The node stays off
+// until someone switches it on at the machine.
+message PowerShutdown {}
 
 message OpenTunnel {
   string tunnel_id = 1;

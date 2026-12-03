@@ -15,6 +15,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/logging"
+	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -110,6 +111,13 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	opts.Apt = agent.AptOptions{Enabled: true}
 	if cfg.Updates {
 		opts.Apt.Dir = apt.Dir(cfg.DataDir)
+	}
+	// Restart and shut down from the hub (#705): through the root helper of the
+	// power commands, which the installer sets up with the agent's own updates
+	// and host-sync brings to an installation updated from the dashboard.
+	opts.Power = agent.PowerOptions{Enabled: true, Unit: "regulus-agent-power.path"}
+	if cfg.Updates {
+		opts.Power.Dir = power.Dir(cfg.DataDir)
 	}
 	// The certificate lasts five years; in the last one the agent renews it over
 	// this connection (#128).

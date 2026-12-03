@@ -64,7 +64,7 @@ func (h *Hub) alertSnapshot(ctx context.Context, now time.Time) (alerts.Snapshot
 	}
 	fresh := max(3*h.agents.metricsInterval, 30*time.Second)
 	add := func(id, name string, last time.Time) {
-		a := alerts.Agent{ID: id, Name: name, LastSeen: last}
+		a := alerts.Agent{ID: id, Name: name, LastSeen: last, PlannedStop: h.plannedStop(id, now)}
 		if info, ok := connected[id]; ok {
 			a.Connected = true
 			h.fillUsage(&a, info, now, fresh)

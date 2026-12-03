@@ -33,6 +33,12 @@ type Agent struct {
 	// it last had one (zero if never).
 	Connected bool
 	LastSeen  time.Time
+	// PlannedStop is true while the server is down because an administrator
+	// restarted or shut it down from Regulus (#705): it is not a lost server,
+	// so the agent_offline rule does not fire for it. The hub clears it when the
+	// server connects again, and a restart that does not come back clears it
+	// after a limit.
+	PlannedStop bool
 	// Reporting is true when Connected and a recent report is the source of
 	// the numbers below. A server that is not reporting is not evaluated for
 	// disks, memory or CPU: one outage is one alert.

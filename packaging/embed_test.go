@@ -41,6 +41,10 @@ func TestEmbeddedUnitsAreThePackagesFiles(t *testing.T) {
 		"regulus-apt.service":          "ExecStart=/usr/bin/regulus apt-apply --data-dir /var/lib/regulus ",
 		"regulus-agent-apt.path":       "PathExists=/var/lib/regulus-agent/apt-apply/request.json",
 		"regulus-agent-apt.service":    "ExecStart=/usr/bin/regulus apt-apply --data-dir /var/lib/regulus-agent ",
+		"regulus-power.path":           "PathExists=/var/lib/regulus/power-apply/request.json",
+		"regulus-power.service":        "ExecStart=/usr/bin/regulus power-apply --data-dir /var/lib/regulus\n",
+		"regulus-agent-power.path":     "PathExists=/var/lib/regulus-agent/power-apply/request.json",
+		"regulus-agent-power.service":  "ExecStart=/usr/bin/regulus power-apply --data-dir /var/lib/regulus-agent\n",
 	} {
 		got, err := Units.ReadFile(name)
 		if err != nil {

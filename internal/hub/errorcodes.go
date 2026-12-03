@@ -125,6 +125,7 @@ func allErrorCodes() []string {
 		update.CodeLowerLevel, codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable",
 	}
 	codes = append(codes, terminalCodes()...)
+	codes = append(codes, powerCodes()...)
 	codes = append(codes, pluginUICodes()...)
 	codes = append(codes, update.SettingsErrorCodes...)
 	for _, c := range errorCodes {

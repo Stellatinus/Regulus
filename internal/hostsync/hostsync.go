@@ -76,6 +76,13 @@ var (
 	aptAgentUnits = []string{"regulus-agent-apt.path", "regulus-agent-apt.service"}
 )
 
+// The root helper of the power commands (restart and shut down a node from the
+// dashboard, #705), for a hub and for an agent.
+var (
+	powerHubUnits   = []string{"regulus-power.path", "regulus-power.service"}
+	powerAgentUnits = []string{"regulus-agent-power.path", "regulus-agent-power.service"}
+)
+
 // pluginUnits are the files of the plugin store's helper.
 var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service"}
 
@@ -121,15 +128,18 @@ func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	if isHub {
 		syncPlugins(ctx, o, note, fail)
 		syncApt(ctx, o, aptHubUnits, note, fail)
+		syncApt(ctx, o, powerHubUnits, note, fail)
 	}
 	if isAgent {
 		syncApt(ctx, o, aptAgentUnits, note, fail)
+		syncApt(ctx, o, powerAgentUnits, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }
 
-// syncApt puts the units of the system packages' helper on the machine when it
-// has none of them, and enables the path unit then. A unit that exists, from
+// syncApt puts the units of a root helper (the system packages' one, #451, or
+// the power commands' one, #705) on the machine when it has none of them, and
+// enables the path unit then. A unit that exists, from
 // the package or an administrator, is left alone, and so is whether it is
 // enabled: an administrator who disabled the helper keeps it disabled. The
 // directory the agent and the helper share is made by the agent itself.
