@@ -430,44 +430,15 @@ describe("ServersPage", () => {
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ port: 8443 });
   });
 
-  it("turns remote agents off after naming the servers that will be disconnected (#459)", async () => {
-    let listener: Record<string, unknown> = { enabled: true, port: 8443, source: "dashboard", ca_fingerprint: "sha256:f", editable: false };
-    const calls = mockHub({
-      "GET /api/agents?all=true": () => ({ data: [online] }),
-      "GET /api/agents": () => ({ data: [online] }),
-      "GET /api/agents/listener": () => ({ data: listener }),
-      "DELETE /api/agents/listener": () => {
-        listener = { enabled: false, ca_fingerprint: "sha256:f", editable: true };
-        return { data: listener };
-      },
-    });
-    const user = userEvent.setup();
-    renderAs(admin, <ServersPage />);
-    await waitFor(() => expect(FakeSocket.last).toBeDefined());
-    act(() => FakeSocket.last.open());
-    act(() => FakeSocket.last.send({ type: "snapshot", stale_after_seconds: 30, agents: [online] }));
-
-    expect(await screen.findByRole("heading", { name: "Remote agents are on" })).toBeInTheDocument();
-    expect(screen.getByText("Servers can connect on port 8443.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Turn off remote agents" }));
-    expect(screen.getByText(/These servers will be disconnected: Web\./)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Yes, turn off" }));
-
-    expect(await screen.findByRole("heading", { name: "Remote agents are off" })).toBeInTheDocument();
-    expect(calls.find((c) => c.method === "DELETE")?.path).toBe("/api/agents/listener");
-  });
-
-  it("does not offer to turn off remote agents that the configuration sets, nor to a viewer", async () => {
+  it("does not show a panel while remote agents are on (#713)", async () => {
     mockHub({
       "GET /api/agents?all=true": () => ({ data: [] }),
-      "GET /api/agents/listener": () => ({ data: { enabled: true, port: 8443, source: "config", ca_fingerprint: "sha256:f", editable: false } }),
+      "GET /api/agents/listener": () => ({ data: { enabled: true, port: 8443, source: "dashboard", ca_fingerprint: "sha256:f", editable: false } }),
     });
-    const { unmount } = renderAs(admin, <ServersPage />);
-    expect(await screen.findByText(/set in the configuration file/)).toBeInTheDocument();
+    renderAs(admin, <ServersPage />);
+    expect(await screen.findByRole("button", { name: "Add a server" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Remote agents are on" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn off remote agents" })).not.toBeInTheDocument();
-    unmount();
-    renderAs(viewer, <ServersPage />);
-    await waitFor(() => expect(screen.queryByRole("heading", { name: "Remote agents are on" })).not.toBeInTheDocument());
   });
 
   it("tells a viewer that remote agents are off, without the form", async () => {

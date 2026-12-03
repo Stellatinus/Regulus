@@ -83,13 +83,6 @@ export const servers = {
   "servers.role.agent": "agent",
 
   // Remote agents are off (ServersPage).
-  "servers.remoteOn.title": "Remote agents are on",
-  "servers.remoteOn.intro": "Servers can connect on port {port}.",
-  "servers.remoteOn.turnOff": "Turn off remote agents",
-  "servers.remoteOn.confirmNone": "Turn off remote agents? No server is connected now. Servers stay enrolled, and can connect again when you turn them on.",
-  "servers.remoteOn.confirm": "Turn off remote agents? These servers will be disconnected: {servers}. They stay enrolled and connect again when you turn remote agents on.",
-  "servers.remoteOn.yes": "Yes, turn off",
-  "servers.remoteOn.inConfig": "Remote agents are set in the configuration file (agent_listen): change them there.",
   "servers.remoteOff.title": "Remote agents are off",
   "servers.remoteOff.intro":
     "Only this hub's own server is managed. To add other servers, the hub must listen for their agents on a port of its own.",
