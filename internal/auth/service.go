@@ -54,8 +54,10 @@ type Service struct {
 	setupToken string // empty once the first admin exists
 	failures   map[string]*failure
 	policy     Policy
-	rolePerms  map[string]cachedPerms // permissions per role, cleared when a role changes
-	tokens     *tokenState            // what the API tokens keep in memory (apitoken.go)
+	// terminalHTTP: the terminal may be opened over plain HTTP (terminal_http.go).
+	terminalHTTP bool
+	rolePerms    map[string]cachedPerms // permissions per role, cleared when a role changes
+	tokens       *tokenState            // what the API tokens keep in memory (apitoken.go)
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -102,6 +104,9 @@ func New(ctx context.Context, db *sql.DB, log *slog.Logger, opts ...Option) (*Se
 		opt(s)
 	}
 	if err := s.loadPolicy(ctx); err != nil {
+		return nil, err
+	}
+	if err := s.loadTerminalOverHTTP(ctx); err != nil {
 		return nil, err
 	}
 	n, err := s.store.countUsers(ctx)

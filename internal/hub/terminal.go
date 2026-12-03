@@ -374,8 +374,9 @@ func (t *terminalService) preflight(w http.ResponseWriter, r *http.Request) (use
 		return user, "", agentID, false
 	}
 	// Terminal bytes, and the ticket that opens them, never cross plain HTTP,
-	// except from the hub machine itself (docs/node-access.md, "Browser side").
-	if !t.hub.auth.IsHTTPS(r) && !t.hub.auth.FromLoopback(r) {
+	// except from the hub machine itself (docs/node-access.md, "Browser side"),
+	// or when an administrator turned the rule off in Settings, Security.
+	if !t.hub.auth.IsHTTPS(r) && !t.hub.auth.FromLoopback(r) && !t.hub.auth.TerminalOverHTTP() {
 		t.deny(r, user.Username, agentID, "insecure_transport")
 		writeJSONErrorCode(w, http.StatusForbidden, "the terminal needs HTTPS: open the dashboard over HTTPS, or from the hub machine itself", codeTerminalInsecure)
 		return user, "", agentID, false

@@ -133,6 +133,7 @@ export const core = {
   "hub.error.token_expiry_invalid": "The lifetime must be 1 to {max} days.",
   "hub.error.token_limit": "An account can have {max} tokens: revoke one first.",
   "hub.error.role_description_length": "The description must be at most {max} characters.",
+  "hub.error.terminal_over_http_missing": "Say whether the terminal over HTTP should be on or off.",
   "hub.error.policy_invalid": "The policy must be off, admins or all.",
   "hub.error.agent_not_found": "The hub does not know that server.",
   "hub.error.agent_not_enrolled": "No enrolled server has this id.",

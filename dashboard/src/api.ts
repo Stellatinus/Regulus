@@ -263,6 +263,7 @@ const HUB_ERROR_CODES = new Set([
   "permission_unknown",
   "role_description_length",
   "policy_invalid",
+  "terminal_over_http_missing",
   "agent_not_found",
   "token_not_found",
   "agent_not_enrolled",
@@ -1061,6 +1062,16 @@ export const saveSecurity = (policy: TwoFactorPolicy) =>
   request<SecuritySettings>("PUT", "/api/settings/security", {
     two_factor_policy: policy,
   });
+
+export interface TerminalHTTPSettings {
+  terminal_over_http: boolean;
+}
+
+export const fetchTerminalHTTP = (signal?: AbortSignal) =>
+  request<TerminalHTTPSettings>("GET", "/api/settings/terminal-http", undefined, signal);
+
+export const saveTerminalHTTP = (on: boolean) =>
+  request<TerminalHTTPSettings>("PUT", "/api/settings/terminal-http", { terminal_over_http: on });
 
 // Updates of Regulus itself (see internal/update and GET /api/updates).
 export type UpdateMode = "manual" | "download" | "automatic";

@@ -1139,3 +1139,13 @@ Choices made for #705 ([node-power.md](node-power.md)), open to correction:
 - **The planned stop is in memory.** It makes the node show *Restarting* or *Off* and silences `agent_offline` for it; a restart that does not end in 10 minutes shows *Did not come back* and the alert applies again. The alternative, a table, was rejected as more than the feature needs: a hub restart (which is what restarting the hub's own server is) clears it, and the node simply shows its real state afterwards. A planned shut down that outlives the hub is therefore shown as plain offline until #706 gives the hub a state of its own.
 - **Reaching existing installations is `host-sync`'s job** (units written when missing, never rewritten). Not verified on a real machine.
 
+## Terminal over plain HTTP: an administrator's switch in Settings, Security (2026-12-03)
+
+The terminal refuses a browser that is not on HTTPS and not on the hub machine ([node access](node-access.md)). A hub installed with the defaults has no certificate, so that refusal left most administrators with a terminal they could not open (#710). The maintainer decided to let an administrator accept the risk.
+
+- **A switch, off by default.** Settings has a new category, *Security* (Sicurezza), in the *Regulus system* group. It holds *Terminal over HTTP*. The value is the `terminal_over_http` row of the `settings` table, read once at start and kept in memory like the two-factor policy; `GET` and `PUT /api/settings/terminal-http`.
+- **The rule it relaxes is only the transport check** of `preflight` in `internal/hub/terminal.go`. The permission (`terminal.open`), the proof of the password, the one-time ticket, the node's SSH state, the `Origin` check and the limits are unchanged. With the switch on, input, output and the ticket cross the network unencrypted: that is the price, and the dialogs say so.
+- **Who.** Seeing it needs `settings.view`; changing it needs `users.manage` (as the two-factor policy does) and a recent proof of the password (step-up). No new permission was added.
+- **Turning it on asks three times**: a warning dialog, a second dialog where the word `HTTP` is typed, and the password. Turning it off asks nothing. Every change is audited as `terminal_over_http_changed`, with `on` or `off` as the detail.
+- **Still open:** an easier way to get real HTTPS (a generated self-signed certificate, or a reverse proxy recipe) and the dashboard disabling the terminal button up front on an insecure context, both in #710. Not verified on a real machine.
+- **An existing installation** needs nothing: the setting is a row that is absent until someone turns it on (absent means off), so an updated hub behaves as before.

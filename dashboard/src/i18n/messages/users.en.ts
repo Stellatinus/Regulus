@@ -193,6 +193,7 @@ export const users = {
   "users.event.two_factor_disabled": "two-factor turned off",
   "users.event.two_factor_enabled": "two-factor turned on",
   "users.event.two_factor_policy_changed": "two-factor policy changed",
+  "users.event.terminal_over_http_changed": "terminal over HTTP changed",
   "users.event.two_factor_reset": "two-factor reset",
   "users.event.update_agent_failed": "server update failed",
   "users.event.update_agent_updated": "server updated",

@@ -2293,7 +2293,7 @@ paths:
       tags: [accounts]
       summary: Confirm the password again (step-up re-authentication)
       description: |
-        Proves the password, and a code (TOTP or recovery code) when the user has two-factor on, for the session of the request. For the next 5 minutes the session may do the actions that need a recent proof; without one they answer 403 with `code: reauth_required`. A login counts as a proof. The actions: creating, changing, deleting and resetting users (password link and two-factor), the two-factor policy (`PUT /api/settings/security`), creating, changing and deleting roles, turning the agent listener on, making an enrollment token, revoking an agent, changing the update settings, starting a rollout and applying an update. Wrong passwords and codes count toward the limit on failed attempts (429).
+        Proves the password, and a code (TOTP or recovery code) when the user has two-factor on, for the session of the request. For the next 5 minutes the session may do the actions that need a recent proof; without one they answer 403 with `code: reauth_required`. A login counts as a proof. The actions: creating, changing, deleting and resetting users (password link and two-factor), the two-factor policy (`PUT /api/settings/security`), the terminal over plain HTTP (`PUT /api/settings/terminal-http`), creating, changing and deleting roles, turning the agent listener on, making an enrollment token, revoking an agent, changing the update settings, starting a rollout and applying an update. Wrong passwords and codes count toward the limit on failed attempts (429).
       requestBody:
         required: true
         content:
@@ -2568,6 +2568,46 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/settings/terminal-http:
+    get:
+      tags: [accounts]
+      summary: Whether the terminal may be opened over plain HTTP (needs settings.view)
+      responses:
+        "200":
+          description: The setting. Off by default.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalHTTPSettings" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      tags: [accounts]
+      summary: Allow or forbid the terminal over plain HTTP (needs users.manage)
+      description: |
+        By default the terminal refuses a browser that is not on HTTPS and not on
+        the hub machine (`403` `terminal_insecure`). With `true` it works over
+        plain HTTP too, so what is typed and printed, and the one-time ticket,
+        cross the network unencrypted. It needs a recent proof of the password
+        and is audited (`terminal_over_http_changed`, detail `on` or `off`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [terminal_over_http]
+              properties:
+                terminal_over_http: { type: boolean }
+      responses:
+        "200":
+          description: The setting now in force.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TerminalHTTPSettings" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/tokens:
     get:
       tags: [accounts]
@@ -3261,6 +3301,11 @@ components:
       properties:
         two_factor_policy: { type: string, enum: [off, admins, all] }
         two_factor_available: { type: boolean }
+    TerminalHTTPSettings:
+      type: object
+      required: [terminal_over_http]
+      properties:
+        terminal_over_http: { type: boolean }
     ApiToken:
       type: object
       required: [id, owner, name, prefix, permissions, created_at, expires_at, last_used_at, revoked_at]
