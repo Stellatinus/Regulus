@@ -38,6 +38,9 @@ function fromFrame(frame: HTMLIFrameElement, data: unknown) {
 
 async function frameOf(): Promise<{ frame: HTMLIFrameElement; posted: unknown[] }> {
   const frame = (await screen.findByTitle("Disks")) as HTMLIFrameElement;
+  // The frame exists before the effect that listens to it has run; let the
+  // effects flush, or a message sent at once can be dropped (flaky on CI).
+  await act(async () => {});
   const posted: unknown[] = [];
   vi.spyOn(frame.contentWindow!, "postMessage").mockImplementation((m: unknown) => {
     posted.push(m);
