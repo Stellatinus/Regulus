@@ -32,6 +32,7 @@ export const settings = {
   "settings.feature.automationsHint": "Shows Automations in the bar at the bottom. They are a plugin that does not exist yet (#476).",
   "settings.config.notEditable": "This is set in the hub's configuration file and read when the hub starts. Editing it from the dashboard is not available yet (#483).",
   "settings.network.title": "Network and core",
+  "settings.remoteAgents.offNote": "Remote agents are off. Turn them on from the Nodes page.",
   "settings.network.desc": "Where the hub listens and keeps its data.",
   "settings.key.listen": "The address and port of the dashboard and the API.",
   "settings.key.tls": "The certificate and key for HTTPS.",

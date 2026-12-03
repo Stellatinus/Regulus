@@ -33,7 +33,7 @@ Regulus v0.3.0  Hub ● running
  agent_listen  default: (empty)
  Address where remote agents connect (gRPC over TLS); empty keeps remote agents off
  The hub reads it at start: restart it to apply.
- Set from the dashboard (kept in the database): the dashboard has no button to turn it off; use DEL…
+ Set from the dashboard (kept in the database): turn it off there, in Settings, Network and core. A…
 
 
 

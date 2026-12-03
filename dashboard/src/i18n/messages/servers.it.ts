@@ -77,6 +77,13 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.role.hub": "hub",
   "servers.role.agent": "agent",
 
+  "servers.remoteOn.title": "Gli agent remoti sono attivi",
+  "servers.remoteOn.intro": "I server possono collegarsi sulla porta {port}.",
+  "servers.remoteOn.turnOff": "Disattiva gli agent remoti",
+  "servers.remoteOn.confirmNone": "Disattivare gli agent remoti? Nessun server è collegato ora. I server restano registrati e si ricollegano quando li riattivi.",
+  "servers.remoteOn.confirm": "Disattivare gli agent remoti? Questi server verranno scollegati: {servers}. Restano registrati e si ricollegano quando riattivi gli agent remoti.",
+  "servers.remoteOn.yes": "Sì, disattiva",
+  "servers.remoteOn.inConfig": "Gli agent remoti sono impostati nel file di configurazione (agent_listen): cambiali lì.",
   "servers.remoteOff.title": "Gli agenti remoti sono disattivati",
   "servers.remoteOff.intro":
     "Viene gestito solo il server di questo hub. Per aggiungere altri server, l'hub deve restare in ascolto dei loro agenti su una porta dedicata.",

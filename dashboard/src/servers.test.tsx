@@ -430,14 +430,14 @@ describe("ServersPage", () => {
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ port: 8443 });
   });
 
-  it("does not show a panel while remote agents are on (#713)", async () => {
+  it("shows no panel on the Nodes page while remote agents are on (#713)", async () => {
     mockHub({
       "GET /api/agents?all=true": () => ({ data: [] }),
       "GET /api/agents/listener": () => ({ data: { enabled: true, port: 8443, source: "dashboard", ca_fingerprint: "sha256:f", editable: false } }),
     });
     renderAs(admin, <ServersPage />);
     expect(await screen.findByRole("button", { name: "Add a server" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Remote agents are on" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Remote agents are on")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn off remote agents" })).not.toBeInTheDocument();
   });
 

@@ -535,6 +535,12 @@ export const fetchAgentListener = () =>
 export const enableRemoteAgents = (port: number) =>
   request<AgentListener>("PUT", "/api/agents/listener", { port });
 
+// disableRemoteAgents turns remote agents off (needs servers.manage and a recent
+// proof of the password): the listener stops, the connected agents lose their
+// connection and stay enrolled (#459).
+export const disableRemoteAgents = () =>
+  request<AgentListener>("DELETE", "/api/agents/listener", {});
+
 // createEnrollment makes a token; ttl is how long it can be used, a Go
 // duration such as "15m" or "24h" (1 minute to 7 days; the hub's default, one
 // hour, when empty).
