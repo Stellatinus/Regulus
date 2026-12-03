@@ -1127,3 +1127,15 @@ Choices made while building the dashboard side of the web terminal ([node-access
 - **Only the layout is kept in the browser** (names, order, view, parked set, selected tab, per node), never a session: a reload shows closed terminals with *Open again*. At most 8 terminals per node window (a choice; the hub's own limit is `max_sessions` on the node). Shared view is for 2 to 4 terminals, single above, and always single at 640 px or less.
 - **The step-up dialog is drawn in its own layer.** The node window makes the rest of the page inert, and the dialog lived in that page, so a password could not be typed when the terminal asked for it from inside the window. `StepUp` now renders in a `Layer` of its own.
 - **The terminal part needs `terminal.open`.** A role without it sees a note, not a hidden tab, so the feature can be found; the dashboard does not read the SSH state for it.
+
+## Restart and shut down a node: a fixed-operation root helper, a planned stop kept in memory (2026-12-03)
+
+Choices made for #705 ([node-power.md](node-power.md)), open to correction:
+
+- **A new permission, `servers.power`, not `servers.manage`.** Shutting a machine down can cut off the only way to reach it, so it is `admin` only by default and every request needs step-up. `operator` does not get it; a custom role can.
+- **Root helper with two fixed operations, same pattern as the apt helper.** The agent never runs `systemctl` as root; it leaves a request that names `system.reboot` or `system.poweroff`. Separate units from the apt helper because the commands, and the hardening that can be kept, differ. The helper writes its result before the command, since the machine is going away.
+- **Never offered to a node that is not connected.** There is nothing to receive the command. Turning a node on is a different feature (power state, ping, "Switch on"), written down in #706 and not built here.
+- **Confirmation levels.** Restart: a dialog. Shut down: a dialog and the node's name typed. The hub's own server: a second confirmation, because the dashboard goes with it. Refused while an update of the hub's own server is running.
+- **The planned stop is in memory.** It makes the node show *Restarting* or *Off* and silences `agent_offline` for it; a restart that does not end in 10 minutes shows *Did not come back* and the alert applies again. The alternative, a table, was rejected as more than the feature needs: a hub restart (which is what restarting the hub's own server is) clears it, and the node simply shows its real state afterwards. A planned shut down that outlives the hub is therefore shown as plain offline until #706 gives the hub a state of its own.
+- **Reaching existing installations is `host-sync`'s job** (units written when missing, never rewritten). Not verified on a real machine.
+

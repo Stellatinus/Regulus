@@ -33,6 +33,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | understand managers, backends and apps (RAID, firewall, containers, VPN, Plex and the like; design only) | [Managers, backends and apps](managers-and-apps.md) |
 | read the proposed design for changing a node's type and the guided installation (not implemented) | [Node type changes](node-type-changes.md) |
 | read the proposed design of the web terminal and the file browser of a node (not implemented) | [Web terminal and file browser](node-access.md) |
+| restart or shut down a server from its window | [Restart and shut down a node](node-power.md) |
 | see open ports and the traffic map of the group (design only) | [Network visibility](network-visibility.md) |
 | know how alerts will tell an administrator that a server is offline or a disk is full (design only) | [Alerts](alerts.md) |
 | read the proposed design of the bell and the notification panel (design only, waiting for agreement) | [Notification panel](notifications.md) |

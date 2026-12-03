@@ -73,6 +73,8 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `Heartbeat.apt` (4, `AptState`), `Command.apt_refresh` (7) and `Command.apt_upgrade` (8) were added without a new protocol version: an older hub ignores the field, an older agent never sends it and answers an apt command "unsupported command" (the page then says the agent is too old for it). The update contract is untouched. The helper's files (`apt-apply/request.json` and `result.json`) are new and add-only from here.
 
+`Heartbeat.power` (5, `PowerState`), `Command.power_restart` (9) and `Command.power_shutdown` (10) were added for #705 without a new protocol version, the same way: an older hub ignores the field, an older agent never sends it and answers the commands "unsupported command" (the node window then says `agent_too_old`). The helper's files (`power-apply/request.json` and `result.json`) are new and add-only from here; the only operation names are `system.reboot` and `system.poweroff`.
+
 ## When you change something
 
 1. Changing a `.proto` file: add fields, never reuse a number. Run `make proto` and `make proto-breaking`.
