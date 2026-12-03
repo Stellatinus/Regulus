@@ -628,6 +628,24 @@ describe("UpdatesPage", () => {
     expect(note).toHaveTextContent("sh install.sh --version 0.2.0");
   });
 
+  it("offers only host-sync when the missing units are ones it writes", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            current_version: "0.7.0-beta.1",
+            host: { missing: ["regulus-power.path", "regulus-power.service"] },
+          },
+        },
+      ],
+    });
+    renderPage();
+    const note = await screen.findByRole("status", { name: "Units to refresh" });
+    expect(note).toHaveTextContent("sudo regulus host-sync");
+    expect(note).not.toHaveTextContent("install.sh");
+  });
+
   it("shows nothing about units when there is nothing to refresh", async () => {
     mockHub({ "GET /api/updates": [{ data: base }] });
     renderPage();
