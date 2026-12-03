@@ -196,9 +196,15 @@ describe("the bar of parts of the node window", () => {
     expect(within(tabs).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("has no Ping or Restart, which do nothing yet, and keeps the pencil and the close button", async () => {
+  it("has no Ping, draws Restart and Shut down (#705) between the pencil and the close button, and only for who may", async () => {
     await openWindow(web);
-    expect(screen.queryByRole("button", { name: /Ping|Restart/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ping/ })).not.toBeInTheDocument();
+    const names = ["Edit the node", "Restart the server", "Shut down the server", "Close the node window"];
+    const order = names.map((n) => screen.getByRole("button", { name: n }));
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    await openWindow(web, [web], { ...admin, permissions: ADMIN_PERMISSIONS.filter((p) => p !== "servers.power") });
+    expect(screen.queryByRole("button", { name: /Restart|Shut down/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit the node" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close the node window" })).toBeInTheDocument();
   });

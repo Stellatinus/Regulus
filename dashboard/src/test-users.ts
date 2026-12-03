@@ -4,6 +4,7 @@ import type { PermissionInfo } from "./api";
 export const CATALOGUE: PermissionInfo[] = [
   { id: "servers.read", description: "See the servers and their metrics" },
   { id: "servers.manage", description: "Add, rename and remove servers" },
+  { id: "servers.power", description: "Restart or shut down a server" },
   { id: "layout.edit", description: "Arrange the dashboard" },
   { id: "users.manage", description: "Manage accounts" },
   { id: "roles.manage", description: "Manage roles" },

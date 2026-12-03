@@ -18,6 +18,7 @@ import { ConfirmButton, Layer } from "./ui";
 import { UninstallCommand } from "./UninstallCommand";
 import { daysLeft } from "./CertificateBanner";
 import { General } from "./NodeGeneral";
+import { PowerButtons } from "./NodePower";
 import { FilesPart, TerminalPart } from "./NodeAccess";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 import { PluginFrame } from "./PluginFrame";
@@ -257,6 +258,7 @@ function NodeWindow({
               <path d="M12.5 4.5l3 3M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
             </svg>
           </button>
+          {can(session?.user, "servers.power") && <PowerButtons agent={agent} onChanged={onChanged} />}
           <button type="button" className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={onClose}>
             <CloseIcon />
           </button>

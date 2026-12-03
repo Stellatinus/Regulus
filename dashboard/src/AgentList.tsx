@@ -108,7 +108,10 @@ export function versionNote(a: Agent, t: Translator): string {
 // connected only to be updated) has an update to make.
 export const needsUpdate = (a: Agent) => a.compatibility === "behind" || a.compatibility === "too_old" || a.update_only === true;
 
-export const statusLabel = (a: Agent, t: Translator) => t(STATUS_LABEL[a.status]);
+// A stop somebody asked for (#705) replaces the plain status: "Restarting" or
+// "Off" says more than "Offline" for a node that was meant to go away.
+export const statusLabel = (a: Agent, t: Translator) =>
+  a.power_state ? t(`nodes.power.state.${a.power_state}` as MessageKey) : t(STATUS_LABEL[a.status]);
 
 // agentRole is the node role of a server. A hub older than 0.3.0-alpha.2 does
 // not send it: the built-in agent ("local") is then the hub, the rest agents.

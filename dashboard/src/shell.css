@@ -4255,3 +4255,42 @@ label.update-check input {
     width: 100%;
   }
 }
+
+/* Restart and Shut down in the node window (#705): orange and red, between the
+   pencil and the X. */
+.node-power,
+button.node-power {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+.node-power-restart {
+  color: var(--warn);
+}
+.node-power-shutdown {
+  color: var(--crit);
+}
+.node-power-restart:hover:not(:disabled) {
+  border-color: var(--warn);
+}
+.node-power-shutdown:hover:not(:disabled) {
+  border-color: var(--crit);
+}
+.node-power:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.power-confirm-restart {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.power-confirm-shutdown {
+  color: var(--crit);
+  border-color: var(--crit);
+}

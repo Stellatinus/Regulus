@@ -35,6 +35,11 @@ export interface Agent {
   last_heartbeat: string | null;
   metrics_at: string | null;
   uptime_seconds: number | null;
+  // A restart or shut down somebody asked for (#705): restarting,
+  // shutting_down, off or restart_timeout; absent otherwise.
+  power_state?: "restarting" | "shutting_down" | "off" | "restart_timeout";
+  power_by?: string;
+  power_at?: string;
   // When the agent's client certificate ends (RFC 3339). Absent for the
   // built-in agent, and for an agent enrolled before the hub kept the date
   // until it next connects.
@@ -572,6 +577,32 @@ export const revokeEnrollmentToken = (id: string) =>
 
 export const renameAgent = (id: string, name: string) =>
   request<void>("PATCH", `/api/agents/${encodeURIComponent(id)}`, { name });
+
+// The power state of a node (GET /api/agents/{id}/power, #705): whether Restart
+// and Shut down work, why not (a code), and the stop somebody asked for.
+export interface NodePower {
+  available: boolean;
+  reason?: string;
+  state?: "restarting" | "shutting_down" | "off" | "restart_timeout";
+  by?: string;
+  at?: string;
+  is_hub?: boolean;
+}
+
+export const fetchNodePower = (id: string, signal?: AbortSignal) =>
+  request<NodePower>("GET", `/api/agents/${encodeURIComponent(id)}/power`, undefined, signal);
+
+// restartNode and shutDownNode need the password again (step-up). A shut down
+// sends the node's name, typed to confirm; the hub's own server also sends
+// confirmHub, the second confirmation.
+export const restartNode = (id: string, confirmHub = false) =>
+  request<{ action: string; state: string }>("POST", `/api/agents/${encodeURIComponent(id)}/restart`, { confirm_hub: confirmHub });
+
+export const shutDownNode = (id: string, confirmName: string, confirmHub = false) =>
+  request<{ action: string; state: string }>("POST", `/api/agents/${encodeURIComponent(id)}/shutdown`, {
+    confirm_name: confirmName,
+    confirm_hub: confirmHub,
+  });
 
 export const revokeAgent = (id: string) =>
   request<void>("DELETE", `/api/agents/${encodeURIComponent(id)}`, {});
