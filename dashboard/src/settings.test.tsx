@@ -53,6 +53,85 @@ afterEach(() => {
   window.location.hash = "";
 });
 
+describe("Settings, Security", () => {
+  it("keeps the terminal over HTTP off, asks twice and then turns it on", async () => {
+    window.location.hash = "#/settings/security";
+    let on = false;
+    const put = vi.fn();
+    mockHub({
+      "GET /api/settings/terminal-http": () => ({ data: { terminal_over_http: on } }),
+      "PUT /api/settings/terminal-http": () => {
+        put();
+        on = true;
+        return { data: { terminal_over_http: on } };
+      },
+    });
+    const user = userEvent.setup();
+    renderAs(<SettingsPage />);
+    expect(await screen.findByText("Off: the terminal needs HTTPS.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Enable terminal over HTTP/ }));
+    // First confirmation: a warning.
+    expect(screen.getByRole("dialog", { name: "Enable the terminal over HTTP?" })).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "I understand, continue" }));
+    // Second: a word to type; the button stays off until it is right.
+    const enable = screen.getByRole("button", { name: "Enable it" });
+    expect(enable).toBeDisabled();
+    await user.type(screen.getByRole("textbox"), "HTTP");
+    expect(enable).toBeEnabled();
+    await user.click(enable);
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("On: the terminal works over plain HTTP.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Disable terminal over HTTP" })).toBeInTheDocument();
+  });
+
+  it("does not turn it on when the first confirmation is cancelled", async () => {
+    window.location.hash = "#/settings/security";
+    const put = vi.fn();
+    mockHub({
+      "GET /api/settings/terminal-http": () => ({ data: { terminal_over_http: false } }),
+      "PUT /api/settings/terminal-http": () => {
+        put();
+        return { data: { terminal_over_http: true } };
+      },
+    });
+    const user = userEvent.setup();
+    renderAs(<SettingsPage />);
+    await user.click(await screen.findByRole("button", { name: /Enable terminal over HTTP/ }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(put).not.toHaveBeenCalled();
+    expect(screen.getByText("Off: the terminal needs HTTPS.")).toBeInTheDocument();
+  });
+
+  it("turns it off with one click", async () => {
+    window.location.hash = "#/settings/security";
+    const put = vi.fn();
+    mockHub({
+      "GET /api/settings/terminal-http": () => ({ data: { terminal_over_http: true } }),
+      "PUT /api/settings/terminal-http": () => {
+        put();
+        return { data: { terminal_over_http: false } };
+      },
+    });
+    const user = userEvent.setup();
+    renderAs(<SettingsPage />);
+    await user.click(await screen.findByRole("button", { name: "Disable terminal over HTTP" }));
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("Off: the terminal needs HTTPS.")).toBeInTheDocument();
+  });
+
+  it("is read only for someone without users.manage", async () => {
+    window.location.hash = "#/settings/security";
+    mockHub({ "GET /api/settings/terminal-http": () => ({ data: { terminal_over_http: false } }) });
+    const viewer: User = { ...admin, role: "operator", permissions: ["settings.view"] };
+    renderAs(<SettingsPage />, viewer);
+    expect(await screen.findByRole("button", { name: /Enable terminal over HTTP/ })).toBeDisabled();
+    expect(screen.getByText("Only an administrator can change this.")).toBeInTheDocument();
+  });
+});
+
 describe("Settings", () => {
   it("lists the categories in two groups and opens the one in the address", async () => {
     window.location.hash = "#/settings/appearance";
@@ -64,6 +143,7 @@ describe("Settings", () => {
       "Lab",
       "Plugins, apps, automations",
       "Network and core",
+      "Security",
       "Database",
       "Metrics and telemetry",
       "Backup",

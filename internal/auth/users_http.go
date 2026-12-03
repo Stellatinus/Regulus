@@ -87,7 +87,8 @@ func APIRoutes(s *Service) []Route {
 		{"POST /api/account/reauth", RequireJSON(http.HandlerFunc(s.handleReauth))},
 	}
 	routes = append(routes, tokenRoutes(s)...)
-	return append(routes, twoFactorRoutes(s)...)
+	routes = append(routes, twoFactorRoutes(s)...)
+	return append(routes, hubSecurityRoutes(s)...)
 }
 
 func (s *Service) fail(w http.ResponseWriter, err error) {

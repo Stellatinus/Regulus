@@ -230,6 +230,16 @@ function Version({
   const low = status.lower_level;
   // Units an update from the dashboard left behind (#254).
   const host = status.host;
+  // `regulus host-sync` writes the units of the plugin store, the system
+  // packages and the power helpers when they are missing (internal/hostsync);
+  // it never rewrites a unit that exists, and it does not know the others.
+  const syncable = (u: string) =>
+    /^regulus-(agent-)?(power|apt)\.(path|service)$/.test(u) ||
+    /^regulus-plugin-apply\.(path|service)$/.test(u);
+  const hostSyncUnits = (host?.missing ?? []).filter(syncable);
+  const needsInstaller =
+    (host?.differ?.length ?? 0) > 0 ||
+    (host?.missing ?? []).some((u) => !syncable(u));
   const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
@@ -360,10 +370,20 @@ function Version({
               })}
             </p>
           )}
-          <p>{t("updates.host.fix")}</p>
-          <pre className="notes">
-            {`curl -fsSLO https://github.com/Stellatinus/Regulus/releases/download/v${status.current_version}/install.sh && sh install.sh --version ${status.current_version}`}
-          </pre>
+          {hostSyncUnits.length > 0 && (
+            <>
+              <p>{t("updates.host.syncFix")}</p>
+              <pre className="notes">sudo regulus host-sync</pre>
+            </>
+          )}
+          {needsInstaller && (
+            <>
+              <p>{t("updates.host.fix")}</p>
+              <pre className="notes">
+                {`curl -fsSLO https://github.com/Stellatinus/Regulus/releases/download/v${status.current_version}/install.sh && sh install.sh --version ${status.current_version}`}
+              </pre>
+            </>
+          )}
         </div>
       )}
 

@@ -134,6 +134,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.token_expiry_invalid": "La durata deve essere da 1 a {max} giorni.",
   "hub.error.token_limit": "Un account può avere {max} token: revocane uno prima.",
   "hub.error.role_description_length": "La descrizione deve avere al massimo {max} caratteri.",
+  "hub.error.terminal_over_http_missing": "Indica se il terminale via HTTP deve essere attivo o no.",
   "hub.error.policy_invalid": "Il criterio deve essere off, admins o all.",
   "hub.error.agent_not_found": "L'hub non conosce quel server.",
   "hub.error.agent_not_enrolled": "Nessun server registrato ha questo id.",

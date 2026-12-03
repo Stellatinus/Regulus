@@ -135,6 +135,8 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.host.missing": "Queste unit non sono installate: {units}.",
   "updates.host.fix":
     "Se non le hai modificate tu, aggiornale una volta da un terminale su questo server:",
+  "updates.host.syncFix":
+    "Per installare solo le unit mancanti (nient'altro viene reinstallato), lancia su questo server:",
   "updates.lower.label": "Livello meno stabile",
   "updates.lower.warning":
     "Stai usando {fromLevel} {fromVersion} e questo installa {toLevel} {toVersion}, un livello meno stabile.",
@@ -319,7 +321,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "Questo server non usa apt, quindi qui non c'è nulla da gestire.",
   "updates.apt.refresh": "Aggiorna lista",
   "updates.apt.refreshing": "Aggiornamento…",
-  "updates.apt.upgrade": "Aggiorna {count}",
+  "updates.apt.upgrade": "Aggiorna tutti ({count})",
   "updates.apt.upgradeSecurity": "Solo sicurezza ({count})",
   "updates.apt.working": "In corso…",
   "updates.apt.more": "+{count} altri",

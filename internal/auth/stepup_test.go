@@ -22,6 +22,7 @@ var stepUpRoutes = []struct {
 	{"DELETE", "/api/users/gina/two-factor", struct{}{}},
 	{"DELETE", "/api/users/gina", struct{}{}},
 	{"PUT", "/api/settings/security", map[string]any{"two_factor_policy": "admins"}},
+	{"PUT", "/api/settings/terminal-http", map[string]any{"terminal_over_http": true}},
 	{"POST", "/api/roles", map[string]any{"name": "helpdesk", "permissions": []string{"servers.read"}}},
 	{"PATCH", "/api/roles/helpdesk", map[string]any{"description": "x"}},
 	{"DELETE", "/api/roles/helpdesk", struct{}{}},

@@ -417,6 +417,29 @@ func TestPlainHTTPIsRefusedUnlessLoopback(t *testing.T) {
 	}
 }
 
+func TestPlainHTTPIsAllowedOnceAnAdministratorTurnsItOn(t *testing.T) {
+	r := newTermRig(t, true)
+	path := "/api/agents/" + r.id + "/terminal/ticket"
+	remote := "203.0.113.9:4000"
+
+	if rec := r.admin.doFrom(remote, false, "POST", path, struct{}{}); rec.Code != http.StatusForbidden {
+		t.Fatalf("by default: %d %s", rec.Code, rec.Body)
+	}
+	var admin auth.User
+	if err := r.h.auth.SetTerminalOverHTTP(context.Background(), admin, true); err != nil {
+		t.Fatal(err)
+	}
+	if rec := r.admin.doFrom(remote, false, "POST", path, struct{}{}); rec.Code != http.StatusOK {
+		t.Errorf("after turning it on: %d %s", rec.Code, rec.Body)
+	}
+	if err := r.h.auth.SetTerminalOverHTTP(context.Background(), admin, false); err != nil {
+		t.Fatal(err)
+	}
+	if rec := r.admin.doFrom(remote, false, "POST", path, struct{}{}); rec.Code != http.StatusForbidden {
+		t.Errorf("after turning it off again: %d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestTheNodeTurningItOffDeletesTheKeyAndEndsTheSessions(t *testing.T) {
 	r := newTermRig(t, true)
 	c := r.open(r.admin, 80, 24)

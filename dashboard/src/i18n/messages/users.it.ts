@@ -198,6 +198,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.two_factor_disabled": "due fattori disattivati",
   "users.event.two_factor_enabled": "due fattori attivati",
   "users.event.two_factor_policy_changed": "politica dei due fattori cambiata",
+  "users.event.terminal_over_http_changed": "terminale via HTTP cambiato",
   "users.event.two_factor_reset": "due fattori reimpostati",
   "users.event.update_agent_failed": "aggiornamento del server non riuscito",
   "users.event.update_agent_updated": "server aggiornato",

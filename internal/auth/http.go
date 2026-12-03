@@ -353,7 +353,7 @@ func ErrorCodes() []string {
 // inputCodes are the codes of inputErr (service.go), one per validation.
 var inputCodes = []string{
 	"username_invalid", "password_too_short", "password_too_long", "new_password_length", "account_disabled",
-	"role_name_invalid", "role_name_builtin", "role_unknown", "permission_unknown", "role_description_length", "policy_invalid",
+	"role_name_invalid", "role_name_builtin", "role_unknown", "permission_unknown", "role_description_length", "policy_invalid", "terminal_over_http_missing",
 	"token_name_invalid", "token_permissions_none", "token_permission_forbidden", "token_permission_not_held",
 	"token_no_expiry_forbidden", "token_expiry_invalid", "token_limit",
 }

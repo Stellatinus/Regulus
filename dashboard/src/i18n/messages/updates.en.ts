@@ -131,6 +131,8 @@ export const updates = {
   "updates.host.missing": "These units are not installed: {units}.",
   "updates.host.fix":
     "If you did not change them yourself, refresh them once from a terminal on this server:",
+  "updates.host.syncFix":
+    "To install only the missing helper units (nothing else is reinstalled), run on this server:",
   "updates.lower.label": "Less stable level",
   "updates.lower.warning":
     "You are on {fromLevel} {fromVersion} and this installs {toLevel} {toVersion}, a less stable level.",
@@ -314,7 +316,7 @@ export const updates = {
     "This server does not use apt, so there is nothing to manage here.",
   "updates.apt.refresh": "Refresh list",
   "updates.apt.refreshing": "Refreshing…",
-  "updates.apt.upgrade": "Upgrade {count}",
+  "updates.apt.upgrade": "Upgrade all ({count})",
   "updates.apt.upgradeSecurity": "Security only ({count})",
   "updates.apt.working": "Working…",
   "updates.apt.more": "+{count} more",
