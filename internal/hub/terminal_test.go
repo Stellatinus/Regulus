@@ -720,3 +720,36 @@ func TestConnectionFailuresAreReportedToTheBrowser(t *testing.T) {
 		t.Errorf("no sshd: reason = %q", reason)
 	}
 }
+
+// A state-changing request that is not JSON is refused with 415, the ticket
+// request included: the dashboard must send Content-Type (#699).
+func TestTheTicketRequestWithoutJSONIsRefused(t *testing.T) {
+	r := newTermRig(t, true)
+	path := "/api/agents/" + r.id + "/terminal/ticket"
+	rec := r.admin.raw("POST", path, "", "")
+	if rec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("no Content-Type: %d %s", rec.Code, rec.Body)
+	}
+	// The same request with an empty JSON body (what the dashboard sends) passes
+	// the content check and is judged on its merits.
+	if rec := r.admin.doLocal("POST", path, struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("an empty JSON body: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// The state of the node's sshd that an agent reports reaches the API while the
+// state is not on, and an unknown word is dropped (#697).
+func TestTheSSHStatusCarriesWhatTheNodeSaysAboutSshd(t *testing.T) {
+	r := newTermRig(t, false)
+	path := "/api/agents/" + r.id + "/ssh"
+	for _, tc := range []struct{ sent, want string }{{"missing", "missing"}, {"stopped", "stopped"}, {"bogus", ""}, {"", ""}} {
+		r.node.setAccess(&agentv1.SshAccess{Enabled: false, Sshd: tc.sent})
+		r.waitState(SSHOff)
+		waitFor(t, "the sshd state to be noted", func() bool {
+			rec := r.admin.doLocal("GET", path, nil)
+			var body struct{ Sshd string }
+			_ = json.Unmarshal(rec.Body.Bytes(), &body)
+			return body.Sshd == tc.want
+		})
+	}
+}

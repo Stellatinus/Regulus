@@ -55,7 +55,7 @@ const point: MetricsPoint = {
 };
 
 // The answer of GET /api/agents/{id}/ssh.
-let ssh: { state: string; username?: string } = { state: "off" };
+let ssh: { state: string; username?: string; sshd?: string } = { state: "off" };
 
 function mockHub(agent: Agent) {
   vi.stubGlobal(
@@ -196,9 +196,15 @@ describe("the bar of parts of the node window", () => {
     expect(within(tabs).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("has no Ping or Restart, which do nothing yet, and keeps the pencil and the close button", async () => {
+  it("has no Ping, draws Restart and Shut down (#705) between the pencil and the close button, and only for who may", async () => {
     await openWindow(web);
-    expect(screen.queryByRole("button", { name: /Ping|Restart/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ping/ })).not.toBeInTheDocument();
+    const names = ["Edit the node", "Restart the server", "Shut down the server", "Close the node window"];
+    const order = names.map((n) => screen.getByRole("button", { name: n }));
+    for (let i = 1; i < order.length; i++) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    cleanup();
+    await openWindow(web, [web], { ...admin, permissions: ADMIN_PERMISSIONS.filter((p) => p !== "servers.power") });
+    expect(screen.queryByRole("button", { name: /Restart|Shut down/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit the node" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close the node window" })).toBeInTheDocument();
   });
@@ -223,15 +229,30 @@ describe("the terminal part of the node window", () => {
     return u;
   };
 
-  it("says SSH access is off on the node, and how to turn it on there", async () => {
+  it("says SSH access is off on the node, and lists the steps to turn it on there (#697)", async () => {
     ssh = { state: "off" };
     await open();
     expect(await screen.findByText("SSH access is off on this node")).toBeInTheDocument();
-    expect(screen.getByText(/On the node, open the Regulus console and choose Settings → SSH terminal → Enable, or run:/)).toBeInTheDocument();
-    expect(screen.getByText("sudo regulus node-access enable")).toBeInTheDocument();
+    const steps = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(steps[0]).toMatch(/^Install and start the OpenSSH server.*sudo apt install openssh-server.*sudo systemctl enable --now ssh/);
+    expect(steps[1]).toMatch(/sudo regulus node-access enable$/);
+    expect(steps[2]).toBe("Press Check again here.");
+    expect(screen.getByText(/Each server that should have a terminal needs them, the hub's own machine included/)).toBeInTheDocument();
+    expect(screen.getByText(/Regulus installs and changes nothing until you run the command on the node/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("SSH off")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
     expect(document.querySelector(".term-tabs")).toBeNull();
+  });
+
+  it("says that sshd is missing or stopped when the node reports it, (#697)", async () => {
+    ssh = { state: "off", sshd: "missing" };
+    await open();
+    expect(await screen.findByRole("alert")).toHaveTextContent("The node says its OpenSSH server (sshd) is not installed: do step 1 first.");
+    cleanup();
+    ssh = { state: "off", sshd: "stopped" };
+    await open();
+    expect(await screen.findByRole("alert")).toHaveTextContent("installed but not running");
   });
 
   it("tells a missing key and an agent that is too old apart", async () => {

@@ -84,6 +84,8 @@ The minimum the program must do. Verification of these requirements lists the sy
 
 The advanced functions. Run after the standard level passed. Verification of these requirements lists the system as working at the advanced level.
 
+- **Restart and shut down a node** (#705, [node power](node-power.md); not run on a real machine yet): on a connected node of an installation made before this version and updated from the dashboard, `regulus-agent-power.path` (or `regulus-power.path` on the hub's server) exists and is enabled after the update (host-sync); the restart button asks for the password, the machine restarts, the node shows *Restarting* and then connects again with no *Offline* alert; the shut down button needs the node's name typed, and the machine powers off and shows *Off*; the hub's own server asks a second time; a person without `servers.power` sees no buttons; a node that is not connected has none.
+
 **Terminal**
 
 - a terminal opened from the dashboard of a node with SSH access on: the shell works, and the quick commands and a two-step chain (*Update system*) run to the end with their exit status (#236)
@@ -159,6 +161,8 @@ The advanced functions. Run after the standard level passed. Verification of the
 ## Complete
 
 Everything: all of **Standard**, all of **Advanced**, and the rest below.
+
+- **Restart and shut down** (#705): all of the Advanced line above on a real machine, plus: a node whose agent is from the previous release shows the buttons disabled with *the agent is too old*; a restart that does not bring the node back in 10 minutes shows *Did not come back* and the lost-node alert fires; the audit log has `node_restart_requested`, `node_shutdown_requested`, `node_power_result` and, for a refusal, `node_power_denied`; restarting the hub's own server brings the dashboard back with no stop shown.
 
 **Dashboard**
 

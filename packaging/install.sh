@@ -489,7 +489,7 @@ running_systemd() { [ -d /run/systemd/system ]; }
 # stop_agent_units stops and disables everything the package set up for the agent.
 stop_agent_units() {
 	running_systemd || return 0
-	for u in regulus-agent-update.path regulus-agent.service regulus-agent-update.service regulus-update.path regulus-update-recover.service regulus-update-confirm.service regulus-plugin-apply.path regulus-apt.path regulus-agent-apt.path; do
+	for u in regulus-agent-update.path regulus-agent.service regulus-agent-update.service regulus-update.path regulus-update-recover.service regulus-update-confirm.service regulus-plugin-apply.path regulus-apt.path regulus-agent-apt.path regulus-power.path regulus-agent-power.path; do
 		$SUDO systemctl disable --now "$u" >/dev/null 2>&1 || true
 	done
 }
@@ -1029,6 +1029,11 @@ enable_self_update() {
 	apt_unit=regulus-apt.path
 	[ "$role" != agent ] || apt_unit=regulus-agent-apt.path
 	$SUDO systemctl enable --now "$apt_unit" || warn "could not enable $apt_unit: refreshing and upgrading the system packages from the dashboard will not work until it is enabled"
+	# The root helper of the power commands (restart and shut down from the node
+	# window): two fixed operations, on a hub and on an agent.
+	power_unit=regulus-power.path
+	[ "$role" != agent ] || power_unit=regulus-agent-power.path
+	$SUDO systemctl enable --now "$power_unit" || warn "could not enable $power_unit: restarting and shutting down this machine from the dashboard will not work until it is enabled"
 	# They only do something when the machine starts with an update unsettled
 	# (a power cut in the middle of one): the first puts things right before
 	# Regulus starts, the second checks the new version once it has started.

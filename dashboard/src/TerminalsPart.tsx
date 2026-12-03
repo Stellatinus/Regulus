@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { apiErrorText, fetchQuickCommands, type Agent, type QuickCommand } from "./api";
+import { ApiError, REAUTH_REQUIRED, apiErrorText, fetchQuickCommands, requestTerminalTicket, type Agent, type QuickCommand } from "./api";
 import { useT } from "./i18n";
 import { QuickCommandsEditor } from "./QuickCommandsEditor";
 import { TerminalSession } from "./TerminalSession";
 import {
+  MAX_SHARED,
   MAX_TERMINALS,
   NAME_MAX,
   canChooseView,
@@ -91,10 +92,29 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
 
   const update = useCallback((fn: (l: Layout) => Layout) => setLayout((l) => fn(l)), []);
 
-  const add = () => {
-    if (layout.terms.length >= MAX_TERMINALS) return;
+  // A new terminal: the identity is confirmed first (the ticket request asks
+  // for the step-up when the proof is old), and the tab is made only after
+  // that. Cancelling leaves the window as it was, with no tab and no error
+  // (#701). The ticket is handed to the new tab, which uses it to connect.
+  const [tickets, setTickets] = useState<Record<string, string>>({});
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const add = async () => {
+    if (adding || layout.terms.length >= MAX_TERMINALS) return;
+    setAdding(true);
+    setAddError(null);
+    let ticket: string;
+    try {
+      ticket = await requestTerminalTicket(agent.id);
+    } catch (err) {
+      setAdding(false);
+      if (!(err instanceof ApiError && err.code === REAUTH_REQUIRED)) setAddError(apiErrorText(t, err));
+      return;
+    }
+    setAdding(false);
     const id = newId();
     const name = nextName(layout.terms, t("nodes.terminal.tabs.defaultName"));
+    setTickets((m) => ({ ...m, [id]: ticket }));
     setMade((m) => [...m, id]);
     setFresh((f) => [...f, id]);
     update((l) => ({ ...l, terms: [...l.terms, { id, name }], selected: id }));
@@ -201,6 +221,14 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
 
   return (
     <div className="node-body fill term-part">
+      {addError !== null && (
+        <div className="ssh-chain failed" role="alert">
+          <span>{t("nodes.terminal.tabs.addError", { message: addError })}</span>
+          <button type="button" className="ssh-chain-dismiss" onClick={() => setAddError(null)}>
+            {t("nodes.terminal.quick.dismiss")}
+          </button>
+        </div>
+      )}
       <div className="term-bar">
         <div
           className="term-tabs"
@@ -281,7 +309,7 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
                     <path d="M12.5 4.5l3 3M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
                   </svg>
                 </button>
-                <button type="button" className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.park", { name: tm.name })} title={t("nodes.terminal.tabs.park", { name: tm.name })} onClick={() => park(tm.id)}>
+                <button type="button" className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.park", { name: tm.name })} title={t("nodes.terminal.tabs.parkHint", { name: tm.name, max: MAX_SHARED })} onClick={() => park(tm.id)}>
                   <svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                     <path d="M10 4v11M5 11l5 5 5-5" />
                   </svg>
@@ -299,8 +327,8 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
             className="term-tab-add"
             aria-label={t("nodes.terminal.tabs.new")}
             title={layout.terms.length >= MAX_TERMINALS ? t("nodes.terminal.tabs.max", { count: MAX_TERMINALS }) : t("nodes.terminal.tabs.new")}
-            disabled={layout.terms.length >= MAX_TERMINALS}
-            onClick={add}
+            disabled={adding || layout.terms.length >= MAX_TERMINALS}
+            onClick={() => void add()}
           >
             <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M10 4v12M4 10h12" />
@@ -345,6 +373,7 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
                 name={tm.name}
                 visible={visible}
                 autoOpen={fresh.includes(id)}
+                initialTicket={tickets[id]}
                 quick={quick.commands}
                 quickError={quick.error}
                 onOutput={() => setActivity((a) => (a.includes(id) ? a : [...a, id]))}
@@ -356,7 +385,7 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
         {layout.terms.length === 0 && (
           <div className="term-empty" role="status">
             <p>{t("nodes.terminal.tabs.empty")}</p>
-            <button type="button" className="primary-cta-btn" onClick={add}>
+            <button type="button" className="primary-cta-btn" disabled={adding} onClick={() => void add()}>
               {t("nodes.terminal.tabs.new")}
             </button>
           </div>
@@ -381,7 +410,7 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
           onDragLeave={() => setOverDock(false)}
           onDrop={dropOnDock}
         >
-          <span className="term-dock-title">{t("nodes.terminal.dock.title")}</span>
+          <span className="term-dock-title" title={t("nodes.terminal.dock.explain", { max: MAX_SHARED })}>{t("nodes.terminal.dock.title")}</span>
           {parked.length === 0 && <span className="term-dock-drop">{t("nodes.terminal.dock.drop")}</span>}
           {parked.map((tm) => (
             <span key={tm.id} className="term-dock-chip" data-testid="dock-chip">

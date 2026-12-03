@@ -35,6 +35,11 @@ export interface Agent {
   last_heartbeat: string | null;
   metrics_at: string | null;
   uptime_seconds: number | null;
+  // A restart or shut down somebody asked for (#705): restarting,
+  // shutting_down, off or restart_timeout; absent otherwise.
+  power_state?: "restarting" | "shutting_down" | "off" | "restart_timeout";
+  power_by?: string;
+  power_at?: string;
   // When the agent's client certificate ends (RFC 3339). Absent for the
   // built-in agent, and for an agent enrolled before the hub kept the date
   // until it next connects.
@@ -158,6 +163,17 @@ const HUB_ERROR_CODES = new Set([
   "terminal_ssh_key_missing",
   "terminal_ssh_unsupported",
   "terminal_node_offline",
+  "power_unavailable",
+  "power_offline",
+  "power_update_only",
+  "power_agent_too_old",
+  "power_no_helper",
+  "power_disabled",
+  "power_busy",
+  "power_update_running",
+  "power_name_mismatch",
+  "power_hub_confirm_required",
+  "power_failed",
   "terminal_ticket_invalid",
   "terminal_insecure",
   "terminal_limit_user",
@@ -354,14 +370,17 @@ async function request<T>(
   blob = false,
 ): Promise<T> {
   let res: Response;
+  const sendsBody = body !== undefined || (method !== "GET" && method !== "HEAD");
   try {
     res = await fetch(path, {
       method,
       signal,
       credentials: "same-origin",
-      headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // The hub refuses a state-changing request that is not JSON
+      // (auth.RequireJSON, 415), even one with no data to send: a body-less
+      // POST, PUT, PATCH or DELETE therefore sends an empty object (#699).
+      headers: sendsBody ? { "Content-Type": "application/json" } : undefined,
+      body: sendsBody ? JSON.stringify(body ?? {}) : undefined,
     });
   } catch (err) {
     // An abort is the caller's doing, not a failure to report.
@@ -558,6 +577,32 @@ export const revokeEnrollmentToken = (id: string) =>
 
 export const renameAgent = (id: string, name: string) =>
   request<void>("PATCH", `/api/agents/${encodeURIComponent(id)}`, { name });
+
+// The power state of a node (GET /api/agents/{id}/power, #705): whether Restart
+// and Shut down work, why not (a code), and the stop somebody asked for.
+export interface NodePower {
+  available: boolean;
+  reason?: string;
+  state?: "restarting" | "shutting_down" | "off" | "restart_timeout";
+  by?: string;
+  at?: string;
+  is_hub?: boolean;
+}
+
+export const fetchNodePower = (id: string, signal?: AbortSignal) =>
+  request<NodePower>("GET", `/api/agents/${encodeURIComponent(id)}/power`, undefined, signal);
+
+// restartNode and shutDownNode need the password again (step-up). A shut down
+// sends the node's name, typed to confirm; the hub's own server also sends
+// confirmHub, the second confirmation.
+export const restartNode = (id: string, confirmHub = false) =>
+  request<{ action: string; state: string }>("POST", `/api/agents/${encodeURIComponent(id)}/restart`, { confirm_hub: confirmHub });
+
+export const shutDownNode = (id: string, confirmName: string, confirmHub = false) =>
+  request<{ action: string; state: string }>("POST", `/api/agents/${encodeURIComponent(id)}/shutdown`, {
+    confirm_name: confirmName,
+    confirm_hub: confirmHub,
+  });
 
 export const revokeAgent = (id: string) =>
   request<void>("DELETE", `/api/agents/${encodeURIComponent(id)}`, {});
@@ -1525,8 +1570,13 @@ export const callPluginOp = (id: string, op: string, params?: unknown) =>
 // for the hub) or "unsupported" (an agent too old to know about it).
 export type SshState = "off" | "on" | "key_missing" | "unsupported";
 
+// The OpenSSH server of the node as the agent reported it (#697); absent when
+// the node is not connected, SSH access is on, or the agent is too old to say.
+export type SshdState = "missing" | "stopped" | "running";
+
 export interface SshStatus {
   state: SshState;
+  sshd?: SshdState;
   username?: string;
   since?: string;
 }
@@ -1538,7 +1588,7 @@ export const fetchSshStatus = (id: string, signal?: AbortSignal) =>
 // opens the terminal socket. It needs the step-up (permission terminal.open):
 // request() opens the password dialog and repeats the request by itself.
 export const requestTerminalTicket = (id: string) =>
-  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`).then((r) => r.ticket);
+  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`, {}).then((r) => r.ticket);
 
 // terminalSocketURL is the WebSocket address of a terminal session; binary
 // frames both ways are the terminal's bytes.

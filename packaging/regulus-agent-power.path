@@ -1,0 +1,14 @@
+[Unit]
+Description=Restart or shut down this machine when an administrator asked for it from the dashboard
+Documentation=https://github.com/Stellatinus/Regulus
+
+[Path]
+# The agent (an unprivileged user) leaves this file when an
+# administrator restarts or shuts down this server from the node
+# window. It names one of two fixed operations (system.reboot, system.poweroff)
+# and nothing else: regulus-agent-power.service checks the name itself.
+PathExists=/var/lib/regulus-agent/power-apply/request.json
+Unit=regulus-agent-power.service
+
+[Install]
+WantedBy=multi-user.target

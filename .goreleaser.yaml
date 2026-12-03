@@ -69,6 +69,16 @@ nfpms:
         dst: /usr/lib/systemd/system/regulus-agent-apt.path
       - src: packaging/regulus-agent-apt.service
         dst: /usr/lib/systemd/system/regulus-agent-apt.service
+      # The root helper of the power commands (restart, shut down a node from the
+      # dashboard, #705): two fixed operations, for the hub's server and an agent.
+      - src: packaging/regulus-power.path
+        dst: /usr/lib/systemd/system/regulus-power.path
+      - src: packaging/regulus-power.service
+        dst: /usr/lib/systemd/system/regulus-power.service
+      - src: packaging/regulus-agent-power.path
+        dst: /usr/lib/systemd/system/regulus-agent-power.path
+      - src: packaging/regulus-agent-power.service
+        dst: /usr/lib/systemd/system/regulus-agent-power.service
       - src: packaging/regulus-agent-update.path
         dst: /usr/lib/systemd/system/regulus-agent-update.path
       - src: packaging/regulus-agent-update.service

@@ -19,6 +19,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -70,6 +71,9 @@ type Options struct {
 	// SSHAuthorizedKeys is the file whose presence says SSH access is on
 	// (default /etc/regulus/ssh/authorized_keys); tests change it.
 	SSHAuthorizedKeys string
+	// SSHDState reads the state of the node's sshd ("missing", "stopped",
+	// "running" or ""); nil reads the real machine. Tests set it.
+	SSHDState func() string
 	// SSHDialAddr is where the node's sshd listens (default 127.0.0.1 and the
 	// Port of its configuration, 22 without one); tests change it.
 	SSHDialAddr string
@@ -81,6 +85,10 @@ type Options struct {
 	// value reports nothing, which the hub shows as "this server does not
 	// report its packages".
 	Apt AptOptions
+	// Power turns on the restart and shutdown of the machine from the hub
+	// (#705), through the root helper. The zero value reports the commands as
+	// disabled.
+	Power PowerOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -118,6 +126,10 @@ type agent struct {
 	// unreadable handoff file to one log line.
 	tunnels          atomic.Int32
 	handoffErrLogged atomic.Bool
+	// The last reading of the node's sshd state and when it was taken (ssh.go).
+	sshdMu   sync.Mutex
+	sshdLast string
+	sshdAt   time.Time
 
 	// The state of the packages (apt.go): the last one read, the one the hub
 	// was told (this session's loop only), a signal that the state changed so
@@ -127,6 +139,8 @@ type agent struct {
 	aptReported *agentv1.AptState
 	aptChanged  chan struct{}
 	aptBusy     atomic.Bool
+	// powerBusy is set from a power command until the machine goes down (power.go).
+	powerBusy atomic.Bool
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
@@ -388,6 +402,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_AptRefresh:
 				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, results)
 				continue
+			case *agentv1.Command_PowerRestart:
+				a.startPower(ctx, cmd.GetId(), power.OpReboot, results)
+				continue
+			case *agentv1.Command_PowerShutdown:
+				a.startPower(ctx, cmd.GetId(), power.OpPoweroff, results)
+				continue
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
 				if k.AptUpgrade.GetSecurityOnly() {
@@ -436,7 +456,7 @@ func (a *agent) startUpdate(ctx context.Context, id string, au *agentv1.ApplyUpd
 // that refuses a request changes nothing and does not restart the agent, so no
 // Hello would tell the hub.
 func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reported **agentv1.UpdateResult) error {
-	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess()}
+	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess(), Power: a.powerState()}
 	cur := a.lastUpdateResult()
 	newResult := cur != nil && !proto.Equal(cur, *reported)
 	if newResult {

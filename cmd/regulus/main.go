@@ -1,10 +1,11 @@
 // Command regulus is the single Regulus executable. The role it plays is
 // chosen with a subcommand; without one it opens the console. node-access
 // turns SSH access for the dashboard's terminal on or off on the machine it
-// runs on (root for enable and disable). Four subcommands are root helpers:
+// runs on (root for enable and disable). Five subcommands are root helpers:
 // update-apply (core updates), plugin-apply (install, update and remove a
-// plugin of the Store) and apt-apply (refresh and upgrade the operating
-// system's packages, three fixed operations), which systemd starts for the hub
+// plugin of the Store), apt-apply (refresh and upgrade the operating
+// system's packages, three fixed operations) and power-apply (restart or power
+// off the machine, two fixed operations), which systemd starts for the hub
 // and which do nothing unless it left a request, and host-sync, which
 // puts on the machine what this version needs outside the executable and runs
 // after every update. `plugin check DIR` is for plugin authors: it runs the
@@ -71,6 +72,8 @@ func main() {
 		os.Exit(runPluginApply(os.Args[2:]))
 	case "apt-apply":
 		os.Exit(runAptApply(os.Args[2:]))
+	case "power-apply":
+		os.Exit(runPowerApply(os.Args[2:]))
 	case "plugin":
 		os.Exit(runPlugin(os.Args[2:]))
 	case "host-sync":
@@ -130,6 +133,10 @@ Commands:
            refresh or upgrade the operating system's packages, one of three fixed
            operations; systemd runs it as root (regulus-apt.service and
            regulus-agent-apt.service), you do not need to
+  power-apply
+           restart or power off this machine, one of two fixed operations;
+           systemd runs it as root (regulus-power.service and
+           regulus-agent-power.service), you do not need to
   plugin   tools for plugin authors: 'regulus plugin check DIR' says whether a
            plugin directory is one this Regulus accepts (--json for tools)
   host-sync

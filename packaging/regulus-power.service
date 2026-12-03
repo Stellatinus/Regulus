@@ -1,0 +1,19 @@
+[Unit]
+Description=Restart or shut down this machine (system.reboot or system.poweroff)
+Documentation=https://github.com/Stellatinus/Regulus
+# Started by regulus-power.path; not meant to be enabled.
+
+[Service]
+Type=oneshot
+# Root: it reboots or powers the machine off. It trusts nothing in
+# /var/lib/regulus, which the hub's user can write: the request names one of two
+# fixed operations, and anything else is refused. No argument, path or command
+# line comes from the request (docs/node-power.md).
+ExecStart=/usr/bin/regulus power-apply --data-dir /var/lib/regulus
+TimeoutStartSec=2min
+UMask=0022
+
+PrivateTmp=true
+LockPersonality=true
+RestrictRealtime=true
+ProtectClock=true

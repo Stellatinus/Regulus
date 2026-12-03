@@ -27,6 +27,26 @@ type State struct {
 	HandoffPending bool     `json:"handoff_pending"`
 }
 
+// Values of SshdState.
+const (
+	SshdMissing = "missing"
+	SshdStopped = "stopped"
+	SshdRunning = "running"
+)
+
+// SshdState says whether the OpenSSH server the terminal needs is installed
+// and running on the machine: SshdMissing, SshdStopped or SshdRunning. It reads
+// only, and works without root.
+func SshdState(ctx context.Context, h Host) string {
+	if _, ok := sshdBinary(h); !ok {
+		return SshdMissing
+	}
+	if running, _ := sshdState(ctx, h); !running {
+		return SshdStopped
+	}
+	return SshdRunning
+}
+
 // Status reports whether SSH access is on and in what shape.
 func Status(ctx context.Context, h Host, opts Options) State {
 	opts = withDefaults(opts)

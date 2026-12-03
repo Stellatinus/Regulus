@@ -23,6 +23,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/auth"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/power"
 )
 
 // Errors of the apt runs. Each has a code the dashboard translates
@@ -227,6 +228,17 @@ func (h *Hub) aptOptions() agent.AptOptions {
 	o := agent.AptOptions{Enabled: true}
 	if h.cfg.Updates.Apply {
 		o.Dir = apt.Dir(h.cfg.DataDir)
+	}
+	return o
+}
+
+// powerOptions are what the built-in agent does about restarting and shutting
+// down the hub's own server (#705): through the root helper of the power
+// commands, which comes with the hub's installation of updates.
+func (h *Hub) powerOptions() agent.PowerOptions {
+	o := agent.PowerOptions{Enabled: true, Unit: "regulus-power.path"}
+	if h.cfg.Updates.Apply {
+		o.Dir = power.Dir(h.cfg.DataDir)
 	}
 	return o
 }

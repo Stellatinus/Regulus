@@ -47,7 +47,32 @@ func (a *agent) sshEnabled() bool { return nodeaccess.AccessEnabled(a.authorized
 
 // sshAccess is the state for Heartbeat.ssh_access.
 func (a *agent) sshAccess() *agentv1.SshAccess {
-	return &agentv1.SshAccess{Enabled: a.sshEnabled(), Username: nodeaccess.Username}
+	return &agentv1.SshAccess{Enabled: a.sshEnabled(), Username: nodeaccess.Username, Sshd: a.sshdState()}
+}
+
+// sshdStateEvery is how long a reading of the OpenSSH server's state is kept:
+// the heartbeat is sent every few seconds, and reading it runs systemctl.
+const sshdStateEvery = time.Minute
+
+// sshdState is the state of the node's sshd for Heartbeat.ssh_access.sshd
+// (#697), read at most once a minute. A test sets opts.SSHDState to avoid
+// touching the machine.
+func (a *agent) sshdState() string {
+	a.sshdMu.Lock()
+	defer a.sshdMu.Unlock()
+	if !a.sshdAt.IsZero() && time.Since(a.sshdAt) < sshdStateEvery {
+		return a.sshdLast
+	}
+	read := a.opts.SSHDState
+	if read == nil {
+		read = func() string {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return nodeaccess.SshdState(ctx, nodeaccess.RealHost())
+		}
+	}
+	a.sshdLast, a.sshdAt = read(), time.Now()
+	return a.sshdLast
 }
 
 // sendHandoff sends the handoff file, when there is one that this connection

@@ -90,6 +90,31 @@ type agentJSON struct {
 	// absent before the first report and for an agent older than them.
 	Collector   string   `json:"collector,omitempty"`
 	Unavailable []string `json:"unavailable,omitempty"`
+	// PowerState is a stop an administrator asked for from Regulus and that has
+	// not ended (#705): restarting, shutting_down, off or restart_timeout. The
+	// dashboard shows it instead of "offline" so that an expected stop does not
+	// look like a failure. PowerBy and PowerAt say who asked and when.
+	PowerState string     `json:"power_state,omitempty"`
+	PowerBy    string     `json:"power_by,omitempty"`
+	PowerAt    *time.Time `json:"power_at,omitempty"`
+}
+
+// plannedSource is implemented by sources that remember the stops an
+// administrator asked for (power.go).
+type plannedSource interface {
+	PlannedState(id string) (state, by string, at time.Time, ok bool)
+}
+
+// withPlanned adds the planned stop of the server, if there is one.
+func (j *agentJSON) withPlanned(src AgentSource) {
+	ps, ok := src.(plannedSource)
+	if !ok {
+		return
+	}
+	if state, by, at, ok := ps.PlannedState(j.ID); ok {
+		t := at.UTC()
+		j.PowerState, j.PowerBy, j.PowerAt = state, by, &t
+	}
 }
 
 // withRegistry adds what the registry knows of an enrolled agent to its JSON.
@@ -195,13 +220,16 @@ func agentsHandler(src AgentSource) http.HandlerFunc {
 			for _, a := range src.Agents() {
 				j := toAgentJSON(a, now, staleAfter)
 				j.withRegistry(names[a.ID])
+				j.withPlanned(src)
 				agents = append(agents, j)
 				seen[a.ID] = true
 			}
 			if r.URL.Query().Get("all") == "true" {
 				for _, e := range enrolled {
 					if !seen[e.ID] {
-						agents = append(agents, offlineJSON(e, src))
+						j := offlineJSON(e, src)
+						j.withPlanned(src)
+						agents = append(agents, j)
 					}
 				}
 				slices.SortFunc(agents, func(a, b agentJSON) int { return strings.Compare(a.ID, b.ID) })
@@ -498,13 +526,16 @@ func agentGetHandler(src AgentSource) http.HandlerFunc {
 							j.withRegistry(e)
 						}
 					}
+					j.withPlanned(src)
 					writeJSONBody(w, http.StatusOK, j)
 					return
 				}
 			}
 			for _, e := range enrolled {
 				if e.ID == id {
-					writeJSONBody(w, http.StatusOK, offlineJSON(e, src))
+					j := offlineJSON(e, src)
+					j.withPlanned(src)
+					writeJSONBody(w, http.StatusOK, j)
 					return
 				}
 			}

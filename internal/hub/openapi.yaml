@@ -1293,9 +1293,133 @@ paths:
                   state: { type: string, enum: [off, "on", key_missing, unsupported] }
                   username: { type: string, example: regulus-ssh }
                   since: { type: string, format: date-time }
+                  sshd:
+                    type: string
+                    enum: [missing, stopped, running]
+                    description: |
+                      The state of the OpenSSH server on the server, as it
+                      reported it (#697): `missing` (not installed), `stopped`
+                      (installed, not running) or `running`. Present only while
+                      the server is connected, `state` is not `on` and the
+                      agent says it; the terminal needs it.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/power:
+    get:
+      tags: [agents]
+      summary: Whether a server can be restarted or shut down, and any stop in progress (needs servers.read)
+      description: |
+        What the node window needs to draw the **Restart** and **Shut down**
+        buttons (#705, docs/node-power.md). `available` says whether both work;
+        when not, `reason` says why: `offline` (not connected), `update_only`,
+        `agent_too_old` (the agent does not know the commands), `no_helper` (the
+        root helper is not installed on the server: `regulus host-sync` brings
+        it), `disabled`, `busy` or `stopping` (a stop is already in progress), or
+        `update_running` (the hub's own server, while an update runs). `state` is
+        a stop that was asked for from Regulus and has not ended: `restarting`,
+        `shutting_down`, `off` (shut down from Regulus, until it connects again)
+        or `restart_timeout` (it did not come back within 10 minutes); `by` and
+        `at` say who and when. `is_hub` is true for the hub's own server.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [available]
+                properties:
+                  available: { type: boolean }
+                  reason: { type: string }
+                  state: { type: string, enum: [restarting, shutting_down, "off", restart_timeout] }
+                  by: { type: string }
+                  at: { type: string, format: date-time }
+                  is_hub: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/restart:
+    post:
+      tags: [agents]
+      summary: Restart a server (needs servers.power and a recent proof of the password)
+      description: |
+        Sends the restart command to the server's agent, which hands one fixed
+        operation (`system.reboot`) to its root helper. The check order is the
+        permission (`servers.power`, administrators only by default), the proof
+        of the password (`403` `reauth_required`; an API token is refused with
+        `step_up_not_available_to_tokens`), then the server: `404`, and `409`
+        with `power_offline`, `power_update_only`, `power_agent_too_old`,
+        `power_no_helper`, `power_disabled`, `power_busy` (one command at a time
+        per server) or `power_update_running`. The hub's own server also needs
+        `confirm_hub: true` (`400` `power_hub_confirm_required`), because the
+        dashboard goes away with it. Answers `202` once the root helper took the
+        request. Audited as `node_restart_requested`, `node_power_result` and,
+        for a refusal, `node_power_denied` with the reason. Send `{}` as the body.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_hub: { type: boolean }
+      responses:
+        "202":
+          description: The command was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  state: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The server cannot do it now (see the codes above). }
+  /api/agents/{id}/shutdown:
+    post:
+      tags: [agents]
+      summary: Shut a server down (needs servers.power and a recent proof of the password)
+      description: |
+        As restart, with the root helper's `system.poweroff`. The server stays
+        off until someone switches it on at the machine: Regulus cannot start it
+        again. `confirm_name` must be the name the dashboard shows for the server
+        (`400` `power_name_mismatch` otherwise). Audited as
+        `node_shutdown_requested`.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm_name]
+              properties:
+                confirm_name: { type: string }
+                confirm_hub: { type: boolean }
+      responses:
+        "202":
+          description: The command was accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  state: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The server cannot do it now (see the codes above). }
   /api/agents/{id}/terminal/ticket:
     post:
       tags: [agents]

@@ -80,6 +80,9 @@ type AgentInfo struct {
 	// SSH is what the agent said about its SSH access in its last heartbeat
 	// (nodessh.go).
 	SSH SSHReport
+	// Power is what the agent said about restarting and shutting the machine
+	// down (Heartbeat.power, #705); not Reported from an older agent.
+	Power PowerReport
 	// Apt is the last state of the operating system's packages the agent
 	// reported (Heartbeat.apt, #451); nil until it reports one, which is also
 	// what an agent older than the field looks like.
@@ -146,6 +149,11 @@ type agentServer struct {
 	// tunnels are the tunnels of the SSH terminal issued to agents and not
 	// yet claimed, and the count of the live ones (tunnel.go).
 	tunnels *tunnelRegistry
+
+	// connChanged, when set, is told when an agent connects (true) or its last
+	// session ends (false): what the hub remembers about a stop it was asked
+	// for follows it (power.go). It must not block.
+	connChanged func(agentID string, connected bool)
 
 	mu       sync.Mutex
 	sessions map[string]*session
@@ -444,6 +452,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.mu.Unlock()
 		s.events.publish(heartbeatEvent{Type: "agent.heartbeat", ID: sess.info.ID, At: now.UTC()})
 		s.noteSSHAccess(sess, p.Heartbeat.GetSshAccess())
+		s.notePower(sess, p.Heartbeat.GetPower())
 	case *agentv1.AgentMessage_SshEnrolled:
 		s.startSSHEnrolled(sess, p.SshEnrolled)
 	case *agentv1.AgentMessage_Metrics:
@@ -545,6 +554,9 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 	if s.seen != nil {
 		s.seen(sess.info, time.Now())
 	}
+	if s.connChanged != nil {
+		s.connChanged(sess.info.ID, true)
+	}
 	return sess
 }
 
@@ -599,6 +611,9 @@ func (s *agentServer) unregister(sess *session) {
 		info := sess.info
 		s.mu.Unlock()
 		s.seen(info, time.Now())
+	}
+	if gone && s.connChanged != nil {
+		s.connChanged(sess.info.ID, false)
 	}
 	if gone { // a replaced connection leaves the agent connected through the new one
 		s.events.publish(goneEvent{Type: "agent.disconnected", ID: sess.info.ID})
@@ -729,4 +744,20 @@ func (s *agentServer) rejection(id string) (Rejection, bool) {
 	defer s.mu.Unlock()
 	r, ok := s.rejected[id]
 	return r, ok
+}
+
+// notePower takes what an agent said about the power commands in a heartbeat.
+// The reason is cut to the words the hub knows.
+func (s *agentServer) notePower(sess *session, p *agentv1.PowerState) {
+	if p == nil || sess.info.UpdateOnly {
+		return
+	}
+	reason := ""
+	switch p.GetReason() {
+	case "no_helper", "disabled":
+		reason = p.GetReason()
+	}
+	s.mu.Lock()
+	sess.info.Power = PowerReport{Reported: true, Available: p.GetAvailable(), Reason: reason}
+	s.mu.Unlock()
 }

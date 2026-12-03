@@ -44,6 +44,8 @@ export function TerminalPart({ agent }: { agent: Agent }) {
       {t("nodes.terminal.card.recheck")}
     </button>
   );
+  const installCommand = <code className="ssh-command mono">{t("nodes.terminal.card.installCommand")}</code>;
+  const startCommand = <code className="ssh-command mono">{t("nodes.terminal.card.startCommand")}</code>;
   const command = <code className="ssh-command mono">{t("nodes.terminal.card.offCommand")}</code>;
   // The key is generated again, so the hub gets a new one (enable alone keeps the old key).
   const rotateCommand = <code className="ssh-command mono">{t("nodes.terminal.card.rotateCommand")}</code>;
@@ -74,9 +76,25 @@ export function TerminalPart({ agent }: { agent: Agent }) {
     );
   } else {
     pill = { cls: "offline", text: t("nodes.terminal.pill.off") };
+    const sshd = ssh.status.sshd;
     card = (
       <StateCard title={t("nodes.terminal.card.offTitle")} action={recheck}>
-        {t("nodes.terminal.card.offBody")} {command}
+        {sshd === "missing" || sshd === "stopped" ? (
+          <span className="ssh-missing" role="alert">
+            {t(sshd === "missing" ? "nodes.terminal.card.sshdMissing" : "nodes.terminal.card.sshdStopped")}
+          </span>
+        ) : null}
+        {t("nodes.terminal.card.offIntro")}
+        <ol className="ssh-steps">
+          <li>
+            {t("nodes.terminal.card.step1")} {installCommand} {startCommand}
+          </li>
+          <li>
+            {t("nodes.terminal.card.step2")} {command}
+          </li>
+          <li>{t("nodes.terminal.card.step3")}</li>
+        </ol>
+        {t("nodes.terminal.card.offWhat")}
       </StateCard>
     );
   }
@@ -107,7 +125,7 @@ function StateCard({ title, action, children }: { title?: string; action?: React
   return (
     <div className="ssh-state-card" role="status">
       {title && <strong>{title}</strong>}
-      <p>{children}</p>
+      <div className="ssh-state-body">{children}</div>
       {action}
     </div>
   );

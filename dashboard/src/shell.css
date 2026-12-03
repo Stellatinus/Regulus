@@ -2344,9 +2344,17 @@ button.node-close,
   padding: 8px 6px 4px 12px;
 }
 
+.term-host[inert] {
+  pointer-events: none;
+  user-select: none;
+}
+
 .term-overlay {
   position: absolute;
   inset: 0;
+  /* Above xterm's own layers (canvas, selection, helper textarea), which set
+     their own z-index inside .term-host and would otherwise win (#700). */
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2362,6 +2370,28 @@ button.node-close,
 .term-overlay p {
   margin: 0;
   max-width: 460px;
+}
+
+.ssh-state-body {
+  margin: 0;
+  max-width: 560px;
+  text-align: left;
+}
+
+.ssh-state-body .ssh-missing {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--warn, #b45309);
+}
+
+.ssh-steps {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.ssh-steps li {
+  margin: 4px 0;
 }
 
 .ssh-state-card {
@@ -4224,4 +4254,43 @@ label.update-check input {
     margin-left: 0;
     width: 100%;
   }
+}
+
+/* Restart and Shut down in the node window (#705): orange and red, between the
+   pencil and the X. */
+.node-power,
+button.node-power {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+.node-power-restart {
+  color: var(--warn);
+}
+.node-power-shutdown {
+  color: var(--crit);
+}
+.node-power-restart:hover:not(:disabled) {
+  border-color: var(--warn);
+}
+.node-power-shutdown:hover:not(:disabled) {
+  border-color: var(--crit);
+}
+.node-power:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.power-confirm-restart {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.power-confirm-shutdown {
+  color: var(--crit);
+  border-color: var(--crit);
 }

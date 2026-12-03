@@ -243,6 +243,18 @@ The prototype shows each state (open it with `#notallowed`, `#notgranted`, `#nop
 | kill switch | Close all sessions and block new ones | Chiudi tutte le sessioni e blocca le nuove |
 | kill on | Node access is off for the whole group | L'accesso ai nodi è disattivato per tutto il gruppo |
 
+## Fixes from a real update (2026-12-03: #697, #699, #700, #701, #704)
+
+Found on a real hub updated from 0.5.0-alpha.1 to 0.6.0-alpha.1. Verified by tests, not on a real machine again.
+
+- **#699:** the ticket request sends a JSON body (`{}`), so `RequireJSON` no longer answers `unsupported_media_type`.
+- **#700:** the *Session closed* card is above xterm's layers (`z-index`) and can be clicked: *Open again* works.
+- **#701:** identity first. *New terminal* asks for the password (step-up) before the tab exists; if the person does not confirm, no tab is created and a note says why (`nodes.terminal.reason.stepup`). The ticket obtained is handed to the new tab, so the password is not asked twice.
+- **#697:** the *SSH access is off* card lists the steps (install and start `sshd`, `regulus node-access enable`, *Check again*), says it is per node, and names what is missing when the agent reports it: `Heartbeat.ssh` carries the state of `sshd` (installed, running), read by the agent and cached for a minute. An agent from before this change says nothing and the card shows the steps only.
+- **#704:** the parked-terminals dock is explained on screen (a tooltip on *Park* and a line in the dock): a parked terminal keeps its session and history but leaves the grid, so it does not count toward the 4 shown together. The question where the park button belongs stays with the maintainer (the explanation is the part that is done).
+
+Not done: offering to install `sshd` from `regulus node-access enable` (#696, a design issue first because it makes Regulus install a package as root) and the per-server list of what an update left to do (#698, depends on the agent report of #643).
+
 ## Prerequisites
 
 | Issue | What | State | Needed because |

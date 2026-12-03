@@ -21,6 +21,8 @@ var hubUnits = []string{
 	"regulus-plugin-apply.service",
 	"regulus-apt.path",
 	"regulus-apt.service",
+	"regulus-power.path",
+	"regulus-power.service",
 }
 
 // Drift is what an update from the dashboard left behind: it replaces only the

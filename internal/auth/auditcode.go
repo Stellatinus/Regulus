@@ -75,6 +75,11 @@ const (
 	CodeNodeSSHEnabled  = "node_ssh_enabled"  // account
 	CodeNodeSSHDisabled = "node_ssh_disabled" // account
 
+	// The power commands (#705): restart and shut down a node.
+	CodeNodePowerRequested = "node_power_requested" // action: restart or shutdown
+	CodeNodePowerResult    = "node_power_result"    // action, outcome: accepted, failed or connection_lost
+	CodeNodePowerDenied    = "node_power_denied"    // reason
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size
