@@ -10,6 +10,7 @@ import { useSession } from "./session";
 import { SecuritySettings } from "./SecuritySettings";
 import { UpdatesPage } from "./UpdatesPage";
 import { BackupSettings } from "./BackupPage";
+import { RemoteAgentsSettings } from "./RemoteAgentsSettings";
 import { useWelcomeMinSeconds, WELCOME_CHOICES } from "./lab";
 
 // SettingsPage is behind "Settings" in the account menu: a list of categories
@@ -109,6 +110,7 @@ export function SettingsPage({ category }: { category?: Category }) {
             />
           )}
           {current.id === "security" && <SecuritySettings />}
+          {current.id === "network" && <RemoteAgentsSettings />}
           {current.id === "database" && (
             <ConfigTab title="settings.database.title" desc="settings.database.desc" keys={[["database.*", "settings.key.database"]]} />
           )}

@@ -1,8 +1,9 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, User } from "./api";
 import { AutomationsPage, loadAutomations } from "./AutomationsPage";
+import { FakeSocket } from "./fake-socket";
 import { LiveProvider } from "./LiveProvider";
 import { ServicesPage } from "./ServicesPage";
 import { SettingsPage } from "./SettingsPage";
@@ -350,5 +351,45 @@ describe("Metrics and telemetry in Settings (#614)", () => {
     expect(window.localStorage.getItem("regulus.node.loadAvg")).toBeNull();
     await user.selectOptions(screen.getByRole("combobox", { name: "Telemetry level" }), "urgent");
     expect(window.localStorage.getItem("regulus.node.level.default")).toBe("urgent");
+  });
+
+  it("turns remote agents off from Network and core after naming the servers that will be disconnected (#459, #713)", async () => {
+    const online = { id: "web", name: "Web", hostname: "web", status: "connected" } as unknown as Agent;
+    let listener: Record<string, unknown> = { enabled: true, port: 8443, source: "dashboard", ca_fingerprint: "sha256:f", editable: false };
+    let deleted = false;
+    mockHub({
+      "GET /api/agents": () => ({ data: [online] }),
+      "GET /api/agents?all=true": () => ({ data: [online] }),
+      "GET /api/agents/listener": () => ({ data: listener }),
+      "DELETE /api/agents/listener": () => {
+        deleted = true;
+        listener = { enabled: false, ca_fingerprint: "sha256:f", editable: true };
+        return { data: listener };
+      },
+    });
+    window.location.hash = "#/settings/network";
+    const user = userEvent.setup();
+    renderAs(<SettingsPage />);
+    expect(await screen.findByText("Remote agents are on")).toBeInTheDocument();
+    await waitFor(() => expect(FakeSocket.last).toBeDefined());
+    act(() => FakeSocket.last.open());
+    act(() => FakeSocket.last.send({ type: "snapshot", stale_after_seconds: 30, agents: [online] }));
+    expect(screen.getByText("Servers can connect on port 8443.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Turn off remote agents" }));
+    expect(screen.getByText(/These servers will be disconnected: Web\./)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yes, turn off" }));
+
+    expect(await screen.findByText("Remote agents are off")).toBeInTheDocument();
+    expect(deleted).toBe(true);
+  });
+
+  it("does not offer to turn off remote agents that the configuration sets", async () => {
+    mockHub({
+      "GET /api/agents/listener": () => ({ data: { enabled: true, port: 8443, source: "config", ca_fingerprint: "sha256:f", editable: false } }),
+    });
+    window.location.hash = "#/settings/network";
+    renderAs(<SettingsPage />);
+    expect(await screen.findByText(/set in the configuration file/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Turn off remote agents" })).not.toBeInTheDocument();
   });
 });

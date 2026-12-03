@@ -34,6 +34,7 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.feature.automationsHint": "Mostra Automazioni nella barra in basso. Sono un plugin che non esiste ancora (#476).",
   "settings.config.notEditable": "Si imposta nel file di configurazione dell'hub e si legge all'avvio dell'hub. Modificarlo dalla dashboard non è ancora disponibile (#483).",
   "settings.network.title": "Rete e core",
+  "settings.remoteAgents.offNote": "Gli agent remoti sono disattivati. Attivali dalla pagina Nodi.",
   "settings.network.desc": "Dove l'hub ascolta e dove tiene i dati.",
   "settings.key.listen": "L'indirizzo e la porta della dashboard e dell'API.",
   "settings.key.tls": "Il certificato e la chiave per HTTPS.",
