@@ -470,9 +470,13 @@ func (x *SshEnrolled) GetPort() uint32 {
 // SshAccess is the node's own state of SSH access, reported in every
 // heartbeat so the hub knows when it was turned off.
 type SshAccess struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Enabled  bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Username string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	// The OpenSSH server of the node, which the terminal needs (#697): "missing"
+	// (not installed), "stopped" (installed, not running) or "running". Empty
+	// when the agent could not tell, and from an agent older than this field.
+	Sshd          string `protobuf:"bytes,3,opt,name=sshd,proto3" json:"sshd,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -517,6 +521,13 @@ func (x *SshAccess) GetEnabled() bool {
 func (x *SshAccess) GetUsername() string {
 	if x != nil {
 		return x.Username
+	}
+	return ""
+}
+
+func (x *SshAccess) GetSshd() string {
+	if x != nil {
+		return x.Sshd
 	}
 	return ""
 }
@@ -2933,10 +2944,11 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\vprivate_key\x18\x03 \x01(\fR\n" +
 	"privateKey\x12\x19\n" +
 	"\bhost_key\x18\x04 \x01(\tR\ahostKey\x12\x12\n" +
-	"\x04port\x18\x05 \x01(\rR\x04port\"A\n" +
+	"\x04port\x18\x05 \x01(\rR\x04port\"U\n" +
 	"\tSshAccess\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1a\n" +
-	"\busername\x18\x02 \x01(\tR\busername\"2\n" +
+	"\busername\x18\x02 \x01(\tR\busername\x12\x12\n" +
+	"\x04sshd\x18\x03 \x01(\tR\x04sshd\"2\n" +
 	"\x17RenewCertificateRequest\x12\x17\n" +
 	"\acsr_der\x18\x01 \x01(\fR\x06csrDer\"|\n" +
 	"\x18RenewCertificateResponse\x12'\n" +

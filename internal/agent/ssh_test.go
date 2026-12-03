@@ -541,3 +541,16 @@ func TestOpenTunnelNeedsAnId(t *testing.T) {
 		t.Fatalf("result = %v", res)
 	}
 }
+
+func TestHeartbeatReportsTheSshdStateOncePerMinute(t *testing.T) {
+	reads := 0
+	a := &agent{opts: Options{SSHDState: func() string { reads++; return "missing" }}}
+	for range 5 {
+		if got := a.sshAccess().GetSshd(); got != "missing" {
+			t.Fatalf("sshd = %q, want missing", got)
+		}
+	}
+	if reads != 1 {
+		t.Errorf("the machine was read %d times, want 1", reads)
+	}
+}

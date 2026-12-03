@@ -2344,9 +2344,17 @@ button.node-close,
   padding: 8px 6px 4px 12px;
 }
 
+.term-host[inert] {
+  pointer-events: none;
+  user-select: none;
+}
+
 .term-overlay {
   position: absolute;
   inset: 0;
+  /* Above xterm's own layers (canvas, selection, helper textarea), which set
+     their own z-index inside .term-host and would otherwise win (#700). */
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2362,6 +2370,28 @@ button.node-close,
 .term-overlay p {
   margin: 0;
   max-width: 460px;
+}
+
+.ssh-state-body {
+  margin: 0;
+  max-width: 560px;
+  text-align: left;
+}
+
+.ssh-state-body .ssh-missing {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--warn, #b45309);
+}
+
+.ssh-steps {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.ssh-steps li {
+  margin: 4px 0;
 }
 
 .ssh-state-card {

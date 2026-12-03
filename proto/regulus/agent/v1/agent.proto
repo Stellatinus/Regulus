@@ -110,6 +110,10 @@ message SshEnrolled {
 message SshAccess {
   bool enabled = 1;
   string username = 2;
+  // The OpenSSH server of the node, which the terminal needs (#697): "missing"
+  // (not installed), "stopped" (installed, not running) or "running". Empty
+  // when the agent could not tell, and from an agent older than this field.
+  string sshd = 3;
 }
 
 // RenewCertificateRequest asks for a new client certificate.

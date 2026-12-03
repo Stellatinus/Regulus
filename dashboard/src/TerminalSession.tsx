@@ -6,7 +6,7 @@ import { Terminal } from "@xterm/xterm";
 // renderer below draws without it (see docs/dashboard.md, "Terminal and CSP").
 import "@xterm/xterm/css/xterm.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { apiErrorText, requestTerminalTicket, terminalSocketURL, type Agent, type QuickCommand } from "./api";
+import { ApiError, REAUTH_REQUIRED, apiErrorText, requestTerminalTicket, terminalSocketURL, type Agent, type QuickCommand } from "./api";
 import { useT } from "./i18n";
 import { createTerminalSocket, parseClosed, type TerminalSocket } from "./terminalSocket";
 import { DONE_OSC, STEP_TIMEOUT_MS, parseDone, stepLine, type ChainState } from "./terminalChain";
@@ -35,6 +35,9 @@ interface Props {
   // Open the session as soon as the terminal appears (a new terminal); a
   // terminal restored from the saved layout waits for the button.
   autoOpen: boolean;
+  // A ticket already obtained (and the identity already confirmed) by the part
+  // that made this terminal: the first opening uses it instead of asking (#701).
+  initialTicket?: string;
   quick: QuickCommand[];
   quickError: string | null;
   onOutput: () => void;
@@ -63,7 +66,7 @@ function openUnderCSP(xterm: Terminal, el: HTMLElement) {
 // the hub, the quick commands bar. The component is never unmounted while the
 // terminal exists (the part keeps one per terminal, hidden when parked or not
 // selected), so reordering, parking and changing the view keep the session.
-export function TerminalSession({ agent, username, name, visible, autoOpen, quick, quickError, onOutput, onClose }: Props) {
+export function TerminalSession({ agent, username, name, visible, autoOpen, initialTicket, quick, quickError, onOutput, onClose }: Props) {
   const t = useT();
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
@@ -71,6 +74,7 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, quic
   const socket = useRef<TerminalSocket | null>(null);
   // Counts openings, so that an answer of an older attempt is ignored.
   const attempt = useRef(0);
+  const preTicket = useRef(initialTicket);
   const [state, setState] = useState<SessionState>("closed");
   const [reason, setReason] = useState<string | null>(autoOpen ? null : "restored");
   const [chain, setChain] = useState<ChainState | null>(null);
@@ -190,12 +194,15 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, quic
     setReason(null);
     setState("opening");
     let ticket: string;
+    const given = preTicket.current;
+    preTicket.current = undefined;
     try {
-      ticket = await requestTerminalTicket(agent.id);
+      ticket = given ?? (await requestTerminalTicket(agent.id));
     } catch (err) {
       if (mine !== attempt.current) return;
       setState("closed");
-      setReason(`failed:${apiErrorText(t, err)}`);
+      // A cancelled confirmation of the identity is not a failure (#701).
+      setReason(err instanceof ApiError && err.code === REAUTH_REQUIRED ? "stepup" : `failed:${apiErrorText(t, err)}`);
       return;
     }
     if (mine !== attempt.current) return;
@@ -246,6 +253,15 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, quic
     if (autoOpen) void openRef.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The keyboard goes to "Open again" when the card appears after a session
+  // (not on a page that loads with the terminals already closed).
+  const openAgain = useRef<HTMLButtonElement>(null);
+  const previous = useRef<SessionState>(state);
+  useEffect(() => {
+    if (state === "closed" && previous.current !== "closed" && visible) openAgain.current?.focus();
+    previous.current = state;
+  }, [state, visible]);
 
   // A terminal brought back into view gets the keyboard.
   useEffect(() => {
@@ -365,7 +381,8 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, quic
         </div>
       )}
       <div className="term-screen">
-        <div className="term-host" ref={host} />
+        {/* Not live: nothing under the card can be selected or focused (#700). */}
+        <div className="term-host" ref={host} inert={state !== "live"} />
         {state !== "live" && (
           <div className="term-overlay" role="status">
             {state === "opening" && <p>{t("nodes.terminal.session.opening")}</p>}
@@ -374,7 +391,7 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, quic
               <>
                 <strong>{t("nodes.terminal.session.closedTitle")}</strong>
                 <p>{reasonText(reason, t)}</p>
-                <button type="button" className="primary-cta-btn" onClick={() => void open()}>
+                <button type="button" className="primary-cta-btn" ref={openAgain} onClick={() => void open()}>
                   {t("nodes.terminal.session.openAgain")}
                 </button>
               </>
@@ -415,6 +432,8 @@ function reasonText(reason: string | null, t: Translate): string {
       return t("nodes.terminal.reason.lost");
     case "restored":
       return t("nodes.terminal.reason.restored");
+    case "stepup":
+      return t("nodes.terminal.reason.stepup");
     default:
       return t("nodes.terminal.reason.other", { reason });
   }

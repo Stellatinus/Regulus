@@ -70,6 +70,9 @@ type Options struct {
 	// SSHAuthorizedKeys is the file whose presence says SSH access is on
 	// (default /etc/regulus/ssh/authorized_keys); tests change it.
 	SSHAuthorizedKeys string
+	// SSHDState reads the state of the node's sshd ("missing", "stopped",
+	// "running" or ""); nil reads the real machine. Tests set it.
+	SSHDState func() string
 	// SSHDialAddr is where the node's sshd listens (default 127.0.0.1 and the
 	// Port of its configuration, 22 without one); tests change it.
 	SSHDialAddr string
@@ -118,6 +121,10 @@ type agent struct {
 	// unreadable handoff file to one log line.
 	tunnels          atomic.Int32
 	handoffErrLogged atomic.Bool
+	// The last reading of the node's sshd state and when it was taken (ssh.go).
+	sshdMu   sync.Mutex
+	sshdLast string
+	sshdAt   time.Time
 
 	// The state of the packages (apt.go): the last one read, the one the hub
 	// was told (this session's loop only), a signal that the state changed so

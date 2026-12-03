@@ -354,14 +354,17 @@ async function request<T>(
   blob = false,
 ): Promise<T> {
   let res: Response;
+  const sendsBody = body !== undefined || (method !== "GET" && method !== "HEAD");
   try {
     res = await fetch(path, {
       method,
       signal,
       credentials: "same-origin",
-      headers:
-        body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // The hub refuses a state-changing request that is not JSON
+      // (auth.RequireJSON, 415), even one with no data to send: a body-less
+      // POST, PUT, PATCH or DELETE therefore sends an empty object (#699).
+      headers: sendsBody ? { "Content-Type": "application/json" } : undefined,
+      body: sendsBody ? JSON.stringify(body ?? {}) : undefined,
     });
   } catch (err) {
     // An abort is the caller's doing, not a failure to report.
@@ -1525,8 +1528,13 @@ export const callPluginOp = (id: string, op: string, params?: unknown) =>
 // for the hub) or "unsupported" (an agent too old to know about it).
 export type SshState = "off" | "on" | "key_missing" | "unsupported";
 
+// The OpenSSH server of the node as the agent reported it (#697); absent when
+// the node is not connected, SSH access is on, or the agent is too old to say.
+export type SshdState = "missing" | "stopped" | "running";
+
 export interface SshStatus {
   state: SshState;
+  sshd?: SshdState;
   username?: string;
   since?: string;
 }
@@ -1538,7 +1546,7 @@ export const fetchSshStatus = (id: string, signal?: AbortSignal) =>
 // opens the terminal socket. It needs the step-up (permission terminal.open):
 // request() opens the password dialog and repeats the request by itself.
 export const requestTerminalTicket = (id: string) =>
-  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`).then((r) => r.ticket);
+  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`, {}).then((r) => r.ticket);
 
 // terminalSocketURL is the WebSocket address of a terminal session; binary
 // frames both ways are the terminal's bytes.

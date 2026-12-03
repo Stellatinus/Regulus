@@ -599,3 +599,18 @@ func TestAccessEnabled(t *testing.T) {
 		t.Error("non-empty file")
 	}
 }
+
+func TestSshdStateSaysMissingStoppedOrRunning(t *testing.T) {
+	f := newHost(t)
+	if got := SshdState(context.Background(), f); got != SshdRunning {
+		t.Errorf("installed and running: %q", got)
+	}
+	f.active = map[string]bool{}
+	if got := SshdState(context.Background(), f); got != SshdStopped {
+		t.Errorf("installed, not running: %q", got)
+	}
+	_ = os.Remove(f.Path("/usr/sbin/sshd"))
+	if got := SshdState(context.Background(), f); got != SshdMissing {
+		t.Errorf("not installed: %q", got)
+	}
+}

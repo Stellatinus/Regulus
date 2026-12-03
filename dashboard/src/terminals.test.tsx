@@ -203,6 +203,66 @@ describe("one terminal: a real session", () => {
   });
 });
 
+describe("identity before the tab, and the closed card (#700, #701, #704)", () => {
+  it("makes no tab when the identity dialog is cancelled, and no error is shown", async () => {
+    await openFirst();
+    setReauthHandler(() => Promise.resolve(false));
+    ticketAnswer = () => json({ error: "confirm", code: "reauth_required" }, 403);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "New terminal" }));
+    await waitFor(() => expect(calls.filter((c) => c.path.endsWith("/terminal/ticket"))).toHaveLength(2));
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(FakeTerminalSocket.instances).toHaveLength(1);
+  });
+
+  it("makes the tab after the identity is confirmed and connects with that same ticket", async () => {
+    await openFirst();
+    const answers = [json({ error: "confirm", code: "reauth_required" }, 403)];
+    ticketAnswer = () => answers.shift() ?? json({ ticket: "AFTER" });
+    setReauthHandler(() => Promise.resolve(true));
+    await userEvent.setup().click(screen.getByRole("button", { name: "New terminal" }));
+    await waitFor(() => expect(FakeTerminalSocket.instances).toHaveLength(2));
+    expect(FakeTerminalSocket.last.url).toContain("ticket=AFTER");
+    expect(screen.getAllByRole("tab")).toHaveLength(2);
+  });
+
+  it("shows a refusal that is not a cancellation, still with no tab", async () => {
+    await openFirst();
+    ticketAnswer = () => json({ error: "ssh is off", code: "x_off" }, 409);
+    await userEvent.setup().click(screen.getByRole("button", { name: "New terminal" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not open a new terminal: ssh is off");
+    expect(screen.getAllByRole("tab")).toHaveLength(1);
+  });
+
+  it("says the identity was not confirmed on a tab whose step-up was cancelled, and it can be opened again", async () => {
+    ticketAnswer = () => json({ error: "confirm", code: "reauth_required" }, 403);
+    setReauthHandler(() => Promise.resolve(false));
+    render(ui());
+    expect(await screen.findByText("Your identity was not confirmed, so the terminal did not open.")).toBeInTheDocument();
+    ticketAnswer = () => json({ ticket: "OK" });
+    await userEvent.click(screen.getByRole("button", { name: "Open again" }));
+    await waitFor(() => expect(FakeTerminalSocket.instances).toHaveLength(1));
+  });
+
+  it("puts the keyboard on Open again when the card appears, and makes the terminal underneath inert", async () => {
+    await openFirst();
+    expect(document.querySelector(".term-host")).not.toHaveAttribute("inert");
+    act(() => FakeTerminalSocket.last.closedByHub("exit"));
+    const again = await screen.findByRole("button", { name: "Open again" });
+    expect(document.querySelector(".term-host")).toHaveAttribute("inert");
+    expect(again).toHaveFocus();
+  });
+
+  it("explains parking on the button and the dock", async () => {
+    await openFirst();
+    const park = screen.getByRole("button", { name: "Move Terminal 1 to the dock" });
+    expect(park.title).toMatch(/keeps running.*does not count toward the 4/);
+    await userEvent.click(park);
+    expect(screen.getByText("Dock").title).toMatch(/do not count toward the 4/);
+  });
+});
+
 describe("the bar of tabs", () => {
   it("names terminals Terminal 1, Terminal 2... and shows two side by side by default", async () => {
     const user = userEvent.setup();

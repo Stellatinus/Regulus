@@ -39,6 +39,9 @@ type SSHReport struct {
 	Reported bool
 	Enabled  bool
 	Username string
+	// Sshd is the state of the node's OpenSSH server ("missing", "stopped",
+	// "running"); empty when the agent did not say (#697).
+	Sshd string
 }
 
 // SSHStatus is the SSH state of a node for the API. It never holds key
@@ -48,6 +51,9 @@ type SSHStatus struct {
 	Username string
 	// Since is when the hub stored the key; zero unless the state is on.
 	Since time.Time
+	// Sshd is what the node reported about its OpenSSH server while it is
+	// connected and the state is not on; empty otherwise (#697).
+	Sshd string
 }
 
 // defaultSSHEnrollGap is the least time between two handovers from one agent
@@ -65,7 +71,7 @@ func (s *agentServer) noteSSHAccess(sess *session, a *agentv1.SshAccess) {
 		return
 	}
 	s.mu.Lock()
-	sess.info.SSH = SSHReport{Reported: true, Enabled: a.GetEnabled(), Username: cleanText(a.GetUsername())}
+	sess.info.SSH = SSHReport{Reported: true, Enabled: a.GetEnabled(), Username: cleanText(a.GetUsername()), Sshd: knownSshd(a.GetSshd())}
 	s.mu.Unlock()
 	if a.GetEnabled() {
 		sess.sshOffDone = false
@@ -83,6 +89,16 @@ func (s *agentServer) noteSSHAccess(sess *session, a *agentv1.SshAccess) {
 			s.sshOff(ctx, id)
 		}()
 	}
+}
+
+// knownSshd keeps the three states of the node's sshd and drops any other text
+// an agent may send.
+func knownSshd(s string) string {
+	switch s {
+	case "missing", "stopped", "running":
+		return s
+	}
+	return ""
 }
 
 // startSSHEnrolled handles a handover from the agent of the session. The agent
@@ -199,6 +215,8 @@ func (h *Hub) SSHStatus(ctx context.Context, agentID string) (SSHStatus, error) 
 	if st.State == SSHOn {
 		st.Since = info.UpdatedAt
 		st.Username = info.Username
+	} else if connected {
+		st.Sshd = report.Sshd
 	}
 	return st, nil
 }
@@ -220,6 +238,7 @@ type sshJSON struct {
 	State    string     `json:"state"`
 	Username string     `json:"username"`
 	Since    *time.Time `json:"since,omitempty"`
+	Sshd     string     `json:"sshd,omitempty"`
 }
 
 // sshHandler serves GET /api/agents/{id}/ssh: the SSH state of a node, never
@@ -240,7 +259,7 @@ func sshHandler(t TerminalControl) http.HandlerFunc {
 			writeInternal(w)
 			return
 		}
-		out := sshJSON{State: st.State, Username: st.Username}
+		out := sshJSON{State: st.State, Username: st.Username, Sshd: st.Sshd}
 		if !st.Since.IsZero() {
 			s := st.Since.UTC()
 			out.Since = &s

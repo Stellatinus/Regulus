@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, apiErrorText, fetchMe, fetchMetrics, INVALID_RESPONSE, NETWORK_ERROR } from "./api";
+import { ApiError, apiErrorText, fetchMe, fetchMetrics, INVALID_RESPONSE, NETWORK_ERROR, requestTerminalTicket } from "./api";
 import { translate, type MessageKey } from "./i18n";
 
 afterEach(() => {
@@ -13,6 +13,22 @@ const answer = (body: string, status: number, type?: string) =>
   );
 
 describe("request", () => {
+  it("sends a JSON body and Content-Type with every state-changing call, also with no data (#699)", async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(new Response('{"ticket":"t1"}', { status: 200, headers: { "Content-Type": "application/json" } })),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(requestTerminalTicket("a1")).resolves.toBe("t1");
+    const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({ "Content-Type": "application/json" });
+    expect(init.body).toBe("{}");
+    await fetchMe().catch(() => undefined);
+    const get = (fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1];
+    expect(get.headers).toBeUndefined();
+    expect(get.body).toBeUndefined();
+  });
+
   it("turns a 200 HTML page (a proxy or captive portal) into an ApiError", async () => {
     answer("<!doctype html><title>Sign in to the Wi-Fi</title>", 200, "text/html; charset=utf-8");
     const err: unknown = await fetchMe().catch((e: unknown) => e);

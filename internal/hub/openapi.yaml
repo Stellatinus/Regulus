@@ -1293,6 +1293,15 @@ paths:
                   state: { type: string, enum: [off, "on", key_missing, unsupported] }
                   username: { type: string, example: regulus-ssh }
                   since: { type: string, format: date-time }
+                  sshd:
+                    type: string
+                    enum: [missing, stopped, running]
+                    description: |
+                      The state of the OpenSSH server on the server, as it
+                      reported it (#697): `missing` (not installed), `stopped`
+                      (installed, not running) or `running`. Present only while
+                      the server is connected, `state` is not `on` and the
+                      agent says it; the terminal needs it.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
