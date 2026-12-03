@@ -316,7 +316,7 @@ export const updates = {
     "This server does not use apt, so there is nothing to manage here.",
   "updates.apt.refresh": "Refresh list",
   "updates.apt.refreshing": "Refreshing…",
-  "updates.apt.upgrade": "Upgrade {count}",
+  "updates.apt.upgrade": "Upgrade all ({count})",
   "updates.apt.upgradeSecurity": "Security only ({count})",
   "updates.apt.working": "Working…",
   "updates.apt.more": "+{count} more",

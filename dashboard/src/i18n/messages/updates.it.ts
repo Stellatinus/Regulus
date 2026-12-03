@@ -321,7 +321,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "Questo server non usa apt, quindi qui non c'è nulla da gestire.",
   "updates.apt.refresh": "Aggiorna lista",
   "updates.apt.refreshing": "Aggiornamento…",
-  "updates.apt.upgrade": "Aggiorna {count}",
+  "updates.apt.upgrade": "Aggiorna tutti ({count})",
   "updates.apt.upgradeSecurity": "Solo sicurezza ({count})",
   "updates.apt.working": "In corso…",
   "updates.apt.more": "+{count} altri",

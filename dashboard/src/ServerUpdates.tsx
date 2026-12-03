@@ -258,7 +258,7 @@ export function ServerUpdates({
         <span className="update-toolbar-actions">
           <button
             type="button"
-            className="update-run-btn apt"
+            className="update-run-btn apt-refresh"
             disabled={aptBusy || chosenApt.length === 0}
             onClick={() =>
               void run(() => refreshApt(chosenApt.map((r) => r.id)))
@@ -268,7 +268,7 @@ export function ServerUpdates({
           </button>
           <button
             type="button"
-            className="update-run-btn apt"
+            className="update-run-btn apt-security"
             disabled={aptBusy || chosenApt.length === 0}
             onClick={() => setConfirm("security")}
           >
@@ -474,7 +474,7 @@ function AptCard({
           <div className="update-card-actions">
             <button
               type="button"
-              className="update-run-btn apt"
+              className="update-run-btn apt-refresh"
               disabled={busy || working}
               onClick={onRefresh}
             >
@@ -497,7 +497,7 @@ function AptCard({
               ready.fresh && (
                 <button
                   type="button"
-                  className="update-run-btn apt"
+                  className="update-run-btn apt-security"
                   disabled={busy || working}
                   onClick={() => onUpgrade("security")}
                 >

@@ -4151,6 +4151,29 @@ input.switch[type="checkbox"]:checked::after {
   background: color-mix(in srgb, var(--accent-apt) 24%, transparent);
 }
 
+/* Three buttons, three colours, so they do not read as the same action:
+   refresh the list = violet, upgrade all = blue (the apt accent), security only = yellow
+   like the "security" tag beside the title. */
+.update-run-btn.apt-refresh {
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.36);
+  color: var(--violet-ink-2);
+}
+
+.update-run-btn.apt-refresh:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.28);
+}
+
+.update-run-btn.apt-security {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, transparent);
+  color: var(--warn);
+}
+
+.update-run-btn.apt-security:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--warn) 26%, transparent);
+}
+
 .update-run-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
