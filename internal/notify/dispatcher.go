@@ -32,6 +32,9 @@ type Message struct {
 	Texts map[string]Text
 	// Payload is the JSON body of a webhook: the data of the event.
 	Payload any
+	// Level is how much it matters (LevelInfo, LevelWarning, LevelCritical); an
+	// ntfy channel turns it into a priority. Empty means LevelInfo.
+	Level string
 }
 
 // Failure is a delivery that gave up.
@@ -235,6 +238,8 @@ func (d *Dispatcher) deliver(ctx context.Context, c Channel, t task) error {
 			return err
 		}
 		return postWebhook(ctx, d.client, *c.Webhook, t.msg.Event, t.id, body, now)
+	case KindNtfy:
+		return postNtfy(ctx, d.client, *c.Ntfy, c.Language, t.msg)
 	}
 	return nil
 }

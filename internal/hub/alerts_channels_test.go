@@ -209,3 +209,65 @@ func TestChannelsAnswer404WhenTheHubHasNone(t *testing.T) {
 		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+// An ntfy channel made without a topic gets a long random one, shown once (the
+// phone subscribes to it), and neither the topic nor the token comes back in a
+// list, a change or the audit log.
+func TestAnNtfyChannelShowsItsGeneratedTopicOnceAndNoSecretComesBack(t *testing.T) {
+	admin, _, _, tester, h := channelAPIs(t)
+	admin.reauth()
+	rec := admin.do("POST", "/api/alerts/channels", map[string]any{
+		"name": "phone", "kind": "ntfy", "language": "it",
+		"ntfy": map[string]any{"server": "https://ntfy.example.org", "token": "tk_NTFY-TOKEN-1"},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("make ntfy: %d %s", rec.Code, rec.Body)
+	}
+	made := jsonOf[channelJSON](t, rec.Body.String())
+	topic := made.GeneratedTopic
+	if len(topic) < notify.MinNtfyTopic || !strings.HasPrefix(topic, "regulus-") || made.Ntfy == nil || !made.Ntfy.TopicSet || !made.Ntfy.TokenSet || made.Ntfy.Server != "https://ntfy.example.org" {
+		t.Fatalf("ntfy channel = %+v (%s)", made, rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), "tk_NTFY-TOKEN-1") {
+		t.Errorf("the token came back: %s", rec.Body)
+	}
+
+	for _, probe := range []string{topic, "tk_NTFY-TOKEN-1"} {
+		rec = admin.do("GET", "/api/alerts/channels", nil)
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), probe) {
+			t.Errorf("the list leaks %q: %s", probe, rec.Body)
+		}
+	}
+	rec = admin.do("PATCH", "/api/alerts/channels/"+itoa(made.ID), map[string]any{"ntfy": map[string]any{"minimal": true}})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), topic) {
+		t.Fatalf("change: %d %s", rec.Code, rec.Body)
+	}
+	stored, err := h.notifyStore.Get(context.Background(), made.ID)
+	if err != nil || stored.Ntfy.Topic != topic || stored.Ntfy.Token != "tk_NTFY-TOKEN-1" || !stored.Ntfy.Minimal {
+		t.Errorf("a change lost a secret: %v %+v", err, stored.Ntfy)
+	}
+	rec = admin.do("POST", "/api/alerts/channels/"+itoa(made.ID)+"/test", map[string]any{})
+	if rec.Code != http.StatusOK || len(tester.calls) != 1 || tester.calls[0].Ntfy == nil || tester.calls[0].Ntfy.Topic != topic {
+		t.Errorf("test: %d %s", rec.Code, rec.Body)
+	}
+
+	// An http server, or a topic that anybody could guess, is refused.
+	for name, body := range map[string]map[string]any{
+		"http":  {"name": "a", "kind": "ntfy", "ntfy": map[string]any{"server": "http://ntfy.example.org"}},
+		"topic": {"name": "b", "kind": "ntfy", "ntfy": map[string]any{"server": "https://ntfy.example.org", "topic": "alerts"}},
+	} {
+		if rec := admin.do("POST", "/api/alerts/channels", body); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "alert_channel_invalid") {
+			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	entries, err := h.auth.Audit(context.Background(), 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		all := e.Detail + e.Target + e.Args["fields"] + e.Args["channel"]
+		if strings.Contains(all, topic) || strings.Contains(all, "tk_NTFY-TOKEN-1") {
+			t.Errorf("the audit entry %+v holds a secret", e)
+		}
+	}
+}

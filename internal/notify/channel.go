@@ -12,6 +12,7 @@ import (
 const (
 	KindEmail   = "email"
 	KindWebhook = "webhook"
+	KindNtfy    = "ntfy"
 )
 
 // Kinds of event a channel may take.
@@ -70,10 +71,11 @@ type Channel struct {
 	Language string
 	Email    *EmailConfig
 	Webhook  *WebhookConfig
+	Ntfy     *NtfyConfig
 
 	// PasswordSet, URLSet and SecretSet say what is stored, for a listing that
 	// never shows the secrets themselves.
-	PasswordSet, URLSet, SecretSet bool
+	PasswordSet, URLSet, SecretSet, TopicSet, TokenSet bool
 }
 
 // Takes reports whether the channel is on and takes the kind of event.
@@ -118,8 +120,10 @@ func (c Channel) Validate() error {
 		return c.validateEmail()
 	case KindWebhook:
 		return c.validateWebhook()
+	case KindNtfy:
+		return c.validateNtfy()
 	}
-	return invalid("the kind must be email or webhook")
+	return invalid("the kind must be email, webhook or ntfy")
 }
 
 func (c Channel) validateEmail() error {

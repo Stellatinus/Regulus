@@ -76,6 +76,13 @@ type webhookJSON struct {
 	SecretSet bool `json:"secret_set"`
 }
 
+type ntfyJSON struct {
+	Server   string `json:"server"`
+	Minimal  bool   `json:"minimal"`
+	TopicSet bool   `json:"topic_set"`
+	TokenSet bool   `json:"token_set"`
+}
+
 // channelJSON is a channel as the API shows it: no secret in it.
 type channelJSON struct {
 	ID       int64        `json:"id"`
@@ -86,6 +93,11 @@ type channelJSON struct {
 	Language string       `json:"language"`
 	Email    *emailJSON   `json:"email,omitempty"`
 	Webhook  *webhookJSON `json:"webhook,omitempty"`
+	Ntfy     *ntfyJSON    `json:"ntfy,omitempty"`
+	// GeneratedTopic is the topic the hub made for an ntfy channel created
+	// without one: the phone subscribes to it, so it is shown once, in the answer
+	// that makes the channel, and never again (it is a secret).
+	GeneratedTopic string `json:"generated_topic,omitempty"`
 	// GeneratedSecret is the signing secret the hub made for a webhook created
 	// without one. It is in the answer that creates the channel and never again.
 	GeneratedSecret string `json:"generated_secret,omitempty"`
@@ -106,6 +118,9 @@ func toChannelJSON(c notify.Channel) channelJSON {
 	if c.Webhook != nil {
 		out.Webhook = &webhookJSON{URLSet: c.URLSet, SecretSet: c.SecretSet}
 	}
+	if n := c.Ntfy; n != nil {
+		out.Ntfy = &ntfyJSON{Server: n.Server, Minimal: n.Minimal, TopicSet: c.TopicSet, TokenSet: c.TokenSet}
+	}
 	return out
 }
 
@@ -125,6 +140,13 @@ type webhookIn struct {
 	Secret *string `json:"secret"`
 }
 
+type ntfyIn struct {
+	Server  *string `json:"server"`
+	Minimal *bool   `json:"minimal"`
+	Topic   *string `json:"topic"`
+	Token   *string `json:"token"`
+}
+
 type channelIn struct {
 	Name     *string    `json:"name"`
 	Kind     *string    `json:"kind"`
@@ -133,6 +155,7 @@ type channelIn struct {
 	Language *string    `json:"language"`
 	Email    *emailIn   `json:"email"`
 	Webhook  *webhookIn `json:"webhook"`
+	Ntfy     *ntfyIn    `json:"ntfy"`
 }
 
 func (h *channelHandlers) available(w http.ResponseWriter) bool {
@@ -228,6 +251,27 @@ func (in channelIn) apply(c *notify.Channel) []string {
 			fields = append(fields, "secret")
 		}
 	}
+	if n := in.Ntfy; n != nil {
+		if c.Ntfy == nil {
+			c.Ntfy = &notify.NtfyConfig{}
+		}
+		if n.Server != nil {
+			c.Ntfy.Server = *n.Server
+			fields = append(fields, "server")
+		}
+		if n.Minimal != nil {
+			c.Ntfy.Minimal = *n.Minimal
+			fields = append(fields, "minimal")
+		}
+		if n.Topic != nil {
+			c.Ntfy.Topic = *n.Topic
+			fields = append(fields, "topic")
+		}
+		if n.Token != nil {
+			c.Ntfy.Token = *n.Token
+			fields = append(fields, "token")
+		}
+	}
 	return fields
 }
 
@@ -283,6 +327,8 @@ func (h *channelHandlers) create(w http.ResponseWriter, r *http.Request) {
 		c.Email = &notify.EmailConfig{}
 	case notify.KindWebhook:
 		c.Webhook = &notify.WebhookConfig{}
+	case notify.KindNtfy:
+		c.Ntfy = &notify.NtfyConfig{}
 	}
 	fields := in.apply(&c)
 	created, err := h.channels.Create(r.Context(), c, h.actor(r))
@@ -295,10 +341,13 @@ func (h *channelHandlers) create(w http.ResponseWriter, r *http.Request) {
 	if created.Kind == notify.KindWebhook && created.Webhook != nil && (in.Webhook == nil || in.Webhook.Secret == nil || *in.Webhook.Secret == "") {
 		out.GeneratedSecret = created.Webhook.Secret
 	}
+	if created.Kind == notify.KindNtfy && created.Ntfy != nil && (in.Ntfy == nil || in.Ntfy.Topic == nil || *in.Ntfy.Topic == "") {
+		out.GeneratedTopic = created.Ntfy.Topic
+	}
 	// The store set the "set" flags of the stored copy; read it back so they are true.
 	if got, err := h.channels.Get(r.Context(), created.ID); err == nil {
 		g := toChannelJSON(got)
-		g.GeneratedSecret = out.GeneratedSecret
+		g.GeneratedSecret, g.GeneratedTopic = out.GeneratedSecret, out.GeneratedTopic
 		out = g
 	}
 	writeJSONBody(w, http.StatusCreated, out)
@@ -346,6 +395,11 @@ func (h *channelHandlers) change(w http.ResponseWriter, r *http.Request) {
 	}
 	if c.Webhook != nil {
 		c.Webhook = &notify.WebhookConfig{}
+	}
+	if c.Ntfy != nil {
+		n := *c.Ntfy
+		n.Topic, n.Token = "", ""
+		c.Ntfy = &n
 	}
 	fields := in.apply(&c)
 	if err := h.channels.Update(r.Context(), c, h.actor(r)); err != nil {

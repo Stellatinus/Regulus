@@ -169,7 +169,9 @@ func TestNewMigrationsAreExpandOnly(t *testing.T) {
 
 // contractMigrations lists the migrations that are allowed to contract the
 // schema: each is strict, so a rollback past it restores the database.
-var contractMigrations = map[int]bool{}
+var contractMigrations = map[int]bool{
+	25: true, // notify_channels takes the kind ntfy (#725): the check of a column cannot be widened without a rebuild
+}
 
 func TestExpandOnlyLintCatchesTheUnsafeStatements(t *testing.T) {
 	for stmt, unsafe := range map[string]bool{

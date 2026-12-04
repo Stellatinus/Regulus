@@ -852,9 +852,10 @@ paths:
       tags: [agents]
       summary: The delivery channels of the alerts (needs alerts.manage)
       description: >-
-        Email and webhook channels. A password, a webhook URL and a signing secret
-        are never returned: `password_set`, `url_set` and `secret_set` say whether
-        they are stored.
+        Email, webhook and ntfy channels. A password, a webhook URL, a signing
+        secret, an ntfy topic and an ntfy token are never returned: `password_set`,
+        `url_set`, `secret_set`, `topic_set` and `token_set` say whether they are
+        stored.
       responses:
         "200":
           description: The channels, in the order they were made.
@@ -875,6 +876,11 @@ paths:
         https only, and secret). A channel is on, takes `alerts` and writes in `en`
         unless the request says otherwise. A webhook made without a secret gets one
         of 64 characters, returned once as `generated_secret` and never again.
+        `ntfy` (with `ntfy`: server, https only, no credentials; topic, 16 to 64
+        letters, digits, hyphens or underscores; token; minimal) is a push message to
+        a phone; the topic is a secret, so a channel made without one gets a long
+        random one, returned once as `generated_topic` and never again. `minimal`
+        sends no detail, only that something needs attention.
         A value that makes no sense is 400 `alert_channel_invalid`, a name another
         channel has is 409 `alert_channel_name_taken`. Audited
         (`alert_channel_changed`, never with a secret). An API token cannot call it.
@@ -3361,7 +3367,7 @@ components:
       properties:
         id: { type: integer }
         name: { type: string }
-        kind: { type: string, enum: [email, webhook] }
+        kind: { type: string, enum: [email, webhook, ntfy] }
         enabled: { type: boolean }
         events: { type: array, items: { type: string, enum: [alerts] } }
         language: { type: string, enum: [en, it] }
@@ -3380,6 +3386,16 @@ components:
           properties:
             url_set: { type: boolean }
             secret_set: { type: boolean }
+        ntfy:
+          type: object
+          properties:
+            server: { type: string }
+            minimal: { type: boolean }
+            topic_set: { type: boolean }
+            token_set: { type: boolean }
+        generated_topic:
+          type: string
+          description: The topic made for an ntfy channel created without one; only in the answer that creates it. The phone subscribes to it.
         generated_secret:
           type: string
           description: The signing secret made for a webhook created without one; only in the answer that creates it.
@@ -3387,7 +3403,7 @@ components:
       type: object
       properties:
         name: { type: string }
-        kind: { type: string, enum: [email, webhook], description: Required to make a channel; cannot change. }
+        kind: { type: string, enum: [email, webhook, ntfy], description: Required to make a channel; cannot change. }
         enabled: { type: boolean }
         events: { type: array, items: { type: string } }
         language: { type: string, enum: [en, it] }
@@ -3406,6 +3422,13 @@ components:
           properties:
             url: { type: string, description: https only; never returned. }
             secret: { type: string, description: At least 16 characters; never returned. }
+        ntfy:
+          type: object
+          properties:
+            server: { type: string, description: https only, no credentials in it. }
+            minimal: { type: boolean }
+            topic: { type: string, description: 16 to 64 letters, digits, hyphens or underscores; a secret, never returned. }
+            token: { type: string, description: Access token; never returned. }
     AlertRule:
       type: object
       required: [condition, enabled, threshold, critical_threshold, duration_seconds, recovery_seconds, reminder_seconds, severity, effective_recovery_seconds]
