@@ -334,7 +334,8 @@ For a reading map of the biggest files, see [code-map.md](code-map.md).
 | `internal/inproc` | in-memory gRPC transport (built-in agent) |
 | `internal/nodeaccess` | `regulus node-access`: turns SSH access for the dashboard terminal on or off on this node (account, key, sshd drop-in, sudoers, handoff file) |
 | `internal/hostsync` | what an update leaves to do outside the executable (`regulus host-sync`, as root), including the files of SSH access where it is on |
-| `internal/gen` | generated Go code for `proto/` (do not edit) |
+| `internal/gen` | generated Go code for `proto/` (do not edit), except the plugin contract |
+| `sdk` | the public Go module for plugins (`github.com/Stellatinus/Regulus/sdk`): the SDK and the generated plugin contract; its own `go.mod` |
 | `internal/webui` | embeds the compiled dashboard |
 | `dashboard` | React + TypeScript dashboard |
 | `packaging` | systemd units, default config, maintainer scripts, `install.sh` |

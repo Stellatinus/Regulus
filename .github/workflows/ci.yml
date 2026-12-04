@@ -76,9 +76,14 @@ jobs:
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.15.0
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: sdk
       - name: Every action is pinned to a commit
         run: sh scripts/pin-actions.sh --check
       - run: go vet ./...
+      - run: cd sdk && go vet ./...
 
   go-test:
     name: Go tests (race)
@@ -95,6 +100,7 @@ jobs:
         run: |
           set -o pipefail
           go test -race ./... 2>&1 | tee go-test.log
+          (cd sdk && go test -race ./... 2>&1) | tee -a go-test.log
       - name: Report failing tests
         if: failure()
         run: grep -E '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:' go-test.log | head -40 | sed 's/^/::error::/' || true

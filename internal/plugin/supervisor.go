@@ -25,8 +25,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	pluginv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/plugin/v1"
-	"github.com/CodexCircle/Regulus/internal/plugin/sdk"
+	"github.com/Stellatinus/Regulus/sdk"
+	pluginv1 "github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1"
 )
 
 // States of a plugin, as Status reports them.

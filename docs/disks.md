@@ -84,7 +84,7 @@ Direction of 2026-11-26 ([Direction](ui-and-apps-direction.md), #497, Stellatinu
 
 ### What the core must offer first (all open)
 
-1. The SDK importable from another repository (#463). A UI-only plugin needs no Go SDK, so **this does not block a UI-only Disks**, but it blocks every other plugin.
+1. The SDK importable from another repository (#463, **done**: `sdk/`). A UI-only plugin needs no Go SDK, so **this does not block a UI-only Disks**, but it blocks every other plugin.
 2. A **tab extension point** in the node window, and a **widget loader** that runs the module in the sandboxed iframe of [Plugins](plugins/README.md#how-widget-code-is-isolated-from-the-session-315) (#21, #315).
 3. The **read door** (#261): the module asks the dashboard, over `postMessage`, for the disks of node X; the dashboard makes the call to the **existing routes** and the hub checks both the plugin's approved permission and the viewer's own (the narrower wins). Nothing writes.
 4. **The permission**: `disks.read` in the manifest, **mapped to `inventory.read`** in the core: the plugin's request is granted only to a viewer who holds `inventory.read`, so `viewer` still never sees a serial number. Until a plugin's permissions are enforced (#61) the hub's check of `inventory.read` on the routes is what protects the data, as today.

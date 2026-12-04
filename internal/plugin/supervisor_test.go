@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/CodexCircle/Regulus/internal/plugin/sdk"
+	"github.com/Stellatinus/Regulus/sdk"
 )
 
 // The test binary doubles as a plugin: started with REGULUS_TEST_PLUGIN set,

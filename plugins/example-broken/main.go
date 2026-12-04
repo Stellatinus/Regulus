@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CodexCircle/Regulus/internal/plugin/sdk"
+	"github.com/Stellatinus/Regulus/sdk"
 )
 
 // These must match plugin.yaml (main_test.go checks).
