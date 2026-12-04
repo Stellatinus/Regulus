@@ -36,7 +36,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, allowed]);
 
-  if (allowed && ssh.kind === "ok" && ssh.status.state === "on") return <TerminalsPart agent={agent} username={ssh.status.username || "regulus-ssh"} />;
+  if (allowed && ssh.kind === "ok" && ssh.status.state === "on") return <TerminalsPart agent={agent} />;
 
   const name = displayName(agent).toLowerCase();
   const recheck = (

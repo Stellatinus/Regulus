@@ -2286,6 +2286,28 @@ button.node-close,
   color: #fca5a5;
 }
 
+/* The result of the last quick command, until something else is typed or run. */
+.ssh-chip.ok,
+.ssh-chip.ok:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+
+.ssh-chip.warn,
+.ssh-chip.warn:hover:not(:disabled) {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.ssh-chip.bad,
+.ssh-chip.bad:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+}
+
 .ssh-chip-progress {
   margin-left: 7px;
   font-variant-numeric: tabular-nums;

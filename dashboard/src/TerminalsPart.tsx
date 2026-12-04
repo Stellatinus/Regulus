@@ -53,7 +53,7 @@ function useQuickCommands() {
 // long as it exists, in the order it was made; its place on screen is only CSS
 // (order, hidden), so a reorder, parking or a change of view never remounts it
 // and the session (socket and xterm instance) is not interrupted.
-export function TerminalsPart({ agent, username }: { agent: Agent; username: string }) {
+export function TerminalsPart({ agent }: { agent: Agent }) {
   const t = useT();
   const narrow = useMediaQuery(PHONE);
   const quick = useQuickCommands();
@@ -369,7 +369,6 @@ export function TerminalsPart({ agent, username }: { agent: Agent; username: str
             >
               <TerminalSession
                 agent={agent}
-                username={username}
                 name={tm.name}
                 visible={visible}
                 autoOpen={fresh.includes(id)}

@@ -27,7 +27,29 @@ export type ChainState =
   | { kind: "failed"; command: QuickCommand; step: number; status: number }
   | { kind: "timeout"; command: QuickCommand; step: number }
   | { kind: "stopped"; command: QuickCommand; step: number }
-  | { kind: "done"; command: QuickCommand };
+  // clean is false when the chain went on after a step that failed (a command
+  // that does not stop on error): the outcome is then "in between".
+  | { kind: "done"; command: QuickCommand; clean: boolean };
+
+// chainOutcome is what the chip shows once the chain is over, from the result
+// and not from the kind of command: "ok" (green) every step worked, "warn"
+// (yellow) it ended with problems on the way or was stopped by the user, "bad"
+// (red) it failed or ran out of time. null while it is still running.
+export type ChainOutcome = "ok" | "warn" | "bad";
+export function chainOutcome(chain: ChainState | null): ChainOutcome | null {
+  if (!chain) return null;
+  switch (chain.kind) {
+    case "running":
+      return null;
+    case "done":
+      return chain.clean ? "ok" : "warn";
+    case "stopped":
+      return "warn";
+    case "failed":
+    case "timeout":
+      return "bad";
+  }
+}
 
 // The problems the editor can show; each is a message key with its position.
 export type QuickProblem =

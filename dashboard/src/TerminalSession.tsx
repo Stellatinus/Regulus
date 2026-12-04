@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, REAUTH_REQUIRED, apiErrorText, requestTerminalTicket, terminalSocketURL, type Agent, type QuickCommand } from "./api";
 import { useT } from "./i18n";
 import { createTerminalSocket, parseClosed, type TerminalSocket } from "./terminalSocket";
-import { DONE_OSC, STEP_TIMEOUT_MS, parseDone, stepLine, type ChainState } from "./terminalChain";
+import { DONE_OSC, STEP_TIMEOUT_MS, chainOutcome, parseDone, stepLine, type ChainState } from "./terminalChain";
 
 export type SessionState = "closed" | "opening" | "connecting" | "live";
 
@@ -27,7 +27,6 @@ const THEME = {
 
 interface Props {
   agent: Agent;
-  username: string;
   name: string;
   // Drawn now (not parked, and selected or in the shared view). A hidden
   // session keeps running; its output raises the activity dot.
@@ -66,7 +65,7 @@ function openUnderCSP(xterm: Terminal, el: HTMLElement) {
 // the hub, the quick commands bar. The component is never unmounted while the
 // terminal exists (the part keeps one per terminal, hidden when parked or not
 // selected), so reordering, parking and changing the view keep the session.
-export function TerminalSession({ agent, username, name, visible, autoOpen, initialTicket, quick, quickError, onOutput, onClose }: Props) {
+export function TerminalSession({ agent, name, visible, autoOpen, initialTicket, quick, quickError, onOutput, onClose }: Props) {
   const t = useT();
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
@@ -161,7 +160,11 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, init
   useEffect(() => {
     const xterm = term.current;
     if (!xterm) return;
-    const data = xterm.onData((d) => sendBytes(d));
+    // Typing anything ends the colour a finished quick command left on its chip.
+    const data = xterm.onData((d) => {
+      setChain((c) => (c && c.kind !== "running" ? null : c));
+      sendBytes(d);
+    });
     const bin = xterm.onBinary((d) => {
       const ws = socket.current;
       if (ws && state === "live") ws.send(Uint8Array.from(d, (c) => c.charCodeAt(0)));
@@ -276,7 +279,8 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, init
       let cancel: (why: "stopped" | "timeout") => void = () => {};
       run.current = { cancel: (why) => cancel(why) };
       const total = command.steps.length;
-      let ended: ChainState = { kind: "done", command };
+      let ended: ChainState = { kind: "done", command, clean: true };
+      let problems = 0;
       for (let i = 0; i < total; i++) {
         setChain({ kind: "running", command, step: i + 1 });
         const result = await new Promise<{ status: number } | { stop: "stopped" | "timeout" }>((resolve) => {
@@ -302,7 +306,9 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, init
           ended = { kind: "failed", command, step: i + 1, status: result.status };
           break;
         }
+        if (result.status !== 0) problems++;
       }
+      if (ended.kind === "done" && problems > 0) ended = { kind: "done", command, clean: false };
       run.current = null;
       setChain(ended);
     },
@@ -329,7 +335,7 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, init
             <span className="ssh-dot amber" />
             <span className="ssh-dot green" />
           </div>
-          <span className="mono ssh-target">{t("nodes.terminal.target", { user: username, name: label.toLowerCase(), host: agent.hostname || agent.id })}</span>
+          <span className="mono ssh-target">{name}</span>
         </div>
         <div className="ssh-topbar-right">
           <span className={`status-pill ${pill.cls}`}>
@@ -347,11 +353,12 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, init
         <span className="mono ssh-quick-label">{t("nodes.terminal.quick")}</span>
         {quick.map((c) => {
           const mine = running?.command.id === c.id ? running : null;
+          const outcome = chain?.command.id === c.id ? chainOutcome(chain) : null;
           return (
             <span key={c.id} className="ssh-chip-group">
               <button
                 type="button"
-                className={`ssh-chip${mine ? " running" : ""}`}
+                className={`ssh-chip${mine ? " running" : ""}${outcome ? ` ${outcome}` : ""}`}
                 disabled={state !== "live" || running !== null}
                 title={t("nodes.terminal.quick.run", { name: c.name, count: c.steps.length })}
                 onClick={() => void runQuick(c)}
@@ -370,16 +377,10 @@ export function TerminalSession({ agent, username, name, visible, autoOpen, init
         {quick.length === 0 && !quickError && <span className="ssh-quick-note">{t("nodes.terminal.quick.none")}</span>}
         {quickError && <span className="ssh-quick-note" role="alert">{t("nodes.terminal.quick.loadError", { message: quickError })}</span>}
       </div>
-      {chain && (
-        <div className={`ssh-chain ${chain.kind}`} role={chain.kind === "failed" || chain.kind === "timeout" ? "alert" : "status"}>
-          <span>{chainText(chain, t)}</span>
-          {chain.kind !== "running" && (
-            <button type="button" className="ssh-chain-dismiss" onClick={() => setChain(null)}>
-              {t("nodes.terminal.quick.dismiss")}
-            </button>
-          )}
-        </div>
-      )}
+      {/* The result is the colour of the chip; the words are for screen readers only. */}
+      <div className="visually-hidden" role={chain?.kind === "failed" || chain?.kind === "timeout" ? "alert" : "status"}>
+        {chain ? chainText(chain, t) : ""}
+      </div>
       <div className="term-screen">
         {/* Not live: nothing under the card can be selected or focused (#700). */}
         <div className="term-host" ref={host} inert={state !== "live"} />

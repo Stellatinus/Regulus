@@ -65,7 +65,7 @@ afterEach(() => {
 
 const ui = () => (
   <LanguageProvider>
-    <TerminalsPart agent={agent} username="regulus-ssh" />
+    <TerminalsPart agent={agent} />
   </LanguageProvider>
 );
 
@@ -109,7 +109,9 @@ describe("one terminal: a real session", () => {
     expect(screen.getByText("Connecting…")).toBeInTheDocument();
     act(() => FakeTerminalSocket.last.open());
     expect(await screen.findByText("Live")).toBeInTheDocument();
-    expect(screen.getByText("ssh regulus-ssh@web (web1.lan) · mTLS tunnel")).toBeInTheDocument();
+    // The bar names the terminal, not the connection.
+    expect(within(screen.getByRole("region", { name: "Terminal Terminal 1" })).getByText("Terminal 1", { selector: ".ssh-target" })).toBeInTheDocument();
+    expect(screen.queryByText(/mTLS tunnel/)).not.toBeInTheDocument();
   });
 
   it("asks the step-up first: a refused ticket opens the password dialog's handler and is repeated", async () => {
@@ -580,10 +582,13 @@ describe("quick commands in a terminal", () => {
     await screen.findByText("2/2");
     expect(ws.typed()).toContain("sudo apt upgrade -y; printf");
     act(() => void term.osc(777, "regulus-done;0"));
-    expect(await screen.findByText("Update system finished.")).toBeInTheDocument();
+    // No banner: the chip turns green and stays so until something is typed.
+    await waitFor(() => expect(screen.getByRole("button", { name: /Update system/ })).toHaveClass("ok"));
     expect(screen.queryByText("2/2")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText("Update system finished.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+    expect(document.querySelector(".ssh-chain")).toBeNull();
+    act(() => Terminal.instances[0].type("x"));
+    expect(screen.getByRole("button", { name: /Update system/ })).not.toHaveClass("ok");
   });
 
   it("does not take another 777 notification for the end of a step", async () => {
@@ -601,8 +606,8 @@ describe("quick commands in a terminal", () => {
     const ws = FakeTerminalSocket.last;
     await user.click(screen.getByRole("button", { name: /Update system/ }));
     act(() => void Terminal.instances[0].osc(777, "regulus-done;100"));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Update system: step 1 of 2 failed with exit status 100.");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Update system/ })).toHaveClass("bad"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Update system: step 1 of 2 failed with exit status 100.");
     expect(ws.typed()).not.toContain("upgrade");
   });
 
@@ -616,7 +621,7 @@ describe("quick commands in a terminal", () => {
     act(() => void term.osc(777, "regulus-done;0"));
     await screen.findByText("3/3");
     act(() => void term.osc(777, "regulus-done;2"));
-    expect(await screen.findByText("Three finished.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Three/ })).toHaveClass("warn"));
   });
 
   it("ends the chain with Stop, and sends Ctrl-C to a step that waits for input", async () => {
@@ -625,7 +630,7 @@ describe("quick commands in a terminal", () => {
     const ws = FakeTerminalSocket.last;
     await user.click(screen.getByRole("button", { name: /Update system/ }));
     await user.click(screen.getByRole("button", { name: "Stop Update system" }));
-    expect(await screen.findByText("Update system stopped at step 1 of 2.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Update system/ })).toHaveClass("warn"));
     expect(ws.typed().endsWith("\x03")).toBe(true);
     expect(screen.queryByRole("button", { name: "Stop Update system" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Update system/ })).toBeEnabled();
@@ -643,6 +648,7 @@ describe("quick commands in a terminal", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2);
     });
+    expect(screen.getByRole("button", { name: /Update system/ })).toHaveClass("bad");
     expect(screen.getByRole("alert")).toHaveTextContent("Update system: step 1 of 2 did not finish in 10 min and was stopped.");
     expect(FakeTerminalSocket.last.typed().endsWith("\x03")).toBe(true);
   });
@@ -652,7 +658,7 @@ describe("quick commands in a terminal", () => {
     await openFirst();
     await user.click(screen.getByRole("button", { name: /Update system/ }));
     act(() => FakeTerminalSocket.last.drop());
-    expect(await screen.findByText("Update system stopped at step 1 of 2.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Update system/ })).toHaveClass("warn"));
     expect(screen.getByRole("button", { name: /Update system/ })).toBeDisabled();
   });
 
