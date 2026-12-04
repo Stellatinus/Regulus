@@ -77,10 +77,11 @@ type webhookJSON struct {
 }
 
 type ntfyJSON struct {
-	Server   string `json:"server"`
-	Minimal  bool   `json:"minimal"`
-	TopicSet bool   `json:"topic_set"`
-	TokenSet bool   `json:"token_set"`
+	Server    string `json:"server"`
+	Minimal   bool   `json:"minimal"`
+	AllowHTTP bool   `json:"allow_http"`
+	TopicSet  bool   `json:"topic_set"`
+	TokenSet  bool   `json:"token_set"`
 }
 
 // channelJSON is a channel as the API shows it: no secret in it.
@@ -119,7 +120,7 @@ func toChannelJSON(c notify.Channel) channelJSON {
 		out.Webhook = &webhookJSON{URLSet: c.URLSet, SecretSet: c.SecretSet}
 	}
 	if n := c.Ntfy; n != nil {
-		out.Ntfy = &ntfyJSON{Server: n.Server, Minimal: n.Minimal, TopicSet: c.TopicSet, TokenSet: c.TokenSet}
+		out.Ntfy = &ntfyJSON{Server: n.Server, Minimal: n.Minimal, AllowHTTP: n.AllowHTTP, TopicSet: c.TopicSet, TokenSet: c.TokenSet}
 	}
 	return out
 }
@@ -143,8 +144,10 @@ type webhookIn struct {
 type ntfyIn struct {
 	Server  *string `json:"server"`
 	Minimal *bool   `json:"minimal"`
-	Topic   *string `json:"topic"`
-	Token   *string `json:"token"`
+	// AllowHTTP is the acceptance of an http server (clear text).
+	AllowHTTP *bool   `json:"allow_http"`
+	Topic     *string `json:"topic"`
+	Token     *string `json:"token"`
 }
 
 type channelIn struct {
@@ -258,6 +261,10 @@ func (in channelIn) apply(c *notify.Channel) []string {
 		if n.Server != nil {
 			c.Ntfy.Server = *n.Server
 			fields = append(fields, "server")
+		}
+		if n.AllowHTTP != nil {
+			c.Ntfy.AllowHTTP = *n.AllowHTTP
+			fields = append(fields, "allow_http")
 		}
 		if n.Minimal != nil {
 			c.Ntfy.Minimal = *n.Minimal

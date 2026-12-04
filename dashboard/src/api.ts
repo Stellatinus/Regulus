@@ -1098,6 +1098,7 @@ export interface NtfyChannelInput {
   topic?: string;
   token?: string;
   minimal: boolean;
+  allowHttp?: boolean;
 }
 
 export const fetchAlertChannels = (signal?: AbortSignal) =>
@@ -1108,7 +1109,7 @@ export const createNtfyChannel = (in_: NtfyChannelInput) =>
     name: in_.name,
     kind: "ntfy",
     language: in_.language,
-    ntfy: { server: in_.server, topic: in_.topic || undefined, token: in_.token || undefined, minimal: in_.minimal },
+    ntfy: { server: in_.server, topic: in_.topic || undefined, token: in_.token || undefined, minimal: in_.minimal, allow_http: in_.allowHttp || undefined },
   });
 
 export const setAlertChannelEnabled = (id: number, enabled: boolean) =>

@@ -260,6 +260,16 @@ func TestAnNtfyChannelShowsItsGeneratedTopicOnceAndNoSecretComesBack(t *testing.
 			t.Errorf("%s: %d %s", name, rec.Code, rec.Body)
 		}
 	}
+	// An http server is accepted only with the explicit acceptance, which the
+	// API shows back.
+	rec = admin.do("POST", "/api/alerts/channels", map[string]any{"name": "lan", "kind": "ntfy", "ntfy": map[string]any{"server": "http://ntfy.lan:8080", "allow_http": true}})
+	var lan channelJSON
+	if rec.Code != http.StatusCreated && rec.Code != http.StatusOK {
+		t.Fatalf("accepted http: %d %s", rec.Code, rec.Body)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &lan); err != nil || lan.Ntfy == nil || !lan.Ntfy.AllowHTTP {
+		t.Errorf("accepted http answer: %v %+v", err, lan.Ntfy)
+	}
 	entries, err := h.auth.Audit(context.Background(), 100)
 	if err != nil {
 		t.Fatal(err)
