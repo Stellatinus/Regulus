@@ -7,6 +7,7 @@ import { useT, type MessageKey } from "./i18n";
 import { useTelemetryDefault, TELEMETRY_LEVELS } from "./nodePrefs";
 import { useTab } from "./route";
 import { useSession } from "./session";
+import { NotificationsSettings } from "./NotificationsSettings";
 import { SecuritySettings } from "./SecuritySettings";
 import { UpdatesPage } from "./UpdatesPage";
 import { BackupSettings } from "./BackupPage";
@@ -23,7 +24,7 @@ import { useWelcomeMinSeconds, WELCOME_CHOICES } from "./lab";
 // metrics), which the dashboard cannot edit yet (#483); the mesh updates are
 // the Updates page.
 
-type Category = "account" | "appearance" | "lab" | "features" | "network" | "security" | "database" | "metrics" | "backup" | "updates";
+type Category = "account" | "appearance" | "lab" | "features" | "network" | "security" | "notifications" | "database" | "metrics" | "backup" | "updates";
 
 interface Item {
   id: Category;
@@ -47,6 +48,7 @@ const ITEMS: Item[] = [
   { id: "features", label: "settings.cat.features", group: "system", permission: "settings.view", icon: svg(<path d="M10 3L16.5 6.75V13.25L10 17L3.5 13.25V6.75L10 3ZM3.5 6.75L10 10.5L16.5 6.75M10 10.5V17" />) },
   { id: "network", label: "settings.cat.network", group: "system", permission: "settings.view", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></>) },
   { id: "security", label: "settings.cat.security", group: "system", permission: "settings.view", icon: svg(<><path d="M10 3l6 2.3v4.4c0 3.6-2.5 6.2-6 7.3-3.5-1.1-6-3.7-6-7.3V5.3L10 3z" /><path d="M7.5 10l1.8 1.8 3.4-3.6" /></>) },
+  { id: "notifications", label: "settings.cat.notifications", group: "system", permission: "alerts.manage", icon: svg(<><path d="M5 15.5h10l-1.4-2V9a3.6 3.6 0 0 0-7.2 0v4.5L5 15.5z" /><path d="M8.5 17.5h3" /></>) },
   { id: "database", label: "settings.cat.database", group: "system", permission: "settings.view", icon: svg(<><ellipse cx="10" cy="5.5" rx="6" ry="2.4" /><path d="M4 5.5v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5.5M4 10v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V10" /></>) },
   { id: "metrics", label: "settings.cat.metrics", group: "system", permission: "settings.view", icon: svg(<path d="M3 13l3.5-4 3 2.5L14 6l3 2" />) },
   { id: "backup", label: "settings.cat.backup", group: "system", permission: "backup.create", icon: svg(<><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5" /><path d="M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2" /></>) },
@@ -110,6 +112,7 @@ export function SettingsPage({ category }: { category?: Category }) {
             />
           )}
           {current.id === "security" && <SecuritySettings />}
+          {current.id === "notifications" && <NotificationsSettings />}
           {current.id === "network" && <RemoteAgentsSettings />}
           {current.id === "database" && (
             <ConfigTab title="settings.database.title" desc="settings.database.desc" keys={[["database.*", "settings.key.database"]]} />

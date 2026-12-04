@@ -145,6 +145,7 @@ describe("Settings", () => {
       "Plugins, apps, automations",
       "Network and core",
       "Security",
+      "Notifications",
       "Database",
       "Metrics and telemetry",
       "Backup",

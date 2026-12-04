@@ -1073,6 +1073,51 @@ export const fetchTerminalHTTP = (signal?: AbortSignal) =>
 export const saveTerminalHTTP = (on: boolean) =>
   request<TerminalHTTPSettings>("PUT", "/api/settings/terminal-http", { terminal_over_http: on });
 
+// Delivery channels of the alerts (GET /api/alerts/channels, #650, #726). No
+// secret is ever in an answer: the *_set fields say what is stored.
+export type AlertChannelKind = "email" | "webhook" | "ntfy";
+
+export interface AlertChannel {
+  id: number;
+  name: string;
+  kind: AlertChannelKind;
+  enabled: boolean;
+  events: string[];
+  language: "en" | "it";
+  email?: { host: string; port: number; to: string[] };
+  webhook?: { url_set: boolean };
+  ntfy?: { server: string; minimal: boolean; topic_set: boolean; token_set: boolean };
+  // The topic the hub made for an ntfy channel: only in the answer that makes it.
+  generated_topic?: string;
+}
+
+export interface NtfyChannelInput {
+  name: string;
+  language: "en" | "it";
+  server: string;
+  topic?: string;
+  token?: string;
+  minimal: boolean;
+}
+
+export const fetchAlertChannels = (signal?: AbortSignal) =>
+  request<AlertChannel[]>("GET", "/api/alerts/channels", undefined, signal);
+
+export const createNtfyChannel = (in_: NtfyChannelInput) =>
+  request<AlertChannel>("POST", "/api/alerts/channels", {
+    name: in_.name,
+    kind: "ntfy",
+    language: in_.language,
+    ntfy: { server: in_.server, topic: in_.topic || undefined, token: in_.token || undefined, minimal: in_.minimal },
+  });
+
+export const setAlertChannelEnabled = (id: number, enabled: boolean) =>
+  request<AlertChannel>("PATCH", `/api/alerts/channels/${id}`, { enabled });
+
+export const testAlertChannel = (id: number) => request<unknown>("POST", `/api/alerts/channels/${id}/test`, {});
+
+export const deleteAlertChannel = (id: number) => request<void>("DELETE", `/api/alerts/channels/${id}`, {});
+
 // Updates of Regulus itself (see internal/update and GET /api/updates).
 export type UpdateMode = "manual" | "download" | "automatic";
 export type UpdateChannel = "stable" | "beta" | "alpha";
