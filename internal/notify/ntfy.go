@@ -85,7 +85,8 @@ func (c Channel) validateNtfy() error {
 			return invalid("the topic must have %d to %d characters: it is a secret, not a name", MinNtfyTopic, MaxNtfyTopic)
 		}
 		for _, r := range n.Topic {
-			if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+			isLetter := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+			if !isLetter && (r < '0' || r > '9') && r != '_' && r != '-' {
 				return invalid("the topic may only have letters, digits, hyphens and underscores")
 			}
 		}
