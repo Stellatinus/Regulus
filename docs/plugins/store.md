@@ -50,7 +50,7 @@ Rules:
 
 `plugins/hello-world` is a plugin that does nothing useful, on purpose: it is **healthy while its data directory is writable**, counts its starts, and *provides* one capability (`hello.greet@1`). It exists so the store can be built and tried end to end (index, install, update, rollback, removal, a requirement between two plugins) before any real plugin depends on it. A second one, `hello-guest`, that **needs** `hello.greet@1`, belongs to the tests of requirements. Both are deleted once the first real plugin is released; the index must still be able to hold a plugin that has been removed (see "Yanked and removed").
 
-It cannot be built yet, because a plugin outside this repository cannot import the SDK (see "What blocks the work").
+Its program cannot be released yet: the SDK is importable now (`sdk/`, #463), but a plugin that does something needs the host side (see "What blocks the work").
 
 ## Channels and versions
 
@@ -299,7 +299,7 @@ What this means for the client built here: **it reads `plugins` only today.** A 
 
 ## What blocks the work
 
-1. **A plugin outside this repository cannot be built.** The SDK is `internal/plugin/sdk` and the Go module path is still the old organization's name (see [Decisions](../decisions.md), "The repository moved"): Go refuses to import an `internal` package from another module, and a plugin also needs the generated plugin contract (`proto/regulus/plugin/v1`). Before `hello-world` or any plugin can live in regulus-plugins, the SDK and the contract must be an importable, versioned package (a public directory of this module, or a module of its own; a plugin's `go.mod` pins a version). This is a change in this repository, and it also fixes what a "plugin API version" means for a plugin author. That module path is part of what an author would have to type, so the maintainer should decide whether this is the moment to rename it.
+1. **~~A plugin outside this repository cannot be built.~~ Done (#463).** The SDK and the plugin contract are the public Go module `github.com/Stellatinus/Regulus/sdk` (directory `sdk/`), versioned with tags `sdk/vX.Y.Z`; a plugin's `go.mod` pins it. The core's module path was not renamed. See [Decisions](../decisions.md), "The plugin SDK is a module of its own", and [Writing a plugin](writing-a-plugin.md#the-sdk-for-go-githubcomstellatinusregulussdk).
 2. **A plugin can only run and be healthy today** ([Plugins](README.md), open question 1). The store can install and update plugins before that, but a real plugin needs the host side (#261) and the widget loader (#21).
 3. **The root helper** must learn to install plugins (above).
 4. **The signing set-up** of regulus-plugins (protected `main`, environment, two-factor authentication) is a repository setting, not a file.

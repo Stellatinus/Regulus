@@ -77,6 +77,20 @@ A manifest key (proposal: `notifications: {permission, max_per_hour}`) and an SD
 
 Each is its own issue with a "Done when" line; the permissions, the audit events and the strings (English and Italian) are part of each, and the lines for [verified-systems.md](verified-systems.md) too.
 
+## The relay and ntfy (#724, direction of 2026-12-04)
+
+**Status: direction given by the maintainer; the first step (a push channel) is built, the rest is not.**
+
+**What was decided.**
+
+1. **Regulus relays notifications; nobody else needs ntfy.** The hub (later also the access gateway, #161) holds the channels and the tokens. A node or an app that wants to notify does not install ntfy and never holds a token: it asks the hub, which checks who it is, the permission, the rate and the size, and publishes (the "publishing door", #729; for a plugin it is part of the host side, #261). The maintainer's example is an app such as Radarr asking for its messages on a channel of its own.
+2. **Private by construction.** No public topic and no word anybody can guess: a topic is 16 to 64 characters, made by the hub when none is given, stored sealed like a password, shown once and carried in the body of the request, never in an address. The access token is a secret as well. A message carries no secret (the rule of #112 and #157) and a channel can be **minimal**.
+3. **The first test uses the ordinary ntfy app** on the phone, subscribed to the topic. **The text is then readable by the ntfy server**, so the first version is meant for a server the administrator runs (https, with access control). **End-to-end encryption needs our own app** (the standard app would show only ciphertext): the app, which holds a key shared with the hub, comes with Regulus Access (#152, #159), and the same channel then sends a sealed payload and a generic notification text. The key exchange is part of #157 and is not designed here.
+4. **Where the code lives.** The transport is a kind of `internal/notify` (core), because it is needed by alerts and failover, which cannot wait for the host side of plugins. Whether a plugin may add other transports is a question for #261.
+5. **ntfy on iOS and from a self-hosted server.** Not verified: instant delivery to an iPhone may need the upstream relay of ntfy.sh (the message is then only a wake-up with a message id); the test on a real phone (#728) decides.
+
+**Built (2026-12-04):** the `ntfy` kind of channel (#725), its API and the audit (#726, an extension of the channels API of #650), and **Settings, Notifications** (#727): list, test, turn on or off, delete, and add an ntfy channel, with the topic shown once in a dialog. Making an email or webhook channel from that page is not built (the API has them). **Not built:** the publishing door (#729), the app, sealed payloads. Not verified in a real browser or on a real phone (#728).
+
 ## Open questions for the maintainer
 
 1. **View plus table** as above, or one table for everything (simpler, but it can disagree with its source)?

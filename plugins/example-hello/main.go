@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/CodexCircle/Regulus/internal/plugin/sdk"
+	"github.com/Stellatinus/Regulus/sdk"
 )
 
 // These must match plugin.yaml: Regulus checks them when it starts the plugin,

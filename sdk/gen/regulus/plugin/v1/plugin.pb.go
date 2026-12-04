@@ -321,8 +321,8 @@ const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
 	"\x12STATUS_NOT_SERVING\x10\x022\xb3\x01\n" +
 	"\rPluginService\x12S\n" +
 	"\bDescribe\x12\".regulus.plugin.v1.DescribeRequest\x1a#.regulus.plugin.v1.DescribeResponse\x12M\n" +
-	"\x06Health\x12 .regulus.plugin.v1.HealthRequest\x1a!.regulus.plugin.v1.HealthResponseB\xd2\x01\n" +
-	"\x15com.regulus.plugin.v1B\vPluginProtoP\x01ZFgithub.com/CodexCircle/Regulus/internal/gen/regulus/plugin/v1;pluginv1\xa2\x02\x03RPX\xaa\x02\x11Regulus.Plugin.V1\xca\x02\x11Regulus\\Plugin\\V1\xe2\x02\x1dRegulus\\Plugin\\V1\\GPBMetadata\xea\x02\x13Regulus::Plugin::V1b\x06proto3"
+	"\x06Health\x12 .regulus.plugin.v1.HealthRequest\x1a!.regulus.plugin.v1.HealthResponseB\xcd\x01\n" +
+	"\x15com.regulus.plugin.v1B\vPluginProtoP\x01ZAgithub.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1;pluginv1\xa2\x02\x03RPX\xaa\x02\x11Regulus.Plugin.V1\xca\x02\x11Regulus\\Plugin\\V1\xe2\x02\x1dRegulus\\Plugin\\V1\\GPBMetadata\xea\x02\x13Regulus::Plugin::V1b\x06proto3"
 
 var (
 	file_regulus_plugin_v1_plugin_proto_rawDescOnce sync.Once

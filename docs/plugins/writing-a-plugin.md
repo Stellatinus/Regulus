@@ -53,9 +53,13 @@ This is the path the example was checked with. Replace `my-plugin` with your id 
 
 What was checked: the example builds, is found, validated and run by the supervisor (`TestTheExamplePluginRuns`); it was started by a real hub with `--plugins-dir` and counted its start in the hub's plugins data directory; the packaging script and its archive are tested (`scripts/test-package-plugin.sh`, part of `make test`). **Not checked:** an installed hub or agent under systemd (the unit's hardening may need relaxing for some plugins, see [Runtime](runtime.md)), and the widget, which nothing loads.
 
-## The SDK for Go: `internal/plugin/sdk`
+## The SDK for Go: `github.com/Stellatinus/Regulus/sdk`
+
+The SDK and the generated contract are a Go module of their own, in `sdk/` of this repository, so a plugin in **any** repository imports it:
 
 ```go
+import "github.com/Stellatinus/Regulus/sdk"
+
 sdk.Serve(ctx, sdk.Plugin{
 	ID:         "my-plugin",         // = id in plugin.yaml
 	Version:    "0.1.0",             // = version
@@ -68,9 +72,20 @@ sdk.Serve(ctx, sdk.Plugin{
 })
 ```
 
-`Serve` listens on `REGULUS_PLUGIN_SOCKET` and returns when the process gets `SIGTERM` (what Regulus sends to stop it) or `SIGINT`. It stops gracefully. Use `sdk.EnvDataDir` (`REGULUS_PLUGIN_DATA_DIR`) for the plugin's own files.
+`Serve` listens on `REGULUS_PLUGIN_SOCKET` and returns when the process gets `SIGTERM` (what Regulus sends to stop it) or `SIGINT`. It stops gracefully. Use `sdk.EnvDataDir` (`REGULUS_PLUGIN_DATA_DIR`) for the plugin's own files. The generated contract is `github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1`.
 
-The SDK lives under `internal/`, so only plugins in this repository can import it. That is enough while plugins are internal (regulus-plugins#2). A public module comes with third-party plugins (regulus-plugins#3).
+**In your own repository:**
+
+```sh
+go mod init example.com/my-plugin
+go get github.com/Stellatinus/Regulus/sdk@sdk/v0.1.0   # a pinned release
+```
+
+The tag `sdk/vX.Y.Z` is what pins a version; **none exists yet** (the maintainer makes the first), so until then pin a commit: `go get github.com/Stellatinus/Regulus/sdk@<commit>`. To try an SDK you have not published, point at a checkout with `replace github.com/Stellatinus/Regulus/sdk => /path/to/Regulus/sdk` in your `go.mod` (the test `TestAPluginInAnotherModuleRunsAgainstThePublicSDK` does exactly this). The SDK depends on gRPC and protobuf only, never on the core.
+
+**What the numbers mean.** `api` (in `plugin.yaml` and in `sdk.Plugin.APIVersion`) is the contract between your plugin and a hub: a hub runs it if `api` is between its `plugin.MinAPIVersion` and `plugin.APIVersion` (both 1 today). The SDK's own version is for its Go API, which may still change in `0.x`; a change of the plugin API itself is a new major of the SDK. A plugin that does not use anything new keeps working on the hubs of its `api` range whatever SDK version it was built with.
+
+**Plugins in this repository** (`plugins/example-hello`) import the same package; the core requires the module with a `replace` to `./sdk`, so they always build against the SDK of the same commit. Docker is not involved: a plugin is a program the hub starts, and the SDK is compiled into it.
 
 ## Other languages
 

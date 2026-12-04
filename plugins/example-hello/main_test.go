@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/CodexCircle/Regulus/internal/plugin"
-	"github.com/CodexCircle/Regulus/internal/plugin/sdk"
+	"github.com/Stellatinus/Regulus/sdk"
 )
 
 // The constants of the program are what plugin.yaml says: Regulus refuses a

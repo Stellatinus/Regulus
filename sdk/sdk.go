@@ -16,7 +16,7 @@ import (
 
 	"google.golang.org/grpc"
 
-	pluginv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/plugin/v1"
+	pluginv1 "github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1"
 )
 
 // Environment the host sets for a plugin.

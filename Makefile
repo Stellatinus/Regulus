@@ -9,6 +9,7 @@ build: dashboard
 
 lint:
 	golangci-lint run
+	cd sdk && golangci-lint run
 	cd dashboard && npm ci && npm run lint
 
 test:
@@ -19,6 +20,7 @@ test:
 	sh scripts/test-ci-changes.sh
 	go vet ./...
 	go test -race ./...
+	cd sdk && go vet ./... && go test -race ./...
 	cd dashboard && npm ci && npm run typecheck && npm test
 
 # Run the database-dependent tests on PostgreSQL as well. Needs a database you
@@ -85,10 +87,11 @@ proto:
 	GOBIN=$(TOOLS) go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
 	PATH=$(TOOLS):$$PATH buf lint proto
 	PATH=$(TOOLS):$$PATH buf generate
+	PATH=$(TOOLS):$$PATH buf generate --template buf.gen.sdk.yaml
 
 # Fails if the committed generated code is out of date.
 proto-check: proto
-	@test -z "$$(git status --porcelain -- internal/gen)" || { echo 'internal/gen is out of date: run make proto and commit'; git status --short -- internal/gen; exit 1; }
+	@test -z "$$(git status --porcelain -- internal/gen sdk/gen)" || { echo 'internal/gen or sdk/gen is out of date: run make proto and commit'; git status --short -- internal/gen sdk/gen; exit 1; }
 
 # Fails if proto/ changed in a way an older hub or agent cannot read (a field
 # renumbered, retyped or removed; see docs/versioning.md). Compares with the

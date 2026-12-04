@@ -1,0 +1,21 @@
+# The plugin contract (proto/regulus/plugin) as a package of the public module
+# sdk/, which a plugin in another repository imports. The module path is
+# github.com/Stellatinus/Regulus/sdk, not the core's: see "The plugin SDK is a
+# module of its own" in docs/decisions.md.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/Stellatinus/Regulus/sdk/gen
+plugins:
+  - local: protoc-gen-go
+    out: sdk/gen
+    opt: paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: sdk/gen
+    opt: paths=source_relative
+inputs:
+  - directory: proto
+    paths:
+      - proto/regulus/plugin

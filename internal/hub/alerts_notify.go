@@ -17,6 +17,14 @@ import (
 // internal/notify delivers it to the channels that take alerts. Send does not
 // wait: the evaluation never waits for a mail server or a webhook.
 
+// alertLevel is how much an alert of this severity matters to a push channel.
+func alertLevel(s alerts.Severity) string {
+	if s == alerts.Critical {
+		return notify.LevelCritical
+	}
+	return notify.LevelWarning
+}
+
 // AlertWebhookKind is the `kind` of the webhook of an alert change.
 func alertWebhookKind(k alerts.Kind) string { return "alert." + string(k) }
 
@@ -29,6 +37,7 @@ func alertMessage(c alerts.Change) notify.Message {
 			notify.LangEN: alertText(notify.LangEN, c),
 			notify.LangIT: alertText(notify.LangIT, c),
 		},
+		Level: alertLevel(c.Alert.Severity),
 		Payload: map[string]any{
 			"change":   string(c.Kind),
 			"previous": string(c.Previous),

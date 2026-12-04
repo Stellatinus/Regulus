@@ -59,6 +59,8 @@ type secrets struct {
 	Password      string `json:"password,omitempty"`
 	WebhookURL    string `json:"webhook_url,omitempty"`
 	WebhookSecret string `json:"webhook_secret,omitempty"`
+	NtfyTopic     string `json:"ntfy_topic,omitempty"`
+	NtfyToken     string `json:"ntfy_token,omitempty"`
 }
 
 func aadOf(id int64) []byte { return []byte("notify-channel:" + strconv.FormatInt(id, 10)) }
@@ -106,6 +108,9 @@ func configOf(c Channel) ([]byte, error) {
 	if c.Kind == KindEmail && c.Email != nil {
 		return json.Marshal(c.Email)
 	}
+	if c.Kind == KindNtfy && c.Ntfy != nil {
+		return json.Marshal(c.Ntfy)
+	}
 	return []byte("{}"), nil
 }
 
@@ -117,13 +122,25 @@ func secretsOf(c Channel) secrets {
 	if c.Webhook != nil {
 		v.WebhookURL, v.WebhookSecret = c.Webhook.URL, c.Webhook.Secret
 	}
+	if c.Ntfy != nil {
+		v.NtfyTopic, v.NtfyToken = c.Ntfy.Topic, c.Ntfy.Token
+	}
 	return v
 }
 
 // Create stores a new channel and returns it with its id. A webhook without a
-// signing secret gets one made here; it is in the returned channel and nowhere
-// else, ever.
+// signing secret gets one made here, and an ntfy channel without a topic gets a
+// long random one; it is in the returned channel and nowhere else, ever.
 func (s *Store) Create(ctx context.Context, c Channel, by string) (Channel, error) {
+	if c.Kind == KindNtfy && c.Ntfy != nil && c.Ntfy.Topic == "" {
+		topic, err := NewNtfyTopic()
+		if err != nil {
+			return Channel{}, err
+		}
+		n := *c.Ntfy
+		n.Topic = topic
+		c.Ntfy = &n
+	}
 	if c.Kind == KindWebhook && c.Webhook != nil && c.Webhook.Secret == "" {
 		secret, err := NewWebhookSecret()
 		if err != nil {
@@ -181,6 +198,13 @@ func (s *Store) Update(ctx context.Context, c Channel, by string) error {
 	switch {
 	case c.Email != nil && c.Email.Password == "":
 		c.Email.Password, c.PasswordSet = old.Email.Password, old.PasswordSet
+	case c.Ntfy != nil:
+		if c.Ntfy.Topic == "" {
+			c.Ntfy.Topic, c.TopicSet = old.Ntfy.Topic, old.TopicSet
+		}
+		if c.Ntfy.Token == "" {
+			c.Ntfy.Token, c.TokenSet = old.Ntfy.Token, old.TokenSet
+		}
 	case c.Webhook != nil:
 		if c.Webhook.URL == "" {
 			c.Webhook.URL, c.URLSet = old.Webhook.URL, old.URLSet
@@ -251,6 +275,13 @@ func (s *Store) scan(sc scanner) (Channel, error) {
 	case KindWebhook:
 		c.Webhook = &WebhookConfig{URL: sec.WebhookURL, Secret: sec.WebhookSecret}
 		c.URLSet, c.SecretSet = sec.WebhookURL != "", sec.WebhookSecret != ""
+	case KindNtfy:
+		var n NtfyConfig
+		if err := json.Unmarshal([]byte(cfg), &n); err != nil {
+			return Channel{}, fmt.Errorf("channel %q: %w", c.Name, err)
+		}
+		n.Topic, n.Token = sec.NtfyTopic, sec.NtfyToken
+		c.Ntfy, c.TopicSet, c.TokenSet = &n, n.Topic != "", n.Token != ""
 	}
 	return c, nil
 }
@@ -298,6 +329,11 @@ func (s *Store) List(ctx context.Context) ([]Channel, error) {
 		}
 		if all[i].Webhook != nil {
 			all[i].Webhook = &WebhookConfig{}
+		}
+		if all[i].Ntfy != nil {
+			n := *all[i].Ntfy
+			n.Topic, n.Token = "", ""
+			all[i].Ntfy = &n
 		}
 	}
 	return all, nil

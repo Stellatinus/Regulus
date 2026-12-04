@@ -39,7 +39,7 @@ Already decided (#316, [decisions.md](decisions.md#certificate-kinds-every-certi
 
 ## 6. Notifications ([#157](https://github.com/Stellatinus/Regulus/issues/157))
 
-*Status: not designed.* Events, delivery (UnifiedPush or ntfy against Firebase), push as a wake-up without secrets, approvals from the notification. One provider of the out-of-band channel of #112.
+*Status: partly decided (2026-12-04), see [notifications.md](notifications.md#the-relay-and-ntfy-724-direction-of-2026-12-04).* The hub is a relay: nodes and apps ask it to notify and never hold a token; topics are random and secret; the first test uses the standard ntfy app (text readable by the ntfy server), and Regulus' own app is where end-to-end encryption and approvals from a notification come (not designed). Events, quiet hours and approvals are still open. One provider of the out-of-band channel of #112.
 
 ## 7. Operating when the active hub is down ([#158](https://github.com/Stellatinus/Regulus/issues/158))
 
