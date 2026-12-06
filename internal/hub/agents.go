@@ -447,6 +447,11 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		}
 		s.mu.Lock()
 		sess.info.LastHeartbeat = now
+		// The SSH report goes in under the same lock as the heartbeat time:
+		// SSHStatus reads "a heartbeat came" and "SSH was reported" together,
+		// and seeing the first without the second reads as an agent too old
+		// for SSH (a 409 for a moment).
+		s.storeSSHReportLocked(sess, p.Heartbeat.GetSshAccess())
 		if apState != nil {
 			sess.info.Apt, sess.info.AptAt = apState, now
 		}
