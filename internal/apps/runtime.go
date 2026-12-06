@@ -80,7 +80,7 @@ func ReadOSRelease(path string) OSRelease {
 	if err != nil {
 		return o
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		k, v, ok := strings.Cut(sc.Text(), "=")

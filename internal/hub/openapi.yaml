@@ -1717,8 +1717,11 @@ paths:
         machine (`helper`: `ready` or `helper_missing`, then run `sudo regulus
         host-sync`), `install` (what installing Docker would do here, and whether this
         system is supported), and the installed apps with the state Compose gave at the
-        last look (`running`, `stopped`, `unhealthy`, `partial` or `missing`). Apps
-        run on the hub's machine only in this version. See docs/apps.md.
+        last look (`running`, `stopped`, `unhealthy`, `partial` or `missing`). With `node`
+        it is the same for another server: what its agent last reported, and `helper` can
+        also be `node_offline` or `agent_too_old`. See docs/apps.md.
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
       responses:
         "200":
           description: The overview.
@@ -1733,6 +1736,8 @@ paths:
       tags: [apps]
       summary: Ask the helper to look at the daemon and the apps again (needs apps.manage)
       description: Runs the helper's `apps.refresh` and answers with the new overview. It changes nothing on the machine.
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
       responses:
         "200":
           description: The overview after the helper looked.
@@ -1756,6 +1761,8 @@ paths:
         systems are refused (`helper_failed` with `helper_code` `apps_not_supported`)
         and nothing changes. The request waits for the helper (up to 10 minutes).
         Recorded in the audit log (`apps_runtime_installed`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
       responses:
         "200":
           description: Installed.
@@ -1784,6 +1791,8 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/AppsCustomRequest" }
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
       responses:
         "200":
           description: The findings and the summary.
@@ -1809,6 +1818,8 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/AppsCustomRequest" }
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
       responses:
         "200":
           description: Installed.
@@ -1828,6 +1839,7 @@ paths:
       summary: Start an app (needs apps.manage)
       description: Runs `docker compose up -d` on the app's project, so a container removed by hand is made again. Recorded in the audit log (`app_started`).
       parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         "200": { description: Started., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
@@ -1843,6 +1855,7 @@ paths:
       summary: Stop an app (needs apps.manage)
       description: Runs `docker compose stop` on the app's project. Recorded in the audit log (`app_stopped`).
       parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         "200": { description: Stopped., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
@@ -1858,6 +1871,7 @@ paths:
       summary: Restart an app (needs apps.manage)
       description: Runs `docker compose restart` on the app's project. Recorded in the audit log (`app_restarted`).
       parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         "200": { description: Restarted., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
@@ -1879,6 +1893,7 @@ paths:
         `confirm_required`. Recorded in the audit log (`app_removed`, detail `data
         deleted` when it was).
       parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: delete_data, in: query, required: false, schema: { type: boolean, default: false } }
         - { name: confirm, in: query, required: false, schema: { type: string } }
@@ -3034,6 +3049,12 @@ components:
       name: id
       in: path
       required: true
+      schema: { type: string }
+    AppsNode:
+      name: node
+      in: query
+      required: false
+      description: The id of the server the request is about (an id of GET /api/agents). Without it, the hub's own machine. A server that is not connected answers 409 `node_offline`, one whose agent does not know apps 409 `agent_too_old`, an unknown one 404 `node_not_found`.
       schema: { type: string }
   responses:
     BadRequest:

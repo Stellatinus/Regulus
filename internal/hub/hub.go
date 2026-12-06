@@ -463,7 +463,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h.apps, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -683,7 +683,7 @@ type Deps struct {
 	// Apps serves the Apps page (internal/apps): Docker, custom apps and the
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
-	Apps AppsManager
+	Apps AppsNodes
 	// Version is the version the hub was built with. The enrollment answer
 	// carries it when it is a release, so a new agent installs the same one.
 	Version string

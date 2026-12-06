@@ -57,6 +57,36 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
+describe("AppsPanel servers", () => {
+  const server = (id: string, role: string, name: string) => ({ id, role, name, version: "1", status: "connected" });
+
+  it("works on the server that is chosen, and on the hub's own machine without a choice", async () => {
+    const fn = mock({
+      "GET /api/agents": { body: [server("local", "hub", "Hub"), server("n2", "agent", "Node two")] },
+      "GET /api/apps": { body: overview() },
+      "GET /api/apps?node=n2": { body: overview({ runtime: ready(), apps: [app({ id: "remote-app" })] }) },
+      "POST /api/apps/remote-app/stop?node=n2": { body: { op: "app.stop" } },
+    });
+    renderPanel();
+    await screen.findByText(/Docker is not installed/);
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Node two");
+    expect(await screen.findByText("remote-app")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Stop/ }));
+    await waitFor(() => expect(calls(fn)).toContain("POST /api/apps/remote-app/stop?node=n2"));
+  });
+
+  it("says why a server cannot be used", async () => {
+    mock({
+      "GET /api/agents": { body: [server("local", "hub", "Hub"), server("n2", "agent", "Node two")] },
+      "GET /api/apps": { body: overview() },
+      "GET /api/apps?node=n2": { body: overview({ helper: "agent_too_old" }) },
+    });
+    renderPanel();
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Node two");
+    expect(await screen.findByText(/too old for apps/)).toBeInTheDocument();
+  });
+});
+
 describe("AppsPanel runtime card", () => {
   it("shows nothing and asks nothing of a person without apps.manage", () => {
     const fn = mock({});

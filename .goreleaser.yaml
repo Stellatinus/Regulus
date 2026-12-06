@@ -75,6 +75,11 @@ nfpms:
         dst: /usr/lib/systemd/system/regulus-apps.path
       - src: packaging/regulus-apps.service
         dst: /usr/lib/systemd/system/regulus-apps.service
+      # The same helper for an agent: apps run on a server the hub does not run on.
+      - src: packaging/regulus-agent-apps.path
+        dst: /usr/lib/systemd/system/regulus-agent-apps.path
+      - src: packaging/regulus-agent-apps.service
+        dst: /usr/lib/systemd/system/regulus-agent-apps.service
       # The root helper of the power commands (restart, shut down a node from the
       # dashboard, #705): two fixed operations, for the hub's server and an agent.
       - src: packaging/regulus-power.path

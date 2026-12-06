@@ -1715,7 +1715,8 @@ export interface AppsApp {
 }
 
 export interface AppsOverview {
-  helper: "ready" | "helper_missing";
+  // node_offline and agent_too_old only come for a remote server.
+  helper: "ready" | "helper_missing" | "node_offline" | "agent_too_old";
   runtime: AppsRuntime;
   apps: AppsApp[];
   checked_at?: string;
@@ -1744,26 +1745,30 @@ export interface AppsCheck {
   summary: { services: string[]; images: string[]; ports: AppsPort[]; volumes: AppsVolumeUse[]; requires: string[] };
 }
 
-export const fetchApps = (signal?: AbortSignal) => request<AppsOverview>("GET", "/api/apps", undefined, signal);
+// Every call is about one server: node is its id, and none is the hub's own machine.
+const appsNode = (node: string | undefined, first = true) => (node ? `${first ? "?" : "&"}node=${encodeURIComponent(node)}` : "");
+
+export const fetchApps = (signal?: AbortSignal, node?: string) => request<AppsOverview>("GET", `/api/apps${appsNode(node)}`, undefined, signal);
 
 // The helper looks at the daemon and the apps again; the answer is the new overview.
-export const refreshApps = () => request<AppsOverview>("POST", "/api/apps/refresh", {});
+export const refreshApps = (node?: string) => request<AppsOverview>("POST", `/api/apps/refresh${appsNode(node)}`, {});
 
-export const installAppsRuntime = () => request<{ op: string }>("POST", "/api/apps/runtime/install", {});
+export const installAppsRuntime = (node?: string) => request<{ op: string }>("POST", `/api/apps/runtime/install${appsNode(node)}`, {});
 
-export const checkCustomApp = (name: string, compose: string, signal?: AbortSignal) =>
-  request<AppsCheck>("POST", "/api/apps/custom/check", { name, compose }, signal);
+export const checkCustomApp = (name: string, compose: string, signal?: AbortSignal, node?: string) =>
+  request<AppsCheck>("POST", `/api/apps/custom/check${appsNode(node)}`, { name, compose }, signal);
 
-export const installCustomApp = (name: string, compose: string) => request<{ op: string; app?: string }>("POST", "/api/apps/custom", { name, compose });
+export const installCustomApp = (name: string, compose: string, node?: string) =>
+  request<{ op: string; app?: string }>("POST", `/api/apps/custom${appsNode(node)}`, { name, compose });
 
-export const controlApp = (id: string, action: "start" | "stop" | "restart") =>
-  request<{ op: string }>("POST", `/api/apps/${encodeURIComponent(id)}/${action}`, {});
+export const controlApp = (id: string, action: "start" | "stop" | "restart", node?: string) =>
+  request<{ op: string }>("POST", `/api/apps/${encodeURIComponent(id)}/${action}${appsNode(node)}`, {});
 
 // Removing keeps the data unless deleteData; deleting it sends the typed name
 // as `confirm`, which the hub checks (a script cannot delete by accident).
-export const removeApp = (id: string, deleteData: boolean) =>
+export const removeApp = (id: string, deleteData: boolean, node?: string) =>
   request<{ op: string }>(
     "DELETE",
-    `/api/apps/${encodeURIComponent(id)}${deleteData ? `?delete_data=true&confirm=${encodeURIComponent(id)}` : ""}`,
+    `/api/apps/${encodeURIComponent(id)}${deleteData ? `?delete_data=true&confirm=${encodeURIComponent(id)}${appsNode(node, false)}` : appsNode(node)}`,
     {},
   );

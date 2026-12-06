@@ -5,11 +5,13 @@ import {
   can,
   checkCustomApp,
   controlApp,
+  fetchAgents,
   fetchApps,
   installAppsRuntime,
   installCustomApp,
   refreshApps,
   removeApp,
+  type Agent,
   type AppsApp,
   type AppsCheck,
   type AppsFinding,
@@ -45,6 +47,9 @@ const ERROR_CODES = new Set([
   "bad_name",
   "already_installed",
   "confirm_required",
+  "node_offline",
+  "agent_too_old",
+  "node_not_found",
 ]);
 const HELPER_CODES = new Set([
   "apps_not_supported",
@@ -111,26 +116,47 @@ export function AppsPanel() {
   const [confirmRuntime, setConfirmRuntime] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AppsApp | null>(null);
+  // The server the page is about: "" is the hub's own machine.
+  const [node, setNode] = useState("");
+  const [servers, setServers] = useState<Agent[]>([]);
   const looked = useRef(false);
 
   const apply = useCallback((data: AppsOverview) => setState({ kind: "ready", data }), []);
 
   const load = useCallback(async () => {
     try {
-      apply(await fetchApps());
+      apply(await fetchApps(undefined, node));
     } catch (err) {
       setState({ kind: "error", message: appsErrorText(t, err).text });
     }
-  }, [apply, t]);
+  }, [apply, t, node]);
 
   useEffect(() => {
     if (!allowed) return;
     const c = new AbortController();
-    fetchApps(c.signal).then(apply, (err: unknown) => {
+    fetchApps(c.signal, node).then(apply, (err: unknown) => {
       if (!c.signal.aborted) setState({ kind: "error", message: appsErrorText(t, err).text });
     });
     return () => c.abort();
-  }, [allowed, apply, t]);
+  }, [allowed, apply, t, node]);
+
+  // The servers that can be chosen: the connected ones.
+  useEffect(() => {
+    if (!allowed) return;
+    const c = new AbortController();
+    fetchAgents(c.signal).then(
+      (list) => setServers(Array.isArray(list) ? list.filter((a) => !a.update_only) : []),
+      () => undefined,
+    );
+    return () => c.abort();
+  }, [allowed]);
+
+  const chooseNode = (id: string) => {
+    looked.current = false;
+    setNotice(null);
+    setState({ kind: "loading" });
+    setNode(id);
+  };
 
   // The hub sees the docker program itself but only the root helper can ask the
   // daemon, so the first time the page opens with the helper ready it asks.
@@ -140,14 +166,14 @@ export function AppsPanel() {
     setBusy("refresh");
     setNotice(null);
     try {
-      apply(await refreshApps());
+      apply(await refreshApps(node));
     } catch (err) {
       const e = appsErrorText(t, err);
       setNotice({ kind: "error", text: e.text, output: e.output });
     } finally {
       setBusy(null);
     }
-  }, [apply, t]);
+  }, [apply, t, node]);
   useEffect(() => {
     if (needsLook && !looked.current) {
       looked.current = true;
@@ -170,7 +196,7 @@ export function AppsPanel() {
       }
     }
     try {
-      apply(await fetchApps());
+      apply(await fetchApps(undefined, node));
     } catch {
       // the notice already says what happened; the list stays as it was
     }
@@ -188,11 +214,29 @@ export function AppsPanel() {
           <p className="muted">{t("apps.subtitle")}</p>
         </div>
       </div>
+      {servers.length > 1 && (
+        <label className="apps-node">
+          {t("apps.node.label")}{" "}
+          <select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
+            {servers.map((s) => {
+              const isHub = s.role === "hub";
+              const label = s.name || s.hostname || s.id;
+              return (
+                <option key={s.id} value={isHub ? "" : s.id}>
+                  {isHub ? t("apps.node.hub", { name: label }) : label}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+      )}
       {state.kind === "loading" && <p role="status">{t("apps.loading")}</p>}
       {state.kind === "error" && <p role="alert" className="notice error">{t("apps.loadError", { message: state.message })}</p>}
       {data && (
         <>
-          {data.helper === "helper_missing" && <p role="alert" className="notice error">{t("apps.helperMissing")}</p>}
+          {data.helper === "helper_missing" && <p role="alert" className="notice error">{t(node ? "apps.helperMissingNode" : "apps.helperMissing")}</p>}
+          {data.helper === "node_offline" && <p role="alert" className="notice error">{t("apps.error.node_offline")}</p>}
+          {data.helper === "agent_too_old" && <p role="alert" className="notice error">{t("apps.error.agent_too_old")}</p>}
           {rt && (
             <RuntimeCard
               rt={rt}
@@ -226,7 +270,7 @@ export function AppsPanel() {
             <AppsTable
               apps={data.apps}
               disabled={working || data.helper !== "ready"}
-              onControl={(a, action) => void run(`${action}:${a.id}`, () => controlApp(a.id, action), "")}
+              onControl={(a, action) => void run(`${action}:${a.id}`, () => controlApp(a.id, action, node), "")}
               onRemove={setRemoving}
             />
           )}
@@ -238,12 +282,13 @@ export function AppsPanel() {
           onClose={() => setConfirmRuntime(false)}
           onYes={() => {
             setConfirmRuntime(false);
-            void run("runtime", installAppsRuntime, t("apps.runtime.installed"));
+            void run("runtime", () => installAppsRuntime(node), t("apps.runtime.installed"));
           }}
         />
       )}
       {adding && (
         <CustomDialog
+          node={node}
           onClose={() => setAdding(false)}
           onInstalled={(name) => {
             setAdding(false);
@@ -259,7 +304,7 @@ export function AppsPanel() {
           onYes={(del) => {
             const a = removing;
             setRemoving(null);
-            void run(`remove:${a.id}`, () => removeApp(a.id, del), "");
+            void run(`remove:${a.id}`, () => removeApp(a.id, del, node), "");
           }}
         />
       )}
@@ -395,7 +440,7 @@ function volumeText(t: T, v: AppsVolumeUse): string {
   return t(`apps.custom.volume.${v.kind}` as MessageKey, { source: v.source ?? "", target: v.target });
 }
 
-function CustomDialog({ onClose, onInstalled }: { onClose: () => void; onInstalled: (name: string) => void }) {
+function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: () => void; onInstalled: (name: string) => void }) {
   const t = useT();
   const [name, setName] = useState("");
   const [compose, setCompose] = useState("");
@@ -410,7 +455,7 @@ function CustomDialog({ onClose, onInstalled }: { onClose: () => void; onInstall
     setWorking("check");
     setError(null);
     try {
-      setChecked({ name, compose, result: await checkCustomApp(name, compose) });
+      setChecked({ name, compose, result: await checkCustomApp(name, compose, undefined, node) });
     } catch (err) {
       setError(appsErrorText(t, err));
     }
@@ -420,7 +465,7 @@ function CustomDialog({ onClose, onInstalled }: { onClose: () => void; onInstall
     setWorking("install");
     setError(null);
     try {
-      await withDeadline(installCustomApp(name, compose), APPS_ANSWER_DEADLINE_MS);
+      await withDeadline(installCustomApp(name, compose, node), APPS_ANSWER_DEADLINE_MS);
       onInstalled(name);
       return;
     } catch (err) {

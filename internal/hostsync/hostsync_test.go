@@ -24,6 +24,8 @@ var units = fstest.MapFS{
 	"regulus-agent-power.service":  {Data: []byte("[Service]\n")},
 	"regulus-apps.path":            {Data: []byte("[Path]\n")},
 	"regulus-apps.service":         {Data: []byte("[Service]\n")},
+	"regulus-agent-apps.path":      {Data: []byte("[Path]\n")},
+	"regulus-agent-apps.service":   {Data: []byte("[Service]\n")},
 }
 
 type rig struct {
@@ -346,13 +348,21 @@ func TestAnAgentGetsTheAptHelper(t *testing.T) {
 	if !r.called("systemctl enable --now regulus-agent-power.path") {
 		t.Errorf("ran %v", r.calls)
 	}
-	// Apps run on the hub's machine only in this version.
+	// The apps' helper: the agent's own pair, never the hub's.
+	for _, name := range appsAgentUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err != nil {
+			t.Errorf("%s was not written: %v", name, err)
+		}
+	}
 	for _, name := range appsHubUnits {
 		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err == nil {
 			t.Errorf("%s was written on an agent", name)
 		}
 	}
-	if len(changes) != 6 { // two units and enabling the path, for the apt helper and for the power helper
+	if !r.called("systemctl enable --now regulus-agent-apps.path") {
+		t.Errorf("ran %v", r.calls)
+	}
+	if len(changes) != 9 { // two units and enabling the path, for the apt, the power and the apps helper
 		t.Errorf("changes = %v", changes)
 	}
 	// Nothing of the hub's: no plugins directory, no setting, no restart.

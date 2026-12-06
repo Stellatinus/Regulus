@@ -32,6 +32,10 @@ const (
 	ErrNotFound         = "not_found"
 	ErrBadName          = "bad_name"
 	ErrAlreadyInstalled = "already_installed"
+	// ErrNodeOffline: the node is not connected. ErrNodeTooOld: its agent does
+	// not know apps (or is kept only to be updated).
+	ErrNodeOffline = "node_offline"
+	ErrNodeTooOld  = "agent_too_old"
 )
 
 // Error is a refusal with a stable code. For a refusal by the validator Check
@@ -69,12 +73,22 @@ type Service struct {
 	Runner Runner
 	// OSRelease is the path of os-release; empty means /etc/os-release.
 	OSRelease string
+	// Unit is the name of the helper's path unit: regulus-apps.path on the
+	// hub's server (the default), regulus-agent-apps.path on a node.
+	Unit string
 	// UnitDirs are where the helper's unit is looked for; empty means the
 	// directories systemd reads.
 	UnitDirs []string
 	// Wait is how long to wait for the helper (default 10 minutes: an image
 	// can be large) and Poll how often to look (default 200 ms).
 	Wait, Poll time.Duration
+	// Read and Send, when both are set, make this service the hub's view of a
+	// remote node: Read returns the overview the node reported, Send carries one
+	// request to the node's agent and returns the helper's answer. Everything
+	// else (validation, the checks before a request, the audit) is the same as
+	// for the machine of the hub; nothing of the local helper is used.
+	Read func(ctx context.Context) Overview
+	Send func(ctx context.Context, by string, req Request) (Result, error)
 	// Audit records an event; may be nil.
 	Audit func(ctx context.Context, actor, event, target, detail string)
 
@@ -118,6 +132,9 @@ type Overview struct {
 // unprivileged probe and reads the status the helper wrote last; it asks the
 // helper for nothing.
 func (s *Service) Overview(ctx context.Context) Overview {
+	if s.Read != nil && s.Send != nil {
+		return s.Read(ctx)
+	}
 	rt := ProbeClient(ctx, s.runner(), s.osr())
 	out := Overview{Helper: s.helperState(), Runtime: rt, Apps: []AppStatus{}}
 	if st, ok := ReadStatus(s.appsDir()); ok {
@@ -135,13 +152,20 @@ func (s *Service) Overview(ctx context.Context) Overview {
 	return out
 }
 
+func (s *Service) unit() string {
+	if s.Unit != "" {
+		return s.Unit
+	}
+	return helperUnit
+}
+
 func (s *Service) helperState() string {
 	dirs := s.UnitDirs
 	if len(dirs) == 0 {
 		dirs = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
 	}
 	for _, d := range dirs {
-		if _, err := os.Stat(filepath.Join(d, helperUnit)); err == nil {
+		if _, err := os.Stat(filepath.Join(d, s.unit())); err == nil {
 			return "ready"
 		}
 	}
@@ -162,12 +186,39 @@ func (s *Service) CheckCustom(name, text string) Check {
 
 // RefreshStatus asks the helper to look at the daemon and the apps again.
 func (s *Service) RefreshStatus(ctx context.Context, by string) (Outcome, error) {
+	if err := s.gate(ctx); err != nil {
+		return Outcome{}, err
+	}
 	return s.change(ctx, by, Request{Op: OpRefresh}, "", false)
+}
+
+// remote reports whether this service is the hub's view of another node.
+func (s *Service) remote() bool { return s.Read != nil && s.Send != nil }
+
+// gate refuses, for a remote node, what cannot be asked of it now.
+func (s *Service) gate(ctx context.Context) error {
+	if !s.remote() {
+		return nil
+	}
+	switch s.Read(ctx).Helper {
+	case ErrNodeOffline:
+		return errf(ErrNodeOffline, "this server is not connected")
+	case ErrNodeTooOld:
+		return errf(ErrNodeTooOld, "the agent of this server is too old for apps: update it")
+	}
+	return nil
 }
 
 // InstallRuntime installs Docker and its Compose plugin (#737).
 func (s *Service) InstallRuntime(ctx context.Context, by string) (Outcome, error) {
-	if plan := PlanInstall(s.osr()); !plan.Supported {
+	if err := s.gate(ctx); err != nil {
+		return Outcome{}, err
+	}
+	plan := PlanInstall(s.osr())
+	if s.remote() {
+		plan = s.Read(ctx).Runtime.Install
+	}
+	if !plan.Supported {
 		return Outcome{}, &Error{Code: ErrHelperFailed, Msg: plan.Reason, Helper: CodeNotSupported}
 	}
 	return s.change(ctx, by, Request{Op: OpRuntimeInstall}, EventRuntimeInstalled, true)
@@ -175,6 +226,9 @@ func (s *Service) InstallRuntime(ctx context.Context, by string) (Outcome, error
 
 // InstallCustom installs the administrator's own Compose file as an app (#738).
 func (s *Service) InstallCustom(ctx context.Context, by, name, text string) (Outcome, error) {
+	if err := s.gate(ctx); err != nil {
+		return Outcome{}, err
+	}
 	if !ValidID(name) {
 		return Outcome{}, errf(ErrBadName, "%q cannot be an app name: use 2 to 39 lowercase letters, digits, - or _", name)
 	}
@@ -219,6 +273,9 @@ func (s *Service) Remove(ctx context.Context, by, id string, deleteData bool) (O
 }
 
 func (s *Service) control(ctx context.Context, by, op, event, id string, deleteData bool) (Outcome, error) {
+	if err := s.gate(ctx); err != nil {
+		return Outcome{}, err
+	}
 	if !ValidID(id) {
 		return Outcome{}, errf(ErrNotFound, "%q is not an app", id)
 	}
@@ -268,7 +325,19 @@ func (s *Service) audit(ctx context.Context, actor, event, target, detail string
 	}
 }
 
+// Execute leaves one request for the root helper and waits for its answer,
+// without auditing: the agent of a node runs the operations the hub sends it
+// with it, and the hub audits. It does not check the app (the helper does).
+func (s *Service) Execute(ctx context.Context, by string, req Request) (Result, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.ask(ctx, by, req)
+}
+
 func (s *Service) ask(ctx context.Context, by string, req Request) (Result, error) {
+	if s.Read != nil && s.Send != nil {
+		return s.Send(ctx, by, req)
+	}
 	if s.helperState() != "ready" {
 		return Result{}, errf(ErrHelperMissing, "the helper of the apps is not on this machine: run `sudo regulus host-sync`")
 	}

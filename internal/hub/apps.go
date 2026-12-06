@@ -31,6 +31,26 @@ type AppsManager interface {
 
 const codeAppsOff = "apps_off"
 
+// appsManager is the manager of the node the request is about (the query
+// parameter node; the hub's own machine without it). It answers the refusal
+// itself when there is none.
+func appsManager(w http.ResponseWriter, r *http.Request, n AppsNodes) (AppsManager, bool) {
+	if n == nil {
+		noApps(w)
+		return nil, false
+	}
+	m, err := n.AppsFor(r.Context(), appsNode(r))
+	if errors.Is(err, ErrAgentNotFound) {
+		writeJSONBody(w, http.StatusNotFound, map[string]any{"error": "no such server", "code": "node_not_found"})
+		return nil, false
+	}
+	if err != nil || m == nil {
+		noApps(w)
+		return nil, false
+	}
+	return m, true
+}
+
 func noApps(w http.ResponseWriter) {
 	writeJSONBody(w, http.StatusConflict, map[string]any{"error": "apps are not available on this hub", "code": codeAppsOff})
 }
@@ -40,10 +60,10 @@ func noApps(w http.ResponseWriter) {
 const maxCustomBody = apps.MaxManifest + 4<<10
 
 // appsHandler serves GET /api/apps.
-func appsHandler(m AppsManager) http.HandlerFunc {
+func appsHandler(n AppsNodes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		writeJSONBody(w, http.StatusOK, m.Overview(r.Context()))
@@ -63,7 +83,7 @@ func appsStatus(err error) int {
 		return http.StatusBadRequest
 	case apps.ErrManifestRefused:
 		return http.StatusUnprocessableEntity
-	case apps.ErrAlreadyInstalled, apps.ErrBusy, apps.ErrHelperMissing, apps.ErrRuntimeMissing:
+	case apps.ErrAlreadyInstalled, apps.ErrBusy, apps.ErrHelperMissing, apps.ErrRuntimeMissing, apps.ErrNodeOffline, apps.ErrNodeTooOld:
 		return http.StatusConflict
 	case apps.ErrHelperTimeout:
 		return http.StatusGatewayTimeout
@@ -122,10 +142,10 @@ func writeAppsError(w http.ResponseWriter, err error) {
 
 // appsRefreshHandler serves POST /api/apps/refresh: the helper looks at the
 // daemon and the apps again, and the answer is the new overview.
-func appsRefreshHandler(m AppsManager) http.HandlerFunc {
+func appsRefreshHandler(n AppsNodes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		if _, err := m.RefreshStatus(r.Context(), storeActor(r)); err != nil {
@@ -137,10 +157,10 @@ func appsRefreshHandler(m AppsManager) http.HandlerFunc {
 }
 
 // appsRuntimeInstallHandler serves POST /api/apps/runtime/install.
-func appsRuntimeInstallHandler(m AppsManager) http.HandlerFunc {
+func appsRuntimeInstallHandler(n AppsNodes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		out, err := m.InstallRuntime(r.Context(), storeActor(r))
@@ -171,10 +191,10 @@ func readCustomBody(w http.ResponseWriter, r *http.Request) (customBody, bool) {
 // appsCheckHandler serves POST /api/apps/custom/check with {"name", "compose"}:
 // what the file asks for and what refuses it. It changes nothing, so it needs
 // no proof of the password.
-func appsCheckHandler(m AppsManager) http.HandlerFunc {
+func appsCheckHandler(n AppsNodes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		b, ok := readCustomBody(w, r)
@@ -189,10 +209,10 @@ func appsCheckHandler(m AppsManager) http.HandlerFunc {
 // appsCustomInstallHandler serves POST /api/apps/custom with {"name",
 // "compose"}: it installs the administrator's own file. It waits for the
 // helper (an image can take minutes to pull).
-func appsCustomInstallHandler(m AppsManager) http.HandlerFunc {
+func appsCustomInstallHandler(n AppsNodes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		b, ok := readCustomBody(w, r)
@@ -209,10 +229,10 @@ func appsCustomInstallHandler(m AppsManager) http.HandlerFunc {
 }
 
 // appsControlHandler serves POST /api/apps/{id}/start, stop and restart.
-func appsControlHandler(m AppsManager, op string) http.HandlerFunc {
+func appsControlHandler(n AppsNodes, op string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		var (
@@ -240,10 +260,10 @@ func appsControlHandler(m AppsManager, op string) http.HandlerFunc {
 // delete_data=true, and deleting it needs confirm=<the app's id>, the typed
 // name the dashboard asks for (docs/apps.md): a script cannot delete data by
 // accident.
-func appsRemoveHandler(m AppsManager) http.HandlerFunc {
+func appsRemoveHandler(n AppsNodes) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if m == nil {
-			noApps(w)
+		m, ok := appsManager(w, r, n)
+		if !ok {
 			return
 		}
 		del := false

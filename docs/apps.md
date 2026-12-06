@@ -154,17 +154,36 @@ Each app has **CPU and memory limits** (`x-regulus.limits`, defaults from the ma
 - **No third-party catalogs yet** (regulus-plugins#3), so the trust question is only "does this project's review hold".
 - **Requests, not permissions in the file.** A manifest cannot grant itself anything: it asks, an administrator approves, the audit log records it.
 
-## What exists today: Docker, custom apps and the hub's machine (#737 to #740)
+## Where things belong: Regulus runs apps, Regulus-Apps describes them
 
-The first slice, on the **hub's own machine** only (`internal/apps`, the **Apps** page of the dashboard, permission `apps.manage`, `admin` only by default):
+**Regulus does not carry any app.** A machine installs two or three apps out of a hundred, so the catalog, every manifest, the work of pointing at a project's repository, reading its Compose file, deriving the settings, ports and volumes, and the defaults decided by tests, all live in [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps) and reach a hub **through the store's signed index** (Regulus-Apps#16 the importer, Regulus-Apps#17 the settings schema, defaults and test records). Regulus is the **runtime and the store client**: it validates what the index or the administrator gives it, shows the settings the index publishes, and runs the app, on the hub's machine **and on any node**. Nothing in `internal/apps` knows an app by name. When a design question is "how is an app described", the answer is in Regulus-Apps; when it is "what does the machine do with it", it is here.
 
-- **Docker check.** The page's runtime card says whether `docker`, its Compose plugin and the daemon are there. The hub looks at the program and the plugin; only the root helper can reach the daemon (the hub never gets the socket), so the helper writes `status.json` in the apps directory and the hub reads it (*Check again*).
-- **Install Docker.** If Docker is missing the card offers to install it, after a dialog that names the system and the packages and asks for the password again. Only the distribution's own packages are used (Debian and Ubuntu: `docker.io` and `docker-compose-v2`, falling back to `docker-compose-plugin`; Fedora: `moby-engine` and `docker-compose`); no repository or key is added and nothing is downloaded from elsewhere. Any other system is refused without a change and told to install Docker by hand.
+## What exists today: Docker, custom apps and apps on any node (#737 to #740, #748)
+
+The first slice (`internal/apps`, the **Apps** page of the dashboard, permission `apps.manage`, `admin` only by default). Every step works on **the hub's machine and on a connected node**; the page has a server picker (*Server*) when there is more than one.
+
+- **Docker check.** The page's runtime card says whether `docker`, its Compose plugin and the daemon are there. The program and the plugin are read without privileges; only the root helper can reach the daemon (nothing but the helper ever gets the socket), so the helper writes `status.json` in the apps directory and *Check again* reads it.
+- **Install Docker.** If Docker is missing the card offers to install it, after a dialog that names the system and the packages and asks for the password again. Only the distribution's own packages are used (Debian and Ubuntu: `docker.io` and `docker-compose-v2`, falling back to `docker-compose-plugin`; Fedora: `moby-engine` and `docker-compose`); no repository or key is added and nothing is downloaded from elsewhere. Any other system, **Alpine included** (Docker there is `apk add docker docker-cli-compose` under OpenRC, not planned yet), is refused without a change and told to install Docker by hand. The plan shown is the one **of the chosen node**, read from its own `os-release`.
 - **Requirements.** `x-regulus.requires` lists what an app needs; `docker` is the only value today. An app whose requirement is missing is not installed, the refusal says what is missing, and the dialog offers the install.
 - **Custom apps.** *Add a custom app* takes **a Compose file, not a Dockerfile**: a Dockerfile builds an image, a compose file runs images, and apps never build. The file is checked first (`POST /api/apps/custom/check`, nothing is written), then installed. The checks are the validator of #410: privileged mode, the host network or PID namespace, devices, the runtime's socket, host paths and `build:` refuse the whole file; an image without a digest is a warning in a custom app (an error in an official one); the findings have stable codes with English and Italian texts.
-- **Lifecycle.** Install, start, stop, restart and remove (keep the data, or delete it with the name typed). Each one is a request file the hub writes and the root helper reads (`regulus-apps.path` starts `regulus apps-apply`); the operations are a closed list and the helper validates the manifest again. The files of an app are in `/var/lib/regulus-apps/<id>/`, owned by root. Every change is audited (`app_*`, `apps_*`).
+- **Lifecycle.** Install, start, stop, restart and remove (keep the data, or delete it with the name typed). Each is a request file read by the root helper, a closed list of seven operations (`regulus-apps.path` on the hub's server, `regulus-agent-apps.path` on an agent); the helper validates the manifest again. The files of an app are in `/var/lib/regulus-apps/<id>/`, owned by root. Every change is audited (`app_*`, `apps_*`); on a node the audit target is `<node id>/<app>`.
 
-Not in this slice, and designed in issues: importing an upstream Compose file (#743), networks shared between apps (#744), port conflicts and assignment (#745), settings forms (#746), other requirements and dependencies (#747), apps on remote nodes (#748), edit, import and secrets for custom apps (#749), the catalog and its signature (#465), updates with rollback, the firewall and the reverse proxy. Verified only by tests against a fake runtime, not on a real Docker: see #741 and #742.
+### Apps on a remote node (#748)
+
+The hub never connects to a node and never touches its Docker. The agent of the node is the carrier:
+
+| Step | Who | What |
+|---|---|---|
+| 1 | node's agent | reads the runtime (`docker --version`, the Compose plugin) and the status the helper wrote, every 30 seconds, and sends it in `Heartbeat.apps` when it changed and after every connection |
+| 2 | hub | keeps the last report in memory; `GET /api/apps?node=<id>` answers from it (`helper` says `node_offline` or `agent_too_old` when there is none) |
+| 3 | hub | for a change, validates (manifest, runtime, name, already installed) as for its own machine, audits, and sends the command `AppRequest` (one operation of the list) |
+| 4 | agent | allows one at a time, checks the operation is in the list, leaves `apps-apply/request.json` for the root helper and waits for its result |
+| 5 | root helper | the same `regulus apps-apply`, with the node's data directory: revalidates, writes the app's directory, runs `docker compose` |
+| 6 | agent, hub | the result (or the helper's code, arguments and output) goes back in `CommandResult`, and the hub answers the dashboard |
+
+An agent of the previous release does not report apps and answers the command "unsupported command": the page says it is too old. A node that is not connected has no actions. An installation updated from the dashboard gets the helper's units from `host-sync` (`docs/updates.md`).
+
+**Not in this slice**, and designed in issues: what an app is and its settings (Regulus-Apps#16 and #17); networks shared between apps (#744), port conflicts and assignment (#745), the settings form drawn from the index (#746), other requirements and dependencies (#747), edit, import and secrets for custom apps (#749); the catalog and its signature (#465); updates with rollback; the firewall and the reverse proxy; moving an app between nodes (#733). Verified only by tests against a fake runtime, not on a real Docker or a real remote node: see #741, #742 and #755.
 
 ## Implementation issues
 

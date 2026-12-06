@@ -107,9 +107,13 @@ fi
 if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
 	systemctl enable --now regulus-agent-power.path || true
 fi
-# The root helper of the apps (Docker and the lifecycle of an app): hubs only.
+# The root helper of the apps (Docker and the lifecycle of an app), on a hub and
+# on an agent.
 if systemctl is-enabled --quiet regulus-update.path 2>/dev/null; then
 	systemctl enable --now regulus-apps.path || true
+fi
+if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
+	systemctl enable --now regulus-agent-apps.path || true
 fi
 if [ "$fresh" = true ] && [ "$role" = agent ]; then
 	echo "Regulus agent is installed; the installer enrolls it and starts the service."

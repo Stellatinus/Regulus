@@ -17,7 +17,17 @@ import (
 // err when set.
 type fakeApps struct {
 	calls []string
+	nodes []string
 	err   error
+}
+
+// AppsFor makes the fake an AppsNodes: every node is this fake, except "ghost".
+func (f *fakeApps) AppsFor(_ context.Context, node string) (AppsManager, error) {
+	f.nodes = append(f.nodes, node)
+	if node == "ghost" {
+		return nil, ErrAgentNotFound
+	}
+	return f, nil
 }
 
 func (f *fakeApps) Overview(context.Context) apps.Overview {
@@ -56,11 +66,15 @@ func (f *fakeApps) Remove(_ context.Context, _, id string, del bool) (apps.Outco
 	return f.rec("remove " + id)
 }
 
-func appsAPI(t *testing.T, role auth.Role, m AppsManager) *api {
+func appsAPI(t *testing.T, role auth.Role, m *fakeApps) *api {
 	t.Helper()
 	h := startHub(t)
 	a := newAPI(t, h, role)
-	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Apps: m})
+	var nodes AppsNodes // a nil *fakeApps in the interface would not be nil
+	if m != nil {
+		nodes = m
+	}
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Apps: nodes})
 	return a
 }
 

@@ -23,6 +23,7 @@ if [ -d /run/systemd/system ]; then
 	systemctl disable --now regulus-apt.path || true
 	systemctl disable --now regulus-agent-apt.path || true
 	systemctl disable --now regulus-apps.path || true
+	systemctl disable --now regulus-agent-apps.path || true
 	systemctl disable --now regulus-power.path || true
 	systemctl disable --now regulus-agent-power.path || true
 	systemctl disable regulus-update-recover.service regulus-update-confirm.service || true

@@ -1,7 +1,10 @@
 // Texts of the Apps panel (Docker, custom apps, the lifecycle). Keys start with "apps.". Italian in apps.it.ts.
 export const apps = {
   "apps.title": "Apps",
-  "apps.subtitle": "Software that runs in containers on the hub's machine. Docker is needed to run them.",
+  "apps.subtitle": "Software that runs in containers on one of your servers. Docker is needed to run them.",
+  "apps.node.label": "Server",
+  "apps.node.hub": "{name} (the hub)",
+  "apps.helperMissingNode": "This server cannot change apps yet: the helper that does it as root is not set up there (an installation made before apps). On that server run: sudo regulus host-sync",
   "apps.loading": "Reading the apps…",
   "apps.loadError": "The apps could not be read: {message}",
   "apps.off": "Apps are not available on this hub.",
@@ -111,6 +114,9 @@ export const apps = {
   "apps.remove.cancel": "Cancel",
   "apps.error.apps_off": "Apps are not available on this hub.",
   "apps.error.helper_missing": "The helper of the apps is not set up on this machine. Run sudo regulus host-sync.",
+  "apps.error.node_offline": "This server is not connected, so nothing can be done on it now.",
+  "apps.error.agent_too_old": "The agent of this server is too old for apps. Update it from the Updates page.",
+  "apps.error.node_not_found": "There is no such server.",
   "apps.error.busy": "Another change of apps is waiting for the helper. Try again in a moment.",
   "apps.error.helper_timeout": "The helper did not answer in time: is regulus-apps.path enabled on the hub?",
   "apps.error.manifest_refused": "The file is refused.",
