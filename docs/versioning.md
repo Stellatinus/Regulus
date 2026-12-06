@@ -75,6 +75,10 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `Heartbeat.power` (5, `PowerState`), `Command.power_restart` (9) and `Command.power_shutdown` (10) were added for #705 without a new protocol version, the same way: an older hub ignores the field, an older agent never sends it and answers the commands "unsupported command" (the node window then says `agent_too_old`). The helper's files (`power-apply/request.json` and `result.json`) are new and add-only from here; the only operation names are `system.reboot` and `system.poweroff`.
 
+## Apps on a node
+
+`Heartbeat.apps` (6, `AppsState`), `Command.app_request` (11, `AppRequest`) and `CommandResult.code`, `args` and `output` (4 to 6) were added for apps on a remote node, without a new protocol version and add-only like the power fields: an older hub ignores them, an older agent never sends `apps` and answers `app_request` "unsupported command" (the Apps page then says `agent_too_old`). `AppsState.overview_json` is a string on purpose: its shape is the one of `GET /api/apps` and grows with the apps work, and a reader ignores what it does not know. The helper's files (`apps-apply/request.json`, `result.json`, and `status.json` in the apps directory) are contracts between versions too, add-only; the operation names are `runtime.install`, `apps.refresh`, `app.install`, `app.start`, `app.stop`, `app.restart` and `app.remove`.
+
 ## When you change something
 
 1. Changing a `.proto` file: add fields, never reuse a number. Run `make proto` and `make proto-breaking`.

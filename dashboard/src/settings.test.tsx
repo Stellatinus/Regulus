@@ -185,16 +185,16 @@ describe("Settings", () => {
     expect(screen.getByText(/Editing it from the dashboard is not available yet/)).toBeInTheDocument();
   });
 
-  it("switches the three features, which start with Plugins on", async () => {
+  it("switches the three features, which start with Plugins and Apps on", async () => {
     window.location.hash = "#/settings/features";
     const user = userEvent.setup();
     renderAs(<SettingsPage />);
     expect(screen.getByRole("switch", { name: "Plugins" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "Apps" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Apps" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Automations" })).not.toBeChecked();
     await user.click(screen.getByRole("switch", { name: "Apps" }));
     await user.click(screen.getByRole("switch", { name: "Plugins" }));
-    expect(window.localStorage.getItem("regulus.feature.apps")).toBe("on");
+    expect(window.localStorage.getItem("regulus.feature.apps")).toBe("off");
     expect(window.localStorage.getItem("regulus.feature.plugins")).toBe("off");
   });
 });

@@ -72,6 +72,8 @@ func main() {
 		os.Exit(runPluginApply(os.Args[2:]))
 	case "apt-apply":
 		os.Exit(runAptApply(os.Args[2:]))
+	case "apps-apply":
+		os.Exit(runAppsApply(os.Args[2:]))
 	case "power-apply":
 		os.Exit(runPowerApply(os.Args[2:]))
 	case "plugin":
@@ -133,6 +135,10 @@ Commands:
            refresh or upgrade the operating system's packages, one of three fixed
            operations; systemd runs it as root (regulus-apt.service and
            regulus-agent-apt.service), you do not need to
+  apps-apply
+           install Docker, or install, start, stop or remove an app, one of seven
+           fixed operations; systemd runs it as root (regulus-apps.service), you
+           do not need to
   power-apply
            restart or power off this machine, one of two fixed operations;
            systemd runs it as root (regulus-power.service and

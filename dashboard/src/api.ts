@@ -1673,3 +1673,102 @@ export const fetchQuickCommands = (signal?: AbortSignal) =>
 // saveQuickCommands replaces the whole list.
 export const saveQuickCommands = (commands: QuickCommand[]) =>
   request<{ commands: QuickCommand[] } | undefined>("PUT", "/api/me/quick-commands", { commands }).then((r) => r?.commands ?? commands);
+
+// ---- Apps (internal/apps, docs/apps.md): Docker, custom apps, the lifecycle ----
+
+export interface AppsRuntime {
+  backend: string;
+  installed: boolean;
+  compose: boolean;
+  // Only the root helper can ask the daemon: `running` means something only
+  // when `checked` is true.
+  running: boolean;
+  checked: boolean;
+  checked_at?: string;
+  version?: string;
+  compose_version?: string;
+  podman?: boolean;
+  ready: boolean;
+  missing: ("docker" | "compose" | "daemon")[];
+  install: { supported: boolean; manager?: string; distro?: string; packages?: string[]; compose_packages?: string[]; reason?: string };
+}
+
+export interface AppsPort {
+  service: string;
+  host?: string;
+  container: string;
+  protocol: string;
+  bind_address?: string;
+}
+
+export type AppsState = "running" | "stopped" | "unhealthy" | "partial" | "missing";
+
+export interface AppsApp {
+  id: string;
+  title?: string;
+  version?: string;
+  custom?: boolean;
+  installed_at: string;
+  images?: string[];
+  ports?: AppsPort[];
+  status: AppsState;
+}
+
+export interface AppsOverview {
+  // node_offline and agent_too_old only come for a remote server.
+  helper: "ready" | "helper_missing" | "node_offline" | "agent_too_old";
+  runtime: AppsRuntime;
+  apps: AppsApp[];
+  checked_at?: string;
+}
+
+export interface AppsFinding {
+  level: "error" | "warning";
+  code: string;
+  service?: string;
+  message: string;
+  args?: Record<string, string>;
+}
+
+export interface AppsVolumeUse {
+  service: string;
+  kind: "volume" | "named" | "path" | "tmpfs";
+  source?: string;
+  target: string;
+  read_only?: boolean;
+}
+
+export interface AppsCheck {
+  ok: boolean;
+  id: string;
+  findings: AppsFinding[];
+  summary: { services: string[]; images: string[]; ports: AppsPort[]; volumes: AppsVolumeUse[]; requires: string[] };
+}
+
+// Every call is about one server: node is its id, and none is the hub's own machine.
+const appsNode = (node: string | undefined, first = true) => (node ? `${first ? "?" : "&"}node=${encodeURIComponent(node)}` : "");
+
+export const fetchApps = (signal?: AbortSignal, node?: string) => request<AppsOverview>("GET", `/api/apps${appsNode(node)}`, undefined, signal);
+
+// The helper looks at the daemon and the apps again; the answer is the new overview.
+export const refreshApps = (node?: string) => request<AppsOverview>("POST", `/api/apps/refresh${appsNode(node)}`, {});
+
+export const installAppsRuntime = (node?: string) => request<{ op: string }>("POST", `/api/apps/runtime/install${appsNode(node)}`, {});
+
+export const checkCustomApp = (name: string, compose: string, signal?: AbortSignal, node?: string) =>
+  request<AppsCheck>("POST", `/api/apps/custom/check${appsNode(node)}`, { name, compose }, signal);
+
+export const installCustomApp = (name: string, compose: string, node?: string) =>
+  request<{ op: string; app?: string }>("POST", `/api/apps/custom${appsNode(node)}`, { name, compose });
+
+export const controlApp = (id: string, action: "start" | "stop" | "restart", node?: string) =>
+  request<{ op: string }>("POST", `/api/apps/${encodeURIComponent(id)}/${action}${appsNode(node)}`, {});
+
+// Removing keeps the data unless deleteData; deleting it sends the typed name
+// as `confirm`, which the hub checks (a script cannot delete by accident).
+export const removeApp = (id: string, deleteData: boolean, node?: string) =>
+  request<{ op: string }>(
+    "DELETE",
+    `/api/apps/${encodeURIComponent(id)}${deleteData ? `?delete_data=true&confirm=${encodeURIComponent(id)}${appsNode(node, false)}` : appsNode(node)}`,
+    {},
+  );

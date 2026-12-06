@@ -9,6 +9,4 @@ export const servicesIt: Record<keyof typeof services, string> = {
   "services.tab.store": "Regulus Store",
   "services.pluginsOff": "I plugin sono disattivati nelle Impostazioni.",
   "services.openFeatures": "Apri le impostazioni",
-  "services.apps.title": "App",
-  "services.apps.body": "Nessuna app installata. Le app non sono ancora disponibili (#475).",
 };

@@ -22,6 +22,10 @@ var units = fstest.MapFS{
 	"regulus-power.service":        {Data: []byte("[Service]\n")},
 	"regulus-agent-power.path":     {Data: []byte("[Path]\n")},
 	"regulus-agent-power.service":  {Data: []byte("[Service]\n")},
+	"regulus-apps.path":            {Data: []byte("[Path]\n")},
+	"regulus-apps.service":         {Data: []byte("[Service]\n")},
+	"regulus-agent-apps.path":      {Data: []byte("[Path]\n")},
+	"regulus-agent-apps.service":   {Data: []byte("[Service]\n")},
 }
 
 type rig struct {
@@ -121,7 +125,16 @@ func TestAnOldInstallationGetsTheHelper(t *testing.T) {
 	if !r.called("systemctl enable --now regulus-power.path") {
 		t.Errorf("did not enable regulus-power.path (ran %v)", r.calls)
 	}
-	if len(changes) != 13 { // the units (2), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them
+	// The apps' helper (#737): its two units written, and enabled.
+	for _, name := range appsHubUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err != nil {
+			t.Errorf("%s was not written: %v", name, err)
+		}
+	}
+	if !r.called("systemctl enable --now regulus-apps.path") {
+		t.Errorf("did not enable regulus-apps.path (ran %v)", r.calls)
+	}
+	if len(changes) != 16 { // the units (2), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them
 		t.Errorf("changes = %v", changes)
 	}
 }
@@ -195,6 +208,7 @@ func TestAUnitFromThePackageIsNotCopied(t *testing.T) {
 	pkg := r.o.UnitDirs[1]
 	_ = os.MkdirAll(pkg, 0o755)
 	all := append(append(append([]string{}, pluginUnits...), aptHubUnits...), powerHubUnits...)
+	all = append(all, appsHubUnits...)
 	for _, name := range all {
 		_ = os.WriteFile(filepath.Join(pkg, name), []byte("from the package\n"), 0o644)
 	}
@@ -334,7 +348,21 @@ func TestAnAgentGetsTheAptHelper(t *testing.T) {
 	if !r.called("systemctl enable --now regulus-agent-power.path") {
 		t.Errorf("ran %v", r.calls)
 	}
-	if len(changes) != 6 { // two units and enabling the path, for the apt helper and for the power helper
+	// The apps' helper: the agent's own pair, never the hub's.
+	for _, name := range appsAgentUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err != nil {
+			t.Errorf("%s was not written: %v", name, err)
+		}
+	}
+	for _, name := range appsHubUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err == nil {
+			t.Errorf("%s was written on an agent", name)
+		}
+	}
+	if !r.called("systemctl enable --now regulus-agent-apps.path") {
+		t.Errorf("ran %v", r.calls)
+	}
+	if len(changes) != 9 { // two units and enabling the path, for the apt, the power and the apps helper
 		t.Errorf("changes = %v", changes)
 	}
 	// Nothing of the hub's: no plugins directory, no setting, no restart.

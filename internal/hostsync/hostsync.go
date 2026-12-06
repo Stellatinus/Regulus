@@ -76,6 +76,13 @@ var (
 	aptAgentUnits = []string{"regulus-agent-apt.path", "regulus-agent-apt.service"}
 )
 
+// The root helper of the apps (Docker and the lifecycle of an app, #737 to
+// #739), for a hub's server and for an agent.
+var (
+	appsHubUnits   = []string{"regulus-apps.path", "regulus-apps.service"}
+	appsAgentUnits = []string{"regulus-agent-apps.path", "regulus-agent-apps.service"}
+)
+
 // The root helper of the power commands (restart and shut down a node from the
 // dashboard, #705), for a hub and for an agent.
 var (
@@ -129,10 +136,12 @@ func Sync(ctx context.Context, o Options) (changes []string, err error) {
 		syncPlugins(ctx, o, note, fail)
 		syncApt(ctx, o, aptHubUnits, note, fail)
 		syncApt(ctx, o, powerHubUnits, note, fail)
+		syncApt(ctx, o, appsHubUnits, note, fail)
 	}
 	if isAgent {
 		syncApt(ctx, o, aptAgentUnits, note, fail)
 		syncApt(ctx, o, powerAgentUnits, note, fail)
+		syncApt(ctx, o, appsAgentUnits, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }

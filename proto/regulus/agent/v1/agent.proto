@@ -275,6 +275,22 @@ message Heartbeat {
   // root helper is installed. Absent from an older agent, which the dashboard
   // reads as "this agent is too old for it".
   PowerState power = 5;
+  // What this node says about apps: whether it can run them, and what it runs
+  // (docs/apps.md, "Apps on a remote node"). Sent only when it changed since
+  // the last one the hub has, and again after every connection. Absent from an
+  // older agent, which the dashboard reads as "this agent is too old for apps".
+  AppsState apps = 6;
+}
+
+// AppsState is the state of the apps of a node: the container runtime and the
+// apps installed, as the node's own apps service reads them (the status its
+// root helper wrote, plus an unprivileged probe of the docker program).
+message AppsState {
+  // The overview as JSON, in the shape of GET /api/apps (internal/apps
+  // Overview). It is a string and not a message because the shape grows with
+  // the apps work (resources, settings) and an older hub must keep ignoring
+  // what it does not know without a new contract.
+  string overview_json = 1;
 }
 
 // PowerState says whether the node can run the two power commands, PowerRestart
@@ -448,7 +464,29 @@ message Command {
     // carries an argument: what runs is fixed on the machine.
     PowerRestart power_restart = 9;
     PowerShutdown power_shutdown = 10;
+    // Install Docker, or install, start, stop, restart or remove an app, through
+    // the root helper of the node's apps (docs/apps.md). One operation of a
+    // closed list; the helper validates the manifest again.
+    AppRequest app_request = 11;
   }
+}
+
+// AppRequest is one operation of the apps helper. op is one of runtime.install,
+// apps.refresh, app.install, app.start, app.stop, app.restart, app.remove;
+// anything else is refused by the agent and again by the helper. The node never
+// takes a package name, path or command line from it.
+message AppRequest {
+  string op = 1;
+  // The app id (app.install: its name).
+  string app = 2;
+  // The Compose text with x-regulus, for app.install only.
+  string manifest = 3;
+  // The administrator's own file (custom mode).
+  bool custom = 4;
+  // app.remove: delete the app's data too.
+  bool delete_data = 5;
+  // The account that asked, for the helper's log.
+  string requested_by = 6;
 }
 
 // PowerRestart asks the agent to reboot its machine. The agent answers once the
@@ -498,6 +536,12 @@ message CommandResult {
   bool success = 2;
   // Set when success is false.
   string error = 3;
+  // For an AppRequest that failed: the helper's code, its arguments and the end
+  // of what the command printed, so the dashboard can say why in its own
+  // language. Empty for every other command; an older hub ignores them.
+  string code = 4;
+  map<string, string> args = 5;
+  string output = 6;
 }
 
 // ApplyUpdate offers the agent a new release. The agent downloads the files

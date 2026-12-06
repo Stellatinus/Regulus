@@ -25,6 +25,7 @@ tags:
   - name: accounts
   - name: updates
   - name: plugins
+  - name: apps
 paths:
   /healthz:
     get:
@@ -1704,6 +1705,207 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Unknown plugin or operation.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/apps:
+    get:
+      tags: [apps]
+      summary: The container runtime and the installed apps (needs apps.manage)
+      description: |
+        What this machine has (`runtime`: the docker program and its Compose plugin,
+        which the hub sees itself, and whether the daemon answers, which only the
+        root helper can say, so it is `checked` only after the helper last looked and
+        while the program is still the one it saw), whether the helper is on this
+        machine (`helper`: `ready` or `helper_missing`, then run `sudo regulus
+        host-sync`), `install` (what installing Docker would do here, and whether this
+        system is supported), and the installed apps with the state Compose gave at the
+        last look (`running`, `stopped`, `unhealthy`, `partial` or `missing`). With `node`
+        it is the same for another server: what its agent last reported, and `helper` can
+        also be `node_offline` or `agent_too_old`. See docs/apps.md.
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOverview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/refresh:
+    post:
+      tags: [apps]
+      summary: Ask the helper to look at the daemon and the apps again (needs apps.manage)
+      description: Runs the helper's `apps.refresh` and answers with the new overview. It changes nothing on the machine.
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "200":
+          description: The overview after the helper looked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOverview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/runtime/install:
+    post:
+      tags: [apps]
+      summary: Install Docker and its Compose plugin (needs apps.manage and a recent proof of the password)
+      description: |
+        Asks the root helper (`regulus apps-apply`, started by systemd) to install
+        Docker from the distribution's own packages (`docker.io` and a Compose plugin
+        on Debian and Ubuntu, `moby-engine` and `docker-compose` on Fedora) and to
+        start the daemon. A Docker that is installed already is left alone. Other
+        systems are refused (`helper_failed` with `helper_code` `apps_not_supported`)
+        and nothing changes. The request waits for the helper (up to 10 minutes).
+        Recorded in the audit log (`apps_runtime_installed`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "200":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/custom/check:
+    post:
+      tags: [apps]
+      summary: Check the administrator's own Compose file (needs apps.manage)
+      description: |
+        Validates the file and says what it asks for: the images, the published
+        ports, the volumes and what is required (`summary`), and the `findings`, each
+        an `error` (the whole file is refused) or a `warning`, with a stable `code`,
+        English text and `args` for a translation. Nothing is changed and nothing is
+        pulled. `ok` is false when any finding is an error. See docs/apps.md,
+        "Custom apps".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppsCustomRequest" }
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "200":
+          description: The findings and the summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsCheck" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/apps/custom:
+    post:
+      tags: [apps]
+      summary: Install the administrator's own Compose file as an app (needs apps.manage and a recent proof of the password)
+      description: |
+        Validates the file again, checks that Docker and its Compose plugin are
+        installed, and asks the root helper, which validates it a third time, writes
+        `<apps dir>/<name>/`, and runs `docker compose up -d`. A file that is refused
+        answers 422 with `code: manifest_refused` and the `findings`. The request
+        waits for the helper (up to 10 minutes: an image can be pulled). Recorded
+        in the audit log (`app_installed`, detail `custom`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppsCustomRequest" }
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "200":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOutcome" }
+        "400": { $ref: "#/components/responses/AppsRefused" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/start:
+    post:
+      tags: [apps]
+      summary: Start an app (needs apps.manage)
+      description: Runs `docker compose up -d` on the app's project, so a container removed by hand is made again. Recorded in the audit log (`app_started`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Started., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/stop:
+    post:
+      tags: [apps]
+      summary: Stop an app (needs apps.manage)
+      description: Runs `docker compose stop` on the app's project. Recorded in the audit log (`app_stopped`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Stopped., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/restart:
+    post:
+      tags: [apps]
+      summary: Restart an app (needs apps.manage)
+      description: Runs `docker compose restart` on the app's project. Recorded in the audit log (`app_restarted`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Restarted., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}:
+    delete:
+      tags: [apps]
+      summary: Remove an app (needs apps.manage and a recent proof of the password)
+      description: |
+        Takes the containers down. The app's data and secrets stay (the default), so
+        installing the same name again finds them; with `delete_data=true` the
+        volumes and the app's directory are deleted too, and `confirm` must be the
+        app's name (the name the dashboard makes the administrator type), else 400
+        `confirm_required`. Recorded in the audit log (`app_removed`, detail `data
+        deleted` when it was).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: delete_data, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: confirm, in: query, required: false, schema: { type: string } }
+      responses:
+        "200": { description: Removed., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
+        "400": { $ref: "#/components/responses/AppsRefused" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
   /api/store:
     get:
       tags: [plugins]
@@ -2848,12 +3050,23 @@ components:
       in: path
       required: true
       schema: { type: string }
+    AppsNode:
+      name: node
+      in: query
+      required: false
+      description: The id of the server the request is about (an id of GET /api/agents). Without it, the hub's own machine. A server that is not connected answers 409 `node_offline`, one whose agent does not know apps 409 `agent_too_old`, an unknown one 404 `node_not_found`.
+      schema: { type: string }
   responses:
     BadRequest:
       description: Invalid request.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    AppsRefused:
+      description: The apps refused; see the code.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AppsError" }
     StoreRefused:
       description: The store refused; see the code.
       content:
@@ -3192,6 +3405,114 @@ components:
         findings:
           type: array
           items: { $ref: "#/components/schemas/StoreFinding" }
+    AppsRuntime:
+      type: object
+      properties:
+        backend: { type: string, enum: [docker] }
+        installed: { type: boolean }
+        compose: { type: boolean }
+        running: { type: boolean, description: Whether the daemon answered the helper; meaningful only when `checked`. }
+        checked: { type: boolean }
+        checked_at: { type: string, format: date-time }
+        version: { type: string }
+        compose_version: { type: string }
+        podman: { type: boolean, description: Only podman was found; apps are not run with it yet. }
+        ready: { type: boolean }
+        missing: { type: array, items: { type: string, enum: [docker, compose, daemon] } }
+        install:
+          type: object
+          properties:
+            supported: { type: boolean }
+            manager: { type: string, enum: [apt, dnf] }
+            distro: { type: string }
+            packages: { type: array, items: { type: string } }
+            compose_packages: { type: array, items: { type: string } }
+            reason: { type: string }
+    AppsApp:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        version: { type: string }
+        custom: { type: boolean }
+        uid: { type: integer }
+        installed_at: { type: string, format: date-time }
+        images: { type: array, items: { type: string } }
+        ports: { type: array, items: { $ref: "#/components/schemas/AppsPort" } }
+        status: { type: string, enum: [running, stopped, unhealthy, partial, missing] }
+    AppsPort:
+      type: object
+      properties:
+        service: { type: string }
+        host: { type: string }
+        container: { type: string }
+        protocol: { type: string, enum: [tcp, udp] }
+        bind_address: { type: string }
+    AppsOverview:
+      type: object
+      properties:
+        helper: { type: string, enum: [ready, helper_missing] }
+        runtime: { $ref: "#/components/schemas/AppsRuntime" }
+        apps: { type: array, items: { $ref: "#/components/schemas/AppsApp" } }
+        checked_at: { type: string, format: date-time }
+    AppsOutcome:
+      type: object
+      properties:
+        op: { type: string, enum: [runtime.install, apps.refresh, app.install, app.start, app.stop, app.restart, app.remove] }
+        app: { type: string }
+    AppsCustomRequest:
+      type: object
+      required: [name, compose]
+      properties:
+        name: { type: string, description: "The app's name: 2 to 39 lowercase letters, digits, - or _." }
+        compose: { type: string, description: The text of the Compose file, at most 48 KiB. }
+    AppsFinding:
+      type: object
+      properties:
+        level: { type: string, enum: [error, warning] }
+        code: { type: string, description: "Stable code of the finding, translated by the dashboard (`apps.finding.<code>`)." }
+        service: { type: string }
+        message: { type: string, description: English text. }
+        args: { type: object, additionalProperties: { type: string } }
+    AppsCheck:
+      type: object
+      properties:
+        ok: { type: boolean }
+        id: { type: string }
+        findings: { type: array, items: { $ref: "#/components/schemas/AppsFinding" } }
+        summary:
+          type: object
+          properties:
+            services: { type: array, items: { type: string } }
+            images: { type: array, items: { type: string } }
+            ports: { type: array, items: { $ref: "#/components/schemas/AppsPort" } }
+            volumes:
+              type: array
+              items:
+                type: object
+                properties:
+                  service: { type: string }
+                  kind: { type: string, enum: [volume, named, path, tmpfs] }
+                  source: { type: string }
+                  target: { type: string }
+                  read_only: { type: boolean }
+            requires: { type: array, items: { type: string } }
+    AppsError:
+      type: object
+      required: [error, code]
+      properties:
+        error: { type: string, description: English text. }
+        code:
+          type: string
+          description: |
+            Stable code: `apps_off`, `helper_missing`, `busy`, `helper_timeout`,
+            `helper_failed`, `manifest_refused`, `runtime_missing`, `not_found`,
+            `bad_name`, `already_installed`, `confirm_required`, `invalid_json`.
+        helper_code: { type: string, description: "For `helper_failed`: the root helper's own code (also in `args`, with `output` and `missing` as a comma-separated list) (`apps_failed`, `apps_not_supported`, `apps_compose_missing`, `apps_daemon_down`, `apps_manifest`, `apps_already_installed`, `apps_not_installed`, `apps_bad_id`, `apps_unsafe_dir`, `apps_timeout`)." }
+        args: { type: object, additionalProperties: { type: string } }
+        output: { type: string, description: The end of what the command printed, to show why it failed. }
+        missing: { type: array, items: { type: string } }
+        findings: { type: array, items: { $ref: "#/components/schemas/AppsFinding" }, description: For `manifest_refused`. }
     StoreError:
       type: object
       required: [error, code]

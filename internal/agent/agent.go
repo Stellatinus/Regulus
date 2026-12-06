@@ -89,6 +89,9 @@ type Options struct {
 	// (#705), through the root helper. The zero value reports the commands as
 	// disabled.
 	Power PowerOptions
+	// Apps turns on the apps of this node (apps.go). The zero value reports
+	// nothing and refuses AppRequest.
+	Apps AppsOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -141,6 +144,8 @@ type agent struct {
 	aptBusy     atomic.Bool
 	// powerBusy is set from a power command until the machine goes down (power.go).
 	powerBusy atomic.Bool
+	// apps is the state of the node's apps and the single-run guard (apps.go).
+	apps appsState
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
@@ -248,6 +253,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	reported := a.lastUpdateResult()
 	// A new connection tells the hub the state of the packages again.
 	a.aptReported = nil
+	a.apps.mu.Lock()
+	a.apps.reported = ""
+	a.apps.mu.Unlock()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:    protocol.Version,
 		MinProtocolVersion: protocol.MinSupported,
@@ -402,6 +410,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_AptRefresh:
 				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, results)
 				continue
+			case *agentv1.Command_AppRequest:
+				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
+				continue
 			case *agentv1.Command_PowerRestart:
 				a.startPower(ctx, cmd.GetId(), power.OpReboot, results)
 				continue
@@ -469,8 +480,15 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if newApt {
 		hb.Apt = apState
 	}
+	appsState := a.appsForHeartbeat(context.Background())
+	if appsState != nil {
+		hb.Apps = appsState
+	}
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
 		return err
+	}
+	if appsState != nil {
+		a.appsSent(appsState)
 	}
 	if newResult {
 		*reported = cur

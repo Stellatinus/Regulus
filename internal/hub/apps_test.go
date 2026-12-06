@@ -1,0 +1,218 @@
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/CodexCircle/Regulus/internal/apps"
+	"github.com/CodexCircle/Regulus/internal/auth"
+)
+
+// fakeApps is an AppsManager that records what it was asked and answers with
+// err when set.
+type fakeApps struct {
+	calls []string
+	nodes []string
+	err   error
+}
+
+// AppsFor makes the fake an AppsNodes: every node is this fake, except "ghost".
+func (f *fakeApps) AppsFor(_ context.Context, node string) (AppsManager, error) {
+	f.nodes = append(f.nodes, node)
+	if node == "ghost" {
+		return nil, ErrAgentNotFound
+	}
+	return f, nil
+}
+
+func (f *fakeApps) Overview(context.Context) apps.Overview {
+	return apps.Overview{Helper: "ready", Runtime: apps.Runtime{Backend: "docker", Missing: []string{"docker"}, Install: apps.InstallPlan{Supported: true, Manager: "apt"}}, Apps: []apps.AppStatus{}}
+}
+func (f *fakeApps) CheckCustom(name, text string) apps.Check {
+	f.calls = append(f.calls, "check "+name)
+	return apps.Parse([]byte(text), apps.Custom, name)
+}
+func (f *fakeApps) rec(s string) (apps.Outcome, error) {
+	f.calls = append(f.calls, s)
+	return apps.Outcome{Op: s}, f.err
+}
+func (f *fakeApps) RefreshStatus(context.Context, string) (apps.Outcome, error) {
+	return f.rec("refresh")
+}
+func (f *fakeApps) InstallRuntime(_ context.Context, by string) (apps.Outcome, error) {
+	return f.rec("runtime by " + by)
+}
+func (f *fakeApps) InstallCustom(_ context.Context, by, name, _ string) (apps.Outcome, error) {
+	return f.rec("install " + name + " by " + by)
+}
+func (f *fakeApps) Start(_ context.Context, _, id string) (apps.Outcome, error) {
+	return f.rec("start " + id)
+}
+func (f *fakeApps) Stop(_ context.Context, _, id string) (apps.Outcome, error) {
+	return f.rec("stop " + id)
+}
+func (f *fakeApps) Restart(_ context.Context, _, id string) (apps.Outcome, error) {
+	return f.rec("restart " + id)
+}
+func (f *fakeApps) Remove(_ context.Context, _, id string, del bool) (apps.Outcome, error) {
+	if del {
+		return f.rec("remove+data " + id)
+	}
+	return f.rec("remove " + id)
+}
+
+func appsAPI(t *testing.T, role auth.Role, m *fakeApps) *api {
+	t.Helper()
+	h := startHub(t)
+	a := newAPI(t, h, role)
+	var nodes AppsNodes // a nil *fakeApps in the interface would not be nil
+	if m != nil {
+		nodes = m
+	}
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Apps: nodes})
+	return a
+}
+
+func proof(t *testing.T, a *api) {
+	t.Helper()
+	if rec := a.do("POST", "/api/account/reauth", map[string]string{"password": "correct horse battery"}); rec.Code != http.StatusOK {
+		t.Fatalf("reauth: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAppsNeedThePermission(t *testing.T) {
+	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
+		a := appsAPI(t, role, &fakeApps{})
+		for _, r := range []struct{ method, path string }{{"GET", "/api/apps"}, {"POST", "/api/apps/refresh"}, {"POST", "/api/apps/custom/check"}, {"POST", "/api/apps/x/stop"}} {
+			if rec := a.do(r.method, r.path, map[string]string{}); rec.Code != http.StatusForbidden {
+				t.Errorf("%s %s %s = %d, want 403", role, r.method, r.path, rec.Code)
+			}
+		}
+	}
+}
+
+func TestAppsOverviewAndOff(t *testing.T) {
+	rec := appsAPI(t, auth.RoleAdmin, &fakeApps{}).do("GET", "/api/apps", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"helper":"ready"`) || !strings.Contains(rec.Body.String(), `"apps":[]`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = appsAPI(t, auth.RoleAdmin, nil).do("GET", "/api/apps", nil)
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), codeAppsOff) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAppsCheckAnswersWithFindings(t *testing.T) {
+	a := appsAPI(t, auth.RoleAdmin, &fakeApps{})
+	rec := a.do("POST", "/api/apps/custom/check", map[string]string{"name": "x1", "compose": "services:\n  s:\n    image: a:1\n    privileged: true\n"})
+	var body struct {
+		OK       bool `json:"ok"`
+		Findings []struct{ Level, Code string }
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.OK || len(body.Findings) == 0 || body.Findings[0].Code != apps.CodeRefusedKey {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = a.do("POST", "/api/apps/custom/check", map[string]string{"name": "x1", "compose": "services:\n  s:\n    image: traefik/whoami:v1\n"})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok":true`) || !strings.Contains(rec.Body.String(), apps.CodeImageNotPinned) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.do("POST", "/api/apps/custom/check", map[string]any{"name": "x", "compose": "", "nope": 1}); rec.Code != http.StatusBadRequest {
+		t.Errorf("unknown field: %d", rec.Code)
+	}
+}
+
+func TestAppsActionsReachTheService(t *testing.T) {
+	f := &fakeApps{}
+	a := appsAPI(t, auth.RoleAdmin, f)
+	proof(t, a)
+	for _, r := range []struct{ method, path string }{
+		{"POST", "/api/apps/runtime/install"}, {"POST", "/api/apps/refresh"}, {"POST", "/api/apps/whoami/start"},
+		{"POST", "/api/apps/whoami/stop"}, {"POST", "/api/apps/whoami/restart"}, {"DELETE", "/api/apps/whoami"},
+	} {
+		if rec := a.do(r.method, r.path, map[string]any{}); rec.Code != http.StatusOK {
+			t.Errorf("%s %s = %d %s", r.method, r.path, rec.Code, rec.Body)
+		}
+	}
+	if rec := a.do("POST", "/api/apps/custom", map[string]string{"name": "whoami", "compose": "services: {}"}); rec.Code != http.StatusOK {
+		t.Errorf("custom = %d %s", rec.Code, rec.Body)
+	}
+	got := strings.Join(f.calls, "|")
+	for _, want := range []string{"runtime by admin", "refresh", "start whoami", "stop whoami", "restart whoami", "remove whoami", "install whoami by admin"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("calls %q lack %q", got, want)
+		}
+	}
+}
+
+func TestRemovingDataNeedsTheTypedName(t *testing.T) {
+	f := &fakeApps{}
+	a := appsAPI(t, auth.RoleAdmin, f)
+	proof(t, a)
+	if rec := a.do("DELETE", "/api/apps/whoami?delete_data=true", struct{}{}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "confirm_required") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.do("DELETE", "/api/apps/whoami?delete_data=true&confirm=other", struct{}{}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("wrong name: %d", rec.Code)
+	}
+	if rec := a.do("DELETE", "/api/apps/whoami?delete_data=maybe", struct{}{}); rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad bool: %d", rec.Code)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("reached the service: %v", f.calls)
+	}
+	if rec := a.do("DELETE", "/api/apps/whoami?delete_data=true&confirm=whoami", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if len(f.calls) != 1 || f.calls[0] != "remove+data whoami" {
+		t.Errorf("calls = %v", f.calls)
+	}
+}
+
+func TestAppsErrorsHaveStableCodesAndStatuses(t *testing.T) {
+	for _, tc := range []struct {
+		err    *apps.Error
+		status int
+		code   string
+	}{
+		{&apps.Error{Code: apps.ErrNotFound, Msg: "x"}, http.StatusNotFound, "not_found"},
+		{&apps.Error{Code: apps.ErrBadName, Msg: "x"}, http.StatusBadRequest, "bad_name"},
+		{&apps.Error{Code: apps.ErrHelperMissing, Msg: "x"}, http.StatusConflict, "helper_missing"},
+		{&apps.Error{Code: apps.ErrRuntimeMissing, Msg: "x", Missing: []string{"docker"}}, http.StatusConflict, "runtime_missing"},
+		{&apps.Error{Code: apps.ErrHelperTimeout, Msg: "x"}, http.StatusGatewayTimeout, "helper_timeout"},
+		{&apps.Error{Code: apps.ErrHelperFailed, Msg: "x", Helper: apps.CodeNotSupported}, http.StatusUnprocessableEntity, "helper_failed"},
+		{&apps.Error{Code: apps.ErrHelperFailed, Msg: "x", Helper: apps.CodeFailed, Output: "pull access denied"}, http.StatusBadGateway, "helper_failed"},
+		{&apps.Error{Code: apps.ErrManifestRefused, Msg: "x", Check: &apps.Check{Findings: []apps.Finding{{Level: apps.LevelError, Code: "c", Message: "m"}}}}, http.StatusUnprocessableEntity, "manifest_refused"},
+	} {
+		a := appsAPI(t, auth.RoleAdmin, &fakeApps{err: tc.err})
+		proof(t, a)
+		rec := a.do("POST", "/api/apps/runtime/install", map[string]any{})
+		var body map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		if rec.Code != tc.status || body["code"] != tc.code {
+			t.Errorf("%s: %d %s", tc.code, rec.Code, rec.Body)
+		}
+		if args, _ := body["args"].(map[string]any); tc.err.Helper != "" && args["helper_code"] != tc.err.Helper {
+			t.Errorf("helper_code not in args: %s", rec.Body)
+		}
+		if tc.err.Output != "" && body["output"] != tc.err.Output {
+			t.Errorf("output not passed on: %s", rec.Body)
+		}
+		if tc.err.Check != nil && body["findings"] == nil {
+			t.Errorf("findings not passed on: %s", rec.Body)
+		}
+	}
+}
+
+func TestAppsWithoutAuthHandlersStillRefuseNil(t *testing.T) {
+	h := NewHandler(Deps{UI: fstest.MapFS{}})
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/apps", nil))
+	if rec.Code != http.StatusConflict {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}

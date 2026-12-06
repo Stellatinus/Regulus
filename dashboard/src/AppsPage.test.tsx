@@ -1,0 +1,361 @@
+// @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
+import { readFileSync } from "node:fs";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError, type AppsApp, type AppsCheck, type AppsOverview, type AppsRuntime, type User } from "./api";
+import { appsErrorText, AppsPanel, APPS_PERMISSION, findingText } from "./AppsPage";
+import { en } from "./i18n/en";
+import { it as itTexts } from "./i18n/it";
+import { LanguageProvider } from "./i18n";
+import { SessionContext } from "./session";
+import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
+
+const user = (permissions: string[]): User => ({ username: "eve", role: "admin", permissions, created_at: "", disabled: false, two_factor: false });
+
+const runtime = (over: Partial<AppsRuntime> = {}): AppsRuntime => ({
+  backend: "docker",
+  installed: false,
+  compose: false,
+  running: false,
+  checked: false,
+  ready: false,
+  missing: ["docker"],
+  install: { supported: true, manager: "apt", distro: "Ubuntu 24.04 LTS", packages: ["docker.io"], compose_packages: ["docker-compose-v2", "docker-compose-plugin"] },
+  ...over,
+});
+const ready = (): AppsRuntime => runtime({ installed: true, compose: true, running: true, checked: true, ready: true, missing: [], version: "27.3.1", compose_version: "2.29.7" });
+const overview = (over: Partial<AppsOverview> = {}): AppsOverview => ({ helper: "ready", runtime: runtime(), apps: [], ...over });
+const app = (over: Partial<AppsApp> = {}): AppsApp => ({ id: "whoami", custom: true, installed_at: "2026-12-05T10:00:00Z", status: "running", ports: [{ service: "whoami", host: "18080", container: "80", protocol: "tcp" }], ...over });
+
+type Routes = Record<string, { status?: number; body: unknown } | (() => { status?: number; body: unknown })>;
+function mock(routes: Routes) {
+  const fn = vi.fn((url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? "GET"} ${url}`;
+    const entry = routes[key];
+    const r = typeof entry === "function" ? entry() : entry;
+    const status = r?.status ?? 200;
+    return Promise.resolve({ ok: status < 400, status, headers: new Headers(), json: () => Promise.resolve(r?.body) });
+  });
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+const calls = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map((c) => `${(c[1] as RequestInit | undefined)?.method ?? "GET"} ${c[0] as string}`);
+
+function renderPanel(u: User = user(ADMIN_PERMISSIONS)) {
+  return render(
+    <LanguageProvider>
+      <SessionContext.Provider value={{ user: u, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+        <AppsPanel />
+      </SessionContext.Provider>
+    </LanguageProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
+
+describe("AppsPanel servers", () => {
+  const server = (id: string, role: string, name: string) => ({ id, role, name, version: "1", status: "connected" });
+
+  it("works on the server that is chosen, and on the hub's own machine without a choice", async () => {
+    const fn = mock({
+      "GET /api/agents": { body: [server("local", "hub", "Hub"), server("n2", "agent", "Node two")] },
+      "GET /api/apps": { body: overview() },
+      "GET /api/apps?node=n2": { body: overview({ runtime: ready(), apps: [app({ id: "remote-app" })] }) },
+      "POST /api/apps/remote-app/stop?node=n2": { body: { op: "app.stop" } },
+    });
+    renderPanel();
+    await screen.findByText(/Docker is not installed/);
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Node two");
+    expect(await screen.findByText("remote-app")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Stop/ }));
+    await waitFor(() => expect(calls(fn)).toContain("POST /api/apps/remote-app/stop?node=n2"));
+  });
+
+  it("says why a server cannot be used", async () => {
+    mock({
+      "GET /api/agents": { body: [server("local", "hub", "Hub"), server("n2", "agent", "Node two")] },
+      "GET /api/apps": { body: overview() },
+      "GET /api/apps?node=n2": { body: overview({ helper: "agent_too_old" }) },
+    });
+    renderPanel();
+    await userEvent.selectOptions(await screen.findByRole("combobox"), "Node two");
+    expect(await screen.findByText(/too old for apps/)).toBeInTheDocument();
+  });
+});
+
+describe("AppsPanel runtime card", () => {
+  it("shows nothing and asks nothing of a person without apps.manage", () => {
+    const fn = mock({});
+    const { container } = renderPanel(user(VIEWER_PERMISSIONS));
+    expect(container).toBeEmptyDOMElement();
+    expect(fn).not.toHaveBeenCalled();
+    expect(ADMIN_PERMISSIONS).toContain(APPS_PERMISSION);
+  });
+
+  it("offers to install Docker when it is missing, and lists what will be installed before doing it", async () => {
+    const fn = mock({ "GET /api/apps": { body: overview() }, "POST /api/apps/runtime/install": { body: { op: "runtime.install" } } });
+    renderPanel();
+    expect(await screen.findByText(/Docker is not installed/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Install Docker" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("docker.io")).toBeInTheDocument();
+    expect(within(dialog).getByText(/docker-compose-v2, docker-compose-plugin/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Ubuntu 24\.04 LTS \(apt\)/)).toBeInTheDocument();
+    // Nothing is installed by opening the dialog.
+    expect(calls(fn)).not.toContain("POST /api/apps/runtime/install");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Install" }));
+    await waitFor(() => expect(calls(fn)).toContain("POST /api/apps/runtime/install"));
+    expect(await screen.findByText("Docker is installed and running.")).toBeInTheDocument();
+  });
+
+  it("cancelling the confirmation installs nothing", async () => {
+    const fn = mock({ "GET /api/apps": { body: overview() } });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Install Docker" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(calls(fn).filter((c) => c.startsWith("POST"))).toEqual([]);
+  });
+
+  it("says an unsupported system is not supported and offers no install", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: runtime({ install: { supported: false, distro: "Arch Linux", reason: "x" } }) }) } });
+    renderPanel();
+    expect(await screen.findByText(/Debian, Ubuntu and Fedora only \(Arch Linux\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Install Docker" })).not.toBeInTheDocument();
+  });
+
+  it("offers Compose alone when only the plugin is missing", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: runtime({ installed: true, version: "26.0.0", missing: ["compose"] }) }) } });
+    renderPanel();
+    expect(await screen.findByText(/Compose plugin is missing/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Install Compose" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("docker.io")).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/docker-compose-v2/)).toBeInTheDocument();
+  });
+
+  it("asks the helper to look at the daemon the first time, and shows it ready", async () => {
+    const fn = mock({
+      "GET /api/apps": { body: overview({ runtime: runtime({ installed: true, compose: true, version: "27.3.1", compose_version: "2.29.7", missing: [] }) }) },
+      "POST /api/apps/refresh": { body: overview({ runtime: ready() }) },
+    });
+    renderPanel();
+    expect(await screen.findByText("Docker 27.3.1 and Compose 2.29.7 are ready.")).toBeInTheDocument();
+    expect(calls(fn).filter((c) => c === "POST /api/apps/refresh")).toHaveLength(1);
+  });
+
+  it("tells how to start a daemon that is not running", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: runtime({ installed: true, compose: true, checked: true, running: false, version: "27.3.1", missing: ["daemon"] }) }) } });
+    renderPanel();
+    expect(await screen.findByText(/sudo systemctl enable --now docker/)).toBeInTheDocument();
+  });
+
+  it("says before anyone tries that the helper is missing, with the command, and changes nothing is offered", async () => {
+    mock({ "GET /api/apps": { body: overview({ helper: "helper_missing" }) } });
+    renderPanel();
+    expect(await screen.findByRole("alert")).toHaveTextContent("sudo regulus host-sync");
+    expect(screen.getByRole("button", { name: "Install Docker" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add a custom app" })).toBeDisabled();
+  });
+
+  it("shows an error when the hub says apps are off", async () => {
+    mock({ "GET /api/apps": { status: 409, body: { error: "apps are not available on this hub", code: "apps_off" } } });
+    renderPanel();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be read/);
+  });
+});
+
+describe("AppsPanel installed apps", () => {
+  const base = (apps: AppsApp[]) => ({ "GET /api/apps": { body: overview({ runtime: ready(), apps }) } });
+
+  it("lists the apps with their state and the actions that make sense", async () => {
+    mock(base([app(), app({ id: "other", status: "stopped", custom: false, title: "Other", ports: [] })]));
+    renderPanel();
+    const row = (await screen.findByText("whoami")).closest("tr")!;
+    expect(within(row).getByText("Running")).toBeInTheDocument();
+    expect(within(row).getByText("Custom")).toBeInTheDocument();
+    expect(within(row).getByText("18080→80/tcp")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: /^Start/ })).not.toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Stop: whoami" })).toBeInTheDocument();
+    const other = screen.getByText("Other").closest("tr")!;
+    expect(within(other).getByText("Stopped")).toBeInTheDocument();
+    expect(within(other).getByRole("button", { name: "Start: Other" })).toBeInTheDocument();
+    expect(within(other).queryByRole("button", { name: /^Stop/ })).not.toBeInTheDocument();
+  });
+
+  it("stops an app and reads the list again", async () => {
+    let status: AppsApp["status"] = "running";
+    const fn = mock({
+      "GET /api/apps": () => ({ body: overview({ runtime: ready(), apps: [app({ status })] }) }),
+      "POST /api/apps/whoami/stop": () => {
+        status = "stopped";
+        return { body: { op: "app.stop" } };
+      },
+    });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Stop: whoami" }));
+    expect(await screen.findByText("Stopped")).toBeInTheDocument();
+    expect(calls(fn)).toContain("POST /api/apps/whoami/stop");
+  });
+
+  it("shows why a change failed, with what the command printed", async () => {
+    mock({
+      ...base([app({ status: "stopped" })]),
+      "POST /api/apps/whoami/start": { status: 502, body: { error: "docker compose up failed", code: "helper_failed", args: { helper_code: "apps_failed", output: "pull access denied" } } },
+    });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Start: whoami" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/The change failed/);
+    expect(within(alert).getByText("pull access denied")).toBeInTheDocument();
+  });
+
+  it("removing keeps the data by default and sends no deletion", async () => {
+    const fn = mock({ ...base([app()]), "DELETE /api/apps/whoami": { body: { op: "app.remove" } } });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: whoami" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(calls(fn)).toContain("DELETE /api/apps/whoami"));
+  });
+
+  it("deleting the data needs the typed name", async () => {
+    const fn = mock({ ...base([app()]), "DELETE /api/apps/whoami?delete_data=true&confirm=whoami": { body: { op: "app.remove" } } });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: whoami" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Delete the data too/ }));
+    const yes = within(dialog).getByRole("button", { name: "Remove" });
+    expect(yes).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Type whoami/), "whoam");
+    expect(yes).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Type whoami/), "i");
+    expect(yes).toBeEnabled();
+    await userEvent.click(yes);
+    await waitFor(() => expect(calls(fn)).toContain("DELETE /api/apps/whoami?delete_data=true&confirm=whoami"));
+  });
+});
+
+describe("AppsPanel custom app", () => {
+  const WHOAMI = "services:\n  whoami:\n    image: traefik/whoami:v1.10\n";
+  const accepted: AppsCheck = {
+    ok: true,
+    id: "whoami",
+    findings: [{ level: "warning", code: "image_not_pinned", service: "whoami", message: "en", args: { service: "whoami", value: "traefik/whoami:v1.10" } }],
+    summary: { services: ["whoami"], images: ["traefik/whoami:v1.10"], ports: [{ service: "whoami", host: "18080", container: "80", protocol: "tcp" }], volumes: [{ service: "whoami", kind: "named", source: "data", target: "/data" }], requires: ["container-runtime"] },
+  };
+  const refused: AppsCheck = {
+    ok: false,
+    id: "x1",
+    findings: [{ level: "error", code: "refused_key", service: "s", message: "en", args: { service: "s", key: "privileged", why: "privileged mode gives the container the whole machine" } }],
+    summary: { services: ["s"], images: [], ports: [], volumes: [], requires: [] },
+  };
+
+  async function fill(name: string, compose: string) {
+    await userEvent.click(await screen.findByRole("button", { name: "Add a custom app" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Name"), name);
+    await userEvent.click(within(dialog).getByLabelText("Compose file"));
+    await userEvent.paste(compose);
+    return dialog;
+  }
+
+  it("cannot install before a check, shows warnings and the summary, then installs", async () => {
+    const fn = mock({
+      "GET /api/apps": { body: overview({ runtime: ready() }) },
+      "POST /api/apps/custom/check": { body: accepted },
+      "POST /api/apps/custom": { body: { op: "app.install", app: "whoami" } },
+    });
+    renderPanel();
+    const dialog = await fill("whoami", WHOAMI);
+    const install = within(dialog).getByRole("button", { name: "Install" });
+    expect(install).toBeDisabled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Check" }));
+    expect(await within(dialog).findByText("This file can be installed.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/chosen by a tag, which can move/)).toBeInTheDocument();
+    expect(within(dialog).getByText("18080→80/tcp")).toBeInTheDocument();
+    expect(within(dialog).getByText("data → /data")).toBeInTheDocument();
+    expect(install).toBeEnabled();
+    await userEvent.click(install);
+    expect(await screen.findByText("whoami is installed.")).toBeInTheDocument();
+    const body = JSON.parse((fn.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST" && c[0] === "/api/apps/custom")![1] as RequestInit).body as string);
+    expect(body).toEqual({ name: "whoami", compose: WHOAMI });
+  });
+
+  it("a refused file lists what is wrong and cannot be installed", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: ready() }) }, "POST /api/apps/custom/check": { body: refused } });
+    renderPanel();
+    const dialog = await fill("x1", "services:\n  s:\n    privileged: true\n");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Check" }));
+    expect(await within(dialog).findByText(/This file is refused as a whole/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/privileged is refused \(privileged mode gives the container the whole machine\)/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Install" })).toBeDisabled();
+  });
+
+  it("editing the file after a check asks for a new check", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: ready() }) }, "POST /api/apps/custom/check": { body: accepted } });
+    renderPanel();
+    const dialog = await fill("whoami", WHOAMI);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Check" }));
+    await within(dialog).findByText("This file can be installed.");
+    await userEvent.type(within(dialog).getByLabelText("Compose file"), "#");
+    expect(within(dialog).getByText(/check it again before installing/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Install" })).toBeDisabled();
+  });
+
+  it("does not allow a check with an invalid name", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: ready() }) } });
+    renderPanel();
+    const dialog = await fill("Bad Name", WHOAMI);
+    expect(within(dialog).getByRole("button", { name: "Check" })).toBeDisabled();
+  });
+
+  it("keeps the dialog open and says why when the install is refused", async () => {
+    mock({
+      "GET /api/apps": { body: overview({ runtime: ready() }) },
+      "POST /api/apps/custom/check": { body: accepted },
+      "POST /api/apps/custom": { status: 409, body: { error: "x", code: "already_installed" } },
+    });
+    renderPanel();
+    const dialog = await fill("whoami", WHOAMI);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Check" }));
+    await within(dialog).findByText("This file can be installed.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Install" }));
+    expect(await within(dialog).findByText("An app with this name is installed already.")).toBeInTheDocument();
+  });
+});
+
+describe("texts", () => {
+  it("translates the refusals of the apps and falls back to the hub's text", () => {
+    const t = (key: string, p?: Record<string, string | number>) => (en as Record<string, string>)[key]?.replace(/\{(\w+)\}/g, (_, k: string) => String(p?.[k] ?? "")) ?? key;
+    const err = (code: string, args?: Record<string, string>) => new ApiError(409, "english", code, undefined, undefined, args);
+    expect(appsErrorText(t as never, err("runtime_missing", { missing: "docker" })).text).toBe("Docker is not ready on this machine (docker).");
+    expect(appsErrorText(t as never, err("helper_failed", { helper_code: "apps_not_supported" })).text).toMatch(/not supported yet/);
+    expect(appsErrorText(t as never, err("helper_failed", { helper_code: "who_knows", output: "boom" }))).toEqual({ text: "The change failed: english", output: "boom" });
+    expect(appsErrorText(t as never, new Error("plain")).text).toBe("plain");
+    expect(findingText(t as never, { level: "error", code: "from_the_future", message: "the English text" })).toBe("the English text");
+  });
+
+  it("has a text in both languages for every code of the validator and the helper", () => {
+    const go = (f: string) => readFileSync(`../internal/apps/${f}`, "utf8") as string;
+    const findings = [...go("manifest.go").matchAll(/^\tCode\w+\s+= "(\w+)"/gm)].map((m) => m[1]);
+    const helper = [...go("helper.go").matchAll(/^\tCode\w+\s+= "(apps_\w+)"/gm)].map((m) => m[1]);
+    const service = [...go("service.go").matchAll(/^\tErr\w+\s+= "(\w+)"/gm)].map((m) => m[1]);
+    expect(findings.length).toBeGreaterThan(20);
+    expect(helper.length).toBeGreaterThan(8);
+    expect(service.length).toBeGreaterThan(5);
+    for (const code of findings) {
+      expect(en, `finding ${code}`).toHaveProperty(`apps.finding.${code}`);
+      expect(itTexts, `finding ${code} in Italian`).toHaveProperty(`apps.finding.${code}`);
+    }
+    for (const code of helper.filter((c) => c !== "apps_failed" && c !== "apps_invalid_request" && c !== "apps_unknown_op")) {
+      expect(en, `helper ${code}`).toHaveProperty(`apps.error.helper.${code}`);
+    }
+    for (const code of service) {
+      expect(en, `error ${code}`).toHaveProperty(`apps.error.${code}`);
+    }
+  });
+});
