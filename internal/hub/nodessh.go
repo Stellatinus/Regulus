@@ -64,15 +64,23 @@ const defaultSSHEnrollGap = 10 * time.Second
 // sshWorkTimeout bounds the storing of a handover and the answer to it.
 const sshWorkTimeout = 30 * time.Second
 
-// noteSSHAccess takes the SSH state an agent reported in a heartbeat. It runs
-// on the serve goroutine of the session and never waits.
+// storeSSHReportLocked keeps the SSH state an agent reported in a heartbeat.
+// The caller holds s.mu, in the same critical section that records the
+// heartbeat time (see sshReport).
+func (s *agentServer) storeSSHReportLocked(sess *session, a *agentv1.SshAccess) {
+	if a == nil || sess.info.UpdateOnly {
+		return
+	}
+	sess.info.SSH = SSHReport{Reported: true, Enabled: a.GetEnabled(), Username: cleanText(a.GetUsername()), Sshd: knownSshd(a.GetSshd())}
+}
+
+// noteSSHAccess acts on the SSH state an agent reported in a heartbeat, after
+// storeSSHReportLocked kept it. It runs on the serve goroutine of the session
+// and never waits.
 func (s *agentServer) noteSSHAccess(sess *session, a *agentv1.SshAccess) {
 	if a == nil || sess.info.UpdateOnly {
 		return
 	}
-	s.mu.Lock()
-	sess.info.SSH = SSHReport{Reported: true, Enabled: a.GetEnabled(), Username: cleanText(a.GetUsername()), Sshd: knownSshd(a.GetSshd())}
-	s.mu.Unlock()
 	if a.GetEnabled() {
 		sess.sshOffDone = false
 		return
