@@ -340,8 +340,17 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
-			d := hostsync.UnitDrift(hostsync.Defaults(packaging.Units))
-			return update.HostDrift{Differ: d.Differ, Missing: d.Missing}
+			o := hostsync.Defaults(packaging.Units)
+			d := hostsync.UnitDrift(o)
+			out := update.HostDrift{Differ: d.Differ, Missing: d.Missing}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			for _, it := range hostsync.Check(ctx, o) {
+				if it.Problem() {
+					out.Items = append(out.Items, update.HostItem{ID: it.ID, Kind: it.Kind, Name: it.Name, Status: it.Status, Fixable: it.Fixable})
+				}
+			}
+			return out
 		},
 	})
 	h.pluginStore = pluginstore.New(pluginstore.Options{
@@ -810,6 +819,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/updates/rollout", handler: need(auth.PermCoreUpdate, http.HandlerFunc(r.status)), needsAuth: true},
 		{pattern: "POST /api/updates/rollout", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(r.start)))), needsAuth: true},
 		{pattern: "POST /api/updates/rollout/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(r.stop))), needsAuth: true},
+		{pattern: "POST /api/updates/host/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.hostRepair)))), needsAuth: true},
 		{pattern: "POST /api/updates/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.apply)))), needsAuth: true},
 		{pattern: "GET /api/updates/apt", handler: need(auth.PermCoreUpdate, http.HandlerFunc(ap.status)), needsAuth: true},
 		{pattern: "POST /api/updates/apt/refresh", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.refresh))), needsAuth: true},

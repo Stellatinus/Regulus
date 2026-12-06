@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
   applyUpdate,
+  repairHost,
   checkForUpdates,
   downloadUpdate,
   fetchRollout,
@@ -17,12 +18,7 @@ import {
   fetchAgents,
   type Agent,
 } from "./api";
-import {
-  formatAgo,
-  formatBytes,
-  levelLowers,
-  versionLabel,
-} from "./format";
+import { formatAgo, formatBytes, levelLowers, versionLabel } from "./format";
 import { applyMessageText, rolloutMessageText } from "./hubTexts";
 import { useT, type MessageKey } from "./i18n";
 import { useConnection } from "./LiveProvider";
@@ -60,7 +56,9 @@ export function UpdatesPage() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [rollout, setRollout, rolloutError] = useRollout(status?.current_version ?? "");
+  const [rollout, setRollout, rolloutError] = useRollout(
+    status?.current_version ?? "",
+  );
 
   // fail ends the login on a 401 and shows anything else.
   const fail = useCallback(
@@ -80,7 +78,11 @@ export function UpdatesPage() {
   }, [fail]);
 
   // While the hub works in the background, ask again until it is done.
-  const working = status?.downloading || status?.checking || status?.applying;
+  const working =
+    status?.downloading ||
+    status?.checking ||
+    status?.applying ||
+    status?.host_repairing;
   useEffect(() => {
     if (!working) return;
     const controller = new AbortController();
@@ -137,6 +139,7 @@ export function UpdatesPage() {
             onApply={(confirmLowerLevel) =>
               run(() => applyUpdate(confirmLowerLevel))
             }
+            onRepair={(items) => run(() => repairHost(items))}
           />
           <Servers
             rollout={rollout}
@@ -156,17 +159,141 @@ export function UpdatesPage() {
   );
 }
 
+const BACKUP_DOC =
+  "https://github.com/Stellatinus/Regulus/blob/main/docs/backup.md";
+
+// HostCheck lists what this version needs on the server and the server lacks
+// (units, directories, settings), with a Repair button for each one the hub can
+// create, and the manual commands as the other way: the button is not the only
+// one, and a failed repair points at them. A backup comes before the manual
+// reinstall.
+function HostCheck({
+  status,
+  busy,
+  needsInstaller,
+  onRepair,
+}: {
+  status: UpdateStatus;
+  busy: boolean;
+  needsInstaller: boolean;
+  onRepair: (items: string[]) => Promise<void>;
+}) {
+  const t = useT();
+  const host = status.host;
+  const items = host?.items ?? [];
+  const fixable = items.filter((i) => i.fixable);
+  // Missing units that have no item to repair (an older hub sends none).
+  const unlisted = (host?.missing ?? []).filter(
+    (u) => !items.some((i) => i.name === u),
+  );
+  const repair = status.host_repair;
+  const waiting = status.host_repairing === true || busy;
+  const sudoFix = fixable.length > 0 || repair?.state === "failed";
+  return (
+    <div
+      role="status"
+      className="note warn"
+      aria-label={t("updates.host.label")}
+    >
+      {host && <p>{t("updates.host.intro")}</p>}
+      {(host?.differ?.length ?? 0) > 0 && (
+        <p>
+          {t("updates.host.differ", { units: (host?.differ ?? []).join(", ") })}
+        </p>
+      )}
+      {unlisted.length > 0 && (
+        <p>{t("updates.host.missing", { units: unlisted.join(", ") })}</p>
+      )}
+      {items.length > 0 && (
+        <>
+          <p>{t("updates.host.itemsIntro")}</p>
+          <ul className="host-items">
+            {items.map((i) => (
+              <li key={i.id}>
+                <span>
+                  {t(`updates.host.kind.${i.kind}`)} <code>{i.name}</code>:{" "}
+                  {t(`updates.host.status.${i.status}`)}
+                </span>{" "}
+                {i.fixable ? (
+                  <button
+                    type="button"
+                    disabled={waiting}
+                    aria-label={t("updates.host.repairOne", { name: i.name })}
+                    onClick={() => void onRepair([i.id])}
+                  >
+                    {t("updates.host.repair")}
+                  </button>
+                ) : (
+                  <span className="muted">{t("updates.host.notFixable")}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {fixable.length > 1 && (
+            <button
+              type="button"
+              disabled={waiting}
+              onClick={() => void onRepair(fixable.map((i) => i.id))}
+            >
+              {t("updates.host.repairAll")}
+            </button>
+          )}
+          {fixable.length > 0 && (
+            <p className="muted">{t("updates.host.repairNote")}</p>
+          )}
+        </>
+      )}
+      {status.host_repairing && (
+        <p role="status">{t("updates.host.repairing")}</p>
+      )}
+      {repair?.state === "done" && !status.host_repairing && (
+        <>
+          <p role="status">{t("updates.host.repaired")}</p>
+          {(repair.changes?.length ?? 0) > 0 && (
+            <pre className="notes">{(repair.changes ?? []).join("\n")}</pre>
+          )}
+        </>
+      )}
+      {repair?.state === "failed" && !status.host_repairing && (
+        <p role="alert">
+          {t("updates.host.repairFailed", { error: repair.error ?? "" })}
+        </p>
+      )}
+      {(sudoFix || needsInstaller) && (
+        <p>
+          {t("updates.host.backupFirst")}{" "}
+          <a href={BACKUP_DOC} target="_blank" rel="noreferrer">
+            {t("updates.host.backupLink")}
+          </a>
+        </p>
+      )}
+      {sudoFix && (
+        <>
+          <p>{t("updates.host.syncFix")}</p>
+          <pre className="notes">sudo regulus host-sync</pre>
+        </>
+      )}
+      {needsInstaller && (
+        <>
+          <p>{t("updates.host.fix")}</p>
+          <pre className="notes">
+            {`curl -fsSLO https://github.com/Stellatinus/Regulus/releases/download/v${status.current_version}/install.sh && sh install.sh --version ${status.current_version}`}
+          </pre>
+        </>
+      )}
+    </div>
+  );
+}
+
 // useRollout keeps the state of updating the servers for the whole page (the
 // per-server cards and the section below them read the same one). It is read
 // when the page opens, again whenever the stream to the hub comes back (the
 // hub may have restarted on a new version, and the answer kept here belongs to
 // the old one, #531), and every few seconds after that, faster while a rollout
 // runs.
-function useRollout(hubVersion: string): [
-  RolloutStatus | null,
-  (r: RolloutStatus) => void,
-  string,
-] {
+function useRollout(
+  hubVersion: string,
+): [RolloutStatus | null, (r: RolloutStatus) => void, string] {
   const session = useSession();
   const expired = session?.expired;
   const connection = useConnection();
@@ -215,12 +342,14 @@ function Version({
   onCheck,
   onDownload,
   onApply,
+  onRepair,
 }: {
   status: UpdateStatus;
   busy: boolean;
   onCheck: () => void;
   onDownload: () => void;
   onApply: (confirmLowerLevel: boolean) => Promise<void>;
+  onRepair: (items: string[]) => Promise<void>;
 }) {
   const t = useT();
   const { latest, staged, last_apply: last } = status;
@@ -230,21 +359,22 @@ function Version({
   const low = status.lower_level;
   // Units an update from the dashboard left behind (#254).
   const host = status.host;
-  // `regulus host-sync` writes the units of the plugin store, the system
-  // packages and the power helpers when they are missing (internal/hostsync);
-  // it never rewrites a unit that exists, and it does not know the others.
-  const syncable = (u: string) =>
-    /^regulus-(agent-)?(power|apt)\.(path|service)$/.test(u) ||
-    /^regulus-plugin-apply\.(path|service)$/.test(u);
-  const hostSyncUnits = (host?.missing ?? []).filter(syncable);
+  // What the Repair button can create (the hub says which, internal/hostsync);
+  // the rest of the units, and the units that differ, need install.sh.
   const needsInstaller =
     (host?.differ?.length ?? 0) > 0 ||
-    (host?.missing ?? []).some((u) => !syncable(u));
+    (host?.items ?? []).some((i) => !i.fixable) ||
+    (host?.missing ?? []).some(
+      (u) => !(host?.items ?? []).some((i) => i.name === u && i.fixable),
+    );
   const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
-    <section className="settings-card settings-card-stack" aria-labelledby="version-heading">
+    <section
+      className="settings-card settings-card-stack"
+      aria-labelledby="version-heading"
+    >
       <div className="settings-card-head">
         <h3 id="version-heading" className="settings-card-title">
           {t("updates.version.title")}
@@ -351,40 +481,13 @@ function Version({
         </>
       )}
 
-      {host && (
-        <div
-          role="status"
-          className="note warn"
-          aria-label={t("updates.host.label")}
-        >
-          <p>{t("updates.host.intro")}</p>
-          {(host.differ?.length ?? 0) > 0 && (
-            <p>
-              {t("updates.host.differ", { units: (host.differ ?? []).join(", ") })}
-            </p>
-          )}
-          {(host.missing?.length ?? 0) > 0 && (
-            <p>
-              {t("updates.host.missing", {
-                units: (host.missing ?? []).join(", "),
-              })}
-            </p>
-          )}
-          {hostSyncUnits.length > 0 && (
-            <>
-              <p>{t("updates.host.syncFix")}</p>
-              <pre className="notes">sudo regulus host-sync</pre>
-            </>
-          )}
-          {needsInstaller && (
-            <>
-              <p>{t("updates.host.fix")}</p>
-              <pre className="notes">
-                {`curl -fsSLO https://github.com/Stellatinus/Regulus/releases/download/v${status.current_version}/install.sh && sh install.sh --version ${status.current_version}`}
-              </pre>
-            </>
-          )}
-        </div>
+      {(host || status.host_repair) && (
+        <HostCheck
+          status={status}
+          busy={busy}
+          needsInstaller={needsInstaller}
+          onRepair={onRepair}
+        />
       )}
 
       {low && (
@@ -599,7 +702,10 @@ function Settings({
   };
 
   return (
-    <section className="settings-card settings-card-stack" aria-labelledby="update-settings-heading">
+    <section
+      className="settings-card settings-card-stack"
+      aria-labelledby="update-settings-heading"
+    >
       <div className="settings-card-head">
         <h3 id="update-settings-heading" className="settings-card-title">
           {t("updates.settings.title")}
@@ -763,7 +869,6 @@ function Servers({
     return () => controller.abort();
   }, [rollout?.state, rollout?.target, connection]);
 
-
   const run = async (action: () => Promise<RolloutStatus>) => {
     setError("");
     setBusy(true);
@@ -804,7 +909,10 @@ function Servers({
   );
   const finished = rollout.state !== "idle" && rollout.state !== "running";
   return (
-    <section className="settings-card settings-card-stack" aria-labelledby="servers-heading">
+    <section
+      className="settings-card settings-card-stack"
+      aria-labelledby="servers-heading"
+    >
       <div className="settings-card-head">
         <h3 id="servers-heading" className="settings-card-title">
           {t("updates.rollout.title")}
@@ -904,7 +1012,9 @@ function Servers({
                     </strong>
                   </p>
                   <p>
-                    {t("updates.lower.serversMeaning", { toLevel: toLevelName })}
+                    {t("updates.lower.serversMeaning", {
+                      toLevel: toLevelName,
+                    })}
                   </p>
                   <label className="choice">
                     <input
