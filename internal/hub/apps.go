@@ -23,6 +23,7 @@ type AppsManager interface {
 	RefreshStatus(ctx context.Context, by string) (apps.Outcome, error)
 	InstallRuntime(ctx context.Context, by string) (apps.Outcome, error)
 	InstallCustom(ctx context.Context, by, name, text string) (apps.Outcome, error)
+	InstallCatalog(ctx context.Context, by, id, text string) (apps.Outcome, error)
 	Start(ctx context.Context, by, id string) (apps.Outcome, error)
 	Stop(ctx context.Context, by, id string) (apps.Outcome, error)
 	Restart(ctx context.Context, by, id string) (apps.Outcome, error)

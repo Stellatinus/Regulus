@@ -103,4 +103,4 @@ A script, a cron job or another tool cannot use the HTTP API today without loggi
 
 ## `apps.manage` (#739)
 
-`apps.manage` lets a person see the Apps page, check Docker, and install, start, stop, restart and remove apps on the hub's machine and on any connected server. It is `admin` only by default: an app is a container run as root's guest on the server, and installing Docker changes the system. Installing Docker, adding a custom app and removing an app also need a recent proof of the password (step-up); an API token can never give it. See [apps](apps.md).
+`apps.manage` lets a person see the Apps page, check Docker, and install, start, stop, restart and remove apps on the hub's machine and on any connected server. It is `admin` only by default: an app is a container run as root's guest on the server, and installing Docker changes the system. Installing Docker, adding a custom app, installing an app from the Store (`POST /api/store/apps/{id}/install`, #774) and removing an app also need a recent proof of the password (step-up); an API token can never give it. See [apps](apps.md).

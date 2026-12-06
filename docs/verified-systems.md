@@ -224,6 +224,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - a plugin that crashes is restarted; one that cannot start is shown as failed
 - a plugin widget appears on the dashboard
 - the plugin store: install, update and remove from a verified source, from the card and from the description page
+- the apps of the store: the Store page lists the apps of the signed `regulus-apps` index, shows the images and permissions before **Install**, and installs one (needs Docker and `apps.manage`); an apps index signed by the plugin repository's identity is shown as an error that names both identities and offers no app (#774)
 - installing, updating and removing a plugin show a progress bar with the current step (downloading with a percentage, verifying, installing, removing); it reappears after a reload of the page and for a second administrator, and a failure ends in an error with its reason (#530)
 - the store's **Downloaded** switch shows only what is installed, is remembered after a reload, and an update is still reachable from its card (#534)
 - a store card is one target (#532, #618): a click, a tap, Enter and Space on the card open the description page, there is no **i** button in either language, and Install inside the card asks first when the plugin has permissions or needs and does not also open the page

@@ -1,6 +1,6 @@
 # Apps
 
-**Status: design (#288), not implemented.** The repository of apps, [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps), now exists (2026-11-29) but holds no app yet and no hub reads its index; see [The Regulus-Apps repository](#the-regulus-apps-repository). An **app** is third-party software (Plex, Radarr, Sonarr, TriliumNext…) that an administrator installs from the dashboard. It runs **in a container** (the decision of 2026-11-19, see [Managers, backends and apps](managers-and-apps.md)), keeps its data in a declared **volume**, and is **not** Regulus code and **not a plugin**: it needs no gRPC and no Regulus API. The container runtime is a backend of the **container manager** (Docker or Podman, #289); everything an app needs from the host (a firewall rule, a VPN, a mount) is asked of the matching **manager**, never done by the app.
+**Status: design (#288), not implemented.** The repository of apps, [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps), exists (2026-11-29), and since 2026-12-06 the hub reads its signed index and installs an app of it from the Store page (#774; not verified on a real signed index or a real Docker); see [The Regulus-Apps repository](#the-regulus-apps-repository). An **app** is third-party software (Plex, Radarr, Sonarr, TriliumNext…) that an administrator installs from the dashboard. It runs **in a container** (the decision of 2026-11-19, see [Managers, backends and apps](managers-and-apps.md)), keeps its data in a declared **volume**, and is **not** Regulus code and **not a plugin**: it needs no gRPC and no Regulus API. The container runtime is a backend of the **container manager** (Docker or Podman, #289); everything an app needs from the host (a firewall rule, a VPN, a mount) is asked of the matching **manager**, never done by the app.
 
 ## The app manifest
 
@@ -71,7 +71,7 @@ The catalog is built, and **the index is written by `appctl` in [Regulus-Apps](h
 
 ## The Regulus-Apps repository
 
-The repository exists since 2026-11-29 with the structure of Regulus-Plugins, and it holds **apps and nothing else**: the store client, the container manager and the lifecycle are Regulus'. No workflow has run on GitHub, nothing is released, no app has a directory, and **no hub reads its index**. Where this page and the repository disagree, the design here wins and one of them is a bug.
+The repository exists since 2026-11-29 with the structure of Regulus-Plugins, and it holds **apps and nothing else**: the store client, the container manager and the lifecycle are Regulus'. The hub's store client reads its index (`internal/store/apps.go`, #774): the source `regulus-apps` is built in, pinned to this repository's own signing identity, and `POST /api/store/apps/{id}/install` installs a listed app by its digest-pinned manifest, validated as an official one (`apps.Service.InstallCatalog`). Where this page and the repository disagree, the design here wins and one of them is a bug.
 
 **Layout.** `apps/<id>/` has `app.yaml` (the manifest above), `catalog.yaml`, `README.md`, `CHANGELOG.md`, `decisions.md`, an optional `icon.svg` and an optional `widgets/` folder (#498, not designed). `yanked.txt` lists yanked versions, which stay downloadable.
 

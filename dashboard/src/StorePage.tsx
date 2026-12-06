@@ -21,6 +21,7 @@ import {
 import { formatAgo } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
+import { StoreApps, STORE_APPS_PERMISSION } from "./StoreApps";
 import { errorMessage } from "./useApiList";
 
 // The permission that installs plugins. The store backend (internal/store in
@@ -104,6 +105,7 @@ type Notice = { kind: "done" | "error"; text: string };
 
 const STORE_CODES = new Set([
   "plugin_not_found",
+  "app_not_found",
   "not_installed",
   "source_unknown",
   "already_installed",
@@ -333,6 +335,16 @@ export function StorePage() {
       .sort((a, b) => Number(hasUpdate(b)) - Number(hasUpdate(a)));
   }, [plugins, query, downloaded, kind]);
   const updates = useMemo(() => plugins.filter(hasUpdate).length, [plugins]);
+  // The apps of the store (#774) follow the search and the Downloaded switch;
+  // the kinds are the plugins' own, so choosing one leaves the apps out.
+  const apps = useMemo(() => (state.kind === "ready" ? (state.data.apps ?? []) : []), [state]);
+  const shownApps = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (kind !== "all") return [];
+    return apps.filter(
+      (a) => (q === "" || `${a.title.en} ${a.title.it} ${a.id} ${a.description.en} ${a.description.it}`.toLowerCase().includes(q)) && (!downloaded || !!a.installed),
+    );
+  }, [apps, query, downloaded, kind]);
 
   // What is busy: our own action, or an operation the hub says is running
   // (started in another tab or by another administrator, or before a reload).
@@ -373,7 +385,7 @@ export function StorePage() {
       )}
       {sources.length === 0 ? (
         <Empty title={t("store.empty.noSources.title")} body={t("store.empty.noSources.body")} />
-      ) : plugins.length === 0 ? (
+      ) : plugins.length === 0 && apps.length === 0 ? (
         <Empty title={t("store.empty.noPlugins.title")} body={t("store.empty.noPlugins.body")} />
       ) : (
         <>
@@ -407,28 +419,39 @@ export function StorePage() {
               </button>
             </div>
           </div>
-          {shown.length === 0 ? (
+          {shown.length === 0 && shownApps.length === 0 ? (
             <div className="store-empty" role="status">
               <p>{downloaded && query.trim() === "" && kind === "all" ? t("store.empty.nothingDownloaded") : t("store.empty.noMatch")}</p>
             </div>
           ) : (
-            <ul className="catalog-grid">
-              {shown.map((p) => (
-                <PluginCard
-                  key={p.id}
-                  plugin={p}
-                  canInstall={canInstall}
-                  working={current}
-                  progress={!detail && current?.id === p.id ? shownProgress : undefined}
-                  onOpen={() => setOpen(p.id)}
-                  onOpenRepair={() => {
-                    setRepairFirst(true);
-                    setOpen(p.id);
-                  }}
-                  onAct={act}
+            <>
+              {shown.length > 0 && (
+                <ul className="catalog-grid">
+                  {shown.map((p) => (
+                    <PluginCard
+                      key={p.id}
+                      plugin={p}
+                      canInstall={canInstall}
+                      working={current}
+                      progress={!detail && current?.id === p.id ? shownProgress : undefined}
+                      onOpen={() => setOpen(p.id)}
+                      onOpenRepair={() => {
+                        setRepairFirst(true);
+                        setOpen(p.id);
+                      }}
+                      onAct={act}
+                    />
+                  ))}
+                </ul>
+              )}
+              {shownApps.length > 0 && (
+                <StoreApps
+                  apps={shownApps}
+                  canInstall={can(session?.user, STORE_APPS_PERMISSION)}
+                  onChanged={() => setReload((n) => n + 1)}
                 />
-              ))}
-            </ul>
+              )}
+            </>
           )}
         </>
       )}

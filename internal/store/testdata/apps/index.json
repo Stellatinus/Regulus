@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "source": "regulus-apps",
+  "issued_at": "2026-12-01T09:00:00Z",
+  "expires": "2026-12-22T09:00:00Z",
+  "apps": [
+    {
+      "id": "ntfy",
+      "title": {
+        "en": "ntfy",
+        "it": "ntfy"
+      },
+      "description": {
+        "en": "Push notifications to your phone with simple HTTP requests; the server for the ntfy app.",
+        "it": "Notifiche push sul telefono con semplici richieste HTTP; il server per l'app ntfy."
+      },
+      "category": "tools",
+      "suggested": true,
+      "upstream": "https://ntfy.sh",
+      "homepage": "https://github.com/Stellatinus/Regulus-Apps/tree/main/apps/ntfy",
+      "versions": [
+        {
+          "version": "0.1.0-alpha.1",
+          "channel": "alpha",
+          "released_at": "2026-12-01T08:00:00Z",
+          "regulus": "\u003e=0.7.0-beta.4",
+          "images": [
+            "binwiederhier/ntfy@sha256:874299b207a9815e7a0cf551b3a094241db7604fa2d274bbd86f569154b6ea51"
+          ],
+          "permissions": [
+            "network.lan"
+          ],
+          "artifact": {
+            "url": "https://github.com/Stellatinus/Regulus-Apps/releases/download/app/ntfy/v0.1.0-alpha.1/ntfy_0.1.0-alpha.1.tar.gz",
+            "sha256": "d4b3f5ac9ab89bc07b20d555f108b2268105159960c5c38b428db03c9fbb08b1",
+            "size": 1515
+          },
+          "yanked": false
+        }
+      ]
+    }
+  ]
+}

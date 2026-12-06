@@ -226,3 +226,40 @@ func TestStatusIsStaleWhenTheProgramChanged(t *testing.T) {
 		t.Errorf("a stale status said ready: %+v", ov.Runtime)
 	}
 }
+
+// testdata/ntfy-app.yaml is the app.yaml of the ntfy package of Regulus-Apps
+// (the one the store test reads out of its package).
+func TestInstallCatalogInstallsAnOfficialManifest(t *testing.T) {
+	text, err := os.ReadFile("testdata/ntfy-app.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	se := newSvc(t, true)
+	ctx := context.Background()
+	out, err := se.s.InstallCatalog(ctx, "ann", "ntfy", string(text))
+	if err != nil || out.Op != OpInstall || out.App != "ntfy" {
+		t.Fatalf("out = %+v, err = %v", out, err)
+	}
+	ov := se.s.Overview(ctx)
+	if len(ov.Apps) != 1 || ov.Apps[0].ID != "ntfy" || ov.Apps[0].Custom {
+		t.Fatalf("overview = %+v", ov)
+	}
+	if !strings.Contains(se.log(), "ann app_installed ntfy") || strings.Contains(se.log(), "ntfy custom") {
+		t.Errorf("audit:\n%s", se.log())
+	}
+	if _, err := se.s.InstallCatalog(ctx, "ann", "ntfy", string(text)); !IsCode(err, ErrAlreadyInstalled) {
+		t.Errorf("second install: %v", err)
+	}
+}
+
+func TestInstallCatalogIsStricterThanCustom(t *testing.T) {
+	se := newSvc(t, true)
+	// A file with no x-regulus is a fine custom app and not an official one.
+	var e *Error
+	if _, err := se.s.InstallCatalog(context.Background(), "ann", "whoami", whoami); !errors.As(err, &e) || e.Code != ErrManifestRefused {
+		t.Fatalf("err = %v", err)
+	}
+	if RequestPending(Dir(se.s.DataDir)) {
+		t.Error("a refused install left a request")
+	}
+}
