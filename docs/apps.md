@@ -154,6 +154,18 @@ Each app has **CPU and memory limits** (`x-regulus.limits`, defaults from the ma
 - **No third-party catalogs yet** (regulus-plugins#3), so the trust question is only "does this project's review hold".
 - **Requests, not permissions in the file.** A manifest cannot grant itself anything: it asks, an administrator approves, the audit log records it.
 
+## What exists today: Docker, custom apps and the hub's machine (#737 to #740)
+
+The first slice, on the **hub's own machine** only (`internal/apps`, the **Apps** page of the dashboard, permission `apps.manage`, `admin` only by default):
+
+- **Docker check.** The page's runtime card says whether `docker`, its Compose plugin and the daemon are there. The hub looks at the program and the plugin; only the root helper can reach the daemon (the hub never gets the socket), so the helper writes `status.json` in the apps directory and the hub reads it (*Check again*).
+- **Install Docker.** If Docker is missing the card offers to install it, after a dialog that names the system and the packages and asks for the password again. Only the distribution's own packages are used (Debian and Ubuntu: `docker.io` and `docker-compose-v2`, falling back to `docker-compose-plugin`; Fedora: `moby-engine` and `docker-compose`); no repository or key is added and nothing is downloaded from elsewhere. Any other system is refused without a change and told to install Docker by hand.
+- **Requirements.** `x-regulus.requires` lists what an app needs; `docker` is the only value today. An app whose requirement is missing is not installed, the refusal says what is missing, and the dialog offers the install.
+- **Custom apps.** *Add a custom app* takes **a Compose file, not a Dockerfile**: a Dockerfile builds an image, a compose file runs images, and apps never build. The file is checked first (`POST /api/apps/custom/check`, nothing is written), then installed. The checks are the validator of #410: privileged mode, the host network or PID namespace, devices, the runtime's socket, host paths and `build:` refuse the whole file; an image without a digest is a warning in a custom app (an error in an official one); the findings have stable codes with English and Italian texts.
+- **Lifecycle.** Install, start, stop, restart and remove (keep the data, or delete it with the name typed). Each one is a request file the hub writes and the root helper reads (`regulus-apps.path` starts `regulus apps-apply`); the operations are a closed list and the helper validates the manifest again. The files of an app are in `/var/lib/regulus-apps/<id>/`, owned by root. Every change is audited (`app_*`, `apps_*`).
+
+Not in this slice, and designed in issues: importing an upstream Compose file (#743), networks shared between apps (#744), port conflicts and assignment (#745), settings forms (#746), other requirements and dependencies (#747), apps on remote nodes (#748), edit, import and secrets for custom apps (#749), the catalog and its signature (#465), updates with rollback, the firewall and the reverse proxy. Verified only by tests against a fake runtime, not on a real Docker: see #741 and #742.
+
 ## Implementation issues
 
 1. The manifest format, its validator and the digest rule, with tests on sample apps (M6, after #261 and #289).

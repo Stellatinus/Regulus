@@ -1,0 +1,324 @@
+package apps
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// Audit events of the apps (docs/apps.md, "Lifecycle").
+const (
+	EventRuntimeInstalled = "apps_runtime_installed"
+	EventInstalled        = "app_installed"
+	EventStarted          = "app_started"
+	EventStopped          = "app_stopped"
+	EventRestarted        = "app_restarted"
+	EventRemoved          = "app_removed"
+	EventChangeFailed     = "app_change_failed"
+)
+
+// Codes of an Error, stable for the dashboard and the API.
+const (
+	ErrHelperMissing    = "helper_missing"
+	ErrBusy             = "busy"
+	ErrHelperTimeout    = "helper_timeout"
+	ErrHelperFailed     = "helper_failed"
+	ErrManifestRefused  = "manifest_refused"
+	ErrRuntimeMissing   = "runtime_missing"
+	ErrNotFound         = "not_found"
+	ErrBadName          = "bad_name"
+	ErrAlreadyInstalled = "already_installed"
+)
+
+// Error is a refusal with a stable code. For a refusal by the validator Check
+// holds the findings; for one by the helper Helper is the helper's code.
+type Error struct {
+	Code    string
+	Msg     string
+	Helper  string
+	Args    map[string]string
+	Output  string
+	Check   *Check
+	Missing []string
+}
+
+func (e *Error) Error() string { return e.Msg }
+
+func errf(code, format string, a ...any) *Error {
+	return &Error{Code: code, Msg: fmt.Sprintf(format, a...)}
+}
+
+// helperUnit is the path unit that starts the root helper.
+const helperUnit = "regulus-apps.path"
+
+// Service is the hub's half: it says what is installed, validates, and asks
+// the root helper to change things. It never talks to the container runtime
+// itself and holds no secret.
+type Service struct {
+	// DataDir is the hub's data directory: the request is in it (Dir).
+	DataDir string
+	// AppsDir is the apps directory the helper writes; the hub only reads it.
+	// Empty means DefaultAppsDir.
+	AppsDir string
+	// Runner is used for the unprivileged probe of the docker program; nil
+	// uses ExecRunner.
+	Runner Runner
+	// OSRelease is the path of os-release; empty means /etc/os-release.
+	OSRelease string
+	// UnitDirs are where the helper's unit is looked for; empty means the
+	// directories systemd reads.
+	UnitDirs []string
+	// Wait is how long to wait for the helper (default 10 minutes: an image
+	// can be large) and Poll how often to look (default 200 ms).
+	Wait, Poll time.Duration
+	// Audit records an event; may be nil.
+	Audit func(ctx context.Context, actor, event, target, detail string)
+
+	mu sync.Mutex
+}
+
+func (s *Service) appsDir() string {
+	if s.AppsDir != "" {
+		return s.AppsDir
+	}
+	return DefaultAppsDir
+}
+
+func (s *Service) runner() Runner {
+	if s.Runner != nil {
+		return s.Runner
+	}
+	return ExecRunner{}
+}
+
+func (s *Service) osr() OSRelease {
+	p := s.OSRelease
+	if p == "" {
+		p = "/etc/os-release"
+	}
+	return ReadOSRelease(p)
+}
+
+// Overview is what GET /api/apps answers.
+type Overview struct {
+	// Helper is "ready" or "helper_missing" (regulus-apps.path is not on this
+	// machine: `sudo regulus host-sync`).
+	Helper  string      `json:"helper"`
+	Runtime Runtime     `json:"runtime"`
+	Apps    []AppStatus `json:"apps"`
+	// CheckedAt is when the helper last looked; zero when it never did.
+	CheckedAt time.Time `json:"checked_at,omitempty"`
+}
+
+// Overview says what this machine has and what is installed. It runs one
+// unprivileged probe and reads the status the helper wrote last; it asks the
+// helper for nothing.
+func (s *Service) Overview(ctx context.Context) Overview {
+	rt := ProbeClient(ctx, s.runner(), s.osr())
+	out := Overview{Helper: s.helperState(), Runtime: rt, Apps: []AppStatus{}}
+	if st, ok := ReadStatus(s.appsDir()); ok {
+		// The daemon's state is the helper's, and holds only while the program
+		// is still what the helper saw.
+		if st.Runtime.Installed == rt.Installed && st.Runtime.Compose == rt.Compose {
+			out.Runtime.Checked, out.Runtime.CheckedAt, out.Runtime.Running = true, st.At, st.Runtime.Running
+			if st.Runtime.Version != "" {
+				out.Runtime.Version = st.Runtime.Version
+			}
+		}
+		out.Apps, out.CheckedAt = append(out.Apps, st.Apps...), st.At
+	}
+	out.Runtime.Finish()
+	return out
+}
+
+func (s *Service) helperState() string {
+	dirs := s.UnitDirs
+	if len(dirs) == 0 {
+		dirs = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
+	}
+	for _, d := range dirs {
+		if _, err := os.Stat(filepath.Join(d, helperUnit)); err == nil {
+			return "ready"
+		}
+	}
+	return "helper_missing"
+}
+
+// Outcome is what a successful request did.
+type Outcome struct {
+	Op  string `json:"op"`
+	App string `json:"app,omitempty"`
+}
+
+// CheckCustom validates the administrator's own Compose file and says what it
+// asks for. name may be empty when the file has a name or x-regulus.id.
+func (s *Service) CheckCustom(name, text string) Check {
+	return Parse([]byte(text), Custom, name)
+}
+
+// RefreshStatus asks the helper to look at the daemon and the apps again.
+func (s *Service) RefreshStatus(ctx context.Context, by string) (Outcome, error) {
+	return s.change(ctx, by, Request{Op: OpRefresh}, "", false)
+}
+
+// InstallRuntime installs Docker and its Compose plugin (#737).
+func (s *Service) InstallRuntime(ctx context.Context, by string) (Outcome, error) {
+	if plan := PlanInstall(s.osr()); !plan.Supported {
+		return Outcome{}, &Error{Code: ErrHelperFailed, Msg: plan.Reason, Helper: CodeNotSupported}
+	}
+	return s.change(ctx, by, Request{Op: OpRuntimeInstall}, EventRuntimeInstalled, true)
+}
+
+// InstallCustom installs the administrator's own Compose file as an app (#738).
+func (s *Service) InstallCustom(ctx context.Context, by, name, text string) (Outcome, error) {
+	if !ValidID(name) {
+		return Outcome{}, errf(ErrBadName, "%q cannot be an app name: use 2 to 39 lowercase letters, digits, - or _", name)
+	}
+	c := s.CheckCustom(name, text)
+	if !c.OK() {
+		return Outcome{}, &Error{Code: ErrManifestRefused, Msg: c.Error().Error(), Check: &c}
+	}
+	if c.ID != name {
+		// A file whose x-regulus.id disagrees with the name chosen is refused
+		// by the validator; this is the file that has no id of its own.
+		return Outcome{}, errf(ErrBadName, "the name %q is not the id %q of the file", name, c.ID)
+	}
+	if ov := s.Overview(ctx); !ov.Runtime.Installed || !ov.Runtime.Compose {
+		return Outcome{}, &Error{Code: ErrRuntimeMissing, Msg: "the container runtime is not installed: install Docker first", Missing: ov.Runtime.Missing}
+	}
+	for _, a := range s.Overview(ctx).Apps {
+		if a.ID == name {
+			return Outcome{}, errf(ErrAlreadyInstalled, "an app called %s is installed already", name)
+		}
+	}
+	return s.change(ctx, by, Request{Op: OpInstall, App: name, Manifest: text, Custom: true}, EventInstalled, true)
+}
+
+// Start, Stop, Restart and Remove act on an installed app.
+func (s *Service) Start(ctx context.Context, by, id string) (Outcome, error) {
+	return s.control(ctx, by, OpStart, EventStarted, id, false)
+}
+
+// Stop stops an installed app.
+func (s *Service) Stop(ctx context.Context, by, id string) (Outcome, error) {
+	return s.control(ctx, by, OpStop, EventStopped, id, false)
+}
+
+// Restart restarts an installed app.
+func (s *Service) Restart(ctx context.Context, by, id string) (Outcome, error) {
+	return s.control(ctx, by, OpRestart, EventRestarted, id, false)
+}
+
+// Remove removes an installed app, keeping its data unless deleteData.
+func (s *Service) Remove(ctx context.Context, by, id string, deleteData bool) (Outcome, error) {
+	return s.control(ctx, by, OpRemove, EventRemoved, id, deleteData)
+}
+
+func (s *Service) control(ctx context.Context, by, op, event, id string, deleteData bool) (Outcome, error) {
+	if !ValidID(id) {
+		return Outcome{}, errf(ErrNotFound, "%q is not an app", id)
+	}
+	found := false
+	for _, a := range s.Overview(ctx).Apps {
+		if a.ID == id {
+			found = true
+		}
+	}
+	if !found {
+		return Outcome{}, errf(ErrNotFound, "%s is not installed", id)
+	}
+	return s.change(ctx, by, Request{Op: op, App: id, DeleteData: deleteData}, event, true)
+}
+
+// change asks the helper, waits for its answer and audits it.
+func (s *Service) change(ctx context.Context, by string, req Request, event string, audit bool) (Outcome, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	target := req.App
+	if target == "" {
+		target = "runtime"
+	}
+	res, err := s.ask(ctx, by, req)
+	if err != nil {
+		if audit {
+			s.audit(ctx, by, EventChangeFailed, target, req.Op+": "+err.Error())
+		}
+		return Outcome{}, err
+	}
+	if audit && event != "" {
+		detail := ""
+		if req.Custom {
+			detail = "custom"
+		}
+		if req.Op == OpRemove && req.DeleteData {
+			detail = "data deleted"
+		}
+		s.audit(ctx, by, event, target, detail)
+	}
+	return Outcome{Op: req.Op, App: res.App}, nil
+}
+
+func (s *Service) audit(ctx context.Context, actor, event, target, detail string) {
+	if s.Audit != nil {
+		s.Audit(ctx, actor, event, target, detail)
+	}
+}
+
+func (s *Service) ask(ctx context.Context, by string, req Request) (Result, error) {
+	if s.helperState() != "ready" {
+		return Result{}, errf(ErrHelperMissing, "the helper of the apps is not on this machine: run `sudo regulus host-sync`")
+	}
+	dir := Dir(s.DataDir)
+	if RequestPending(dir) {
+		return Result{}, errf(ErrBusy, "another change of apps is waiting for the helper")
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		return Result{}, errf(ErrHelperFailed, "cannot create the request directory: %v", err)
+	}
+	req.ID, req.RequestedBy, req.RequestedAt = NewID(), by, time.Now().UTC()
+	if err := WriteRequest(dir, req); err != nil {
+		return Result{}, errf(ErrHelperFailed, "cannot leave the request: %v", err)
+	}
+	wait, poll := s.Wait, s.Poll
+	if wait == 0 {
+		wait = 10 * time.Minute
+	}
+	if poll == 0 {
+		poll = 200 * time.Millisecond
+	}
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	tick := time.NewTicker(poll)
+	defer tick.Stop()
+	for {
+		if res, ok := ReadResult(dir); ok && res.ID == req.ID && res.Outcome != OutcomeRunning {
+			if res.Outcome == OutcomeDone {
+				return res, nil
+			}
+			e := &Error{Code: ErrHelperFailed, Msg: res.Message, Helper: res.Code, Args: res.Args, Output: res.Output}
+			if res.Code == CodeRuntimeNotReady {
+				e.Code, e.Missing = ErrRuntimeMissing, []string{res.Args["missing"]}
+			}
+			return res, e
+		}
+		select {
+		case <-ctx.Done():
+			RemoveRequest(dir)
+			return Result{}, ctx.Err()
+		case <-deadline.C:
+			RemoveRequest(dir)
+			return Result{}, errf(ErrHelperTimeout, "the helper did not answer in %s: is regulus-apps.path enabled? (the request was withdrawn)", wait)
+		case <-tick.C:
+		}
+	}
+}
+
+// IsCode reports whether err is an Error with this code.
+func IsCode(err error, code string) bool {
+	var e *Error
+	return errors.As(err, &e) && e.Code == code
+}

@@ -1,0 +1,228 @@
+package apps
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+type svcEnv struct {
+	s      *Service
+	f      *fake
+	h      Helper
+	events []string
+	mu     sync.Mutex
+}
+
+// newSvc builds a hub-side service and, when helper is true, a goroutine that
+// plays the root helper's path unit: it runs Apply whenever a request waits.
+func newSvc(t *testing.T, helper bool) *svcEnv {
+	t.Helper()
+	e := newEnv(t, "")
+	units := t.TempDir()
+	if err := os.WriteFile(filepath.Join(units, helperUnit), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	se := &svcEnv{f: e.f, h: e.h}
+	se.s = &Service{DataDir: filepath.Dir(e.dir), AppsDir: e.ad, Runner: e.f, OSRelease: e.h.OSRelease, UnitDirs: []string{units},
+		Wait: 3 * time.Second, Poll: 5 * time.Millisecond,
+		Audit: func(_ context.Context, actor, event, target, detail string) {
+			se.mu.Lock()
+			defer se.mu.Unlock()
+			se.events = append(se.events, actor+" "+event+" "+target+" "+detail)
+		}}
+	if helper {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			for ctx.Err() == nil {
+				if RequestPending(e.dir) {
+					_, _ = e.h.Apply(ctx)
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}()
+		t.Cleanup(func() { cancel(); <-done })
+	}
+	return se
+}
+
+func (se *svcEnv) log() string {
+	se.mu.Lock()
+	defer se.mu.Unlock()
+	return strings.Join(se.events, "\n")
+}
+
+func TestOverviewWithoutDocker(t *testing.T) {
+	se := newSvc(t, false)
+	se.f.reply = func(string) ([]byte, error) { return nil, errors.New("not found") }
+	ov := se.s.Overview(context.Background())
+	if ov.Helper != "ready" || ov.Runtime.Installed || ov.Runtime.Ready || len(ov.Runtime.Missing) != 1 || ov.Runtime.Missing[0] != "docker" {
+		t.Fatalf("overview = %+v", ov)
+	}
+	if !ov.Runtime.Install.Supported || ov.Apps == nil || len(ov.Apps) != 0 {
+		t.Errorf("overview = %+v", ov)
+	}
+}
+
+func TestHelperMissing(t *testing.T) {
+	se := newSvc(t, false)
+	se.s.UnitDirs = []string{t.TempDir()}
+	if se.s.Overview(context.Background()).Helper != "helper_missing" {
+		t.Error("helper reported ready")
+	}
+	_, err := se.s.InstallRuntime(context.Background(), "ann")
+	if !IsCode(err, ErrHelperMissing) {
+		t.Fatalf("err = %v", err)
+	}
+	if RequestPending(Dir(se.s.DataDir)) {
+		t.Error("left a request nobody can take")
+	}
+}
+
+func TestInstallCustomEndToEnd(t *testing.T) {
+	se := newSvc(t, true)
+	ctx := context.Background()
+	out, err := se.s.InstallCustom(ctx, "ann", "whoami", whoami)
+	if err != nil || out.Op != OpInstall || out.App != "whoami" {
+		t.Fatalf("out = %+v, err = %v", out, err)
+	}
+	ov := se.s.Overview(ctx)
+	if len(ov.Apps) != 1 || ov.Apps[0].ID != "whoami" || ov.Apps[0].Status != "running" || !ov.Apps[0].Custom {
+		t.Fatalf("overview = %+v", ov)
+	}
+	if !ov.Runtime.Ready || ov.Runtime.Version != "27.3.1" {
+		t.Errorf("runtime = %+v", ov.Runtime)
+	}
+	if _, err := se.s.InstallCustom(ctx, "ann", "whoami", whoami); !IsCode(err, ErrAlreadyInstalled) {
+		t.Errorf("second install: %v", err)
+	}
+	if _, err := se.s.Stop(ctx, "ann", "whoami"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := se.s.Start(ctx, "ann", "whoami"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := se.s.Restart(ctx, "ann", "whoami"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := se.s.Remove(ctx, "ann", "whoami", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := se.s.Overview(ctx).Apps; len(got) != 0 {
+		t.Errorf("apps after remove = %+v", got)
+	}
+	log := se.log()
+	for _, want := range []string{"ann app_installed whoami custom", "ann app_stopped whoami", "ann app_started whoami", "ann app_restarted whoami", "ann app_removed whoami data deleted"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("audit lacks %q:\n%s", want, log)
+		}
+	}
+}
+
+func TestInstallCustomRefusals(t *testing.T) {
+	se := newSvc(t, true)
+	ctx := context.Background()
+	var e *Error
+	_, err := se.s.InstallCustom(ctx, "ann", "evil", "services:\n  s:\n    image: a:1\n    privileged: true\n")
+	if !errors.As(err, &e) || e.Code != ErrManifestRefused || e.Check == nil || len(e.Check.Errors()) == 0 {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := se.s.InstallCustom(ctx, "ann", "../x", whoami); !IsCode(err, ErrBadName) {
+		t.Errorf("bad name: %v", err)
+	}
+	// The file's own id must be the name chosen.
+	withID := whoami + "x-regulus:\n  id: other\n"
+	if _, err := se.s.InstallCustom(ctx, "ann", "whoami", withID); err == nil {
+		t.Error("an id that disagrees with the name was accepted")
+	}
+	se.f.reply = func(string) ([]byte, error) { return nil, errors.New("not found") }
+	if _, err := se.s.InstallCustom(ctx, "ann", "whoami", whoami); !IsCode(err, ErrRuntimeMissing) {
+		t.Errorf("without docker: %v", err)
+	}
+	if RequestPending(Dir(se.s.DataDir)) {
+		t.Error("a refused install left a request")
+	}
+}
+
+func TestControlOfAnAppThatIsNotInstalled(t *testing.T) {
+	se := newSvc(t, true)
+	for _, id := range []string{"nothing", "../x"} {
+		if _, err := se.s.Stop(context.Background(), "ann", id); !IsCode(err, ErrNotFound) {
+			t.Errorf("%q: %v", id, err)
+		}
+	}
+}
+
+func TestHelperFailureIsReportedWithItsCode(t *testing.T) {
+	se := newSvc(t, true)
+	se.f.reply = func(call string) ([]byte, error) {
+		if strings.Contains(call, " up ") {
+			return []byte("pull access denied for nothing"), errors.New("exit 1")
+		}
+		return dockerUp(call)
+	}
+	_, err := se.s.InstallCustom(context.Background(), "ann", "whoami", whoami)
+	var e *Error
+	if !errors.As(err, &e) || e.Code != ErrHelperFailed || e.Helper != CodeFailed || !strings.Contains(e.Output, "pull access denied") {
+		t.Fatalf("err = %#v", err)
+	}
+	if !strings.Contains(se.log(), "app_change_failed whoami") {
+		t.Errorf("audit:\n%s", se.log())
+	}
+}
+
+func TestNobodyAnswersAndBusy(t *testing.T) {
+	se := newSvc(t, false)
+	se.s.Wait = 80 * time.Millisecond
+	_, err := se.s.InstallRuntime(context.Background(), "ann")
+	if !IsCode(err, ErrHelperTimeout) {
+		t.Fatalf("err = %v", err)
+	}
+	if RequestPending(Dir(se.s.DataDir)) {
+		t.Error("the request was not withdrawn after the timeout")
+	}
+	// A request waiting for the helper makes the next one wait its turn.
+	if err := WriteRequest(Dir(se.s.DataDir), Request{ID: "x", Op: OpRefresh}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := se.s.RefreshStatus(context.Background(), "ann"); !IsCode(err, ErrBusy) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestInstallRuntimeOnAnUnsupportedSystem(t *testing.T) {
+	se := newSvc(t, true)
+	if err := os.WriteFile(se.s.OSRelease, []byte("ID=arch\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var e *Error
+	_, err := se.s.InstallRuntime(context.Background(), "ann")
+	if !errors.As(err, &e) || e.Helper != CodeNotSupported {
+		t.Fatalf("err = %v", err)
+	}
+	if RequestPending(Dir(se.s.DataDir)) {
+		t.Error("asked the helper to change an unsupported system")
+	}
+}
+
+func TestStatusIsStaleWhenTheProgramChanged(t *testing.T) {
+	se := newSvc(t, true)
+	if _, err := se.s.RefreshStatus(context.Background(), "ann"); err != nil {
+		t.Fatal(err)
+	}
+	if ov := se.s.Overview(context.Background()); !ov.Runtime.Ready {
+		t.Fatalf("runtime = %+v", ov.Runtime)
+	}
+	// Docker is removed by hand: the hub sees it without asking the helper.
+	se.f.reply = func(string) ([]byte, error) { return nil, errors.New("not found") }
+	if ov := se.s.Overview(context.Background()); ov.Runtime.Ready || ov.Runtime.Checked {
+		t.Errorf("a stale status said ready: %+v", ov.Runtime)
+	}
+}

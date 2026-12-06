@@ -61,6 +61,12 @@ const (
 	// operator and viewer do not, and a custom role may be given it. Every
 	// request also needs a recent proof of the password.
 	PermServersPower = "servers.power"
+	// PermAppsManage: the Apps page (#737 to #740). Installing Docker and
+	// running an app (or a Compose file of one's own) puts software on the hub's
+	// machine and runs it, so it is for administrators: the built-in admin has
+	// it, operator and viewer do not, and a custom role may be given it. Every
+	// change also needs a recent proof of the password.
+	PermAppsManage = "apps.manage"
 )
 
 var catalogue = []Permission{
@@ -81,6 +87,7 @@ var catalogue = []Permission{
 	{PermSettingsView, "See the system settings of the hub: features, network, database and metrics"},
 	{PermTerminalOpen, "Open a terminal on a server from the browser, on the servers that turned SSH access on"},
 	{PermServersPower, "Restart or shut down a server from its node window"},
+	{PermAppsManage, "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps on the hub's machine"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

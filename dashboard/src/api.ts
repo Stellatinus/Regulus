@@ -1673,3 +1673,97 @@ export const fetchQuickCommands = (signal?: AbortSignal) =>
 // saveQuickCommands replaces the whole list.
 export const saveQuickCommands = (commands: QuickCommand[]) =>
   request<{ commands: QuickCommand[] } | undefined>("PUT", "/api/me/quick-commands", { commands }).then((r) => r?.commands ?? commands);
+
+// ---- Apps (internal/apps, docs/apps.md): Docker, custom apps, the lifecycle ----
+
+export interface AppsRuntime {
+  backend: string;
+  installed: boolean;
+  compose: boolean;
+  // Only the root helper can ask the daemon: `running` means something only
+  // when `checked` is true.
+  running: boolean;
+  checked: boolean;
+  checked_at?: string;
+  version?: string;
+  compose_version?: string;
+  podman?: boolean;
+  ready: boolean;
+  missing: ("docker" | "compose" | "daemon")[];
+  install: { supported: boolean; manager?: string; distro?: string; packages?: string[]; compose_packages?: string[]; reason?: string };
+}
+
+export interface AppsPort {
+  service: string;
+  host?: string;
+  container: string;
+  protocol: string;
+  bind_address?: string;
+}
+
+export type AppsState = "running" | "stopped" | "unhealthy" | "partial" | "missing";
+
+export interface AppsApp {
+  id: string;
+  title?: string;
+  version?: string;
+  custom?: boolean;
+  installed_at: string;
+  images?: string[];
+  ports?: AppsPort[];
+  status: AppsState;
+}
+
+export interface AppsOverview {
+  helper: "ready" | "helper_missing";
+  runtime: AppsRuntime;
+  apps: AppsApp[];
+  checked_at?: string;
+}
+
+export interface AppsFinding {
+  level: "error" | "warning";
+  code: string;
+  service?: string;
+  message: string;
+  args?: Record<string, string>;
+}
+
+export interface AppsVolumeUse {
+  service: string;
+  kind: "volume" | "named" | "path" | "tmpfs";
+  source?: string;
+  target: string;
+  read_only?: boolean;
+}
+
+export interface AppsCheck {
+  ok: boolean;
+  id: string;
+  findings: AppsFinding[];
+  summary: { services: string[]; images: string[]; ports: AppsPort[]; volumes: AppsVolumeUse[]; requires: string[] };
+}
+
+export const fetchApps = (signal?: AbortSignal) => request<AppsOverview>("GET", "/api/apps", undefined, signal);
+
+// The helper looks at the daemon and the apps again; the answer is the new overview.
+export const refreshApps = () => request<AppsOverview>("POST", "/api/apps/refresh", {});
+
+export const installAppsRuntime = () => request<{ op: string }>("POST", "/api/apps/runtime/install", {});
+
+export const checkCustomApp = (name: string, compose: string, signal?: AbortSignal) =>
+  request<AppsCheck>("POST", "/api/apps/custom/check", { name, compose }, signal);
+
+export const installCustomApp = (name: string, compose: string) => request<{ op: string; app?: string }>("POST", "/api/apps/custom", { name, compose });
+
+export const controlApp = (id: string, action: "start" | "stop" | "restart") =>
+  request<{ op: string }>("POST", `/api/apps/${encodeURIComponent(id)}/${action}`, {});
+
+// Removing keeps the data unless deleteData; deleting it sends the typed name
+// as `confirm`, which the hub checks (a script cannot delete by accident).
+export const removeApp = (id: string, deleteData: boolean) =>
+  request<{ op: string }>(
+    "DELETE",
+    `/api/apps/${encodeURIComponent(id)}${deleteData ? `?delete_data=true&confirm=${encodeURIComponent(id)}` : ""}`,
+    {},
+  );

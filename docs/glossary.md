@@ -148,6 +148,9 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Regulus Mesh**: the design's name for Regulus itself as software on a server: its version and the update to the hub's (or the hub's own update). Code: `internal/update`, `internal/hub/rollout.go`.
 - **Fixed operation** (*operazione fissa*): one of a closed list a root helper accepts by name; the request carries nothing else. The apt helper has three, the update helper installs a version it checks itself.
 - **Held package** (*pacchetto trattenuto*): a package on hold (`apt-mark hold`) or one that `apt-get upgrade` would keep back because it needs a new package; counted, never upgraded by the page.
+- **Custom app** (*App personalizzata*): an app the administrator adds with their own Compose file in the Apps page; checked by the same validator as an official one, with an unpinned image a warning (#738). It is a compose file, never a Dockerfile.
+- **Apps helper** (*Helper delle app*): `regulus apps-apply`, run as root by `regulus-apps.path`; the only part that talks to Docker, for a closed list of operations (#739, [apps.md](apps.md)).
+- **Runtime** (*Runtime*): Docker with its Compose plugin and daemon, what an app needs to run; detected and installed from the Apps page (#737).
 - **Store / Plugin store** (*Store dei plugin*): the page of the dashboard and the code behind `GET /api/store` that read the signed indexes of the plugin **sources** and say what a hub can install ([plugins/store.md](plugins/store.md)). Read-only today: nothing is installed.
 - **Source** (*sorgente*): a place plugins come from, an index address plus the identity that must have signed it. The official one is regulus-plugins; others are `plugin_sources` in the hub configuration.
 - **Index** (*indice*): the signed `index.json` of a source: its plugins, their versions, compatibility, permissions and checksums.

@@ -27,7 +27,7 @@ export const settings = {
   "settings.feature.plugins": "Plugins",
   "settings.feature.pluginsHint": "Plugins run on the hub and on servers. Off hides Services.",
   "settings.feature.apps": "Apps",
-  "settings.feature.appsHint": "Apps hosted on the nodes, with their own store (#475). Not available yet.",
+  "settings.feature.appsHint": "Apps that run in containers on the hub's machine, in the Services section. Their own store is not available yet (#475); you can add your own Compose file.",
   "settings.feature.automations": "Automations",
   "settings.feature.automationsHint": "Shows Automations in the bar at the bottom. They are a plugin that does not exist yet (#476).",
   "settings.config.notEditable": "This is set in the hub's configuration file and read when the hub starts. Editing it from the dashboard is not available yet (#483).",

@@ -29,7 +29,7 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.feature.plugins": "Plugin",
   "settings.feature.pluginsHint": "I plugin girano sull'hub e sui server. Disattivati nascondono Servizi.",
   "settings.feature.apps": "App",
-  "settings.feature.appsHint": "App ospitate sui nodi, con il loro store (#475). Non ancora disponibili.",
+  "settings.feature.appsHint": "App che girano in container sulla macchina dell'hub, nella sezione Servizi. Il loro store non è ancora disponibile (#475); puoi aggiungere il tuo file Compose.",
   "settings.feature.automations": "Automazioni",
   "settings.feature.automationsHint": "Mostra Automazioni nella barra in basso. Sono un plugin che non esiste ancora (#476).",
   "settings.config.notEditable": "Si imposta nel file di configurazione dell'hub e si legge all'avvio dell'hub. Modificarlo dalla dashboard non è ancora disponibile (#483).",

@@ -22,7 +22,7 @@ const ServicesPage = lazy(() => import("./ServicesPage").then((m) => ({ default:
 
 function Page({ route, user }: { route: Route; user: Session["user"] }) {
   const tab = useTab();
-  if (route === "/plugins" && !can(user, "plugins.manage")) route = "/";
+  if (route === "/plugins" && !can(user, "plugins.manage") && !can(user, "apps.manage")) route = "/";
   if (route === "/automations" && !can(user, "settings.view")) route = "/";
   if (route === "/users" && adminTabsOf(user).length === 0) route = "/";
   switch (route) {
@@ -227,7 +227,8 @@ function Dock({ user, route }: { user: Session["user"]; route: Route }) {
   ];
   // The Services section is the plugin store and the installed plugins: it
   // needs plugins.manage; a viewer gets no entry for it (#621).
-  if ((plugins || apps) && can(user, "plugins.manage")) items.push({ id: "services", href: "#/plugins", label: "nav.services", icon: icons.services, routes: ["/plugins"] });
+  // The Apps panel is in the same section and needs apps.manage.
+  if ((plugins && can(user, "plugins.manage")) || (apps && can(user, "apps.manage"))) items.push({ id: "services", href: "#/plugins", label: "nav.services", icon: icons.services, routes: ["/plugins"] });
   if (automations && can(user, "settings.view")) items.push({ id: "automations", href: "#/automations", label: "nav.automations", icon: icons.automations, routes: ["/automations"] });
 
   return (

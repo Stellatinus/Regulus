@@ -107,3 +107,5 @@ Not in the size table (each file is small); where the pieces are, so a newcomer 
 - `internal/hub/nodessh.go`: `AgentMessage.ssh_enrolled` and `Heartbeat.ssh_access` (`startSSHEnrolled`, `noteSSHAccess`, `Hub.SSHStatus`), and `GET /api/agents/{id}/ssh`.
 - `internal/hub/tunnel.go`: the registry of issued tunnels, `openTunnel`, the `Tunnel` RPC and the stream shown as a `net.Conn` (`tunnelConn`, `byteQueue`).
 - `internal/hub/terminal.go`: the tickets, the registry of live sessions with the limits, the WebSocket (`Serve`: `open`, `relay`, `finish`) and the audit; `terminal_routes.go`: the route handlers and the audit of refusals made before a handler runs.
+
+- `internal/apps`: the app manifest and validator, the Docker check and install plan, the root helper (`regulus apps-apply`) and the service the hub uses (#737 to #740, [apps](apps.md)).
