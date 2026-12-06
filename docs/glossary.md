@@ -151,6 +151,7 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Custom app** (*App personalizzata*): an app the administrator adds with their own Compose file in the Apps page; checked by the same validator as an official one, with an unpinned image a warning (#738). It is a compose file, never a Dockerfile.
 - **Apps helper** (*Helper delle app*): `regulus apps-apply`, run as root by `regulus-apps.path`; the only part that talks to Docker, for a closed list of operations (#739, [apps.md](apps.md)).
 - **Runtime** (*Runtime*): Docker with its Compose plugin and daemon, what an app needs to run; detected and installed from the Apps page (#737).
+- **Store section** (*Sezione Store*, *proposed*, #793): the dock section that today is called Services. It is to become the **Store**, open on the catalogue, with Apps, Plugins, Automations and **Installed** (what is installed of the three kinds). Not built.
 - **Store / Plugin store** (*Store dei plugin*): the page of the dashboard and the code behind `GET /api/store` that read the signed indexes of the plugin **sources** and say what a hub can install ([plugins/store.md](plugins/store.md)). Read-only today: nothing is installed.
 - **Source** (*sorgente*): a place plugins come from, an index address plus the identity that must have signed it. The official one is regulus-plugins; others are `plugin_sources` in the hub configuration.
 - **Index** (*indice*): the signed `index.json` of a source: its plugins, their versions, compatibility, permissions and checksums.

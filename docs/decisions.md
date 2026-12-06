@@ -1193,3 +1193,31 @@ The maintainer wants apps (ntfy first) installed from the store as Docker projec
 - **An existing installation:** `host-sync` writes the units of the helper on a hub's server and on an agent and enables the path unit. Tested from an installation without them.
 - **Not verified on a real machine:** every Docker step is tested with a fake runner, and a remote node with an in-process agent and a fake helper; the real install, the real compose run and a real second server are the `[Test]` issues #741, #742 and #755. golangci-lint could not run in the session (too old for Go 1.27); CI does. Alpine (OpenRC, not systemd) cannot run any helper today; #754 tests the whole system there.
 - **Open (issues):** networks (#744), ports (#745), the settings form (#746), other requirements and dependencies (#747), custom app next steps (#749), and in Regulus-Apps the importer and the settings schema (#16, #17).
+
+## Direction of 2026-12-06: the Store section, automations across nodes, opaque addresses (proposed, not agreed)
+
+**Status: the maintainer's wishes written down after testing the Apps page on a second server. Nothing here is decided in detail; each point is a design issue and waits for agreement and for the maintainer's mock-ups.** What was seen and where each point is tracked: [Direction of 2026-12-06](ui-and-apps-direction.md).
+
+### The Store section (#793, with #584, #475)
+- **Proposed:** the dock's **Services** section is renamed **Store** and opens on the catalogue; **Installed** is a view of it (today's "Installed services"); a bar offers **Apps, Plugins, Automations, Installed**; the store has filters and a search bar with room for an assistant. **Why:** plugins add functions and do not belong under "services"; one place for the three kinds avoids three stores (the question of #475).
+- **Fix to do now, whatever the rename:** on Installed, Apps and Automations are section titles like Plugins, not a card (#794).
+- **Open:** routes and the redirect of old `#/plugins` addresses; the Italian names; one list component or three; what the indexes must carry for filters (Regulus-Apps#8).
+
+### Docker on nodes (#795, #796)
+- **Proposed:** one blue notice about all nodes that lack Docker, naming them and saying no app can be installed there.
+- **Bug, decided to fix:** the install state must live on the hub (per node, with its result), not in the page's memory; "ready" only when the daemon answered. Cause *to be confirmed*: the page's `busy` state is local and the status is not polled during an install.
+
+### Custom apps and the store (#797, #798, #802)
+- **Proposed:** a custom app is created on a dedicated guided screen (the paste dialog goes away), and a custom app or an automation can be **proposed to the store** as a prepared issue that the person submits; private data is stripped and shown first. **Plugins are not created inside Regulus.** An AI search assistant (part of AI Support, #63, Backlog) finds a match or writes the issue; it never installs or runs anything.
+
+### Automations across nodes (#803, Regulus-Automations#6)
+- **Proposed:** an automation declares the nodes and things it touches; for each requirement a policy: **start if off**, **keep the state**, or **fail**. **The logic and the runtime are in this repository; Regulus-Automations is only the store** of packages that declare the keys (it has no runtime, which keeps one place for trust and audit).
+- **Open:** how data moves between nodes (operation, permission, limits), where the remembered previous state is kept, and how it relates to `needs` between plugins (#518), plugin to automation (#689) and apps (#747).
+
+### The node window (#799, #800)
+- **Proposed:** a **Services** section (apps, containers, the automations that touch the node, including those that run elsewhere); the **agent id** shown in General, masked (first three and last character) with Show, and a switch splitting General into sections.
+
+### Opaque addresses (#801)
+- **Proposed:** the dashboard address holds a **stable, non-reversible handle** instead of the agent id. The part after `#` is never sent to the hub or its logs, so the aim is defence in depth against people, screenshots and history. **Open:** derived from a hub-held key or stored at random; it must be the same on a redundant hub (#103); old addresses are accepted once and rewritten.
+
+**Not verified:** nothing above has run; the Docker install and a custom app on a second server are #741, #742 and #755.
