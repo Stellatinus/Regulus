@@ -41,6 +41,11 @@ type ApplyRequest struct {
 	Version     string    `json:"version"`
 	RequestedBy string    `json:"requested_by"`
 	RequestedAt time.Time `json:"requested_at"`
+	// Action and Items turn the request into a repair of the host (units,
+	// directories and settings this version needs): Action is ActionHostRepair
+	// and Items are ids from hostsync.Check. Empty Action is an update.
+	Action string   `json:"action,omitempty"`
+	Items  []string `json:"items,omitempty"`
 }
 
 // ApplyResult is what the helper reports.

@@ -18,6 +18,7 @@ type UpdateControl interface {
 	Check(ctx context.Context) (update.Status, error)
 	Download(ctx context.Context, by string) (update.Status, error)
 	Apply(ctx context.Context, by string, opts update.ApplyOptions) (update.Status, error)
+	RequestHostRepair(ctx context.Context, by string, ids []string) (update.Status, error)
 }
 
 type updateHandlers struct {
@@ -94,6 +95,25 @@ func (u updateHandlers) apply(w http.ResponseWriter, r *http.Request) {
 	u.reply(w, http.StatusAccepted, st, err)
 }
 
+// hostRepair asks the helper to repair the units, directories and settings the
+// administrator chose. The ids are those of `host.items` in the status; the
+// helper checks them again and refuses any other.
+func (u updateHandlers) hostRepair(w http.ResponseWriter, r *http.Request) {
+	if u.updates == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req struct {
+		Items []string `json:"items"`
+	}
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	by, _ := auth.UserFrom(r.Context())
+	st, err := u.updates.RequestHostRepair(r.Context(), by.Username, req.Items)
+	u.reply(w, http.StatusAccepted, st, err)
+}
+
 // reply writes the status, or the error as the status code that fits it.
 func (u updateHandlers) reply(w http.ResponseWriter, ok int, st update.Status, err error) {
 	switch {
@@ -105,9 +125,9 @@ func (u updateHandlers) reply(w http.ResponseWriter, ok int, st update.Status, e
 	case errors.Is(err, update.ErrChecksOff), errors.Is(err, update.ErrBusy),
 		errors.Is(err, update.ErrNothingToFetch), errors.Is(err, update.ErrNotReleaseBuild),
 		errors.Is(err, update.ErrApplyDisabled), errors.Is(err, update.ErrNothingToApply),
-		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed):
+		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed), errors.Is(err, update.ErrRepairBusy):
 		writeJSONErr(w, http.StatusConflict, err)
-	case errors.Is(err, update.ErrInvalidSettings):
+	case errors.Is(err, update.ErrInvalidSettings), errors.Is(err, update.ErrNoRepairItems):
 		writeJSONErr(w, http.StatusBadRequest, err)
 	case update.IsUpstream(err):
 		writeJSONErr(w, http.StatusBadGateway, err)

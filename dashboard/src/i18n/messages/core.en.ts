@@ -152,6 +152,8 @@ export const core = {
   "hub.error.update_nothing_to_apply": "There is no downloaded update to install.",
   "hub.error.update_not_verified": "The downloaded update was not verified by its signature, so it will not be installed.",
   "hub.error.update_applying": "An update is already being installed.",
+  "hub.error.update_repair_busy": "An update or a repair is already waiting for the helper.",
+  "hub.error.update_repair_no_items": "Choose at least one item to repair.",
   "hub.error.update_lower_level": "This update moves from {from_level} {from_version} to {to_level} {to_version}, a less stable level, and must be confirmed.",
   "hub.error.rollout_lower_level": "{count} of the servers run a more stable level than {to_level} {to_version} and would move to a less stable one: the update must be confirmed.",
   "hub.error.update_mode_invalid": "The update mode must be manual, download or automatic.",

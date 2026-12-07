@@ -282,6 +282,8 @@ const HUB_ERROR_CODES = new Set([
   "update_nothing_to_apply",
   "update_not_verified",
   "update_applying",
+  "update_repair_busy",
+  "update_repair_no_items",
   "update_mode_invalid",
   "update_window_required",
   "update_channel_invalid",
@@ -371,7 +373,8 @@ async function request<T>(
   blob = false,
 ): Promise<T> {
   let res: Response;
-  const sendsBody = body !== undefined || (method !== "GET" && method !== "HEAD");
+  const sendsBody =
+    body !== undefined || (method !== "GET" && method !== "HEAD");
   try {
     res = await fetch(path, {
       method,
@@ -426,7 +429,14 @@ async function request<T>(
     if (key !== undefined)
       throw genericError(res.status, key, args ?? {}, code, retryAfter, args);
     if (hubMessage !== undefined)
-      throw new ApiError(res.status, hubMessage, code, retryAfter, undefined, args);
+      throw new ApiError(
+        res.status,
+        hubMessage,
+        code,
+        retryAfter,
+        undefined,
+        args,
+      );
     throw genericError(
       res.status,
       "request.failed",
@@ -591,19 +601,36 @@ export interface NodePower {
 }
 
 export const fetchNodePower = (id: string, signal?: AbortSignal) =>
-  request<NodePower>("GET", `/api/agents/${encodeURIComponent(id)}/power`, undefined, signal);
+  request<NodePower>(
+    "GET",
+    `/api/agents/${encodeURIComponent(id)}/power`,
+    undefined,
+    signal,
+  );
 
 // restartNode and shutDownNode need the password again (step-up). A shut down
 // sends the node's name, typed to confirm; the hub's own server also sends
 // confirmHub, the second confirmation.
 export const restartNode = (id: string, confirmHub = false) =>
-  request<{ action: string; state: string }>("POST", `/api/agents/${encodeURIComponent(id)}/restart`, { confirm_hub: confirmHub });
+  request<{ action: string; state: string }>(
+    "POST",
+    `/api/agents/${encodeURIComponent(id)}/restart`,
+    { confirm_hub: confirmHub },
+  );
 
-export const shutDownNode = (id: string, confirmName: string, confirmHub = false) =>
-  request<{ action: string; state: string }>("POST", `/api/agents/${encodeURIComponent(id)}/shutdown`, {
-    confirm_name: confirmName,
-    confirm_hub: confirmHub,
-  });
+export const shutDownNode = (
+  id: string,
+  confirmName: string,
+  confirmHub = false,
+) =>
+  request<{ action: string; state: string }>(
+    "POST",
+    `/api/agents/${encodeURIComponent(id)}/shutdown`,
+    {
+      confirm_name: confirmName,
+      confirm_hub: confirmHub,
+    },
+  );
 
 export const revokeAgent = (id: string) =>
   request<void>("DELETE", `/api/agents/${encodeURIComponent(id)}`, {});
@@ -778,9 +805,24 @@ export interface MetricsRange {
 // fetchMetricsRange returns the points of an agent between from and to, one per
 // step (seconds; the hub rounds it up to the bucket of the stored tier it reads
 // and refuses more than 1000 points).
-export async function fetchMetricsRange(id: string, from: Date, to: Date, stepSeconds: number, signal?: AbortSignal): Promise<MetricsRange> {
-  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), step: `${stepSeconds}s` });
-  const res = await request<{ points: unknown; source?: string; step_seconds?: number; retention_seconds?: number } | null>(
+export async function fetchMetricsRange(
+  id: string,
+  from: Date,
+  to: Date,
+  stepSeconds: number,
+  signal?: AbortSignal,
+): Promise<MetricsRange> {
+  const params = new URLSearchParams({
+    from: from.toISOString(),
+    to: to.toISOString(),
+    step: `${stepSeconds}s`,
+  });
+  const res = await request<{
+    points: unknown;
+    source?: string;
+    step_seconds?: number;
+    retention_seconds?: number;
+  } | null>(
     "GET",
     `/api/agents/${encodeURIComponent(id)}/metrics?${params}`,
     undefined,
@@ -886,14 +928,23 @@ export interface AuditQuery {
   before?: number;
 }
 
-export const fetchAudit = (limit = 100, signal?: AbortSignal, query: AuditQuery = {}) => {
+export const fetchAudit = (
+  limit = 100,
+  signal?: AbortSignal,
+  query: AuditQuery = {},
+) => {
   const params = new URLSearchParams({ limit: String(limit) });
   if (query.actor) params.set("actor", query.actor);
   if (query.group) params.set("group", query.group);
   if (query.q) params.set("q", query.q);
   for (const e of query.events ?? []) params.append("event", e);
   if (query.before) params.set("before", String(query.before));
-  return request<AuditEntry[]>("GET", `/api/audit?${params}`, undefined, signal);
+  return request<AuditEntry[]>(
+    "GET",
+    `/api/audit?${params}`,
+    undefined,
+    signal,
+  );
 };
 
 // A file made by the hub: its bytes and the name the hub suggests.
@@ -907,7 +958,14 @@ export interface DownloadedFile {
 // dialog asks for). The passphrase is sent in the body, never in the address,
 // and the hub does not keep it.
 export const createBackup = (passphrase: string, signal?: AbortSignal) =>
-  request<DownloadedFile>("POST", "/api/backup", { passphrase }, signal, false, true);
+  request<DownloadedFile>(
+    "POST",
+    "/api/backup",
+    { passphrase },
+    signal,
+    false,
+    true,
+  );
 
 // One API token (GET /api/tokens): never with its secret, which only the answer
 // that creates it carries (#406, #417).
@@ -925,11 +983,21 @@ export interface ApiToken {
 }
 
 // The permissions no token can hold (internal/auth/apitoken.go, tokenForbidden).
-export const TOKEN_FORBIDDEN_PERMISSIONS = ["users.manage", "roles.manage", "tokens.manage", "tokens.create"];
+export const TOKEN_FORBIDDEN_PERMISSIONS = [
+  "users.manage",
+  "roles.manage",
+  "tokens.manage",
+  "tokens.create",
+];
 
 // fetchTokens lists the own tokens, or with all (needs tokens.manage) everybody's.
 export const fetchTokens = (all = false, signal?: AbortSignal) =>
-  request<ApiToken[]>("GET", `/api/tokens${all ? "?all=true" : ""}`, undefined, signal);
+  request<ApiToken[]>(
+    "GET",
+    `/api/tokens${all ? "?all=true" : ""}`,
+    undefined,
+    signal,
+  );
 
 export interface NewToken {
   name: string;
@@ -945,10 +1013,13 @@ export const createToken = (t: NewToken) =>
   request<ApiToken & { token: string }>("POST", "/api/tokens", {
     name: t.name,
     permissions: t.permissions,
-    ...(t.noExpiry ? { no_expiry: true } : { expires_in_days: t.expiresInDays }),
+    ...(t.noExpiry
+      ? { no_expiry: true }
+      : { expires_in_days: t.expiresInDays }),
   });
 
-export const revokeToken = (id: number) => request<void>("DELETE", `/api/tokens/${id}`, {});
+export const revokeToken = (id: number) =>
+  request<void>("DELETE", `/api/tokens/${id}`, {});
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {
@@ -1068,10 +1139,17 @@ export interface TerminalHTTPSettings {
 }
 
 export const fetchTerminalHTTP = (signal?: AbortSignal) =>
-  request<TerminalHTTPSettings>("GET", "/api/settings/terminal-http", undefined, signal);
+  request<TerminalHTTPSettings>(
+    "GET",
+    "/api/settings/terminal-http",
+    undefined,
+    signal,
+  );
 
 export const saveTerminalHTTP = (on: boolean) =>
-  request<TerminalHTTPSettings>("PUT", "/api/settings/terminal-http", { terminal_over_http: on });
+  request<TerminalHTTPSettings>("PUT", "/api/settings/terminal-http", {
+    terminal_over_http: on,
+  });
 
 // Delivery channels of the alerts (GET /api/alerts/channels, #650, #726). No
 // secret is ever in an answer: the *_set fields say what is stored.
@@ -1086,7 +1164,12 @@ export interface AlertChannel {
   language: "en" | "it";
   email?: { host: string; port: number; to: string[] };
   webhook?: { url_set: boolean };
-  ntfy?: { server: string; minimal: boolean; topic_set: boolean; token_set: boolean };
+  ntfy?: {
+    server: string;
+    minimal: boolean;
+    topic_set: boolean;
+    token_set: boolean;
+  };
   // The topic the hub made for an ntfy channel: only in the answer that makes it.
   generated_topic?: string;
 }
@@ -1108,15 +1191,22 @@ export const createNtfyChannel = (in_: NtfyChannelInput) =>
     name: in_.name,
     kind: "ntfy",
     language: in_.language,
-    ntfy: { server: in_.server, topic: in_.topic || undefined, token: in_.token || undefined, minimal: in_.minimal },
+    ntfy: {
+      server: in_.server,
+      topic: in_.topic || undefined,
+      token: in_.token || undefined,
+      minimal: in_.minimal,
+    },
   });
 
 export const setAlertChannelEnabled = (id: number, enabled: boolean) =>
   request<AlertChannel>("PATCH", `/api/alerts/channels/${id}`, { enabled });
 
-export const testAlertChannel = (id: number) => request<unknown>("POST", `/api/alerts/channels/${id}/test`, {});
+export const testAlertChannel = (id: number) =>
+  request<unknown>("POST", `/api/alerts/channels/${id}/test`, {});
 
-export const deleteAlertChannel = (id: number) => request<void>("DELETE", `/api/alerts/channels/${id}`, {});
+export const deleteAlertChannel = (id: number) =>
+  request<void>("DELETE", `/api/alerts/channels/${id}`, {});
 
 // Updates of Regulus itself (see internal/update and GET /api/updates).
 export type UpdateMode = "manual" | "download" | "automatic";
@@ -1181,7 +1271,17 @@ export interface UpdateStatus {
   // missing: an update from the dashboard replaces only the executable, so a
   // release that changed or added a unit left them behind (#254). Absent when
   // there is nothing to tell, and from an older hub.
-  host?: { differ?: string[]; missing?: string[] };
+  host?: {
+    differ?: string[];
+    missing?: string[];
+    // What this version needs and the machine lacks, each with whether the
+    // Repair button can create it.
+    items?: HostItem[];
+  };
+  // The last repair asked for from this page, and whether one is waiting for
+  // the helper.
+  host_repair?: HostRepair;
+  host_repairing?: boolean;
   lower_level?: {
     from_version: string;
     from_level: UpdateChannel;
@@ -1244,6 +1344,28 @@ export const checkForUpdates = () =>
 
 export const downloadUpdate = () =>
   request<UpdateStatus>("POST", "/api/updates/download", {});
+
+// An item of the host check (units, directories and settings a version needs).
+export type HostItem = {
+  id: string;
+  kind: "unit" | "directory" | "setting";
+  name: string;
+  status: "missing" | "wrong";
+  fixable: boolean;
+};
+
+export type HostRepair = {
+  state: "queued" | "done" | "failed";
+  items: string[];
+  changes?: string[];
+  error?: string;
+  requested_by?: string;
+  at: string;
+};
+
+// Asks the root helper to create the chosen items (ids of host.items).
+export const repairHost = (items: string[]) =>
+  request<UpdateStatus>("POST", "/api/updates/host/repair", { items });
 
 export const applyUpdate = (confirmLowerLevel = false) =>
   request<UpdateStatus>(
@@ -1541,7 +1663,12 @@ export interface StoreProgress {
 }
 
 export const fetchStoreProgress = (signal?: AbortSignal) =>
-  request<{ progress: StoreProgress | null }>("GET", "/api/store/progress", undefined, signal);
+  request<{ progress: StoreProgress | null }>(
+    "GET",
+    "/api/store/progress",
+    undefined,
+    signal,
+  );
 
 // What the hub answers when a store action worked (install, update, remove).
 export interface StoreActionResult {
@@ -1576,28 +1703,51 @@ export interface StoreDiagnosis {
 // waits for the helper, up to two minutes. They need plugins.manage and a recent
 // proof of the password (the API client asks for it, see StepUp.tsx). The hub
 // requires a JSON body on POST, so an empty one is sent as {}.
-export const installStorePlugin = (id: string, opts: { version?: string; source?: string } = {}) =>
-  request<StoreActionResult>("POST", `/api/store/plugins/${encodeURIComponent(id)}/install`, opts);
+export const installStorePlugin = (
+  id: string,
+  opts: { version?: string; source?: string } = {},
+) =>
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/install`,
+    opts,
+  );
 
 export const updateStorePlugin = (id: string, version?: string) =>
-  request<StoreActionResult>("POST", `/api/store/plugins/${encodeURIComponent(id)}/update`, version ? { version } : {});
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/update`,
+    version ? { version } : {},
+  );
 
 export const removeStorePlugin = (id: string) =>
   // The hub requires a JSON body on every DELETE, POST and PUT (auth.RequireJSON),
   // so the removal sends {} like the install and the update (#573).
-  request<StoreActionResult>("DELETE", `/api/store/plugins/${encodeURIComponent(id)}`, {});
+  request<StoreActionResult>(
+    "DELETE",
+    `/api/store/plugins/${encodeURIComponent(id)}`,
+    {},
+  );
 
 export const diagnoseStorePlugin = (id: string) =>
-  request<StoreDiagnosis>("GET", `/api/store/plugins/${encodeURIComponent(id)}/diagnosis`);
+  request<StoreDiagnosis>(
+    "GET",
+    `/api/store/plugins/${encodeURIComponent(id)}/diagnosis`,
+  );
 
 export const repairStorePlugin = (id: string) =>
-  request<StoreActionResult>("POST", `/api/store/plugins/${encodeURIComponent(id)}/repair`, {});
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/repair`,
+    {},
+  );
 
 // PLUGINS_CHANGED_EVENT is sent on the window when an install, update or removal
 // worked, so what draws plugins (the tabs of the node window) reads them again
 // without a page reload.
 export const PLUGINS_CHANGED_EVENT = "regulus:plugins-changed";
-export const notifyPluginsChanged = () => window.dispatchEvent(new Event(PLUGINS_CHANGED_EVENT));
+export const notifyPluginsChanged = () =>
+  window.dispatchEvent(new Event(PLUGINS_CHANGED_EVENT));
 
 // A plugin that has a page in the dashboard (GET /api/plugins/ui, #21). node_tab
 // is set when the plugin adds a tab to the node window.
@@ -1606,19 +1756,31 @@ export interface PluginUI {
   version: string;
   module: string;
   // permission: what a person must hold to see the tab (#629); absent when anyone may.
-  node_tab?: { id: string; title: { en: string; it: string }; permission?: string };
+  node_tab?: {
+    id: string;
+    title: { en: string; it: string };
+    permission?: string;
+  };
   permissions: string[];
 }
 
 export const fetchPluginUIs = (signal?: AbortSignal) =>
-  request<{ plugins: PluginUI[] }>("GET", "/api/plugins/ui", undefined, signal).then((r) => r.plugins);
+  request<{ plugins: PluginUI[] }>(
+    "GET",
+    "/api/plugins/ui",
+    undefined,
+    signal,
+  ).then((r) => r.plugins);
 
 // callPluginOp is the read door of a plugin's page (POST /api/plugins/{id}/call,
 // #261): the dashboard makes the call on behalf of the plugin's frame. The hub
 // answers with the same JSON as the route behind the operation, or an error
 // with a code (ApiError.code).
 export const callPluginOp = (id: string, op: string, params?: unknown) =>
-  request<unknown>("POST", `/api/plugins/${encodeURIComponent(id)}/call`, { op, params });
+  request<unknown>("POST", `/api/plugins/${encodeURIComponent(id)}/call`, {
+    op,
+    params,
+  });
 
 // The SSH terminal of a node (docs/node-access.md). GET /api/agents/{id}/ssh
 // tells whether the node has switched SSH access on: "off" (the node's own
@@ -1638,17 +1800,31 @@ export interface SshStatus {
 }
 
 export const fetchSshStatus = (id: string, signal?: AbortSignal) =>
-  request<SshStatus>("GET", `/api/agents/${encodeURIComponent(id)}/ssh`, undefined, signal);
+  request<SshStatus>(
+    "GET",
+    `/api/agents/${encodeURIComponent(id)}/ssh`,
+    undefined,
+    signal,
+  );
 
 // requestTerminalTicket asks for the one-time ticket (valid 60 seconds) that
 // opens the terminal socket. It needs the step-up (permission terminal.open):
 // request() opens the password dialog and repeats the request by itself.
 export const requestTerminalTicket = (id: string) =>
-  request<{ ticket: string }>("POST", `/api/agents/${encodeURIComponent(id)}/terminal/ticket`, {}).then((r) => r.ticket);
+  request<{ ticket: string }>(
+    "POST",
+    `/api/agents/${encodeURIComponent(id)}/terminal/ticket`,
+    {},
+  ).then((r) => r.ticket);
 
 // terminalSocketURL is the WebSocket address of a terminal session; binary
 // frames both ways are the terminal's bytes.
-export function terminalSocketURL(id: string, ticket: string, cols: number, rows: number): string {
+export function terminalSocketURL(
+  id: string,
+  ticket: string,
+  cols: number,
+  rows: number,
+): string {
   const scheme = window.location.protocol === "https:" ? "wss" : "ws";
   return `${scheme}://${window.location.host}/api/agents/${encodeURIComponent(id)}/terminal?ticket=${encodeURIComponent(ticket)}&cols=${cols}&rows=${rows}`;
 }
@@ -1668,11 +1844,20 @@ export const QUICK_MAX_STEPS = 20;
 export const QUICK_MAX_COMMAND_LENGTH = 1000;
 
 export const fetchQuickCommands = (signal?: AbortSignal) =>
-  request<{ commands: QuickCommand[] }>("GET", "/api/me/quick-commands", undefined, signal).then((r) => r.commands ?? []);
+  request<{ commands: QuickCommand[] }>(
+    "GET",
+    "/api/me/quick-commands",
+    undefined,
+    signal,
+  ).then((r) => r.commands ?? []);
 
 // saveQuickCommands replaces the whole list.
 export const saveQuickCommands = (commands: QuickCommand[]) =>
-  request<{ commands: QuickCommand[] } | undefined>("PUT", "/api/me/quick-commands", { commands }).then((r) => r?.commands ?? commands);
+  request<{ commands: QuickCommand[] } | undefined>(
+    "PUT",
+    "/api/me/quick-commands",
+    { commands },
+  ).then((r) => r?.commands ?? commands);
 
 // ---- Apps (internal/apps, docs/apps.md): Docker, custom apps, the lifecycle ----
 
@@ -1690,7 +1875,14 @@ export interface AppsRuntime {
   podman?: boolean;
   ready: boolean;
   missing: ("docker" | "compose" | "daemon")[];
-  install: { supported: boolean; manager?: string; distro?: string; packages?: string[]; compose_packages?: string[]; reason?: string };
+  install: {
+    supported: boolean;
+    manager?: string;
+    distro?: string;
+    packages?: string[];
+    compose_packages?: string[];
+    reason?: string;
+  };
 }
 
 export interface AppsPort {
@@ -1701,7 +1893,12 @@ export interface AppsPort {
   bind_address?: string;
 }
 
-export type AppsState = "running" | "stopped" | "unhealthy" | "partial" | "missing";
+export type AppsState =
+  | "running"
+  | "stopped"
+  | "unhealthy"
+  | "partial"
+  | "missing";
 
 export interface AppsApp {
   id: string;
@@ -1742,27 +1939,67 @@ export interface AppsCheck {
   ok: boolean;
   id: string;
   findings: AppsFinding[];
-  summary: { services: string[]; images: string[]; ports: AppsPort[]; volumes: AppsVolumeUse[]; requires: string[] };
+  summary: {
+    services: string[];
+    images: string[];
+    ports: AppsPort[];
+    volumes: AppsVolumeUse[];
+    requires: string[];
+  };
 }
 
 // Every call is about one server: node is its id, and none is the hub's own machine.
-const appsNode = (node: string | undefined, first = true) => (node ? `${first ? "?" : "&"}node=${encodeURIComponent(node)}` : "");
+const appsNode = (node: string | undefined, first = true) =>
+  node ? `${first ? "?" : "&"}node=${encodeURIComponent(node)}` : "";
 
-export const fetchApps = (signal?: AbortSignal, node?: string) => request<AppsOverview>("GET", `/api/apps${appsNode(node)}`, undefined, signal);
+export const fetchApps = (signal?: AbortSignal, node?: string) =>
+  request<AppsOverview>("GET", `/api/apps${appsNode(node)}`, undefined, signal);
 
 // The helper looks at the daemon and the apps again; the answer is the new overview.
-export const refreshApps = (node?: string) => request<AppsOverview>("POST", `/api/apps/refresh${appsNode(node)}`, {});
+export const refreshApps = (node?: string) =>
+  request<AppsOverview>("POST", `/api/apps/refresh${appsNode(node)}`, {});
 
-export const installAppsRuntime = (node?: string) => request<{ op: string }>("POST", `/api/apps/runtime/install${appsNode(node)}`, {});
+export const installAppsRuntime = (node?: string) =>
+  request<{ op: string }>(
+    "POST",
+    `/api/apps/runtime/install${appsNode(node)}`,
+    {},
+  );
 
-export const checkCustomApp = (name: string, compose: string, signal?: AbortSignal, node?: string) =>
-  request<AppsCheck>("POST", `/api/apps/custom/check${appsNode(node)}`, { name, compose }, signal);
+export const checkCustomApp = (
+  name: string,
+  compose: string,
+  signal?: AbortSignal,
+  node?: string,
+) =>
+  request<AppsCheck>(
+    "POST",
+    `/api/apps/custom/check${appsNode(node)}`,
+    { name, compose },
+    signal,
+  );
 
-export const installCustomApp = (name: string, compose: string, node?: string) =>
-  request<{ op: string; app?: string }>("POST", `/api/apps/custom${appsNode(node)}`, { name, compose });
+export const installCustomApp = (
+  name: string,
+  compose: string,
+  node?: string,
+) =>
+  request<{ op: string; app?: string }>(
+    "POST",
+    `/api/apps/custom${appsNode(node)}`,
+    { name, compose },
+  );
 
-export const controlApp = (id: string, action: "start" | "stop" | "restart", node?: string) =>
-  request<{ op: string }>("POST", `/api/apps/${encodeURIComponent(id)}/${action}${appsNode(node)}`, {});
+export const controlApp = (
+  id: string,
+  action: "start" | "stop" | "restart",
+  node?: string,
+) =>
+  request<{ op: string }>(
+    "POST",
+    `/api/apps/${encodeURIComponent(id)}/${action}${appsNode(node)}`,
+    {},
+  );
 
 // Removing keeps the data unless deleteData; deleting it sends the typed name
 // as `confirm`, which the hub checks (a script cannot delete by accident).

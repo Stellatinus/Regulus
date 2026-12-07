@@ -162,6 +162,10 @@ func (in *Installer) Apply(ctx context.Context) (ApplyResult, error) {
 		return res, err
 	}
 
+	if req.Action == ActionHostRepair {
+		return ApplyResult{}, in.acceptRepair(dir, req)
+	}
+
 	res := ApplyResult{Version: req.Version, RequestedBy: req.RequestedBy, At: in.Now().UTC()}
 	finish := func(outcome string, err error) (ApplyResult, error) {
 		res.Outcome, res.At = outcome, in.Now().UTC()

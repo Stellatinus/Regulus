@@ -225,6 +225,8 @@ func TestUpdateErrorsMapToStatusCodes(t *testing.T) {
 		{fmt.Errorf("wrapped: %w", update.ErrNothingToFetch), http.StatusConflict},
 		{update.ErrNotReleaseBuild, http.StatusConflict},
 		{update.ErrApplyDisabled, http.StatusConflict},
+		{update.ErrRepairBusy, http.StatusConflict},
+		{update.ErrNoRepairItems, http.StatusBadRequest},
 		{update.ErrNotVerified, http.StatusConflict},
 		{&update.LowerLevelError{LowerLevel: update.LowerLevel{FromVersion: "1.1.2", FromLevel: update.Stable, ToVersion: "1.1.3-alpha.1", ToLevel: update.Alpha}}, http.StatusConflict},
 		{fmt.Errorf("%w: x", update.ErrInvalidSettings), http.StatusBadRequest},
@@ -300,6 +302,37 @@ func TestUpdatesAPIApplyLeavesARequestForTheHelper(t *testing.T) {
 	}
 	if rec := admin.do("POST", "/api/updates/apply", struct{}{}); rec.Code != http.StatusConflict {
 		t.Errorf("second apply: status = %d", rec.Code)
+	}
+}
+
+func TestUpdatesAPIHostRepairLeavesARequestForTheHelper(t *testing.T) {
+	h := newUpdateHub(t, "0.1.0", newReleaseServer(t, "0.2.0"), func(c *config.Config) { c.Updates.Apply = true })
+	admin := newAPI(t, h, auth.RoleAdmin)
+
+	if rec := admin.do("POST", "/api/updates/host/repair", map[string][]string{"items": {}}); rec.Code != http.StatusBadRequest {
+		t.Errorf("no items: status = %d, body = %s", rec.Code, rec.Body)
+	}
+	rec := admin.do("POST", "/api/updates/host/repair", map[string][]string{"items": {"unit:regulus-apps.path"}})
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, body = %s", rec.Code, rec.Body)
+	}
+	if st := decodeStatus(t, rec); !st.HostRepairing || st.Applying {
+		t.Errorf("status = %+v", st)
+	}
+	req, ok := update.ReadRequest(update.ApplyDir(h.cfg.DataDir))
+	if !ok || req.Action != update.ActionHostRepair || len(req.Items) != 1 || req.RequestedBy != "admin" {
+		t.Errorf("request = %+v, %v", req, ok)
+	}
+	if rec := admin.do("POST", "/api/updates/host/repair", map[string][]string{"items": {"unit:regulus-apps.path"}}); rec.Code != http.StatusConflict {
+		t.Errorf("second request: status = %d", rec.Code)
+	}
+}
+
+func TestOperatorsCannotRepairTheHost(t *testing.T) {
+	h := newUpdateHub(t, "0.1.0", newReleaseServer(t, "0.2.0"), func(c *config.Config) { c.Updates.Apply = true })
+	op := newAPI(t, h, auth.RoleOperator)
+	if rec := op.do("POST", "/api/updates/host/repair", map[string][]string{"items": {"unit:x"}}); rec.Code != http.StatusForbidden {
+		t.Errorf("status = %d", rec.Code)
 	}
 }
 
