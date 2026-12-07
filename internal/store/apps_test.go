@@ -104,12 +104,6 @@ func TestAppsCatalogue(t *testing.T) {
 	if got := AppsCatalogue(ix, AppsName, update.Stable, env); len(got) != 0 {
 		t.Errorf("stable channel: %+v", got)
 	}
-	if n := AppsHiddenByChannel(ix, update.Stable); n != 1 {
-		t.Errorf("hidden on stable = %d, want 1", n)
-	}
-	if n := AppsHiddenByChannel(ix, update.Alpha); n != 0 {
-		t.Errorf("hidden on alpha = %d, want 0", n)
-	}
 	got := AppsCatalogue(ix, AppsName, update.Alpha, env)
 	if len(got) != 1 || got[0].Latest == nil || *got[0].Latest != "0.1.0-alpha.1" || got[0].Installed == nil || got[0].Installed.Version != "0.1.0-alpha.1" || got[0].Source != AppsName {
 		t.Fatalf("alpha channel: %+v", got)

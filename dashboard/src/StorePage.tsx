@@ -513,13 +513,6 @@ function SourceList({ sources }: { sources: StoreSource[] }) {
             {t(s.state === "expired" ? "store.source.expiredHint" : "store.source.errorHint")}
           </p>
         ))}
-      {sources
-        .filter((s) => s.state === "ok" && (s.hidden_by_channel ?? 0) > 0)
-        .map((s) => (
-          <p key={`hidden-${s.name}`} role="status" className="store-note">
-            {t("store.source.hiddenByChannel", { count: s.hidden_by_channel ?? 0, name: s.name, channel: s.channel ?? "stable" })}
-          </p>
-        ))}
     </section>
   );
 }

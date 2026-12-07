@@ -204,13 +204,6 @@ type SourceJSON struct {
 	Error    string `json:"error,omitempty"`
 	IssuedAt string `json:"issued_at,omitempty"`
 	Expires  string `json:"expires,omitempty"`
-	// Channel is the channel this source is followed on, and HiddenByChannel
-	// how many of its apps are left out only because none of their versions
-	// is offered on it (an app that has only an alpha is not shown to a hub on
-	// stable). Without them the page cannot tell "nothing is published" from
-	// "something is published on a channel this hub does not follow".
-	Channel         string `json:"channel,omitempty"`
-	HiddenByChannel int    `json:"hidden_by_channel,omitempty"`
 }
 
 // CatalogueJSON is the answer of GET /api/store.
@@ -432,8 +425,6 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 		}
 		env := s.o.Env()
 		env.InstalledApps = installedApps
-		out.Sources[len(out.Sources)-1].Channel = string(ch)
-		out.Sources[len(out.Sources)-1].HiddenByChannel = AppsHiddenByChannel(st.apps, ch)
 		for _, a := range AppsCatalogue(st.apps, src.Name, ch, env) {
 			if seenApp[a.ID] {
 				a.Installed = nil

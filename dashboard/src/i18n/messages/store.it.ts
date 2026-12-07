@@ -27,7 +27,6 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.source.trust.custom": "personalizzata",
   "store.source.errorHint": "Finché il suo indice non può essere verificato, di questa sorgente non viene offerto nulla.",
   "store.source.expiredHint": "Il suo indice firmato è più vecchio di quanto consentito, quindi di questa sorgente non viene offerto nulla. Lo rinnova chi pubblica la sorgente.",
-  "store.source.hiddenByChannel": "App di {name} non mostrate: {count}. Sono pubblicate solo su un canale meno stabile di quello che questo hub segue ({channel}). Scegli un canale di aggiornamento meno stabile nelle Impostazioni per vederle.",
   "store.empty.noSources.title": "Nessuna sorgente configurata",
   "store.empty.noSources.body": "Lo store non ha dove leggere i plugin. Le sorgenti si impostano nel file di configurazione dell'hub.",
   "store.empty.noPlugins.title": "Nessun plugin offerto",

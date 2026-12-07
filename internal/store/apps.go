@@ -231,26 +231,6 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 	return out
 }
 
-// AppsHiddenByChannel counts the apps AppsCatalogue leaves out because none of
-// their versions is offered on channel (they have versions, only on a less
-// stable channel than the hub follows).
-func AppsHiddenByChannel(ix AppsIndex, channel update.Channel) int {
-	n := 0
-	for _, a := range ix.Apps {
-		offered := false
-		for _, v := range a.Versions {
-			if pv, err := update.ParseVersion(v.Version); err == nil && channel.Offers(pv) {
-				offered = true
-				break
-			}
-		}
-		if !offered && len(a.Versions) > 0 {
-			n++
-		}
-	}
-	return n
-}
-
 // AppPackage is a downloaded and checked package of an app.
 type AppPackage struct {
 	ID      string
