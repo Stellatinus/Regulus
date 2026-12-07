@@ -25,6 +25,7 @@ export const store = {
   "store.source.trust.custom": "custom",
   "store.source.errorHint": "Nothing from this source is offered until its index can be verified.",
   "store.source.expiredHint": "Its signed index is older than it is allowed to be, so nothing from this source is offered. It is refreshed by the source's publisher.",
+  "store.source.hiddenByChannel": "Apps of {name} not shown: {count}. They are published only on a less stable channel than the one this hub follows ({channel}). Choose a less stable update channel in Settings to see them.",
   "store.empty.noSources.title": "No source is configured",
   "store.empty.noSources.body": "The store has nowhere to read plugins from. Sources are set in the hub's configuration file.",
   "store.empty.noPlugins.title": "No plugin is offered",

@@ -1602,6 +1602,10 @@ export interface StoreSource {
   error?: string;
   issued_at?: string;
   expires?: string;
+  // The channel the source is followed on, and how many of its apps are left
+  // out because none of their versions is offered on it.
+  channel?: string;
+  hidden_by_channel?: number;
 }
 
 export interface StorePermission {
