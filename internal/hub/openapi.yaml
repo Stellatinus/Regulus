@@ -1961,8 +1961,11 @@ paths:
         the reason. `latest` is the newest compatible, not yanked version, or null.
         `installed` is the version on disk (not what the supervisor runs: a plugin
         with only a ui component never runs) and only for the source it was
-        installed from, or null. Nothing here installs anything; see
-        `/api/store/plugins/{id}/install`. See docs/plugins/store.md.
+        installed from, or null. The sources of apps (regulus-apps, signed by
+        its own pinned identity) are read the same way and their apps are in
+        `apps`. Nothing here installs anything; see
+        `/api/store/plugins/{id}/install` and `/api/store/apps/{id}/install`.
+        See docs/plugins/store.md.
       responses:
         "200":
           description: The store.
@@ -2010,6 +2013,50 @@ paths:
                       at: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/store/apps/{id}/install:
+    post:
+      tags: [apps]
+      summary: Install an app of the store (needs apps.manage and a recent proof of the password)
+      description: |
+        Installs an app that is not installed from the signed index of a source
+        of apps (the official one is regulus-apps). The hub picks the version
+        (the newest one that is offered on the channel, compatible and not
+        yanked, unless `version` is given), downloads the package, checks its
+        size and SHA-256 against the signed index, reads `app.yaml` out of it
+        and hands it to the apps service, which validates it as an **official**
+        manifest (every image pinned by digest, no host path) and asks the root
+        helper of the server (`node`, the hub's own machine without it), which
+        validates it again, writes `<apps dir>/<id>/` and runs
+        `docker compose up -d`. The request waits for the helper (up to 10
+        minutes: an image can be pulled). A refusal of the package has a store
+        `code` (`app_not_found`, `version_not_offered`, `no_compatible_version`,
+        `download_failed`); a refusal of the manifest or the machine has an
+        apps `code`. Recorded in the audit log (`app_installed`).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: { type: string, description: "A version the channel offers; the latest compatible one when empty" }
+      responses:
+        "200":
+          description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOutcome" }
+        "400": { $ref: "#/components/responses/AppsRefused" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
   /api/store/plugins/{id}/install:
     post:
       tags: [plugins]
@@ -3867,7 +3914,7 @@ components:
               items: { $ref: "#/components/schemas/Plugin" }
     Store:
       type: object
-      required: [sources, plugins]
+      required: [sources, plugins, apps]
       properties:
         installer:
           type: object
@@ -3885,9 +3932,10 @@ components:
           type: array
           items:
             type: object
-            required: [name, trust, state]
+            required: [name, type, trust, state]
             properties:
               name: { type: string }
+              type: { type: string, enum: [plugins, apps], description: "What the source offers; the official source of apps is regulus-apps" }
               trust: { type: string, enum: [official, custom] }
               state: { type: string, enum: [ok, error, expired] }
               error: { type: string, description: "Why the source could not be read or has expired; its last good index may still be offered while state is error" }
@@ -3936,6 +3984,47 @@ components:
                         required: [capability]
                         properties: { capability: { type: string }, optional: { type: boolean } }
                     yanked: { type: boolean }
+        apps:
+          type: array
+          description: |
+            The apps of the sources of apps (regulus-apps), with the same rules as
+            the plugins: a signed index, the channel, the `regulus` range of each
+            version, `installed` (an app on the hub's machine) and `latest`.
+          items:
+            type: object
+            required: [id, title, description, category, suggested, source, installed, latest, versions]
+            properties:
+              id: { type: string }
+              title: { $ref: "#/components/schemas/StoreText" }
+              description: { $ref: "#/components/schemas/StoreText" }
+              category: { type: string }
+              suggested: { type: boolean }
+              upstream: { type: string }
+              homepage: { type: string }
+              source: { type: string }
+              installed:
+                type: [object, "null"]
+                properties: { version: { type: string } }
+              latest: { type: [string, "null"] }
+              versions:
+                type: array
+                description: Newest first.
+                items:
+                  type: object
+                  required: [version, channel, released_at, compatible, images, permissions, yanked]
+                  properties:
+                    version: { type: string }
+                    channel: { type: string, enum: [stable, beta, alpha] }
+                    released_at: { type: string }
+                    compatible: { type: boolean }
+                    incompatible_reason: { type: string }
+                    images: { type: array, items: { type: string }, description: "What installing pulls, pinned by digest" }
+                    permissions: { type: array, items: { type: string } }
+                    yanked: { type: boolean }
+    StoreText:
+      type: object
+      required: [en, it]
+      properties: { en: { type: string }, it: { type: string } }
     Plugin:
       type: object
       required: [id, version, state, restarts]

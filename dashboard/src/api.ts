@@ -1595,6 +1595,8 @@ export const fetchPlugins = (signal?: AbortSignal) =>
 // reads the signed indexes of its sources; the dashboard only shows them.
 export interface StoreSource {
   name: string;
+  // What the source offers; absent on a hub older than the store of apps (#774).
+  type?: "plugins" | "apps";
   trust: string;
   state: "ok" | "error" | "expired";
   error?: string;
@@ -1632,9 +1634,43 @@ export interface StorePlugin {
   versions: StoreVersion[];
 }
 
+// An app of the store (regulus-apps, #774): the title and the description are
+// in both languages of the project, and a version names the images it pulls.
+export interface StoreText {
+  en: string;
+  it: string;
+}
+
+export interface StoreAppVersion {
+  version: string;
+  channel: "stable" | "beta" | "alpha";
+  released_at?: string;
+  compatible: boolean;
+  incompatible_reason?: string;
+  images: string[];
+  permissions: string[];
+  yanked: boolean;
+}
+
+export interface StoreApp {
+  id: string;
+  title: StoreText;
+  description: StoreText;
+  category: string;
+  suggested: boolean;
+  upstream?: string;
+  homepage?: string;
+  source: string;
+  installed: { version: string } | null;
+  latest: string | null;
+  versions: StoreAppVersion[];
+}
+
 export interface StoreCatalog {
   sources: StoreSource[];
   plugins: StorePlugin[];
+  // Absent on a hub older than the store of apps.
+  apps?: StoreApp[];
   // Whether an install can work on this hub (#524); absent on a hub older than that.
   installer?: { state: "ready" | "plugins_off" | "helper_missing" };
 }
@@ -1741,6 +1777,13 @@ export const repairStorePlugin = (id: string) =>
     `/api/store/plugins/${encodeURIComponent(id)}/repair`,
     {},
   );
+
+// Installs an app of the store on a server (the hub's own machine without
+// node): the hub downloads the package, checks it against the signed index and
+// asks the helper of that server. It waits for the helper, up to ten minutes
+// (an image can be pulled). Needs apps.manage and a recent proof of the password.
+export const installStoreApp = (id: string, version?: string, node?: string) =>
+  request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/install${appsNode(node)}`, version ? { version } : {});
 
 // PLUGINS_CHANGED_EVENT is sent on the window when an install, update or removal
 // worked, so what draws plugins (the tabs of the node window) reads them again

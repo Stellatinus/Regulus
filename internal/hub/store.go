@@ -77,6 +77,47 @@ func storeHandler(src StoreSource, in StoreInstaller) http.HandlerFunc {
 	}
 }
 
+// StoreAppSource downloads and checks the package of an app of the store.
+// *store.Service implements it.
+type StoreAppSource interface {
+	AppPackage(ctx context.Context, id, version string) (store.AppPackage, error)
+}
+
+// storeAppInstallHandler serves POST /api/store/apps/{id}/install with the
+// optional body {"version": "..."} (the latest compatible one without it) and
+// the query parameter node, as the Apps page has. The hub downloads the
+// package, checks it against the signed index, and hands its manifest to the
+// apps service, which validates it as an official manifest and asks the
+// helper of the node. It waits for the helper (an image can take minutes to
+// pull).
+func storeAppInstallHandler(src StoreAppSource, n AppsNodes) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if src == nil {
+			noApps(w)
+			return
+		}
+		m, ok := appsManager(w, r, n)
+		if !ok {
+			return
+		}
+		b, ok := readStoreBody(w, r)
+		if !ok {
+			return
+		}
+		pkg, err := src.AppPackage(r.Context(), r.PathValue("id"), b.Version)
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		out, err := m.InstallCatalog(r.Context(), storeActor(r), pkg.ID, pkg.Manifest)
+		if err != nil {
+			writeAppsError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
 // storeReadiness is what an installer that can say whether it will work adds
 // to StoreInstaller (*store.Installer does).
 type storeReadiness interface {
@@ -108,7 +149,7 @@ func storeStatus(err error) int {
 		return http.StatusInternalServerError
 	}
 	switch e.Code() {
-	case store.ErrCodeNotFound, store.ErrCodeNotInstalled:
+	case store.ErrCodeNotFound, store.ErrCodeAppNotFound, store.ErrCodeNotInstalled:
 		return http.StatusNotFound
 	case store.ErrCodeSourceUnknown:
 		return http.StatusBadRequest

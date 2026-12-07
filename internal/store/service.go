@@ -59,7 +59,7 @@ func DefaultSources() []Source {
 // ValidateSources checks a configured list; the official source is not a
 // configuration entry and cannot be shadowed.
 func ValidateSources(list []Source) error {
-	names := map[string]bool{OfficialName: true}
+	names := map[string]bool{OfficialName: true, AppsName: true}
 	for i, s := range list {
 		switch {
 		case s.Name == "" || !idRE.MatchString(s.Name):
@@ -196,7 +196,9 @@ const (
 
 // SourceJSON is a source's state in GET /api/store.
 type SourceJSON struct {
-	Name     string `json:"name"`
+	Name string `json:"name"`
+	// Type is what the source offers: "plugins" or "apps".
+	Type     string `json:"type"`
 	Trust    string `json:"trust"`
 	State    string `json:"state"`
 	Error    string `json:"error,omitempty"`
@@ -208,6 +210,8 @@ type SourceJSON struct {
 type CatalogueJSON struct {
 	Sources []SourceJSON `json:"sources"`
 	Plugins []PluginJSON `json:"plugins"`
+	// Apps are the apps of the sources of apps (#774).
+	Apps []AppJSON `json:"apps"`
 	// Installer says whether an install can work on this hub at all, so the
 	// page does not offer a button that cannot (#524). Absent when the hub has
 	// no installer.
@@ -216,10 +220,12 @@ type CatalogueJSON struct {
 
 // Options of a Service.
 type Options struct {
-	Sources  []Source
-	Verifier Verifier
-	Fetch    Fetcher
-	Now      func() time.Time
+	Sources []Source
+	// AppSources are the sources of apps (DefaultAppSources); none when empty.
+	AppSources []Source
+	Verifier   Verifier
+	Fetch      Fetcher
+	Now        func() time.Time
 	// HubChannel returns the channel the hub follows.
 	HubChannel func(context.Context) update.Channel
 	// Env returns what versions are checked against; Installed is filled per call.
@@ -227,6 +233,9 @@ type Options struct {
 	// Installed returns the installed plugins by id: their version and the
 	// source they came from ("" for one put there by hand).
 	Installed func() map[string]InstalledInfo
+	// InstalledApps returns the apps installed on this machine by id, with
+	// their version.
+	InstalledApps func() map[string]string
 	// TTL is how long a read index is reused; default 15 minutes.
 	TTL time.Duration
 }
@@ -239,6 +248,8 @@ type InstalledInfo struct {
 
 type sourceState struct {
 	index     Index
+	apps      AppsIndex // the index of an apps source
+	expires   time.Time
 	raw       []byte // the signed bytes of index, and its signature bundle,
 	bundle    []byte // kept for the helper, which verifies them again
 	have      bool
@@ -274,8 +285,9 @@ func New(o Options) *Service {
 	return &Service{o: o, st: map[string]*sourceState{}}
 }
 
-// refresh reads one source; it keeps the previous good index on failure.
-func (s *Service) refresh(ctx context.Context, src Source, st *sourceState) {
+// refresh reads one source; it keeps the previous good index on failure. An
+// apps source is parsed as an apps index, any other as a plugin index.
+func (s *Service) refresh(ctx context.Context, src Source, st *sourceState, apps bool) {
 	now := s.o.Now()
 	st.tried = now
 	fail := func(err error) { st.err = err.Error() }
@@ -297,15 +309,61 @@ func (s *Service) refresh(ctx context.Context, src Source, st *sourceState) {
 		fail(fmt.Errorf("the signature of the index is not valid: %w", err))
 		return
 	}
-	ix, err := ParseIndex(data, now)
-	if err == nil {
-		err = CheckNotOlder(ix, st.lastIssue)
+	var issued, expires time.Time
+	var ix Index
+	var aix AppsIndex
+	if apps {
+		aix, err = ParseAppsIndex(data, now)
+		issued, expires = aix.IssuedAt, aix.Expires
+	} else {
+		ix, err = ParseIndex(data, now)
+		issued, expires = ix.IssuedAt, ix.Expires
+	}
+	if err == nil && !st.lastIssue.IsZero() && issued.Before(st.lastIssue) {
+		err = fmt.Errorf("%w (issued %s, last verified %s)", ErrOlder, issued.UTC().Format(time.RFC3339), st.lastIssue.UTC().Format(time.RFC3339))
 	}
 	if err != nil {
 		fail(err)
 		return
 	}
-	st.index, st.raw, st.bundle, st.have, st.lastIssue, st.err = ix, data, bundle, true, ix.IssuedAt, ""
+	st.index, st.apps, st.expires = ix, aix, expires
+	st.raw, st.bundle, st.have, st.lastIssue, st.err = data, bundle, true, issued, ""
+}
+
+// state returns the state of a source, reading it again when its last read is
+// older than the TTL. The caller holds s.mu.
+func (s *Service) state(ctx context.Context, src Source, now time.Time, apps bool) *sourceState {
+	st := s.st[src.Name]
+	if st == nil {
+		st = &sourceState{}
+		s.st[src.Name] = st
+	}
+	if st.tried.IsZero() || now.Sub(st.tried) >= s.o.TTL {
+		s.refresh(ctx, src, st, apps)
+	}
+	return st
+}
+
+func (s *Service) appState(ctx context.Context, src Source, now time.Time) *sourceState {
+	return s.state(ctx, src, now, true)
+}
+
+// sourceJSON is how a source's state is shown.
+func sourceJSON(src Source, kind string, st *sourceState, now time.Time) SourceJSON {
+	sj := SourceJSON{Name: src.Name, Type: kind, Trust: src.Trust, State: StateOK, Error: st.err}
+	if st.have {
+		sj.IssuedAt, sj.Expires = st.lastIssue.UTC().Format(time.RFC3339), st.expires.UTC().Format(time.RFC3339)
+		if !now.Before(st.expires) {
+			sj.State = StateExpired
+			if sj.Error == "" {
+				sj.Error = ErrExpired.Error()
+			}
+		}
+	}
+	if st.err != "" && sj.State == StateOK {
+		sj.State = StateError
+	}
+	return sj
 }
 
 // Catalogue returns the plugins of every source, reading a source again when
@@ -316,7 +374,7 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 	defer s.mu.Unlock()
 	now := s.o.Now()
 	hub := s.o.HubChannel(ctx)
-	out := CatalogueJSON{Sources: []SourceJSON{}, Plugins: []PluginJSON{}}
+	out := CatalogueJSON{Sources: []SourceJSON{}, Plugins: []PluginJSON{}, Apps: []AppJSON{}}
 	installed := map[string]string{}
 	from := map[string]string{}
 	if s.o.Installed != nil {
@@ -326,27 +384,8 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 	}
 	taken := map[string]bool{}
 	for _, src := range s.o.Sources {
-		st := s.st[src.Name]
-		if st == nil {
-			st = &sourceState{}
-			s.st[src.Name] = st
-		}
-		if st.tried.IsZero() || now.Sub(st.tried) >= s.o.TTL {
-			s.refresh(ctx, src, st)
-		}
-		sj := SourceJSON{Name: src.Name, Trust: src.Trust, State: StateOK, Error: st.err}
-		if st.have {
-			sj.IssuedAt, sj.Expires = st.index.IssuedAt.UTC().Format(time.RFC3339), st.index.Expires.UTC().Format(time.RFC3339)
-			if !now.Before(st.index.Expires) {
-				sj.State = StateExpired
-				if sj.Error == "" {
-					sj.Error = ErrExpired.Error()
-				}
-			}
-		}
-		if st.err != "" && sj.State == StateOK {
-			sj.State = StateError
-		}
+		st := s.state(ctx, src, now, false)
+		sj := sourceJSON(src, "plugins", st, now)
 		out.Sources = append(out.Sources, sj)
 		if !st.have || sj.State == StateExpired {
 			continue
@@ -366,6 +405,32 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 			}
 			taken[p.ID] = true
 			out.Plugins = append(out.Plugins, p)
+		}
+	}
+	var installedApps map[string]string
+	if s.o.InstalledApps != nil {
+		installedApps = s.o.InstalledApps()
+	}
+	seenApp := map[string]bool{}
+	for _, src := range s.o.AppSources {
+		st := s.appState(ctx, src, now)
+		sj := sourceJSON(src, "apps", st, now)
+		out.Sources = append(out.Sources, sj)
+		if !st.have || sj.State == StateExpired {
+			continue
+		}
+		ch := hub
+		if src.Channel != "" {
+			ch = update.Channel(src.Channel)
+		}
+		env := s.o.Env()
+		env.InstalledApps = installedApps
+		for _, a := range AppsCatalogue(st.apps, src.Name, ch, env) {
+			if seenApp[a.ID] {
+				a.Installed = nil
+			}
+			seenApp[a.ID] = true
+			out.Apps = append(out.Apps, a)
 		}
 	}
 	return out

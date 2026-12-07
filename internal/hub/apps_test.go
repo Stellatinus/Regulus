@@ -11,6 +11,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/store"
 )
 
 // fakeApps is an AppsManager that records what it was asked and answers with
@@ -49,6 +50,9 @@ func (f *fakeApps) InstallRuntime(_ context.Context, by string) (apps.Outcome, e
 }
 func (f *fakeApps) InstallCustom(_ context.Context, by, name, _ string) (apps.Outcome, error) {
 	return f.rec("install " + name + " by " + by)
+}
+func (f *fakeApps) InstallCatalog(_ context.Context, by, id, _ string) (apps.Outcome, error) {
+	return f.rec("catalog " + id + " by " + by)
 }
 func (f *fakeApps) Start(_ context.Context, _, id string) (apps.Outcome, error) {
 	return f.rec("start " + id)
@@ -214,5 +218,77 @@ func TestAppsWithoutAuthHandlersStillRefuseNil(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/apps", nil))
 	if rec.Code != http.StatusConflict {
 		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+type fakeAppSource struct {
+	err   error
+	asked []string
+}
+
+func (f *fakeAppSource) AppPackage(_ context.Context, id, version string) (store.AppPackage, error) {
+	f.asked = append(f.asked, id+"@"+version)
+	if f.err != nil {
+		return store.AppPackage{}, f.err
+	}
+	return store.AppPackage{ID: id, Version: "0.1.0", Source: store.AppsName, Manifest: "name: " + id + "\n"}, nil
+}
+
+func storeAppsAPI(t *testing.T, role auth.Role, src StoreAppSource, m *fakeApps) *api {
+	t.Helper()
+	h := startHub(t)
+	a := newAPI(t, h, role)
+	var nodes AppsNodes
+	if m != nil {
+		nodes = m
+	}
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, StoreApps: src, Apps: nodes})
+	return a
+}
+
+func TestInstallingAnAppFromTheStore(t *testing.T) {
+	src, f := &fakeAppSource{}, &fakeApps{}
+	a := storeAppsAPI(t, auth.RoleAdmin, src, f)
+	proof(t, a)
+	if rec := a.do("POST", "/api/store/apps/ntfy/install", map[string]string{"version": "0.1.0"}); rec.Code != http.StatusOK {
+		t.Fatalf("install = %d %s", rec.Code, rec.Body)
+	}
+	if got := strings.Join(src.asked, "|"); got != "ntfy@0.1.0" {
+		t.Errorf("package asked for %q", got)
+	}
+	if got := strings.Join(f.calls, "|"); got != "catalog ntfy by admin" {
+		t.Errorf("calls = %q", got)
+	}
+	// The node is the Apps page's: a server that does not exist is a 404.
+	if rec := a.do("POST", "/api/store/apps/ntfy/install?node=ghost", struct{}{}); rec.Code != http.StatusNotFound {
+		t.Errorf("ghost node = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestInstallingAnAppFromTheStoreRefusals(t *testing.T) {
+	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
+		a := storeAppsAPI(t, role, &fakeAppSource{}, &fakeApps{})
+		if rec := a.do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", role, rec.Code)
+		}
+	}
+	// The package is refused: the apps service is never reached.
+	f := &fakeApps{}
+	src := &fakeAppSource{err: &store.Error{CodeStr: store.ErrCodeAppNotFound, Msg: "no source offers an app called nothing"}}
+	a := storeAppsAPI(t, auth.RoleAdmin, src, f)
+	proof(t, a)
+	if rec := a.do("POST", "/api/store/apps/nothing/install", struct{}{}); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), store.ErrCodeAppNotFound) {
+		t.Errorf("unknown app = %d %s", rec.Code, rec.Body)
+	}
+	src.err = &store.Error{CodeStr: store.ErrCodeDownload, Msg: "the package does not match"}
+	if rec := a.do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusBadGateway {
+		t.Errorf("bad package = %d %s", rec.Code, rec.Body)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("reached the apps service: %v", f.calls)
+	}
+	// No store of apps, no apps service.
+	if rec := storeAppsAPI(t, auth.RoleAdmin, nil, &fakeApps{}).do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusConflict {
+		t.Errorf("no source = %d", rec.Code)
 	}
 }

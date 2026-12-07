@@ -226,13 +226,30 @@ func (s *Service) InstallRuntime(ctx context.Context, by string) (Outcome, error
 
 // InstallCustom installs the administrator's own Compose file as an app (#738).
 func (s *Service) InstallCustom(ctx context.Context, by, name, text string) (Outcome, error) {
+	return s.install(ctx, by, name, text, true)
+}
+
+// InstallCatalog installs the manifest of an app of the store (#774). The hub
+// has already checked the package against the signed index; the manifest is
+// still parsed as an official one (every image pinned by digest, no host path),
+// which is stricter than the administrator's own file, and the helper parses
+// it again.
+func (s *Service) InstallCatalog(ctx context.Context, by, id, text string) (Outcome, error) {
+	return s.install(ctx, by, id, text, false)
+}
+
+func (s *Service) install(ctx context.Context, by, name, text string, custom bool) (Outcome, error) {
 	if err := s.gate(ctx); err != nil {
 		return Outcome{}, err
 	}
 	if !ValidID(name) {
 		return Outcome{}, errf(ErrBadName, "%q cannot be an app name: use 2 to 39 lowercase letters, digits, - or _", name)
 	}
-	c := s.CheckCustom(name, text)
+	mode := Official
+	if custom {
+		mode = Custom
+	}
+	c := Parse([]byte(text), mode, name)
 	if !c.OK() {
 		return Outcome{}, &Error{Code: ErrManifestRefused, Msg: c.Error().Error(), Check: &c}
 	}
@@ -249,7 +266,7 @@ func (s *Service) InstallCustom(ctx context.Context, by, name, text string) (Out
 			return Outcome{}, errf(ErrAlreadyInstalled, "an app called %s is installed already", name)
 		}
 	}
-	return s.change(ctx, by, Request{Op: OpInstall, App: name, Manifest: text, Custom: true}, EventInstalled, true)
+	return s.change(ctx, by, Request{Op: OpInstall, App: name, Manifest: text, Custom: custom}, EventInstalled, true)
 }
 
 // Start, Stop, Restart and Remove act on an installed app.
