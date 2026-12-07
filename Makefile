@@ -1,8 +1,12 @@
-.PHONY: dashboard build lint test test-postgres test-one-connection smoke e2e browser-test fuzz proto proto-check proto-breaking clean
+.PHONY: dashboard-html dashboard build lint test test-postgres test-one-connection smoke e2e browser-test fuzz proto proto-check proto-breaking clean
 
 # Build the dashboard into internal/webui/dist so it is embedded in the binary.
 dashboard:
 	cd dashboard && npm ci --ignore-scripts && npm run build
+
+# The dashboard alone as one HTML file with a fake hub inside (dist/regulus-dashboard.html).
+dashboard-html:
+	scripts/export-dashboard-html.sh
 
 build: dashboard
 	go build -ldflags "-X main.version=$$(git describe --tags --always --dirty)" -o bin/regulus ./cmd/regulus
