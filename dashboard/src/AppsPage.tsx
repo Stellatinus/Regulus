@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ApiError,
-  apiErrorText,
   can,
   checkCustomApp,
   controlApp,
@@ -14,14 +12,16 @@ import {
   type Agent,
   type AppsApp,
   type AppsCheck,
-  type AppsFinding,
   type AppsOverview,
   type AppsRuntime,
-  type AppsVolumeUse,
 } from "./api";
 import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
 import { Modal } from "./ui";
+import { AutomatedAppBuilder } from "./AutomatedApp";
+import { forgetAutomatedMeta, loadAutomatedMeta, type AutomatedMeta } from "./automatedApps";
+import { StoreRequestDialog } from "./StoreRequest";
+import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, findingText, NAME_RE, NoAnswer, portText, withDeadline } from "./AppsShared";
 
 // The Apps panel of the Services page (#740): the container runtime (Docker),
 // the installed apps with Start, Stop, Restart and Remove, and a custom app
@@ -30,81 +30,10 @@ import { Modal } from "./ui";
 
 export const APPS_PERMISSION = "apps.manage";
 
-// How long the page waits for an answer that installs packages or pulls images.
-export const APPS_ANSWER_DEADLINE_MS = 12 * 60 * 1000;
+// Re-exported: the texts of a refusal and of a finding live in AppsShared.
+export { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText };
 
-type T = ReturnType<typeof useT>;
 type State = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: AppsOverview };
-
-const ERROR_CODES = new Set([
-  "apps_off",
-  "helper_missing",
-  "busy",
-  "helper_timeout",
-  "manifest_refused",
-  "runtime_missing",
-  "not_found",
-  "bad_name",
-  "already_installed",
-  "confirm_required",
-  "node_offline",
-  "agent_too_old",
-  "node_not_found",
-]);
-const HELPER_CODES = new Set([
-  "apps_not_supported",
-  "apps_compose_missing",
-  "apps_daemon_down",
-  "apps_manifest",
-  "apps_already_installed",
-  "apps_not_installed",
-  "apps_bad_id",
-  "apps_unsafe_dir",
-  "apps_timeout",
-  "apps_runtime_not_ready",
-]);
-
-// appsErrorText is the text of a refusal of the apps in the language of the
-// page; anything else falls back to the usual text of the error. The second
-// value is what the command printed, for a failure that has it.
-export function appsErrorText(t: T, err: unknown): { text: string; output: string } {
-  if (err instanceof ApiError && err.code) {
-    const output = String(err.args?.output ?? "");
-    if (err.code === "helper_failed") {
-      const h = String(err.args?.helper_code ?? "");
-      if (HELPER_CODES.has(h)) return { text: t(`apps.error.helper.${h}` as MessageKey), output };
-      return { text: t("apps.error.helper_failed", { detail: err.message }), output };
-    }
-    if (ERROR_CODES.has(err.code)) return { text: t(`apps.error.${err.code}` as MessageKey, { missing: String(err.args?.missing ?? "") }), output };
-  }
-  return { text: apiErrorText(t, err), output: "" };
-}
-
-// findingText is the text of a finding of the validator in the page's
-// language; a code this version does not know falls back to the English text.
-export function findingText(t: T, f: AppsFinding): string {
-  const key = `apps.finding.${f.code}` as MessageKey;
-  const text = t(key, { service: f.service ?? "", ...(f.args ?? {}) });
-  return text === key ? f.message : text;
-}
-
-class NoAnswer extends Error {}
-
-function withDeadline<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new NoAnswer("no answer")), ms);
-    p.then(
-      (v) => {
-        clearTimeout(timer);
-        resolve(v);
-      },
-      (e: unknown) => {
-        clearTimeout(timer);
-        reject(e instanceof Error ? e : new Error(String(e)));
-      },
-    );
-  });
-}
 
 export function AppsPanel() {
   const t = useT();
@@ -116,6 +45,10 @@ export function AppsPanel() {
   const [confirmRuntime, setConfirmRuntime] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AppsApp | null>(null);
+  // The builder of an automated app takes the place of the panel (#812); the Store
+  // request is a dialog over the list (#813).
+  const [building, setBuilding] = useState(false);
+  const [requesting, setRequesting] = useState<AutomatedMeta | null>(null);
   // The server the page is about: "" is the hub's own machine.
   const [node, setNode] = useState("");
   const [servers, setServers] = useState<Agent[]>([]);
@@ -204,6 +137,21 @@ export function AppsPanel() {
   };
 
   if (!allowed) return null;
+  if (building) {
+    return (
+      <AutomatedAppBuilder
+        node={node}
+        servers={servers}
+        onClose={() => setBuilding(false)}
+        onInstalled={(meta) => {
+          setBuilding(false);
+          if (meta.node !== node) chooseNode(meta.node);
+          setNotice({ kind: "done", text: t("apps.automated.done", { name: meta.id }) });
+          void load();
+        }}
+      />
+    );
+  }
   const working = busy !== null;
   const rt = data?.runtime;
   return (
@@ -260,9 +208,14 @@ export function AppsPanel() {
           )}
           <div className="section-header">
             <h4>{t("apps.list.title")}</h4>
-            <button type="button" className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
-              {t("apps.add")}
-            </button>
+            <div className="dialog-actions" style={{ marginTop: 0 }}>
+              <button type="button" className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
+                {t("apps.add")}
+              </button>
+              <button type="button" className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
+                {t("apps.automated.add")}
+              </button>
+            </div>
           </div>
           {data.apps.length === 0 ? (
             <p>{t("apps.list.empty")}</p>
@@ -272,6 +225,8 @@ export function AppsPanel() {
               disabled={working || data.helper !== "ready"}
               onControl={(a, action) => void run(`${action}:${a.id}`, () => controlApp(a.id, action, node), "")}
               onRemove={setRemoving}
+              node={node}
+              onRequest={setRequesting}
             />
           )}
         </>
@@ -297,6 +252,7 @@ export function AppsPanel() {
           }}
         />
       )}
+      {requesting && <StoreRequestDialog meta={requesting} onClose={() => setRequesting(null)} />}
       {removing && (
         <RemoveDialog
           app={removing}
@@ -304,7 +260,11 @@ export function AppsPanel() {
           onYes={(del) => {
             const a = removing;
             setRemoving(null);
-            void run(`remove:${a.id}`, () => removeApp(a.id, del, node), "");
+            void run(`remove:${a.id}`, async () => {
+              const r = await removeApp(a.id, del, node);
+              forgetAutomatedMeta(node, a.id);
+              return r;
+            }, "");
           }}
         />
       )}
@@ -372,10 +332,7 @@ function RuntimeConfirm({ rt, onClose, onYes }: { rt: AppsRuntime; onClose: () =
   );
 }
 
-const portText = (p: { host?: string; container: string; protocol: string; bind_address?: string }) =>
-  `${p.bind_address ? `${p.bind_address}:` : ""}${p.host ? `${p.host}→` : ""}${p.container}/${p.protocol}`;
-
-function AppsTable({ apps, disabled, onControl, onRemove }: { apps: AppsApp[]; disabled: boolean; onControl: (a: AppsApp, action: "start" | "stop" | "restart") => void; onRemove: (a: AppsApp) => void }) {
+function AppsTable({ apps, disabled, onControl, onRemove, node, onRequest }: { apps: AppsApp[]; disabled: boolean; onControl: (a: AppsApp, action: "start" | "stop" | "restart") => void; onRemove: (a: AppsApp) => void; node: string; onRequest: (m: AutomatedMeta) => void }) {
   const t = useT();
   return (
     <table className="cards">
@@ -391,12 +348,13 @@ function AppsTable({ apps, disabled, onControl, onRemove }: { apps: AppsApp[]; d
         {apps.map((a) => {
           const name = a.title || a.id;
           const label = (action: "start" | "stop" | "restart" | "remove") => t("apps.action.of", { action: t(`apps.action.${action}` as MessageKey), name });
+          const meta = loadAutomatedMeta(node, a.id);
           const sev = a.status === "running" ? "connected" : a.status === "stopped" ? "stale" : "offline";
           return (
             <tr key={a.id}>
               <td data-label={t("apps.column.app")} className="mono">
                 {name}
-                {a.custom && <span className="seg-count"> {t("apps.custom.chip")}</span>}
+                {a.custom && <span className="seg-count"> {meta ? t("apps.automated.chip") : t("apps.custom.chip")}</span>}
               </td>
               <td data-label={t("apps.column.state")}>
                 <span className={`status-pill ${sev}`}>{t(`apps.state.${a.status}` as MessageKey)}</span>
@@ -421,6 +379,11 @@ function AppsTable({ apps, disabled, onControl, onRemove }: { apps: AppsApp[]; d
                       {t("apps.action.restart")}
                     </button>
                   )}
+                  {meta && (
+                    <button type="button" className="install-btn" aria-label={t("apps.store.request.of", { name })} onClick={() => onRequest(meta)}>
+                      {t("apps.store.request")}
+                    </button>
+                  )}
                   <button type="button" className="install-btn danger-ghost" disabled={disabled} aria-label={label("remove")} onClick={() => onRemove(a)}>
                     {t("apps.action.remove")}
                   </button>
@@ -432,12 +395,6 @@ function AppsTable({ apps, disabled, onControl, onRemove }: { apps: AppsApp[]; d
       </tbody>
     </table>
   );
-}
-
-const NAME_RE = /^[a-z0-9][a-z0-9_-]{1,38}$/;
-
-function volumeText(t: T, v: AppsVolumeUse): string {
-  return t(`apps.custom.volume.${v.kind}` as MessageKey, { source: v.source ?? "", target: v.target });
 }
 
 function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: () => void; onInstalled: (name: string) => void }) {
@@ -515,42 +472,6 @@ function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: (
         </button>
       </div>
     </Modal>
-  );
-}
-
-function CheckResult({ t, result }: { t: T; result: AppsCheck }) {
-  return (
-    <div className="apps-check">
-      <p role="status" className={result.ok ? "" : "notice error"}>
-        {result.ok ? t("apps.custom.accepted") : t("apps.custom.refused")}
-      </p>
-      {result.findings.length > 0 && (
-        <ul className="apps-findings">
-          {result.findings.map((f, i) => (
-            <li key={`${f.code}${i}`} className={f.level}>
-              <strong>{f.level === "error" ? t("apps.finding.error") : t("apps.finding.warning")}:</strong> {findingText(t, f)}
-            </li>
-          ))}
-        </ul>
-      )}
-      {result.ok && (
-        <>
-          <p>{t("apps.custom.willRun")}</p>
-          <dl className="mono">
-            <dt>{t("apps.custom.images")}</dt>
-            <dd>{result.summary.images.join(", ")}</dd>
-            <dt>{t("apps.custom.ports")}</dt>
-            <dd>{result.summary.ports.length === 0 ? t("apps.custom.noPorts") : result.summary.ports.map(portText).join(", ")}</dd>
-            {result.summary.volumes.length > 0 && (
-              <>
-                <dt>{t("apps.custom.volumes")}</dt>
-                <dd>{result.summary.volumes.map((v) => volumeText(t, v)).join("; ")}</dd>
-              </>
-            )}
-          </dl>
-        </>
-      )}
-    </div>
   );
 }
 

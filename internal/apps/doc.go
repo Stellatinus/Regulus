@@ -15,6 +15,14 @@
 // directory, and run `docker compose` on it. The hub and the agent never get
 // the Docker socket; only the helper talks to the runtime.
 //
+// It also reads a public GitHub repository for an automated app (#810,
+// GitHub, Analyze): it finds the Compose file, the Dockerfiles it builds and an
+// env example, lists the components and turns every variable into a field, and
+// RenderAutomated writes the Compose file from the person's values. That file is
+// then an ordinary custom app, checked by the same validator. It reads files and
+// runs none, sends no credential to GitHub (a private repository looks missing)
+// and does not build: a service with only a build section waits for an image.
+//
 // For a remote node the hub's Service is only a view (Read, Send): the node's
 // agent reports the same overview and carries each request to the helper of
 // its machine, which is this same code run with the node's data directory.
