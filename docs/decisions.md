@@ -695,6 +695,10 @@ The store client read plugin indexes only: an apps index, which has the same env
 
 Not verified: a real signed apps index (the Pages of Regulus-Apps were off), and an install on a real Docker host. A test reads an index made by `appctl index` and the real package of the ntfy draft (`internal/store/testdata/apps/`).
 
+## Every app is listed, whatever its channel (2026-12-07)
+
+ntfy, published only as `0.1.0-alpha.1`, did not appear on a hub on stable although the index was valid and the source read "Index verified": the catalogue dropped every version the hub's channel does not offer, and with it the app. The maintainer's rule: an app is always public, and the administrator chooses the channel. `AppsCatalogue` now lists every app and every version; a version on a less stable channel than the hub follows is `compatible: false` with a reason that names the channel to choose, and is never `latest`, so the page shows the app with Install disabled. Installing still follows the hub's channel (`pickApp` is unchanged). Not decided: installing one app's alpha on a stable hub without changing the hub's channel (a per-app channel, as plugins propose).
+
 ## Direction of 2026-11-26: dashboard, first plugin, apps, widgets, Docker (proposed, not designed)
 
 Recorded from the maintainer; each point has its design issue and **none is built** ([ui-and-apps-direction.md](ui-and-apps-direction.md)).
