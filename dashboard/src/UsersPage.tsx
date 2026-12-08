@@ -27,7 +27,7 @@ import { AUDIT_GROUPS, type AuditGroup } from "./auditGroups";
 import { RolesPanel } from "./RolesPanel";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { ConfirmButton, CopyButton, Modal, RowActions, useModal } from "./ui";
+import { Button, ConfirmButton, CopyButton, Hint, Modal, Notice, RowActions, StatusBadge, useModal } from "./components";
 import type { MessageKey } from "./i18n";
 import { errorMessage, useApiList } from "./useApiList";
 
@@ -48,7 +48,7 @@ export function UsersPage({ part = "all" }: { part?: UsersPart }) {
     return (
       <section aria-labelledby="users-heading">
         <h2 id="users-heading">{t("users.title")}</h2>
-        <p role="alert">{t("users.notAllowed")}</p>
+        <Notice kind="error">{t("users.notAllowed")}</Notice>
       </section>
     );
   }
@@ -79,7 +79,7 @@ function Accounts({ self, manageUsers, manageRoles }: { self: string; manageUser
   const list = loaded.kind === "ready" ? loaded.items[0] : undefined;
   return (
     <>
-      {loaded.kind === "error" && <p role="alert">{t("users.rolesLoadFailed", { message: loaded.message })}</p>}
+      {loaded.kind === "error" && <Notice kind="error">{t("users.rolesLoadFailed", { message: loaded.message })}</Notice>}
       {manageUsers && <UserTable self={self} roles={list?.roles ?? []} />}
       {manageRoles && list && <RolesPanel roles={list.roles} permissions={list.permissions} onChanged={reload} />}
     </>
@@ -107,9 +107,9 @@ function RoleOptions({ roles, current }: { roles: RoleInfo[]; current?: Role }) 
 // says it opens a dialog.
 export function PlusButton({ label, triggerRef, onOpen }: { label: string; triggerRef: React.RefObject<HTMLButtonElement | null>; onOpen: () => void }) {
   return (
-    <button ref={triggerRef} type="button" className="icon-btn plus-btn" aria-label={label} title={label} aria-haspopup="dialog" onClick={onOpen}>
+    <Button ref={triggerRef} className="icon-btn plus-btn" aria-label={label} title={label} aria-haspopup="dialog" onClick={onOpen}>
       <span aria-hidden="true">+</span>
-    </button>
+    </Button>
   );
 }
 
@@ -139,8 +139,8 @@ function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) {
         <PlusButton label={t("users.add.title")} triggerRef={add.trigger} onOpen={add.show} />
       </div>
       {users.kind === "loading" && <p>{t("users.loading")}</p>}
-      {users.kind === "error" && <p role="alert">{t("users.loadFailed", { message: users.message })}</p>}
-      {error && <p role="alert">{error}</p>}
+      {users.kind === "error" && <Notice kind="error">{t("users.loadFailed", { message: users.message })}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
       {users.kind === "ready" && (
         <table className="cards">
           <thead>
@@ -175,25 +175,24 @@ function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) {
                   </select>
                 </td>
                 <td data-label={t("users.col.status")}>
-                  <span className={`status ${u.disabled ? "disabled" : "active"}`}>
+                  <StatusBadge state={u.disabled ? "disabled" : "active"}>
                     {u.disabled ? t("users.status.disabled") : t("users.status.active")}
-                  </span>
+                  </StatusBadge>
                 </td>
                 <td data-label={t("users.col.twoFactor")}>
-                  <span className={`status ${u.two_factor ? "on" : "off"}`}>
+                  <StatusBadge state={u.two_factor ? "on" : "off"}>
                     {u.two_factor ? t("users.twoFactor.on") : t("users.twoFactor.off")}
-                  </span>
+                  </StatusBadge>
                 </td>
                 <td data-label={t("users.col.created")}>{formatAgo(u.created_at, undefined, t)}</td>
                 <td>
                   <RowActions name={u.username}>
-                    <button
-                      type="button"
+                    <Button
                       disabled={u.username === self}
                       onClick={() => void run(() => updateUser(u.username, { disabled: !u.disabled }))}
                     >
                       {u.disabled ? t("users.enable", { name: u.username }) : t("users.disable", { name: u.username })}
-                    </button>
+                    </Button>
                     <ConfirmButton
                       danger={false}
                       disabled={u.username === self || u.disabled}
@@ -254,9 +253,9 @@ function ResetLink({ reset, onClose }: { reset: PasswordReset; onClose: () => vo
       <input readOnly value={link} aria-label={t("users.resetLink.input")} onFocus={(e) => e.target.select()} />
       <p className="row-actions">
         <CopyButton text={link} label={t("users.resetLink.copy")} copiedLabel={t("users.resetLink.copied")} />
-        <button type="button" onClick={onClose}>
+        <Button onClick={onClose}>
           {t("users.resetLink.done")}
-        </button>
+        </Button>
       </p>
     </div>
   );
@@ -288,7 +287,7 @@ function Security() {
   return (
     <section aria-labelledby="security-heading" className="panel">
       <h3 id="security-heading">{t("users.security.title")}</h3>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
       {settings && (
         <label>
           {t("users.security.who")}
@@ -303,7 +302,7 @@ function Security() {
           </select>
         </label>
       )}
-      <p className="hint">{t("users.security.hint")}</p>
+      <Hint>{t("users.security.hint")}</Hint>
     </section>
   );
 }
@@ -346,14 +345,14 @@ function NewUserForm({ roles, onCreated, onCancel }: { roles: RoleInfo[]; onCrea
           <RoleOptions roles={roles} current="viewer" />
         </select>
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
       <div className="dialog-actions">
-        <button type="button" onClick={onCancel}>
+        <Button onClick={onCancel}>
           {t("ui.cancel")}
-        </button>
-        <button type="submit" disabled={busy}>
+        </Button>
+        <Button type="submit" disabled={busy}>
           {t("users.add.submit")}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -482,16 +481,15 @@ function Audit() {
           />
         </div>
         <div className="control-actions">
-          <button type="button" className="icon-btn square-btn" aria-label={t("users.audit.refresh")} title={t("users.audit.refresh")} onClick={reload}>
+          <Button className="icon-btn square-btn" aria-label={t("users.audit.refresh")} title={t("users.audit.refresh")} onClick={reload}>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
               <path d="M16.5 8A6.5 6.5 0 0 0 5 5.6L3.5 7.2M3.5 3.5v3.7h3.7" />
               <path d="M3.5 12A6.5 6.5 0 0 0 15 14.4l1.5-1.6M16.5 16.5v-3.7h-3.7" />
             </svg>
-          </button>
+          </Button>
           <div className="filter-wrapper" ref={filterWrapper}>
-            <button
+            <Button
               ref={filterButton}
-              type="button"
               className={`icon-btn${filterOpen || active > 0 ? " active" : ""}`}
               aria-haspopup="true"
               aria-expanded={filterOpen}
@@ -508,7 +506,7 @@ function Audit() {
                   {active}
                 </span>
               )}
-            </button>
+            </Button>
             {filterOpen && (
               <div id="audit-filter" className="floating-menu filter-popover open" role="group" aria-label={t("users.audit.filterTitle")}>
                 <label className="popover-field">
@@ -534,9 +532,9 @@ function Audit() {
                   </select>
                 </label>
                 {active > 0 && (
-                  <button type="button" className="popover-reset-btn" onClick={clear}>
+                  <Button className="popover-reset-btn" onClick={clear}>
                     {t("users.audit.clearFilters")}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -545,18 +543,18 @@ function Audit() {
       </div>
       {groups.length > 0 && (
         <div className="store-cat-pills audit-chips" role="group" aria-label={t("users.audit.group")}>
-          <button type="button" className="filter-chip" aria-pressed={group === "all"} onClick={() => setGroup("all")}>
+          <Button className="filter-chip" aria-pressed={group === "all"} onClick={() => setGroup("all")}>
             {t("users.audit.groupAll")}
-          </button>
+          </Button>
           {groups.map((g) => (
-            <button key={g} type="button" className="filter-chip" aria-pressed={group === g} onClick={() => setGroup(g)}>
+            <Button key={g} className="filter-chip" aria-pressed={group === g} onClick={() => setGroup(g)}>
               {t(GROUP_LABEL[g])}
-            </button>
+            </Button>
           ))}
         </div>
       )}
       {entries.kind === "loading" && <p>{t("users.loading")}</p>}
-      {entries.kind === "error" && <p role="alert">{t("users.audit.loadFailed", { message: entries.message })}</p>}
+      {entries.kind === "error" && <Notice kind="error">{t("users.audit.loadFailed", { message: entries.message })}</Notice>}
       {entries.kind === "ready" && entries.items.length === 0 && !(account || group !== "all" || needle) && <p>{t("users.audit.empty")}</p>}
       {entries.kind === "ready" && entries.items.length === 0 && (account || group !== "all" || needle) && <p>{t("users.audit.noMatch")}</p>}
       {entries.kind === "ready" && shown.length > 0 && (
@@ -585,12 +583,12 @@ function Audit() {
           </tbody>
         </table>
       )}
-      {older.error && <p role="alert">{t("users.audit.loadFailed", { message: older.error })}</p>}
+      {older.error && <Notice kind="error">{t("users.audit.loadFailed", { message: older.error })}</Notice>}
       {canLoadMore && (
         <p>
-          <button type="button" className="btn" disabled={older.busy} onClick={loadMore}>
+          <Button className="btn" disabled={older.busy} onClick={loadMore}>
             {older.busy ? t("users.audit.loadingMore") : t("users.audit.loadMore")}
-          </button>
+          </Button>
         </p>
       )}
     </section>

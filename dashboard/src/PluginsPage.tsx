@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./LiveProvider";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./StorePage";
-import { Modal } from "./ui";
+import { Button, Modal, Notice, StatusBadge, type StatusState } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -45,7 +45,7 @@ const STATE_HINT: Record<string, MessageKey> = {
 };
 
 // The badge colour of a state (styles.css .status.*).
-const STATE_CLASS: Record<string, string> = {
+const STATE_CLASS: Record<string, StatusState> = {
   starting: "warn",
   running: "ok",
   restarting: "warn",
@@ -102,7 +102,7 @@ export function PluginsPage() {
       <h2 id="plugins-heading">{t("plugins.title")}</h2>
       {state.kind === "loading" && <p>{t("plugins.loading")}</p>}
       {state.kind === "error" && (
-        <p role="alert">{t("plugins.loadError", { message: state.message })}</p>
+        <Notice kind="error">{t("plugins.loadError", { message: state.message })}</Notice>
       )}
       {state.kind === "ready" && (
         <section className="panel">
@@ -190,12 +190,12 @@ function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
           <p>{t("store.confirmRemove.body", { name: asking.id })}</p>
           <p className="muted">{t("plugins.remove.refusal")}</p>
           <div className="dialog-actions">
-            <button type="button" onClick={() => setAsking(null)}>
+            <Button onClick={() => setAsking(null)}>
               {t("store.confirmRemove.no")}
-            </button>
-            <button type="button" className="danger solid" onClick={() => void remove(asking)}>
+            </Button>
+            <Button variant="danger-solid" onClick={() => void remove(asking)}>
               {t("store.confirmRemove.yes", { name: asking.id })}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -232,12 +232,9 @@ function PluginRows({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
                 {p.version}
               </td>
               <td data-label={t("plugins.column.state")}>
-                <span
-                  className={`status ${STATE_CLASS[p.state] ?? "off"}`}
-                  title={hint || undefined}
-                >
+                <StatusBadge state={STATE_CLASS[p.state] ?? "off"} title={hint || undefined}>
                   {label ? t(label) : p.state}
-                </span>
+                </StatusBadge>
               </td>
               <td data-label={t("plugins.column.restarts")}>{p.restarts}</td>
               <td data-label={t("plugins.column.since")}>
@@ -252,9 +249,9 @@ function PluginRows({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
               </td>
               {canManage && (
                 <td data-label={t("plugins.column.actions")}>
-                  <button type="button" className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
+                  <Button className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
                     {t("store.remove")}
-                  </button>
+                  </Button>
                 </td>
               )}
             </tr>

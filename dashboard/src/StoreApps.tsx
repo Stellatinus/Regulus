@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./AppsPage";
 import { useLanguage, useT, type MessageKey } from "./i18n";
+import { Button } from "./components";
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
 // apps index and lists what this hub can install; Install asks the hub, which
@@ -115,8 +116,7 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
                   </span>
                   <div className="catalog-actions">
                     {!a.installed && (
-                      <button
-                        type="button"
+                      <Button
                         className="install-btn"
                         disabled={!canInstall || !v || working !== null}
                         aria-busy={working?.id === a.id}
@@ -124,7 +124,7 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
                         onClick={() => setConfirm(a)}
                       >
                         {working?.id === a.id ? t("store.installing") : t("store.install")}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -274,12 +274,12 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
         {targets && !chosen && <p role="alert" className="notice error">{t("store.apps.target.none")}</p>}
       </div>
       <div className="store-detail-actions">
-        <button type="button" className="install-btn" onClick={onCancel}>
+        <Button className="install-btn" onClick={onCancel}>
           {t("store.confirmRemove.no")}
-        </button>
-        <button type="button" className="install-btn" disabled={!chosen} onClick={() => chosen && onConfirm(chosen.node)}>
+        </Button>
+        <Button className="install-btn" disabled={!chosen} onClick={() => chosen && onConfirm(chosen.node)}>
           {t("store.confirmInstall.yes", { name })}
-        </button>
+        </Button>
       </div>
     </dialog>
   );

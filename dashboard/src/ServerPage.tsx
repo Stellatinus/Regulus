@@ -14,7 +14,7 @@ import {
 import { serverIdFromHash } from "./route";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
-import { ConfirmButton, Layer } from "./ui";
+import { Button, ConfirmButton, Layer, Notice } from "./components";
 import { UninstallCommand } from "./UninstallCommand";
 import { daysLeft } from "./CertificateBanner";
 import { General } from "./NodeGeneral";
@@ -117,13 +117,13 @@ export function ServerPage({
                 <h2 id="server-heading" className="node-name">
                   {state.kind === "missing" ? t("servers.server.notFound") : t("nodes.window.loading")}
                 </h2>
-                <button type="button" className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={close}>
+                <Button className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={close}>
                   <CloseIcon />
-                </button>
+                </Button>
               </div>
               <div className="node-body single">
                 {state.kind === "loading" && <p>{t("servers.loading")}</p>}
-                {state.kind === "error" && <p role="alert">{t("servers.server.loadError", { message: state.message })}</p>}
+                {state.kind === "error" && <Notice kind="error">{t("servers.server.loadError", { message: state.message })}</Notice>}
                 {state.kind === "missing" && <p>{t("servers.server.notFoundBody")}</p>}
               </div>
             </>
@@ -253,26 +253,25 @@ function NodeWindow({
           </div>
         </div>
         <div className="node-head-right">
-          <button type="button" className="node-edit" aria-label={t("nodes.edit.open")} title={t("nodes.edit.open")} onClick={() => setEditing(true)}>
+          <Button className="node-edit" aria-label={t("nodes.edit.open")} title={t("nodes.edit.open")} onClick={() => setEditing(true)}>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
               <path d="M12.5 4.5l3 3M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
             </svg>
-          </button>
+          </Button>
           {can(session?.user, "servers.power") && <PowerButtons agent={agent} onChanged={onChanged} />}
-          <button type="button" className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={onClose}>
+          <Button className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={onClose}>
             <CloseIcon />
-          </button>
+          </Button>
         </div>
       </div>
       <div className="node-tabs-bar">
         <div className="node-tabs-list" role="tablist" aria-label={t("nodes.part.label")}>
           {parts.map((p, i) => (
-            <button
+            <Button
               key={p.id}
               ref={(el) => {
                 tabs.current[i] = el;
               }}
-              type="button"
               role="tab"
               className="node-tab-btn"
               aria-selected={part === p.id}
@@ -284,7 +283,7 @@ function NodeWindow({
                 {p.icon}
               </svg>
               <span>{p.text ?? (p.label ? t(p.label) : "")}</span>
-            </button>
+            </Button>
           ))}
         </div>
         {agent.version && (
@@ -373,19 +372,19 @@ function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent; canMan
           ) : (
             <>
               <div className="type-grid" role="group" aria-label={t("nodes.edit.type")}>
-                <button type="button" className="type-option" aria-pressed={type === "auto"} onClick={() => setType("auto")}>
+                <Button className="type-option" aria-pressed={type === "auto"} onClick={() => setType("auto")}>
                   <span className={`role-icon-box role-${natural}`}>
                     <NodeIcon type={natural} size={20} />
                   </span>
                   <span>{t("nodes.edit.typeAuto")}</span>
-                </button>
+                </Button>
                 {NODE_TYPES.filter((n) => n.id !== "hub" && n.id !== "hub-backup").map((n) => (
-                  <button key={n.id} type="button" className="type-option" aria-pressed={type === n.id} onClick={() => setType(n.id)}>
+                  <Button key={n.id} className="type-option" aria-pressed={type === n.id} onClick={() => setType(n.id)}>
                     <span className={`role-icon-box role-${n.id}`}>
                       <NodeIcon type={n.id} size={20} />
                     </span>
                     <span>{t(n.label)}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
               <p className="muted">{t("nodes.edit.typeLocal")}</p>
@@ -404,14 +403,14 @@ function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent; canMan
               />
             </>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <Notice kind="error">{error}</Notice>}
           <div className="dialog-actions">
-            <button type="button" onClick={onClose}>
+            <Button onClick={onClose}>
               {t("ui.cancel")}
-            </button>
-            <button type="submit" disabled={busy}>
+            </Button>
+            <Button type="submit" disabled={busy}>
               {t("nodes.edit.save")}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

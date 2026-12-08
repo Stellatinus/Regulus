@@ -10,7 +10,7 @@ import {
   type TwoFactorStatus,
 } from "./api";
 import { useT } from "./i18n";
-import { copyText } from "./ui";
+import { Button, Card, copyText, Notice } from "./components";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 
@@ -48,14 +48,9 @@ export function TwoFactor({ onChange }: { onChange?: () => void }) {
   };
 
   return (
-    <section className="settings-card account-card" aria-labelledby="two-factor-heading">
-      <div className="settings-card-head">
-        <h3 id="two-factor-heading" className="settings-card-title">
-          {t("account.twoFactor.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" headingId="two-factor-heading" title={t("account.twoFactor.title")}>
       {load.kind === "loading" && <p>{t("account.loading")}</p>}
-      {load.kind === "error" && <p role="alert">{t("account.twoFactor.loadError", { message: load.message })}</p>}
+      {load.kind === "error" && <Notice kind="error">{t("account.twoFactor.loadError", { message: load.message })}</Notice>}
       {codes && (
         <RecoveryCodes
           codes={codes}
@@ -84,7 +79,7 @@ export function TwoFactor({ onChange }: { onChange?: () => void }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -137,10 +132,10 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
           {t("account.twoFactor.yourPassword")}
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
+        {error && <Notice kind="error">{error}</Notice>}
+        <Button type="submit" disabled={busy}>
           {t("account.twoFactor.setUp")}
-        </button>
+        </Button>
       </form>
     );
   }
@@ -163,10 +158,10 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
           required
         />
       </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
         {t("account.twoFactor.turnOn")}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -215,7 +210,7 @@ function Enabled({
 
   return (
     <>
-      <p role="status">{t("account.twoFactor.isOn")}</p>
+      <Notice kind="success">{t("account.twoFactor.isOn")}</Notice>
       <p>
         {t("account.twoFactor.codesLeft")} <strong>{status.recovery_codes_left}</strong>
       </p>
@@ -226,15 +221,15 @@ function Enabled({
       )}
       {action === "" ? (
         <p className="row-actions">
-          <button type="button" onClick={() => setAction("renew")}>
+          <Button onClick={() => setAction("renew")}>
             {t("account.twoFactor.makeNew")}
-          </button>
+          </Button>
           {status.mandatory ? (
             <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>
           ) : (
-            <button type="button" onClick={() => setAction("disable")}>
+            <Button onClick={() => setAction("disable")}>
               {t("account.twoFactor.turnOff")}
-            </button>
+            </Button>
           )}
         </p>
       ) : (
@@ -253,14 +248,14 @@ function Enabled({
             {t("account.twoFactor.codeOrRecovery")}
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" required />
           </label>
-          {error && <p role="alert">{error}</p>}
+          {error && <Notice kind="error">{error}</Notice>}
           <p className="row-actions">
-            <button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy}>
               {action === "renew" ? t("account.twoFactor.makeNew") : t("account.twoFactor.turnOffShort")}
-            </button>
-            <button type="button" onClick={close}>
+            </Button>
+            <Button onClick={close}>
               {t("account.twoFactor.cancel")}
-            </button>
+            </Button>
           </p>
         </form>
       )}
@@ -305,12 +300,12 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         ))}
       </ul>
       <p className="row-actions">
-        <button type="button" onClick={copy}>
+        <Button onClick={copy}>
           {copied ? t("account.recovery.copied") : t("account.recovery.copy")}
-        </button>
-        <button type="button" onClick={download}>
+        </Button>
+        <Button onClick={download}>
           {t("account.recovery.download")}
-        </button>
+        </Button>
       </p>
       {manual && (
         <p role="status" className="hint">
@@ -321,9 +316,9 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{" "}
         {t("account.recovery.saved")}
       </label>
-      <button type="button" disabled={!saved} onClick={onDone}>
+      <Button disabled={!saved} onClick={onDone}>
         {t("account.recovery.done")}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Layer } from "./ui";
+import { Button, Layer, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";
@@ -29,8 +29,7 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
   const why = !available && power?.reason ? t(`nodes.power.reason.${power.reason}` as never) : "";
   return (
     <>
-      <button
-        type="button"
+      <Button
         className="node-power node-power-restart"
         aria-label={t("nodes.power.restart")}
         title={why || t("nodes.power.restart")}
@@ -40,9 +39,8 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
           <path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.2h-3.2" />
         </svg>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         className="node-power node-power-shutdown"
         aria-label={t("nodes.power.shutdown")}
         title={why || t("nodes.power.shutdown")}
@@ -52,7 +50,7 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
           <path d="M10 3v7M5.6 5.6a6 6 0 1 0 8.8 0" />
         </svg>
-      </button>
+      </Button>
       {asking && (
         <PowerDialog
           agent={agent}
@@ -127,14 +125,14 @@ function PowerDialog({ agent, action, isHub, onClose, onDone }: { agent: Agent; 
             </label>
           )}
           <p className="muted">{t("nodes.power.password")}</p>
-          {error && <p role="alert">{error}</p>}
+          {error && <Notice kind="error">{error}</Notice>}
           <div className="dialog-actions">
-            <button type="button" onClick={onClose}>
+            <Button onClick={onClose}>
               {t("ui.cancel")}
-            </button>
-            <button type="submit" className={shutdown ? "power-confirm-shutdown" : "power-confirm-restart"} disabled={!ready || busy}>
+            </Button>
+            <Button type="submit" className={shutdown ? "power-confirm-shutdown" : "power-confirm-restart"} disabled={!ready || busy}>
               {t(shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

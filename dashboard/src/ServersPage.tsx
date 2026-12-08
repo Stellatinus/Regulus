@@ -16,7 +16,7 @@ import {
 import { useT } from "./i18n";
 import { useRoster } from "./LiveProvider";
 import { useCan } from "./session";
-import { ConfirmButton, CopyIconButton } from "./ui";
+import { Button, ConfirmButton, CopyIconButton, Notice } from "./components";
 import { errorMessage, useApiList, type ListState } from "./useApiList";
 
 // ServersPage is the Nodes page: the servers as cards, a list or the map of the
@@ -74,7 +74,7 @@ function Servers({ agents }: { agents: AgentsValue }) {
         {t("nodes.title")}
       </h2>
       {state.kind === "loading" && <p>{t("servers.loading")}</p>}
-      {state.kind === "error" && <p role="alert">{t("servers.list.loadError", { message: state.message })}</p>}
+      {state.kind === "error" && <Notice kind="error">{t("servers.list.loadError", { message: state.message })}</Notice>}
       {state.kind === "ready" && (
         <NodesView
           agents={state.agents}
@@ -93,8 +93,7 @@ function Servers({ agents }: { agents: AgentsValue }) {
 function AddButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const t = useT();
   return (
-    <button
-      type="button"
+    <Button
       className="icon-btn"
       aria-label={t("servers.add.title")}
       title={t("servers.add.title")}
@@ -103,7 +102,7 @@ function AddButton({ open, onToggle }: { open: boolean; onToggle: () => void }) 
       onClick={onToggle}
     >
       <span aria-hidden="true">{open ? "−" : "+"}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -149,10 +148,10 @@ function RemoteAgentsOff({
             <input value={port} onChange={(e) => setPort(e.target.value.trim())} inputMode="numeric" autoComplete="off" />
           </label>
           {!valid && <p className="muted">{t("servers.remoteOff.portHint")}</p>}
-          {error && <p role="alert">{error}</p>}
-          <button type="submit" disabled={busy || !valid}>
+          {error && <Notice kind="error">{error}</Notice>}
+          <Button type="submit" disabled={busy || !valid}>
             {t("servers.remoteOff.turnOn")}
-          </button>
+          </Button>
           <p className="muted">{t("servers.remoteOff.turnOnNote")}</p>
         </form>
       ) : (
@@ -267,9 +266,9 @@ function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: () => v
       <div className="page-title">
         <h3 id="add-server-heading" style={{ margin: 0 }}>{t("servers.add.title")}</h3>
         <span className="title-actions">
-          <button type="button" onClick={onClose}>
+          <Button onClick={onClose}>
             {t("servers.add.close")}
-          </button>
+          </Button>
         </span>
       </div>
       <form onSubmit={(e) => void create(e)}>
@@ -287,10 +286,10 @@ function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: () => v
             ))}
           </select>
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
+        {error && <Notice kind="error">{error}</Notice>}
+        <Button type="submit" disabled={busy}>
           {t("servers.add.createToken")}
-        </button>
+        </Button>
       </form>
       {gone && (
         <p role="status" className="muted">
@@ -371,7 +370,7 @@ function PendingTokens({
     <div aria-labelledby="pending-tokens-heading">
       <h4 id="pending-tokens-heading">{t("servers.pending.title")}</h4>
       <p className="muted">{t("servers.pending.intro")}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
       <ul>
         {state.items.map((token) => {
           const name = token.name || t("servers.pending.noName");

@@ -833,6 +833,11 @@ td.wrap {
   min-width: 0;
 }
 
+.facts.prose dd {
+  font-family: var(--f-body);
+  font-size: 13px;
+}
+
 .disks {
   list-style: none;
   margin: 0;
@@ -1341,4 +1346,23 @@ button.icon-button {
 
 button.icon-button svg {
   display: block;
+}
+
+/* Controls inside a Settings card: a select next to its text takes its own width, a lone one is capped. */
+.settings-row select {
+  width: auto;
+}
+
+.field-narrow {
+  max-width: 16rem;
+}
+
+.settings-card-title label {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* A label that follows a control inside a card gets space above it. */
+.field-gap {
+  margin-top: 12px;
 }

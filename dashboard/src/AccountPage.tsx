@@ -6,6 +6,7 @@ import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
+import { Button, Card, Field, Hint, Notice, PageHeader } from "./components";
 import { describeUserAgent } from "./userAgent";
 import { errorMessage, useApiList } from "./useApiList";
 
@@ -25,7 +26,7 @@ export function AccountPage() {
   const t = useT();
   return (
     <section aria-labelledby="account-heading">
-      <h2 id="account-heading">{t("account.title")}</h2>
+      <PageHeader id="account-heading" title={t("account.title")} />
       <AccountSecurity />
       <Appearance />
     </section>
@@ -51,24 +52,19 @@ export function AccountSecurity() {
 function Appearance() {
   const t = useT();
   return (
-    <section aria-labelledby="appearance-heading" className="settings-card account-card">
-      <div className="settings-card-head">
-        <h3 id="appearance-heading" className="settings-card-title">
-          {t("account.appearance.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" headingId="appearance-heading" title={t("account.appearance.title")}>
       <p className="label" id="theme-label">
         {t("app.theme")}
       </p>
       <ThemeSwitch />
-      <label htmlFor="account-language" style={{ marginTop: 12 }}>
+      <label htmlFor="account-language" className="field-gap">
         {t("app.language")}
       </label>
-      <div style={{ maxWidth: "16rem" }}>
+      <div className="field-narrow">
         <LanguageSelect id="account-language" />
       </div>
-      <p className="hint">{t("account.appearance.hint")}</p>
-    </section>
+      <Hint>{t("account.appearance.hint")}</Hint>
+    </Card>
   );
 }
 
@@ -96,24 +92,19 @@ function PasswordForm() {
   };
 
   return (
-    <form className="settings-card account-card" onSubmit={(e) => void submit(e)}>
-      <div className="settings-card-head">
-        <h3 className="settings-card-title">{t("account.password.title")}</h3>
-      </div>
-      <label>
-        {t("account.password.current")}
+    <Card as="form" variant="ruled" title={t("account.password.title")} onSubmit={(e) => void submit(e)}>
+      <Field label={t("account.password.current")}>
         <input type="password" value={current} onChange={(e) => { setCurrent(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="current-password" required />
-      </label>
-      <label>
-        {t("account.password.new")}
+      </Field>
+      <Field label={t("account.password.new")}>
         <input type="password" value={next} onChange={(e) => { setNext(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="new-password" minLength={10} required />
-      </label>
-      {status.kind === "error" && <p role="alert">{status.message}</p>}
-      {status.kind === "done" && <p role="status">{t("account.password.changed")}</p>}
-      <button type="submit" disabled={busy}>
+      </Field>
+      {status.kind === "error" && <Notice kind="error">{status.message}</Notice>}
+      {status.kind === "done" && <Notice kind="success">{t("account.password.changed")}</Notice>}
+      <Button type="submit" busy={busy}>
         {t("account.password.submit")}
-      </button>
-    </form>
+      </Button>
+    </Card>
   );
 }
 
@@ -134,15 +125,10 @@ function Sessions() {
   };
 
   return (
-    <section aria-labelledby="sessions-heading" className="settings-card account-card">
-      <div className="settings-card-head">
-        <h3 id="sessions-heading" className="settings-card-title">
-          {t("account.sessions.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" headingId="sessions-heading" title={t("account.sessions.title")}>
       {sessions.kind === "loading" && <p>{t("account.loading")}</p>}
-      {sessions.kind === "error" && <p role="alert">{t("account.sessions.loadError", { message: sessions.message })}</p>}
-      {error && <p role="alert">{error}</p>}
+      {sessions.kind === "error" && <Notice kind="error">{t("account.sessions.loadError", { message: sessions.message })}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
       {sessions.kind === "ready" && (
         <table className="cards">
           <thead>
@@ -171,9 +157,9 @@ function Sessions() {
                   <td data-label={t("account.sessions.lastUsed")}>{used}</td>
                   <td>
                     {!s.current && (
-                      <button type="button" aria-label={t("account.sessions.signOutNamed", { device, from, used })} onClick={() => void end(s.id)}>
+                      <Button aria-label={t("account.sessions.signOutNamed", { device, from, used })} onClick={() => void end(s.id)}>
                         {t("account.sessions.signOut")}
-                      </button>
+                      </Button>
                     )}
                   </td>
                 </tr>
@@ -182,6 +168,6 @@ function Sessions() {
           </tbody>
         </table>
       )}
-    </section>
+    </Card>
   );
 }

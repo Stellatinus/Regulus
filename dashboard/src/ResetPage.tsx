@@ -3,6 +3,7 @@ import { resetPassword } from "./api";
 import { useT } from "./i18n";
 import { resetTokenFromHash } from "./route";
 import { errorMessage } from "./useApiList";
+import { Button, Notice } from "./components";
 
 // ResetPage is where the owner of an account opens a reset link and chooses a
 // new password.
@@ -39,7 +40,7 @@ export function ResetPage() {
     return (
       <section aria-labelledby="reset-heading">
         <h2 id="reset-heading">{t("auth.reset.doneTitle")}</h2>
-        <p role="status">{t("auth.reset.done")}</p>
+        <Notice kind="success">{t("auth.reset.done")}</Notice>
         <p>
           <a href="#/">{t("auth.reset.signIn")}</a>
         </p>
@@ -59,10 +60,10 @@ export function ResetPage() {
         {t("auth.reset.repeat")}
         <input type="password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(""); }} autoComplete="new-password" required />
       </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
         {t("auth.reset.submit")}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -2,9 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { RolesPanel } from "./RolesPanel";
-import type { PermissionInfo, RoleInfo } from "./api";
-import { DetailsDialog } from "./ui";
+import { RolesPanel } from "../RolesPanel";
+import type { PermissionInfo, RoleInfo } from "../api";
+import { DetailsDialog } from "./Modal";
 
 function Opener() {
   const [open, setOpen] = useState(false);
