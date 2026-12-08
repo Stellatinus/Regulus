@@ -114,6 +114,15 @@ describe("Dashboard", () => {
     expect(await screen.findByText("note body")).toBeInTheDocument();
   });
 
+  it("greets the user and draws each widget as a bento card (V4)", async () => {
+    mockHub({ stored: { version: 1, widgets: [stored.widgets[0]] } });
+    renderDashboard();
+    expect(await screen.findByRole("heading", { name: "Welcome back, olivia" })).toBeInTheDocument();
+    const card = screen.getByRole("article", { name: "Note" });
+    expect(card).toHaveClass("bento-card", "bento-span-6");
+    expect(card).toHaveTextContent("note body");
+  });
+
   it("adds a widget and saves the layout", async () => {
     const hub = mockHub({ stored: { version: 1, widgets: [] } });
     const user = userEvent.setup();
@@ -121,9 +130,8 @@ describe("Dashboard", () => {
 
     expect(await screen.findByText(/dashboard is empty/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Customize" }));
-    await user.click(screen.getByRole("button", { name: "Add widget" }));
-    expect(screen.getByRole("list", { name: "Available widgets" })).toHaveTextContent("Always fails.");
-    await user.click(screen.getByRole("button", { name: "Add Note" }));
+    expect(screen.getByRole("group", { name: "Available widgets" })).toHaveTextContent("Always fails.");
+    await user.click(screen.getByRole("switch", { name: "Note" }));
 
     expect(await screen.findByText("note body")).toBeInTheDocument();
     await waitFor(() => expect(hub.saved).toHaveLength(1));
@@ -138,9 +146,9 @@ describe("Dashboard", () => {
     renderDashboard();
 
     await screen.findByText("note body");
-    expect(screen.queryByRole("button", { name: "Remove Note" })).not.toBeInTheDocument(); // only while customizing
     await user.click(screen.getByRole("button", { name: "Customize" }));
-    await user.click(screen.getByRole("button", { name: "Remove Note" }));
+    expect(screen.getByRole("switch", { name: "Note" })).toBeChecked();
+    await user.click(screen.getByRole("switch", { name: "Note" }));
 
     expect(await screen.findByText(/dashboard is empty/)).toBeInTheDocument();
     await waitFor(() => expect(hub.saved).toEqual([{ version: 1, widgets: [] }]));
@@ -168,8 +176,7 @@ describe("Dashboard", () => {
 
     await screen.findByText(/dashboard is empty/);
     await user.click(screen.getByRole("button", { name: "Customize" }));
-    await user.click(screen.getByRole("button", { name: "Add widget" }));
-    await user.click(screen.getByRole("button", { name: "Add Note" }));
+    await user.click(screen.getByRole("switch", { name: "Note" }));
     expect(await screen.findByText("Could not save the layout")).toBeInTheDocument();
   });
 

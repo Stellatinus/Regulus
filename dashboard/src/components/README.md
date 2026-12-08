@@ -24,6 +24,9 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `EmptyState` | what a list shows when it is empty |
 | `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |
 | `Avatar`, `ProfileHero` | the picture or initials, and the head of the personal settings |
+| `WelcomeHero` | the head of the dashboard: badge, title, line, actions |
+| `BentoGrid`, `BentoCard` | the dashboard grid and one widget's card (`span` 4/6/8/12, `height` 1/2) |
+| `WidgetGroup`, `WidgetOption` | the widget picker: an app's group and one widget's switch |
 | `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
 | `SecurityMeter` | the state line of the security card, with a switch |
 

@@ -18,3 +18,6 @@ export { Tag, type TagVariant } from "./Tag";
 export { Avatar, ProfileHero } from "./Avatar";
 export { ChoiceCard, ChoiceGrid } from "./ChoiceCard";
 export { SecurityMeter } from "./SecurityMeter";
+export { WelcomeHero } from "./Hero";
+export { BentoGrid, BentoCard } from "./Bento";
+export { WidgetGroup, WidgetOption } from "./WidgetOption";
