@@ -3,7 +3,7 @@ import { displayName, statusLabel } from "./AgentList";
 import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api";
 import { useT } from "./i18n";
 import { useCan } from "./session";
-import { TerminalsPart } from "./TerminalsPart";
+import { TerminalsPart } from "./nodes/terminals";
 import { Button } from "./components";
 
 // The SSH terminal and the File editor of the node window, drawn as design

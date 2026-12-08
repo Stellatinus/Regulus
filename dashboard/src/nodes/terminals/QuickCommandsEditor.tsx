@@ -6,11 +6,11 @@ import {
   apiErrorText,
   saveQuickCommands,
   type QuickCommand,
-} from "./api";
-import { useT } from "./i18n";
+} from "../../api";
+import { useT } from "../../i18n";
 import { validateQuickCommands, type QuickProblem } from "./terminalChain";
 import { newId } from "./terminalLayout";
-import { Button, Hint, Modal, Notice } from "./components";
+import { Button, Hint, Modal, Notice } from "../../components";
 
 // The editor of the quick commands of the user: a list of commands, each with
 // a name, an ordered list of steps (one line each) and a stop-on-error switch.

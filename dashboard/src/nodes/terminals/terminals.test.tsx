@@ -1,15 +1,15 @@
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setReauthHandler, type Agent, type QuickCommand } from "./api";
-import { CanvasAddon, FakeTerminalSocket, FitAddon, Terminal } from "./fake-xterm";
-import { LanguageProvider } from "./i18n";
+import { setReauthHandler, type Agent, type QuickCommand } from "../../api";
+import { CanvasAddon, FakeTerminalSocket, FitAddon, Terminal } from "../../fake-xterm";
+import { LanguageProvider } from "../../i18n";
 import { setTerminalSocketFactory } from "./terminalSocket";
-import { TerminalsPart } from "./TerminalsPart";
+import { TerminalsPart } from "./index";
 
-vi.mock("@xterm/xterm", () => import("./fake-xterm"));
-vi.mock("@xterm/addon-fit", async () => ({ FitAddon: (await import("./fake-xterm")).FitAddon }));
-vi.mock("@xterm/addon-canvas", async () => ({ CanvasAddon: (await import("./fake-xterm")).CanvasAddon }));
+vi.mock("@xterm/xterm", () => import("../../fake-xterm"));
+vi.mock("@xterm/addon-fit", async () => ({ FitAddon: (await import("../../fake-xterm")).FitAddon }));
+vi.mock("@xterm/addon-canvas", async () => ({ CanvasAddon: (await import("../../fake-xterm")).CanvasAddon }));
 vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 
 const agent = { id: "web1", name: "Web", hostname: "web1.lan", status: "connected" } as Agent;
