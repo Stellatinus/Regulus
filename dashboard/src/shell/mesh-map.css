@@ -1,0 +1,231 @@
+/* ---------- mesh map ---------- */
+.topology-wrapper {
+  position: relative;
+  height: 600px;
+  border-radius: 22px;
+  background-color: var(--surface-deep);
+  background-image:
+    radial-gradient(var(--line-2) 1px, transparent 1px),
+    radial-gradient(ellipse 65% 55% at 50% 45%, rgba(139, 92, 246, 0.05), transparent 72%);
+  background-size: 24px 24px, 100% 100%;
+  background-position: 0 0, center center;
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 18px 42px -16px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.topology-wrapper.dragging {
+  cursor: grabbing;
+}
+
+.topo-badge-title {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.topo-controls {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--line-2);
+}
+
+.topo-ctrl-btn,
+button.topo-ctrl-btn {
+  height: 30px;
+  min-height: 0;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  background: none;
+  font-size: 11.5px;
+}
+
+.topo-ctrl-btn:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+span.topo-ctrl-btn {
+  pointer-events: none;
+}
+
+.topo-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.topo-svg-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.topo-edge {
+  transition: opacity 0.2s ease, stroke-width 0.2s ease;
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.failover-dash {
+  animation: dashFlow 2.2s linear infinite;
+}
+
+.failover-label {
+  position: absolute;
+  z-index: 14;
+  transform: translate(-50%, -50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-deep);
+  border: 1px solid color-mix(in srgb, var(--ok) 34%, transparent);
+  color: var(--ok);
+  font-family: var(--f-mono);
+  font-size: 10px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.topo-node {
+  position: absolute;
+  width: 232px;
+  height: 84px;
+  padding: 10px 13px;
+  border-radius: 15px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, opacity 0.2s ease;
+  z-index: 12;
+  color: inherit;
+  text-decoration: none;
+}
+
+.topo-node:hover {
+  background: var(--surface-2);
+  border-color: var(--line-3);
+  z-index: 25;
+}
+
+.topo-node.dimmed {
+  opacity: 0.22;
+}
+
+.topo-node-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topo-node-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.topo-node-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.topo-node-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.topo-node-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topo-node-role {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topo-node-foot {
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.topo-node-sub {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topo-ok {
+  font-size: 10px;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.topo-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-mesh);
+}

@@ -4,7 +4,7 @@ import type { MessageKey } from "./i18n";
 
 // The logo library of the node types (design system v3, docs/design-system.md).
 // Seven symbols, drawn for Regulus: each one is an SVG in currentColor, so a
-// colour class (role-* in shell.css) tints icon, pill and box together.
+// colour class (role-* in shell/) tints icon, pill and box together.
 // Only the hub and the agent exist on the hub today (docs/node-types.md); the
 // other types are a choice of look that this browser remembers, until the hub
 // knows node types (#164).

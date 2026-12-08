@@ -1,6 +1,7 @@
 // @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { shellCss } from "./test-css";
 
 // WCAG 2.x contrast over the colour tokens of styles.css, for the dark theme
 // (the default) and the light one (#571). Colours are read from the stylesheet,
@@ -107,11 +108,11 @@ describe("hue tokens contrast", () => {
     }
   }
 
-  // A colour written straight into a `color:` of shell.css is not measured above.
+  // A colour written straight into a `color:` of src/shell/ is not measured above.
   // Only the SSH terminal and its overlay (dark in both themes, on purpose), the account avatar
   // and the white of a hovered purple button may have one.
-  it("leaves no other literal text colour in shell.css", () => {
-    const shell = readFileSync("src/shell.css", "utf8") as string;
+  it("leaves no other literal text colour in src/shell/", () => {
+    const shell = shellCss();
     const allowed = /^\.(ssh-|term-overlay|terminal-close|account-avatar|primary-cta-btn)/;
     const found: string[] = [];
     for (const m of shell.matchAll(/([^{}]+)\{([^}]*)\}/g)) {

@@ -835,7 +835,6 @@ td.wrap {
 
 .facts.prose dd {
   font-family: var(--f-body);
-  font-size: 13px;
 }
 
 .disks {
@@ -1360,6 +1359,13 @@ button.icon-button svg {
 .settings-card-title label {
   margin: 0;
   color: var(--ink);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/* A ruled card whose body is a column: 12 px under the head, as the column's gap. (Not .account-card: that class also styles the account menu of the notch.) */
+.settings-card.ruled-stack .settings-card-head {
+  margin-bottom: 12px;
 }
 
 /* A label that follows a control inside a card gets space above it. */

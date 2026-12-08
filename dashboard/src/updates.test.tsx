@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RolloutStatus, UpdateStatus, User } from "./api";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { UpdatesPage } from "./UpdatesPage";
+import { UpdatesPage } from "./updates";
 
 const now = new Date().toISOString();
 const admin: User = {

@@ -7,7 +7,7 @@ import { useTab } from "./route";
 import { useSession } from "./session";
 import { NotificationsSettings } from "./NotificationsSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { UpdatesPage } from "./UpdatesPage";
+import { UpdatesPage } from "./updates";
 import { BackupSettings } from "./BackupPage";
 import { RemoteAgentsSettings } from "./RemoteAgentsSettings";
 import { AppearanceTab } from "./settings/AppearanceTab";
