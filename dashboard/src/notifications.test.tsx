@@ -61,6 +61,9 @@ describe("Notification channels in Settings (#727)", () => {
     renderAs(admin);
     await screen.findByText("No channel yet.");
     await userEvent.click(screen.getByRole("button", { name: "Add an ntfy channel" }));
+    // The first step: automatic is not available yet, custom is.
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Automatic" })).toBeDisabled();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Custom" }));
     const form = screen.getByRole("dialog");
     await userEvent.type(within(form).getByLabelText("Name"), "phone");
     const server = within(form).getByLabelText("ntfy server address (https)");
@@ -77,6 +80,33 @@ describe("Notification channels in Settings (#727)", () => {
     await userEvent.click(screen.getByRole("button", { name: "I have subscribed" }));
     await waitFor(() => expect(screen.queryByTestId("ntfy-topic-value")).toBeNull());
     expect(document.body.textContent).not.toContain("SECRETTOPIC1234");
+  });
+
+  it("asks for a second step before it accepts an http address", async () => {
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    mockHub([], calls);
+    renderAs(admin);
+    await screen.findByText("No channel yet.");
+    await userEvent.click(screen.getByRole("button", { name: "Add an ntfy channel" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Custom" }));
+    const form = screen.getByRole("dialog");
+    await userEvent.type(within(form).getByLabelText("Name"), "lan");
+    const server = within(form).getByLabelText("ntfy server address (https)");
+    await userEvent.clear(server);
+    await userEvent.type(server, "http://ntfy.lan:8080");
+    await userEvent.click(within(form).getByRole("button", { name: "Add channel" }));
+
+    // Nothing is sent yet, and the button stays off until the word is typed.
+    const confirm = screen.getByRole("dialog");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    const accept = within(confirm).getByRole("button", { name: "Accept the risk and add" });
+    expect(accept).toBeDisabled();
+    await userEvent.type(within(confirm).getByLabelText("To accept this risk type http"), "htt");
+    expect(accept).toBeDisabled();
+    await userEvent.type(within(confirm).getByLabelText("To accept this risk type http"), "p{Enter}");
+    await screen.findByTestId("ntfy-topic-value");
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.body).toMatchObject({ kind: "ntfy", ntfy: { server: "http://ntfy.lan:8080", allow_http: true } });
   });
 
   it("does not let a person without the permission change anything", async () => {

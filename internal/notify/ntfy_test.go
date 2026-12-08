@@ -229,3 +229,25 @@ func TestValidateNtfy(t *testing.T) {
 		}
 	}
 }
+
+// An http server is accepted only when the administrator accepted the risk, and
+// the acceptance is kept with the channel.
+func TestNtfyHTTPNeedsTheExplicitAcceptance(t *testing.T) {
+	c := ntfyChannel("http://ntfy.internal.test:8080")
+	if err := c.Validate(); err == nil {
+		t.Fatal("an http server was accepted without the acceptance")
+	}
+	c.Ntfy.AllowHTTP = true
+	if err := c.Validate(); err != nil {
+		t.Fatalf("an accepted http server was refused: %v", err)
+	}
+	for _, raw := range []string{"ftp://ntfy.example.test", "ntfy.example.test", "http://u:p@ntfy.example.test"} {
+		if err := ValidateNtfyServerFor(raw, true); err == nil {
+			t.Errorf("%q was accepted", raw)
+		}
+	}
+	// The acceptance does not make an https address any less strict.
+	if err := ValidateNtfyServerFor("https://ntfy.example.test/?auth=x", true); err == nil {
+		t.Error("a query was accepted")
+	}
+}

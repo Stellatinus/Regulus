@@ -54,6 +54,12 @@ type NtfyConfig struct {
 	// no server name, no number and no detail: for a server the administrator
 	// does not run, since whoever runs it reads every message.
 	Minimal bool `json:"minimal,omitempty"`
+	// AllowHTTP lets Server be a plain http address. It is the administrator's
+	// explicit acceptance of a risk, never a default: the topic and the access
+	// token then cross the network in clear text. The dashboard asks for it with a
+	// second step (the word "http" typed again), and the API refuses an http
+	// address without it.
+	AllowHTTP bool `json:"allow_http,omitempty"`
 	// Topic and Token are secrets: stored encrypted and never returned.
 	Topic string `json:"-"`
 	Token string `json:"-"`
@@ -74,7 +80,7 @@ func (c Channel) validateNtfy() error {
 	if n == nil {
 		return invalid("an ntfy channel needs its server")
 	}
-	if err := ValidateNtfyServer(n.Server); err != nil {
+	if err := ValidateNtfyServerFor(n.Server, n.AllowHTTP); err != nil {
 		return err
 	}
 	if n.Topic == "" && !c.TopicSet {
@@ -99,12 +105,21 @@ func (c Channel) validateNtfy() error {
 
 // ValidateNtfyServer accepts an https address with a host and no credentials, no
 // query and no fragment in it.
-func ValidateNtfyServer(raw string) error {
+func ValidateNtfyServer(raw string) error { return ValidateNtfyServerFor(raw, false) }
+
+// ValidateNtfyServerFor is ValidateNtfyServer that also accepts an http address
+// when allowHTTP is true (see NtfyConfig.AllowHTTP).
+func ValidateNtfyServerFor(raw string, allowHTTP bool) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || strings.ContainsAny(raw, "\r\n \x00") {
 		return invalid("the ntfy server is not an address")
 	}
-	if u.Scheme != "https" {
+	switch {
+	case u.Scheme == "https":
+	case u.Scheme == "http" && allowHTTP:
+	case u.Scheme == "http":
+		return invalid("the ntfy server must be https unless http is explicitly accepted")
+	default:
 		return invalid("the ntfy server must be https")
 	}
 	if u.User != nil {

@@ -1181,6 +1181,7 @@ export interface NtfyChannelInput {
   topic?: string;
   token?: string;
   minimal: boolean;
+  allowHttp?: boolean;
 }
 
 export const fetchAlertChannels = (signal?: AbortSignal) =>
@@ -1196,6 +1197,7 @@ export const createNtfyChannel = (in_: NtfyChannelInput) =>
       topic: in_.topic || undefined,
       token: in_.token || undefined,
       minimal: in_.minimal,
+      allow_http: in_.allowHttp || undefined,
     },
   });
 

@@ -29,7 +29,8 @@ export function NotificationsSettings() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState<number | "form" | null>(null);
-  const [adding, setAdding] = useState(false);
+  // "choose" is the first step: automatic or custom; "custom" is the form.
+  const [adding, setAdding] = useState<false | "choose" | "custom">(false);
   const [topicOf, setTopicOf] = useState<{ name: string; server: string; topic: string } | null>(null);
 
   // Reads the list again after a change.
@@ -110,11 +111,27 @@ export function NotificationsSettings() {
         </ul>
       )}
       {channels?.some((c) => c.kind !== "ntfy") && <Hint>{t("settings.notify.emailHook")}</Hint>}
-      <Button disabled={!canManage} onClick={() => setAdding(true)}>
+      <Button disabled={!canManage} onClick={() => setAdding("choose")}>
         {t("settings.notify.addNtfy")}
       </Button>
 
-      {adding && (
+      {adding === "choose" && (
+        <Modal labelId="ntfy-mode" onClose={() => setAdding(false)}>
+          <h3 id="ntfy-mode">{t("settings.notify.addNtfy")}</h3>
+          <Hint>{t("settings.notify.mode.intro")}</Hint>
+          <div className="dialog-actions">
+            <Button disabled title={t("settings.notify.mode.autoSoon")}>
+              {t("settings.notify.mode.auto")}
+            </Button>
+            <Button onClick={() => setAdding("custom")}>{t("settings.notify.mode.custom")}</Button>
+          </div>
+          <Hint>{t("settings.notify.mode.autoSoon")}</Hint>
+          <div className="dialog-actions">
+            <Button onClick={() => setAdding(false)}>{t("settings.notify.cancel")}</Button>
+          </div>
+        </Modal>
+      )}
+      {adding === "custom" && (
         <NtfyForm
           busy={busy === "form"}
           onCancel={() => setAdding(false)}
@@ -163,16 +180,48 @@ interface NtfyValues {
   topic: string;
   token: string;
   minimal: boolean;
+  allowHttp: boolean;
 }
 
 function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: string; onCancel: () => void; onSubmit: (v: NtfyValues) => Promise<void> }) {
   const t = useT();
-  const [v, setV] = useState<NtfyValues>({ name: "", language: "en", server: "https://", topic: "", token: "", minimal: false });
+  const [v, setV] = useState<NtfyValues>({ name: "", language: "en", server: "https://", topic: "", token: "", minimal: false, allowHttp: false });
+  // The second step an http address needs: typing the word again.
+  const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState("");
   const set = <K extends keyof NtfyValues>(k: K, value: NtfyValues[K]) => setV((x) => ({ ...x, [k]: value }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!busy) void onSubmit({ ...v, name: v.name.trim(), server: v.server.trim(), topic: v.topic.trim(), token: v.token.trim() });
+    if (busy) return;
+    const server = v.server.trim();
+    if (/^http:\/\//i.test(server) && !confirming) {
+      setTyped("");
+      setConfirming(true);
+      return;
+    }
+    void onSubmit({ ...v, name: v.name.trim(), server, topic: v.topic.trim(), token: v.token.trim(), allowHttp: confirming });
   };
+  if (confirming) {
+    return (
+      <Modal labelId="ntfy-http" onClose={() => setConfirming(false)}>
+        <form onSubmit={submit}>
+          <h3 id="ntfy-http">{t("settings.notify.http.title")}</h3>
+          <Notice kind="error">{t("settings.notify.http.warning")}</Notice>
+          <label>
+            {t("settings.notify.http.type")}
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
+          </label>
+          {error && <Notice kind="error">{error}</Notice>}
+          <div className="dialog-actions">
+            <Button onClick={() => setConfirming(false)}>{t("settings.notify.http.back")}</Button>
+            <Button type="submit" disabled={busy || typed.trim() !== "http"}>
+              {t("settings.notify.http.accept")}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    );
+  }
   return (
     <Modal labelId="ntfy-form" onClose={onCancel}>
       <form onSubmit={submit}>
