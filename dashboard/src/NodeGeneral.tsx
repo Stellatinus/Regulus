@@ -8,7 +8,7 @@ import { ChartHover, type HoverSample } from "./ChartHover";
 import { DisksPanel } from "./DisksPanel";
 import { formatBytes, formatDuration, formatRate } from "./format";
 import { useT } from "./i18n";
-import { useLiveAgent } from "./LiveProvider";
+import { useLiveAgent } from "./live";
 import { useTelemetryPref } from "./nodePrefs";
 import { Button, PanelBoundary } from "./components";
 import type { Translator } from "./widgets/registry";

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, applyApt, fetchAgents, fetchApt, refreshApt, startRollout, stopApt, type Agent, type AptStatus, type RolloutStatus, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
-import { useConnection } from "../LiveProvider";
+import { useConnection } from "../live";
 import { useSession } from "../session";
 import { Button, Card, Notice, Tag } from "../components";
 import { errorMessage } from "../useApiList";

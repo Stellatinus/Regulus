@@ -5,7 +5,7 @@ import { ServerPage } from "./ServerPage";
 import { useRoute } from "../route";
 import { enableRemoteAgents, fetchAgentListener, type AgentListener } from "../api";
 import { useT } from "../i18n";
-import { useRoster } from "../LiveProvider";
+import { useRoster } from "../live";
 import { useCan } from "../session";
 import { Button, Notice } from "../components";
 import { errorMessage } from "../useApiList";
