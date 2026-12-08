@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoleInfo, User } from "./api";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS, CATALOGUE, VIEWER_PERMISSIONS } from "./test-users";
-import { UsersPage } from "./UsersPage";
+import { UsersPage } from "./users";
 
 const now = new Date().toISOString();
 const admin: User = { username: "admin", role: "admin", permissions: ADMIN_PERMISSIONS, created_at: now, disabled: false, two_factor: false };

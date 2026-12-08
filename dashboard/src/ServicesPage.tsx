@@ -1,8 +1,8 @@
 import { useFeature } from "./features";
 import { useT } from "./i18n";
-import { AppsPanel } from "./AppsPage";
+import { AppsPanel } from "./apps";
 import { PluginsPage } from "./PluginsPage";
-import { StorePage } from "./StorePage";
+import { StorePage } from "./store";
 import { useTab } from "./route";
 
 // ServicesPage is the Services section of the dock: what runs on the mesh for

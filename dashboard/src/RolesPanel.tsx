@@ -3,7 +3,7 @@ import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo 
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
 import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
-import { PlusButton } from "./UsersPage";
+import { PlusButton } from "./users";
 import { errorMessage } from "./useApiList";
 
 interface Props {

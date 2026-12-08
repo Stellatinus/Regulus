@@ -21,7 +21,10 @@ import { Button, Notice, Tag } from "./components";
 import { useT } from "./i18n";
 import { useConnection } from "./LiveProvider";
 import { useSession } from "./session";
-import { AptCard, ApplyDialog, MeshCard, type ServerRow } from "./ServerUpdates";
+import { ApplyDialog } from "./updates/ApplyDialog";
+import { AptCard } from "./updates/AptCard";
+import { MeshCard } from "./updates/MeshCard";
+import type { ServerRow } from "./updates/rows";
 import { errorMessage } from "./useApiList";
 
 const POLL_MS = 2000;

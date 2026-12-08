@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppsOverview, AutomatedAnalysis, User } from "./api";
-import { AppsPanel } from "./AppsPage";
+import { AppsPanel } from "./apps";
 import { LanguageProvider } from "./i18n";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
