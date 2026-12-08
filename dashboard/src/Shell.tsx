@@ -17,7 +17,7 @@ import { Button, icons, Notice } from "./components";
 const AutomationsPage = lazy(() => import("./AutomationsPage").then((m) => ({ default: m.AutomationsPage })));
 const ServersPage = lazy(() => import("./ServersPage").then((m) => ({ default: m.ServersPage })));
 const SettingsPage = lazy(() => import("./SettingsPage").then((m) => ({ default: m.SettingsPage })));
-const UsersPage = lazy(() => import("./UsersPage").then((m) => ({ default: m.UsersPage })));
+const UsersPage = lazy(() => import("./users").then((m) => ({ default: m.UsersPage })));
 const ServicesPage = lazy(() => import("./ServicesPage").then((m) => ({ default: m.ServicesPage })));
 
 function Page({ route, user }: { route: Route; user: Session["user"] }) {
