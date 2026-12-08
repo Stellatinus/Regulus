@@ -14,3 +14,7 @@ export { Notice, type NoticeKind } from "./Notice";
 export { StatusBadge, type StatusState } from "./StatusBadge";
 export { FactList } from "./FactList";
 export { EmptyState } from "./EmptyState";
+export { Tag, type TagVariant } from "./Tag";
+export { Avatar, ProfileHero } from "./Avatar";
+export { ChoiceCard, ChoiceGrid } from "./ChoiceCard";
+export { SecurityMeter } from "./SecurityMeter";

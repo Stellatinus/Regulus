@@ -38,8 +38,33 @@ export function SettingRow({ id, label, hint, children }: { id: string; label: R
 }
 
 // Switch is the on/off control of a SettingRow.
-export function Switch({ id, checked, onChange }: { id: string; checked: boolean; onChange: (on: boolean) => void }) {
-  return <input id={id} type="checkbox" role="switch" className="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />;
+//
+// `disabled` makes it unavailable and `title` says why on hover. A disabled
+// input shows no title in every browser, so a title goes on a wrapper. `label`
+// names a switch that has no SettingRow label next to it.
+export function Switch({
+  id,
+  checked,
+  onChange,
+  disabled,
+  title,
+  label,
+}: {
+  id: string;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  title?: string;
+  label?: string;
+}) {
+  const input = <input id={id} type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
+  return title ? (
+    <span className="switch-wrap" title={title}>
+      {input}
+    </span>
+  ) : (
+    input
+  );
 }
 
 // Choice is one option of a list of options with a checkbox or radio.

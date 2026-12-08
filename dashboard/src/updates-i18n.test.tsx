@@ -145,7 +145,7 @@ describe("UpdatesPage in Italian", () => {
       screen.getByRole("button", { name: "Controlla ora" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("combobox", { name: "Canale" }),
+      screen.getByRole("button", { name: /^Stabil/ }),
     ).toBeInTheDocument();
     expect(
       await screen.findByText("2 server eseguono una versione più vecchia."),

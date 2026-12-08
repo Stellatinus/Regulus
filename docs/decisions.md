@@ -1240,3 +1240,14 @@ The maintainer asked that, from now on, the dashboard is built from components (
 - **Use what exists; add, do not rewrite.** A new piece extends the set. It does not redraw, in another look or style, something that already exists, unless there is a strict need, which the pull request states. A missing variant is added to the component.
 - **Why not a library:** unchanged from the earlier decision ("No component library"): the look is V4's and a library would bring its own. The components are small and ours.
 - **Who it binds:** every pull request and every agent or subagent; briefs for subagents carry the rule.
+
+## Settings against design V4: draw what is missing, disable it, say why (2026-12-08)
+
+The maintainer asked that Settings follow `regulus-console-v4.html` closely, including the parts the hub cannot do yet (#863).
+
+- **Unbuilt features are drawn, disabled and labelled, never hidden and never faked.** A `Tag` says "Not developed yet" and the hover text names the issue: first name, last name, email and picture (#864), the time zone (#865), the three themes and the density (#866), how often the hub checks for releases (#867), automatic apt and system updates (#868). Nothing is kept in the browser to look as if it worked, except what already was (the theme mode and the language).
+- **What exists and V4 does not draw keeps working and is flagged "To redesign"** (API tokens, Plugins/apps/automations, Security, Notifications, Backup, Lab), so the redesign list is on screen and not only in an issue.
+- **Sessions are real.** The maintainer expected the list of other sessions to be missing; the hub already lists and ends them, so the card shows them.
+- **Two-factor is a switch**, as in V4, in front of the existing password and code steps. When the hub requires it, the switch is disabled and says why.
+- **Automatic apt and system updates are a hub feature, not an automation** (the maintainer's call: an automation could conflict with it or hide a bug). Until the design of #868 is agreed the cards are drawn only. The proposal on the table: security packages first, a delay before applying, the maintenance window and the user's time zone, a restart never done by Regulus.
+- **The host check moved** from the Updates page to its own category, *Installation check*, in Regulus system.

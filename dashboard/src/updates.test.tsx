@@ -12,6 +12,7 @@ import type { RolloutStatus, UpdateStatus, User } from "./api";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 import { UpdatesPage } from "./UpdatesPage";
+import { InstallTab } from "./settings/InstallTab";
 
 const now = new Date().toISOString();
 const admin: User = {
@@ -126,7 +127,7 @@ function mockHub(
   return calls;
 }
 
-function renderPage() {
+function renderPage(page: "updates" | "install" = "updates") {
   return render(
     <SessionContext.Provider
       value={{
@@ -135,7 +136,7 @@ function renderPage() {
         expired: vi.fn(),
       }}
     >
-      <UpdatesPage />
+      {page === "install" ? <InstallTab /> : <UpdatesPage />}
     </SessionContext.Provider>,
   );
 }
@@ -325,8 +326,9 @@ describe("UpdatesPage", () => {
     expect(box).toHaveTextContent(
       "Version 0.3.0-alpha.1 (alpha) is available.",
     );
-    expect(screen.getByRole("combobox", { name: "Channel" })).toHaveValue(
-      "alpha",
+    expect(screen.getByRole("button", { name: /^Alpha/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
   });
 
@@ -508,14 +510,9 @@ describe("UpdatesPage", () => {
     const save = await screen.findByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
     await userEvent.click(
-      screen.getByRole("radio", {
-        name: "Download and check it, then wait for me",
-      }),
+      screen.getByRole("switch", { name: "Download updates automatically" }),
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Channel" }),
-      "beta",
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Beta/ }));
     await userEvent.click(save);
     await waitFor(() =>
       expect(calls).toContainEqual({
@@ -529,9 +526,7 @@ describe("UpdatesPage", () => {
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(),
     );
     expect(
-      screen.getByRole("radio", {
-        name: "Download and check it, then wait for me",
-      }),
+      screen.getByRole("switch", { name: "Download updates automatically" }),
     ).toBeChecked();
   });
 
@@ -623,7 +618,7 @@ describe("UpdatesPage", () => {
         },
       ],
     });
-    renderPage();
+    renderPage("install");
     const note = await screen.findByRole("status", {
       name: "Units to refresh",
     });
@@ -663,7 +658,7 @@ describe("UpdatesPage", () => {
         { status: 202, data: { ...base, host_repairing: true } },
       ],
     });
-    renderPage();
+    renderPage("install");
     const note = await screen.findByRole("status", {
       name: "Units to refresh",
     });
@@ -699,7 +694,7 @@ describe("UpdatesPage", () => {
       ],
       "POST /api/updates/host/repair": [{ status: 202, data: base }],
     });
-    renderPage();
+    renderPage("install");
     await userEvent.click(
       await screen.findByRole("button", { name: "Repair all" }),
     );
@@ -730,7 +725,7 @@ describe("UpdatesPage", () => {
         },
       ],
     });
-    renderPage();
+    renderPage("install");
     const note = await screen.findByRole("status", {
       name: "Units to refresh",
     });
@@ -754,7 +749,7 @@ describe("UpdatesPage", () => {
         },
       ],
     });
-    const { unmount } = renderPage();
+    const { unmount } = renderPage("install");
     const ok = await screen.findByRole("status", { name: "Units to refresh" });
     expect(ok).toHaveTextContent("The repair is done.");
     expect(ok).toHaveTextContent("wrote /etc/systemd/system/regulus-apps.path");
@@ -776,7 +771,7 @@ describe("UpdatesPage", () => {
         },
       ],
     });
-    renderPage();
+    renderPage("install");
     const bad = await screen.findByRole("status", { name: "Units to refresh" });
     expect(bad).toHaveTextContent("systemctl enable: boom");
     expect(bad).toHaveTextContent("sudo regulus host-sync");
@@ -1047,7 +1042,10 @@ describe("UpdatesPage", () => {
     });
     renderPage();
     await userEvent.click(
-      await screen.findByRole("radio", { name: /install it by itself/ }),
+      await screen.findByRole("switch", { name: "Download updates automatically" }),
+    );
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Apply updates automatically" }),
     );
     const from = screen.getByLabelText("Window starts");
     const to = screen.getByLabelText("Window ends");
@@ -1072,7 +1070,7 @@ describe("UpdatesPage", () => {
     mockHub({ "GET /api/updates": [{ data: base }] });
     renderPage();
     expect(
-      await screen.findByRole("radio", { name: /install it by itself/ }),
+      await screen.findByRole("switch", { name: "Apply updates automatically" }),
     ).toBeDisabled();
     expect(
       screen.getByText(/Installing is not set up on this hub/),

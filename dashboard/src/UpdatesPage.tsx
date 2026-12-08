@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   ApiError,
   applyUpdate,
-  repairHost,
   checkForUpdates,
   downloadUpdate,
   fetchRollout,
@@ -33,7 +32,8 @@ function formatIndexDetail(detail?: string): string {
   return Number.isNaN(ms) ? detail : new Date(ms).toLocaleString();
 }
 import { errorMessage } from "./useApiList";
-import { Button, Card, Notice } from "./components";
+import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, Notice, SettingRow, Switch } from "./components";
+import { AutoUpdateCard } from "./settings/AutoUpdateCard";
 
 // What the levels mean (alpha, beta, stable; major, minor, tiny). The docs on
 // GitHub until Regulus has a site of its own (#666).
@@ -50,16 +50,12 @@ const IDLE_POLL_MS = 5000;
 // lets those with core.update check, download and install it and choose how the
 // hub behaves. Installing is done by a root helper of the hub's server, which
 // checks the release again; the hub restarts in the middle of it.
-export function UpdatesPage() {
-  const t = useT();
+export function useUpdateStatus() {
   const session = useSession();
   const expired = session?.expired;
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [rollout, setRollout, rolloutError] = useRollout(
-    status?.current_version ?? "",
-  );
 
   // fail ends the login on a 401 and shows anything else.
   const fail = useCallback(
@@ -112,6 +108,16 @@ export function UpdatesPage() {
     }
   };
 
+  return { status, error, busy, run };
+}
+
+export function UpdatesPage() {
+  const t = useT();
+  const { status, error, busy, run } = useUpdateStatus();
+  const [rollout, setRollout, rolloutError] = useRollout(
+    status?.current_version ?? "",
+  );
+
   return (
     <>
       {error && (
@@ -127,6 +133,17 @@ export function UpdatesPage() {
         )
       ) : (
         <>
+          <Settings
+            key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
+            status={status}
+            busy={busy}
+            onCheck={() => void run(checkForUpdates)}
+            onSave={(mode, channel, window) =>
+              run(() => saveUpdateSettings(mode, channel, window))
+            }
+          />
+          <AutoUpdateCard kind="apt" />
+          <AutoUpdateCard kind="system" />
           <ServerUpdates
             status={status}
             rollout={rollout}
@@ -135,28 +152,32 @@ export function UpdatesPage() {
           <Version
             status={status}
             busy={busy}
-            onCheck={() => void run(checkForUpdates)}
             onDownload={() => void run(downloadUpdate)}
             onApply={(confirmLowerLevel) =>
               run(() => applyUpdate(confirmLowerLevel))
             }
-            onRepair={(items) => run(() => repairHost(items))}
           />
           <Servers
             rollout={rollout}
             setRollout={setRollout}
             loadError={rolloutError}
           />
-          <Settings
-            key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
-            status={status}
-            onSave={(mode, channel, window) =>
-              run(() => saveUpdateSettings(mode, channel, window))
-            }
-          />
         </>
       )}
     </>
+  );
+}
+
+// needsInstaller says whether some unit needs install.sh because the Repair
+// button cannot make it (#254): the hub says which it can (internal/hostsync).
+export function needsInstaller(status: UpdateStatus): boolean {
+  const host = status.host;
+  return (
+    (host?.differ?.length ?? 0) > 0 ||
+    (host?.items ?? []).some((i) => !i.fixable) ||
+    (host?.missing ?? []).some(
+      (u) => !(host?.items ?? []).some((i) => i.name === u && i.fixable),
+    )
   );
 }
 
@@ -168,7 +189,7 @@ const BACKUP_DOC =
 // create, and the manual commands as the other way: the button is not the only
 // one, and a failed repair points at them. A backup comes before the manual
 // reinstall.
-function HostCheck({
+export function HostCheck({
   status,
   busy,
   needsInstaller,
@@ -338,17 +359,13 @@ function useRollout(
 function Version({
   status,
   busy,
-  onCheck,
   onDownload,
   onApply,
-  onRepair,
 }: {
   status: UpdateStatus;
   busy: boolean;
-  onCheck: () => void;
   onDownload: () => void;
   onApply: (confirmLowerLevel: boolean) => Promise<void>;
-  onRepair: (items: string[]) => Promise<void>;
 }) {
   const t = useT();
   const { latest, staged, last_apply: last } = status;
@@ -356,16 +373,6 @@ function Version({
   const [confirming, setConfirming] = useState(false);
   // The yes to an update that moves to a less stable level (#487).
   const low = status.lower_level;
-  // Units an update from the dashboard left behind (#254).
-  const host = status.host;
-  // What the Repair button can create (the hub says which, internal/hostsync);
-  // the rest of the units, and the units that differ, need install.sh.
-  const needsInstaller =
-    (host?.differ?.length ?? 0) > 0 ||
-    (host?.items ?? []).some((i) => !i.fixable) ||
-    (host?.missing ?? []).some(
-      (u) => !(host?.items ?? []).some((i) => i.name === u && i.fixable),
-    );
   const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
@@ -470,15 +477,6 @@ function Version({
             </p>
           )}
         </>
-      )}
-
-      {(host || status.host_repair) && (
-        <HostCheck
-          status={status}
-          busy={busy}
-          needsInstaller={needsInstaller}
-          onRepair={onRepair}
-        />
       )}
 
       {low && (
@@ -591,14 +589,6 @@ function Version({
       )}
 
       <p className="row-actions">
-        <Button
-          onClick={onCheck}
-          disabled={busy || status.checking || !status.checks_enabled}
-        >
-          {status.checking
-            ? t("updates.action.checking")
-            : t("updates.action.checkNow")}
-        </Button>
         {status.update_available && latest && !downloaded && (
           <Button
             onClick={onDownload}
@@ -658,11 +648,20 @@ function Version({
   );
 }
 
+// Settings is the first card of Mesh updates, as design V4: download
+// automatically, apply automatically, the channel. The choices map onto the
+// three modes of the hub (manual, download, automatic). How often the hub
+// checks is fixed at six hours for now, so that select is drawn and disabled
+// (#867); Check now asks at once.
 function Settings({
   status,
+  busy,
+  onCheck,
   onSave,
 }: {
   status: UpdateStatus;
+  busy: boolean;
+  onCheck: () => void;
   onSave: (
     mode: UpdateMode,
     channel: UpdateChannel,
@@ -674,13 +673,18 @@ function Settings({
   const [channel, setChannel] = useState<UpdateChannel>(status.channel);
   const [start, setStart] = useState(status.window_start || "03:00");
   const [end, setEnd] = useState(status.window_end || "05:00");
+  const download = mode !== "manual";
+  const apply = mode === "automatic";
   const windowChanged =
-    mode === "automatic" &&
-    (start !== status.window_start || end !== status.window_end);
+    apply && (start !== status.window_start || end !== status.window_end);
   const changed =
     mode !== status.mode || channel !== status.channel || windowChanged;
-  const valid =
-    mode !== "automatic" || (start !== "" && end !== "" && start !== end);
+  const valid = !apply || (start !== "" && end !== "" && start !== end);
+  const channels: { id: UpdateChannel; name: MessageKey; desc: MessageKey }[] = [
+    { id: "stable", name: "updates.settings.channelStable", desc: "settings.updates.stableDesc" },
+    { id: "beta", name: "settings.updates.betaName", desc: "settings.updates.betaDesc" },
+    { id: "alpha", name: "settings.updates.alphaName", desc: "settings.updates.alphaDesc" },
+  ];
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -688,85 +692,68 @@ function Settings({
   };
 
   return (
-    <Card as="section" variant="ruled" stack headingId="update-settings-heading" title={t("updates.settings.title")}>
-      <form onSubmit={submit}>
-        <fieldset>
-          <legend>{t("updates.settings.when")}</legend>
-          <label className="choice">
-            <input
-              type="radio"
-              name="mode"
-              value="manual"
-              checked={mode === "manual"}
-              onChange={() => setMode("manual")}
-            />
-            {t("updates.mode.manual")}
-          </label>
-          <label className="choice">
-            <input
-              type="radio"
-              name="mode"
-              value="download"
-              checked={mode === "download"}
-              onChange={() => setMode("download")}
-            />
-            {t("updates.mode.download")}
-          </label>
-          <label className="choice">
-            <input
-              type="radio"
-              name="mode"
-              value="automatic"
-              checked={mode === "automatic"}
-              disabled={!status.apply_enabled}
-              onChange={() => setMode("automatic")}
-            />
-            {t("updates.mode.automatic")}
-          </label>
-          {!status.apply_enabled && (
-            <p className="muted">{t("updates.settings.applyOff")}</p>
-          )}
-          {mode === "automatic" && (
-            <p className="row-actions">
-              <label>
-                {t("updates.settings.windowStarts")}
-                <input
-                  type="time"
-                  value={start}
-                  onChange={(e) => setStart(e.target.value)}
-                />
-              </label>
-              <label>
-                {t("updates.settings.windowEnds")}
-                <input
-                  type="time"
-                  value={end}
-                  onChange={(e) => setEnd(e.target.value)}
-                />
-              </label>
-            </p>
-          )}
-          {mode === "automatic" && (
-            <p className="muted">{t("updates.settings.windowNote")}</p>
-          )}
-        </fieldset>
-        <label>
-          {t("updates.settings.channel")}
-          <select
-            value={channel}
-            onChange={(e) => setChannel(e.target.value as UpdateChannel)}
-          >
-            <option value="stable">
-              {t("updates.settings.channelStable")}
-            </option>
-            <option value="beta">{t("updates.settings.channelBeta")}</option>
-            <option value="alpha">{t("updates.settings.channelAlpha")}</option>
-          </select>
-        </label>
-        <Button type="submit" disabled={!changed || !valid}>
+    <Card
+      as="form"
+      variant="ruled"
+      stack
+      headingId="update-settings-heading"
+      title={t("settings.updates.hubTitle")}
+      description={t("settings.updates.hubDesc")}
+      onSubmit={submit}
+    >
+      <SettingRow id="upd-download" label={t("settings.updates.download")} hint={t("settings.updates.downloadHint")}>
+        <Switch
+          id="upd-download"
+          checked={download}
+          onChange={(on) => setMode(on ? "download" : "manual")}
+        />
+      </SettingRow>
+      <SettingRow id="upd-interval" label={t("settings.updates.interval")} hint={t("settings.updates.intervalHint")}>
+        <span className="row-actions">
+          <span title={t("settings.updates.intervalSoon")}>
+            <select id="upd-interval" disabled value="6h">
+              <option value="6h">{t("settings.updates.every6h")}</option>
+            </select>
+          </span>
+          <Button variant="action" busy={busy || status.checking} disabled={!status.checks_enabled} onClick={onCheck}>
+            {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
+          </Button>
+        </span>
+      </SettingRow>
+      <SettingRow id="upd-apply" label={t("settings.updates.apply")} hint={!status.apply_enabled ? t("updates.settings.applyOff") : t("settings.updates.applyHint")}>
+        <Switch
+          id="upd-apply"
+          checked={apply}
+          disabled={!download || !status.apply_enabled}
+          onChange={(on) => setMode(on ? "automatic" : "download")}
+        />
+      </SettingRow>
+      {apply && (
+        <>
+          <div className="field-grid">
+            <Field label={t("updates.settings.windowStarts")}>
+              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+            <Field label={t("updates.settings.windowEnds")}>
+              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+          </div>
+          <Hint>{t("updates.settings.windowNote")}</Hint>
+        </>
+      )}
+      <div>
+        <p className="label">{t("updates.settings.channel")}</p>
+        <ChoiceGrid label={t("updates.settings.channel")}>
+          {channels.map((c) => (
+            <ChoiceCard key={c.id} name={t(c.name)} description={t(c.desc)} selected={channel === c.id} onSelect={() => setChannel(c.id)} />
+          ))}
+        </ChoiceGrid>
+      </div>
+      <div className="card-actions">
+        <Button type="submit" variant="cta" disabled={!changed || !valid}>
           {t("updates.action.save")}
         </Button>
-      </form>
+      </div>
     </Card>
   );
 }

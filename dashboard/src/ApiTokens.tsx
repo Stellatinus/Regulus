@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Card, ConfirmButton, CopyButton, Hint, Notice } from "./components";
+import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Tag } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in
@@ -41,7 +41,7 @@ export function ApiTokens() {
   };
 
   return (
-    <Card as="section" variant="ruled" headingId="tokens-heading" title={t("account.tokens.title")}>
+    <Card as="section" variant="ruled" headingId="tokens-heading" title={t("account.tokens.title")} actions={<Tag variant="redesign" title={t("settings.redesign.note")}>{t("settings.redesign")}</Tag>}>
       <p>{t("account.tokens.desc")}</p>
       {own && <NewToken onMade={(name, token) => { setSecret({ name, token }); reload(); }} />}
       {secret && (

@@ -22,5 +22,9 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `StatusBadge` | a state as a dot and a word (`state`) |
 | `FactList` | name and value rows |
 | `EmptyState` | what a list shows when it is empty |
+| `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |
+| `Avatar`, `ProfileHero` | the picture or initials, and the head of the personal settings |
+| `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
+| `SecurityMeter` | the state line of the security card, with a switch |
 
 `guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header or a status badge. Still to come with #827: `SegmentedTabs`, a table component, `Dialog` forms.
