@@ -159,6 +159,7 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **Index** (*indice*): the signed `index.json` of a source: its plugins, their versions, compatibility, permissions and checksums.
 - **Pinned identity** (*identità fissata*): the one signer (the certificate subject of a Sigstore signature) and issuer a source's index must be signed by. The official one is built into Regulus; a `custom` source names its own. An index signed by any other identity is refused ([plugins/store.md](plugins/store.md), "The pin").
 - **`regulus plugin check`**: the command that runs the hub's checks on a plugin directory (manifest, `api` and `requires`, the files it names), for plugin authors and their CI ([plugins/manifest.md](plugins/manifest.md), "Checking a manifest").
+- **`regulus app check`**: the command that runs the validator of apps (`internal/apps`) on one manifest and prints each finding with its code, for the CI of the apps repository ([apps.md](apps.md)).
 
 - **Test-only plugin** (`test_only: true` in `plugin.yaml`, #627): a fixture of the platform that breaks on purpose (`plugins/example-broken`); its name says *(test only)*, and the store's helper refuses to install it. See [the test plugin](plugins/test-plugin.md).
 - **Lab** (*Settings → Lab*, #598): experimental interface options kept in this browser only; they can change or go away.

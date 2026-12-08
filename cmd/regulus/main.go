@@ -9,7 +9,7 @@
 // and which do nothing unless it left a request, and host-sync, which
 // puts on the machine what this version needs outside the executable and runs
 // after every update. `plugin check DIR` is for plugin authors: it runs the
-// checks the hub makes on a plugin directory, and touches nothing.
+// checks the hub makes on a plugin directory, and touches nothing.  `app check DIR` does the same for an app manifest (Regulus-Apps#21).
 package main
 
 import (
@@ -78,6 +78,8 @@ func main() {
 		os.Exit(runPowerApply(os.Args[2:]))
 	case "plugin":
 		os.Exit(runPlugin(os.Args[2:]))
+	case "app":
+		os.Exit(runApp(os.Args[2:]))
 	case "host-sync":
 		os.Exit(runHostSync(os.Args[2:]))
 	case "node-access":
@@ -143,6 +145,8 @@ Commands:
            restart or power off this machine, one of two fixed operations;
            systemd runs it as root (regulus-power.service and
            regulus-agent-power.service), you do not need to
+  app      tools for app authors: 'regulus app check DIR' says whether an app
+           manifest is one this Regulus accepts (--json for tools)
   plugin   tools for plugin authors: 'regulus plugin check DIR' says whether a
            plugin directory is one this Regulus accepts (--json for tools)
   host-sync
