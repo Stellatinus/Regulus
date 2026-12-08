@@ -1,0 +1,17 @@
+/* ---------- database state, shown above everything, also before sign-in ---------- */
+.banner {
+  padding: 0.6rem 1rem;
+  font-size: 13.5px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.banner-danger {
+  border-left: 4px solid var(--crit);
+}
+
+.banner-ok {
+  border-left: 4px solid var(--ok);
+  color: var(--ok);
+}
+

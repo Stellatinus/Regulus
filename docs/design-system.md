@@ -8,7 +8,7 @@ The file has example data (eight made-up nodes, a fake ping, fake updates). It i
 
 | Piece | What it is | Code |
 |---|---|---|
-| **Tokens** | Graphite surfaces (`--bg #0e1014`, `--surface #161920`, `--surface-2 #1d212b`), text `#eef0f5`, white as the primary action, violet (`#8b5cf6`) for the mesh, green/amber/red for state. Inter and JetBrains Mono, bundled (the CSP allows no outside fonts). | `dashboard/src/styles.css` (top) |
+| **Tokens** | Graphite surfaces (`--bg #0e1014`, `--surface #161920`, `--surface-2 #1d212b`), text `#eef0f5`, white as the primary action, violet (`#8b5cf6`) for the mesh, green/amber/red for state. Inter and JetBrains Mono, bundled (the CSP allows no outside fonts). | `dashboard/src/styles/tokens.css` |
 | **Notch** | The island at the top, joined to the page edge by two concave fillets: the brand, the *n/m Online* pill and the account menu (Settings, sign out). The pill is also the connection indicator: while the live stream to the hub flows it is green and says *6/8 Online* (the hub is online, the nodes in part); while it does not it turns orange and says *Reconnecting…* (red after 60 seconds). There is no separate live-state text and no cog: Settings is in the account menu. | `Shell.tsx`, `shell/` (was `shell.css`) |
 | **Dock** | The floating bar at the bottom with the sections: Dashboard, Nodes, Services, Automations (only when switched on) and, after a divider, Admin. A section that needs a permission shows only to those who hold it. Below 680 px only the icons show. | `Shell.tsx` (`Dock`) |
 | **Nodes page** | One control bar (search with `/`, how many nodes are shown, filter popover, three views) and the nodes as cards, a compact list or the map of the mesh. | `NodesView.tsx`, `NodesTopology.tsx`, `topology.ts` |
@@ -167,6 +167,6 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 
 - **One component with variants, not many components.** A button is `Button` with a `variant`; a card is `Card`; a status word is `Pill` with a `tone`. Do not write `Button1`, `Button2` or a page-local copy. If a variant is missing, add it to the component.
 - **Use what exists.** Look in `components/` before writing markup or CSS. A new component adds to the set; it does not redraw in another look something that exists, unless there is a strict need that the pull request states.
-- **The look is V4's** (`regulus-console-v4.html`); classes and values map to the tokens in `styles.css`.
+- **The look is V4's** (`regulus-console-v4.html`); classes and values map to the tokens in `styles/tokens.css`.
 - **No data and no strings in a component.** Pages fetch; texts come as props or through `useT()`.
 - The list of components, with when to use each, is in `components/README.md` (#834).

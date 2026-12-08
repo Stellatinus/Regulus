@@ -1,12 +1,10 @@
-// @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { shellCss } from "./test-css";
+import { shellCss, stylesCss } from "./test-css";
 
 // The hub of the test is the working directory: vitest runs from dashboard/.
-const stylesheet = (): string => readFileSync("src/styles.css", "utf8") as string;
+const stylesheet = (): string => stylesCss();
 
-// An unclosed block in styles.css swallows every rule after it (#425: the
+// An unclosed block in src/styles/ swallows every rule after it (#425: the
 // step-up dialog lost its overlay and ended up at the bottom of the page).
 // rule returns the declarations of the first rule with exactly this selector.
 function rule(css: string, selector: string): string {
@@ -15,7 +13,7 @@ function rule(css: string, selector: string): string {
   return css.slice(start, css.indexOf("}", start));
 }
 
-describe("styles.css", () => {
+describe("styles/", () => {
   // One blur for every window and modal, so they all look alike (#595, #611).
   it("blurs the page behind every modal and window with the same token", () => {
     const css = stylesheet();
@@ -55,7 +53,7 @@ describe("styles.css", () => {
   });
 
   it("has no hand-written -webkit-backdrop-filter anywhere (#637)", () => {
-    for (const [file, text] of [["src/styles.css", stylesheet()], ["src/shell/", shellCss()]] as const) {
+    for (const [file, text] of [["src/styles/", stylesheet()], ["src/shell/", shellCss()]] as const) {
       expect(text, file).not.toMatch(/^\s*-webkit-backdrop-filter:/m);
     }
   });
