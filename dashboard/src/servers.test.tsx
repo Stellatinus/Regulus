@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, User } from "./api";
 import { FakeSocket } from "./fake-socket";
 import { LiveProvider } from "./LiveProvider";
-import { ServerPage } from "./ServerPage";
-import { agentCommand, installCommand, ServersPage } from "./ServersPage";
+import { ServerPage } from "./nodes";
+import { agentCommand, installCommand, ServersPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
 

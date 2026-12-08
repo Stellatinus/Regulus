@@ -15,7 +15,7 @@ import { Button, icons, Notice } from "./components";
 // The pages a first visit does not open are loaded when they are needed, so the
 // first paint carries the shell and the dashboard only (#602).
 const AutomationsPage = lazy(() => import("./AutomationsPage").then((m) => ({ default: m.AutomationsPage })));
-const ServersPage = lazy(() => import("./ServersPage").then((m) => ({ default: m.ServersPage })));
+const ServersPage = lazy(() => import("./nodes").then((m) => ({ default: m.ServersPage })));
 const SettingsPage = lazy(() => import("./SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const UsersPage = lazy(() => import("./users").then((m) => ({ default: m.UsersPage })));
 const ServicesPage = lazy(() => import("./ServicesPage").then((m) => ({ default: m.ServicesPage })));

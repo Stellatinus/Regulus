@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, PluginUI, User } from "./api";
 import { LiveProvider } from "./LiveProvider";
-import { ServerPage } from "./ServerPage";
+import { ServerPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
