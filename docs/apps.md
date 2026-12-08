@@ -1,6 +1,6 @@
 # Apps
 
-**Status: design (#288), not implemented.** The repository of apps, [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps), now exists (2026-11-29) but holds no app yet and no hub reads its index; see [The Regulus-Apps repository](#the-regulus-apps-repository). An **app** is third-party software (Plex, Radarr, Sonarr, TriliumNext…) that an administrator installs from the dashboard. It runs **in a container** (the decision of 2026-11-19, see [Managers, backends and apps](managers-and-apps.md)), keeps its data in a declared **volume**, and is **not** Regulus code and **not a plugin**: it needs no gRPC and no Regulus API. The container runtime is a backend of the **container manager** (Docker or Podman, #289); everything an app needs from the host (a firewall rule, a VPN, a mount) is asked of the matching **manager**, never done by the app.
+**Status: design (#288), not implemented.** The repository of apps, [Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps), exists (2026-11-29), and since 2026-12-06 the hub reads its signed index and installs an app of it from the Store page (#774; not verified on a real signed index or a real Docker); see [The Regulus-Apps repository](#the-regulus-apps-repository). An **app** is third-party software (Plex, Radarr, Sonarr, TriliumNext…) that an administrator installs from the dashboard. It runs **in a container** (the decision of 2026-11-19, see [Managers, backends and apps](managers-and-apps.md)), keeps its data in a declared **volume**, and is **not** Regulus code and **not a plugin**: it needs no gRPC and no Regulus API. The container runtime is a backend of the **container manager** (Docker or Podman, #289); everything an app needs from the host (a firewall rule, a VPN, a mount) is asked of the matching **manager**, never done by the app.
 
 ## The app manifest
 
@@ -71,7 +71,7 @@ The catalog is built, and **the index is written by `appctl` in [Regulus-Apps](h
 
 ## The Regulus-Apps repository
 
-The repository exists since 2026-11-29 with the structure of Regulus-Plugins, and it holds **apps and nothing else**: the store client, the container manager and the lifecycle are Regulus'. No workflow has run on GitHub, nothing is released, no app has a directory, and **no hub reads its index**. Where this page and the repository disagree, the design here wins and one of them is a bug.
+The repository exists since 2026-11-29 with the structure of Regulus-Plugins, and it holds **apps and nothing else**: the store client, the container manager and the lifecycle are Regulus'. The hub's store client reads its index (`internal/store/apps.go`, #774): the source `regulus-apps` is built in, pinned to this repository's own signing identity, and `POST /api/store/apps/{id}/install` installs a listed app by its digest-pinned manifest, validated as an official one (`apps.Service.InstallCatalog`). The Store's confirmation asks **which server** to install on (#824): each connected server is listed with whether Docker is ready there, one without Docker is shown with the reason and cannot be chosen, and the request carries `?node=` for the chosen one. Where this page and the repository disagree, the design here wins and one of them is a bug.
 
 **Layout.** `apps/<id>/` has `app.yaml` (the manifest above), `catalog.yaml`, `README.md`, `CHANGELOG.md`, `decisions.md`, an optional `icon.svg` and an optional `widgets/` folder (#498, not designed). `yanked.txt` lists yanked versions, which stay downloadable.
 
@@ -79,7 +79,7 @@ The repository exists since 2026-11-29 with the structure of Regulus-Plugins, an
 
 **The index** (`format` 1, key `apps`, as the plugin index has `plugins`) has, for each app, the title and description, `category`, `suggested`, `upstream` and `homepage`, and for each version: `channel`, `released_at`, the `regulus` range, the `images` it pulls (so the dashboard can show what will be pulled), its `permissions`, the `artifact` (url, sha256, size) and whether it is yanked. Because an app is text and the program is the image pulled by digest, **there is one package per version for every architecture**, not a list per OS and architecture. Signed with Sigstore by `publish-index.yml` at `refs/heads/main` and valid for 21 days. The store client will need a reader for it, and the signing identity pin of #502 applies to this repository too ([plugins/store.md](plugins/store.md#regulus-apps-and-regulus-automations-copy-the-index)).
 
-**What `appctl check` refuses** (and the container manager's validator will refuse the same, as a whole): an `x-regulus` key it does not know, an image without a digest, `privileged`, the host network, PID or IPC namespace, a capability other than `NET_BIND_SERVICE`, devices (a GPU is a declared resource), the runtime's socket, a host path (only `{{ volume.x }}` and `{{ resource.x }}`), a secret written as a value in an environment variable, a build, and a title or description missing in English or Italian. **Not checked:** that a digest exists in its registry, that the image is the one the app claims, that a healthcheck works. **These rules are a copy of a design, not of a parser**: Regulus has no manifest parser yet, so they can drift; the fix is a `regulus app check` that CI runs, as for plugins (#500).
+**What the validator refuses** (the container manager's, as a whole; `regulus app check` prints each finding with its code): an `x-regulus` key it does not know, an image without a digest, `privileged`, the host network, PID or IPC namespace, a capability other than `NET_BIND_SERVICE`, devices (a GPU is a declared resource), the runtime's socket, a host path (only `{{ volume.x }}` and `{{ resource.x }}`), a secret written as a value in an environment variable, a build, and a title or description missing in English or Italian. **Not checked:** that a digest exists in its registry, that the image is the one the app claims, that a healthcheck works. **These rules are no longer a copy** (Regulus-Apps#21): the validator is `internal/apps`, `regulus app check DIR` runs it, and the CI of Regulus-Apps builds Regulus and calls it on every app and before the index is signed; `appctl` keeps only the store-only checks.
 
 **`catalog.yaml`** holds `category` (a closed list, proposed: `backup`, `development`, `files`, `home`, `media`, `monitoring`, `network`, `productivity`, `security`, `tools`; the Italian names are Regulus' to translate), `suggested` (set by the maintainers, never by the app) and `upstream`. It is outside the manifest on purpose: Regulus reads `x-regulus` strictly.
 
@@ -165,6 +165,7 @@ The first slice (`internal/apps`, the **Apps** page of the dashboard, permission
 - **Docker check.** The page's runtime card says whether `docker`, its Compose plugin and the daemon are there. The program and the plugin are read without privileges; only the root helper can reach the daemon (nothing but the helper ever gets the socket), so the helper writes `status.json` in the apps directory and *Check again* reads it.
 - **Install Docker.** If Docker is missing the card offers to install it, after a dialog that names the system and the packages and asks for the password again. Only the distribution's own packages are used (Debian and Ubuntu: `docker.io` and `docker-compose-v2`, falling back to `docker-compose-plugin`; Fedora: `moby-engine` and `docker-compose`); no repository or key is added and nothing is downloaded from elsewhere. Any other system, **Alpine included** (Docker there is `apk add docker docker-cli-compose` under OpenRC, not planned yet), is refused without a change and told to install Docker by hand. The plan shown is the one **of the chosen node**, read from its own `os-release`.
 - **Requirements.** `x-regulus.requires` lists what an app needs; `docker` is the only value today. An app whose requirement is missing is not installed, the refusal says what is missing, and the dialog offers the install.
+- **Automated apps** (#810, below) are the other way to add one's own app: from a public GitHub repository, with a field for every variable. *Add a custom app* stays as described here.
 - **Custom apps.** *Add a custom app* takes **a Compose file, not a Dockerfile**: a Dockerfile builds an image, a compose file runs images, and apps never build. The file is checked first (`POST /api/apps/custom/check`, nothing is written), then installed. The checks are the validator of #410: privileged mode, the host network or PID namespace, devices, the runtime's socket, host paths and `build:` refuse the whole file; an image without a digest is a warning in a custom app (an error in an official one); the findings have stable codes with English and Italian texts.
 - **Lifecycle.** Install, start, stop, restart and remove (keep the data, or delete it with the name typed). Each is a request file read by the root helper, a closed list of seven operations (`regulus-apps.path` on the hub's server, `regulus-agent-apps.path` on an agent); the helper validates the manifest again. The files of an app are in `/var/lib/regulus-apps/<id>/`, owned by root. Every change is audited (`app_*`, `apps_*`); on a node the audit target is `<node id>/<app>`.
 
@@ -184,6 +185,54 @@ The hub never connects to a node and never touches its Docker. The agent of the 
 An agent of the previous release does not report apps and answers the command "unsupported command": the page says it is too old. A node that is not connected has no actions. An installation updated from the dashboard gets the helper's units from `host-sync` (`docs/updates.md`).
 
 **Not in this slice**, and designed in issues: what an app is and its settings (Regulus-Apps#16 and #17); networks shared between apps (#744), port conflicts and assignment (#745), the settings form drawn from the index (#746), other requirements and dependencies (#747), edit, import and secrets for custom apps (#749); the catalog and its signature (#465); updates with rollback; the firewall and the reverse proxy; moving an app between nodes (#733). Verified only by tests against a fake runtime, not on a real Docker or a real remote node: see #741, #742 and #755.
+
+## Automated apps (#810)
+
+**Status: built (2026-12-07), run only against a fake GitHub and a fake runtime** ([`[Test]` #817](https://github.com/Stellatinus/Regulus/issues/817)). There are two ways to make an app of your own from the Apps panel, and they are different on purpose:
+
+| | Custom app | Automated app |
+|---|---|---|
+| Starts from | a Compose file the person pastes (and, where a repository gives nothing to read, the image) | the address of a **public GitHub repository** |
+| Who reads the Docker files | the person | the hub |
+| The form | the text of the file | **a field for every variable** the reading found |
+| Marked in the list | *Custom* | *Automated*, with the button *Request to add it to the Store* |
+| Changed by this feature | not at all | new |
+
+**The interface says it plainly: only public repositories are supported for now.** No account and no key is sent to GitHub, so a private repository looks missing (`404 github_not_found`).
+
+### What the hub reads
+
+`POST /api/apps/automated/analyze` with `{url}` (`apps.manage`; the browser cannot do it, the dashboard's CSP allows no outside host). The address is `https://github.com/<owner>/<repo>`, optionally `/tree/<branch or tag>/<folder>`; any other host, a user name or a port in it, or a path that climbs out is refused before anything is asked. The hub asks GitHub's API for the default branch and the list of files, then fetches at most **8 files of 256 KiB** from `raw.githubusercontent.com`: the shallowest Compose file (`compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`; the others are named in a note and not read), the Dockerfiles that file builds (up to five; a repository with a Dockerfile and no Compose file gets a service written from it: `EXPOSE`, `ENV` and `VOLUME`) and an env example (`.env.example` and its kind). **Nothing is run**; GitHub's limit of 60 requests an hour without an account is reported (`429 github_rate_limited`), not worked around.
+
+It answers with:
+
+- **components**, one per service: image or build, ports, volumes, networks, `depends_on`;
+- **fields**, one per thing that can be set, each with a stable id, its default and, when its name or value looks private (a secret by its name, an e-mail or IP address, an address with a password), `private_hint`: the **image** of a service, the **host side of a published port**, the **source of a mount**, every **environment variable** (also the ones an `env_file` would give, taken from the env example) and every **`${VAR}`** the file uses anywhere else. A `${VAR:-default}` is resolved with the env example first, then its default; `${VAR:?message}` makes the field required;
+- **notes**, what the reading changed so that Regulus accepts the file, each with a stable code and a text in both languages: the `build` section is not used, `container_name`, `deploy`, `links` and networks are left out (Regulus makes the networks of apps), a path of the host is kept inside the app's directory (`./<name>`), a mount of the runtime's socket is dropped, other Compose files were not read;
+- a **template**: the Compose file in which each field is the placeholder `{{ field.<id> }}`.
+
+**A service that only builds** (no `image`) is not guessed: it gets an image field that is **required**, and the repository's Dockerfile is only read for its `EXPOSE`, `ENV` and `VOLUME`. Whether Regulus should build from the source or take the project's release image is open ([#815](https://github.com/Stellatinus/Regulus/issues/815)); V4 draws the second as *Hybrid mode*, greyed, and so does the builder.
+
+### What the person does
+
+The screen is V4's "Crea Nuova App Custom" ([design system](design-system.md#fourth-version-v4-2026-12-07)): name, server, short description and the repository on the left; on the right the fields in three cards, *Package and network*, *Environment variables* and *Volumes and paths*, and a switch to the *Single document* (the generated file, read only). Each variable can have a **description, optional and empty by default**, and a flag **Private information**. A variable can be added by hand (*+ Variable*) or removed. *Create and install the app* renders the file (`POST /api/apps/automated/render`: the values go into the template, a `$` is escaped for Compose, a port or a mount left empty leaves the file, the top-level volumes are the named volumes the services use), checks it as a custom app **on the chosen server** and, if it has no error, installs it with the custom install (step-up, the same helper). The file begins with a comment that names the repository and the reference.
+
+### Offering the app to the Store (#813)
+
+The button *Request to add it to the Store* (the maintainer's "Convert in issue") opens V4's dialog "Proponi al Regulus Store":
+
+1. Every setting is listed with a checkbox **Private information**. What the reading found private-looking, what the person flagged in the builder and any path of the host start ticked; the person decides.
+2. A **preview** shows the text: a flagged value is replaced by `‹private information›` in the table and left out of the JSON block, a flagged image is not named, and the host side of ports and paths is never listed. The descriptions are sent as written (the dialog says so).
+3. **Now:** the button copies the formatted text (title `[Store request] <name>`, source and reference, components, settings with their descriptions, a machine-readable JSON block) and opens GitHub's new-issue page of [Stellatinus/Regulus-Apps](https://github.com/Stellatinus/Regulus-Apps) in a new tab; the person submits it with their own account. **Regulus sends nothing.** A text too long for an address is copied and the page opens with the title only.
+4. **Later (to decide, [#814](https://github.com/Stellatinus/Regulus/issues/814)):** open the issue automatically, with the person's GitHub account or with a key of the project that can only write issues; the second needs a relay, because a key inside every installation would not be secret. The receiving side (an issue form, a label, how a request becomes an app) is Stellatinus/Regulus-Apps#25.
+
+### What is kept, and where
+
+After the install the dashboard keeps, **in this browser**, the repository, the reference and every setting with its description and flag, so that the button works later; the value of a setting that is flagged or looks private is **not kept**. A browser that clears its data loses the button, not the app. Keeping this on the hub with the app is [#818](https://github.com/Stellatinus/Regulus/issues/818). The app itself is an ordinary custom app (`custom: true`): nothing of the above reaches the helper or the stored manifest.
+
+### How this sits with "Regulus carries no app"
+
+The rule above ("Where things belong") still holds: nothing here knows an app by name, nothing is published, and the catalog and the importer for it (`appctl import`, Regulus-Apps#19) stay in Regulus-Apps. What is new is that **the hub reads one public repository when its administrator asks, to fill a form for that administrator's own app**. The two readers follow the same mapping ideas (digests aside: an automated app is a custom app, so an image without a digest is a warning) but are separate code until the rules are shared (Regulus-Apps#21).
 
 ## Implementation issues
 

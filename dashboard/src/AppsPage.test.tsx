@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, type AppsApp, type AppsCheck, type AppsOverview, type AppsRuntime, type User } from "./api";
-import { appsErrorText, AppsPanel, APPS_PERMISSION, findingText } from "./AppsPage";
+import { appsErrorText, AppsPanel, APPS_PERMISSION, findingText } from "./apps";
 import { en } from "./i18n/en";
 import { it as itTexts } from "./i18n/it";
 import { LanguageProvider } from "./i18n";

@@ -124,8 +124,7 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Gestire gli account: creare, disabilitare, eliminare, reimpostare password e due fattori, e la politica dei due fattori",
   "users.perm.roles.manage": "Creare, modificare ed eliminare ruoli",
   "users.perm.audit.read": "Leggere il registro delle attività",
-  "users.perm.tokens.create":
-    "Creare, vedere e revocare i propri token API",
+  "users.perm.tokens.create": "Creare, vedere e revocare i propri token API",
   "users.perm.tokens.manage":
     "Vedere e revocare i token API di chiunque, e creare token che non scadono mai",
   "users.perm.inventory.read":
@@ -135,20 +134,24 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.perm.backup.create":
     "Creare e scaricare un backup cifrato dell'hub: il database, le chiavi e l'autorità di certificazione",
   "users.perm.alerts.read": "Vedere gli allarmi e le regole che li generano",
-  "users.perm.alerts.acknowledge": "Prendere in carico un allarme: dire che qualcuno lo ha visto",
+  "users.perm.alerts.acknowledge":
+    "Prendere in carico un allarme: dire che qualcuno lo ha visto",
   "users.perm.settings.view":
     "Vedere le impostazioni di sistema dell'hub: funzioni, rete, database e metriche",
   "users.perm.terminal.open":
     "Aprire un terminale su un server dal browser, sui server che hanno attivato l'accesso SSH",
-  "users.perm.alerts.manage": "Cambiare le regole degli allarmi: cosa genera un allarme, da quale livello e per quanto tempo",
+  "users.perm.alerts.manage":
+    "Cambiare le regole degli allarmi: cosa genera un allarme, da quale livello e per quanto tempo",
   "users.roleDesc.admin": "Tutto, compresi account e ruoli",
   "users.roleDesc.operator": "Lavora con i server; non gestisce gli account",
   "users.roleDesc.viewer": "Sola lettura",
   "users.event.terminal_opened": "terminale aperto",
   "users.event.terminal_closed": "terminale chiuso",
   "users.event.terminal_denied": "terminale rifiutato",
-  "users.perm.apps.manage": "Vedere le app, installare Docker, aggiungere un'app da un file Compose e avviare, fermare e rimuovere le app (richiede di nuovo la password)",
-  "users.perm.servers.power": "Riavviare o spegnere un server dalla sua finestra (richiede di nuovo la password)",
+  "users.perm.apps.manage":
+    "Vedere le app, installare Docker, aggiungere un'app da un file Compose e avviare, fermare e rimuovere le app (richiede di nuovo la password)",
+  "users.perm.servers.power":
+    "Riavviare o spegnere un server dalla sua finestra (richiede di nuovo la password)",
   "users.event.node_restart_requested": "riavvio del server richiesto",
   "users.event.node_shutdown_requested": "spegnimento del server richiesto",
   "users.event.node_power_result": "riavvio o spegnimento: esito",
@@ -202,12 +205,19 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.terminal_over_http_changed": "terminale via HTTP cambiato",
   "users.event.two_factor_reset": "due fattori reimpostati",
   "users.event.update_agent_failed": "aggiornamento del server non riuscito",
+  "users.event.update_host_repair_failed":
+    "riparazione di unit e impostazioni mancanti non riuscita",
+  "users.event.update_host_repair_requested":
+    "riparazione di unit e impostazioni mancanti richiesta",
+  "users.event.update_host_repaired": "unit e impostazioni mancanti riparate",
   "users.event.update_agent_updated": "server aggiornato",
   "users.event.update_apt_apply_started": "aggiornamento dei pacchetti avviato",
   "users.event.update_apt_failed": "operazione sui pacchetti fallita",
   "users.event.update_apt_finished": "esecuzione sui pacchetti terminata",
-  "users.event.update_apt_refresh_started": "aggiornamento delle liste dei pacchetti avviato",
-  "users.event.update_apt_server_done": "passo sui pacchetti di un server terminato",
+  "users.event.update_apt_refresh_started":
+    "aggiornamento delle liste dei pacchetti avviato",
+  "users.event.update_apt_server_done":
+    "passo sui pacchetti di un server terminato",
   "users.event.update_applied": "aggiornamento installato",
   "users.event.update_apply_failed":
     "installazione dell'aggiornamento non riuscita",
@@ -273,10 +283,14 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.agents_off": "{servers} server remoti erano collegati",
   "users.detail.code.port": "porta {port}",
   "users.detail.code.apt_refresh_started": "{servers} server",
-  "users.detail.code.apt_apply_security": "{servers} server, solo aggiornamenti di sicurezza",
-  "users.detail.code.apt_apply_all": "{servers} server, tutti gli aggiornamenti",
-  "users.detail.code.apt_refreshed": "liste aggiornate: {upgradable} da aggiornare, {security} di sicurezza",
-  "users.detail.code.apt_upgraded": "aggiornato: restano {upgradable} da aggiornare, {security} di sicurezza",
+  "users.detail.code.apt_apply_security":
+    "{servers} server, solo aggiornamenti di sicurezza",
+  "users.detail.code.apt_apply_all":
+    "{servers} server, tutti gli aggiornamenti",
+  "users.detail.code.apt_refreshed":
+    "liste aggiornate: {upgradable} da aggiornare, {security} di sicurezza",
+  "users.detail.code.apt_upgraded":
+    "aggiornato: restano {upgradable} da aggiornare, {security} di sicurezza",
   "users.detail.code.apt_failed": "{detail}",
   "users.detail.code.apt_finished_done": "completato",
   "users.detail.code.apt_finished_failed": "fallito",
@@ -306,11 +320,15 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.alert_resolved": "{condition} su {server}: {reason}",
   "users.detail.code.alert_acknowledged": "{condition} su {server}",
   "users.detail.code.alert_channel_created": "{channel} ({kind}) creato",
-  "users.detail.code.alert_channel_changed": "{channel} ({kind}): modificati {fields}",
+  "users.detail.code.alert_channel_changed":
+    "{channel} ({kind}): modificati {fields}",
   "users.detail.code.alert_channel_deleted": "{channel} ({kind}) eliminato",
-  "users.detail.code.alert_channel_test_sent": "{channel} ({kind}): messaggio di prova inviato",
-  "users.detail.code.alert_channel_test_failed": "{channel} ({kind}): messaggio di prova non consegnato",
-  "users.detail.code.alert_rule_changed": "{condition}: attiva {enabled}, soglia {threshold}, critica {critical}, per {duration} s, {severity}",
+  "users.detail.code.alert_channel_test_sent":
+    "{channel} ({kind}): messaggio di prova inviato",
+  "users.detail.code.alert_channel_test_failed":
+    "{channel} ({kind}): messaggio di prova non consegnato",
+  "users.detail.code.alert_rule_changed":
+    "{condition}: attiva {enabled}, soglia {threshold}, critica {critical}, per {duration} s, {severity}",
   "users.alertCondition.agent_offline": "Server non raggiungibile",
   "users.alertCondition.disk_full": "Disco pieno",
   "users.alertCondition.memory_high": "Memoria alta",
@@ -325,12 +343,16 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.alertSeverity.critical": "critico",
   "users.alertOn": "sì",
   "users.alertOff": "no",
-  "users.detail.code.alert_delivery_failed": "consegna a {channel} ({kind}) non riuscita dopo {attempts} tentativi; vedi il log dell'hub",
-  "users.detail.code.backup_restored": "backup fatto il {time} dalla versione {version}",
+  "users.detail.code.alert_delivery_failed":
+    "consegna a {channel} ({kind}) non riuscita dopo {attempts} tentativi; vedi il log dell'hub",
+  "users.detail.code.backup_restored":
+    "backup fatto il {time} dalla versione {version}",
   "users.detail.code.terminal_opened": "come {account}",
-  "users.detail.code.terminal_closed": "{reason}, {seconds} s, {bytes_in} B digitati, {bytes_out} B mostrati",
+  "users.detail.code.terminal_closed":
+    "{reason}, {seconds} s, {bytes_in} B digitati, {bytes_out} B mostrati",
   "users.detail.code.terminal_denied": "{reason}",
   "users.detail.code.node_ssh_enabled": "account {account}",
   "users.detail.code.node_ssh_disabled": "account {account}",
-  "users.detail.code.api_token_rate_limited": "troppe verifiche di token fallite da questo indirizzo",
+  "users.detail.code.api_token_rate_limited":
+    "troppe verifiche di token fallite da questo indirizzo",
 };

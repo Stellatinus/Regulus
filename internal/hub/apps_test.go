@@ -11,6 +11,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/store"
 )
 
 // fakeApps is an AppsManager that records what it was asked and answers with
@@ -49,6 +50,9 @@ func (f *fakeApps) InstallRuntime(_ context.Context, by string) (apps.Outcome, e
 }
 func (f *fakeApps) InstallCustom(_ context.Context, by, name, _ string) (apps.Outcome, error) {
 	return f.rec("install " + name + " by " + by)
+}
+func (f *fakeApps) InstallCatalog(_ context.Context, by, id, _ string) (apps.Outcome, error) {
+	return f.rec("catalog " + id + " by " + by)
 }
 func (f *fakeApps) Start(_ context.Context, _, id string) (apps.Outcome, error) {
 	return f.rec("start " + id)
@@ -214,5 +218,156 @@ func TestAppsWithoutAuthHandlersStillRefuseNil(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/apps", nil))
 	if rec.Code != http.StatusConflict {
 		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}
+
+type fakeAppSource struct {
+	err   error
+	asked []string
+}
+
+func (f *fakeAppSource) AppPackage(_ context.Context, id, version string) (store.AppPackage, error) {
+	f.asked = append(f.asked, id+"@"+version)
+	if f.err != nil {
+		return store.AppPackage{}, f.err
+	}
+	return store.AppPackage{ID: id, Version: "0.1.0", Source: store.AppsName, Manifest: "name: " + id + "\n"}, nil
+}
+
+func storeAppsAPI(t *testing.T, role auth.Role, src StoreAppSource, m *fakeApps) *api {
+	t.Helper()
+	h := startHub(t)
+	a := newAPI(t, h, role)
+	var nodes AppsNodes
+	if m != nil {
+		nodes = m
+	}
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, StoreApps: src, Apps: nodes})
+	return a
+}
+
+func TestInstallingAnAppFromTheStore(t *testing.T) {
+	src, f := &fakeAppSource{}, &fakeApps{}
+	a := storeAppsAPI(t, auth.RoleAdmin, src, f)
+	proof(t, a)
+	if rec := a.do("POST", "/api/store/apps/ntfy/install", map[string]string{"version": "0.1.0"}); rec.Code != http.StatusOK {
+		t.Fatalf("install = %d %s", rec.Code, rec.Body)
+	}
+	if got := strings.Join(src.asked, "|"); got != "ntfy@0.1.0" {
+		t.Errorf("package asked for %q", got)
+	}
+	if got := strings.Join(f.calls, "|"); got != "catalog ntfy by admin" {
+		t.Errorf("calls = %q", got)
+	}
+	// The node is the Apps page's: a server that does not exist is a 404.
+	if rec := a.do("POST", "/api/store/apps/ntfy/install?node=ghost", struct{}{}); rec.Code != http.StatusNotFound {
+		t.Errorf("ghost node = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestInstallingAnAppFromTheStoreRefusals(t *testing.T) {
+	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
+		a := storeAppsAPI(t, role, &fakeAppSource{}, &fakeApps{})
+		if rec := a.do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusForbidden {
+			t.Errorf("%s = %d, want 403", role, rec.Code)
+		}
+	}
+	// The package is refused: the apps service is never reached.
+	f := &fakeApps{}
+	src := &fakeAppSource{err: &store.Error{CodeStr: store.ErrCodeAppNotFound, Msg: "no source offers an app called nothing"}}
+	a := storeAppsAPI(t, auth.RoleAdmin, src, f)
+	proof(t, a)
+	if rec := a.do("POST", "/api/store/apps/nothing/install", struct{}{}); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), store.ErrCodeAppNotFound) {
+		t.Errorf("unknown app = %d %s", rec.Code, rec.Body)
+	}
+	src.err = &store.Error{CodeStr: store.ErrCodeDownload, Msg: "the package does not match"}
+	if rec := a.do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusBadGateway {
+		t.Errorf("bad package = %d %s", rec.Code, rec.Body)
+	}
+	if len(f.calls) != 0 {
+		t.Errorf("reached the apps service: %v", f.calls)
+	}
+	// No store of apps, no apps service.
+	if rec := storeAppsAPI(t, auth.RoleAdmin, nil, &fakeApps{}).do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusConflict {
+		t.Errorf("no source = %d", rec.Code)
+	}
+}
+
+// fakeAnalyzer answers like the apps' GitHub reader.
+type fakeAnalyzer struct {
+	url string
+	a   *apps.Analysis
+	err error
+}
+
+func (f *fakeAnalyzer) Analyze(_ context.Context, url string) (*apps.Analysis, error) {
+	f.url = url
+	return f.a, f.err
+}
+
+func automatedAPI(t *testing.T, role auth.Role, m *fakeApps, src AppsAnalyzer) *api {
+	t.Helper()
+	h := startHub(t)
+	a := newAPI(t, h, role)
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Apps: m, AppsSource: src})
+	return a
+}
+
+func TestAutomatedAnalyze(t *testing.T) {
+	f := &fakeAnalyzer{a: &apps.Analysis{Fields: []apps.Field{{ID: "image.web", Kind: "image"}}, Components: []apps.Component{}, Notes: []apps.Note{}}}
+	a := automatedAPI(t, auth.RoleAdmin, &fakeApps{}, f)
+	rec := a.do("POST", "/api/apps/automated/analyze", map[string]string{"url": "https://github.com/acme/web"})
+	if rec.Code != http.StatusOK || f.url != "https://github.com/acme/web" || !strings.Contains(rec.Body.String(), `"image.web"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for code, want := range map[string]int{
+		apps.ErrGitHubURL: 400, apps.ErrGitHubNotFound: 404, apps.ErrGitHubRate: 429,
+		apps.ErrGitHubNoDocker: 422, apps.ErrGitHubDown: 502,
+	} {
+		f.a, f.err = nil, &apps.AnalyzeError{Code: code, Msg: "x"}
+		rec := a.do("POST", "/api/apps/automated/analyze", map[string]string{"url": "u"})
+		if rec.Code != want || !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%s: %d %s", code, rec.Code, rec.Body)
+		}
+	}
+	if rec := a.do("POST", "/api/apps/automated/analyze", map[string]any{"url": "u", "x": 1}); rec.Code != http.StatusBadRequest {
+		t.Errorf("unknown field: %d", rec.Code)
+	}
+}
+
+func TestAutomatedNeedsThePermission(t *testing.T) {
+	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
+		a := automatedAPI(t, role, &fakeApps{}, &fakeAnalyzer{})
+		for _, p := range []string{"/api/apps/automated/analyze", "/api/apps/automated/render"} {
+			if rec := a.do("POST", p, map[string]string{}); rec.Code != http.StatusForbidden {
+				t.Errorf("%s %s = %d, want 403", role, p, rec.Code)
+			}
+		}
+	}
+}
+
+func TestAutomatedRender(t *testing.T) {
+	f := &fakeApps{}
+	a := automatedAPI(t, auth.RoleAdmin, f, &fakeAnalyzer{})
+	tpl := "services:\n  web:\n    image: \"{{ field.image.web }}\"\n    ports:\n      - \"{{ field.port.web.0 }}:80\"\n"
+	body := map[string]any{"name": "acme", "template": tpl, "values": map[string]string{"image.web": "traefik/whoami:v1", "port.web.0": "8080"}, "source": "https://github.com/acme/web@main"}
+	rec := a.do("POST", "/api/apps/automated/render", body)
+	var got struct {
+		OK      bool   `json:"ok"`
+		Compose string `json:"compose"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || !got.OK || !strings.Contains(got.Compose, "8080:80") || !strings.Contains(got.Compose, "name: acme") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if len(f.calls) != 1 || f.calls[0] != "check acme" {
+		t.Errorf("the file must be checked as a custom app: %v", f.calls)
+	}
+	body["values"] = map[string]string{}
+	if rec := a.do("POST", "/api/apps/automated/render", body); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), apps.ErrGitHubBadRender) {
+		t.Errorf("a missing value: %d %s", rec.Code, rec.Body)
+	}
+	body["name"] = "A B"
+	if rec := a.do("POST", "/api/apps/automated/render", body); rec.Code != http.StatusBadRequest {
+		t.Errorf("a bad name: %d %s", rec.Code, rec.Body)
 	}
 }

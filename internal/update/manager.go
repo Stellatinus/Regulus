@@ -172,6 +172,13 @@ type Status struct {
 	// Absent when there is nothing to tell (#254).
 	Host *HostDrift `json:"host,omitempty"`
 
+	// HostRepair is the last repair of the host that was asked for from the
+	// dashboard, and HostRepairing is true from the request until the helper
+	// has reported. Both are about units, directories and settings, never
+	// about installing a version.
+	HostRepair    *HostRepairResult `json:"host_repair,omitempty"`
+	HostRepairing bool              `json:"host_repairing,omitempty"`
+
 	// LowerLevel is set when the release an installation would put on this
 	// hub (the downloaded one, or else the newest on the channel) is of a less
 	// stable level than the one the hub runs now (#487): installing it needs an
@@ -224,6 +231,19 @@ type Status struct {
 type HostDrift struct {
 	Differ  []string `json:"differ,omitempty"`
 	Missing []string `json:"missing,omitempty"`
+	// Items are the things this version needs on the machine that it lacks or
+	// has wrong, each with whether the dashboard can repair it
+	// (hostsync.Check): units, directories, settings.
+	Items []HostItem `json:"items,omitempty"`
+}
+
+// HostItem is one item of HostDrift.Items.
+type HostItem struct {
+	ID      string `json:"id"`
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
+	Status  string `json:"status"`
+	Fixable bool   `json:"fixable"`
 }
 
 // hostDriftEvery is how long an answer of Options.HostDrift is kept.
@@ -240,7 +260,7 @@ func (m *Manager) hostDrift() *HostDrift {
 		d := m.opts.HostDrift()
 		m.drift, m.driftAt = d, now
 	}
-	if len(m.drift.Differ) == 0 && len(m.drift.Missing) == 0 {
+	if len(m.drift.Differ) == 0 && len(m.drift.Missing) == 0 && len(m.drift.Items) == 0 {
 		return nil
 	}
 	d := m.drift
@@ -644,6 +664,7 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 // Status reports the current state.
 func (m *Manager) Status(ctx context.Context) (Status, error) {
 	m.syncApply(ctx)
+	m.syncRepair(ctx)
 	set, err := m.Settings(ctx)
 	if err != nil {
 		return Status{}, err
@@ -1011,9 +1032,17 @@ func (m *Manager) applyStatus(st *Status) {
 		return
 	}
 	st.ApplyEnabled = true
-	if req, ok := ReadRequest(m.opts.ApplyDir); ok {
+	if req, ok := ReadRequest(m.opts.ApplyDir); ok && req.Action == ActionHostRepair {
+		st.HostRepairing = true
+	} else if ok {
 		st.Applying = true
 		st.ApplyStalled = m.opts.Now().Sub(req.RequestedAt) > applyStall
+	}
+	if r, ok := ReadHostRepair(m.opts.ApplyDir); ok {
+		st.HostRepair = &r
+		if r.State == RepairQueued && m.opts.Now().Sub(r.At) < installingMax {
+			st.HostRepairing = true
+		}
 	}
 	if res, ok := ReadResult(m.opts.ApplyDir); ok {
 		if res.Outcome == OutcomeInstalling {
@@ -1045,6 +1074,9 @@ func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Stat
 	switch {
 	case st.Applying:
 		return Status{}, ErrApplying
+	case st.HostRepairing:
+		// One request file: an update must not replace a repair waiting in it.
+		return Status{}, ErrRepairBusy
 	case st.Staged == nil:
 		return Status{}, ErrNothingToApply
 	case st.Staged.Verified != VerifiedSignature:

@@ -11,6 +11,7 @@ import (
 // Codes of an Error, part of the API (docs/http-api.md).
 const (
 	ErrCodeNotFound         = "plugin_not_found"
+	ErrCodeAppNotFound      = "app_not_found"
 	ErrCodeSourceAmbiguous  = "source_ambiguous"
 	ErrCodeSourceUnknown    = "source_unknown"
 	ErrCodeSourceUnavail    = "source_unavailable"
@@ -106,15 +107,8 @@ func (s *Service) Resolve(ctx context.Context, id, version, source string) (Offe
 		if source != "" && src.Name != source {
 			continue
 		}
-		st := s.st[src.Name]
-		if st == nil {
-			st = &sourceState{}
-			s.st[src.Name] = st
-		}
-		if st.tried.IsZero() || now.Sub(st.tried) >= s.o.TTL {
-			s.refresh(ctx, src, st)
-		}
-		if !st.have || !now.Before(st.index.Expires) {
+		st := s.state(ctx, src, now, false)
+		if !st.have || !now.Before(st.expires) {
 			unavailable = append(unavailable, src.Name)
 			continue
 		}

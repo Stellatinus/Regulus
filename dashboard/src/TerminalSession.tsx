@@ -10,6 +10,7 @@ import { ApiError, REAUTH_REQUIRED, apiErrorText, requestTerminalTicket, termina
 import { useT } from "./i18n";
 import { createTerminalSocket, parseClosed, type TerminalSocket } from "./terminalSocket";
 import { DONE_OSC, STEP_TIMEOUT_MS, chainOutcome, parseDone, stepLine, type ChainState } from "./terminalChain";
+import { Button } from "./components";
 
 export type SessionState = "closed" | "opening" | "connecting" | "live";
 
@@ -342,11 +343,11 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
             <span className={`status-dot ${pill.cls}`} aria-hidden="true" />
             {pill.text}
           </span>
-          <button type="button" className="ssh-close" aria-label={t("nodes.terminal.session.closeTerminal")} title={t("nodes.terminal.session.closeTerminal")} onClick={onClose}>
+          <Button className="ssh-close" aria-label={t("nodes.terminal.session.closeTerminal")} title={t("nodes.terminal.session.closeTerminal")} onClick={onClose}>
             <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M5 5l10 10M15 5L5 15" />
             </svg>
-          </button>
+          </Button>
         </div>
       </div>
       <div className="ssh-quick-bar">
@@ -356,8 +357,7 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
           const outcome = chain?.command.id === c.id ? chainOutcome(chain) : null;
           return (
             <span key={c.id} className="ssh-chip-group">
-              <button
-                type="button"
+              <Button
                 className={`ssh-chip${mine ? " running" : ""}${outcome ? ` ${outcome}` : ""}`}
                 disabled={state !== "live" || running !== null}
                 title={t("nodes.terminal.quick.run", { name: c.name, count: c.steps.length })}
@@ -365,11 +365,11 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
               >
                 {c.name}
                 {mine && <span className="ssh-chip-progress">{t("nodes.terminal.quick.progress", { step: mine.step, total: c.steps.length })}</span>}
-              </button>
+              </Button>
               {mine && (
-                <button type="button" className="ssh-chip stop" aria-label={t("nodes.terminal.quick.stopLabel", { name: c.name })} onClick={stopQuick}>
+                <Button className="ssh-chip stop" aria-label={t("nodes.terminal.quick.stopLabel", { name: c.name })} onClick={stopQuick}>
                   {t("nodes.terminal.quick.stop")}
-                </button>
+                </Button>
               )}
             </span>
           );
@@ -392,9 +392,9 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
               <>
                 <strong>{t("nodes.terminal.session.closedTitle")}</strong>
                 <p>{reasonText(reason, t)}</p>
-                <button type="button" className="primary-cta-btn" ref={openAgain} onClick={() => void open()}>
+                <Button variant="cta" ref={openAgain} onClick={() => void open()}>
                   {t("nodes.terminal.session.openAgain")}
-                </button>
+                </Button>
               </>
             )}
           </div>

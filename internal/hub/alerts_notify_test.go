@@ -216,7 +216,10 @@ func TestADeliveryThatGivesUpIsAuditedWithoutItsReason(t *testing.T) {
 			}
 		}
 	}
-	// The email, on the other channel, went through.
+	// The email, on the other channel, went through. The channels are delivered
+	// in parallel and the webhook gives up after a few milliseconds, while the
+	// email goes through STARTTLS: wait for it instead of reading it at once.
+	waitUntil(t, "the email", func() bool { return len(smtp.Sent()) >= 1 })
 	if len(smtp.Sent()) != 1 {
 		t.Errorf("%d emails, want 1", len(smtp.Sent()))
 	}

@@ -111,6 +111,21 @@ func run(ctx context.Context, name string, args ...string) error {
 // install theirs the root helper of the system packages (#451), and, on any
 // node where SSH access is already on, its sshd drop-in and sudoers file.
 func Sync(ctx context.Context, o Options) (changes []string, err error) {
+	return repair(ctx, o, scope{all: true})
+}
+
+// scope says what a run may change: everything (Sync, after an update) or only
+// the items an administrator chose (Repair, from the dashboard).
+type scope struct {
+	all bool
+	ids map[string]bool
+}
+
+func (s scope) has(id string) bool { return s.all || s.ids[id] }
+
+// repair is Sync and Repair: the steps are the same, so a thing a version needs
+// is listed once, and what Check reports is what a run fixes.
+func repair(ctx context.Context, o Options, sc scope) (changes []string, err error) {
 	if o.Run == nil {
 		o.Run = run
 	}
@@ -119,7 +134,7 @@ func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	fail := func(e error) { errs = append(errs, e) }
 	// Independent of the hub's helpers: it applies to a server that runs only
 	// the agent too. Where SSH access is off it creates nothing.
-	if o.NodeAccess != nil {
+	if o.NodeAccess != nil && sc.all {
 		nc, nerr := o.NodeAccess(ctx)
 		for _, c := range nc {
 			note("ssh access: %s", c)
@@ -130,18 +145,17 @@ func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	}
 	// Only a machine that installs updates from the dashboard has the root
 	// helpers; the installer and the package decide the same way.
-	isHub := o.Run(ctx, "systemctl", "is-enabled", "--quiet", hubUpdateUnit) == nil
-	isAgent := o.Run(ctx, "systemctl", "is-enabled", "--quiet", agentUpdateUnit) == nil
+	isHub, isAgent := roles(ctx, o)
 	if isHub {
-		syncPlugins(ctx, o, note, fail)
-		syncApt(ctx, o, aptHubUnits, note, fail)
-		syncApt(ctx, o, powerHubUnits, note, fail)
-		syncApt(ctx, o, appsHubUnits, note, fail)
+		syncPlugins(ctx, o, sc, note, fail)
+		syncApt(ctx, o, sc, aptHubUnits, note, fail)
+		syncApt(ctx, o, sc, powerHubUnits, note, fail)
+		syncApt(ctx, o, sc, appsHubUnits, note, fail)
 	}
 	if isAgent {
-		syncApt(ctx, o, aptAgentUnits, note, fail)
-		syncApt(ctx, o, powerAgentUnits, note, fail)
-		syncApt(ctx, o, appsAgentUnits, note, fail)
+		syncApt(ctx, o, sc, aptAgentUnits, note, fail)
+		syncApt(ctx, o, sc, powerAgentUnits, note, fail)
+		syncApt(ctx, o, sc, appsAgentUnits, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }
@@ -152,10 +166,10 @@ func Sync(ctx context.Context, o Options) (changes []string, err error) {
 // the package or an administrator, is left alone, and so is whether it is
 // enabled: an administrator who disabled the helper keeps it disabled. The
 // directory the agent and the helper share is made by the agent itself.
-func syncApt(ctx context.Context, o Options, names []string, note func(string, ...any), fail func(error)) {
+func syncApt(ctx context.Context, o Options, sc scope, names []string, note func(string, ...any), fail func(error)) {
 	wrote := false
 	for _, name := range names {
-		if unitExists(o.UnitDirs, name) {
+		if unitExists(o.UnitDirs, name) || !sc.has(unitID(name)) {
 			continue
 		}
 		data, rerr := fs.ReadFile(o.Units, name)
@@ -185,10 +199,10 @@ func syncApt(ctx context.Context, o Options, names []string, note func(string, .
 
 // syncPlugins is the plugin store's helper of a hub that installs its updates:
 // its units, the plugins directory, plugins_dir, and the helper enabled.
-func syncPlugins(ctx context.Context, o Options, note func(string, ...any), fail func(error)) {
+func syncPlugins(ctx context.Context, o Options, sc scope, note func(string, ...any), fail func(error)) {
 	wroteUnit := false
 	for _, name := range pluginUnits {
-		if unitExists(o.UnitDirs, name) {
+		if unitExists(o.UnitDirs, name) || !sc.has(unitID(name)) {
 			continue
 		}
 		data, rerr := fs.ReadFile(o.Units, name)
@@ -210,6 +224,9 @@ func syncPlugins(ctx context.Context, o Options, note func(string, ...any), fail
 	// hub could not read the plugins ("permission denied"), and an installation
 	// updated by an earlier version already has them that way.
 	for _, dir := range []string{filepath.Dir(o.PluginsDir), o.PluginsDir} {
+		if !sc.has(dirID(dir)) {
+			continue
+		}
 		msg, derr := ensureReadableDir(dir)
 		if derr != nil {
 			fail(derr)
@@ -219,7 +236,7 @@ func syncPlugins(ctx context.Context, o Options, note func(string, ...any), fail
 	}
 
 	envChanged := false
-	if !pluginsDirSet(o) {
+	if sc.has(settingPluginsDir) && !pluginsDirSet(o) {
 		if aerr := appendEnv(o.EnvFile, pluginsEnv+"="+o.PluginsDir); aerr != nil {
 			fail(aerr)
 		} else {
@@ -233,7 +250,9 @@ func syncPlugins(ctx context.Context, o Options, note func(string, ...any), fail
 			fail(rerr)
 		}
 	}
-	if o.Run(ctx, "systemctl", "is-enabled", "--quiet", "regulus-plugin-apply.path") != nil {
+	// Sync enables the helper whatever its state; a repair only the one it
+	// has just written (an enabled helper an administrator disabled stays so).
+	if (sc.all || wroteUnit) && o.Run(ctx, "systemctl", "is-enabled", "--quiet", "regulus-plugin-apply.path") != nil {
 		if eerr := o.Run(ctx, "systemctl", "enable", "--now", "regulus-plugin-apply.path"); eerr != nil {
 			fail(eerr)
 		} else {

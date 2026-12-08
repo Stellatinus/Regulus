@@ -340,12 +340,34 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
-			d := hostsync.UnitDrift(hostsync.Defaults(packaging.Units))
-			return update.HostDrift{Differ: d.Differ, Missing: d.Missing}
+			o := hostsync.Defaults(packaging.Units)
+			d := hostsync.UnitDrift(o)
+			out := update.HostDrift{Differ: d.Differ, Missing: d.Missing}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			for _, it := range hostsync.Check(ctx, o) {
+				if it.Problem() {
+					out.Items = append(out.Items, update.HostItem{ID: it.ID, Kind: it.Kind, Name: it.Name, Status: it.Status, Fixable: it.Fixable})
+				}
+			}
+			return out
 		},
 	})
 	h.pluginStore = pluginstore.New(pluginstore.Options{
-		Sources:  append(pluginstore.DefaultSources(), cfg.PluginSources...),
+		Sources:    append(pluginstore.DefaultSources(), cfg.PluginSources...),
+		AppSources: pluginstore.DefaultAppSources(),
+		// What the Apps page has installed on the hub's machine; h.apps is
+		// set below, before the first call.
+		InstalledApps: func() map[string]string {
+			m := map[string]string{}
+			if h.apps == nil {
+				return m
+			}
+			for _, a := range h.apps.Overview(context.Background()).Apps {
+				m[a.ID] = a.Version
+			}
+			return m
+		},
 		Verifier: pluginstore.SigstoreVerifier{},
 		HubChannel: func(ctx context.Context) update.Channel {
 			if s, err := h.updates.Settings(ctx); err == nil && s.Channel.Valid() {
@@ -463,7 +485,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -677,6 +699,10 @@ type Deps struct {
 	// Store reads the plugin store's sources (GET /api/store). May be nil: the
 	// page then shows no source and no plugin.
 	Store StoreSource
+	// StoreApps downloads the package of an app of the store (POST
+	// /api/store/apps/{id}/install). May be nil: the route then answers that
+	// apps are not available.
+	StoreApps StoreAppSource
 	// StoreInstaller installs, updates and removes plugins from the store.
 	// May be nil: those routes then answer that plugins are off.
 	StoreInstaller StoreInstaller
@@ -684,6 +710,9 @@ type Deps struct {
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
+	// AppsSource reads a public GitHub repository for an automated app
+	// (POST /api/apps/automated/analyze). May be nil: the real GitHub is used.
+	AppsSource AppsAnalyzer
 	// Version is the version the hub was built with. The enrollment answer
 	// carries it when it is a release, so a new agent installs the same one.
 	Version string
@@ -780,9 +809,12 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/store/plugins/{id}/diagnosis", handler: need(auth.PermPluginsManage, storeDiagnosisHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/repair", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRepairHandler(d.StoreInstaller))))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
+		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppInstallHandler(d.StoreApps, d.Apps))))},
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps))},
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRuntimeInstallHandler(d.Apps))))},
+		{pattern: "POST /api/apps/automated/analyze", handler: need(auth.PermAppsManage, auth.RequireJSON(appsAnalyzeHandler(d.AppsSource)))},
+		{pattern: "POST /api/apps/automated/render", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRenderHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom/check", handler: need(auth.PermAppsManage, auth.RequireJSON(appsCheckHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsCustomInstallHandler(d.Apps))))},
 		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStart)))},
@@ -810,6 +842,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/updates/rollout", handler: need(auth.PermCoreUpdate, http.HandlerFunc(r.status)), needsAuth: true},
 		{pattern: "POST /api/updates/rollout", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(r.start)))), needsAuth: true},
 		{pattern: "POST /api/updates/rollout/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(r.stop))), needsAuth: true},
+		{pattern: "POST /api/updates/host/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.hostRepair)))), needsAuth: true},
 		{pattern: "POST /api/updates/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.apply)))), needsAuth: true},
 		{pattern: "GET /api/updates/apt", handler: need(auth.PermCoreUpdate, http.HandlerFunc(ap.status)), needsAuth: true},
 		{pattern: "POST /api/updates/apt/refresh", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.refresh))), needsAuth: true},

@@ -124,6 +124,26 @@ export const updates = {
   "updates.rollout.behindMany": "{count} servers run an older version.",
   "updates.rollout.behindLabel": "Servers behind",
   "updates.host.label": "Units to refresh",
+  "updates.host.itemsIntro":
+    "This version needs the following on this server and it is not there. Repair creates it from here; nothing that exists is changed.",
+  "updates.host.kind.unit": "Unit",
+  "updates.host.kind.directory": "Directory",
+  "updates.host.kind.setting": "Setting",
+  "updates.host.status.missing": "missing",
+  "updates.host.status.wrong": "cannot be read by the hub",
+  "updates.host.repair": "Repair",
+  "updates.host.repairOne": "Repair {name}",
+  "updates.host.repairAll": "Repair all",
+  "updates.host.repairNote":
+    "The repair is done by the update helper of this server, which runs as root. A unit that is not enabled on purpose stays as it is.",
+  "updates.host.notFixable": "needs the installer (below)",
+  "updates.host.repairing": "Repairing… the helper is working on it.",
+  "updates.host.repaired": "The repair is done.",
+  "updates.host.repairFailed":
+    "The repair did not work: {error}. Use one of the commands below instead.",
+  "updates.host.backupFirst":
+    "Before running a command by hand, take a backup.",
+  "updates.host.backupLink": "How to back up",
   "updates.host.intro":
     "An update from the dashboard replaces only the program, so a release that changes or adds a systemd unit does not put it on this server by itself.",
   "updates.host.differ":
@@ -378,4 +398,5 @@ export const updates = {
   "updates.mesh.lowers":
     "This moves the server to {level}, a less stable level than the one it runs now.",
   "updates.mesh.lowersConfirm": "Move {name} to {level}",
+  "updates.mesh.progress": "Progress of the Regulus update of this server",
 } as const;

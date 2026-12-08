@@ -1,0 +1,20 @@
+/* The shell, the nodes and the pages of the console, in the order they must load (the cascade depends on it:
+   the phone layout overrides the files above it). Tokens and the base elements are in ../styles.css. */
+@import "./notch.css"; /* The notch at the top of the page. */
+@import "./main-dock.css"; /* The main area and the dock at the bottom. */
+@import "./nodes-bar.css"; /* The control bar of the nodes page. */
+@import "./node-types-pills.css"; /* Colours of a node type, status and update pills. */
+@import "./nodes-views.css"; /* Grid and list views of the nodes. */
+@import "./mesh-map.css"; /* The mesh map. */
+@import "./node-window.css"; /* The node window (design v3 and v3.2). */
+@import "./terminals.css"; /* The SSH terminals of the node window. */
+@import "./node-files.css"; /* The file editor and the rest of the node window. */
+@import "./settings.css"; /* Section header, Settings, automations. */
+@import "./store.css"; /* The Regulus Store. */
+@import "./chart-hover.css"; /* Reading a chart at a point. */
+@import "./details-dialog.css"; /* The shared details dialog. */
+@import "./phone.css"; /* The phone layout. Must stay after the files above it: it overrides them. */
+@import "./updates.css"; /* The Updates page. */
+@import "./automated-apps.css"; /* The app builder and the Store request. */
+@import "./settings-v4.css"; /* Settings of design V4: tags, avatar, choice cards, security meter, field grid. Last: it came after everything else. */
+@import "./dashboard-v4.css"; /* The dashboard of design V4: welcome hero, bento grid, widget picker. Last, as it came after everything else. */

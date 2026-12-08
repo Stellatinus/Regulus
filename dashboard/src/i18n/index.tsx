@@ -46,9 +46,12 @@ export function savedLanguage(): LanguageChoice {
 }
 
 // translate looks a key up in the language's catalog and fills {name}
-// placeholders from params; an unknown placeholder is left as written.
+// placeholders from params; an unknown placeholder is left as written. A key
+// that no catalog has (a code of a hub newer than this page) is returned as it
+// is, which is what findingText and the notes of an automated app test for to fall
+// back to the hub's English text.
 export function translate(lang: Lang, key: MessageKey, params?: Record<string, string | number>): string {
-  const text = catalogs[lang][key] ?? en[key];
+  const text: string = catalogs[lang][key] ?? en[key] ?? key;
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }

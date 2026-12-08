@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Dashboard } from "./Dashboard";
 import type { Agent, User } from "./api";
 import { LiveProvider } from "./LiveProvider";
-import { ServersPage } from "./ServersPage";
+import { ServersPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
@@ -89,13 +89,12 @@ describe("the servers pages in Italian", () => {
     mockHub([]);
     renderAdmin(<Dashboard />);
 
-    expect(await screen.findByText("La dashboard è vuota. Scegli Personalizza, poi Aggiungi widget.")).toBeInTheDocument();
+    expect(await screen.findByText("La dashboard è vuota. Scegli Personalizza per aggiungere widget.")).toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Personalizza" }));
-    await user.click(screen.getByRole("button", { name: "Aggiungi widget" }));
 
-    const picker = screen.getByRole("list", { name: "Widget disponibili" });
+    const picker = screen.getByRole("group", { name: "Widget disponibili" });
     expect(picker).toHaveTextContent("Uso dei dischi");
-    expect(screen.getByRole("button", { name: "Aggiungi Rete" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Rete" })).toBeInTheDocument();
   });
 });

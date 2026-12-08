@@ -18,6 +18,12 @@
 // differently (nodeaccess.Reassert). On a node where it is off it creates
 // nothing: only the explicit enable does.
 //
+// Check lists what this version expects on the machine and what it lacks
+// (units, the plugins directory, plugins_dir), read-only, and Repair creates
+// only the items named by their ids from that list, for the Updates page's
+// Repair button (#787). Both use the lists Sync uses, so the page offers what
+// the sync fixes.
+//
 // It does not run the update, restart the hub for any other reason than a
 // setting it just added, download anything, or decide what a version needs
 // beyond the list in Sync. Adding to that list is part of any change that adds

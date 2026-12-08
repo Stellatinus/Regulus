@@ -1,5 +1,6 @@
 import { LANGUAGES, useLanguage, useT, type LanguageChoice, type MessageKey } from "./i18n";
 import { THEMES, useTheme, type Theme } from "./theme";
+import { Button } from "./components";
 
 // The theme and language switches, shown in the top bar and on the Account
 // page.
@@ -12,9 +13,9 @@ export function ThemeSwitch() {
   return (
     <div className="seg" role="group" aria-label={t("app.theme")}>
       {THEMES.map((th) => (
-        <button key={th} type="button" aria-pressed={theme === th} onClick={() => setTheme(th)}>
+        <Button key={th} aria-pressed={theme === th} onClick={() => setTheme(th)}>
           {t(names[th])}
-        </button>
+        </Button>
       ))}
     </div>
   );

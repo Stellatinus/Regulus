@@ -24,6 +24,10 @@
 //     (pending.go also settles an update that the helper did not finish:
 //     Recover after a killed helper, RecoverBeforeStart and then Recover when
 //     the machine starts after a power cut).
+//   - hostrepair.go: the same handover for repairing the host (units,
+//     directories and settings this version needs and the machine lacks): the
+//     request carries ids from internal/hostsync's check, and the step that
+//     systemd runs unsandboxed after the helper does the repair.
 //   - version.go, compat.go: version parsing and the rule of which agent
 //     versions a hub accepts.
 //

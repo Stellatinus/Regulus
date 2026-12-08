@@ -10,7 +10,7 @@ import {
   type TwoFactorStatus,
 } from "./api";
 import { useT } from "./i18n";
-import { copyText } from "./ui";
+import { Button, Card, copyText, Notice, SecurityMeter, Switch } from "./components";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 
@@ -48,14 +48,9 @@ export function TwoFactor({ onChange }: { onChange?: () => void }) {
   };
 
   return (
-    <section className="settings-card account-card" aria-labelledby="two-factor-heading">
-      <div className="settings-card-head">
-        <h3 id="two-factor-heading" className="settings-card-title">
-          {t("account.twoFactor.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" headingId="two-factor-heading" title={t("account.twoFactor.title")}>
       {load.kind === "loading" && <p>{t("account.loading")}</p>}
-      {load.kind === "error" && <p role="alert">{t("account.twoFactor.loadError", { message: load.message })}</p>}
+      {load.kind === "error" && <Notice kind="error">{t("account.twoFactor.loadError", { message: load.message })}</Notice>}
       {codes && (
         <RecoveryCodes
           codes={codes}
@@ -84,7 +79,7 @@ export function TwoFactor({ onChange }: { onChange?: () => void }) {
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -95,6 +90,8 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The switch asks to turn it on; when the hub requires it the form is always open.
+  const [asked, setAsked] = useState(false);
 
   const start = async (e: FormEvent) => {
     e.preventDefault();
@@ -125,7 +122,13 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
 
   if (!setup) {
     return (
-      <form onSubmit={(e) => void start(e)}>
+      <>
+        <SecurityMeter
+          tone="warn"
+          title={t("account.twoFactor.meterOff")}
+          text={t("account.twoFactor.meterOffText")}
+          control={<Switch id="two-factor-switch" label={t("account.twoFactor.switch")} checked={asked || mandatory} onChange={(on) => setAsked(on)} />}
+        />
         {mandatory ? (
           <p role="status" className="note warn">
             {t("account.twoFactor.mandatoryNotice")}
@@ -133,15 +136,19 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
         ) : (
           <p>{t("account.twoFactor.intro")}</p>
         )}
+        {(asked || mandatory) && (
+      <form onSubmit={(e) => void start(e)}>
         <label>
           {t("account.twoFactor.yourPassword")}
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         </label>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>
+        {error && <Notice kind="error">{error}</Notice>}
+        <Button type="submit" disabled={busy}>
           {t("account.twoFactor.setUp")}
-        </button>
+        </Button>
       </form>
+        )}
+      </>
     );
   }
 
@@ -163,10 +170,10 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
           required
         />
       </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
         {t("account.twoFactor.turnOn")}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -215,7 +222,21 @@ function Enabled({
 
   return (
     <>
-      <p role="status">{t("account.twoFactor.isOn")}</p>
+      <SecurityMeter
+        tone="ok"
+        title={t("account.twoFactor.meterOn")}
+        text={t("account.twoFactor.isOn")}
+        control={
+          <Switch
+            id="two-factor-switch"
+            label={t("account.twoFactor.switch")}
+            checked
+            disabled={status.mandatory}
+            title={status.mandatory ? t("account.twoFactor.mandatoryHover") : undefined}
+            onChange={() => setAction("disable")}
+          />
+        }
+      />
       <p>
         {t("account.twoFactor.codesLeft")} <strong>{status.recovery_codes_left}</strong>
       </p>
@@ -226,16 +247,10 @@ function Enabled({
       )}
       {action === "" ? (
         <p className="row-actions">
-          <button type="button" onClick={() => setAction("renew")}>
+          <Button onClick={() => setAction("renew")}>
             {t("account.twoFactor.makeNew")}
-          </button>
-          {status.mandatory ? (
-            <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>
-          ) : (
-            <button type="button" onClick={() => setAction("disable")}>
-              {t("account.twoFactor.turnOff")}
-            </button>
-          )}
+          </Button>
+          {status.mandatory && <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>}
         </p>
       ) : (
         <form onSubmit={(e) => void submit(e)}>
@@ -253,14 +268,14 @@ function Enabled({
             {t("account.twoFactor.codeOrRecovery")}
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" required />
           </label>
-          {error && <p role="alert">{error}</p>}
+          {error && <Notice kind="error">{error}</Notice>}
           <p className="row-actions">
-            <button type="submit" disabled={busy}>
+            <Button type="submit" disabled={busy}>
               {action === "renew" ? t("account.twoFactor.makeNew") : t("account.twoFactor.turnOffShort")}
-            </button>
-            <button type="button" onClick={close}>
+            </Button>
+            <Button onClick={close}>
               {t("account.twoFactor.cancel")}
-            </button>
+            </Button>
           </p>
         </form>
       )}
@@ -305,12 +320,12 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         ))}
       </ul>
       <p className="row-actions">
-        <button type="button" onClick={copy}>
+        <Button onClick={copy}>
           {copied ? t("account.recovery.copied") : t("account.recovery.copy")}
-        </button>
-        <button type="button" onClick={download}>
+        </Button>
+        <Button onClick={download}>
           {t("account.recovery.download")}
-        </button>
+        </Button>
       </p>
       {manual && (
         <p role="status" className="hint">
@@ -321,9 +336,9 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
         <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{" "}
         {t("account.recovery.saved")}
       </label>
-      <button type="button" disabled={!saved} onClick={onDone}>
+      <Button disabled={!saved} onClick={onDone}>
         {t("account.recovery.done")}
-      </button>
+      </Button>
     </div>
   );
 }

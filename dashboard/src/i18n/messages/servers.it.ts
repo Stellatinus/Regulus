@@ -203,7 +203,7 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.dashboard.yesReset": "Sì, ripristina",
   "servers.dashboard.cancel": "Annulla",
   "servers.dashboard.reset": "Ripristina predefinita",
-  "servers.dashboard.empty": "La dashboard è vuota. Scegli Personalizza, poi Aggiungi widget.",
+  "servers.dashboard.empty": "La dashboard è vuota. Scegli Personalizza per aggiungere widget.",
   "servers.dashboard.saving": "Salvataggio…",
   "servers.dashboard.saved": "Salvato",
   "servers.dashboard.saveError": "Impossibile salvare la disposizione",
@@ -217,6 +217,12 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.dashboard.notInstalledBefore": "Il tipo di widget",
   "servers.dashboard.notInstalledAfter": "non è installato. Puoi rimuoverlo.",
   "servers.dashboard.widgetFailed": "Questo widget ha avuto un errore: {message}",
+  "servers.dashboard.badge": "{role}",
+  "servers.dashboard.welcome": "Bentornato, {name}",
+  "servers.dashboard.sub": "La tua mesh in un colpo d'occhio. Scegli i widget con Personalizza.",
+  "servers.dashboard.pickerTitle": "Personalizza i widget della dashboard",
+  "servers.dashboard.remove": "Rimuovi",
+  "servers.dashboard.open": "Apri",
 
   // Dischi fisici e loro identità (#148, #382). Visibili solo ai ruoli con inventory.read.
   "servers.disks.title": "Dischi fisici",
