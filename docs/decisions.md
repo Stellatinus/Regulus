@@ -1287,6 +1287,14 @@ The maintainer asked that Settings follow `regulus-console-v4.html` closely, inc
 - **Update all is apt first, then Mesh**, and Mesh starts only if apt ended well: Mesh restarts the agent, which would end an apt run in the middle.
 - **The Ubuntu card is drawn and disabled** (#870): upgrading a release is not done by Regulus today (see "System packages (apt)").
 
+## Check now in three places; the release is checked from the node (2026-12-08)
+
+The maintainer's direction: updates are managed from the node, so the per-server section of Settings, Mesh updates is redundant and goes (#883).
+
+- **Installation check and Database have a Check now.** Installation check reads `GET /api/updates` again (the hub recomputes the host check on each read). Database reads `GET /api/database`, which is the hub's **last** background check (every 15 seconds), so the button says whether the database answered, **not** that it is configured correctly: that needs a new endpoint that runs `regulus db check` (#884). The text says what it does and no more.
+- **The node's Updates hub has a Regulus release card** with *Check now*. A release is the hub's: the hub looks for it, downloads it and installs it, and the nodes follow the hub. So *Check now* asks the hub whatever node you are on; *Download* and *Install* show on the hub's own node (with the confirmation and the lower-level tick of the Settings page); on another node the card says the hub comes first. Same calls as Settings (`POST /api/updates/{check,download,apply}`), no new backend.
+- **Settings keeps its Check now and the release card for now.** They go when the rest of Mesh updates (mode, channel, window) has a new place and the per-server cards are replaced by the selection of several nodes with bulk actions on the Nodes page: all of that is #883, not done here.
+
 ## Dashboard as V4: bento cards and a picker, no drag and resize (#819, stacked PR 3/3)
 
 The dashboard follows design V4: a welcome head, a bento grid with fixed units and a **Customize** window with a switch for each widget, grouped by app. The previous drag, resize and per-card Move buttons were removed together with `react-grid-layout`, because V4 has no such editing and the fixed grid keeps the page coherent on every width. The stored layout format (`/api/layout`, version 1) is unchanged; `x`, `y`, `w`, `h` are still saved, `w` and `h` only choose the card's size class and the order (`orderOf`) the position. Not built: the Applications quick-launch widget, app widgets and the app settings modal of V4 (the apps do not publish widgets yet), a "Mesh health" KPI widget. Nothing was looked at in a browser: the CSS follows V4's values and is unchecked by eye.

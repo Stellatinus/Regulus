@@ -55,7 +55,7 @@ const point: MetricsPoint = {
 };
 
 // What the Updates hub of the window reads (GET /api/updates, /rollout, /apt).
-const updatesStatus = { current_version: "0.2.0", release_build: true, checks_enabled: true, mode: "manual", channel: "stable", platform: "linux/amd64", checked_at: null, checking: false, latest: null, update_available: false, staged: null };
+let updatesStatus: Record<string, unknown> = { current_version: "0.2.0", release_build: true, checks_enabled: true, mode: "manual", channel: "stable", platform: "linux/amd64", checked_at: null, checking: false, latest: null, update_available: false, staged: null };
 let rollout: unknown = { target: "0.2.0", state: "idle", candidates: [], agents: [], started_at: null, finished_at: null };
 let aptStatus: unknown = { servers: [], run: null };
 let afterStart: unknown;
@@ -204,6 +204,40 @@ describe("General, as design v3.2 draws it", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "72");
     expect(screen.getByRole("status", { name: "Progress of the Regulus update of this server" })).toHaveTextContent("installing, waiting for it to come back");
   });
+
+  it("checks for a new Regulus release from the node and says the hub comes first on another node", async () => {
+    const u = userEvent.setup();
+    const release = { version: "0.3.0", channel: "stable", url: "https://example.test/r", notes: "" };
+    const base = updatesStatus;
+    updatesStatus = { ...base, latest: release, update_available: true };
+    try {
+      await openWindow(web);
+      expect(await screen.findByText("Version 0.3.0 is available for the hub. Update the hub first: the other nodes then follow it.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Download 0.3.0" })).not.toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Check now" }));
+      expect(calls).toContainEqual({ method: "POST", path: "/api/updates/check", body: {} });
+    } finally {
+      updatesStatus = base;
+    }
+  });
+
+  it("downloads and installs the new release from the node of the hub", async () => {
+    const u = userEvent.setup();
+    const release = { version: "0.3.0", channel: "stable", url: "https://example.test/r", notes: "" };
+    const base = updatesStatus;
+    updatesStatus = { ...base, latest: release, update_available: true, apply_available: true };
+    try {
+      await openWindow(hub);
+      await u.click(await screen.findByRole("button", { name: "Download 0.3.0" }));
+      expect(calls).toContainEqual({ method: "POST", path: "/api/updates/download", body: {} });
+      updatesStatus = { ...updatesStatus, staged: { version: "0.3.0", archive: "regulus.tar.gz", size: 1, verified: "signature" } };
+      await u.click(await screen.findByRole("button", { name: "Install 0.3.0" }, { timeout: 8000 }));
+      await u.click(screen.getByRole("button", { name: "Install now" }));
+      expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apply", body: {} });
+    } finally {
+      updatesStatus = base;
+    }
+  }, 15000);
 
   it("applies the apt packages after a confirmation, lists them, and marks each when the run ends", async () => {
     aptStatus = { servers: [aptServer()], run: null };
