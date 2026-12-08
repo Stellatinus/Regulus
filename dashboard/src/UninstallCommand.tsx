@@ -1,5 +1,5 @@
 import { useT } from "./i18n";
-import { CopyButton } from "./ui";
+import { CopyButton } from "./components";
 
 // UNINSTALL_COMMAND removes the agent from the machine (install.sh --uninstall,
 // #391). It does not need the hub: revoking a server does not uninstall it.

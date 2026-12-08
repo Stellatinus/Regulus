@@ -2033,6 +2033,93 @@ export const installCustomApp = (
     { name, compose },
   );
 
+// ---- Automated apps (#810): a public GitHub repository, read by the hub ----
+
+export type AutomatedFieldKind = "image" | "port" | "volume" | "env" | "var";
+
+export interface AutomatedField {
+  id: string;
+  kind: AutomatedFieldKind;
+  service?: string;
+  key: string;
+  value: string;
+  required?: boolean;
+  private_hint?: boolean;
+}
+
+export interface AutomatedComponent {
+  service: string;
+  image?: string;
+  build?: string;
+  dockerfile?: string;
+  ports: string[];
+  volumes: string[];
+  networks: string[];
+  depends_on: string[];
+}
+
+export interface AutomatedNote {
+  level: "info" | "warning" | "error";
+  code: string;
+  service?: string;
+  message: string;
+  args?: Record<string, string>;
+}
+
+export interface AutomatedSource {
+  url: string;
+  owner: string;
+  repo: string;
+  ref: string;
+  path?: string;
+  compose_path?: string;
+  env_path?: string;
+  files: string[];
+}
+
+export interface AutomatedAnalysis {
+  source: AutomatedSource;
+  components: AutomatedComponent[];
+  fields: AutomatedField[];
+  notes: AutomatedNote[];
+  dockerfiles: { path: string; expose: string[]; env: string[]; volumes: string[] }[];
+  template: string;
+}
+
+export interface AutomatedExtraEnv {
+  service: string;
+  key: string;
+  value: string;
+}
+
+export interface AutomatedRender extends AppsCheck {
+  compose: string;
+}
+
+// The hub reads the repository; nothing is written on any machine.
+export const analyzeAutomatedApp = (url: string, signal?: AbortSignal) =>
+  request<AutomatedAnalysis>("POST", "/api/apps/automated/analyze", { url }, signal);
+
+// The values go into the template; the file is checked as a custom app on the chosen server.
+export const renderAutomatedApp = (
+  body: {
+    name: string;
+    template: string;
+    values: Record<string, string>;
+    removed: string[];
+    extra: AutomatedExtraEnv[];
+    source: string;
+  },
+  node?: string,
+  signal?: AbortSignal,
+) =>
+  request<AutomatedRender>(
+    "POST",
+    `/api/apps/automated/render${appsNode(node)}`,
+    body,
+    signal,
+  );
+
 export const controlApp = (
   id: string,
   action: "start" | "stop" | "restart",

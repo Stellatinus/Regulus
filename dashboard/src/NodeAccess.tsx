@@ -4,6 +4,7 @@ import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api"
 import { useT } from "./i18n";
 import { useCan } from "./session";
 import { TerminalsPart } from "./TerminalsPart";
+import { Button } from "./components";
 
 // The SSH terminal and the File editor of the node window, drawn as design
 // v3.2 draws them (buildNodeSshTabHtml and buildNodeFilesTabHtml in
@@ -40,9 +41,9 @@ export function TerminalPart({ agent }: { agent: Agent }) {
 
   const name = displayName(agent).toLowerCase();
   const recheck = (
-    <button type="button" className="action-btn" onClick={() => setAgain((n) => n + 1)}>
+    <Button variant="action" onClick={() => setAgain((n) => n + 1)}>
       {t("nodes.terminal.card.recheck")}
-    </button>
+    </Button>
   );
   const installCommand = <code className="ssh-command mono">{t("nodes.terminal.card.installCommand")}</code>;
   const startCommand = <code className="ssh-command mono">{t("nodes.terminal.card.startCommand")}</code>;
@@ -139,9 +140,9 @@ export function FilesPart({ agent }: { agent: Agent }) {
         <div className="file-browser-panel">
           <div className="file-panel-head">
             <div className="file-breadcrumb">
-              <button type="button" className="crumb-btn current" disabled>
+              <Button className="crumb-btn current" disabled>
                 /
-              </button>
+              </Button>
             </div>
             <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>
               {t("nodes.files.entries", { count: 0 })}
@@ -152,9 +153,9 @@ export function FilesPart({ agent }: { agent: Agent }) {
               <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("nodes.files.upload")}</div>
               <div style={{ fontSize: 11, color: "var(--faint)" }}>{t("nodes.files.uploadNote")}</div>
             </div>
-            <button type="button" className="primary-cta-btn" disabled>
+            <Button variant="cta" disabled>
               {t("nodes.files.uploadButton")}
-            </button>
+            </Button>
           </div>
           <div className="file-list">
             <div className="file-empty" role="status">
@@ -171,9 +172,9 @@ export function FilesPart({ agent }: { agent: Agent }) {
               <div style={{ fontSize: 11, color: "var(--faint)", marginTop: 2 }}>{t("nodes.files.hint")}</div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <button type="button" className="action-btn" disabled>
+              <Button variant="action" disabled>
                 {t("nodes.files.download")}
-              </button>
+              </Button>
             </div>
           </div>
           <div className="code-editor-empty">

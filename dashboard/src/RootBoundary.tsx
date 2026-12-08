@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useT } from "./i18n";
+import { Button } from "./components";
 
 // RootBoundary catches an error that escaped every other boundary (a page, the
 // shell, the login), so the user sees what happened and a way out instead of
@@ -31,9 +32,9 @@ function RootFailed({ error, reload }: { error: Error; reload: () => void }) {
     <main className="root-error" role="alert">
       <h1>{t("app.crashed.title")}</h1>
       <p>{t("app.crashed.body")}</p>
-      <button type="button" onClick={reload}>
+      <Button onClick={reload}>
         {t("app.crashed.reload")}
-      </button>
+      </Button>
       <details>
         <summary>{t("app.crashed.details")}</summary>
         <pre>{error.message || String(error)}</pre>

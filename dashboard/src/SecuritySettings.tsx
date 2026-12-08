@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { can, fetchTerminalHTTP, saveTerminalHTTP } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Modal } from "./ui";
+import { Button, Hint, Modal, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 // The word to type in the second confirmation.
@@ -59,25 +59,25 @@ export function SecuritySettings() {
   return (
     <section className="panel" aria-labelledby="security-http-heading">
       <h3>{t("settings.security.title")}</h3>
-      <p className="hint">{t("settings.security.desc")}</p>
+      <Hint>{t("settings.security.desc")}</Hint>
       <h4 id="security-http-heading">{t("settings.security.http.title")}</h4>
       <p>{t("settings.security.http.body")}</p>
-      {error && step === 0 && <p role="alert">{error}</p>}
+      {error && step === 0 && <Notice kind="error">{error}</Notice>}
       {on !== null && (
         <>
-          <p role="status">
+          <Notice kind="success">
             <strong>{t(on ? "settings.security.http.state.on" : "settings.security.http.state.off")}</strong>
-          </p>
-          {on && <p className="hint">{t("settings.security.http.warnOn")}</p>}
-          {!canChange && <p className="hint">{t("settings.security.http.noPermission")}</p>}
+          </Notice>
+          {on && <Hint>{t("settings.security.http.warnOn")}</Hint>}
+          {!canChange && <Hint>{t("settings.security.http.noPermission")}</Hint>}
           {on ? (
-            <button type="button" disabled={!canChange || busy} onClick={() => void change(false)}>
+            <Button disabled={!canChange || busy} onClick={() => void change(false)}>
               {t("settings.security.http.disable")}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="danger" disabled={!canChange} onClick={() => setStep(1)}>
+            <Button variant="danger" disabled={!canChange} onClick={() => setStep(1)}>
               {t("settings.security.http.enable")}
-            </button>
+            </Button>
           )}
         </>
       )}
@@ -88,12 +88,12 @@ export function SecuritySettings() {
           <p>{t("settings.security.http.step1Body")}</p>
           <p>{t("settings.security.http.warnOn")}</p>
           <div className="dialog-actions">
-            <button type="button" onClick={close}>
+            <Button onClick={close}>
               {t("ui.cancel")}
-            </button>
-            <button type="button" className="danger" onClick={() => setStep(2)}>
+            </Button>
+            <Button variant="danger" onClick={() => setStep(2)}>
               {t("settings.security.http.continue")}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -106,14 +106,14 @@ export function SecuritySettings() {
               {CONFIRM_WORD}
               <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
             </label>
-            {error && <p role="alert">{error}</p>}
+            {error && <Notice kind="error">{error}</Notice>}
             <div className="dialog-actions">
-              <button type="button" onClick={close}>
+              <Button onClick={close}>
                 {t("ui.cancel")}
-              </button>
-              <button type="submit" className="danger" disabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}>
+              </Button>
+              <Button variant="danger" type="submit" disabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}>
                 {t("settings.security.http.confirm")}
-              </button>
+              </Button>
             </div>
           </form>
         </Modal>

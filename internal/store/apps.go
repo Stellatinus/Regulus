@@ -180,9 +180,9 @@ func CheckAppVersion(v IndexAppVersion, env Env) (ok bool, reason string) {
 }
 
 // AppsCatalogue turns an apps index into the apps of one source, for a hub that
-// follows channel. A version the channel does not offer is left out, and so is
-// an app left with none. latest is the newest version that is offered,
-// compatible and not yanked.
+// follows channel. Every app is listed; a version the channel does not offer is
+// listed as not installable, with the reason. latest is the newest version that
+// is offered, compatible and not yanked.
 func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env) []AppJSON {
 	out := []AppJSON{}
 	for _, a := range ix.Apps {
@@ -193,10 +193,19 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 		var items []item
 		for _, v := range a.Versions {
 			pv, err := update.ParseVersion(v.Version)
-			if err != nil || !channel.Offers(pv) {
+			if err != nil {
 				continue
 			}
 			ok, why := CheckAppVersion(v, env)
+			// An app is always listed, whatever its channel: a version on a
+			// less stable channel than the hub follows is shown, with the
+			// reason it cannot be installed yet, and is never "latest".
+			if !channel.Offers(pv) {
+				ok = false
+				if why == "" {
+					why = fmt.Sprintf("it is a %s version and this hub follows the %s channel; choose the %s channel in Settings to install it", pv.Channel(), channel, pv.Channel())
+				}
+			}
 			dto := AppVersionJSON{
 				Version: v.Version, Channel: string(pv.Channel()), ReleasedAt: v.ReleasedAt,
 				Compatible: ok && !v.Yanked, IncompatibleReason: why, Yanked: v.Yanked,

@@ -101,7 +101,8 @@ func TestAppsCatalogue(t *testing.T) {
 	env.InstalledApps = map[string]string{"ntfy": "0.1.0-alpha.1"}
 
 	// An alpha version is offered to a hub on the alpha channel only.
-	if got := AppsCatalogue(ix, AppsName, update.Stable, env); len(got) != 0 {
+	// It is still listed on stable, with nothing to install and a reason.
+	if got := AppsCatalogue(ix, AppsName, update.Stable, env); len(got) != 1 || got[0].Latest != nil || len(got[0].Versions) != 1 || got[0].Versions[0].Compatible || got[0].Versions[0].IncompatibleReason == "" {
 		t.Errorf("stable channel: %+v", got)
 	}
 	got := AppsCatalogue(ix, AppsName, update.Alpha, env)

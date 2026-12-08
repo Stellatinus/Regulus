@@ -1,0 +1,33 @@
+# components
+
+Shared pieces of the dashboard. **Rule: whatever repeats is a component here, and so is each single piece of a screen. One component with variants (a `Button` with a `variant`), never `Button1`, `Button2`. Use what exists; add to it, do not redraw it in another style without a strict need.** See `docs/design-system.md`, "Components".
+
+Import from `./components` (the `index.ts`). No data fetching and no written-out strings in a component.
+
+| Component | Use |
+|---|---|
+| `Modal`, `useModal`, `Layer`, `DetailsDialog` | a dialog over the page; the full content of something |
+| `ConfirmButton` | a destructive action that asks in place |
+| `RowActions` | a table row's actions (a menu on narrow screens) |
+| `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
+| `PanelBoundary` | keep an error inside one panel |
+| `useMediaQuery`, `NARROW` | follow a media query |
+| `icons` | the inline icon set |
+
+| `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, cta; `busy` |
+| `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form |
+| `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
+| `Field`, `Hint`, `SettingRow`, `Switch`, `Choice` | a label with its control, hints, a Settings row, an on/off switch, an option |
+| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
+| `StatusBadge` | a state as a dot and a word (`state`) |
+| `FactList` | name and value rows |
+| `EmptyState` | what a list shows when it is empty |
+| `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |
+| `Avatar`, `ProfileHero` | the picture or initials, and the head of the personal settings |
+| `WelcomeHero` | the head of the dashboard: badge, title, line, actions |
+| `BentoGrid`, `BentoCard` | the dashboard grid and one widget's card (`span` 4/6/8/12, `height` 1/2) |
+| `WidgetGroup`, `WidgetOption` | the widget picker: an app's group and one widget's switch |
+| `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
+| `SecurityMeter` | the state line of the security card, with a switch |
+
+`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header or a status badge. Still to come with #827: `SegmentedTabs`, a table component, `Dialog` forms.

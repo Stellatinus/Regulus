@@ -5,7 +5,7 @@ import { type StoreApp, type StoreCatalog, type User } from "./api";
 import { LanguageProvider } from "./i18n";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { StorePage } from "./StorePage";
+import { StorePage } from "./store";
 
 const user = (permissions: string[]): User => ({ username: "eve", role: "admin", permissions, created_at: "", disabled: false, two_factor: false });
 
@@ -40,9 +40,16 @@ const catalog = (apps: StoreApp[]): StoreCatalog => ({
   apps,
 });
 
+const readyRuntime = { backend: "docker", installed: true, compose: true, running: true, checked: true, ready: true, missing: [], install: { supported: true } };
+const noDocker = { ...readyRuntime, installed: false, compose: false, running: false, ready: false, missing: ["docker", "compose"] };
+const hubAgent = { id: "hub", name: "hub", role: "hub", version: "0.7.0", status: "connected" };
+const overview = (runtime: unknown) => ({ body: { helper: "ready", runtime, apps: [] } });
+
 function mock(routes: Record<string, { status?: number; body: unknown }>) {
+  // By default the hub is the only server and Docker is ready on it.
+  const all: Record<string, { status?: number; body: unknown }> = { "GET /api/agents": { body: [hubAgent] }, "GET /api/apps": overview(readyRuntime), ...routes };
   const fn = vi.fn((url: string, init?: RequestInit) => {
-    const r = routes[`${init?.method ?? "GET"} ${url}`];
+    const r = all[`${init?.method ?? "GET"} ${url}`];
     const status = r?.status ?? 200;
     return Promise.resolve({ ok: status < 400, status, headers: new Headers(), json: () => Promise.resolve(r?.body) });
   });
@@ -91,6 +98,35 @@ describe("the apps of the Store (#774)", () => {
     const post = fn.mock.calls.find(([u]) => String(u) === "/api/store/apps/ntfy/install");
     expect(post).toBeTruthy();
     expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ version: "0.1.0-alpha.1" });
+  });
+
+  it("offers the servers, lists the hub without Docker as not chosen and installs on the other one (#823)", async () => {
+    const fn = mock({
+      "GET /api/store": { body: catalog([ntfy]) },
+      "GET /api/agents": { body: [hubAgent, { id: "a1", name: "nas", role: "agent", version: "0.7.0", status: "connected" }] },
+      "GET /api/apps": overview(noDocker),
+      "GET /api/apps?node=a1": overview(readyRuntime),
+      "POST /api/store/apps/ntfy/install?node=a1": { body: { op: "app.install", app: "ntfy" } },
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Install: ntfy" }));
+    const dialog = await screen.findByRole("alertdialog");
+    const hub = await within(dialog).findByRole("radio", { name: /hub/ });
+    expect(hub).toBeDisabled();
+    expect(within(dialog).getByText(/Docker is not installed on hub/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /nas/ })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Install ntfy" }));
+    expect(await screen.findByText(/ntfy 0\.1\.0-alpha\.1 is installed/)).toBeInTheDocument();
+    expect(fn.mock.calls.some(([u]) => String(u) === "/api/store/apps/ntfy/install?node=a1")).toBe(true);
+  });
+
+  it("cannot install when no server has Docker ready (#823)", async () => {
+    mock({ "GET /api/store": { body: catalog([ntfy]) }, "GET /api/apps": overview(noDocker) });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Install: ntfy" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(await within(dialog).findByText(/No server can run this app now/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Install ntfy" })).toBeDisabled();
   });
 
   it("says why an install was refused, never as a success", async () => {

@@ -398,4 +398,5 @@ export const updates = {
   "updates.mesh.lowers":
     "This moves the server to {level}, a less stable level than the one it runs now.",
   "updates.mesh.lowersConfirm": "Move {name} to {level}",
+  "updates.mesh.progress": "Progress of the Regulus update of this server",
 } as const;

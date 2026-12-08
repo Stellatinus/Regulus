@@ -403,4 +403,5 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.mesh.lowers":
     "Questo porta il server a {level}, un livello meno stabile di quello che usa ora.",
   "updates.mesh.lowersConfirm": "Porta {name} a {level}",
+  "updates.mesh.progress": "Avanzamento dell’aggiornamento di Regulus di questo server",
 };

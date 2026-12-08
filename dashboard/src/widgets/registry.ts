@@ -39,6 +39,11 @@ export interface WidgetDefinition {
   minSize?: { w: number; h: number };
   // Whether a fresh dashboard includes it.
   inDefaultLayout?: boolean;
+  // The app the widget belongs to, for the picker's groups and the badge of
+  // the card. Built-in widgets belong to Regulus Core (the default).
+  group?: { id: string; name: string; color: string };
+  // Where the card's open link goes (default: the Nodes page).
+  openHref?: string;
   component: ComponentType<WidgetProps>;
 }
 
@@ -62,3 +67,14 @@ export class WidgetRegistry {
     return [...this.widgets.values()];
   }
 }
+
+// bentoSize is the card a widget gets in the dashboard's fixed grid (design
+// V4): the width in columns (4, 6, 8 or 12) and the height in units (1 or 2),
+// from the size the widget asks for.
+export function bentoSize(def: { defaultSize: { w: number; h: number } }): { span: 4 | 6 | 8 | 12; height: 1 | 2 } {
+  const { w, h } = def.defaultSize;
+  return { span: w >= 12 ? 12 : w >= 8 ? 8 : w >= 6 ? 6 : 4, height: h >= 4 ? 2 : 1 };
+}
+
+// CORE is the group of the widgets that ship with Regulus.
+export const CORE_GROUP = { id: "core", name: "Regulus Core", color: "#a78bfa" } as const;
