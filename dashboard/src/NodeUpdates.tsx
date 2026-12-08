@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   applyApt,
+  applyUpdate,
   can,
+  checkForUpdates,
+  downloadUpdate,
   fetchApt,
   fetchRollout,
   fetchUpdates,
@@ -24,6 +27,7 @@ import { useSession } from "./session";
 import { ApplyDialog } from "./updates/ApplyDialog";
 import { AptCard } from "./updates/AptCard";
 import { MeshCard } from "./updates/MeshCard";
+import { NodeRelease } from "./updates/NodeRelease";
 import type { ServerRow } from "./updates/rows";
 import { errorMessage } from "./useApiList";
 
@@ -81,6 +85,7 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
 
   const aptRunning = apt?.run?.state === "running";
   const meshRunning = rollout?.state === "running";
+  const releaseWorking = status?.checking === true || status?.downloading === true || status?.applying === true;
   // "Update all": when the apt run it waited for has ended well, Mesh starts.
   const thenMeshRef = useRef(false);
   const wasRunning = useRef(false);
@@ -105,12 +110,12 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
   }, [load, connection]);
   useEffect(() => {
     const controller = new AbortController();
-    const timer = window.setInterval(() => load(controller.signal), aptRunning || meshRunning ? POLL_MS : IDLE_POLL_MS);
+    const timer = window.setInterval(() => load(controller.signal), aptRunning || meshRunning || releaseWorking ? POLL_MS : IDLE_POLL_MS);
     return () => {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [load, aptRunning, meshRunning]);
+  }, [load, aptRunning, meshRunning, releaseWorking]);
 
   const info = (Array.isArray(apt?.servers) ? apt.servers : []).find((s) => s.id === agent.id);
   const ready = info && info.reporting && info.supported ? info : null;
@@ -135,6 +140,20 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
       setRollout(await startRollout(1, cand?.lowers_level === true && lowerOk, [agent.id]));
     } catch (err) {
       fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The hub's release: look for it, download it, install it (the hub does it).
+  const release = async (action: () => Promise<UpdateStatus>) => {
+    setError("");
+    setBusy(true);
+    try {
+      setStatus(await action());
+    } catch (err) {
+      fail(err);
+      fetchUpdates().then(setStatus, () => undefined);
     } finally {
       setBusy(false);
     }
@@ -196,6 +215,14 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
           />
         )}
         <SystemCard agent={agent} rebootRequired={ready?.reboot_required === true} />
+        <NodeRelease
+          status={status}
+          row={row}
+          busy={busy}
+          onCheck={() => void release(checkForUpdates)}
+          onDownload={() => void release(downloadUpdate)}
+          onApply={(lower) => void release(() => applyUpdate(lower))}
+        />
         <MeshCard
           row={row}
           status={status}

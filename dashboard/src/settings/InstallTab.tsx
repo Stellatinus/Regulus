@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { HostCheck, needsInstaller, useUpdateStatus } from "../updates";
-import { repairHost } from "../api";
-import { Card, Notice } from "../components";
+import { fetchUpdates, repairHost } from "../api";
+import { Button, Card, Notice } from "../components";
 import { useT } from "../i18n";
 
 // InstallTab is "Installation check" of Settings, in Regulus system: what this
@@ -10,10 +11,32 @@ import { useT } from "../i18n";
 export function InstallTab() {
   const t = useT();
   const { status, error, busy, run } = useUpdateStatus();
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const hasFindings = status !== null && (status.host || status.host_repair);
   return (
-    <Card as="section" variant="ruled" headingId="install-heading" title={t("settings.install.title")} description={t("settings.install.desc")}>
+    <Card as="section" variant="ruled" headingId="install-heading" title={t("settings.install.title")} description={t("settings.install.desc")}
+      actions={
+        <Button
+          variant="action"
+          busy={busy}
+          onClick={() =>
+            void run(async () => {
+              const next = await fetchUpdates();
+              setCheckedAt(new Date());
+              return next;
+            })
+          }
+        >
+          {busy ? t("settings.check.checking") : t("settings.check.now")}
+        </Button>
+      }
+    >
       {error && <Notice kind="error">{error}</Notice>}
+      {checkedAt && !busy && !error && (
+        <p className="muted" role="status">
+          {t("settings.check.at", { time: checkedAt.toLocaleTimeString() })}
+        </p>
+      )}
       {status === null && !error && <Notice kind="info">{t("updates.loading")}</Notice>}
       {status !== null && !hasFindings && (
         <Notice kind="success" box>

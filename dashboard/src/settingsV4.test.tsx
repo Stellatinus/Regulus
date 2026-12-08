@@ -132,4 +132,30 @@ describe("Settings of design V4", () => {
     expect(await screen.findByRole("heading", { name: "Installation check" })).toBeInTheDocument();
     expect(await screen.findByText("Everything this version needs is installed.")).toBeInTheDocument();
   });
+
+  it("has a Check now in the installation check that reads the hub again", async () => {
+    const user = userEvent.setup();
+    renderAt("#/settings/install");
+    await screen.findByText("Everything this version needs is installed.");
+    const before = vi.mocked(fetch).mock.calls.filter(([p]) => p === "/api/updates").length;
+    await user.click(screen.getByRole("button", { name: "Check now" }));
+    expect(await screen.findByText(/^Checked at /)).toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.filter(([p]) => p === "/api/updates").length).toBeGreaterThan(before);
+  });
+
+  it("has a Check now in Database that asks the hub whether the database answers", async () => {
+    const user = userEvent.setup();
+    mockHub({ "GET /api/database": { ok: true } });
+    renderAt("#/settings/database");
+    await user.click(await screen.findByRole("button", { name: "Check now" }));
+    expect(await screen.findByText("The database answers. The hub checks it every 15 seconds.")).toBeInTheDocument();
+  });
+
+  it("says when the database does not answer", async () => {
+    const user = userEvent.setup();
+    mockHub({ "GET /api/database": { ok: false } });
+    renderAt("#/settings/database");
+    await user.click(await screen.findByRole("button", { name: "Check now" }));
+    expect(await screen.findByText(/The database does not answer/)).toBeInTheDocument();
+  });
 });
