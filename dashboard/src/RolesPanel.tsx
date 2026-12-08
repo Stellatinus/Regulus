@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { ConfirmButton, DetailsDialog, Modal, NARROW, RowActions, useMediaQuery, useModal } from "./ui";
+import { ConfirmButton, DetailsDialog, Modal, NARROW, RowActions, useMediaQuery, useModal } from "./components";
 import { PlusButton } from "./UsersPage";
 import { errorMessage } from "./useApiList";
 

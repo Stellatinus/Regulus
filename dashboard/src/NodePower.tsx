@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Layer } from "./ui";
+import { Layer } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";

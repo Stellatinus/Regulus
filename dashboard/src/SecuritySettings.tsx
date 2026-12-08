@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { can, fetchTerminalHTTP, saveTerminalHTTP } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Modal } from "./ui";
+import { Modal } from "./components";
 import { errorMessage } from "./useApiList";
 
 // The word to type in the second confirmation.

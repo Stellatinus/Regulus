@@ -23,7 +23,7 @@ import {
   type Layout,
   type ViewMode,
 } from "./terminalLayout";
-import { useMediaQuery } from "./ui";
+import { useMediaQuery } from "./components";
 
 // The phone width: always one terminal at a time.
 export const PHONE = "(max-width: 640px)";

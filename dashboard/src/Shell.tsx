@@ -8,7 +8,7 @@ import { useFeature } from "./features";
 import { useConnection } from "./LiveProvider";
 import { useT, type MessageKey } from "./i18n";
 import type { Session } from "./session";
-import { icons } from "./icons";
+import { icons } from "./components";
 
 // A page the user has no permission for is not offered in the dock and is not
 // opened by its address either: the dashboard opens instead (#621).

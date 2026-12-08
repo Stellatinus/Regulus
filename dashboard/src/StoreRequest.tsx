@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Modal } from "./ui";
+import { Modal } from "./components";
 import { buildStoreRequest, initialPrivate, PRIVATE_MARK, STORE_REPO, type AutomatedMeta } from "./automatedApps";
 
 // The dialog of "Request to add it to the Store" (#813), as design V4 draws

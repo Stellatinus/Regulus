@@ -10,7 +10,7 @@ import {
 import { useT } from "./i18n";
 import { validateQuickCommands, type QuickProblem } from "./terminalChain";
 import { newId } from "./terminalLayout";
-import { Modal } from "./ui";
+import { Modal } from "./components";
 
 // The editor of the quick commands of the user: a list of commands, each with
 // a name, an ordered list of steps (one line each) and a stop-on-error switch.

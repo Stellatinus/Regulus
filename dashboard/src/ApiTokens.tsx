@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { ConfirmButton, CopyButton } from "./ui";
+import { ConfirmButton, CopyButton } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in

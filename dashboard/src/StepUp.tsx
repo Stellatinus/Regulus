@@ -12,7 +12,7 @@ import {
   setReauthHandler,
 } from "./api";
 import { useT } from "./i18n";
-import { Layer } from "./ui";
+import { Layer } from "./components";
 
 // StepUp is the dialog of step-up re-authentication (#279). Sensitive actions
 // (users, roles, enrollment tokens, updates...) need a recent proof of the

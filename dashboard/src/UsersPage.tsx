@@ -27,7 +27,7 @@ import { AUDIT_GROUPS, type AuditGroup } from "./auditGroups";
 import { RolesPanel } from "./RolesPanel";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { ConfirmButton, CopyButton, Modal, RowActions, useModal } from "./ui";
+import { ConfirmButton, CopyButton, Modal, RowActions, useModal } from "./components";
 import type { MessageKey } from "./i18n";
 import { errorMessage, useApiList } from "./useApiList";
 

@@ -19,7 +19,7 @@ import { formatAgo } from "./format";
 import { catalogs, useT, type MessageKey } from "./i18n";
 import { useConnection } from "./LiveProvider";
 import { useSession } from "./session";
-import { DetailsDialog } from "./ui";
+import { DetailsDialog } from "./components";
 import { errorMessage } from "./useApiList";
 
 const POLL_MS = 2000;

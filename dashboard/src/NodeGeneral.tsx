@@ -9,7 +9,7 @@ import { formatBytes, formatDuration, formatRate } from "./format";
 import { useT } from "./i18n";
 import { useLiveAgent, useRoster } from "./LiveProvider";
 import { useTelemetryPref } from "./nodePrefs";
-import { PanelBoundary } from "./ui";
+import { PanelBoundary } from "./components";
 import type { Translator } from "./widgets/registry";
 import { diskPercent, metricCards, netRates, visibleCards, type MetricCard } from "./telemetry";
 

@@ -5,7 +5,7 @@ import { useT, type MessageKey } from "./i18n";
 import { isLimited } from "./limits";
 import { NODE_TYPES, NodeIcon, nodeTypeDef, useNodeTypes, type NodeTypeId } from "./nodeTypes";
 import { serverHref } from "./route";
-import { icons } from "./icons";
+import { icons } from "./components";
 import { Topology } from "./NodesTopology";
 
 // The Nodes page of the design system v3: one control bar (search, how many

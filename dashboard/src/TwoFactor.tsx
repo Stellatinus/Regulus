@@ -10,7 +10,7 @@ import {
   type TwoFactorStatus,
 } from "./api";
 import { useT } from "./i18n";
-import { copyText } from "./ui";
+import { copyText } from "./components";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 

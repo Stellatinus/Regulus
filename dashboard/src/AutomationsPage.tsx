@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSharedAgents } from "./agents";
 import { displayName } from "./AgentList";
 import { useT, type MessageKey } from "./i18n";
-import { ConfirmButton } from "./ui";
+import { ConfirmButton } from "./components";
 
 // The automation designer (design system v3): a list of automations and an
 // editor with a trigger, the nodes it watches, a condition and a list of

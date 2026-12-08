@@ -14,7 +14,7 @@ import {
 import { serverIdFromHash } from "./route";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
-import { ConfirmButton, Layer } from "./ui";
+import { ConfirmButton, Layer } from "./components";
 import { UninstallCommand } from "./UninstallCommand";
 import { daysLeft } from "./CertificateBanner";
 import { General } from "./NodeGeneral";

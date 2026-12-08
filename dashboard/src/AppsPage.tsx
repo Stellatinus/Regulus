@@ -17,7 +17,7 @@ import {
 } from "./api";
 import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
-import { Modal } from "./ui";
+import { Modal } from "./components";
 import { AutomatedAppBuilder } from "./AutomatedApp";
 import { forgetAutomatedMeta, loadAutomatedMeta, type AutomatedMeta } from "./automatedApps";
 import { StoreRequestDialog } from "./StoreRequest";

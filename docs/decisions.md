@@ -1227,3 +1227,13 @@ The maintainer wants apps (ntfy first) installed from the store as Docker projec
 - **The Store request is copy-and-open** (a GitHub new-issue address): no token and no account of Regulus is involved. Automating it (the person's account, or an issues-write-only token) is to be evaluated (#814).
 - **Design V4** (`docs/design-system/regulus-console-v4.html`) is the reference for this page and the next ones; what it draws and is not built is #819. The two readers of a Compose file (hub and `appctl import`) are #820.
 - Not verified on a real machine: the install of a generated app, and GitHub reading from a hub with real network.
+
+## Web UI: components first (2026-12-08)
+
+The maintainer asked that, from now on, the dashboard is built from components (epic #825). The rule, which also stands in `AGENTS.md` and `docs/design-system.md`:
+
+- **Whatever repeats is a component, and so is each single piece of a screen.** They live in `dashboard/src/components/` and are imported from `./components`.
+- **One component, many variants.** A repeated element (a button, a card, a pill, a notice) is one component with a `variant`/`tone` prop, never `Button1`, `Button2`... or a copy per page. The aim is fewer components and a more coherent interface.
+- **Use what exists; add, do not rewrite.** A new piece extends the set. It does not redraw, in another look or style, something that already exists, unless there is a strict need, which the pull request states. A missing variant is added to the component.
+- **Why not a library:** unchanged from the earlier decision ("No component library"): the look is V4's and a library would bring its own. The components are small and ours.
+- **Who it binds:** every pull request and every agent or subagent; briefs for subagents carry the rule.

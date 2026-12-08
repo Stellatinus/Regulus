@@ -16,7 +16,7 @@ import {
 import { useT } from "./i18n";
 import { useRoster } from "./LiveProvider";
 import { useCan } from "./session";
-import { ConfirmButton, CopyIconButton } from "./ui";
+import { ConfirmButton, CopyIconButton } from "./components";
 import { errorMessage, useApiList, type ListState } from "./useApiList";
 
 // ServersPage is the Nodes page: the servers as cards, a list or the map of the

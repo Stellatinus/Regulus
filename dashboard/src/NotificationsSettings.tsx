@@ -10,7 +10,7 @@ import {
 } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Modal } from "./ui";
+import { Modal } from "./components";
 import { errorMessage } from "./useApiList";
 
 // NotificationsSettings is the Notifications category of Settings (#727): the

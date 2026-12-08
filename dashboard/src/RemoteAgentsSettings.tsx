@@ -4,7 +4,7 @@ import { disableRemoteAgents, fetchAgentListener, type AgentListener } from "./a
 import { useT } from "./i18n";
 import { useRoster } from "./LiveProvider";
 import { useCan } from "./session";
-import { ConfirmButton } from "./ui";
+import { ConfirmButton } from "./components";
 import { errorMessage } from "./useApiList";
 
 // RemoteAgentsSettings is the card of Settings, Network and core, that says
