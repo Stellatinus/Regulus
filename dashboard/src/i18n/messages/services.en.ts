@@ -8,6 +8,4 @@ export const services = {
   "services.tab.store": "Regulus Store",
   "services.pluginsOff": "Plugins are switched off in Settings.",
   "services.openFeatures": "Open the settings",
-  "services.apps.title": "Apps",
-  "services.apps.body": "No app is installed. Apps are not available yet (#475).",
 } as const;

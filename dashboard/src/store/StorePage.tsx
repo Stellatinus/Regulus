@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiError, can, fetchStore, fetchStoreProgress, installStorePlugin, notifyPluginsChanged, removeStorePlugin, repairStorePlugin, updateStorePlugin, type StoreProgress, type StorePlugin } from "../api";
+import { useT, type MessageKey } from "../i18n";
+import { useSession } from "../session";
+import { StoreApps, STORE_APPS_PERMISSION } from "../StoreApps";
+import { errorMessage } from "../useApiList";
+import { Button, Notice } from "../components";
+import { ActionConfirm } from "./ActionConfirm";
+import { ActionStatus } from "./ActionStatus";
+import { Detail } from "./Detail";
+import { PluginCard } from "./PluginCard";
+import { SourceList } from "./SourceList";
+import { ANSWER_DEADLINE_MS, PROGRESS_IDLE_POLL_MS, PROGRESS_POLL_MS, storeErrorText, withDeadline } from "./errors";
+import { Action, ActionNotice, KINDS, NoAnswer, STORE_INSTALL_PERMISSION, State, Working, hasUpdate, kindOf, needsApproval, offered, useDownloaded } from "./logic";
+
+// StorePage is the Regulus Store: the plugins the hub's sources offer, read
+// from GET /api/store. It shows only what the hub returns. Install, update and
+// remove ask the hub, which runs them through its root helper; what it answers
+// is shown as it is, a refusal never as a success.
+export function StorePage() {
+  const t = useT();
+  const session = useSession();
+  const expired = session?.expired;
+  const [state, setState] = useState<State>({ kind: "loading" });
+  const [query, setQuery] = useState("");
+  const [downloaded, setDownloaded] = useDownloaded();
+  const [kind, setKind] = useState("all");
+  const [open, setOpen] = useState<string | null>(null);
+  // The card's Repair opens the description page with the diagnosis already shown (#573).
+  const [repairFirst, setRepairFirst] = useState(false);
+  // An install, update or removal blocks for up to two minutes. While one runs,
+  // every action is off; the state lives here, not in the detail dialog, so
+  // closing the dialog does not forget it.
+  const [working, setWorking] = useState<Working | null>(null);
+  const [notice, setNotice] = useState<ActionNotice | null>(null);
+  const [reload, setReload] = useState(0);
+  // What the hub says the running (or last) operation is doing (#530); it is
+  // what survives a reload and what another administrator started.
+  const [remote, setRemote] = useState<StoreProgress | null>(null);
+  // The confirmation a card's Install, Update or Remove asks first (#532).
+  const [confirm, setConfirm] = useState<{ plugin: StorePlugin; action: Action } | null>(null);
+
+  const run = useCallback(
+    async (p: StorePlugin, action: Action, version?: string) => {
+      setWorking({ id: p.id, name: p.name, action });
+      setNotice(null);
+      setRemote(null);
+      try {
+        const call =
+          action === "install"
+            ? installStorePlugin(p.id, { version, source: p.source })
+            : action === "update"
+              ? updateStorePlugin(p.id, version)
+              : action === "repair"
+                ? repairStorePlugin(p.id)
+                : removeStorePlugin(p.id);
+        // The hub waits two minutes for its helper and answers; if no answer
+        // comes at all the dialog must still end (#524).
+        const r = await withDeadline(call, ANSWER_DEADLINE_MS);
+        const nothing = action === "repair" && (r.actions ?? []).length === 0;
+        setNotice({ kind: "done", text: t((nothing ? "store.done.repairNone" : `store.done.${action}`) as MessageKey, { name: p.name, version: r.version ?? version ?? "" }) });
+        // What shows plugins (the node window's tabs) reads them again, and so does the catalog.
+        notifyPluginsChanged();
+        setReload((n) => n + 1);
+      } catch (err) {
+        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed", repair: "store.repairFailed" };
+        const message = err instanceof NoAnswer ? t("store.error.noAnswer") : storeErrorText(t, err);
+        setNotice({ kind: "error", text: t(failed[action], { message }) });
+      } finally {
+        setWorking(null);
+        setRemote(null);
+      }
+    },
+    [t],
+  );
+
+  // Ask the hub where the operation is: quickly while one runs, slowly
+  // otherwise (a reload, or another administrator's operation, shows up).
+  const polling = working !== null || remote?.state === "running";
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      try {
+        const r = await fetchStoreProgress();
+        const p = r && typeof r === "object" && r.progress ? r.progress : null;
+        if (!stopped) setRemote(p);
+      } catch {
+        // The page keeps what it knew: a refusal or a lost network is not progress.
+      }
+      if (!stopped) timer = setTimeout(() => void tick(), polling ? PROGRESS_POLL_MS : PROGRESS_IDLE_POLL_MS);
+    };
+    void tick();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [polling]);
+  // An operation that someone else started has ended: read the catalog and the
+  // plugin tabs again, as after our own.
+  useEffect(() => {
+    const running = remote?.state === "running";
+    if (wasRunning.current && !running && working === null) {
+      notifyPluginsChanged();
+      setReload((n) => n + 1);
+    }
+    wasRunning.current = running;
+  }, [remote, working]);
+
+  // A card's button: remove always asks; install and update ask when the
+  // version has permissions or needs to show, and go straight on otherwise.
+  const act = (p: StorePlugin, action: Action) => {
+    const v = offered(p);
+    if (action === "remove" || needsApproval(v)) setConfirm({ plugin: p, action });
+    else void run(p, action, v?.version);
+  };
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchStore(controller.signal).then(
+      (data) => setState({ kind: "ready", data }),
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) return expired?.();
+        setState({ kind: "error", message: errorMessage(err) });
+      },
+    );
+    return () => controller.abort();
+  }, [expired, reload]);
+
+  const plugins = useMemo(() => (state.kind === "ready" ? state.data.plugins : []), [state]);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    // The Updates view is gone (#534): a plugin with an update stays reachable
+    // on its card, and the updatable ones come first.
+    return plugins
+      .filter(
+        (p) =>
+          (q === "" || `${p.name} ${p.id} ${p.description ?? ""}`.toLowerCase().includes(q)) &&
+          (kind === "all" || kindOf(p) === kind) &&
+          (!downloaded || !!p.installed),
+      )
+      .sort((a, b) => Number(hasUpdate(b)) - Number(hasUpdate(a)));
+  }, [plugins, query, downloaded, kind]);
+  const updates = useMemo(() => plugins.filter(hasUpdate).length, [plugins]);
+  // The apps of the store (#774) follow the search and the Downloaded switch;
+  // the kinds are the plugins' own, so choosing one leaves the apps out.
+  const apps = useMemo(() => (state.kind === "ready" ? (state.data.apps ?? []) : []), [state]);
+  const shownApps = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (kind !== "all") return [];
+    return apps.filter(
+      (a) => (q === "" || `${a.title.en} ${a.title.it} ${a.id} ${a.description.en} ${a.description.it}`.toLowerCase().includes(q)) && (!downloaded || !!a.installed),
+    );
+  }, [apps, query, downloaded, kind]);
+
+  // What is busy: our own action, or an operation the hub says is running
+  // (started in another tab or by another administrator, or before a reload).
+  const running = remote?.state === "running" ? remote : null;
+  const current: Working | null =
+    working ?? (running ? { id: running.plugin, name: plugins.find((p) => p.id === running.plugin)?.name ?? running.plugin, action: running.action } : null);
+  const shownProgress = current ? (running && running.plugin === current.id ? running : null) : remote?.state === "failed" ? remote : null;
+
+  if (state.kind === "loading") return <Notice kind="success">{t("store.loading")}</Notice>;
+  if (state.kind === "error")
+    return (
+      <p role="alert" className="error">
+        {t("store.error", { message: state.message })}
+      </p>
+    );
+
+  const { sources } = state.data;
+  // An install cannot work on a hub without its root helper or without
+  // plugins_dir: say so before the administrator tries (#524).
+  const installerState = state.data.installer?.state ?? "ready";
+  const canInstall = can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "ready";
+  const detail = plugins.find((p) => p.id === open);
+
+  return (
+    <div className="store">
+      {!detail && <ActionStatus working={current} notice={notice} progress={shownProgress} bar={!shown.some((p) => p.id === current?.id)} />}
+      <SourceList sources={sources} />
+      {!can(session?.user, STORE_INSTALL_PERMISSION) && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
+      {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "helper_missing" && (
+        <p role="alert" className="store-note">
+          {t("store.helperMissing")}
+        </p>
+      )}
+      {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "plugins_off" && (
+        <p role="alert" className="store-note">
+          {t("store.pluginsOff")}
+        </p>
+      )}
+      {sources.length === 0 ? (
+        <Empty title={t("store.empty.noSources.title")} body={t("store.empty.noSources.body")} />
+      ) : plugins.length === 0 && apps.length === 0 ? (
+        <Empty title={t("store.empty.noPlugins.title")} body={t("store.empty.noPlugins.body")} />
+      ) : (
+        <>
+          <div className="store-toolbar">
+            <div className="search-box">
+              <span className="search-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8">
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path strokeLinecap="round" d="M13.5 13.5L17 17" />
+                </svg>
+              </span>
+              <input
+                type="search"
+                className="search-input"
+                aria-label={t("store.search")}
+                placeholder={t("store.search")}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            {/* The design's category pills: the kinds, and the Downloaded switch (#534) drawn as one more pill. */}
+            <div className="store-cat-pills" role="group" aria-label={t("store.kind.all")}>
+              {["all", ...KINDS, "other"].map((k) => (
+                <Button key={k} className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                  {t(`store.kind.${k}` as MessageKey)}
+                </Button>
+              ))}
+              <Button className="filter-chip" role="switch" aria-checked={downloaded} aria-pressed={undefined} onClick={() => setDownloaded(!downloaded)}>
+                {t("store.downloaded")}
+                {updates > 0 && <span className="seg-count">{t("store.updatesAvailable", { count: updates })}</span>}
+              </Button>
+            </div>
+          </div>
+          {shown.length === 0 && shownApps.length === 0 ? (
+            <div className="store-empty" role="status">
+              <p>{downloaded && query.trim() === "" && kind === "all" ? t("store.empty.nothingDownloaded") : t("store.empty.noMatch")}</p>
+            </div>
+          ) : (
+            <>
+              {shown.length > 0 && (
+                <ul className="catalog-grid">
+                  {shown.map((p) => (
+                    <PluginCard
+                      key={p.id}
+                      plugin={p}
+                      canInstall={canInstall}
+                      working={current}
+                      progress={!detail && current?.id === p.id ? shownProgress : undefined}
+                      onOpen={() => setOpen(p.id)}
+                      onOpenRepair={() => {
+                        setRepairFirst(true);
+                        setOpen(p.id);
+                      }}
+                      onAct={act}
+                    />
+                  ))}
+                </ul>
+              )}
+              {shownApps.length > 0 && (
+                <StoreApps
+                  apps={shownApps}
+                  canInstall={can(session?.user, STORE_APPS_PERMISSION)}
+                  onChanged={() => setReload((n) => n + 1)}
+                />
+              )}
+            </>
+          )}
+        </>
+      )}
+      {confirm && (
+        <ActionConfirm
+          plugin={confirm.plugin}
+          action={confirm.action}
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            const { plugin, action } = confirm;
+            setConfirm(null);
+            void run(plugin, action, action === "remove" ? undefined : offered(plugin)?.version);
+          }}
+        />
+      )}
+      {detail && (
+        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
+      )}
+    </div>
+  );
+}
+
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="store-empty">
+      <h3>{title}</h3>
+      <p>{body}</p>
+    </div>
+  );
+}

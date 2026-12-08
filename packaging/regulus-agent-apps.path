@@ -1,0 +1,14 @@
+[Unit]
+Description=Install Docker, or install, start, stop or remove an app, as the hub asked
+Documentation=https://github.com/Stellatinus/Regulus
+
+[Path]
+# The agent (an unprivileged user) leaves this file when an administrator
+# installs Docker or works on an app of this server from the Apps page. It names
+# one of seven fixed operations: regulus-agent-apps.service checks the name
+# itself.
+PathExists=/var/lib/regulus-agent/apps-apply/request.json
+Unit=regulus-agent-apps.service
+
+[Install]
+WantedBy=multi-user.target

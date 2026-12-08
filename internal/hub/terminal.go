@@ -553,6 +553,31 @@ func (t *terminalService) open(ctx context.Context, r *http.Request, sess *termi
 	return shell, ""
 }
 
+// shellExitWait is how long the hub waits for the exit status of a shell whose
+// output has ended, before it falls back to asking whether the node is still
+// connected.
+const shellExitWait = 2 * time.Second
+
+// endOfOutput says why a shell's output ended. A shell that exits reports an
+// exit status; a connection that dies does not, and the hub may see that
+// before it has noticed that the agent is gone, so asking only whether the
+// agent is connected gave "shell_exit" for a node that had disconnected.
+func (t *terminalService) endOfOutput(shell *nodessh.Session, agentID string) string {
+	done := make(chan error, 1)
+	go func() { done <- shell.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			return closeNodeGone // no exit status: the transport ended, not the shell
+		}
+	case <-time.After(shellExitWait):
+	}
+	if !t.hub.agents.connected(agentID) {
+		return closeNodeGone
+	}
+	return closeShellExit
+}
+
 // relay moves the bytes until the session ends, and returns why.
 func (t *terminalService) relay(ctx context.Context, r *http.Request, conn *websocket.Conn, shell *nodessh.Session, sess *terminalSession) string {
 	// A WebSocket call whose context ends closes the connection at once, with
@@ -577,10 +602,8 @@ func (t *terminalService) relay(ctx context.Context, r *http.Request, conn *webs
 				sess.out.Add(int64(n))
 			}
 			if err != nil {
-				if errors.Is(err, io.EOF) && !t.hub.agents.connected(sess.agentID) {
-					sess.end(closeNodeGone)
-				} else if errors.Is(err, io.EOF) {
-					sess.end(closeShellExit)
+				if errors.Is(err, io.EOF) {
+					sess.end(t.endOfOutput(shell, sess.agentID))
 				} else {
 					sess.end(closeNodeGone)
 				}

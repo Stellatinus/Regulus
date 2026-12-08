@@ -5,6 +5,7 @@ import { useT } from "./i18n";
 import { NodeIcon, nodeTypeDef, type NodeTypeId } from "./nodeTypes";
 import { serverHref } from "./route";
 import { computeTopologyLayout, TOPO } from "./topology";
+import { Button } from "./components";
 
 const MIN_SCALE = 0.32;
 const MAX_SCALE = 1.65;
@@ -137,16 +138,16 @@ export function Topology({
         <span>{t("nodes.topology.hint")}</span>
       </div>
       <div className="topo-controls">
-        <button type="button" className="topo-ctrl-btn" aria-label={t("nodes.topology.zoomOut")} title={t("nodes.topology.zoomOut")} onClick={() => stepZoom(-0.14)}>
+        <Button className="topo-ctrl-btn" aria-label={t("nodes.topology.zoomOut")} title={t("nodes.topology.zoomOut")} onClick={() => stepZoom(-0.14)}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" d="M3.5 8h9" /></svg>
-        </button>
+        </Button>
         <span className="topo-ctrl-btn mono" aria-live="off">{Math.round(v.scale * 100)}%</span>
-        <button type="button" className="topo-ctrl-btn" aria-label={t("nodes.topology.zoomIn")} title={t("nodes.topology.zoomIn")} onClick={() => stepZoom(0.14)}>
+        <Button className="topo-ctrl-btn" aria-label={t("nodes.topology.zoomIn")} title={t("nodes.topology.zoomIn")} onClick={() => stepZoom(0.14)}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path strokeLinecap="round" d="M8 3.5v9M3.5 8h9" /></svg>
-        </button>
-        <button type="button" className="topo-ctrl-btn" aria-label={t("nodes.topology.fit")} title={t("nodes.topology.fit")} onClick={fit}>
+        </Button>
+        <Button className="topo-ctrl-btn" aria-label={t("nodes.topology.fit")} title={t("nodes.topology.fit")} onClick={fit}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="8" cy="8" r="3" /><path strokeLinecap="round" d="M8 2v2M8 12v2M2 8h2M12 8h2" /></svg>
-        </button>
+        </Button>
       </div>
 
       <div className="topo-world" style={{ transform: `translate(${v.panX}px, ${v.panY}px) scale(${v.scale})` }}>

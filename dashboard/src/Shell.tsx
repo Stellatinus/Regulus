@@ -8,21 +8,21 @@ import { useFeature } from "./features";
 import { useConnection } from "./LiveProvider";
 import { useT, type MessageKey } from "./i18n";
 import type { Session } from "./session";
-import { icons } from "./icons";
+import { Button, icons, Notice } from "./components";
 
 // A page the user has no permission for is not offered in the dock and is not
 // opened by its address either: the dashboard opens instead (#621).
 // The pages a first visit does not open are loaded when they are needed, so the
 // first paint carries the shell and the dashboard only (#602).
 const AutomationsPage = lazy(() => import("./AutomationsPage").then((m) => ({ default: m.AutomationsPage })));
-const ServersPage = lazy(() => import("./ServersPage").then((m) => ({ default: m.ServersPage })));
+const ServersPage = lazy(() => import("./nodes").then((m) => ({ default: m.ServersPage })));
 const SettingsPage = lazy(() => import("./SettingsPage").then((m) => ({ default: m.SettingsPage })));
-const UsersPage = lazy(() => import("./UsersPage").then((m) => ({ default: m.UsersPage })));
+const UsersPage = lazy(() => import("./users").then((m) => ({ default: m.UsersPage })));
 const ServicesPage = lazy(() => import("./ServicesPage").then((m) => ({ default: m.ServicesPage })));
 
 function Page({ route, user }: { route: Route; user: Session["user"] }) {
   const tab = useTab();
-  if (route === "/plugins" && !can(user, "plugins.manage")) route = "/";
+  if (route === "/plugins" && !can(user, "plugins.manage") && !can(user, "apps.manage")) route = "/";
   if (route === "/automations" && !can(user, "settings.view")) route = "/";
   if (route === "/users" && adminTabsOf(user).length === 0) route = "/";
   switch (route) {
@@ -134,7 +134,7 @@ function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
   const initials = user.username.slice(0, 2);
   return (
     <div className="account-wrapper" ref={wrapper}>
-      <button type="button" className="account-btn" aria-haspopup="true" aria-expanded={open} aria-label={t("nav.accountOf", { name: user.username, role: user.role })} onClick={() => setOpen((v) => !v)}>
+      <Button className="account-btn" aria-haspopup="true" aria-expanded={open} aria-label={t("nav.accountOf", { name: user.username, role: user.role })} onClick={() => setOpen((v) => !v)}>
         <span className="account-avatar" aria-hidden="true">
           {initials}
         </span>
@@ -143,7 +143,7 @@ function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
           <span className="account-role">{user.role}</span>
         </span>
         <span className="account-chevron">{icons.chevron}</span>
-      </button>
+      </Button>
       <div className={`floating-menu account-dropdown${open ? " open" : ""}`} role="menu" aria-hidden={!open}>
         <div className="account-card">
           <div className="account-card-top">
@@ -162,10 +162,10 @@ function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
           <span>{t("nav.settings")}</span>
         </a>
         <div className="menu-divider" />
-        <button type="button" className="menu-item danger" role="menuitem" tabIndex={open ? 0 : -1} onClick={() => void signOut()}>
+        <Button className="menu-item danger" role="menuitem" tabIndex={open ? 0 : -1} onClick={() => void signOut()}>
           {icons.logout}
           <span>{t("nav.signOut")}</span>
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -227,7 +227,8 @@ function Dock({ user, route }: { user: Session["user"]; route: Route }) {
   ];
   // The Services section is the plugin store and the installed plugins: it
   // needs plugins.manage; a viewer gets no entry for it (#621).
-  if ((plugins || apps) && can(user, "plugins.manage")) items.push({ id: "services", href: "#/plugins", label: "nav.services", icon: icons.services, routes: ["/plugins"] });
+  // The Apps panel is in the same section and needs apps.manage.
+  if ((plugins && can(user, "plugins.manage")) || (apps && can(user, "apps.manage"))) items.push({ id: "services", href: "#/plugins", label: "nav.services", icon: icons.services, routes: ["/plugins"] });
   if (automations && can(user, "settings.view")) items.push({ id: "automations", href: "#/automations", label: "nav.automations", icon: icons.automations, routes: ["/automations"] });
 
   return (
@@ -295,7 +296,7 @@ export function Shell({ user, signOut }: Session) {
       <main className="main-container">
         <CertificateBanner />
         {admin && <AdminTabs user={user} />}
-        <Suspense fallback={<p role="status">{t("auth.loading")}</p>}>
+        <Suspense fallback={<Notice kind="success">{t("auth.loading")}</Notice>}>
           <Page route={route} user={user} />
         </Suspense>
       </main>

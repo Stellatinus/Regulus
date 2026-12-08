@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/CodexCircle/Regulus/internal/agent"
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/logging"
@@ -119,6 +120,10 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	if cfg.Updates {
 		opts.Power.Dir = power.Dir(cfg.DataDir)
 	}
+	// Apps (docs/apps.md): the agent reads the state of the container runtime and
+	// of the apps and carries the hub's requests to the root helper of the apps
+	// (regulus-agent-apps.path), which does the work.
+	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path"}}
 	// The certificate lasts five years; in the last one the agent renews it over
 	// this connection (#128).
 	go creds.RunRenewal(ctx, conn, cfg.DataDir, log)

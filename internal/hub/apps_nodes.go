@@ -1,0 +1,165 @@
+// apps_nodes.go makes the Apps page work on every node, not only on the hub's
+// machine (docs/apps.md, "Apps on a remote node"). A remote node reports its
+// container runtime and its apps in its heartbeat (Heartbeat.apps); an
+// operation goes to its agent as the command AppRequest, which the agent leaves
+// for the root helper of the node. The hub validates a manifest first and the
+// helper validates it again. Nothing here talks to a container runtime.
+
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/CodexCircle/Regulus/internal/apps"
+	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+)
+
+// AppsNodes gives the Apps manager of a node. *Hub implements it.
+type AppsNodes interface {
+	// AppsFor returns the manager of the node (BuiltinAgentID is the hub's own
+	// machine, "" means the same) or ErrAgentNotFound when no such node exists.
+	AppsFor(ctx context.Context, node string) (AppsManager, error)
+}
+
+// maxAppsReport bounds what a node may say about its apps.
+const (
+	maxAppsReport = 1 << 20
+	maxAppsListed = 200
+	// appsRemoteWait is how long the hub waits for a node's helper (an image can
+	// be large).
+	appsRemoteWait = 12 * time.Minute
+)
+
+// noteApps takes what an agent said about its apps in a heartbeat. It is read as
+// data: a report that is too large or not an overview is dropped.
+func (s *agentServer) noteApps(sess *session, st *agentv1.AppsState, now time.Time) {
+	if st == nil || sess.info.UpdateOnly || len(st.GetOverviewJson()) > maxAppsReport {
+		return
+	}
+	var ov apps.Overview
+	if err := json.Unmarshal([]byte(st.GetOverviewJson()), &ov); err != nil {
+		return
+	}
+	if len(ov.Apps) > maxAppsListed {
+		ov.Apps = ov.Apps[:maxAppsListed]
+	}
+	if ov.Apps == nil {
+		ov.Apps = []apps.AppStatus{}
+	}
+	if ov.Runtime.Missing == nil {
+		ov.Runtime.Missing = []string{}
+	}
+	s.mu.Lock()
+	sess.info.Apps, sess.info.AppsAt = &ov, now
+	s.mu.Unlock()
+}
+
+// AppsFor implements AppsNodes.
+func (h *Hub) AppsFor(ctx context.Context, node string) (AppsManager, error) {
+	if node == "" || node == BuiltinAgentID {
+		if h.apps == nil {
+			return nil, nil
+		}
+		return h.apps, nil
+	}
+	if !h.knownAgent(ctx, node) {
+		return nil, ErrAgentNotFound
+	}
+	return &apps.Service{
+		Read: func(context.Context) apps.Overview { return h.remoteAppsOverview(node) },
+		Send: func(ctx context.Context, by string, req apps.Request) (apps.Result, error) {
+			return h.sendApps(ctx, node, by, req)
+		},
+		Audit: func(ctx context.Context, actor, event, target, detail string) {
+			// The node is part of the target, so the log says where it happened.
+			h.auth.Record(ctx, actor, event, node+"/"+target, detail)
+		},
+		// What the node reported already says whether its helper exists.
+		Wait: appsRemoteWait,
+	}, nil
+}
+
+// remoteAppsOverview is the overview of a node as it last reported, or one that
+// says why there is none: the node is offline, or its agent does not know apps.
+func (h *Hub) remoteAppsOverview(node string) apps.Overview {
+	h.agents.mu.Lock()
+	sess := h.agents.sessions[node]
+	var info AgentInfo
+	if sess != nil {
+		info = sess.info
+	}
+	h.agents.mu.Unlock()
+	empty := apps.Overview{Apps: []apps.AppStatus{}, Runtime: apps.Runtime{Missing: []string{}}}
+	switch {
+	case sess == nil:
+		empty.Helper = apps.ErrNodeOffline
+	case info.UpdateOnly || info.Apps == nil:
+		empty.Helper = apps.ErrNodeTooOld
+	default:
+		ov := *info.Apps
+		ov.Runtime.Finish()
+		return ov
+	}
+	return empty
+}
+
+// sendApps carries one request to a node's agent and turns its answer into the
+// helper's Result or an apps.Error with the helper's codes.
+func (h *Hub) sendApps(ctx context.Context, node, by string, req apps.Request) (apps.Result, error) {
+	h.agents.mu.Lock()
+	sess := h.agents.sessions[node]
+	var info AgentInfo
+	if sess != nil {
+		info = sess.info
+	}
+	h.agents.mu.Unlock()
+	switch {
+	case sess == nil:
+		return apps.Result{}, &apps.Error{Code: apps.ErrNodeOffline, Msg: "this server is not connected"}
+	case info.UpdateOnly || info.Apps == nil:
+		return apps.Result{}, &apps.Error{Code: apps.ErrNodeTooOld, Msg: "the agent of this server is too old for apps: update it"}
+	case info.Apps.Helper != "ready" && req.Op != apps.OpRefresh:
+		return apps.Result{}, &apps.Error{Code: apps.ErrHelperMissing, Msg: "the helper of the apps is not on this server: run `sudo regulus host-sync` there"}
+	}
+	cctx, cancel := context.WithTimeout(ctx, appsRemoteWait)
+	defer cancel()
+	cmd := &agentv1.Command{Kind: &agentv1.Command_AppRequest{AppRequest: &agentv1.AppRequest{
+		Op: req.Op, App: req.App, Manifest: req.Manifest, Custom: req.Custom, DeleteData: req.DeleteData, RequestedBy: by,
+	}}}
+	res, err := h.agents.sendCommand(cctx, node, cmd)
+	switch {
+	case errors.Is(err, ErrAgentNotFound), errors.Is(err, ErrAgentDisconnected):
+		return apps.Result{}, &apps.Error{Code: apps.ErrNodeOffline, Msg: "the connection with this server ended before it answered"}
+	case errors.Is(err, context.DeadlineExceeded):
+		return apps.Result{}, &apps.Error{Code: apps.ErrHelperTimeout, Msg: "the server did not answer in time"}
+	case err != nil:
+		return apps.Result{}, &apps.Error{Code: apps.ErrHelperFailed, Msg: err.Error()}
+	case !res.GetSuccess() && res.GetError() == "unsupported command":
+		return apps.Result{}, &apps.Error{Code: apps.ErrNodeTooOld, Msg: "the agent of this server is too old for apps: update it"}
+	case !res.GetSuccess():
+		e := &apps.Error{Code: res.GetCode(), Msg: res.GetError(), Output: res.GetOutput(), Args: map[string]string{}}
+		if e.Code == "" {
+			e.Code = apps.ErrHelperFailed
+		}
+		for k, v := range res.GetArgs() {
+			switch k {
+			case "helper_code":
+				e.Helper = v
+			case "missing":
+				e.Missing = []string{v}
+			default:
+				e.Args[k] = v
+			}
+		}
+		return apps.Result{}, e
+	}
+	return apps.Result{Op: req.Op, App: req.App, Outcome: apps.OutcomeDone}, nil
+}
+
+// appsNode is the node an Apps request is about: the query parameter node, the
+// hub's own machine when there is none.
+func appsNode(r *http.Request) string { return r.URL.Query().Get("node") }

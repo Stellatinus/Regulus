@@ -37,6 +37,9 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
 		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
 		{"POST", "/api/backup", map[string]string{"passphrase": "a long enough passphrase"}},
+		{"POST", "/api/apps/runtime/install", map[string]any{}},
+		{"POST", "/api/apps/custom", map[string]string{"name": "x", "compose": "services: {}"}},
+		{"DELETE", "/api/apps/whoami", struct{}{}},
 	}
 	for _, r := range routes {
 		rec := admin.do(r.method, r.path, r.body)
@@ -49,7 +52,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		}
 	}
 	// Reading and harmless actions are not affected.
-	for _, r := range []struct{ method, path string }{{"GET", "/api/enrollment-tokens"}, {"GET", "/api/updates"}, {"POST", "/api/updates/rollout/stop"}, {"GET", "/api/updates/apt"}, {"POST", "/api/updates/apt/refresh"}, {"POST", "/api/updates/apt/stop"}} {
+	for _, r := range []struct{ method, path string }{{"GET", "/api/enrollment-tokens"}, {"GET", "/api/updates"}, {"POST", "/api/updates/rollout/stop"}, {"GET", "/api/updates/apt"}, {"POST", "/api/updates/apt/refresh"}, {"POST", "/api/updates/apt/stop"}, {"GET", "/api/apps"}, {"POST", "/api/apps/refresh"}, {"POST", "/api/apps/custom/check"}, {"POST", "/api/apps/whoami/stop"}} {
 		var body any
 		if r.method == "POST" {
 			body = map[string]any{}

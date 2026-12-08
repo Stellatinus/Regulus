@@ -524,20 +524,27 @@ func (h *Hub) runRollout(ctx context.Context, run *rolloutRun, by string) {
 	}
 	finished := time.Now().UTC()
 	run.status.FinishedAt = &finished
+	state := final
 	// A stop that arrived while the event was written wins: it has its own.
-	if run.status.State != RolloutStopped {
-		run.status.State = final
+	if run.status.State == RolloutStopped {
+		state = RolloutStopped
 	}
-	state := run.status.State
 	h.rollout.mu.Unlock()
 	// The automatic mode does not try again a version that failed, whoever
-	// started the rollout; one that ended well clears that.
+	// started the rollout; one that ended well clears that. This happens before
+	// the state is published, so anyone who sees "done" or "failed" also finds
+	// the failed target already updated.
 	switch state {
 	case RolloutFailed:
 		h.setFailedTarget(h.version)
 	case RolloutDone:
 		h.setFailedTarget("")
 	}
+	h.rollout.mu.Lock()
+	if run.status.State != RolloutStopped {
+		run.status.State = final
+	}
+	h.rollout.mu.Unlock()
 	h.persistRollout(run)
 	h.log.Info("updating the servers finished", "target", h.version, "state", state)
 }

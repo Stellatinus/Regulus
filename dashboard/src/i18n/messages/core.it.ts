@@ -153,6 +153,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.update_nothing_to_apply": "Non c'è nessun aggiornamento scaricato da installare.",
   "hub.error.update_not_verified": "L'aggiornamento scaricato non è stato verificato con la sua firma, quindi non verrà installato.",
   "hub.error.update_applying": "Un aggiornamento è già in fase di installazione.",
+  "hub.error.update_repair_busy": "Un aggiornamento o una riparazione è già in attesa dell'helper.",
+  "hub.error.update_repair_no_items": "Scegli almeno un elemento da riparare.",
   "hub.error.update_lower_level": "Questo aggiornamento porta da {from_level} {from_version} a {to_level} {to_version}, un livello meno stabile, e deve essere confermato.",
   "hub.error.rollout_lower_level": "{count} dei server usano un livello più stabile di {to_level} {to_version} e passerebbero a uno meno stabile: l'aggiornamento deve essere confermato.",
   "hub.error.update_mode_invalid": "La modalità di aggiornamento deve essere manual, download o automatic.",

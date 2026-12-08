@@ -140,6 +140,7 @@ describe("Settings", () => {
     const nav = screen.getByRole("navigation", { name: "Categories of settings" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Account and security",
+      "Time zone",
       "Appearance and language",
       "Lab",
       "Plugins, apps, automations",
@@ -150,9 +151,11 @@ describe("Settings", () => {
       "Metrics and telemetry",
       "Backup",
       "Mesh updates",
+      "Installation check",
     ]);
     expect(within(nav).getByRole("link", { name: "Appearance and language" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByLabelText("Language")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Layout density" })).toBeDisabled();
   });
 
   it("opens Account and security first, and hides Mesh updates from those who may not update", () => {
@@ -166,7 +169,7 @@ describe("Settings", () => {
     for (const perms of [["servers.read", "layout.edit"], ["servers.read", "servers.manage", "inventory.read"]]) {
       const { unmount } = renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: perms });
       const nav = screen.getByRole("navigation", { name: "Categories of settings" });
-      expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Account and security", "Appearance and language", "Lab"]);
+      expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Account and security", "Time zone", "Appearance and language", "Lab"]);
       unmount();
     }
   });
@@ -185,16 +188,16 @@ describe("Settings", () => {
     expect(screen.getByText(/Editing it from the dashboard is not available yet/)).toBeInTheDocument();
   });
 
-  it("switches the three features, which start with Plugins on", async () => {
+  it("switches the three features, which start with Plugins and Apps on", async () => {
     window.location.hash = "#/settings/features";
     const user = userEvent.setup();
     renderAs(<SettingsPage />);
     expect(screen.getByRole("switch", { name: "Plugins" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "Apps" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Apps" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Automations" })).not.toBeChecked();
     await user.click(screen.getByRole("switch", { name: "Apps" }));
     await user.click(screen.getByRole("switch", { name: "Plugins" }));
-    expect(window.localStorage.getItem("regulus.feature.apps")).toBe("on");
+    expect(window.localStorage.getItem("regulus.feature.apps")).toBe("off");
     expect(window.localStorage.getItem("regulus.feature.plugins")).toBe("off");
   });
 });
@@ -332,7 +335,7 @@ describe("Account and security in Settings (#638)", () => {
   it("draws its sections as cards with the head of the other categories, and no .panel is left", async () => {
     window.location.hash = "#/settings/account";
     renderAs(<SettingsPage />);
-    expect(await screen.findByRole("heading", { name: "Your sessions" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sessions and connected devices" })).toBeInTheDocument();
     const cards = Array.from(document.querySelectorAll(".settings-content > .settings-card"));
     expect(cards.length).toBeGreaterThanOrEqual(3);
     expect(document.querySelector(".settings-content .panel")).toBeNull();

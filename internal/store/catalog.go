@@ -23,6 +23,9 @@ type Env struct {
 	// InstalledFrom maps a plugin id to the source it was installed from; an
 	// id with none (or ""), was put there by hand.
 	InstalledFrom map[string]string
+	// InstalledApps maps an app id to its installed version (apps have no
+	// source of their own recorded).
+	InstalledApps map[string]string
 }
 
 // VersionJSON, PluginJSON and the types around them are the contract of

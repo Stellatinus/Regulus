@@ -1,0 +1,760 @@
+package apps
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/CodexCircle/Regulus/internal/update"
+)
+
+// DefaultAppsDir is where the apps live (the apps directory of docs/apps.md).
+const DefaultAppsDir = "/var/lib/regulus-apps"
+
+// ProjectPrefix is put before an app id to make the Compose project name, so
+// Regulus' containers are told apart from the administrator's own.
+const ProjectPrefix = "regulus-"
+
+// The operations the root helper knows. This is the whole list: a request
+// names one of them, and anything else is refused. None takes a command line,
+// a package name or a path.
+const (
+	OpRuntimeInstall = "runtime.install"
+	OpRefresh        = "apps.refresh"
+	OpInstall        = "app.install"
+	OpStart          = "app.start"
+	OpStop           = "app.stop"
+	OpRestart        = "app.restart"
+	OpRemove         = "app.remove"
+)
+
+// ValidOp reports whether op is one of the fixed operations.
+func ValidOp(op string) bool {
+	switch op {
+	case OpRuntimeInstall, OpRefresh, OpInstall, OpStart, OpStop, OpRestart, OpRemove:
+		return true
+	}
+	return false
+}
+
+// Outcomes of an operation.
+const (
+	OutcomeRunning = "running"
+	OutcomeDone    = "done"
+	OutcomeFailed  = "failed"
+)
+
+// Codes of a Result's message (`apps.msg.<code>` in the dashboard).
+const (
+	CodeFailed           = "apps_failed"            // op, detail
+	CodeInvalidRequest   = "apps_invalid_request"   //
+	CodeUnknownOp        = "apps_unknown_op"        // op
+	CodeNotSupported     = "apps_not_supported"     // distro
+	CodeRuntimeNotReady  = "apps_runtime_not_ready" // missing
+	CodeComposeMissing   = "apps_compose_missing"   //
+	CodeDaemonDown       = "apps_daemon_down"       //
+	CodeManifest         = "apps_manifest"          // code, detail
+	CodeAlreadyInstalled = "apps_already_installed" // app
+	CodeNotInstalled     = "apps_not_installed"     // app
+	CodeBadID            = "apps_bad_id"            // app
+	CodeUnsafeDir        = "apps_unsafe_dir"        // app
+	CodeTimeout          = "apps_timeout"           // op
+)
+
+const (
+	requestName = "request.json"
+	resultName  = "result.json"
+	statusName  = "status.json"
+	stateName   = "state.json"
+	manifest    = "app.yaml"
+	secretsName = "secrets.json"
+	outputTail  = 4 << 10
+	firstUID    = 20000
+)
+
+// Request asks the helper to run one fixed operation.
+type Request struct {
+	ID string `json:"id"`
+	Op string `json:"op"`
+	// App is the app id of app.* operations. For app.install it is the name of
+	// the app.
+	App string `json:"app,omitempty"`
+	// Manifest is the text of app.install, validated again by the helper.
+	Manifest string `json:"manifest,omitempty"`
+	// Custom marks the administrator's own file (Custom mode).
+	Custom bool `json:"custom,omitempty"`
+	// DeleteData is app.remove's choice: delete the app's data too.
+	DeleteData  bool      `json:"delete_data,omitempty"`
+	RequestedBy string    `json:"requested_by,omitempty"`
+	RequestedAt time.Time `json:"requested_at"`
+}
+
+// Result is what the helper reports.
+type Result struct {
+	ID      string            `json:"id"`
+	Op      string            `json:"op"`
+	App     string            `json:"app,omitempty"`
+	Outcome string            `json:"outcome"`
+	Message string            `json:"message,omitempty"`
+	Code    string            `json:"code,omitempty"`
+	Args    map[string]string `json:"args,omitempty"`
+	// Output is the end of what the command printed.
+	Output    string    `json:"output,omitempty"`
+	StartedAt time.Time `json:"started_at"`
+	At        time.Time `json:"at"`
+}
+
+// State is the record of an installed app (<apps dir>/<id>/state.json). It
+// holds nothing secret: the hub reads it.
+type State struct {
+	ID          string    `json:"id"`
+	Title       string    `json:"title,omitempty"`
+	Version     string    `json:"version,omitempty"`
+	Custom      bool      `json:"custom,omitempty"`
+	UID         int       `json:"uid"`
+	InstalledAt time.Time `json:"installed_at"`
+	Images      []string  `json:"images,omitempty"`
+	Ports       []Port    `json:"ports,omitempty"`
+}
+
+// AppStatus is one app in the status the helper writes.
+type AppStatus struct {
+	State
+	// Status is running, stopped, unhealthy, partial or missing.
+	Status string `json:"status"`
+}
+
+// Status is <apps dir>/status.json, written by the helper (apps.refresh and
+// after every operation) for the hub to read, because only the helper can ask
+// the daemon.
+type Status struct {
+	Runtime Runtime     `json:"runtime"`
+	Apps    []AppStatus `json:"apps"`
+	At      time.Time   `json:"at"`
+}
+
+// Dir is the directory, inside the hub's data directory, that the hub and the
+// helper share. systemd watches the request file in it.
+func Dir(dataDir string) string { return filepath.Join(dataDir, "apps-apply") }
+
+// NewID returns an identifier for a request.
+func NewID() string {
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("t%d", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
+}
+
+// WriteRequest leaves a request for the helper, all at once.
+func WriteRequest(dir string, req Request) error {
+	return update.WriteControl(filepath.Join(dir, requestName), req, 0o600)
+}
+
+// RequestPending reports whether a request file is waiting.
+func RequestPending(dir string) bool {
+	_, err := os.Lstat(filepath.Join(dir, requestName))
+	return err == nil
+}
+
+// RemoveRequest withdraws a request the helper has not taken.
+func RemoveRequest(dir string) { _ = os.Remove(filepath.Join(dir, requestName)) }
+
+// ReadResult returns the last result the helper wrote, if any.
+func ReadResult(dir string) (Result, bool) {
+	var res Result
+	ok := update.ReadControl(filepath.Join(dir, resultName), &res)
+	return res, ok
+}
+
+func writeResult(dir string, res Result) error {
+	return update.WriteControl(filepath.Join(dir, resultName), res, 0o644)
+}
+
+// ReadStatus returns the status the helper last wrote under appsDir, if any.
+func ReadStatus(appsDir string) (Status, bool) {
+	var st Status
+	ok := update.ReadControl(filepath.Join(appsDir, statusName), &st)
+	return st, ok
+}
+
+// ErrNoRequest is returned by Apply when there is nothing to do.
+var ErrNoRequest = errors.New("there is no apps request")
+
+// Helper is the root half. It trusts nothing in Dir, which the hub's user can
+// write: it takes the name of one operation and a few values it validates
+// itself.
+type Helper struct {
+	// Dir is where the request is and the result goes (Dir of the data
+	// directory).
+	Dir string
+	// AppsDir is the apps directory; it must be an absolute path.
+	AppsDir string
+	// Run runs commands; nil uses ExecRunner.
+	Run Runner
+	// OSRelease is the path of os-release; empty means /etc/os-release.
+	OSRelease string
+	// Now defaults to time.Now.
+	Now func() time.Time
+	// Sleep replaces the one-second wait for a daemon that was just started; the
+	// tests set it so they do not wait.
+	Sleep func()
+	// Chown changes the owner of a path; nil uses os.Chown. The tests replace
+	// it because they do not run as root.
+	Chown func(path string, uid, gid int) error
+}
+
+func (h Helper) now() time.Time {
+	if h.Now != nil {
+		return h.Now().UTC()
+	}
+	return time.Now().UTC()
+}
+
+func (h Helper) runner() Runner {
+	if h.Run != nil {
+		return h.Run
+	}
+	return ExecRunner{}
+}
+
+func (h Helper) chown(p string, uid, gid int) error {
+	if h.Chown != nil {
+		return h.Chown(p, uid, gid)
+	}
+	return os.Chown(p, uid, gid)
+}
+
+func (h Helper) osrelease() OSRelease {
+	p := h.OSRelease
+	if p == "" {
+		p = "/etc/os-release"
+	}
+	return ReadOSRelease(p)
+}
+
+// opError is a failure with a code the dashboard translates.
+type opError struct {
+	code, msg, output string
+	kv                []string
+}
+
+func (e *opError) Error() string { return e.msg }
+
+func failf(code, msg string, kv ...string) *opError { return &opError{code: code, msg: msg, kv: kv} }
+
+// Apply takes the request, runs its operation and writes the result. A failed
+// operation is an error as well, so the service ends with a failure status.
+func (h Helper) Apply(ctx context.Context) (Result, error) {
+	var req Request
+	present, valid := update.TakeControl(filepath.Join(h.Dir, requestName), &req)
+	if !present {
+		return Result{}, ErrNoRequest
+	}
+	res := Result{ID: req.ID, Op: clean(req.Op, 40), StartedAt: h.now()}
+	finish := func(oe *opError) (Result, error) {
+		res.At = h.now()
+		if oe == nil {
+			res.Outcome = OutcomeDone
+			res.Message = res.Op + " finished"
+			_ = writeResult(h.Dir, res)
+			return res, nil
+		}
+		res.Outcome, res.Message, res.Code = OutcomeFailed, oe.msg, oe.code
+		res.Output = tail(oe.output, outputTail)
+		if len(oe.kv) > 0 {
+			res.Args = map[string]string{}
+			for i := 0; i+1 < len(oe.kv); i += 2 {
+				res.Args[oe.kv[i]] = oe.kv[i+1]
+			}
+		}
+		_ = writeResult(h.Dir, res)
+		return res, errors.New(oe.msg)
+	}
+	if !valid {
+		return finish(failf(CodeInvalidRequest, "the apps request could not be read; it was removed"))
+	}
+	if !ValidOp(req.Op) {
+		return finish(failf(CodeUnknownOp, "this operation is not one the helper runs", "op", clean(req.Op, 40)))
+	}
+	if !filepath.IsAbs(h.AppsDir) {
+		return finish(failf(CodeUnsafeDir, "the apps directory must be an absolute path"))
+	}
+	res.Outcome, res.At = OutcomeRunning, h.now()
+	if err := writeResult(h.Dir, res); err != nil {
+		return Result{}, err
+	}
+	res.App = clean(req.App, 40)
+
+	var oe *opError
+	switch req.Op {
+	case OpRuntimeInstall:
+		oe = h.installRuntime(ctx)
+	case OpRefresh:
+		// Nothing to do but look.
+	case OpInstall:
+		oe = h.install(ctx, req)
+	case OpStart, OpStop, OpRestart:
+		oe = h.control(ctx, req)
+	case OpRemove:
+		oe = h.remove(ctx, req)
+	}
+	if ctx.Err() != nil && oe != nil {
+		oe = failf(CodeTimeout, "the operation took too long and was stopped", "op", req.Op)
+	}
+	// Whatever happened, say how things stand now.
+	h.writeStatus(ctx)
+	return finish(oe)
+}
+
+// installRuntime installs Docker and its Compose plugin from the distribution's
+// own packages and starts the daemon.
+func (h Helper) installRuntime(ctx context.Context) *opError {
+	run := h.runner()
+	plan := PlanInstall(h.osrelease())
+	if !plan.Supported {
+		return failf(CodeNotSupported, plan.Reason, "distro", plan.Distro)
+	}
+	step := func(name string, args ...string) *opError {
+		o, e := run.Run(ctx, name, args...)
+		if e != nil {
+			return &opError{code: CodeFailed, msg: fmt.Sprintf("%s %s failed: %v", name, args[0], e), output: string(o),
+				kv: []string{"op", OpRuntimeInstall, "detail", lastLine(string(o))}}
+		}
+		return nil
+	}
+	install := func(pkgs ...string) *opError {
+		switch plan.Manager {
+		case "apt":
+			return step("apt-get", append([]string{"-q", "-y", "-o", "DPkg::Lock::Timeout=120", "install"}, pkgs...)...)
+		default:
+			return step("dnf", append([]string{"-y", "install"}, pkgs...)...)
+		}
+	}
+	if _, e := run.Run(ctx, "docker", "--version"); e != nil {
+		if plan.Manager == "apt" {
+			if oe := step("apt-get", "-q", "-o", "DPkg::Lock::Timeout=120", "update"); oe != nil {
+				return oe
+			}
+		}
+		if oe := install(plan.Packages...); oe != nil {
+			return oe
+		}
+	}
+	if _, e := run.Run(ctx, "docker", "compose", "version"); e != nil {
+		ok := false
+		var last *opError
+		for _, p := range plan.Compose {
+			if oe := install(p); oe != nil {
+				last = oe
+				continue
+			}
+			if _, e := run.Run(ctx, "docker", "compose", "version"); e == nil {
+				ok = true
+				break
+			}
+		}
+		if !ok {
+			msg := "Docker is installed but no Compose plugin could be installed from this system's packages"
+			if last != nil {
+				return &opError{code: CodeComposeMissing, msg: msg, output: last.output}
+			}
+			return failf(CodeComposeMissing, msg)
+		}
+	}
+	// Start now and at boot; a machine without systemd is left to its own
+	// init (the check below says if the daemon is not there).
+	_, _ = run.Run(ctx, "systemctl", "enable", "--now", "docker")
+	if err := h.waitDaemon(ctx); err != nil {
+		return failf(CodeDaemonDown, "Docker is installed but its daemon does not answer")
+	}
+	return nil
+}
+
+// waitDaemon gives a daemon that was just started up to 15 seconds to answer.
+func (h Helper) waitDaemon(ctx context.Context) error {
+	for i := 0; i < 15; i++ {
+		if _, ok := CheckDaemon(ctx, h.runner()); ok {
+			return nil
+		}
+		if h.Sleep != nil {
+			h.Sleep()
+			continue
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	return errors.New("daemon down")
+}
+
+// ready checks that the runtime can run an app: docker, compose, daemon.
+func (h Helper) ready(ctx context.Context) *opError {
+	rt := h.runtimeNow(ctx)
+	if rt.Ready {
+		return nil
+	}
+	switch {
+	case !rt.Installed:
+		return failf(CodeRuntimeNotReady, "Docker is not installed on this machine", "missing", "docker")
+	case !rt.Compose:
+		return failf(CodeRuntimeNotReady, "the Compose plugin of Docker is not installed", "missing", "compose")
+	default:
+		return failf(CodeRuntimeNotReady, "Docker is installed but its daemon is not running", "missing", "daemon")
+	}
+}
+
+func (h Helper) runtimeNow(ctx context.Context) Runtime {
+	run := h.runner()
+	rt := ProbeClient(ctx, run, h.osrelease())
+	rt.Checked, rt.CheckedAt = true, h.now()
+	if rt.Installed {
+		if v, ok := CheckDaemon(ctx, run); ok {
+			rt.Running = true
+			if v != "" {
+				rt.Version = v
+			}
+		}
+	}
+	rt.Finish()
+	return rt
+}
+
+// appDir returns the directory of an app, after checking the id and that no
+// part of the way there is a link.
+func (h Helper) appDir(id string) (string, *opError) {
+	if !ValidID(id) {
+		return "", failf(CodeBadID, "this is not an app id", "app", clean(id, 40))
+	}
+	if fi, err := os.Lstat(h.AppsDir); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		return "", failf(CodeUnsafeDir, "the apps directory is a link", "app", id)
+	}
+	return filepath.Join(h.AppsDir, id), nil
+}
+
+func (h Helper) install(ctx context.Context, req Request) *opError {
+	mode := Official
+	if req.Custom {
+		mode = Custom
+	}
+	pr := Parse([]byte(req.Manifest), mode, req.App)
+	if !pr.OK() {
+		f := pr.Errors()[0]
+		return failf(CodeManifest, f.Message, "code", f.Code, "detail", f.Message)
+	}
+	id := pr.ID
+	dir, oe := h.appDir(id)
+	if oe != nil {
+		return oe
+	}
+	if oe := h.ready(ctx); oe != nil {
+		return oe
+	}
+	if _, err := os.Stat(filepath.Join(dir, stateName)); err == nil {
+		return failf(CodeAlreadyInstalled, "an app with this name is installed already", "app", id)
+	}
+	uid, err := h.nextUID()
+	if err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpInstall)
+	}
+	fresh := false
+	if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
+		fresh = true
+	}
+	if err := os.MkdirAll(h.AppsDir, 0o755); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpInstall)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpInstall)
+	}
+	undo := func() {
+		if fresh {
+			_ = os.RemoveAll(dir)
+		} else {
+			_ = os.Remove(filepath.Join(dir, manifest))
+		}
+	}
+
+	vars := map[string]string{"app.uid": strconv.Itoa(uid), "app.gid": strconv.Itoa(uid)}
+	m := pr.Manifest
+	for _, vn := range sortedKeys(m.Regulus.Volumes) {
+		vd := filepath.Join(dir, vn)
+		if err := os.MkdirAll(vd, 0o700); err != nil {
+			undo()
+			return failf(CodeFailed, err.Error(), "op", OpInstall)
+		}
+		_ = os.Chmod(vd, 0o700)
+		if err := h.chown(vd, uid, uid); err != nil {
+			undo()
+			return failf(CodeFailed, "cannot give the volume to the app's user: "+err.Error(), "op", OpInstall)
+		}
+		vars["volume."+vn] = vd
+	}
+	secrets, err := h.secrets(dir, m.Regulus.Secrets)
+	if err != nil {
+		undo()
+		return failf(CodeFailed, err.Error(), "op", OpInstall)
+	}
+	for k, v := range secrets {
+		vars["secret."+k] = v
+	}
+	text, err := Render(req.Manifest, vars)
+	if err != nil {
+		undo()
+		return failf(CodeManifest, err.Error(), "code", CodeTemplateUnknown, "detail", err.Error())
+	}
+	if err := os.WriteFile(filepath.Join(dir, manifest), []byte(text), 0o600); err != nil {
+		undo()
+		return failf(CodeFailed, err.Error(), "op", OpInstall)
+	}
+	out, err := h.compose(ctx, id, "up", "-d", "--remove-orphans")
+	if err != nil {
+		_, _ = h.compose(ctx, id, "down", "--remove-orphans")
+		undo()
+		return &opError{code: CodeFailed, msg: "docker compose up failed: " + err.Error(), output: string(out),
+			kv: []string{"op", OpInstall, "detail", lastLine(string(out))}}
+	}
+	st := State{ID: id, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: req.Custom, UID: uid,
+		InstalledAt: h.now(), Images: pr.Summary.Images, Ports: pr.Summary.Ports}
+	if err := update.WriteControl(filepath.Join(dir, stateName), st, 0o644); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpInstall)
+	}
+	return nil
+}
+
+// control starts, stops or restarts an installed app.
+func (h Helper) control(ctx context.Context, req Request) *opError {
+	dir, oe := h.installedDir(req.App)
+	if oe != nil {
+		return oe
+	}
+	_ = dir
+	if oe := h.ready(ctx); oe != nil {
+		return oe
+	}
+	var out []byte
+	var err error
+	switch req.Op {
+	case OpStart:
+		// up -d, not start: it also makes a container that was removed by hand.
+		out, err = h.compose(ctx, req.App, "up", "-d", "--remove-orphans")
+	case OpStop:
+		out, err = h.compose(ctx, req.App, "stop")
+	case OpRestart:
+		out, err = h.compose(ctx, req.App, "restart")
+	}
+	if err != nil {
+		return &opError{code: CodeFailed, msg: fmt.Sprintf("%s failed: %v", req.Op, err), output: string(out),
+			kv: []string{"op", req.Op, "detail", lastLine(string(out))}}
+	}
+	return nil
+}
+
+// remove takes an app away; its data stays unless DeleteData.
+func (h Helper) remove(ctx context.Context, req Request) *opError {
+	dir, oe := h.installedDir(req.App)
+	if oe != nil {
+		return oe
+	}
+	if oe := h.ready(ctx); oe != nil {
+		return oe
+	}
+	args := []string{"down", "--remove-orphans"}
+	if req.DeleteData {
+		args = append(args, "--volumes")
+	}
+	if out, err := h.compose(ctx, req.App, args...); err != nil {
+		return &opError{code: CodeFailed, msg: "docker compose down failed: " + err.Error(), output: string(out),
+			kv: []string{"op", OpRemove, "detail", lastLine(string(out))}}
+	}
+	if req.DeleteData {
+		if err := os.RemoveAll(dir); err != nil {
+			return failf(CodeFailed, err.Error(), "op", OpRemove)
+		}
+		return nil
+	}
+	// Keep the data and the secrets; take away what makes it an installed app.
+	_ = os.Remove(filepath.Join(dir, manifest))
+	_ = os.Remove(filepath.Join(dir, stateName))
+	return nil
+}
+
+func (h Helper) installedDir(id string) (string, *opError) {
+	dir, oe := h.appDir(id)
+	if oe != nil {
+		return "", oe
+	}
+	if _, err := os.Stat(filepath.Join(dir, stateName)); err != nil {
+		return "", failf(CodeNotInstalled, "this app is not installed", "app", id)
+	}
+	return dir, nil
+}
+
+// compose runs docker compose on the app's project.
+func (h Helper) compose(ctx context.Context, id string, args ...string) ([]byte, error) {
+	full := append([]string{"compose", "-p", ProjectPrefix + id, "-f", filepath.Join(h.AppsDir, id, manifest), "--project-directory", filepath.Join(h.AppsDir, id)}, args...)
+	return h.runner().Run(ctx, "docker", full...)
+}
+
+// nextUID returns the first user id from 20000 that no installed app has.
+func (h Helper) nextUID() (int, error) {
+	used := map[int]bool{}
+	entries, err := os.ReadDir(h.AppsDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return 0, err
+	}
+	for _, e := range entries {
+		var st State
+		if e.IsDir() && update.ReadControl(filepath.Join(h.AppsDir, e.Name(), stateName), &st) {
+			used[st.UID] = true
+		}
+	}
+	for u := firstUID; ; u++ {
+		if !used[u] {
+			return u, nil
+		}
+	}
+}
+
+// secrets returns the generated secrets of an app: the ones kept from an
+// earlier install of the same app (its data was kept), and new ones for the
+// others. They are in a file only root reads.
+func (h Helper) secrets(dir string, decl map[string]RegulusSecret) (map[string]string, error) {
+	have := map[string]string{}
+	p := filepath.Join(dir, secretsName)
+	if b, err := os.ReadFile(p); err == nil {
+		_ = json.Unmarshal(b, &have)
+	}
+	changed := false
+	for _, k := range sortedKeys(decl) {
+		if _, ok := have[k]; ok {
+			continue
+		}
+		n := decl[k].Generate
+		if n < 16 {
+			n = 32
+		}
+		b := make([]byte, n)
+		if _, err := rand.Read(b); err != nil {
+			return nil, err
+		}
+		have[k] = hex.EncodeToString(b)
+		changed = true
+	}
+	if changed {
+		b, _ := json.Marshal(have)
+		if err := os.WriteFile(p, b, 0o600); err != nil {
+			return nil, err
+		}
+	}
+	return have, nil
+}
+
+// writeStatus writes status.json: the runtime and every installed app, with
+// its state as Compose says it.
+func (h Helper) writeStatus(ctx context.Context) {
+	st := Status{Runtime: h.runtimeNow(ctx), Apps: []AppStatus{}, At: h.now()}
+	entries, _ := os.ReadDir(h.AppsDir)
+	for _, e := range entries {
+		var s State
+		if !e.IsDir() || !update.ReadControl(filepath.Join(h.AppsDir, e.Name(), stateName), &s) || !ValidID(s.ID) || s.ID != e.Name() {
+			continue
+		}
+		a := AppStatus{State: s, Status: "missing"}
+		if st.Runtime.Ready {
+			if out, err := h.compose(ctx, s.ID, "ps", "--all", "--format", "json"); err == nil {
+				a.Status = ParsePS(string(out))
+			}
+		}
+		st.Apps = append(st.Apps, a)
+	}
+	sort.Slice(st.Apps, func(i, j int) bool { return st.Apps[i].ID < st.Apps[j].ID })
+	if err := os.MkdirAll(h.AppsDir, 0o755); err == nil {
+		_ = update.WriteControl(filepath.Join(h.AppsDir, statusName), st, 0o644)
+	}
+}
+
+// ParsePS reduces the output of `docker compose ps --all --format json` (one
+// JSON object per line, or one array, depending on the version) to a state:
+// running, unhealthy, partial (some containers run), stopped, or missing when
+// there is no container.
+func ParsePS(out string) string {
+	type ctr struct {
+		State  string `json:"State"`
+		Health string `json:"Health"`
+	}
+	var cs []ctr
+	out = strings.TrimSpace(out)
+	if strings.HasPrefix(out, "[") {
+		_ = json.Unmarshal([]byte(out), &cs)
+	} else {
+		for _, line := range strings.Split(out, "\n") {
+			var c ctr
+			if json.Unmarshal([]byte(strings.TrimSpace(line)), &c) == nil && c.State != "" {
+				cs = append(cs, c)
+			}
+		}
+	}
+	if len(cs) == 0 {
+		return "missing"
+	}
+	running, unhealthy := 0, 0
+	for _, c := range cs {
+		if c.State == "running" {
+			running++
+			if c.Health == "unhealthy" {
+				unhealthy++
+			}
+		}
+	}
+	switch {
+	case unhealthy > 0:
+		return "unhealthy"
+	case running == len(cs):
+		return "running"
+	case running > 0:
+		return "partial"
+	}
+	return "stopped"
+}
+
+// clean keeps the printable ASCII of s, at most n characters.
+func clean(s string, n int) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= 0x20 && r < 0x7f {
+			b.WriteRune(r)
+		}
+		if b.Len() >= n {
+			break
+		}
+	}
+	return b.String()
+}
+
+func lastLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		s = s[i+1:]
+	}
+	return clean(s, 300)
+}
+
+func tail(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[len(s)-n:]
+}

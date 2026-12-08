@@ -13,7 +13,7 @@ import type {
 import { LanguageProvider } from "./i18n";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { UpdatesPage } from "./UpdatesPage";
+import { UpdatesPage } from "./updates";
 
 // The per-server stack of the Updates page (#451): the operating system's
 // packages (apt) and Regulus Mesh of every server, with the servers to act on

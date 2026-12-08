@@ -27,6 +27,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/pki"
@@ -89,6 +90,12 @@ type AgentInfo struct {
 	Apt *agentv1.AptState
 	// AptAt is when the hub received it.
 	AptAt time.Time
+	// Apps is what the node said about its container runtime and its apps
+	// (Heartbeat.apps); nil until it says, which is also what an agent older
+	// than the field looks like.
+	Apps *apps.Overview
+	// AppsAt is when the hub received it.
+	AppsAt time.Time
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -440,6 +447,11 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		}
 		s.mu.Lock()
 		sess.info.LastHeartbeat = now
+		// The SSH report goes in under the same lock as the heartbeat time:
+		// SSHStatus reads "a heartbeat came" and "SSH was reported" together,
+		// and seeing the first without the second reads as an agent too old
+		// for SSH (a 409 for a moment).
+		s.storeSSHReportLocked(sess, p.Heartbeat.GetSshAccess())
 		if apState != nil {
 			sess.info.Apt, sess.info.AptAt = apState, now
 		}
@@ -453,6 +465,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.events.publish(heartbeatEvent{Type: "agent.heartbeat", ID: sess.info.ID, At: now.UTC()})
 		s.noteSSHAccess(sess, p.Heartbeat.GetSshAccess())
 		s.notePower(sess, p.Heartbeat.GetPower())
+		s.noteApps(sess, p.Heartbeat.GetApps(), now)
 	case *agentv1.AgentMessage_SshEnrolled:
 		s.startSSHEnrolled(sess, p.SshEnrolled)
 	case *agentv1.AgentMessage_Metrics:
