@@ -318,7 +318,7 @@ func (b *builder) service(name string, svc *yaml.Node) {
 	comp := Component{Service: name, Ports: []string{}, Volumes: []string{}, Networks: []string{}, DependsOn: []string{}}
 
 	// image
-	i, img := mapGet(svc, "image")
+	_, img := mapGet(svc, "image")
 	_, build := mapGet(svc, "build")
 	image := ""
 	if img != nil && img.Kind == yaml.ScalarNode {
@@ -340,7 +340,7 @@ func (b *builder) service(name string, svc *yaml.Node) {
 	f.PrivateHint = false
 	b.add(f)
 	ph := placeholderNode(f.ID)
-	if i, _ = mapGet(svc, "image"); i >= 0 {
+	if i, _ := mapGet(svc, "image"); i >= 0 {
 		svc.Content[i+1] = ph
 	} else {
 		svc.Content = append(svc.Content, scalarNodePlain("image"), ph)
@@ -825,9 +825,10 @@ func mergeKeys(m *yaml.Node) {
 	for i := 0; i+1 < len(m.Content); i += 2 {
 		if m.Content[i].Value == "<<" && m.Content[i].Tag == "!!merge" {
 			v := m.Content[i+1]
-			if v.Kind == yaml.MappingNode {
+			switch v.Kind {
+			case yaml.MappingNode:
 				merges = append(merges, v)
-			} else if v.Kind == yaml.SequenceNode {
+			case yaml.SequenceNode:
 				merges = append(merges, v.Content...)
 			}
 			continue

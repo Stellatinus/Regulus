@@ -165,7 +165,7 @@ func (g *GitHub) get(ctx context.Context, u string, limit int64) ([]byte, error)
 	if err != nil {
 		return nil, aerr(ErrGitHubDown, "GitHub did not answer")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusOK:
 	case resp.StatusCode == http.StatusNotFound:
