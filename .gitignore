@@ -15,3 +15,6 @@ internal/webui/dist/*
 
 # Built plugins (docs/plugins/writing-a-plugin.md)
 /plugins/*/bin/
+
+# Single-file demo build of the dashboard (scripts/export-dashboard-html.sh)
+dashboard/dist-demo/

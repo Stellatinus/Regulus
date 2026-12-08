@@ -23,6 +23,14 @@ For dashboard work, run `npm run dev` in `dashboard/` (proxies `/api` to the hub
 
 Measured with `npm run build` (2026-12-01): the first script went from **720 KB** (201 KB gzip) in one file to **567 KB** (166 KB gzip) plus page chunks loaded on demand; with brotli the first script is about **130 KB** on the wire instead of 720 KB; the `.woff` copies were 66 KB. **Not done:** a screenshot comparison of the look (no browser here; nothing visual changed by construction), `make browser-test` was not run, and the size of the Go binary was not measured.
 
+## The dashboard as one HTML file (demo build)
+
+`make dashboard-html` (or `scripts/export-dashboard-html.sh [file]`) writes `dist/regulus-dashboard.html`: the real dashboard, with scripts, styles and fonts inlined, and a **fake hub** in the page (`dashboard/demo/mock.ts`). The mock replaces `fetch` for `/api/*` and `WebSocket` for `/api/stream`, so the file opens from disk with no server: five invented servers (one stale), live-looking metrics every second, users, roles, updates and settings. It exists to hand the interface alone to a designer or an AI tool, without the rest of the repository.
+
+- It is built by `dashboard/vite.demo.config.ts` from `dashboard/demo.html`; `dashboard/vite-inline.js` does the inlining. It never touches `internal/webui/dist` and is not served by the hub.
+- The mock answers only what the pages read. An endpoint it does not know gives a 404 and a `[demo]` line in the console: add its fake data to `route()` in `mock.ts` when a new page needs it. Writes are accepted and forgotten, the terminal is not a real shell, and plugins and the store are empty.
+- Nothing in the file is real: the data is invented and no request leaves the page.
+
 ## Fuzz tests
 
 The /proc parsers of the agent and the network rates of the hub have fuzz targets (`func Fuzz…` in `internal/agent/collector_fuzz_test.go` and `internal/hub/rate_fuzz_test.go`). `go test` runs their seed inputs every time; `make fuzz` and the nightly **Fuzz** workflow look for new inputs. When a fuzzer fails it saves the input under `testdata/fuzz/<Target>` of the package: fix the code and commit that file (or turn it into a named test) with the fix.
