@@ -243,3 +243,7 @@ The rule above ("Where things belong") still holds: nothing here knows an app by
 5. Update modes per app (M6).
 6. The **Apps** pages of the dashboard, English and Italian (M6).
 7. `[Test]` with a real Docker and a real Plex or Radarr (M6).
+
+## Direction of 2026-12-06 (design only)
+
+After testing the Docker install and a custom app on a second server the maintainer asked for: the Apps part of **Installed** drawn as a section title like Plugins, not inside a card (#794); a **blue notice** naming the nodes without Docker and saying apps cannot be installed there (#795); the install state kept by the hub so a reload still shows it and "ready" appears without "Check again" (bug #796); a **screen of its own** for a custom app instead of a pasted Compose file (#797, with #749); the apps shown in the **Store** once the client reads the apps index (#774, #793); and a custom app that can be **proposed to Regulus-Apps** (#798). The first apps index waits for the maintainer to release Regulus-Apps after its pull request #24. None of it is built. Details: [Direction of 2026-12-06](ui-and-apps-direction.md), [Decisions](decisions.md).

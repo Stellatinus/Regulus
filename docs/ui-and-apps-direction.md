@@ -51,3 +51,41 @@ What is already agreed ([Managers, backends and apps](managers-and-apps.md), "Co
 ## What is not decided
 
 The format of widget descriptors; the plugin-or-Portainer decision; what happens to the agent component of plugins; whether the Disks plugin owns its storage; the name of the Italian "File manager"; where the type of a node is stored (#164). Each is in its issue. Nothing on this page has been checked on a real machine.
+
+## Direction of 2026-12-06: the Store, Docker on nodes, the node window and automations
+
+**Status: the maintainer's direction after testing the Apps page on a second server. Design only; nothing here is built, and every item has an issue that holds the design (`AGENTS.md`: no code before agreement).** What was found while testing is in the first two rows; the rest is what he wants next. Decisions are in [Decisions](decisions.md) ("The Store section", "Automations across nodes", "Opaque addresses"), marked *proposed*.
+
+| What | Issue |
+|---|---|
+| **Services becomes Store.** The app opens on the catalogue; a mini bar **Apps · Plugins · Automations · Installed**; filters and a search bar; *Installed* is today's "Installed services" with Plugins, Apps and Automations. Models the Microsoft Store. Extends the redesign of the Store interface | #793 (with #584, #475, #465, #774) |
+| On *Installed*, **Apps (and Automations) are titles outside a card**, like Plugins | #794 |
+| A **blue notice** lists the nodes **without Docker** and says apps cannot be installed there | #795 |
+| **Bug:** the Docker install state is lost on reload, and the card says ready only after "Check again" | #796 |
+| A **screen of its own** to create a custom app, instead of pasting a Compose file | #797 (with #749) |
+| **Offer to the Store**: a custom app or automation made in Regulus is proposed to its repository (never a plugin) | #798 |
+| A **search assistant** in the Store (AI Support): finds a match or writes the issue for the right repository | #802 (with #63) |
+| A **Services** section in the node window: apps, containers and the automations that touch the node | #799 (with #480) |
+| **Automations that touch several nodes**: requirements, start if off, keep the state; the logic is in the core | #803 (with #476, #689); package side Regulus-Automations#6 |
+| The **agent id in the node window**, masked, with Show, and a switch between the sections of General | #800 |
+| **Opaque addresses**: a hash stands for the node id in the address | #801 |
+
+### The Store, as the maintainer described it
+
+- It is the first thing seen when the section is opened; **Installed** is the second view (switch turned round, or two buttons Home and Installed).
+- The bar is the way to the kinds: **Apps, Plugins, Automations**, and **Installed**, which leads to the existing installed view. A kind switched off in Settings (#474) is not in the bar.
+- The store has **filters and a search bar**. Next to the bar a place is kept for an **assistant** later: the person says what they are looking for; it says whether it exists or something similar does; if not, it writes the issue for the right repository and says if it is a plugin, an app or an automation. **Plugins are not created inside Regulus**; apps (custom apps) and automations (the designer) are, and can then be proposed to the store.
+- A custom app is made on a **screen of its own**, not by pasting a Compose file.
+
+### Docker on nodes
+
+- Docker missing on a node is shown by a **blue box** that names every node without it and says no app can be installed there. Starting the install from a node stays; it uses the distribution's `docker.io` and the first available Compose (v2 or the Compose plugin) and asks for the OTP (already built, #737, #748; not yet checked on a real second server except by the maintainer's first try, which found #796).
+
+### Automations and nodes
+
+An automation can touch nodes it does not run on (the maintainer's invented example: a file downloader finishes, the file is moved to another node, and an indexer there starts). For each thing it needs it chooses: **start it if it is off**, **keep the state** (start, work, stop again if it was off), or **fail**. **The logic is in this repository**; Regulus-Automations is **only the store** of packages that declare what they touch.
+
+### The node window and addresses
+
+- The **agent id** is shown in General, in the identity part, masked to the first three and the last character, with **Show**.
+- An address should hold **no agent id**; the part after `#` never reaches the hub, so the reason is people, screenshots and history, not logs.

@@ -4,6 +4,8 @@
 
 > **Under review (2026-11-26).** The maintainer decided that plugins are installed on the **hubs only**, and that the redundant hub has the same plugins ([#496](https://github.com/Stellatinus/Regulus/issues/496), [Direction of 2026-11-26](../ui-and-apps-direction.md)). This page still describes a plugin that can run on an agent, and the store sending plugins to agents; that part is not settled and is not to be built before #496 decides what becomes of the agent component.
 
+> **Direction of 2026-12-06 (design, #793).** The section of the dashboard that holds the store is to be renamed **Store**, open on the catalogue and cover **apps and automations** as well as plugins, with a bar *Apps · Plugins · Automations · Installed*, filters, a search bar and a place for an assistant (#802). A custom app or automation made in Regulus can be proposed to its repository, a plugin cannot be made in Regulus (#798). This page describes the plugin store; the wider section and the redesign of the interface (#584) are designed together in #793 and will get their own section here ("The Store page in the dashboard"). Nothing of it is built. See [Direction of 2026-12-06](../ui-and-apps-direction.md).
+
 ## The split
 
 "The store" is two different things, and they live in two places:
