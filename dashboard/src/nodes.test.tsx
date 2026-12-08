@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, User } from "./api";
 import { LiveProvider } from "./LiveProvider";
 import { Shell } from "./Shell";
-import { ServersPage } from "./ServersPage";
+import { ServersPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 import { AgentList } from "./AgentList";

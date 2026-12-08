@@ -5,7 +5,7 @@ import { App } from "./App";
 import type { TwoFactorStatus, User } from "./api";
 import { SessionContext } from "./session";
 import { TwoFactor } from "./TwoFactor";
-import { UsersPage } from "./UsersPage";
+import { UsersPage } from "./users";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
 
 const now = new Date().toISOString();

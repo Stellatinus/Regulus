@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
-import { APPS_PERMISSION, appsErrorText } from "./AppsPage";
+import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 import { Button } from "./components";
 

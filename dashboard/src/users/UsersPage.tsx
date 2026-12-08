@@ -1,0 +1,65 @@
+import { useCallback } from "react";
+import { fetchRoles, can, type RoleList } from "../api";
+import { RolesPanel } from "../RolesPanel";
+import { useT } from "../i18n";
+import { useSession } from "../session";
+import { Notice } from "../components";
+import { useApiList } from "../useApiList";
+import { Audit } from "./Audit";
+import { Security } from "./Security";
+import { UserTable } from "./UserTable";
+
+// UsersPage is where accounts, roles and the audit log are managed; each part
+// shows to those who hold its permission (users.manage, roles.manage,
+// audit.read). The Admin section shows one part per tab ("accounts", "roles",
+// "activity"); without a part the page holds all of them.
+export type UsersPart = "all" | "accounts" | "roles" | "activity";
+
+export function UsersPage({ part = "all" }: { part?: UsersPart }) {
+  const t = useT();
+  const session = useSession();
+  const user = session?.user;
+  const manageUsers = can(user, "users.manage");
+  const manageRoles = can(user, "roles.manage");
+  const readAudit = can(user, "audit.read");
+  if (!user || !(manageUsers || manageRoles || readAudit)) {
+    return (
+      <section aria-labelledby="users-heading">
+        <h2 id="users-heading">{t("users.title")}</h2>
+        <Notice kind="error">{t("users.notAllowed")}</Notice>
+      </section>
+    );
+  }
+  const accounts = part === "all" || part === "accounts";
+  const roles = part === "all" || part === "roles";
+  const activity = part === "all" || part === "activity";
+  // The page is named after its tab; "Users" is the heading of the table inside it (#514).
+  const heading = part === "roles" ? t("users.tab.roles") : part === "activity" ? t("users.tab.activity") : t("users.tab.accounts");
+  return (
+    <section aria-labelledby="users-heading">
+      <h2 id="users-heading">{heading}</h2>
+      {((accounts && manageUsers) || (roles && manageRoles)) && (
+        <Accounts self={user.username} manageUsers={manageUsers && accounts} manageRoles={manageRoles && roles} />
+      )}
+      {accounts && manageUsers && <Security />}
+      {activity && readAudit && <Audit />}
+    </section>
+  );
+}
+
+// Accounts loads the roles once for the account table, the new account form
+// and the roles panel.
+function Accounts({ self, manageUsers, manageRoles }: { self: string; manageUsers: boolean; manageRoles: boolean }) {
+  const t = useT();
+  // The list state holds one item: the roles with the permission catalogue.
+  const load = useCallback(async (signal: AbortSignal) => [await fetchRoles(signal)], []);
+  const [loaded, reload] = useApiList<RoleList>(load);
+  const list = loaded.kind === "ready" ? loaded.items[0] : undefined;
+  return (
+    <>
+      {loaded.kind === "error" && <Notice kind="error">{t("users.rolesLoadFailed", { message: loaded.message })}</Notice>}
+      {manageUsers && <UserTable self={self} roles={list?.roles ?? []} />}
+      {manageRoles && list && <RolesPanel roles={list.roles} permissions={list.permissions} onChanged={reload} />}
+    </>
+  );
+}

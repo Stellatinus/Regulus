@@ -14,7 +14,7 @@ import { formatAgo } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./LiveProvider";
 import { useSession } from "./session";
-import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./StorePage";
+import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
 import { Button, Modal, Notice, StatusBadge, type StatusState } from "./components";
 import { errorMessage } from "./useApiList";
 
