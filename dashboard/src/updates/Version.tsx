@@ -1,10 +1,11 @@
-import { useState } from "react";
 import { type UpdateChannel, type UpdateStatus } from "../api";
 import { formatAgo, formatBytes } from "../format";
 import { applyMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
 import { Button, Card, Notice } from "../components";
 import { formatIndexDetail } from "./shared";
+import { ApplyConfirm } from "./ApplyConfirm";
+import { useVersionActions } from "./useVersionActions";
 
 export function Version({
   status,
@@ -20,10 +21,8 @@ export function Version({
   const t = useT();
   const { latest, staged, last_apply: last } = status;
   const channelName = (c: UpdateChannel) => t(`updates.channel.${c}`);
-  const [confirming, setConfirming] = useState(false);
-  // The yes to an update that moves to a less stable level (#487).
   const low = status.lower_level;
-  const [lowerOk, setLowerOk] = useState(false);
+  const actions = useVersionActions(low, onApply);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
@@ -247,52 +246,25 @@ export function Version({
             {t("updates.action.download", { version: latest.version })}
           </Button>
         )}
-        {status.apply_available && staged && !confirming && (
+        {status.apply_available && staged && !actions.confirming && (
           <Button
-            onClick={() => setConfirming(true)}
+            onClick={actions.ask}
             disabled={busy}
           >
             {t("updates.action.install", { version: staged.version })}
           </Button>
         )}
       </p>
-      {confirming && staged && status.apply_available && (
-        <div role="group" aria-label={t("updates.confirm.label")}>
-          <p>{t("updates.confirm.text", { version: staged.version })}</p>
-          {low && (
-            <label className="choice">
-              <input
-                type="checkbox"
-                checked={lowerOk}
-                onChange={(e) => setLowerOk(e.target.checked)}
-              />
-              {t("updates.lower.confirm", {
-                toLevel: channelName(low.to_level),
-              })}
-            </label>
-          )}
-          <p className="row-actions">
-            <Button
-              disabled={busy || (low !== undefined && !lowerOk)}
-              onClick={() => {
-                setConfirming(false);
-                const confirmed = low !== undefined && lowerOk;
-                setLowerOk(false);
-                void onApply(confirmed);
-              }}
-            >
-              {t("updates.action.installNow")}
-            </Button>
-            <Button
-              onClick={() => {
-                setConfirming(false);
-                setLowerOk(false);
-              }}
-            >
-              {t("updates.action.cancel")}
-            </Button>
-          </p>
-        </div>
+      {actions.confirming && staged && status.apply_available && (
+        <ApplyConfirm
+          version={staged.version}
+          low={low}
+          lowerOk={actions.lowerOk}
+          onLowerOk={actions.setLowerOk}
+          busy={busy}
+          onApply={actions.apply}
+          onCancel={actions.cancel}
+        />
       )}
     </Card>
   );
