@@ -4,23 +4,18 @@ import { formatAgo, formatBytes } from "../format";
 import { applyMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
 import { Button, Card, Notice } from "../components";
-import { HostCheck } from "./HostCheck";
 import { formatIndexDetail } from "./shared";
 
 export function Version({
   status,
   busy,
-  onCheck,
   onDownload,
   onApply,
-  onRepair,
 }: {
   status: UpdateStatus;
   busy: boolean;
-  onCheck: () => void;
   onDownload: () => void;
   onApply: (confirmLowerLevel: boolean) => Promise<void>;
-  onRepair: (items: string[]) => Promise<void>;
 }) {
   const t = useT();
   const { latest, staged, last_apply: last } = status;
@@ -28,16 +23,6 @@ export function Version({
   const [confirming, setConfirming] = useState(false);
   // The yes to an update that moves to a less stable level (#487).
   const low = status.lower_level;
-  // Units an update from the dashboard left behind (#254).
-  const host = status.host;
-  // What the Repair button can create (the hub says which, internal/hostsync);
-  // the rest of the units, and the units that differ, need install.sh.
-  const needsInstaller =
-    (host?.differ?.length ?? 0) > 0 ||
-    (host?.items ?? []).some((i) => !i.fixable) ||
-    (host?.missing ?? []).some(
-      (u) => !(host?.items ?? []).some((i) => i.name === u && i.fixable),
-    );
   const [lowerOk, setLowerOk] = useState(false);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
@@ -142,15 +127,6 @@ export function Version({
             </p>
           )}
         </>
-      )}
-
-      {(host || status.host_repair) && (
-        <HostCheck
-          status={status}
-          busy={busy}
-          needsInstaller={needsInstaller}
-          onRepair={onRepair}
-        />
       )}
 
       {low && (
@@ -263,14 +239,6 @@ export function Version({
       )}
 
       <p className="row-actions">
-        <Button
-          onClick={onCheck}
-          disabled={busy || status.checking || !status.checks_enabled}
-        >
-          {status.checking
-            ? t("updates.action.checking")
-            : t("updates.action.checkNow")}
-        </Button>
         {status.update_available && latest && !downloaded && (
           <Button
             onClick={onDownload}

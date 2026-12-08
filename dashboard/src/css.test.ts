@@ -16,16 +16,6 @@ function rule(css: string, selector: string): string {
 }
 
 describe("styles.css", () => {
-  it("makes the widget title a drag handle that cannot be selected, in edit mode only (#430)", () => {
-    const css = stylesheet();
-    const handle = rule(css, ".grid.editing .widget-title");
-    expect(handle).toContain("user-select: none");
-    expect(handle).toContain("-webkit-user-select: none");
-    expect(handle).toContain("cursor: grab");
-    expect(rule(css, ".widget-title")).not.toContain("user-select");
-    expect(rule(css, ".widget-body")).not.toContain("user-select");
-  });
-
   // One blur for every window and modal, so they all look alike (#595, #611).
   it("blurs the page behind every modal and window with the same token", () => {
     const css = stylesheet();

@@ -51,6 +51,7 @@ describe("the account page in Italian", () => {
     expect(screen.getByText("Safari")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Disconnetti Safari, 10\.0\.0\.9, / })).toBeInTheDocument();
 
+    await user.click(await screen.findByRole("switch", { name: "Autenticazione a due fattori" }));
     await user.type(await screen.findByLabelText("La tua password"), "correct horse battery");
     await user.click(screen.getByRole("button", { name: "Configura l'autenticazione a due fattori" }));
     expect(await screen.findByAltText(/Codice QR/)).toBeInTheDocument();

@@ -16,3 +16,5 @@
 @import "./phone.css"; /* The phone layout. Must stay after the files above it: it overrides them. */
 @import "./updates.css"; /* The Updates page. */
 @import "./automated-apps.css"; /* The app builder and the Store request. */
+@import "./settings-v4.css"; /* Settings of design V4: tags, avatar, choice cards, security meter, field grid. Last: it came after everything else. */
+@import "./dashboard-v4.css"; /* The dashboard of design V4: welcome hero, bento grid, widget picker. Last, as it came after everything else. */

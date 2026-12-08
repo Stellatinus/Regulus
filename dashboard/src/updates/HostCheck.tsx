@@ -2,6 +2,19 @@ import { type UpdateStatus } from "../api";
 import { useT } from "../i18n";
 import { Button, Notice } from "../components";
 
+// needsInstaller says whether some unit needs install.sh because the Repair
+// button cannot make it (#254): the hub says which it can (internal/hostsync).
+export function needsInstaller(status: UpdateStatus): boolean {
+  const host = status.host;
+  return (
+    (host?.differ?.length ?? 0) > 0 ||
+    (host?.items ?? []).some((i) => !i.fixable) ||
+    (host?.missing ?? []).some(
+      (u) => !(host?.items ?? []).some((i) => i.name === u && i.fixable),
+    )
+  );
+}
+
 const BACKUP_DOC =
   "https://github.com/Stellatinus/Regulus/blob/main/docs/backup.md";
 

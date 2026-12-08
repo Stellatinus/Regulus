@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { Button } from "../components";
@@ -11,8 +12,12 @@ export function MeshCard({
   lowerOk,
   onLowerOk,
   onUpdate,
+  onHubUpdate,
 }: {
   row: ServerRow;
+  // What the button of the hub's own server does; the default scrolls to the
+  // version card of the page it is on.
+  onHubUpdate?: () => void;
   status: UpdateStatus;
   rollout: RolloutStatus | null;
   busy: boolean;
@@ -43,10 +48,12 @@ export function MeshCard({
       button = (
         <Button
           className="update-run-btn mesh"
-          onClick={() =>
-            document
-              .getElementById("version-heading")
-              ?.scrollIntoView?.({ behavior: "smooth", block: "start" })
+          onClick={
+            onHubUpdate ??
+            (() =>
+              document
+                .getElementById("version-heading")
+                ?.scrollIntoView?.({ behavior: "smooth", block: "start" }))
           }
         >
           {t("updates.mesh.update")}
@@ -54,8 +61,8 @@ export function MeshCard({
       );
     }
   } else {
-    const cand = rollout?.candidates.find((c) => c.id === row.id);
-    const mine = rollout?.agents.find((a) => a.id === row.id);
+    const cand = (rollout?.candidates ?? []).find((c) => c.id === row.id);
+    const mine = (rollout?.agents ?? []).find((a) => a.id === row.id);
     const updating =
       rollout?.state === "running" &&
       mine !== undefined &&
@@ -104,6 +111,7 @@ export function MeshCard({
         </div>
         {button}
       </div>
+      {!row.isHub && <MeshProgress agentId={row.id} rollout={rollout} />}
       {lowers && (
         <div className="note warn">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
@@ -120,6 +128,46 @@ export function MeshCard({
           </label>
         </div>
       )}
+    </div>
+  );
+}
+
+// How far along a server is, by the phases the hub knows (#451, docs/updates.md):
+// waiting for its turn, fetching the release from the hub, installing and
+// waiting for it to come back, then done. The bar says which phase, not a
+// percentage the hub measured.
+const MESH_PHASE: Record<string, number> = { pending: 12, offered: 40, installing: 72, updated: 100, failed: 100 };
+
+// MeshProgress is the bar under the Regulus Mesh card of a server while the
+// rollout works on it, and its result after (V4 .update-progress-box).
+export function MeshProgress({ agentId, rollout }: { agentId: string; rollout: RolloutStatus | null }) {
+  const t = useT();
+  const mine = (Array.isArray(rollout?.agents) ? rollout.agents : []).find((a) => a.id === agentId);
+  const pct = mine ? MESH_PHASE[mine.status] : undefined;
+  // The last rollout stays on the hub; show it while it runs, and when it
+  // ended within five minutes before this page was opened or after, not for ever.
+  const [opened] = useState(() => Date.now());
+  const recent =
+    rollout?.state === "running" ||
+    (rollout?.finished_at != null && Date.parse(rollout.finished_at) >= opened - 5 * 60 * 1000);
+  if (!mine || pct === undefined || !recent) return null;
+  const failed = mine.status === "failed";
+  return (
+    <div className="update-progress-box" role="status" aria-label={t("updates.mesh.progress")}>
+      <div className="update-progress-meta">
+        <span>{t(`updates.agent.${mine.status}` as MessageKey)}</span>
+        <span className="mono">{pct}%</span>
+      </div>
+      <div
+        className={`progress-track${failed ? " failed" : ""}`}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={pct}
+      >
+        <div className="progress-fill" style={{ width: `${pct}%`, background: "var(--accent-mesh)" }} />
+      </div>
+      {failed && mine.message && <p className="update-desc">{mine.message}</p>}
     </div>
   );
 }

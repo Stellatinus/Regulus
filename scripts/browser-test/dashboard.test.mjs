@@ -114,11 +114,11 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       await signIn(page);
       // The language is chosen in Settings, in the account menu of the notch.
       await openSettings(page);
-      await page.getByLabel("Language").selectOption("it");
+      await page.getByLabel("Language", { exact: true }).selectOption("it");
       await page.getByRole("link", { name: "Nodi" }).waitFor();
       assert.equal(await page.getByRole("link", { name: "Nodes" }).count(), 0);
       assert.equal(await page.locator("html").getAttribute("lang"), "it");
-      await page.getByLabel("Lingua").selectOption("en");
+      await page.getByLabel("Lingua", { exact: true }).selectOption("en");
       await page.getByRole("link", { name: "Nodes" }).waitFor();
       assert.equal(await page.locator("html").getAttribute("lang"), "en");
     }));
@@ -128,10 +128,10 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       await signIn(page);
       await openSettings(page);
       const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      await page.getByRole("button", { name: "Light" }).click();
+      await page.getByRole("button", { name: "Light", exact: true }).click();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "light");
       const light = luminance(await background());
-      await page.getByRole("button", { name: "Dark" }).click();
+      await page.getByRole("button", { name: "Dark", exact: true }).click();
       assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
       const dark = luminance(await background());
       assert.ok(light > 200 && dark < 80 && light > dark, `light ${light}, dark ${dark}`);
@@ -285,6 +285,8 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
     scenario("two-factor", async (page) => {
       await signIn(page);
       await page.goto("/#/account");
+      // Two-factor is a switch in Settings (design V4): the password step appears once it is on.
+      await page.getByRole("switch", { name: "Two-factor authentication" }).click();
       await page.getByLabel("Your password", { exact: true }).fill(PASSWORD);
       await page.getByRole("button", { name: "Set up two-factor authentication" }).click();
       secret = (await page.getByLabel("Secret key").textContent()).trim();

@@ -3,7 +3,7 @@ import { ApiError, applyApt, fetchAgents, fetchApt, refreshApt, startRollout, st
 import { useT } from "../i18n";
 import { useConnection } from "../LiveProvider";
 import { useSession } from "../session";
-import { Button, Card, Notice } from "../components";
+import { Button, Card, Notice, Tag } from "../components";
 import { errorMessage } from "../useApiList";
 import { ApplyDialog } from "./ApplyDialog";
 import { AptCard } from "./AptCard";
@@ -138,7 +138,18 @@ export function ServerUpdates({
 
   const aptBusy = busy || running;
   return (
-    <Card as="section" variant="ruled" stack headingId="stack-heading" title={t("updates.stack.title")}>
+    <Card
+      as="section"
+      variant="ruled"
+      stack
+      headingId="stack-heading"
+      title={t("updates.stack.title")}
+      actions={
+        <Tag variant="redesign" title={t("settings.redesign.note")}>
+          {t("settings.redesign")}
+        </Tag>
+      }
+    >
       <p className="muted">{t("updates.stack.intro")}</p>
       {error && <Notice kind="error">{error}</Notice>}
 

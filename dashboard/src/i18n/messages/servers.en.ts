@@ -219,7 +219,7 @@ export const servers = {
   "servers.dashboard.yesReset": "Yes, reset",
   "servers.dashboard.cancel": "Cancel",
   "servers.dashboard.reset": "Reset to default",
-  "servers.dashboard.empty": "The dashboard is empty. Choose Customize, then Add widget.",
+  "servers.dashboard.empty": "The dashboard is empty. Choose Customize to add widgets.",
   "servers.dashboard.saving": "Saving…",
   "servers.dashboard.saved": "Saved",
   "servers.dashboard.saveError": "Could not save the layout",
@@ -233,6 +233,12 @@ export const servers = {
   "servers.dashboard.notInstalledBefore": "The widget type",
   "servers.dashboard.notInstalledAfter": "is not installed. You can remove it.",
   "servers.dashboard.widgetFailed": "This widget failed: {message}",
+  "servers.dashboard.badge": "{role}",
+  "servers.dashboard.welcome": "Welcome back, {name}",
+  "servers.dashboard.sub": "Your mesh at a glance. Choose the widgets you want with Customize.",
+  "servers.dashboard.pickerTitle": "Customize dashboard widgets",
+  "servers.dashboard.remove": "Remove",
+  "servers.dashboard.open": "Open",
 
   // Physical disks and their identity (#148, #382). Shown only to roles with inventory.read.
   "servers.disks.title": "Physical disks",

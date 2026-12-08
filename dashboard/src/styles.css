@@ -466,32 +466,6 @@ section.panel {
   font-size: 12.5px;
 }
 
-.widget-picker {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  gap: 8px;
-}
-
-.widget-picker li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.widget-picker p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
 .widget {
   display: flex;
   flex-direction: column;
@@ -531,51 +505,10 @@ section.panel {
   font-size: 12px;
 }
 
-/* In edit mode the title is the drag handle (Dashboard.tsx, dragConfig): its
-   text must not be selectable, or a drag from the top-left corner selects it
-   (#430). The text in the body of a widget stays selectable. */
-.grid.editing .widget-title {
-  cursor: grab;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-.grid.editing .widget-title:active {
-  cursor: grabbing;
-}
-
-.grid.editing .widget {
-  border-style: dashed;
-  border-color: var(--ink);
-}
-
 .widget-body {
   flex: 1;
   overflow: auto;
   padding: 10px 12px;
-}
-
-/* The dashboard grid on narrow screens: one column below 40rem, two up to
-   64rem, in the saved order (row, then column). No dragging: widgets move with
-   the Move up and Move down buttons while customizing. */
-.stack {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.stack > * {
-  min-height: 15rem;
-}
-
-.stack > .tall {
-  min-height: 20rem;
-}
-
-@media (max-width: 40rem) {
-  .stack {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .live-state {

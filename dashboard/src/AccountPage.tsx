@@ -6,7 +6,7 @@ import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
-import { Button, Card, Field, Hint, Notice, PageHeader } from "./components";
+import { Button, Card, Field, Hint, Notice, PageHeader, StatusBadge } from "./components";
 import { describeUserAgent } from "./userAgent";
 import { errorMessage, useApiList } from "./useApiList";
 
@@ -39,8 +39,8 @@ export function AccountSecurity() {
   const user = useSession()?.user;
   return (
     <>
-      <PasswordForm />
       <TwoFactor />
+      <PasswordForm />
       <Sessions />
       {(can(user, "tokens.create") || can(user, "tokens.manage")) && <ApiTokens />}
     </>
@@ -125,7 +125,14 @@ function Sessions() {
   };
 
   return (
-    <Card as="section" variant="ruled" headingId="sessions-heading" title={t("account.sessions.title")}>
+    <Card
+      as="section"
+      variant="ruled"
+      headingId="sessions-heading"
+      title={t("settings.sessions.title")}
+      description={t("settings.sessions.desc")}
+      actions={sessions.kind === "ready" ? <StatusBadge state="ok">{t("settings.sessions.active", { n: sessions.items.length })}</StatusBadge> : undefined}
+    >
       {sessions.kind === "loading" && <p>{t("account.loading")}</p>}
       {sessions.kind === "error" && <Notice kind="error">{t("account.sessions.loadError", { message: sessions.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}

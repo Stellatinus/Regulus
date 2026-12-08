@@ -10,7 +10,7 @@ import {
   type TwoFactorStatus,
 } from "./api";
 import { useT } from "./i18n";
-import { Button, Card, copyText, Notice } from "./components";
+import { Button, Card, copyText, Notice, SecurityMeter, Switch } from "./components";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 
@@ -90,6 +90,8 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // The switch asks to turn it on; when the hub requires it the form is always open.
+  const [asked, setAsked] = useState(false);
 
   const start = async (e: FormEvent) => {
     e.preventDefault();
@@ -120,7 +122,13 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
 
   if (!setup) {
     return (
-      <form onSubmit={(e) => void start(e)}>
+      <>
+        <SecurityMeter
+          tone="warn"
+          title={t("account.twoFactor.meterOff")}
+          text={t("account.twoFactor.meterOffText")}
+          control={<Switch id="two-factor-switch" label={t("account.twoFactor.switch")} checked={asked || mandatory} onChange={(on) => setAsked(on)} />}
+        />
         {mandatory ? (
           <p role="status" className="note warn">
             {t("account.twoFactor.mandatoryNotice")}
@@ -128,6 +136,8 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
         ) : (
           <p>{t("account.twoFactor.intro")}</p>
         )}
+        {(asked || mandatory) && (
+      <form onSubmit={(e) => void start(e)}>
         <label>
           {t("account.twoFactor.yourPassword")}
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
@@ -137,6 +147,8 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
           {t("account.twoFactor.setUp")}
         </Button>
       </form>
+        )}
+      </>
     );
   }
 
@@ -210,7 +222,21 @@ function Enabled({
 
   return (
     <>
-      <Notice kind="success">{t("account.twoFactor.isOn")}</Notice>
+      <SecurityMeter
+        tone="ok"
+        title={t("account.twoFactor.meterOn")}
+        text={t("account.twoFactor.isOn")}
+        control={
+          <Switch
+            id="two-factor-switch"
+            label={t("account.twoFactor.switch")}
+            checked
+            disabled={status.mandatory}
+            title={status.mandatory ? t("account.twoFactor.mandatoryHover") : undefined}
+            onChange={() => setAction("disable")}
+          />
+        }
+      />
       <p>
         {t("account.twoFactor.codesLeft")} <strong>{status.recovery_codes_left}</strong>
       </p>
@@ -224,13 +250,7 @@ function Enabled({
           <Button onClick={() => setAction("renew")}>
             {t("account.twoFactor.makeNew")}
           </Button>
-          {status.mandatory ? (
-            <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>
-          ) : (
-            <Button onClick={() => setAction("disable")}>
-              {t("account.twoFactor.turnOff")}
-            </Button>
-          )}
+          {status.mandatory && <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>}
         </p>
       ) : (
         <form onSubmit={(e) => void submit(e)}>

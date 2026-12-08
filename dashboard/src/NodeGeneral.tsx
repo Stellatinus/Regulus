@@ -1,13 +1,14 @@
 import { useId } from "react";
+import { NodeUpdates } from "./NodeUpdates";
 import { UninstallCommand } from "./UninstallCommand";
-import { lastContact, needsUpdate, roleLabel, statusLabel, versionNote } from "./AgentList";
+import { lastContact, roleLabel, statusLabel } from "./AgentList";
 import type { Agent, MetricsPoint } from "./api";
 import { daysLeft } from "./CertificateBanner";
 import { ChartHover, type HoverSample } from "./ChartHover";
 import { DisksPanel } from "./DisksPanel";
 import { formatBytes, formatDuration, formatRate } from "./format";
 import { useT } from "./i18n";
-import { useLiveAgent, useRoster } from "./LiveProvider";
+import { useLiveAgent } from "./LiveProvider";
 import { useTelemetryPref } from "./nodePrefs";
 import { Button, PanelBoundary } from "./components";
 import type { Translator } from "./widgets/registry";
@@ -62,7 +63,7 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
             <div className="telemetry-card empty">{t("nodes.general.noUrgent", { name: agent.name || agent.hostname || agent.id })}</div>
           )}
         </div>
-        <UpdatesHub agent={agent} online={online} />
+        <NodeUpdates agent={agent} online={online} />
       </div>
       <div className="ws-column">
         <div>
@@ -208,49 +209,6 @@ function Sparkline({ values, color, gradientId, online, samples, title }: { valu
       {online && <circle cx={last.x} cy={last.y} r="3" fill={stroke} />}
     </svg>
     </ChartHover>
-  );
-}
-
-// UpdatesHub is the design's "Hub aggiornamenti". The design draws three
-// cards (APT packages, Ubuntu, Regulus Mesh); the hub has data for the last
-// only (the agent runs an older release than the hub, or not), so that one is
-// drawn and the other two are not. Its button opens the Updates page, which
-// does the update.
-function UpdatesHub({ agent, online }: { agent: Agent; online: boolean }) {
-  const t = useT();
-  const roster = useRoster();
-  const hub = roster.find((a) => a.id === "local");
-  const behind = needsUpdate(agent);
-  const note = versionNote(agent, t);
-  return (
-    <div>
-      <div className="ws-section-head">
-        <span className="ws-section-title">{t("nodes.updates.title")}</span>
-      </div>
-      <div className="updates-stack">
-        <div className="update-card">
-          <div className="update-card-head">
-            <div>
-              <div className="update-title-row">
-                <span className="dot-indicator" style={{ background: "#8b5cf6" }} />
-                <span className="update-title">{t("nodes.updates.mesh")}</span>
-                {behind ? (
-                  <span className="upd-pill mesh">{hub?.version ? `${agent.version || "?"} → ${hub.version}` : t("nodes.badge.update")}</span>
-                ) : (
-                  <span className="upd-pill ok mono">{agent.version || t("nodes.badge.noVersion")}</span>
-                )}
-              </div>
-              <p className="update-desc">{behind ? note || t("nodes.updates.behind") : note || t("nodes.updates.current")}</p>
-            </div>
-            {behind && online && (
-              <a className="update-run-btn mesh" href="#/settings/updates">
-                {t("nodes.updates.run")}
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }
 

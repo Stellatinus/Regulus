@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, applyUpdate, repairHost, checkForUpdates, downloadUpdate, fetchUpdates, saveUpdateSettings, type UpdateStatus } from "../api";
+import { ApiError, applyUpdate, checkForUpdates, downloadUpdate, fetchUpdates, saveUpdateSettings, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
 import { ServerUpdates } from "./ServerUpdates";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
 import { Notice } from "../components";
+import { AutoUpdateCard } from "../settings/AutoUpdateCard";
 import { Servers } from "./Servers";
 import { Settings } from "./UpdateSettings";
 import { Version } from "./Version";
@@ -15,16 +16,12 @@ import { useRollout } from "./useRollout";
 // lets those with core.update check, download and install it and choose how the
 // hub behaves. Installing is done by a root helper of the hub's server, which
 // checks the release again; the hub restarts in the middle of it.
-export function UpdatesPage() {
-  const t = useT();
+export function useUpdateStatus() {
   const session = useSession();
   const expired = session?.expired;
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [rollout, setRollout, rolloutError] = useRollout(
-    status?.current_version ?? "",
-  );
 
   // fail ends the login on a 401 and shows anything else.
   const fail = useCallback(
@@ -77,6 +74,16 @@ export function UpdatesPage() {
     }
   };
 
+  return { status, error, busy, run };
+}
+
+export function UpdatesPage() {
+  const t = useT();
+  const { status, error, busy, run } = useUpdateStatus();
+  const [rollout, setRollout, rolloutError] = useRollout(
+    status?.current_version ?? "",
+  );
+
   return (
     <>
       {error && (
@@ -92,6 +99,17 @@ export function UpdatesPage() {
         )
       ) : (
         <>
+          <Settings
+            key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
+            status={status}
+            busy={busy}
+            onCheck={() => void run(checkForUpdates)}
+            onSave={(mode, channel, window) =>
+              run(() => saveUpdateSettings(mode, channel, window))
+            }
+          />
+          <AutoUpdateCard kind="apt" />
+          <AutoUpdateCard kind="system" />
           <ServerUpdates
             status={status}
             rollout={rollout}
@@ -100,24 +118,15 @@ export function UpdatesPage() {
           <Version
             status={status}
             busy={busy}
-            onCheck={() => void run(checkForUpdates)}
             onDownload={() => void run(downloadUpdate)}
             onApply={(confirmLowerLevel) =>
               run(() => applyUpdate(confirmLowerLevel))
             }
-            onRepair={(items) => run(() => repairHost(items))}
           />
           <Servers
             rollout={rollout}
             setRollout={setRollout}
             loadError={rolloutError}
-          />
-          <Settings
-            key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
-            status={status}
-            onSave={(mode, channel, window) =>
-              run(() => saveUpdateSettings(mode, channel, window))
-            }
           />
         </>
       )}
