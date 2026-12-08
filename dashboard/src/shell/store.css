@@ -1,0 +1,553 @@
+/* ---------- Regulus Store, as design v3.2 draws it (#576) ----------
+   Components of regulus-console-v3.2.html: .section-header with .segmented-tabs,
+   .store-toolbar with .search-box and .store-cat-pills (.filter-chip),
+   .catalog-grid of .catalog-card (.catalog-icon, .type-badge, .prereq-block,
+   .catalog-footer, .install-btn). */
+.section-header.services-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.section-header.services-header p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.section-header.services-header {
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.segmented-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.seg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 15px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+  transition: all 0.16s ease;
+}
+
+.seg-tab:hover {
+  color: var(--ink);
+}
+
+.seg-tab[aria-current="page"] {
+  background: var(--line-2);
+  color: var(--ink);
+}
+
+.seg-count {
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: var(--line);
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.store-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.store-toolbar .search-box {
+  flex: 1 1 260px;
+  max-width: 380px;
+}
+
+.store-toolbar .search-input {
+  width: 100%;
+}
+
+.store-cat-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.store-cat-pills .filter-chip .seg-count {
+  padding: 0 6px;
+}
+
+.store-note {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.store-sources {
+  margin-bottom: 20px;
+}
+
+.store-sources .spec-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--ink);
+}
+
+.store-sources .spec-val {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  font-family: var(--f-body);
+  color: var(--muted);
+}
+
+.store-sources .offline-banner {
+  margin: 8px 0 0;
+}
+
+.catalog-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1180px) {
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .catalog-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.catalog-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0) 50%), var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.catalog-card:hover {
+  border-color: var(--line-2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.005) 55%), var(--surface-2);
+  transform: translateY(-2px);
+}
+
+.catalog-card p,
+.store-detail p {
+  margin: 0;
+}
+
+.catalog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.catalog-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.catalog-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--line-2);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.catalog-name {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.catalog-sub {
+  font-size: 11.5px;
+  color: var(--faint);
+  font-family: var(--f-mono);
+  margin-top: 2px;
+}
+
+.type-badge {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.type-badge.plugin {
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  color: var(--violet-ink);
+}
+
+.type-badge.automation {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: var(--amber-ink);
+}
+
+.catalog-card .catalog-desc,
+.store-detail .catalog-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin-top: 12px;
+}
+
+.prereq-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.prereq-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+
+.prereq-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.prereq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+}
+
+.prereq-pill.met {
+  background: rgba(16, 185, 129, 0.09);
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  color: var(--green-ink);
+}
+
+.prereq-pill.missing {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: var(--rose-ink);
+}
+
+.catalog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+
+.prereq-block + .catalog-footer {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.catalog-meta-note {
+  font-size: 11px;
+  color: var(--faint);
+  min-width: 0;
+}
+
+.catalog-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.install-btn {
+  min-height: 0;
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--line);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.install-btn:hover:not(:disabled) {
+  background: var(--line-2);
+  border-color: var(--line-3);
+}
+
+.install-btn.installed {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.26);
+  color: var(--ok);
+}
+
+.install-btn.danger-ghost {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.24);
+  color: var(--rose-ink);
+}
+
+.install-btn.danger-ghost:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+/* The card is one target (#618): an empty button covers it, and what must still
+   be clicked on its own (the actions, the requirements, the progress) is lifted
+   above it. The rest of the card lets the click through to the button. */
+.catalog-card {
+  position: relative;
+  cursor: pointer;
+}
+
+.catalog-open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.catalog-open:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
+.catalog-card > div {
+  position: relative;
+  pointer-events: none;
+}
+
+.catalog-card .catalog-actions,
+.catalog-card .prereq-block,
+.catalog-card .update-progress-box {
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* A step of an install, update or removal (#530): the design's update-progress-box
+   and progress-track, drawn in the mesh violet. */
+.update-progress-box {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.update-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+
+.update-progress-meta .mono {
+  color: var(--muted);
+}
+
+.progress-fill.mesh {
+  background: #8b5cf6;
+}
+
+.progress-track.failed .progress-fill {
+  background: var(--crit);
+}
+
+.progress-track.indeterminate .progress-fill {
+  width: 35%;
+  animation: store-progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes store-progress-slide {
+  0% { margin-left: -35%; }
+  100% { margin-left: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-track.indeterminate .progress-fill { animation: none; width: 100%; opacity: 0.5; }
+}
+
+.store-empty {
+  padding: 64px 24px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.store-empty h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.store-empty p {
+  margin: 0 auto;
+  max-width: 36rem;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* The description page and the confirmation, in the design's dialog (.logo-modal). */
+.store-detail {
+  width: min(720px, 92vw);
+  max-height: 86vh;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  box-shadow: var(--shadow-pop);
+  color: var(--ink);
+}
+
+.store-detail::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(var(--modal-blur));
+}
+
+.store-detail .catalog-head {
+  margin-bottom: 4px;
+}
+
+.store-detail .prereq-block {
+  margin-top: 16px;
+}
+
+.store-detail .prereq-label {
+  margin: 0;
+}
+
+.store-detail ul.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.store-detail .pkg-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.store-detail .specs-panel .spec-row.incompatible {
+  opacity: 0.55;
+}
+
+.store-detail .update-card {
+  margin-top: 16px;
+}
+
+.store-detail .offline-banner {
+  margin-top: 12px;
+}
+
+.store-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+.store-note-inline {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+/* The page of a plugin in the node window (#21): a sandboxed frame that
+   takes the width of the window and the height the page asks for. */
+.plugin-pane {
+  display: block;
+  overflow: auto;
+}
+.plugin-frame {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
+
+/* Admin (#514): the heading row with a + at its right, and Recent activity's toolbar. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.panel-head h3 { margin: 0; }
+.plus-btn { width: 42px; padding: 0; font-size: 20px; line-height: 1; }
+.square-btn { width: 42px; padding: 0; }
+.audit-bar { margin-bottom: 12px; }
+.audit-chips { margin-bottom: 16px; }
+.popover-field { display: block; margin-bottom: 12px; }
+.popover-field select { width: 100%; }

@@ -1,6 +1,7 @@
 // @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { shellCss } from "./test-css";
 
 // The hub of the test is the working directory: vitest runs from dashboard/.
 const stylesheet = (): string => readFileSync("src/styles.css", "utf8") as string;
@@ -29,7 +30,7 @@ describe("styles.css", () => {
   it("blurs the page behind every modal and window with the same token", () => {
     const css = stylesheet();
     expect(rule(css, ":root")).toContain("--modal-blur: 12px");
-    const shell = readFileSync("src/shell.css", "utf8") as string;
+    const shell = shellCss();
     for (const [sheet, selector] of [
       [css, "dialog.modal::backdrop"],
       [shell, ".store-detail::backdrop"],
@@ -44,7 +45,7 @@ describe("styles.css", () => {
   });
 
   it("sizes the node window to the visible area on a phone, with no fixed height (#617)", () => {
-    const shell = readFileSync("src/shell.css", "utf8") as string;
+    const shell = shellCss();
     const phone = shell.slice(shell.indexOf("No fixed height on a phone (#617)"));
     const body = rule(phone, ".node-window");
     expect(body).toContain("height: auto");
@@ -64,8 +65,8 @@ describe("styles.css", () => {
   });
 
   it("has no hand-written -webkit-backdrop-filter anywhere (#637)", () => {
-    for (const file of ["src/styles.css", "src/shell.css"]) {
-      expect(readFileSync(file, "utf8") as string, file).not.toMatch(/^\s*-webkit-backdrop-filter:/m);
+    for (const [file, text] of [["src/styles.css", stylesheet()], ["src/shell/", shellCss()]] as const) {
+      expect(text, file).not.toMatch(/^\s*-webkit-backdrop-filter:/m);
     }
   });
 });

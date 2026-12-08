@@ -1,0 +1,737 @@
+/* SSH terminal. The node window part is a column that fills the window: the
+   bar of tabs, the area the terminals are drawn in (it takes all the room that
+   is left), and the dock when something is parked. The terminals themselves are
+   dark in both themes, as design v3.2 draws them; the bar and the dock follow
+   the theme. */
+.node-body.fill {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* The window has a height of its own, so the terminals have room to grow: on a
+   phone it follows the visible area instead of the height of its content. */
+.node-window:has(.node-body.fill) {
+  height: 90dvh;
+}
+
+.term-part {
+  align-items: stretch;
+}
+
+.term-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.term-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.term-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  padding: 0 4px 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.term-tab.selected {
+  background: var(--surface-2);
+  border-color: var(--line-3);
+}
+
+.term-tab.dragging {
+  opacity: 0.4;
+}
+
+.term-tab.drop-before::before,
+.term-tab.drop-after::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--info);
+}
+
+.term-tab.drop-before::before {
+  left: -5px;
+}
+
+.term-tab.drop-after::after {
+  right: -5px;
+}
+
+.term-tab-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  max-width: 190px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-tab.selected .term-tab-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.term-tab-input {
+  width: 150px;
+  min-height: 0;
+  margin: 3px 4px 3px 2px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.term-tab-input[aria-invalid="true"] {
+  border-color: var(--crit);
+}
+
+.term-tab-btn,
+.term-tab-add {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--faint);
+}
+
+.term-tab-btn:hover:not(:disabled),
+.term-tab-add:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.term-tab-add {
+  width: 28px;
+  height: 28px;
+  border: 1px dashed var(--line-2);
+  border-radius: 9px;
+}
+
+.term-tab-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.term-activity {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.term-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.term-view {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-deep);
+}
+
+.term-view button {
+  min-height: 0;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.term-view button[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
+.term-quick-edit {
+  min-height: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* The area of the terminals: one cell, two side by side, or a grid of four. */
+.term-stage {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.term-stage.shared.n2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.term-stage.shared.n3,
+.term-stage.shared.n4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.term-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.term-pane[hidden] {
+  display: none;
+}
+
+.term-pane.active .ssh-shell {
+  border-color: rgba(139, 92, 246, 0.55);
+}
+
+.term-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  grid-column: 1 / -1;
+  border: 1px dashed var(--line-2);
+  border-radius: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.term-empty p {
+  margin: 0;
+}
+
+.ssh-shell {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #0a0c10;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  color: #d8dee9;
+}
+
+.ssh-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 8px 12px 8px 16px;
+  background: #12151d;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ssh-topbar-left,
+.ssh-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ssh-topbar-right {
+  flex-shrink: 0;
+}
+
+/* The bar is dark in both themes: the pill uses the dark theme's colours. */
+.ssh-topbar .status-pill {
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --crit: #f87171;
+}
+
+.ssh-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: #9aa3b5;
+}
+
+.ssh-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ssh-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ssh-dot.red {
+  background: #ef4444;
+}
+
+.ssh-dot.amber {
+  background: #f59e0b;
+}
+
+.ssh-dot.green {
+  background: #10b981;
+}
+
+.ssh-close {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #9aa3b5;
+}
+
+.ssh-close:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+
+.ssh-quick-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 7px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-wrap: wrap;
+}
+
+.ssh-quick-label {
+  margin-right: 4px;
+  font-size: 10.5px;
+  color: #8f98ab;
+}
+
+.ssh-quick-note {
+  font-size: 11px;
+  color: #8f98ab;
+}
+
+.ssh-chip-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ssh-chip {
+  min-height: 0;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: #9aa3b5;
+  transition: all 0.15s ease;
+}
+
+.ssh-chip:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.36);
+  color: #ffffff;
+}
+
+.ssh-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ssh-chip.running {
+  border-color: rgba(139, 92, 246, 0.5);
+  color: #ffffff;
+}
+
+.ssh-chip.stop {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+/* The result of the last quick command, until something else is typed or run. */
+.ssh-chip.ok,
+.ssh-chip.ok:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
+}
+
+.ssh-chip.warn,
+.ssh-chip.warn:hover:not(:disabled) {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.5);
+  color: #fde047;
+}
+
+.ssh-chip.bad,
+.ssh-chip.bad:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fca5a5;
+}
+
+.ssh-chip-progress {
+  margin-left: 7px;
+  font-variant-numeric: tabular-nums;
+  color: #c4b5fd;
+}
+
+.ssh-chain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+  padding: 6px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11.5px;
+  color: #d8dee9;
+}
+
+.ssh-chain.failed,
+.ssh-chain.timeout {
+  color: #fca5a5;
+}
+
+.ssh-chain.done {
+  color: #6ee7b7;
+}
+
+.ssh-chain-dismiss {
+  min-height: 0;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11px;
+  font-weight: 500;
+  color: #c3cad8;
+}
+
+/* The screen: xterm.js draws into the host and fits to it. */
+.term-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #0a0c10;
+}
+
+.term-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.term-host .xterm {
+  height: 100%;
+  padding: 8px 6px 4px 12px;
+}
+
+.term-host[inert] {
+  pointer-events: none;
+  user-select: none;
+}
+
+.term-overlay {
+  position: absolute;
+  inset: 0;
+  /* Above xterm's own layers (canvas, selection, helper textarea), which set
+     their own z-index inside .term-host and would otherwise win (#700). */
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  background: rgba(10, 12, 16, 0.86);
+  text-align: center;
+  font-size: 13px;
+  color: #d8dee9;
+}
+
+.term-overlay p {
+  margin: 0;
+  max-width: 460px;
+}
+
+.ssh-state-body {
+  margin: 0;
+  max-width: 560px;
+  text-align: left;
+}
+
+.ssh-state-body .ssh-missing {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--warn, #b45309);
+}
+
+.ssh-steps {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+
+.ssh-steps li {
+  margin: 4px 0;
+}
+
+.ssh-state-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 20px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #d8dee9;
+  overflow-y: auto;
+}
+
+.ssh-state-card strong {
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.ssh-state-card p {
+  max-width: 580px;
+  margin: 0;
+}
+
+.ssh-command {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.09);
+  color: #c4b5fd;
+  font-size: 12px;
+  user-select: all;
+}
+
+.ssh-state-card .action-btn {
+  color: #d8dee9;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+/* The editor of the quick commands. */
+.edit-dialog.quick-editor {
+  width: min(680px, 94vw);
+}
+
+.quick-list,
+.quick-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-list {
+  margin: 12px 0;
+  gap: 12px;
+}
+
+.quick-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.quick-item-head,
+.quick-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.quick-item-head input,
+.quick-steps input {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-steps {
+  padding-left: 12px;
+  border-left: 2px solid var(--line-2);
+}
+
+.quick-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.quick-add-step,
+.quick-add {
+  align-self: flex-start;
+  min-height: 0;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+.quick-editor .icon-btn {
+  flex-shrink: 0;
+  min-height: 0;
+  min-width: 30px;
+  padding: 4px 8px;
+}
+
+.quick-problems {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  color: var(--crit);
+  font-size: 12.5px;
+}
+
+/* The dock: the terminals set aside keep running. */
+.term-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 5px 10px;
+  overflow-x: auto;
+  border: 1px dashed var(--line-2);
+  border-radius: 12px;
+  background: var(--surface-deep);
+}
+
+.term-dock.over {
+  border-color: var(--info);
+  background: var(--hover);
+}
+
+.term-dock-title {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.term-dock-drop {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.term-dock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 2px 4px 2px 11px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+@media (max-width: 680px) {
+  .node-body.fill {
+    padding: 10px 10px 12px;
+    gap: 8px;
+  }
+
+  .node-window:has(.node-body.fill) {
+    height: calc(100dvh - 16px);
+  }
+
+  .term-tab-name {
+    min-height: 30px;
+    max-width: 130px;
+  }
+
+  .term-tab-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .ssh-quick-bar,
+  .ssh-chain {
+    padding-inline: 12px;
+  }
+
+  .ssh-topbar {
+    padding-left: 12px;
+  }
+}
