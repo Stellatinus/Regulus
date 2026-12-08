@@ -1815,6 +1815,101 @@ paths:
         "422": { $ref: "#/components/responses/AppsRefused" }
         "502": { $ref: "#/components/responses/AppsRefused" }
         "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/automated/analyze:
+    post:
+      tags: [apps]
+      summary: Read a public GitHub repository for an automated app (needs apps.manage)
+      description: |
+        The hub reads the Docker files of a public repository (the Compose file, the
+        Dockerfiles it builds and an env example) and answers with the `components`
+        (one per service), the `fields` (an image, a host port, a volume source or a
+        variable, each with a stable `id`, its default and a `private_hint` when it
+        looks private), the `notes` (what the reading changed, with a stable `code`)
+        and a `template`, the Compose file in which every field is the placeholder
+        `{{ field.<id> }}`. Only `https://github.com/<owner>/<repo>`, optionally
+        followed by `/tree/<ref>/<folder>`, is accepted; no account or key is used, so
+        a private repository answers `404 github_not_found`. GitHub's limit of
+        requests without an account answers `429 github_rate_limited`. Nothing is run
+        and nothing is written. See docs/apps.md, "Automated apps".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string }
+              additionalProperties: false
+      responses:
+        "200":
+          description: What the repository holds.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AutomatedAnalysis" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: The repository, branch or file was not found (or is private); `code` is `github_not_found`.
+        "422":
+          description: No Docker files, a file too large or a Compose file that cannot be read; `code` is `github_no_docker_files`, `github_too_large` or `github_compose_invalid`.
+        "429":
+          description: GitHub's limit of requests was reached; `code` is `github_rate_limited`.
+        "502":
+          description: GitHub did not answer as expected; `code` is `github_unavailable`.
+  /api/apps/automated/render:
+    post:
+      tags: [apps]
+      summary: Turn the values of an automated app into a Compose file and check it (needs apps.manage)
+      description: |
+        Puts the `values` (every field by id) into the `template` of an analysis, takes
+        out the `removed` fields, adds the `extra` variables, writes the head comment
+        from `source`, and checks the file as a custom app on the chosen server. The
+        answer is the check of `POST /api/apps/custom/check` plus the `compose` file;
+        install it with `POST /api/apps/custom`. A `$` in a value is escaped for
+        Compose. A field with no value answers `422 automated_render_invalid`.
+        Nothing is written.
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, template, values]
+              properties:
+                name: { type: string }
+                template: { type: string }
+                values: { type: object, additionalProperties: { type: string } }
+                removed: { type: array, items: { type: string } }
+                extra:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      service: { type: string }
+                      key: { type: string }
+                      value: { type: string }
+                source: { type: string }
+              additionalProperties: false
+      responses:
+        "200":
+          description: The Compose file and its check.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: "#/components/schemas/AppsCheck" }
+                  - type: object
+                    properties:
+                      compose: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422":
+          description: The template or the values cannot make a file; `code` is `automated_render_invalid`.
   /api/apps/custom/check:
     post:
       tags: [apps]
@@ -3583,6 +3678,65 @@ components:
         service: { type: string }
         message: { type: string, description: English text. }
         args: { type: object, additionalProperties: { type: string } }
+    AutomatedAnalysis:
+      type: object
+      properties:
+        source:
+          type: object
+          properties:
+            url: { type: string }
+            owner: { type: string }
+            repo: { type: string }
+            ref: { type: string }
+            path: { type: string }
+            compose_path: { type: string }
+            env_path: { type: string }
+            files: { type: array, items: { type: string } }
+        components:
+          type: array
+          items:
+            type: object
+            properties:
+              service: { type: string }
+              image: { type: string }
+              build: { type: string }
+              dockerfile: { type: string }
+              ports: { type: array, items: { type: string } }
+              volumes: { type: array, items: { type: string } }
+              networks: { type: array, items: { type: string } }
+              depends_on: { type: array, items: { type: string } }
+        fields:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              kind: { type: string, enum: [image, port, volume, env, var] }
+              service: { type: string }
+              key: { type: string }
+              value: { type: string }
+              required: { type: boolean }
+              private_hint: { type: boolean }
+        notes:
+          type: array
+          items:
+            type: object
+            properties:
+              level: { type: string, enum: [info, warning, error] }
+              code: { type: string }
+              service: { type: string }
+              message: { type: string }
+              args: { type: object, additionalProperties: { type: string } }
+        dockerfiles:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: string }
+              expose: { type: array, items: { type: string } }
+              env: { type: array, items: { type: string } }
+              volumes: { type: array, items: { type: string } }
+        template: { type: string }
     AppsCheck:
       type: object
       properties:

@@ -710,6 +710,9 @@ type Deps struct {
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
+	// AppsSource reads a public GitHub repository for an automated app
+	// (POST /api/apps/automated/analyze). May be nil: the real GitHub is used.
+	AppsSource AppsAnalyzer
 	// Version is the version the hub was built with. The enrollment answer
 	// carries it when it is a release, so a new agent installs the same one.
 	Version string
@@ -810,6 +813,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps))},
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRuntimeInstallHandler(d.Apps))))},
+		{pattern: "POST /api/apps/automated/analyze", handler: need(auth.PermAppsManage, auth.RequireJSON(appsAnalyzeHandler(d.AppsSource)))},
+		{pattern: "POST /api/apps/automated/render", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRenderHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom/check", handler: need(auth.PermAppsManage, auth.RequireJSON(appsCheckHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsCustomInstallHandler(d.Apps))))},
 		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStart)))},

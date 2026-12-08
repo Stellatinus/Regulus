@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, installStoreApp, type StoreApp, type StoreAppVersion } from "./api";
+import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./AppsPage";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 
@@ -40,14 +40,14 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
   const [notice, setNotice] = useState<{ kind: "done" | "error"; text: string } | null>(null);
 
   const title = (a: StoreApp) => a.title[lang] || a.title.en || a.id;
-  const run = async (a: StoreApp) => {
+  const run = async (a: StoreApp, node: string) => {
     const v = offeredApp(a);
     if (!v) return;
     setWorking(a);
     setNotice(null);
     try {
       await Promise.race([
-        installStoreApp(a.id, v.version),
+        installStoreApp(a.id, v.version, node || undefined),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), APP_ANSWER_DEADLINE_MS)),
       ]);
       setNotice({ kind: "done", text: t("store.apps.done", { name: title(a), version: v.version }) });
@@ -138,10 +138,10 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
           app={confirm}
           name={title(confirm)}
           onCancel={() => setConfirm(null)}
-          onConfirm={() => {
+          onConfirm={(node) => {
             const a = confirm;
             setConfirm(null);
-            void run(a);
+            void run(a, node);
           }}
         />
       )}
@@ -149,10 +149,72 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
   );
 }
 
-// AppConfirm is what Install asks first: what installing pulls and the
-// permissions the version asks for.
-function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: string; onCancel: () => void; onConfirm: () => void }) {
+// A server an app can be installed on: "" is the hub's own machine. why is the
+// reason it cannot be chosen, absent when it can.
+interface Target {
+  id: string;
+  node: string;
+  label: string;
+  hub: boolean;
+  why?: MessageKey;
+  missing?: string;
+}
+
+// targetOf says whether a server can run apps, from what its overview says.
+export function targetOf(agent: Agent, o: AppsOverview | null): Target {
+  const hub = agent.role === "hub";
+  const base = { id: agent.id, node: hub ? "" : agent.id, label: agent.name || agent.hostname || agent.id, hub };
+  if (!o) return { ...base, why: "store.apps.target.unknown" };
+  if (o.helper !== "ready") return { ...base, why: `store.apps.target.${o.helper}` as MessageKey };
+  if (o.runtime.ready) return base;
+  const m = o.runtime.missing ?? [];
+  if (m.includes("docker")) return { ...base, why: "store.apps.target.docker" };
+  if (m.includes("compose")) return { ...base, why: "store.apps.target.compose" };
+  if (m.includes("daemon")) return { ...base, why: "store.apps.target.daemon" };
+  return { ...base, why: "store.apps.target.docker" };
+}
+
+// useTargets reads the servers and, for each, whether Docker is ready there.
+function useTargets(): Target[] | null {
+  const [targets, setTargets] = useState<Target[] | null>(null);
+  useEffect(() => {
+    const c = new AbortController();
+    (async () => {
+      let list: Agent[] = [];
+      try {
+        const got = await fetchAgents(c.signal);
+        list = Array.isArray(got) ? got.filter((a) => !a.update_only) : [];
+      } catch {
+        // Without the list the hub is the only choice, as before.
+      }
+      if (!list.some((a) => a.role === "hub")) list = [{ id: "", role: "hub", name: "" } as Agent, ...list];
+      const look = async (a: Agent): Promise<Target> => {
+        const node = a.role === "hub" ? "" : a.id;
+        try {
+          let o = await fetchApps(c.signal, node || undefined);
+          // Only the root helper can ask the daemon: ask it once.
+          if (o.helper === "ready" && o.runtime.installed && o.runtime.compose && !o.runtime.checked) o = await refreshApps(node || undefined);
+          return targetOf(a, o);
+        } catch {
+          return targetOf(a, null);
+        }
+      };
+      const all = await Promise.all(list.map(look));
+      if (!c.signal.aborted) setTargets(all);
+    })();
+    return () => c.abort();
+  }, []);
+  return targets;
+}
+
+// AppConfirm is what Install asks first: what installing pulls, the
+// permissions the version asks for and on which server it goes. A server
+// without Docker is listed with the reason and cannot be chosen.
+function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: string; onCancel: () => void; onConfirm: (node: string) => void }) {
   const t = useT();
+  const targets = useTargets();
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why);
   const ref = useRef<HTMLDialogElement>(null);
   const v = offeredApp(app);
   useEffect(() => {
@@ -193,11 +255,29 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
           <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
         )}
       </div>
+      <div className="prereq-block">
+        <span className="prereq-label" id="store-app-target">{t("store.apps.target.label")}</span>
+        {!targets && <p role="status" className="store-note-inline">{t("store.apps.target.loading")}</p>}
+        {targets && (
+          <ul className="plain" role="radiogroup" aria-labelledby="store-app-target">
+            {targets.map((x) => (
+              <li key={x.id}>
+                <label>
+                  <input type="radio" name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)} />{" "}
+                  {x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
+                  {x.why && <span className="muted"> — {t(x.why, { name: x.label })}</span>}
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
+        {targets && !chosen && <p role="alert" className="notice error">{t("store.apps.target.none")}</p>}
+      </div>
       <div className="store-detail-actions">
         <button type="button" className="install-btn" onClick={onCancel}>
           {t("store.confirmRemove.no")}
         </button>
-        <button type="button" className="install-btn" onClick={onConfirm}>
+        <button type="button" className="install-btn" disabled={!chosen} onClick={() => chosen && onConfirm(chosen.node)}>
           {t("store.confirmInstall.yes", { name })}
         </button>
       </div>

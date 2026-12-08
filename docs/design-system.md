@@ -1,6 +1,6 @@
 # Design system v3 (the console)
 
-The visual and structural language of the dashboard, designed by the maintainer. **The reference is `docs/design-system/regulus-console-v3.2.html`** (the earlier versions, `regulus-console-v3.1.html` and `regulus-console-v3.html`, are kept: each has screens the next does not repeat, and the changes between them are listed below): one self-contained HTML file, open it in a browser, no build step. It is the source of truth: it is not an inspiration, and the dashboard is rebuilt to look and behave like it. Where the dashboard differs, this page says why. If the file and the dashboard disagree and this page does not say why, the dashboard is wrong.
+The visual and structural language of the dashboard, designed by the maintainer. **The reference is `docs/design-system/regulus-console-v4.html`** (since 2026-12-07; the earlier versions, `regulus-console-v3.2.html`, `regulus-console-v3.1.html` and `regulus-console-v3.html`, are kept: each has screens the next does not repeat, and the changes between them are listed below; V4 contains v3.2, so a screen that V4 does not change is still drawn by it): one self-contained HTML file, open it in a browser, no build step. It is the source of truth: it is not an inspiration, and the dashboard is rebuilt to look and behave like it. Where the dashboard differs, this page says why. If the file and the dashboard disagree and this page does not say why, the dashboard is wrong.
 
 The file has example data (eight made-up nodes, a fake ping, fake updates). It is not wired to the hub. It replaces the "machine room" direction of `design-drafts/` for the dashboard shell (see [decisions.md](decisions.md), "Web UI: design system v3").
 
@@ -40,6 +40,24 @@ The maintainer handed over `docs/design-system/regulus-console-v3.2.html` ("Cons
 | No notification bell | the bell is designed, not in the file | **design written** ([notifications.md](notifications.md)), waiting | #533 |
 
 **Where v3.2 conflicts with a decision:** it shows plugins installed *on a node* (an activity line "plugin installed on node", automations that target a node with a plugin). Plugins live on the hubs only (#496, #535), so the dashboard does not draw that.
+
+## Fourth version (V4, 2026-12-07)
+
+The maintainer handed over `docs/design-system/regulus-console-v4.html` (same title, "Console Multiserver Mesh", Italian, example data) and asked that it be **followed to the letter for the app builder and for every later interface**. It replaces v3.2 as the reference; v3.2 stays next to it. The file was added byte for byte ([#816](https://github.com/Stellatinus/Regulus/issues/816)); the table says what V4 adds to v3.2 and what was built from it.
+
+| In V4 | Compared with v3.2 | Status | Issue |
+|---|---|---|---|
+| **The app builder** (`renderCustomAppBuilder`): a screen of its own with the guided source (GitHub repository, branch, Dockerfile folder, *Analyze Docker files*), the greyed *Hybrid mode* box, the settings as cards (*Package and network*, *Environment variables* with a flag, *Volumes and paths*) and a *Single document* view | v3.2 had no builder; the Apps panel pasted a Compose file in a dialog | **built for the automated app** ([apps.md](apps.md#automated-apps-810)): the guided half, with a description on every variable and the flag named *Private information*. The "Advanced (Dockerfile)" half is **not built**: a custom app stays a Compose file in the existing dialog, because apps never build from a Dockerfile; the document view is read only (V4 lets it be edited) | #812, #797 |
+| **The Store request** (`renderStoreIssueModal`, "Proponi al Regulus Store"): the settings with a checkbox to leave them out, a preview, *Create Issue for the Store* | not in v3.2 | **built**, with the difference that Regulus sends nothing: the button copies the text and opens GitHub's new-issue page ([apps.md](apps.md#offering-the-app-to-the-store-813)); the button of V4 that creates the issue by itself waits for #814 | #813, #814, #798 |
+| **Applications** section (an app launcher), **widget picker**, **dashboard "hero" with a bento grid** | v3.2's dashboard was not designed | **not built**; the Applications launcher and the new dashboard need a design issue each | #819 |
+| **App settings modal** (power, settings, reconfigure with AI) | not in v3.2 | **not built**; the AI part waits for AI Support | #819 |
+| **Store in sections** (`renderStoreSections`: installed, custom, per kind) | v3.2's store had categories | **not built**; the Store section is [#793](https://github.com/Stellatinus/Regulus/issues/793) | #793, #819 |
+| **Notifications panel** at the top right | v3.2 had no bell | **design written** ([notifications.md](notifications.md)), waiting | #533 |
+| **Profile** with a photo, first and last name, two-factor and active sessions | v3.2: name and email | **design written** ([authentication.md](authentication.md), "User profile"), waiting; the sessions and two-factor exist on the account page | #559 |
+
+**What the builder uses of the design.** The classes of the file are the dashboard's, in `shell.css` under "Automated apps": `.builder-shell`, `.editor-panel`, `.editor-step-card`, `.config-kv-row`, `.personal-flag`, `.alpha-overlay-box`, `.alpha-pill`, `.form-field`, `.form-label`, `.form-input`, `.form-select`, `.form-grid-2`, `.console-box` and `.issue-modal`; `.segmented-tabs`, `.seg-tab`, `.action-btn` and `.primary-cta-btn` were already there. The design's `--text-primary`, `--text-secondary`, `--text-muted`, `--bg-surface`, `--bg-deep` and `--border-subtle` are this dashboard's `--ink`, `--muted`, `--faint`, `--surface`, `--surface-deep` and `--line`; the literal text colours of the file became tokens (the contrast test allows none).
+
+**Added, not drawn by V4:** a **description** input under every variable (the maintainer asked for it: optional, may stay empty); the notice **only public repositories are supported for now**; the *Branch or tag* field as optional (V4's defaults to `main`); the list of **what was found** and **what was changed** under the repository; a **required** mark on an image the repository does not give; the checkbox of V4's Store request in the builder row is named **Private information** (V4 says *Personale*). **Left out:** V4's example data (a made-up repository and `homelab-metrics-api`) and its simulated scan.
 
 ## Decisions made while building it
 
