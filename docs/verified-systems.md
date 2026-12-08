@@ -225,6 +225,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - the example plugin runs on the hub and on a remote agent
 - `regulus plugin check DIR` on the example plugin accepts it, and refuses a copy with a misspelt key, with the key named in the message; `--json` prints the result (#500)
+- `regulus app check DIR` on the ntfy app of Regulus-Apps accepts it, and refuses a copy with `privileged: true` with the code `refused_key`; `--json` prints the findings and the summary (Regulus-Apps#21)
 - a plugin index signed by another identity than the one pinned for its source is shown by the Store as an error that names both identities, and offers no plugin (#502)
 - a plugin that crashes is restarted; one that cannot start is shown as failed
 - a plugin widget appears on the dashboard
