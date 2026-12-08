@@ -1,13 +1,13 @@
 // @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
 import { readFileSync } from "node:fs";
-import { shellCss } from "./test-css";
+import { shellCss } from "../../test-css";
 import { describe, expect, it } from "vitest";
 
 // The look of the terminal part (docs/design-system.md, "Terminal"): it fills
 // the node window, the terminals are dark in both themes, and the hub's CSP
 // (no inline <style>) is respected.
 const shell = shellCss();
-const session = readFileSync("src/TerminalSession.tsx", "utf8") as string;
+const session = readFileSync("src/nodes/terminals/useXterm.ts", "utf8") as string;
 
 // The declarations of the first rule with exactly this selector.
 function rule(selector: string, css = shell): string {

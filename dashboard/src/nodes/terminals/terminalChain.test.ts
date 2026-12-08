@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { QuickCommand } from "./api";
+import type { QuickCommand } from "../../api";
 import { parseDone, stepLine, validateQuickCommands } from "./terminalChain";
 
 const cmd = (over: Partial<QuickCommand> = {}): QuickCommand => ({ id: "1", name: "Update", steps: [{ command: "sudo apt update" }], stop_on_error: true, ...over });

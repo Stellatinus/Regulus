@@ -1,4 +1,4 @@
-import { QUICK_MAX_COMMANDS, QUICK_MAX_COMMAND_LENGTH, QUICK_MAX_STEPS, type QuickCommand } from "./api";
+import { QUICK_MAX_COMMANDS, QUICK_MAX_COMMAND_LENGTH, QUICK_MAX_STEPS, type QuickCommand } from "../../api";
 
 // Quick commands that run as a chain. A step is typed into the shell followed
 // by a printf that prints an OSC 777 sequence with the exit status; xterm
