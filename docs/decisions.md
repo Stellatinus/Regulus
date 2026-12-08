@@ -1251,3 +1251,10 @@ The maintainer asked that Settings follow `regulus-console-v4.html` closely, inc
 - **Two-factor is a switch**, as in V4, in front of the existing password and code steps. When the hub requires it, the switch is disabled and says why.
 - **Automatic apt and system updates are a hub feature, not an automation** (the maintainer's call: an automation could conflict with it or hide a bug). Until the design of #868 is agreed the cards are drawn only. The proposal on the table: security packages first, a delay before applying, the maintenance window and the user's time zone, a restart never done by Regulus.
 - **The host check moved** from the Updates page to its own category, *Installation check*, in Regulus system.
+
+## The node window updates one node: the same hub calls, apt marked at the end, Update all in an order (2026-12-08)
+
+- **No new backend.** The Updates hub of the node window uses `GET /api/updates/apt`, `POST /api/updates/apt/{refresh,apply,stop}` and the rollout of one agent (`POST /api/updates/rollout` with `agents`), the calls the Settings page already used for several servers. The permission stays `core.update`.
+- **Honest progress.** The hub knows the phase of a Mesh update and the result of a whole apt run, not each package as it happens. The Mesh bar shows the phase (a position, not a measured percentage); the apt list is marked *updated* or *not updated* when the run ends, by comparing with the packages that are still upgradable. Live per-package steps are #871.
+- **Update all is apt first, then Mesh**, and Mesh starts only if apt ended well: Mesh restarts the agent, which would end an apt run in the middle.
+- **The Ubuntu card is drawn and disabled** (#870): upgrading a release is not done by Regulus today (see "System packages (apt)").

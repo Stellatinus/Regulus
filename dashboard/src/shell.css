@@ -4880,3 +4880,33 @@ input.switch[type="checkbox"]:disabled {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* The package list of an apt update in the node window (NodeUpdates.tsx). */
+.apt-steps {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.apt-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-deep);
+  font-size: 12px;
+}
+.apt-step-state {
+  font-size: 11px;
+  color: var(--muted);
+}
+.apt-step.updated .apt-step-state {
+  color: var(--green-ink);
+}
+.apt-step.stayed .apt-step-state {
+  color: var(--amber-ink);
+}
