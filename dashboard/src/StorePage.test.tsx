@@ -5,7 +5,7 @@ import { ApiError, PLUGINS_CHANGED_EVENT, setReauthHandler, type StoreCatalog, t
 import { LanguageProvider } from "./i18n";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
-import { ANSWER_DEADLINE_MS, hasUpdate, offered, StorePage, STORE_INSTALL_PERMISSION, storeErrorText } from "./StorePage";
+import { ANSWER_DEADLINE_MS, hasUpdate, offered, StorePage, STORE_INSTALL_PERMISSION, storeErrorText } from "./store";
 
 const user = (permissions: string[]): User => ({ username: "eve", role: "admin", permissions, created_at: "", disabled: false, two_factor: false });
 const manager = user([...ADMIN_PERMISSIONS, STORE_INSTALL_PERMISSION]);
