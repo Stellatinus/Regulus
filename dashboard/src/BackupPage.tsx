@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createBackup } from "./api";
 import { useT } from "./i18n";
 import { errorMessage } from "./useApiList";
+import { Button, Card, Hint, Notice } from "./components";
 
 // MIN_PASSPHRASE is the shortest passphrase the hub accepts (MinBackupPassphrase
 // in internal/hub/backup_api.go).
@@ -55,9 +56,7 @@ export function BackupSettings() {
   };
 
   return (
-    <div className="settings-card">
-      <div className="settings-card-title">{t("settings.backup.title")}</div>
-      <p className="settings-card-desc">{t("settings.backup.desc")}</p>
+    <Card title={t("settings.backup.title")} description={t("settings.backup.desc")}>
       <p className="hint" role="note">
         {t("settings.backup.warn")}
       </p>
@@ -80,15 +79,15 @@ export function BackupSettings() {
           <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         </label>
         <p>
-          <button type="submit" className="btn primary" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy}>
             {busy ? t("settings.backup.working") : t("settings.backup.download")}
-          </button>
+          </Button>
         </p>
       </form>
-      {error && <p role="alert">{error}</p>}
-      {done && <p role="status">{done}</p>}
-      <p className="hint">{t("settings.backup.notIncluded")}</p>
-      <p className="hint">{t("settings.backup.restore")}</p>
-    </div>
+      {error && <Notice kind="error">{error}</Notice>}
+      {done && <Notice kind="success">{done}</Notice>}
+      <Hint>{t("settings.backup.notIncluded")}</Hint>
+      <Hint>{t("settings.backup.restore")}</Hint>
+    </Card>
   );
 }

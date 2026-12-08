@@ -128,6 +128,26 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "{count} server eseguono una versione più vecchia.",
   "updates.rollout.behindLabel": "Server indietro",
   "updates.host.label": "Unit da aggiornare",
+  "updates.host.itemsIntro":
+    "Questa versione ha bisogno di quanto segue su questo server e non c'è. Ripara lo crea da qui; ciò che esiste non viene modificato.",
+  "updates.host.kind.unit": "Unit",
+  "updates.host.kind.directory": "Cartella",
+  "updates.host.kind.setting": "Impostazione",
+  "updates.host.status.missing": "mancante",
+  "updates.host.status.wrong": "non leggibile dall'hub",
+  "updates.host.repair": "Ripara",
+  "updates.host.repairOne": "Ripara {name}",
+  "updates.host.repairAll": "Ripara tutto",
+  "updates.host.repairNote":
+    "La riparazione la fa l'helper degli aggiornamenti di questo server, che gira come root. Una unit disattivata di proposito resta com'è.",
+  "updates.host.notFixable": "serve l'installer (sotto)",
+  "updates.host.repairing": "Riparazione in corso… l'helper ci sta lavorando.",
+  "updates.host.repaired": "La riparazione è terminata.",
+  "updates.host.repairFailed":
+    "La riparazione non ha funzionato: {error}. Usa invece uno dei comandi qui sotto.",
+  "updates.host.backupFirst":
+    "Prima di lanciare un comando a mano, fai un backup.",
+  "updates.host.backupLink": "Come fare il backup",
   "updates.host.intro":
     "Un aggiornamento dalla dashboard sostituisce solo il programma, quindi una release che cambia o aggiunge una unit di systemd non la mette da sola su questo server.",
   "updates.host.differ":
@@ -383,4 +403,5 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.mesh.lowers":
     "Questo porta il server a {level}, un livello meno stabile di quello che usa ora.",
   "updates.mesh.lowersConfirm": "Porta {name} a {level}",
+  "updates.mesh.progress": "Avanzamento dell’aggiornamento di Regulus di questo server",
 };

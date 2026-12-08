@@ -11,7 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RolloutStatus, UpdateStatus, User } from "./api";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { UpdatesPage } from "./UpdatesPage";
+import { UpdatesPage } from "./updates";
+import { InstallTab } from "./settings/InstallTab";
 
 const now = new Date().toISOString();
 const admin: User = {
@@ -126,7 +127,7 @@ function mockHub(
   return calls;
 }
 
-function renderPage() {
+function renderPage(page: "updates" | "install" = "updates") {
   return render(
     <SessionContext.Provider
       value={{
@@ -135,7 +136,7 @@ function renderPage() {
         expired: vi.fn(),
       }}
     >
-      <UpdatesPage />
+      {page === "install" ? <InstallTab /> : <UpdatesPage />}
     </SessionContext.Provider>,
   );
 }
@@ -325,8 +326,9 @@ describe("UpdatesPage", () => {
     expect(box).toHaveTextContent(
       "Version 0.3.0-alpha.1 (alpha) is available.",
     );
-    expect(screen.getByRole("combobox", { name: "Channel" })).toHaveValue(
-      "alpha",
+    expect(screen.getByRole("button", { name: /^Alpha/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
   });
 
@@ -508,14 +510,9 @@ describe("UpdatesPage", () => {
     const save = await screen.findByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
     await userEvent.click(
-      screen.getByRole("radio", {
-        name: "Download and check it, then wait for me",
-      }),
+      screen.getByRole("switch", { name: "Download updates automatically" }),
     );
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Channel" }),
-      "beta",
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Beta/ }));
     await userEvent.click(save);
     await waitFor(() =>
       expect(calls).toContainEqual({
@@ -529,9 +526,7 @@ describe("UpdatesPage", () => {
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(),
     );
     expect(
-      screen.getByRole("radio", {
-        name: "Download and check it, then wait for me",
-      }),
+      screen.getByRole("switch", { name: "Download updates automatically" }),
     ).toBeChecked();
   });
 
@@ -572,7 +567,10 @@ describe("UpdatesPage", () => {
     const calls = mockHub({
       "GET /api/updates": [{ data: lower }],
       "POST /api/updates/apply": [
-        { status: 202, data: { ...lower, applying: true, apply_available: false } },
+        {
+          status: 202,
+          data: { ...lower, applying: true, apply_available: false },
+        },
       ],
     });
     renderPage();
@@ -620,37 +618,173 @@ describe("UpdatesPage", () => {
         },
       ],
     });
-    renderPage();
-    const note = await screen.findByRole("status", { name: "Units to refresh" });
+    renderPage("install");
+    const note = await screen.findByRole("status", {
+      name: "Units to refresh",
+    });
     expect(note).toHaveTextContent("replaces only the program");
-    expect(note).toHaveTextContent("differ from the ones this version ships: regulus.service.");
-    expect(note).toHaveTextContent("not installed: regulus-update-recover.service.");
+    expect(note).toHaveTextContent(
+      "differ from the ones this version ships: regulus.service.",
+    );
+    expect(note).toHaveTextContent(
+      "not installed: regulus-update-recover.service.",
+    );
     expect(note).toHaveTextContent("sh install.sh --version 0.2.0");
   });
 
-  it("offers only host-sync when the missing units are ones it writes", async () => {
-    mockHub({
+  const unit = (name: string, fixable = true) => ({
+    id: `unit:${name}`,
+    kind: "unit" as const,
+    name,
+    status: "missing" as const,
+    fixable,
+  });
+
+  it("offers a Repair button for each missing item the hub can create", async () => {
+    const calls = mockHub({
       "GET /api/updates": [
         {
           data: {
             ...base,
             current_version: "0.7.0-beta.1",
-            host: { missing: ["regulus-power.path", "regulus-power.service"] },
+            host: {
+              missing: ["regulus-apps.path", "regulus-apps.service"],
+              items: [unit("regulus-apps.path"), unit("regulus-apps.service")],
+            },
+          },
+        },
+      ],
+      "POST /api/updates/host/repair": [
+        { status: 202, data: { ...base, host_repairing: true } },
+      ],
+    });
+    renderPage("install");
+    const note = await screen.findByRole("status", {
+      name: "Units to refresh",
+    });
+    expect(note).toHaveTextContent("regulus-apps.path");
+    // The apps helper is something the button creates: no installer needed.
+    expect(note).not.toHaveTextContent("install.sh");
+    expect(note).toHaveTextContent("take a backup");
+    await userEvent.click(
+      within(note).getByRole("button", { name: "Repair regulus-apps.path" }),
+    );
+    await waitFor(() =>
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          method: "POST",
+          path: "/api/updates/host/repair",
+          body: { items: ["unit:regulus-apps.path"] },
+        }),
+      ),
+    );
+  });
+
+  it("repairs everything at once", async () => {
+    const calls = mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            host: {
+              items: [unit("regulus-apps.path"), unit("regulus-power.path")],
+            },
+          },
+        },
+      ],
+      "POST /api/updates/host/repair": [{ status: 202, data: base }],
+    });
+    renderPage("install");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Repair all" }),
+    );
+    await waitFor(() =>
+      expect(calls).toContainEqual(
+        expect.objectContaining({
+          path: "/api/updates/host/repair",
+          body: {
+            items: ["unit:regulus-apps.path", "unit:regulus-power.path"],
+          },
+        }),
+      ),
+    );
+  });
+
+  it("does not offer Repair for what only the installer can put right", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            current_version: "0.2.0",
+            host: {
+              missing: ["regulus.service"],
+              items: [unit("regulus.service", false)],
+            },
           },
         },
       ],
     });
-    renderPage();
-    const note = await screen.findByRole("status", { name: "Units to refresh" });
-    expect(note).toHaveTextContent("sudo regulus host-sync");
-    expect(note).not.toHaveTextContent("install.sh");
+    renderPage("install");
+    const note = await screen.findByRole("status", {
+      name: "Units to refresh",
+    });
+    expect(within(note).queryByRole("button", { name: /Repair/ })).toBeNull();
+    expect(note).toHaveTextContent("sh install.sh --version 0.2.0");
+  });
+
+  it("shows the result of a repair, and the manual way when it failed", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            host_repair: {
+              state: "done",
+              items: ["unit:regulus-apps.path"],
+              changes: ["wrote /etc/systemd/system/regulus-apps.path"],
+              at: "2026-12-06T10:00:00Z",
+            },
+          },
+        },
+      ],
+    });
+    const { unmount } = renderPage("install");
+    const ok = await screen.findByRole("status", { name: "Units to refresh" });
+    expect(ok).toHaveTextContent("The repair is done.");
+    expect(ok).toHaveTextContent("wrote /etc/systemd/system/regulus-apps.path");
+    unmount();
+
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            host: { items: [unit("regulus-apps.path")] },
+            host_repair: {
+              state: "failed",
+              items: ["unit:regulus-apps.path"],
+              error: "systemctl enable: boom",
+              at: "2026-12-06T10:00:00Z",
+            },
+          },
+        },
+      ],
+    });
+    renderPage("install");
+    const bad = await screen.findByRole("status", { name: "Units to refresh" });
+    expect(bad).toHaveTextContent("systemctl enable: boom");
+    expect(bad).toHaveTextContent("sudo regulus host-sync");
+    expect(bad).toHaveTextContent("take a backup");
   });
 
   it("shows nothing about units when there is nothing to refresh", async () => {
     mockHub({ "GET /api/updates": [{ data: base }] });
     renderPage();
     await screen.findByRole("region", { name: "Regulus Mesh on this hub" });
-    expect(screen.queryByRole("status", { name: "Units to refresh" })).toBeNull();
+    expect(
+      screen.queryByRole("status", { name: "Units to refresh" }),
+    ).toBeNull();
   });
 
   it("says nothing about levels for an update that does not lower it", async () => {
@@ -678,7 +812,10 @@ describe("UpdatesPage", () => {
         },
       ],
       "POST /api/updates/rollout": [
-        { status: 202, data: { ...idle, state: "running", agents: [web1, web2] } },
+        {
+          status: 202,
+          data: { ...idle, state: "running", agents: [web1, web2] },
+        },
       ],
     });
     renderPage();
@@ -706,7 +843,11 @@ describe("UpdatesPage", () => {
   });
 
   it("words the warning for one beta server and an alpha hub the way a person says it", async () => {
-    const beta = { id: "agent-3", hostname: "ubuserve", from: "0.4.1-beta.4" } as const;
+    const beta = {
+      id: "agent-3",
+      hostname: "ubuserve",
+      from: "0.4.1-beta.4",
+    } as const;
     mockHub({
       "GET /api/updates": [{ data: base }],
       "GET /api/updates/rollout": [
@@ -792,10 +933,9 @@ describe("UpdatesPage", () => {
       await screen.findByText(/Updated to 0.2.0 from 0.1.0/),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByRole("region", { name: "Regulus Mesh on this hub" })).getByText(
-        "0.2.0",
-        { selector: "strong" },
-      ),
+      within(
+        screen.getByRole("region", { name: "Regulus Mesh on this hub" }),
+      ).getByText("0.2.0", { selector: "strong" }),
     ).toBeInTheDocument();
   });
 
@@ -902,7 +1042,10 @@ describe("UpdatesPage", () => {
     });
     renderPage();
     await userEvent.click(
-      await screen.findByRole("radio", { name: /install it by itself/ }),
+      await screen.findByRole("switch", { name: "Download updates automatically" }),
+    );
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Apply updates automatically" }),
     );
     const from = screen.getByLabelText("Window starts");
     const to = screen.getByLabelText("Window ends");
@@ -927,7 +1070,7 @@ describe("UpdatesPage", () => {
     mockHub({ "GET /api/updates": [{ data: base }] });
     renderPage();
     expect(
-      await screen.findByRole("radio", { name: /install it by itself/ }),
+      await screen.findByRole("switch", { name: "Apply updates automatically" }),
     ).toBeDisabled();
     expect(
       screen.getByText(/Installing is not set up on this hub/),
@@ -1100,16 +1243,22 @@ describe("UpdatesPage", () => {
         ),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("list", { name: "Servers behind that are not connected" }),
+        screen.getByRole("list", {
+          name: "Servers behind that are not connected",
+        }),
       ).toHaveTextContent("web1 runs 0.1.0");
       expect(screen.queryByText(/All servers are up to date/)).toBeNull();
-      expect(screen.queryByRole("button", { name: /Update 2 servers/ })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /Update 2 servers/ }),
+      ).toBeNull();
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_500);
       });
       expect(
-        await screen.findByRole("button", { name: "Update 2 servers to 0.2.0" }),
+        await screen.findByRole("button", {
+          name: "Update 2 servers to 0.2.0",
+        }),
       ).toBeInTheDocument();
       expect(screen.queryByText(/have not reconnected yet/)).toBeNull();
     } finally {

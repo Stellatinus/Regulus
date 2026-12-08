@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { ConfirmButton, CopyButton } from "./ui";
+import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Tag } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in
@@ -41,26 +41,21 @@ export function ApiTokens() {
   };
 
   return (
-    <section aria-labelledby="tokens-heading" className="settings-card account-card">
-      <div className="settings-card-head">
-        <h3 id="tokens-heading" className="settings-card-title">
-          {t("account.tokens.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" headingId="tokens-heading" title={t("account.tokens.title")} actions={<Tag variant="redesign" title={t("settings.redesign.note")}>{t("settings.redesign")}</Tag>}>
       <p>{t("account.tokens.desc")}</p>
       {own && <NewToken onMade={(name, token) => { setSecret({ name, token }); reload(); }} />}
       {secret && (
         <div role="alert" className="callout">
           <strong>{t("account.tokens.secretTitle")}</strong>
-          <p className="hint">{t("account.tokens.secretHint")}</p>
+          <Hint>{t("account.tokens.secretHint")}</Hint>
           <code className="mono wrap" data-testid="token-secret">{secret.token}</code>
           <p>
             <CopyButton text={secret.token} label={t("account.tokens.copy")} copiedLabel={t("account.tokens.copied")} />{" "}
-            <button type="button" onClick={() => setSecret(null)}>
+            <Button onClick={() => setSecret(null)}>
               {t("account.tokens.done")}
-            </button>
+            </Button>
           </p>
-          <p className="hint">{t("account.tokens.usage")}</p>
+          <Hint>{t("account.tokens.usage")}</Hint>
         </div>
       )}
       {manage && own && (
@@ -69,8 +64,8 @@ export function ApiTokens() {
         </label>
       )}
       {tokens.kind === "loading" && <p>{t("account.loading")}</p>}
-      {tokens.kind === "error" && <p role="alert">{t("account.tokens.loadError", { message: tokens.message })}</p>}
-      {error && <p role="alert">{error}</p>}
+      {tokens.kind === "error" && <Notice kind="error">{t("account.tokens.loadError", { message: tokens.message })}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
       {tokens.kind === "ready" && tokens.items.length === 0 && <p>{t("account.tokens.empty")}</p>}
       {tokens.kind === "ready" && tokens.items.length > 0 && (
         <table className="cards">
@@ -121,7 +116,7 @@ export function ApiTokens() {
           </tbody>
         </table>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -190,11 +185,11 @@ function NewToken({ onMade }: { onMade: (name: string, token: string) => void })
         </label>
       )}
       <p>
-        <button type="submit" className="btn primary" disabled={busy}>
+        <Button variant="primary" type="submit" disabled={busy}>
           {t("account.tokens.make")}
-        </button>
+        </Button>
       </p>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
     </form>
   );
 }

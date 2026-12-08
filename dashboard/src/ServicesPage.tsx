@@ -1,14 +1,17 @@
 import { useFeature } from "./features";
 import { useT } from "./i18n";
+import { AppsPanel } from "./apps";
 import { PluginsPage } from "./PluginsPage";
-import { StorePage } from "./StorePage";
+import { StorePage } from "./store";
 import { useTab } from "./route";
 
 // ServicesPage is the Services section of the dock: what runs on the mesh for
 // you (plugins, and later apps) and the store to get more. Two tabs, in the
 // address: #/plugins (installed) and #/plugins/store, the Regulus Store
-// (StorePage), which shows what the hub's plugin sources offer. Apps have
-// their own repository and design (#475) and are not in it.
+// (StorePage), which shows what the hub's plugin sources offer. The installed
+// tab also holds the Apps panel (AppsPage): Docker, custom apps and the
+// lifecycle of an app; the apps store has its own repository (#475) and is
+// not in it yet.
 export function ServicesPage() {
   const t = useT();
   const tab = useTab();
@@ -43,12 +46,7 @@ export function ServicesPage() {
               <a href="#/settings/features">{t("services.openFeatures")}</a>
             </div>
           )}
-          {apps && (
-            <div className="placeholder-pane" style={{ marginTop: 16, minHeight: 0 }}>
-              <h3>{t("services.apps.title")}</h3>
-              <p>{t("services.apps.body")}</p>
-            </div>
-          )}
+          {apps && <AppsPanel />}
         </>
       )}
     </section>

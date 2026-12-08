@@ -73,7 +73,7 @@ export const users = {
   "users.auditGroup.security": "Sign-in and security",
   "users.auditGroup.nodes": "Servers and updates",
   "users.auditGroup.accounts": "Accounts and roles",
-  "users.auditGroup.plugins": "Plugins and automations",
+  "users.auditGroup.plugins": "Plugins, apps and automations",
   "users.auditGroup.other": "Other",
   "users.audit.noMatch": "No entry matches the filter.",
   "users.audit.loadFailed": "Could not load the activity: {message}",
@@ -130,19 +130,24 @@ export const users = {
   "users.perm.backup.create":
     "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority",
   "users.perm.alerts.read": "See the alerts and the rules that raise them",
-  "users.perm.alerts.acknowledge": "Acknowledge an alert: say that someone has seen it",
+  "users.perm.alerts.acknowledge":
+    "Acknowledge an alert: say that someone has seen it",
   "users.perm.settings.view":
     "See the system settings of the hub: features, network, database and metrics",
   "users.perm.terminal.open":
     "Open a terminal on a server from the browser, on the servers that turned SSH access on",
-  "users.perm.alerts.manage": "Change the alert rules: what raises an alert, from which level and for how long",
+  "users.perm.alerts.manage":
+    "Change the alert rules: what raises an alert, from which level and for how long",
   "users.roleDesc.admin": "Everything, including accounts and roles",
   "users.roleDesc.operator": "Works with the servers; does not manage accounts",
   "users.roleDesc.viewer": "Read only",
   "users.event.terminal_opened": "terminal opened",
   "users.event.terminal_closed": "terminal closed",
   "users.event.terminal_denied": "terminal refused",
-  "users.perm.servers.power": "Restart or shut down a server from its window (asks for the password again)",
+  "users.perm.apps.manage":
+    "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps (asks for the password again)",
+  "users.perm.servers.power":
+    "Restart or shut down a server from its window (asks for the password again)",
   "users.event.node_restart_requested": "server restart requested",
   "users.event.node_shutdown_requested": "server shut down requested",
   "users.event.node_power_result": "restart or shut down: result",
@@ -196,6 +201,11 @@ export const users = {
   "users.event.terminal_over_http_changed": "terminal over HTTP changed",
   "users.event.two_factor_reset": "two-factor reset",
   "users.event.update_agent_failed": "server update failed",
+  "users.event.update_host_repair_failed":
+    "repair of missing units and settings failed",
+  "users.event.update_host_repair_requested":
+    "repair of missing units and settings requested",
+  "users.event.update_host_repaired": "missing units and settings repaired",
   "users.event.update_agent_updated": "server updated",
   "users.event.update_apt_apply_started": "package upgrade started",
   "users.event.update_apt_failed": "package operation failed",
@@ -261,10 +271,13 @@ export const users = {
   "users.detail.code.agents_off": "{servers} remote servers were connected",
   "users.detail.code.port": "port {port}",
   "users.detail.code.apt_refresh_started": "{servers} servers",
-  "users.detail.code.apt_apply_security": "{servers} servers, security updates only",
+  "users.detail.code.apt_apply_security":
+    "{servers} servers, security updates only",
   "users.detail.code.apt_apply_all": "{servers} servers, all updates",
-  "users.detail.code.apt_refreshed": "lists refreshed: {upgradable} to upgrade, {security} of them security",
-  "users.detail.code.apt_upgraded": "upgraded: {upgradable} still to upgrade, {security} of them security",
+  "users.detail.code.apt_refreshed":
+    "lists refreshed: {upgradable} to upgrade, {security} of them security",
+  "users.detail.code.apt_upgraded":
+    "upgraded: {upgradable} still to upgrade, {security} of them security",
   "users.detail.code.apt_failed": "{detail}",
   "users.detail.code.apt_finished_done": "done",
   "users.detail.code.apt_finished_failed": "failed",
@@ -293,11 +306,15 @@ export const users = {
   "users.detail.code.alert_resolved": "{condition} on {server}: {reason}",
   "users.detail.code.alert_acknowledged": "{condition} on {server}",
   "users.detail.code.alert_channel_created": "{channel} ({kind}) created",
-  "users.detail.code.alert_channel_changed": "{channel} ({kind}): changed {fields}",
+  "users.detail.code.alert_channel_changed":
+    "{channel} ({kind}): changed {fields}",
   "users.detail.code.alert_channel_deleted": "{channel} ({kind}) deleted",
-  "users.detail.code.alert_channel_test_sent": "{channel} ({kind}): test message sent",
-  "users.detail.code.alert_channel_test_failed": "{channel} ({kind}): test message not delivered",
-  "users.detail.code.alert_rule_changed": "{condition}: on {enabled}, threshold {threshold}, critical {critical}, for {duration} s, {severity}",
+  "users.detail.code.alert_channel_test_sent":
+    "{channel} ({kind}): test message sent",
+  "users.detail.code.alert_channel_test_failed":
+    "{channel} ({kind}): test message not delivered",
+  "users.detail.code.alert_rule_changed":
+    "{condition}: on {enabled}, threshold {threshold}, critical {critical}, for {duration} s, {severity}",
   "users.alertCondition.agent_offline": "Server offline",
   "users.alertCondition.disk_full": "Disk full",
   "users.alertCondition.memory_high": "Memory high",
@@ -312,12 +329,16 @@ export const users = {
   "users.alertSeverity.critical": "critical",
   "users.alertOn": "yes",
   "users.alertOff": "no",
-  "users.detail.code.alert_delivery_failed": "could not deliver to {channel} ({kind}) after {attempts} tries; see the hub log",
-  "users.detail.code.backup_restored": "backup made {time} by version {version}",
+  "users.detail.code.alert_delivery_failed":
+    "could not deliver to {channel} ({kind}) after {attempts} tries; see the hub log",
+  "users.detail.code.backup_restored":
+    "backup made {time} by version {version}",
   "users.detail.code.terminal_opened": "as {account}",
-  "users.detail.code.terminal_closed": "{reason}, {seconds} s, {bytes_in} B typed, {bytes_out} B shown",
+  "users.detail.code.terminal_closed":
+    "{reason}, {seconds} s, {bytes_in} B typed, {bytes_out} B shown",
   "users.detail.code.terminal_denied": "{reason}",
   "users.detail.code.node_ssh_enabled": "account {account}",
   "users.detail.code.node_ssh_disabled": "account {account}",
-  "users.detail.code.api_token_rate_limited": "too many failed token checks from this address",
+  "users.detail.code.api_token_rate_limited":
+    "too many failed token checks from this address",
 } as const;

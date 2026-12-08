@@ -12,7 +12,7 @@ import {
   setReauthHandler,
 } from "./api";
 import { useT } from "./i18n";
-import { Layer } from "./ui";
+import { Button, Hint, Layer, Notice } from "./components";
 
 // StepUp is the dialog of step-up re-authentication (#279). Sensitive actions
 // (users, roles, enrollment tokens, updates...) need a recent proof of the
@@ -168,17 +168,17 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
                   required
                 />
               </label>
-              <p className="hint">{t("auth.stepUp.codeHint")}</p>
+              <Hint>{t("auth.stepUp.codeHint")}</Hint>
             </>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && <Notice kind="error">{error}</Notice>}
           <p className="row-actions">
-            <button type="submit" className="primary" disabled={busy}>
+            <Button variant="primary" type="submit" disabled={busy}>
               {t("auth.stepUp.confirm")}
-            </button>
-            <button type="button" onClick={() => finish(false)}>
+            </Button>
+            <Button onClick={() => finish(false)}>
               {t("auth.stepUp.cancel")}
-            </button>
+            </Button>
           </p>
         </form>
       </dialog>

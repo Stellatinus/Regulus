@@ -1,0 +1,269 @@
+/* ---------- Automated apps: the app builder and the Store request ----------
+   Components of regulus-console-v4.html ("Crea Nuova App Custom", "Proponi al
+   Regulus Store"): .builder-shell, .editor-panel, .editor-step-card,
+   .config-kv-row, .personal-flag, .alpha-overlay-box, .alpha-pill,
+   .form-field, .form-label, .form-input, .form-select, .form-grid-2,
+   .console-box and .issue-modal. The design's --text-primary, --text-secondary,
+   --text-muted, --bg-surface, --bg-deep and --border-subtle are this
+   dashboard's --ink, --muted, --faint, --surface, --surface-deep and --line
+   (#812, #813). */
+.builder-shell {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.editor-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.editor-step-card {
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.config-kv-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.config-field .form-input.describe {
+  height: 32px;
+  font-size: 11.5px;
+}
+
+.personal-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.alpha-overlay-box {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(245, 158, 11, 0.32);
+  opacity: 0.56;
+  filter: saturate(0.7);
+  pointer-events: none;
+  user-select: none;
+}
+
+.alpha-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: var(--amber-ink);
+  font-family: var(--f-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.form-label {
+  display: block;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+
+.form-input,
+.form-select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+  font-family: inherit;
+}
+
+.form-input.mono {
+  font-family: var(--f-mono);
+}
+
+.form-input:focus,
+.form-select:focus {
+  border-color: var(--line-3);
+  background: var(--surface-2);
+}
+
+.form-input[aria-invalid="true"] {
+  border-color: var(--crit);
+}
+
+.config-kv-row .form-input {
+  height: 34px;
+  font-size: 11.5px;
+}
+
+.console-box {
+  background: #0b0d11;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  line-height: 1.65;
+  max-height: 230px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  margin: 0;
+}
+
+.code-editor-area {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 360px;
+  padding: 16px;
+  background: #0b0d11;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  outline: none;
+  resize: vertical;
+  color: var(--ink);
+  font-family: var(--f-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.edit-dialog.issue-modal {
+  width: min(760px, 92vw);
+  max-width: none;
+  max-height: 86vh;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.issue-modal .issue-body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.issue-modal .issue-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.issue-modal .issue-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.issue-modal .issue-head p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.issue-modal .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.issue-modal .issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.automated-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.automated-components {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+@media (max-width: 960px) {
+  .builder-shell,
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+  .config-kv-row {
+    grid-template-columns: 1fr;
+  }
+}

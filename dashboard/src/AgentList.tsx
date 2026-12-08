@@ -7,6 +7,7 @@ import { useT, type MessageKey } from "./i18n";
 import type { Translator } from "./widgets/registry";
 import { isLimited } from "./limits";
 import { nodeTypeDef, useNodeTypes } from "./nodeTypes";
+import { Notice, StatusBadge } from "./components";
 
 const REFRESH_MS = 5000;
 
@@ -75,7 +76,7 @@ export function AgentList({ refreshMs = REFRESH_MS, heading = true, onUnauthoriz
       )}
       {belowTitle}
       {state.kind === "loading" && <p>{t("servers.loading")}</p>}
-      {state.kind === "error" && <p role="alert">{t("servers.list.loadError", { message: state.message })}</p>}
+      {state.kind === "error" && <Notice kind="error">{t("servers.list.loadError", { message: state.message })}</Notice>}
       {state.kind === "ready" && state.agents.length === 0 && <p>{all ? t("servers.list.noServers") : t("servers.list.noneConnected")}</p>}
       {state.kind === "ready" && state.agents.length > 0 && <AgentTable agents={state.agents} counts={!heading} />}
     </section>
@@ -141,9 +142,9 @@ function StatusCounts({ agents }: { agents: Agent[] }) {
   return (
     <span className="row-actions" aria-label={t("servers.list.counts")}>
       {counts.map(([s, n]) => (
-        <span key={s} className={`status ${s}`}>
+        <StatusBadge state={s}>
           {n} {t(STATUS_LABEL[s])}
-        </span>
+        </StatusBadge>
       ))}
     </span>
   );
@@ -191,7 +192,7 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
             </td>
             <td data-label={t("servers.fact.status")}>
               <span>
-                <span className={`status ${a.status}`}>{statusLabel(a, t)}</span>
+                <StatusBadge state={a.status}>{statusLabel(a, t)}</StatusBadge>
                 {isLimited(a) && <span className="muted"> {t("servers.metrics.limited")}</span>}
               </span>
             </td>

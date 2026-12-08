@@ -6,7 +6,7 @@ import { App } from "./App";
 import type { AuditEntry, RoleInfo, SessionInfo, User } from "./api";
 import { ResetPage } from "./ResetPage";
 import { SessionContext } from "./session";
-import { UsersPage } from "./UsersPage";
+import { UsersPage } from "./users";
 import { ADMIN_PERMISSIONS, CATALOGUE, VIEWER_PERMISSIONS } from "./test-users";
 
 const now = new Date().toISOString();
@@ -254,7 +254,7 @@ describe("UsersPage", () => {
       // The accounts come from the entries seen; the groups are all of them.
       expect(within(panel).getAllByRole("option").map((o) => o.textContent)).toEqual([
         "All accounts", "ada", "admin", "eve",
-        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins and automations", "Other",
+        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins, apps and automations", "Other",
       ]);
       await user.selectOptions(within(panel).getByLabelText("Account"), "admin");
       await waitFor(() => expect(screen.queryByText("sign-in failed")).not.toBeInTheDocument());
@@ -283,7 +283,7 @@ describe("UsersPage", () => {
       const user = userEvent.setup();
       const chips = screen.getByRole("group", { name: "Event group" });
       expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual([
-        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins and automations", "Other",
+        "All activity", "Sign-in and security", "Servers and updates", "Accounts and roles", "Plugins, apps and automations", "Other",
       ]);
       await user.click(within(chips).getByRole("button", { name: "Accounts and roles" }));
       await waitFor(() => expect(screen.queryByText("sign-in failed")).not.toBeInTheDocument());

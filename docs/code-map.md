@@ -107,3 +107,14 @@ Not in the size table (each file is small); where the pieces are, so a newcomer 
 - `internal/hub/nodessh.go`: `AgentMessage.ssh_enrolled` and `Heartbeat.ssh_access` (`startSSHEnrolled`, `noteSSHAccess`, `Hub.SSHStatus`), and `GET /api/agents/{id}/ssh`.
 - `internal/hub/tunnel.go`: the registry of issued tunnels, `openTunnel`, the `Tunnel` RPC and the stream shown as a `net.Conn` (`tunnelConn`, `byteQueue`).
 - `internal/hub/terminal.go`: the tickets, the registry of live sessions with the limits, the WebSocket (`Serve`: `open`, `relay`, `finish`) and the audit; `terminal_routes.go`: the route handlers and the audit of refusals made before a handler runs.
+
+- `internal/apps`: the app manifest and validator, the Docker check and install plan, the root helper (`regulus apps-apply`) and the service the hub uses (#737 to #740, [apps](apps.md)).
+
+
+## Dashboard layout (2026-12-08, #825)
+
+`dashboard/src/components/` holds the shared pieces (see its README and [design-system.md](design-system.md), "Components"); `dashboard/src/settings/` holds the small tabs of Settings; the pages stay in `dashboard/src/`. `ui.tsx` and `icons.tsx` no longer exist: import from `./components`.
+
+`dashboard/src/updates/` holds the Updates area, one file per screen (the hub's update, the host check, the rollout, the servers' apt and Mesh cards; #832). `dashboard/src/shell/` holds what was `shell.css`, split by area; `shell/index.css` lists the files in the order they load (the phone layout must stay after the files it overrides), and `test-css.ts` makes a test fail when a file is not listed. Tokens and base elements stay in `styles.css` (#833).
+
+Same split for the other big pages (#829, #830, #831): `dashboard/src/store/` (plugin store), `users/` (Admin: accounts, roles, activity), `apps/` (installed apps), `nodes/` (nodes list, node window, "Add a server"). Each folder has an `index.ts` with what other files may import. Single-component files still over 300 lines: `AutomatedApp.tsx`, `TerminalSession.tsx`, `TerminalsPart.tsx`, `AuthGate.tsx`, `NodeGeneral.tsx`, `TwoFactor.tsx`, `LiveProvider.tsx`; they need their hooks and subparts extracted by hand, not by moving whole functions.

@@ -53,3 +53,15 @@ func syncHost(ctx context.Context) error {
 	}
 	return err
 }
+
+// repairHost is hostsync.Repair for the ids the hub asked for; the update
+// helper runs it as root, outside its sandbox, after it stops.
+func repairHost(ctx context.Context, ids []string) ([]string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	changes, err := hostsync.Repair(ctx, hostsync.Defaults(packaging.Units), ids)
+	for _, c := range changes {
+		fmt.Printf("regulus: host repair: %s\n", c)
+	}
+	return changes, err
+}

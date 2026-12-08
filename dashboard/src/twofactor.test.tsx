@@ -5,7 +5,7 @@ import { App } from "./App";
 import type { TwoFactorStatus, User } from "./api";
 import { SessionContext } from "./session";
 import { TwoFactor } from "./TwoFactor";
-import { UsersPage } from "./UsersPage";
+import { UsersPage } from "./users";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
 
 const now = new Date().toISOString();
@@ -81,6 +81,7 @@ describe("TwoFactor settings", () => {
     const user = userEvent.setup();
     renderTwoFactor(onChange);
 
+    await user.click(await screen.findByRole("switch", { name: "Two-factor authentication" }));
     await user.type(await screen.findByLabelText("Your password"), "correct horse battery");
     await user.click(screen.getByRole("button", { name: "Set up two-factor authentication" }));
 
@@ -114,6 +115,7 @@ describe("TwoFactor settings", () => {
     });
     const user = userEvent.setup();
     renderTwoFactor();
+    await user.click(await screen.findByRole("switch", { name: "Two-factor authentication" }));
     await user.type(await screen.findByLabelText("Your password"), "nope nope nope");
     await user.click(screen.getByRole("button", { name: "Set up two-factor authentication" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("password is incorrect");
@@ -158,21 +160,23 @@ describe("TwoFactor settings", () => {
     const user = userEvent.setup();
     renderTwoFactor(onChange);
 
-    await user.click(await screen.findByRole("button", { name: "Turn off two-factor authentication" }));
+    await user.click(await screen.findByRole("switch", { name: "Two-factor authentication" }));
     await user.type(screen.getByLabelText("Your password"), "correct horse battery");
     await user.type(screen.getByLabelText(/Code from the app/), "111111");
     await user.click(screen.getByRole("button", { name: "Turn off" }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalled());
     expect(calls.find((c) => c.path.endsWith("/disable"))?.body).toEqual({ password: "correct horse battery", code: "111111" });
-    expect(await screen.findByRole("button", { name: "Set up two-factor authentication" })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Two-factor authentication" })).not.toBeChecked();
   });
 
   it("does not offer to turn off what the hub requires", async () => {
     mockHub({ "GET /api/account/two-factor": () => ({ data: status({ enabled: true, mandatory: true, policy: "all", recovery_codes_left: 10 }) }) });
     renderTwoFactor();
     expect(await screen.findByText(/cannot be turned off/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Turn off two-factor authentication" })).not.toBeInTheDocument();
+    const sw = screen.getByRole("switch", { name: "Two-factor authentication" });
+    expect(sw).toBeDisabled();
+    expect(sw.closest(".switch-wrap")).toHaveAttribute("title", expect.stringContaining("required (for all administrators)"));
   });
 });
 

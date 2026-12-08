@@ -48,6 +48,8 @@ var errorCodes = []struct {
 	{update.ErrNothingToApply, "update_nothing_to_apply"},
 	{update.ErrNotVerified, "update_not_verified"},
 	{update.ErrApplying, "update_applying"},
+	{update.ErrRepairBusy, "update_repair_busy"},
+	{update.ErrNoRepairItems, "update_repair_no_items"},
 	{ErrRolloutRunning, "rollout_running"},
 	{ErrNothingToRoll, "rollout_nothing_to_roll"},
 	{ErrNotRelease, "rollout_not_release"},

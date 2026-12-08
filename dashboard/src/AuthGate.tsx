@@ -17,6 +17,7 @@ import { useT, type MessageKey } from "./i18n";
 import { SessionContext, type Session } from "./session";
 import { StepUp } from "./StepUp";
 import { TwoFactor } from "./TwoFactor";
+import { Button, Hint, Notice } from "./components";
 
 type State =
   | { kind: "loading" }
@@ -75,7 +76,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
     case "loading":
       return <AuthFrame><p>{t("auth.loading")}</p></AuthFrame>;
     case "error":
-      return <AuthFrame><p role="alert">{t("auth.unreachable", { message: state.message })}</p></AuthFrame>;
+      return <AuthFrame><Notice kind="error">{t("auth.unreachable", { message: state.message })}</Notice></AuthFrame>;
     case "setup":
       return <AuthFrame><SetupForm onDone={signedIn} /></AuthFrame>;
     case "login":
@@ -100,9 +101,9 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
               <p>{t("auth.enroll.intro")}</p>
               <TwoFactor onChange={() => loadMe()} />
               <p>
-                <button type="button" onClick={() => void session.signOut()}>
+                <Button onClick={() => void session.signOut()}>
                   {t("auth.signOut")}
-                </button>
+                </Button>
               </p>
             </AuthFrame>
           </SessionContext>
@@ -252,11 +253,11 @@ function LoginForm({ onDone }: { onDone: (result: LoginResult) => void }) {
           required
         />
       </label>
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
         {t("auth.login.submit")}
-      </button>
-      <p className="hint">{t("auth.login.forgot")}</p>
+      </Button>
+      <Hint>{t("auth.login.forgot")}</Hint>
     </form>
   );
 }
@@ -281,15 +282,15 @@ function CodeForm({ pending, onDone, onBack }: { pending: string; onDone: (r: Lo
           required
         />
       </label>
-      <p className="hint">{t("auth.code.hint")}</p>
-      {error && <p role="alert">{error}</p>}
+      <Hint>{t("auth.code.hint")}</Hint>
+      {error && <Notice kind="error">{error}</Notice>}
       <p className="row-actions">
-        <button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {t("auth.code.verify")}
-        </button>
-        <button type="button" onClick={onBack}>
+        </Button>
+        <Button onClick={onBack}>
           {t("auth.code.back")}
-        </button>
+        </Button>
       </p>
     </form>
   );
@@ -301,7 +302,7 @@ function RecoveryNotice({ left, onClose }: { left: number; onClose: () => void }
   return (
     <p role="status" className="note warn">
       {t(left === 1 ? "auth.recovery.one" : "auth.recovery.many", { count: left })}{" "}
-      <button type="button" onClick={onClose}>{t("auth.recovery.dismiss")}</button>
+      <Button onClick={onClose}>{t("auth.recovery.dismiss")}</Button>
     </p>
   );
 }
@@ -358,11 +359,11 @@ function SetupForm({ onDone }: { onDone: (result: LoginResult) => void }) {
           required
         />
       </label>
-      {mismatch && <p role="alert">{t("auth.passwordsMismatch")}</p>}
-      {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>
+      {mismatch && <Notice kind="error">{t("auth.passwordsMismatch")}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+      <Button type="submit" disabled={busy}>
         {t("auth.setup.submit")}
-      </button>
+      </Button>
     </form>
   );
 }

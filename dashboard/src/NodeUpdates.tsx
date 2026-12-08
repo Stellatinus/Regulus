@@ -1,0 +1,370 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ApiError,
+  applyApt,
+  can,
+  fetchApt,
+  fetchRollout,
+  fetchUpdates,
+  refreshApt,
+  startRollout,
+  stopApt,
+  type Agent,
+  type AptPackage,
+  type AptRun,
+  type AptStatus,
+  type RolloutStatus,
+  type UpdateStatus,
+} from "./api";
+import { needsUpdate, versionNote } from "./AgentList";
+import { Button, Notice, Tag } from "./components";
+import { useT } from "./i18n";
+import { useConnection } from "./LiveProvider";
+import { useSession } from "./session";
+import { ApplyDialog } from "./updates/ApplyDialog";
+import { AptCard } from "./updates/AptCard";
+import { MeshCard } from "./updates/MeshCard";
+import type { ServerRow } from "./updates/rows";
+import { errorMessage } from "./useApiList";
+
+const POLL_MS = 2000;
+const IDLE_POLL_MS = 5000;
+const HUB_ID = "local";
+// A package list shown while apt works: more than this are summarised.
+const LIST_SHOWN = 12;
+
+// NodeUpdates is the "Updates hub" of the node window (design V4, "Hub
+// Aggiornamenti"): the apt packages, the system, and Regulus Mesh of ONE node,
+// each with its button and its progress. It does what the Updates page of
+// Settings does for every server at once, for the node you are looking at:
+// the same hub calls (GET /api/updates/apt, the rollout of one agent), so no
+// new backend. It needs core.update; without it the node shows only its version.
+export function NodeUpdates({ agent, online }: { agent: Agent; online: boolean }) {
+  const session = useSession();
+  return can(session?.user, "core.update") ? <Full agent={agent} online={online} /> : <ReadOnly agent={agent} />;
+}
+
+// rowOf is the node as the shared cards want it.
+const rowOf = (agent: Agent, online: boolean): ServerRow => ({
+  id: agent.id,
+  name: agent.name || agent.hostname || agent.id,
+  online,
+  version: agent.version,
+  isHub: agent.id === HUB_ID,
+  updateOnly: agent.update_only === true,
+});
+
+function Full({ agent, online }: { agent: Agent; online: boolean }) {
+  const t = useT();
+  const session = useSession();
+  const expired = session?.expired;
+  const connection = useConnection();
+  const row = useMemo(() => rowOf(agent, online), [agent, online]);
+  const [status, setStatus] = useState<UpdateStatus | null>(null);
+  const [rollout, setRollout] = useState<RolloutStatus | null>(null);
+  const [apt, setApt] = useState<AptStatus | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<"security" | "all" | null>(null);
+  const [lowerOk, setLowerOk] = useState(false);
+  // The packages the node had when the last apply started, to say afterwards
+  // which are done and which stayed.
+  const [before, setBefore] = useState<AptPackage[] | null>(null);
+
+  const fail = useCallback(
+    (err: unknown) => {
+      if (err instanceof ApiError && err.status === 401) expired?.();
+      else setError(errorMessage(err));
+    },
+    [expired],
+  );
+
+  const aptRunning = apt?.run?.state === "running";
+  const meshRunning = rollout?.state === "running";
+  // "Update all": when the apt run it waited for has ended well, Mesh starts.
+  const thenMeshRef = useRef(false);
+  const wasRunning = useRef(false);
+  const meshRunRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const load = useCallback((signal: AbortSignal) => {
+    fetchUpdates(signal).then(setStatus, () => undefined);
+    fetchRollout(signal).then(setRollout, () => undefined);
+    fetchApt(signal).then((a) => {
+      setApt(a);
+      const running = a.run?.state === "running";
+      if (thenMeshRef.current && wasRunning.current && !running) {
+        thenMeshRef.current = false;
+        if (a.run?.state === "done") void meshRunRef.current();
+      }
+      wasRunning.current = running;
+    }, () => undefined);
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load, connection]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = window.setInterval(() => load(controller.signal), aptRunning || meshRunning ? POLL_MS : IDLE_POLL_MS);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [load, aptRunning, meshRunning]);
+
+  const info = (Array.isArray(apt?.servers) ? apt.servers : []).find((s) => s.id === agent.id);
+  const ready = info && info.reporting && info.supported ? info : null;
+  const mineApt = (apt?.run?.servers ?? []).find((s) => s.id === agent.id);
+  const cand = (Array.isArray(rollout?.candidates) ? rollout.candidates : []).find((c) => c.id === agent.id);
+
+  const run = async (action: () => Promise<AptStatus>) => {
+    setError("");
+    setBusy(true);
+    try {
+      setApt(await action());
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const meshRun = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      setRollout(await startRollout(1, cand?.lowers_level === true && lowerOk, [agent.id]));
+    } catch (err) {
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    meshRunRef.current = meshRun;
+  });
+
+  const pending = (ready && ready.upgradable > 0 ? 1 : 0) + (cand ? 1 : 0);
+  const working = aptRunning || meshRunning || busy;
+  const startApply = (scope: "security" | "all") => setConfirm(scope);
+
+  if (status === null) {
+    return (
+      <div>
+        <div className="ws-section-head">
+          <span className="ws-section-title">{t("nodes.updates.title")}</span>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="ws-section-head">
+        <span className="ws-section-title">{t("nodes.updates.title")}</span>
+        {pending > 1 && online && (
+          <Button
+            variant="action"
+            disabled={working}
+            onClick={() => {
+              thenMeshRef.current = true;
+              startApply("all");
+            }}
+          >
+            {t("nodes.updates.all")}
+          </Button>
+        )}
+      </div>
+      {!online && <Notice kind="warn" box>{t("nodes.updates.offline")}</Notice>}
+      {error && <Notice kind="error">{error}</Notice>}
+      <div className="updates-stack">
+        <AptCard
+          row={row}
+          info={info}
+          run={apt?.run ?? null}
+          busy={working}
+          onRefresh={() => void run(() => refreshApt([agent.id]))}
+          onUpgrade={startApply}
+        />
+        {before && mineApt && (
+          <AptSteps
+            packages={before}
+            remaining={ready?.packages ?? []}
+            run={apt?.run ?? null}
+            agentId={agent.id}
+            onStop={() => void run(stopApt)}
+            busy={busy}
+          />
+        )}
+        <SystemCard agent={agent} rebootRequired={ready?.reboot_required === true} />
+        <MeshCard
+          row={row}
+          status={status}
+          rollout={rollout}
+          busy={working}
+          lowerOk={lowerOk}
+          onLowerOk={setLowerOk}
+          onUpdate={() => void meshRun()}
+          onHubUpdate={() => {
+            window.location.hash = "#/settings/updates";
+          }}
+        />
+      </div>
+      {confirm && apt && (
+        <ApplyDialog
+          scope={confirm}
+          rows={[row]}
+          maintenance={apt.window}
+          aptOf={(id) => (id === agent.id ? info : undefined)}
+          busy={busy}
+          onCancel={() => {
+            setConfirm(null);
+            thenMeshRef.current = false;
+          }}
+          onApply={(ids) => {
+            const scope = confirm;
+            setConfirm(null);
+            setBefore(
+              (info?.packages ?? []).filter((p) => scope === "all" || p.security),
+            );
+            void run(() => applyApt(ids, scope, true));
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+// AptSteps lists the packages an apply was asked to upgrade, and says for each
+// whether it is done. The agent reports the result of the whole run, not each
+// package as it goes (#871), so while it works every package is
+// "waiting" under one moving bar, and when the run ends the packages that are
+// no longer upgradable are marked updated and the ones that stayed say so.
+function AptSteps({
+  packages,
+  remaining,
+  run,
+  agentId,
+  onStop,
+  busy,
+}: {
+  packages: AptPackage[];
+  remaining: AptPackage[];
+  run: AptRun | null;
+  agentId: string;
+  onStop: () => void;
+  busy: boolean;
+}) {
+  const t = useT();
+  const mine = run?.servers.find((s) => s.id === agentId);
+  const running = run?.state === "running" && (mine?.status === "running" || mine?.status === "pending");
+  const finished = run?.kind === "apply" && run.state !== "running";
+  const left = new Set(remaining.map((p) => p.name));
+  if (packages.length === 0 || run?.kind !== "apply") return null;
+  const shown = packages.slice(0, LIST_SHOWN);
+  const updated = packages.filter((p) => !left.has(p.name)).length;
+  return (
+    <div className="update-card" role="group" aria-label={t("nodes.updates.steps.label")}>
+      <div className="update-card-head">
+        <div>
+          <div className="update-title-row">
+            <span className="update-title">{t("nodes.updates.steps.title")}</span>
+            {finished && (
+              <span className="upd-pill ok">{t("nodes.updates.steps.done", { done: updated, total: packages.length })}</span>
+            )}
+          </div>
+          <p className="update-desc">{running ? t("nodes.updates.steps.working") : t("nodes.updates.steps.result")}</p>
+        </div>
+        {running && (
+          <Button variant="action" disabled={busy} onClick={onStop}>
+            {t("updates.apt.stop")}
+          </Button>
+        )}
+      </div>
+      {running && (
+        <div className="update-progress-box">
+          <div className="progress-track indeterminate">
+            <div className="progress-fill" style={{ background: "var(--accent-apt)" }} />
+          </div>
+        </div>
+      )}
+      <ul className="apt-steps">
+        {shown.map((p) => {
+          const state = running ? "waiting" : left.has(p.name) ? "stayed" : "updated";
+          return (
+            <li key={p.name} className={`apt-step ${state}`}>
+              <span className="mono">{p.name}</span>
+              <span className="muted mono">
+                {p.old_version} → {p.new_version}
+              </span>
+              <span className="apt-step-state">{t(`nodes.updates.steps.${state}` as "nodes.updates.steps.waiting")}</span>
+            </li>
+          );
+        })}
+        {packages.length > shown.length && (
+          <li className="muted">{t("updates.apt.more", { count: packages.length - shown.length })}</li>
+        )}
+      </ul>
+      {mine?.status === "failed" && <p role="alert" className="update-desc">{mine.message}</p>}
+    </div>
+  );
+}
+
+// SystemCard is the design's "Ubuntu system" card: which system the node runs.
+// Upgrading the release is not done by Regulus and is not developed (#870):
+// the button is drawn disabled with the reason. A restart that apt asked for
+// is shown, never done.
+function SystemCard({ agent, rebootRequired }: { agent: Agent; rebootRequired: boolean }) {
+  const t = useT();
+  const system = agent.os_version ?? agent.os ?? "";
+  return (
+    <div className="update-card">
+      <div className="update-card-head">
+        <div>
+          <div className="update-title-row">
+            <span className="dot-indicator" style={{ background: "var(--accent-ubuntu)" }} />
+            <span className="update-title">{t("nodes.updates.system.title")}</span>
+            {rebootRequired ? <span className="upd-pill warn">{t("updates.apt.pill.reboot")}</span> : <span className="upd-pill ok mono">{system || "?"}</span>}
+          </div>
+          <p className="update-desc">{rebootRequired ? t("nodes.updates.system.reboot") : t("nodes.updates.system.desc", { system: system || "?" })}</p>
+        </div>
+        <span className="update-card-actions" title={t("nodes.updates.system.soon")}>
+          <Button className="update-run-btn ubuntu" disabled>
+            {t("nodes.updates.system.run")}
+          </Button>
+          <Tag variant="soon" title={t("nodes.updates.system.soon")}>
+            {t("settings.soon")}
+          </Tag>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// ReadOnly is the node's version for a person without core.update, who cannot
+// see the packages or start anything.
+function ReadOnly({ agent }: { agent: Agent }) {
+  const t = useT();
+  const behind = needsUpdate(agent);
+  const note = versionNote(agent, t);
+  return (
+    <div>
+      <div className="ws-section-head">
+        <span className="ws-section-title">{t("nodes.updates.title")}</span>
+      </div>
+      <div className="updates-stack">
+        <div className="update-card">
+          <div className="update-card-head">
+            <div>
+              <div className="update-title-row">
+                <span className="dot-indicator" style={{ background: "var(--accent-mesh)" }} />
+                <span className="update-title">{t("nodes.updates.mesh")}</span>
+                <span className={behind ? "upd-pill mesh" : "upd-pill ok mono"}>{agent.version || t("nodes.badge.noVersion")}</span>
+              </div>
+              <p className="update-desc">{behind ? note || t("nodes.updates.behind") : note || t("nodes.updates.current")}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

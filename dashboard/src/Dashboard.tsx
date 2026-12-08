@@ -1,27 +1,21 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from "react";
-import ReactGridLayout, { useContainerWidth, type Layout } from "react-grid-layout";
-import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
-import { addWidget, applyPositions, GRID_COLS, moveWidget, orderOf, removeWidget, setWidgetConfig, type DashboardLayout, type WidgetInstance } from "./layout";
+import { addWidget, orderOf, removeWidget, setWidgetConfig, type DashboardLayout, type WidgetInstance } from "./layout";
 import { useT } from "./i18n";
 import { useCan, useSession } from "./session";
 import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
 import { registry as defaultRegistry } from "./widgets";
-import { widgetDescription, widgetTitle, type WidgetRegistry } from "./widgets/registry";
-
-const ROW_HEIGHT = 56;
-
-// Below this width the grid gives way to a simple stack (one or two columns,
-// styles.css .stack) in reading order, without dragging.
-const NARROW_GRID = 1024;
+import { bentoSize, CORE_GROUP, widgetDescription, widgetTitle, type WidgetDefinition, type WidgetRegistry } from "./widgets/registry";
+import { BentoCard, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption } from "./components";
 
 interface Props {
   registry?: WidgetRegistry;
   saveDelayMs?: number;
 }
 
-// Dashboard is the customizable grid of widgets. Each user arranges their own;
-// the layout is saved on the hub.
+// Dashboard is the home page, drawn as design V4 draws it (#819): a welcome
+// head and a grid of cards with fixed units. Each user chooses their own
+// widgets in the picker (Customize); the choice is saved on the hub. The
+// cards have the size their widget asks for; they are not dragged or resized.
 export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   const t = useT();
   const session = useSession();
@@ -30,70 +24,53 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
     saveDelayMs,
     onUnauthorized: session?.expired,
   });
-  const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [confirmingReset, setConfirmingReset] = useState(false);
 
   if (loaded.status === "loading") return <p>{t("servers.loading")}</p>;
-  if (loaded.status === "error") return <p role="alert">{t("servers.dashboard.loadError", { message: loaded.message })}</p>;
+  if (loaded.status === "error") return <Notice kind="error">{t("servers.dashboard.loadError", { message: loaded.message })}</Notice>;
   const layout = loaded.layout;
+  const user = session?.user;
+
+  const customize = canEdit && (
+    <Button variant="cta" onClick={() => setPicking(true)}>
+      {t("servers.dashboard.customize")}
+    </Button>
+  );
 
   return (
     <section aria-label={t("servers.dashboard.label")}>
-      <div className="toolbar">
-        {canEdit && (
-          <button type="button" aria-pressed={editing} onClick={() => {
-            setEditing(!editing);
-            setPicking(false);
-            setConfirmingReset(false);
-          }}>
-            {editing ? t("servers.dashboard.done") : t("servers.dashboard.customize")}
-          </button>
-        )}
-        {editing && canEdit && (
+      <WelcomeHero
+        badge={t("servers.dashboard.badge", { role: user?.role ?? "" })}
+        title={t("servers.dashboard.welcome", { name: user?.username ?? "" })}
+        subtitle={t("servers.dashboard.sub")}
+        actions={
           <>
-            <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-              {t("servers.dashboard.addWidget")}
-            </button>
-            {confirmingReset ? (
-              <span>
-                {t("servers.dashboard.confirmReset")}{" "}
-                <button type="button" onClick={() => {
-                  reset();
-                  setConfirmingReset(false);
-                }}>
-                  {t("servers.dashboard.yesReset")}
-                </button>{" "}
-                <button type="button" onClick={() => setConfirmingReset(false)}>
-                  {t("servers.dashboard.cancel")}
-                </button>
-              </span>
-            ) : (
-              <button type="button" onClick={() => setConfirmingReset(true)}>
-                {t("servers.dashboard.reset")}
-              </button>
-            )}
+            <SaveStatus state={saveState} />
+            {customize}
           </>
-        )}
-        <SaveStatus state={saveState} />
-      </div>
-
-      {editing && picking && (
-        <WidgetPicker
-          registry={registry}
-          onPick={(id) => {
-            const def = registry.get(id);
-            if (def) update(addWidget(layout, def.id, def.defaultSize));
-            setPicking(false);
-          }}
-        />
-      )}
+        }
+      />
 
       {layout.widgets.length === 0 ? (
-        <p>{t("servers.dashboard.empty")}</p>
+        <EmptyState>
+          {t("servers.dashboard.empty")}
+        </EmptyState>
       ) : (
-        <Grid layout={layout} registry={registry} editing={editing} onChange={update} />
+        <BentoGrid>
+          {orderOf(layout).map((w) => (
+            <Card
+              key={w.i}
+              widget={w}
+              registry={registry}
+              canEdit={canEdit}
+              onRemove={() => update(removeWidget(layout, w.i))}
+              onConfig={(config) => update(setWidgetConfig(layout, w.i, config))}
+            />
+          ))}
+        </BentoGrid>
       )}
+
+      {picking && <Picker layout={layout} registry={registry} onChange={update} onReset={reset} onClose={() => setPicking(false)} />}
     </section>
   );
 }
@@ -113,156 +90,135 @@ function SaveStatus({ state }: { state: SaveState }) {
   );
 }
 
-function WidgetPicker({ registry, onPick }: { registry: WidgetRegistry; onPick: (id: string) => void }) {
-  const t = useT();
-  return (
-    <ul className="widget-picker" aria-label={t("servers.dashboard.available")}>
-      {registry.list().map((def) => (
-        <li key={def.id}>
-          <div>
-            <strong>{widgetTitle(def, t)}</strong>
-            <p>{widgetDescription(def, t)}</p>
-          </div>
-          <button type="button" onClick={() => onPick(def.id)} aria-label={t("servers.dashboard.addNamed", { title: widgetTitle(def, t) })}>
-            {t("servers.dashboard.add")}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-interface GridProps {
+// Picker is the window of Customize (V4 "Personalizza Widget Dashboard"): the
+// widgets grouped by the app they belong to, each with a switch. Switching one
+// on adds it; off removes every card of that widget.
+function Picker({
+  layout,
+  registry,
+  onChange,
+  onReset,
+  onClose,
+}: {
   layout: DashboardLayout;
   registry: WidgetRegistry;
-  editing: boolean;
   onChange: (layout: DashboardLayout) => void;
-}
-
-function Grid({ layout, registry, editing, onChange }: GridProps) {
-  const { width, containerRef, mounted } = useContainerWidth();
-
-  const items = layout.widgets.map((w) => {
-    const min = registry.get(w.type)?.minSize;
-    return { i: w.i, x: w.x, y: w.y, w: w.w, h: w.h, minW: min?.w, minH: min?.h };
-  });
-
-  // The grid also reports moves it makes on its own (compaction, a narrow
-  // screen); only real changes become a new layout and a save.
-  const onLayoutChange = (next: Layout) => {
-    if (!editing) return;
-    const updated = applyPositions(layout, next);
-    if (updated !== layout) onChange(updated);
+  onReset: () => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [confirming, setConfirming] = useState(false);
+  const groups = new Map<string, { name: string; color: string; defs: WidgetDefinition[] }>();
+  for (const def of registry.list()) {
+    const g = def.group ?? CORE_GROUP;
+    if (!groups.has(g.id)) groups.set(g.id, { name: g.name, color: g.color, defs: [] });
+    groups.get(g.id)?.defs.push(def);
+  }
+  const toggle = (def: WidgetDefinition, on: boolean) => {
+    if (on) onChange(addWidget(layout, def.id, def.defaultSize));
+    else onChange({ ...layout, widgets: layout.widgets.filter((w) => w.type !== def.id) });
   };
 
-  // A width of 0 means not measured (no layout engine, as in tests): keep the grid.
-  if (mounted && width > 0 && width < NARROW_GRID) {
-    const order = orderOf(layout);
-    return (
-      <div ref={containerRef} className={editing ? "stack grid editing" : "stack grid"}>
-        {order.map((w, n) => (
-          <div key={w.i} className={w.h > 4 ? "tall" : undefined}>
-            <WidgetFrame
-              widget={w}
-              registry={registry}
-              editing={editing}
-              onRemove={() => onChange(removeWidget(layout, w.i))}
-              onConfig={(config) => onChange(setWidgetConfig(layout, w.i, config))}
-              onMove={{
-                up: n > 0 ? () => onChange(moveWidget(layout, w.i, -1)) : undefined,
-                down: n < order.length - 1 ? () => onChange(moveWidget(layout, w.i, 1)) : undefined,
+  return (
+    <DetailsDialog
+      title={t("servers.dashboard.pickerTitle")}
+      onClose={onClose}
+      footer={
+        confirming ? (
+          <p className="row-actions">
+            <span>{t("servers.dashboard.confirmReset")}</span>
+            <Button
+              variant="danger"
+              onClick={() => {
+                onReset();
+                setConfirming(false);
               }}
-            />
-          </div>
+            >
+              {t("servers.dashboard.yesReset")}
+            </Button>
+            <Button onClick={() => setConfirming(false)}>{t("servers.dashboard.cancel")}</Button>
+          </p>
+        ) : (
+          <p className="row-actions">
+            <Button onClick={() => setConfirming(true)}>{t("servers.dashboard.reset")}</Button>
+            <Button variant="cta" onClick={onClose}>
+              {t("servers.dashboard.done")}
+            </Button>
+          </p>
+        )
+      }
+    >
+      <div className="widget-picker-groups" aria-label={t("servers.dashboard.available")} role="group">
+        {[...groups.entries()].map(([id, g]) => (
+          <WidgetGroup key={id} name={g.name} color={g.color} status={<StatusBadge state="ok">{t("servers.dashboard.available")}</StatusBadge>}>
+            {g.defs.map((def) => (
+              <WidgetOption
+                key={def.id}
+                id={`widget-${def.id}`}
+                title={widgetTitle(def, t)}
+                description={widgetDescription(def, t)}
+                enabled={layout.widgets.some((w) => w.type === def.id)}
+                onToggle={(on) => toggle(def, on)}
+              />
+            ))}
+          </WidgetGroup>
         ))}
       </div>
-    );
-  }
-
-  return (
-    <div ref={containerRef} className={editing ? "grid editing" : "grid"}>
-      {mounted && (
-        <ReactGridLayout
-          width={width}
-          layout={items}
-          gridConfig={{ cols: GRID_COLS, rowHeight: ROW_HEIGHT, margin: [12, 12] }}
-          dragConfig={{ enabled: editing, handle: ".widget-title" }}
-          resizeConfig={{ enabled: editing }}
-          onLayoutChange={onLayoutChange}
-        >
-          {layout.widgets.map((w) => (
-            <div key={w.i}>
-              <WidgetFrame
-                widget={w}
-                registry={registry}
-                editing={editing}
-                onRemove={() => onChange(removeWidget(layout, w.i))}
-                onConfig={(config) => onChange(setWidgetConfig(layout, w.i, config))}
-              />
-            </div>
-          ))}
-        </ReactGridLayout>
-      )}
-    </div>
+    </DetailsDialog>
   );
 }
 
-interface FrameProps {
+interface CardProps {
   widget: WidgetInstance;
   registry: WidgetRegistry;
-  editing: boolean;
+  canEdit: boolean;
   onRemove: () => void;
   onConfig: (config: Record<string, unknown>) => void;
-  // On narrow screens: move the widget in reading order (undefined at the ends).
-  onMove?: { up?: () => void; down?: () => void };
 }
 
-// WidgetFrame draws the title bar and isolates failures: a widget that throws
-// shows an error in its own frame and leaves the rest of the dashboard alone.
-function WidgetFrame({ widget, registry, editing, onRemove, onConfig, onMove }: FrameProps) {
+// Card draws one widget in the grid and isolates failures: a widget that throws
+// shows an error in its own card and leaves the rest of the dashboard alone.
+function Card({ widget, registry, canEdit, onRemove, onConfig }: CardProps) {
   const t = useT();
   const def = registry.get(widget.type);
-  const title = def ? widgetTitle(def, t) : t("servers.dashboard.unavailable");
+  if (!def) {
+    return (
+      <BentoCard title={t("servers.dashboard.unavailable")} span={4} height={1} label={t("servers.dashboard.unavailable")}>
+        <p>
+          {t("servers.dashboard.notInstalledBefore")} <code>{widget.type}</code> {t("servers.dashboard.notInstalledAfter")}
+        </p>
+        {canEdit && (
+          <Button onClick={onRemove} aria-label={t("servers.dashboard.removeNamed", { title: widget.type })}>
+            {t("servers.dashboard.remove")}
+          </Button>
+        )}
+      </BentoCard>
+    );
+  }
+  const title = widgetTitle(def, t);
+  const group = def.group ?? CORE_GROUP;
+  const { span, height } = bentoSize(def);
   return (
-    <article className="widget" aria-label={title}>
-      <header>
-        <h3 className="widget-title">{title}</h3>
-        {editing && (
-          <div className="widget-tools">
-            {onMove && (
-              <>
-                <button type="button" disabled={!onMove.up} onClick={onMove.up} aria-label={t("servers.dashboard.moveUp", { title })}>
-                  ↑
-                </button>
-                <button type="button" disabled={!onMove.down} onClick={onMove.down} aria-label={t("servers.dashboard.moveDown", { title })}>
-                  ↓
-                </button>
-              </>
-            )}
-            <button type="button" className="widget-remove" onClick={onRemove} aria-label={t("servers.dashboard.removeNamed", { title })}>
-              ×
-            </button>
-          </div>
-        )}
-      </header>
-      <div className="widget-body">
-        {def ? (
-          <WidgetBoundary key={widget.i} title={title}>
-            <def.component instanceId={widget.i} config={widget.config ?? {}} setConfig={onConfig} />
-          </WidgetBoundary>
-        ) : (
-          <p>
-            {t("servers.dashboard.notInstalledBefore")} <code>{widget.type}</code> {t("servers.dashboard.notInstalledAfter")}
-          </p>
-        )}
-      </div>
-    </article>
+    <BentoCard
+      title={title}
+      source={group.name}
+      span={span}
+      height={height}
+      color={group.color}
+      openHref={def.openHref ?? "#/servers"}
+      openLabel={t("servers.dashboard.open")}
+      label={title}
+    >
+      <WidgetBoundary key={widget.i} title={title}>
+        <def.component instanceId={widget.i} config={widget.config ?? {}} setConfig={onConfig} />
+      </WidgetBoundary>
+    </BentoCard>
   );
 }
 
 function WidgetFailed({ message }: { message: string }) {
   const t = useT();
-  return <p role="alert">{t("servers.dashboard.widgetFailed", { message })}</p>;
+  return <Notice kind="error">{t("servers.dashboard.widgetFailed", { message })}</Notice>;
 }
 
 class WidgetBoundary extends Component<{ title: string; children: ReactNode }, { error: Error | null }> {

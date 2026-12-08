@@ -10,7 +10,7 @@ import {
 } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Modal } from "./ui";
+import { Button, Hint, Modal, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 // NotificationsSettings is the Notifications category of Settings (#727): the
@@ -67,10 +67,10 @@ export function NotificationsSettings() {
   return (
     <section className="panel" aria-labelledby="notify-heading">
       <h3 id="notify-heading">{t("settings.notify.title")}</h3>
-      <p className="hint">{t("settings.notify.desc")}</p>
-      {!canManage && <p className="hint">{t("settings.notify.noPermission")}</p>}
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      <Hint>{t("settings.notify.desc")}</Hint>
+      {!canManage && <Hint>{t("settings.notify.noPermission")}</Hint>}
+      {error && <Notice kind="error">{error}</Notice>}
+      {notice && <Notice kind="success">{notice}</Notice>}
       {channels?.length === 0 && <p>{t("settings.notify.empty")}</p>}
       {channels && channels.length > 0 && (
         <ul className="plain-list">
@@ -79,8 +79,7 @@ export function NotificationsSettings() {
               <strong>{c.name}</strong> · {t(`settings.notify.kind.${c.kind}`)} · {t(c.enabled ? "settings.notify.on" : "settings.notify.off")}
               {c.ntfy?.minimal && <> · {t("settings.notify.minimal")}</>}
               <div className="dialog-actions">
-                <button
-                  type="button"
+                <Button
                   disabled={!canManage || busy !== null}
                   onClick={() =>
                     void run(c.id, async () => {
@@ -90,51 +89,45 @@ export function NotificationsSettings() {
                   }
                 >
                   {busy === c.id ? t("settings.notify.testing") : t("settings.notify.test")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
                   disabled={!canManage || busy !== null}
                   onClick={() => void run(c.id, async () => void (await setAlertChannelEnabled(c.id, !c.enabled)))}
                 >
                   {t(c.enabled ? "settings.notify.disable" : "settings.notify.enable")}
-                </button>
-                <button
-                  type="button"
-                  className="danger"
+                </Button>
+                <Button variant="danger"
+                 
                   disabled={!canManage || busy !== null}
                   onClick={() => {
                     if (window.confirm(t("settings.notify.deleteConfirm", { name: c.name }))) void run(c.id, () => deleteAlertChannel(c.id));
                   }}
                 >
                   {t("settings.notify.delete")}
-                </button>
+                </Button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {channels?.some((c) => c.kind !== "ntfy") && <p className="hint">{t("settings.notify.emailHook")}</p>}
-      <button type="button" disabled={!canManage} onClick={() => setAdding("choose")}>
+      {channels?.some((c) => c.kind !== "ntfy") && <Hint>{t("settings.notify.emailHook")}</Hint>}
+      <Button disabled={!canManage} onClick={() => setAdding("choose")}>
         {t("settings.notify.addNtfy")}
-      </button>
+      </Button>
 
       {adding === "choose" && (
         <Modal labelId="ntfy-mode" onClose={() => setAdding(false)}>
           <h3 id="ntfy-mode">{t("settings.notify.addNtfy")}</h3>
-          <p className="hint">{t("settings.notify.mode.intro")}</p>
+          <Hint>{t("settings.notify.mode.intro")}</Hint>
           <div className="dialog-actions">
-            <button type="button" disabled title={t("settings.notify.mode.autoSoon")}>
+            <Button disabled title={t("settings.notify.mode.autoSoon")}>
               {t("settings.notify.mode.auto")}
-            </button>
-            <button type="button" onClick={() => setAdding("custom")}>
-              {t("settings.notify.mode.custom")}
-            </button>
+            </Button>
+            <Button onClick={() => setAdding("custom")}>{t("settings.notify.mode.custom")}</Button>
           </div>
-          <p className="hint">{t("settings.notify.mode.autoSoon")}</p>
+          <Hint>{t("settings.notify.mode.autoSoon")}</Hint>
           <div className="dialog-actions">
-            <button type="button" onClick={() => setAdding(false)}>
-              {t("settings.notify.cancel")}
-            </button>
+            <Button onClick={() => setAdding(false)}>{t("settings.notify.cancel")}</Button>
           </div>
         </Modal>
       )}
@@ -167,12 +160,12 @@ export function NotificationsSettings() {
             <code data-testid="ntfy-topic-value">{topicOf.topic}</code>
           </p>
           <div className="dialog-actions">
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(topicOf.topic)}>
+            <Button onClick={() => void navigator.clipboard?.writeText(topicOf.topic)}>
               {t("settings.notify.topicCopy")}
-            </button>
-            <button type="button" onClick={() => setTopicOf(null)}>
+            </Button>
+            <Button onClick={() => setTopicOf(null)}>
               {t("settings.notify.topicDone")}
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -213,19 +206,17 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
       <Modal labelId="ntfy-http" onClose={() => setConfirming(false)}>
         <form onSubmit={submit}>
           <h3 id="ntfy-http">{t("settings.notify.http.title")}</h3>
-          <p role="alert">{t("settings.notify.http.warning")}</p>
+          <Notice kind="error">{t("settings.notify.http.warning")}</Notice>
           <label>
             {t("settings.notify.http.type")}
             <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
           </label>
-          {error && <p role="alert">{error}</p>}
+          {error && <Notice kind="error">{error}</Notice>}
           <div className="dialog-actions">
-            <button type="button" onClick={() => setConfirming(false)}>
-              {t("settings.notify.http.back")}
-            </button>
-            <button type="submit" disabled={busy || typed.trim() !== "http"}>
+            <Button onClick={() => setConfirming(false)}>{t("settings.notify.http.back")}</Button>
+            <Button type="submit" disabled={busy || typed.trim() !== "http"}>
               {t("settings.notify.http.accept")}
-            </button>
+            </Button>
           </div>
         </form>
       </Modal>
@@ -235,7 +226,7 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
     <Modal labelId="ntfy-form" onClose={onCancel}>
       <form onSubmit={submit}>
         <h3 id="ntfy-form">{t("settings.notify.addNtfy")}</h3>
-        <p className="hint">{t("settings.notify.ntfy.intro")}</p>
+        <Hint>{t("settings.notify.ntfy.intro")}</Hint>
         <label>
           {t("settings.notify.name")}
           <input value={v.name} onChange={(e) => set("name", e.target.value)} required maxLength={64} autoComplete="off" />
@@ -262,14 +253,14 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
         <label>
           <input type="checkbox" checked={v.minimal} onChange={(e) => set("minimal", e.target.checked)} /> {t("settings.notify.minimalLabel")}
         </label>
-        {error && <p role="alert">{error}</p>}
+        {error && <Notice kind="error">{error}</Notice>}
         <div className="dialog-actions">
-          <button type="button" onClick={onCancel}>
+          <Button onClick={onCancel}>
             {t("settings.notify.cancel")}
-          </button>
-          <button type="submit" disabled={busy}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {t("settings.notify.create")}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

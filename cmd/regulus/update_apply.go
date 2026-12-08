@@ -119,12 +119,19 @@ func runUpdateApply(args []string) int {
 		// where the machine is brought up to date (internal/hostsync). An update
 		// has succeeded whatever happens here.
 		if !*beforeStart {
-			_ = syncHost(ctx)
+			// A repair the administrator asked for from the dashboard is done
+			// instead of the full sync: only the items they chose.
+			if _, did := in.RunRepair(ctx, repairHost); !did {
+				_ = syncHost(ctx)
+			}
 		}
 		return 0
 	}
 	res, err := in.Apply(ctx)
 	switch {
+	case errors.Is(err, update.ErrRepairQueued):
+		fmt.Println("regulus: a repair of the host was queued; it is done when this helper stops")
+		return 0
 	case errors.Is(err, update.ErrNoRequest):
 		fmt.Fprintln(os.Stderr, "regulus: there is no update request")
 		return 0

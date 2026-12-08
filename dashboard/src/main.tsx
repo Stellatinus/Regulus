@@ -6,7 +6,7 @@ import { LanguageProvider } from "./i18n";
 import { RootBoundary } from "./RootBoundary";
 import { ThemeProvider } from "./theme";
 import "./styles.css";
-import "./shell.css";
+import "./shell/index.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

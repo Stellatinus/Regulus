@@ -5,7 +5,7 @@ import type { Agent, MetricsPoint, User } from "./api";
 import { FakeSocket } from "./fake-socket";
 import { LanguageProvider } from "./i18n";
 import { LiveProvider } from "./LiveProvider";
-import { ServerPage } from "./ServerPage";
+import { ServerPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
@@ -54,14 +54,26 @@ const point: MetricsPoint = {
   networks: [{ interface: "eth0", rx_bytes: 1, tx_bytes: 1, rx_bytes_per_sec: 2048, tx_bytes_per_sec: 1024 }],
 };
 
+// What the Updates hub of the window reads (GET /api/updates, /rollout, /apt).
+const updatesStatus = { current_version: "0.2.0", release_build: true, checks_enabled: true, mode: "manual", channel: "stable", platform: "linux/amd64", checked_at: null, checking: false, latest: null, update_available: false, staged: null };
+let rollout: unknown = { target: "0.2.0", state: "idle", candidates: [], agents: [], started_at: null, finished_at: null };
+let aptStatus: unknown = { servers: [], run: null };
+let afterStart: unknown;
+const calls: { method: string; path: string; body: unknown }[] = [];
+
 // The answer of GET /api/agents/{id}/ssh.
 let ssh: { state: string; username?: string; sshd?: string } = { state: "off" };
 
 function mockHub(agent: Agent) {
   vi.stubGlobal(
     "fetch",
-    vi.fn((path: string) => {
-      const data = path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
+    vi.fn((path: string, init?: RequestInit) => {
+      if (init?.method && init.method !== "GET") {
+        calls.push({ method: init.method, path, body: init.body ? JSON.parse(String(init.body)) : undefined });
+        // Starting a rollout makes the hub answer with the running one from then on.
+        if (path === "/api/updates/rollout" && afterStart) rollout = afterStart;
+      }
+      const data = path === "/api/updates" ? updatesStatus : path === "/api/updates/rollout" ? rollout : path === "/api/updates/apt" ? aptStatus : path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
       return Promise.resolve({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve(data) });
     }),
   );
@@ -90,6 +102,10 @@ const card = (id: string) => document.querySelector(`[data-metric="${id}"]`) as 
 afterEach(() => {
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  calls.length = 0;
+  afterStart = undefined;
+  rollout = { target: "0.2.0", state: "idle", candidates: [], agents: [], started_at: null, finished_at: null };
+  aptStatus = { servers: [], run: null };
 });
 
 describe("General, as design v3.2 draws it", () => {
@@ -145,18 +161,73 @@ describe("General, as design v3.2 draws it", () => {
     expect(screen.getByText(/Not reported yet/)).toBeInTheDocument();
   });
 
-  it("draws one update card, Regulus Mesh, and offers the update only to a node behind the hub", async () => {
-    await openWindow({ ...web, compatibility: "behind" }, [hub, { ...web, compatibility: "behind" }]);
-    expect(screen.getByText("Updates hub")).toBeInTheDocument();
-    expect(screen.queryByText("APT packages")).not.toBeInTheDocument();
-    expect(screen.getByText("0.1.0 → 0.2.0")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Update Mesh" })).toHaveAttribute("href", "#/settings/updates");
+  const aptServer = (extra: object = {}) => ({
+    id: "web1",
+    hostname: "web1",
+    reporting: true,
+    supported: true,
+    refreshed_at: now,
+    upgradable: 2,
+    security: 1,
+    held: 0,
+    reboot_required: false,
+    fresh: true,
+    packages: [
+      { name: "openssl", old_version: "3.0.1", new_version: "3.0.2", security: true },
+      { name: "curl", old_version: "8.4", new_version: "8.5", security: false },
+    ],
+    ...extra,
   });
 
-  it("offers no update to a node that runs the hub's release", async () => {
+  it("draws the three update cards of design V4 in the node window: apt packages, the system and Regulus Mesh", async () => {
+    aptStatus = { servers: [aptServer()], run: null };
+    rollout = { target: "0.2.0", state: "idle", candidates: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "pending" }], agents: [], started_at: null, finished_at: null };
+    await openWindow({ ...web, compatibility: "behind" }, [hub, { ...web, compatibility: "behind" }]);
+    expect(screen.getByText("Updates hub")).toBeInTheDocument();
+    expect(await screen.findByText("System packages (apt)")).toBeInTheDocument();
+    expect(screen.getByText("2 packages")).toBeInTheDocument();
+    expect(screen.getByText("openssl")).toBeInTheDocument();
+    expect(screen.getByText("Operating system")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update OS" })).toBeDisabled();
+    expect(await screen.findByText("0.1.0 → 0.2.0")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update all" })).toBeInTheDocument();
+  });
+
+  it("updates Regulus Mesh of this node alone and shows the bar of the phase it is in", async () => {
+    rollout = { target: "0.2.0", state: "idle", candidates: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "pending" }], agents: [], started_at: null, finished_at: null };
+    const u = userEvent.setup();
+    await openWindow({ ...web, compatibility: "behind" }, [hub, { ...web, compatibility: "behind" }]);
+    afterStart = { target: "0.2.0", state: "running", candidates: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "installing" }], agents: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "installing" }], started_at: now, finished_at: null };
+    await u.click(await screen.findByRole("button", { name: "Update Mesh" }));
+    expect(calls).toContainEqual({ method: "POST", path: "/api/updates/rollout", body: { wave_size: 1, agents: ["web1"] } });
+    const bar = await screen.findByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "72");
+    expect(screen.getByRole("status", { name: "Progress of the Regulus update of this server" })).toHaveTextContent("installing, waiting for it to come back");
+  });
+
+  it("applies the apt packages after a confirmation, lists them, and marks each when the run ends", async () => {
+    aptStatus = { servers: [aptServer()], run: null };
+    const u = userEvent.setup();
     await openWindow(web);
-    expect(screen.queryByRole("link", { name: "Update Mesh" })).not.toBeInTheDocument();
+    await u.click(await screen.findByRole("button", { name: /Upgrade all/ }));
+    await u.click(await screen.findByRole("button", { name: /^Apply/ }));
+    expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apt/apply", body: { agents: ["web1"], scope: "all", confirm: true } });
+    // The hub's answer to the next reading: the run is over and curl stayed.
+    aptStatus = {
+      servers: [aptServer({ upgradable: 1, security: 0, packages: [{ name: "curl", old_version: "8.4", new_version: "8.5", security: false }] })],
+      run: { kind: "apply", scope: "all", state: "done", servers: [{ id: "web1", status: "done" }], started_at: now, finished_at: now },
+    };
+    const steps = await screen.findByRole("group", { name: "Packages of this update" }, { timeout: 7000 });
+    expect(within(steps).getByText("openssl").closest("li")).toHaveTextContent("updated");
+    expect(within(steps).getByText("curl").closest("li")).toHaveTextContent("not updated");
+    expect(steps).toHaveTextContent("1 of 2 updated");
+  }, 12000);
+
+  it("shows a person without core.update only the version of the node", async () => {
+    await openWindow(web, [web], { ...admin, role: "viewer", permissions: ["servers.read"] });
+    expect(screen.queryByRole("button", { name: "Update Mesh" })).not.toBeInTheDocument();
     expect(screen.getByText("The agent runs the release of the hub.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
   it("is in Italian when the language is", async () => {

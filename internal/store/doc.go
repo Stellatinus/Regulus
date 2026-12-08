@@ -17,6 +17,13 @@
 // is in) for GET /api/store/progress; the record is in memory and a finished
 // one is dropped after a minute.
 //
+// It also reads the signed index of the sources of apps (apps.go: format 1 with
+// the key apps, the source regulus-apps built in with its own pinned identity),
+// lists their apps in the catalogue, and downloads the package of an app, checks
+// its size and SHA-256 against the signed index and returns its app.yaml
+// (AppPackage). It does not install an app: the hub gives that manifest to
+// internal/apps, which validates it and asks its own helper.
+//
 // It does, as the root helper (Applier, run by `regulus plugin-apply`): verify
 // the signed index and the package again, refuse an unsafe package, unpack it
 // into <plugins dir>/<id>/<version>/, switch the link current, record the
