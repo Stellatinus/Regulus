@@ -1,0 +1,34 @@
+/* row actions in a menu on narrow screens */
+details.row-menu {
+  position: relative;
+}
+
+details.row-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+details.row-menu > summary::after {
+  content: "▾";
+  font-size: 11px;
+}
+
+details.row-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.row-menu[open] > .row-actions {
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 6px;
+}
+

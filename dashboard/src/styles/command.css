@@ -1,0 +1,19 @@
+/* read-only command with a Copy button */
+p.command {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+p.command input {
+  flex: 1;
+  font-size: 12px;
+}
+
+@media (max-width: 30rem) {
+  p.command {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
