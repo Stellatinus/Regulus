@@ -1,0 +1,37 @@
+// @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
+import { readdirSync, readFileSync, statSync } from "node:fs";
+// @ts-expect-error the same
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// The components-first rule (AGENTS.md, docs/design-system.md, #825): what the
+// interface repeats is a component in components/, with variants. These checks
+// fail when a page writes by hand what a component already is.
+// vitest runs from dashboard/ (as css.test.ts assumes).
+const SRC = "src";
+
+function files(dir: string): string[] {
+  return (readdirSync(dir) as string[]).flatMap((n) => {
+    const p = join(dir, n) as string;
+    if (statSync(p).isDirectory() as boolean) return n === "components" ? [] : files(p);
+    return /\.tsx$/.test(n) && !/\.test\.tsx$/.test(n) ? [p] : [];
+  });
+}
+
+const RULES: [string, RegExp][] = [
+  ["a Settings card written by hand: use <Card>", /className="settings-card[ "]/],
+  ["a card head written by hand: use <Card>", /className="settings-card-head"/],
+  ["a bare alert or status line: use <Notice>", /<p role="(alert|status)">/],
+  ["a hint written by hand: use <Hint>", /<p className="hint">/],
+  ["a page header written by hand: use <PageHeader>", /className="section-header"/],
+  ["a status badge written by hand: use <StatusBadge>", /className=\{?[`"]status[ "`$]/],
+];
+
+describe("components first", () => {
+  for (const [why, re] of RULES) {
+    it(`no page has ${why}`, () => {
+      const bad = files(SRC).filter((f) => re.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1));
+      expect(bad, `${why}\n${bad.join("\n")}`).toEqual([]);
+    });
+  }
+});

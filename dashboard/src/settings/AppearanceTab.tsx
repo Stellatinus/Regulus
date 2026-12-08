@@ -1,4 +1,4 @@
-import { Card } from "../components";
+import { Card, Hint } from "../components";
 import { LanguageSelect, ThemeSwitch } from "../Appearance";
 import { useT } from "../i18n";
 
@@ -14,7 +14,7 @@ export function AppearanceTab() {
         <div className="field-narrow">
           <LanguageSelect id="settings-language" />
         </div>
-        <p className="hint">{t("settings.language.hint")}</p>
+        <Hint>{t("settings.language.hint")}</Hint>
       </Card>
     </>
   );

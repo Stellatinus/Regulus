@@ -14,4 +14,13 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `useMediaQuery`, `NARROW` | follow a media query |
 | `icons` | the inline icon set |
 
-More come with #827 (card, page header, field, button, pill, notice, choice, tabs).
+| `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, cta; `busy` |
+| `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form |
+| `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
+| `Field`, `Hint`, `SettingRow`, `Switch`, `Choice` | a label with its control, hints, a Settings row, an on/off switch, an option |
+| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
+| `StatusBadge` | a state as a dot and a word (`state`) |
+| `FactList` | name and value rows |
+| `EmptyState` | what a list shows when it is empty |
+
+`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header or a status badge. Still to come with #827: `SegmentedTabs`, a table component, `Dialog` forms.

@@ -9,8 +9,16 @@ import type { ReactNode } from "react";
 // `box` draws it as a framed block (V4 .notice); without it, it is a line of text.
 export type NoticeKind = "error" | "success" | "warn" | "info";
 
-export function Notice({ kind, box, children }: { kind: NoticeKind; box?: boolean; children: ReactNode }) {
+// `card` draws it with the frame of a Settings card, for a page that has nothing else to show.
+export function Notice({ kind, box, card, children }: { kind: NoticeKind; box?: boolean; card?: boolean; children: ReactNode }) {
   const role = kind === "error" ? "alert" : "status";
+  if (card) {
+    return (
+      <p role={role} className="settings-card">
+        {children}
+      </p>
+    );
+  }
   if (!box) return <p role={role}>{children}</p>;
   const tone = kind === "error" ? "error" : kind === "warn" ? "warn" : kind === "success" ? "ok" : "";
   return (

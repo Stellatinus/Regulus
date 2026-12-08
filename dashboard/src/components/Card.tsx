@@ -8,7 +8,8 @@ import type { FormEventHandler, ReactNode } from "react";
 //
 // `as="form"` makes the card a form (give it onSubmit).
 export interface CardProps {
-  title: ReactNode;
+  // title may be left out for a card that is only a framed field.
+  title?: ReactNode;
   // headingId labels the card for screen readers (aria-labelledby).
   headingId?: string;
   description?: ReactNode;
@@ -23,8 +24,7 @@ export interface CardProps {
 
 export function Card({ title, headingId, description, actions, variant = "plain", stack, as = "div", onSubmit, children }: CardProps) {
   const cls = ["settings-card", variant === "ruled" && "account-card"].filter(Boolean).join(" ");
-  const head =
-    variant === "ruled" ? (
+  const head = !title ? null : variant === "ruled" ? (
       <div className="settings-card-head">
         <h3 id={headingId} className="settings-card-title">
           {title}

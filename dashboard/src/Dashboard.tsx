@@ -8,6 +8,7 @@ import { useCan, useSession } from "./session";
 import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
 import { registry as defaultRegistry } from "./widgets";
 import { widgetDescription, widgetTitle, type WidgetRegistry } from "./widgets/registry";
+import { Button, Notice } from "./components";
 
 const ROW_HEIGHT = 56;
 
@@ -35,43 +36,43 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   const [confirmingReset, setConfirmingReset] = useState(false);
 
   if (loaded.status === "loading") return <p>{t("servers.loading")}</p>;
-  if (loaded.status === "error") return <p role="alert">{t("servers.dashboard.loadError", { message: loaded.message })}</p>;
+  if (loaded.status === "error") return <Notice kind="error">{t("servers.dashboard.loadError", { message: loaded.message })}</Notice>;
   const layout = loaded.layout;
 
   return (
     <section aria-label={t("servers.dashboard.label")}>
       <div className="toolbar">
         {canEdit && (
-          <button type="button" aria-pressed={editing} onClick={() => {
+          <Button aria-pressed={editing} onClick={() => {
             setEditing(!editing);
             setPicking(false);
             setConfirmingReset(false);
           }}>
             {editing ? t("servers.dashboard.done") : t("servers.dashboard.customize")}
-          </button>
+          </Button>
         )}
         {editing && canEdit && (
           <>
-            <button type="button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+            <Button aria-expanded={picking} onClick={() => setPicking(!picking)}>
               {t("servers.dashboard.addWidget")}
-            </button>
+            </Button>
             {confirmingReset ? (
               <span>
                 {t("servers.dashboard.confirmReset")}{" "}
-                <button type="button" onClick={() => {
+                <Button onClick={() => {
                   reset();
                   setConfirmingReset(false);
                 }}>
                   {t("servers.dashboard.yesReset")}
-                </button>{" "}
-                <button type="button" onClick={() => setConfirmingReset(false)}>
+                </Button>{" "}
+                <Button onClick={() => setConfirmingReset(false)}>
                   {t("servers.dashboard.cancel")}
-                </button>
+                </Button>
               </span>
             ) : (
-              <button type="button" onClick={() => setConfirmingReset(true)}>
+              <Button onClick={() => setConfirmingReset(true)}>
                 {t("servers.dashboard.reset")}
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -123,9 +124,9 @@ function WidgetPicker({ registry, onPick }: { registry: WidgetRegistry; onPick: 
             <strong>{widgetTitle(def, t)}</strong>
             <p>{widgetDescription(def, t)}</p>
           </div>
-          <button type="button" onClick={() => onPick(def.id)} aria-label={t("servers.dashboard.addNamed", { title: widgetTitle(def, t) })}>
+          <Button onClick={() => onPick(def.id)} aria-label={t("servers.dashboard.addNamed", { title: widgetTitle(def, t) })}>
             {t("servers.dashboard.add")}
-          </button>
+          </Button>
         </li>
       ))}
     </ul>
@@ -231,17 +232,17 @@ function WidgetFrame({ widget, registry, editing, onRemove, onConfig, onMove }: 
           <div className="widget-tools">
             {onMove && (
               <>
-                <button type="button" disabled={!onMove.up} onClick={onMove.up} aria-label={t("servers.dashboard.moveUp", { title })}>
+                <Button disabled={!onMove.up} onClick={onMove.up} aria-label={t("servers.dashboard.moveUp", { title })}>
                   ↑
-                </button>
-                <button type="button" disabled={!onMove.down} onClick={onMove.down} aria-label={t("servers.dashboard.moveDown", { title })}>
+                </Button>
+                <Button disabled={!onMove.down} onClick={onMove.down} aria-label={t("servers.dashboard.moveDown", { title })}>
                   ↓
-                </button>
+                </Button>
               </>
             )}
-            <button type="button" className="widget-remove" onClick={onRemove} aria-label={t("servers.dashboard.removeNamed", { title })}>
+            <Button className="widget-remove" onClick={onRemove} aria-label={t("servers.dashboard.removeNamed", { title })}>
               ×
-            </button>
+            </Button>
           </div>
         )}
       </header>
@@ -262,7 +263,7 @@ function WidgetFrame({ widget, registry, editing, onRemove, onConfig, onMove }: 
 
 function WidgetFailed({ message }: { message: string }) {
   const t = useT();
-  return <p role="alert">{t("servers.dashboard.widgetFailed", { message })}</p>;
+  return <Notice kind="error">{t("servers.dashboard.widgetFailed", { message })}</Notice>;
 }
 
 class WidgetBoundary extends Component<{ title: string; children: ReactNode }, { error: Error | null }> {

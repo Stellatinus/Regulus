@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Modal } from "./components";
+import { Button, Hint, Modal } from "./components";
 import { buildStoreRequest, initialPrivate, PRIVATE_MARK, STORE_REPO, type AutomatedMeta } from "./automatedApps";
 
 // The dialog of "Request to add it to the Store" (#813), as design V4 draws
@@ -42,9 +42,9 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
           <h3 id="store-request-title">{t("apps.store.title", { name: meta.id })}</h3>
           <p>{t("apps.store.subtitle", { repo: STORE_REPO })}</p>
         </div>
-        <button type="button" className="action-btn" aria-label={t("apps.store.close")} onClick={onClose}>
+        <Button variant="action" aria-label={t("apps.store.close")} onClick={onClose}>
           ✕
-        </button>
+        </Button>
       </div>
       <div className="issue-body">
         <div>
@@ -67,7 +67,7 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
               ))}
             </div>
           )}
-          <p className="hint">{t("apps.store.descriptionsNote")}</p>
+          <Hint>{t("apps.store.descriptionsNote")}</Hint>
         </div>
         <div>
           <span className="form-label" style={{ display: "block", marginBottom: 6 }}>
@@ -83,15 +83,15 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
         </p>
         {copied && <p role="status" className="hint">{t("apps.store.copied")}</p>}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="action-btn" onClick={onClose}>
+          <Button variant="action" onClick={onClose}>
             {t("apps.store.cancel")}
-          </button>
-          <button type="button" className="action-btn" onClick={() => void copy()}>
+          </Button>
+          <Button variant="action" onClick={() => void copy()}>
             {t("apps.store.copy")}
-          </button>
-          <button type="button" className="primary-cta-btn" onClick={open}>
+          </Button>
+          <Button variant="cta" onClick={open}>
             {t("apps.store.open")}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

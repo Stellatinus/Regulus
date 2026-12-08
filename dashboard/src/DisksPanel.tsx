@@ -3,6 +3,7 @@ import { fetchAgentDisks, type Disk } from "./api";
 import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import { useApiList } from "./useApiList";
+import { Notice, StatusBadge } from "./components";
 
 // DisksPanel is what the core shows of a server's physical disks while the
 // Disks plugin is not installed: the device, the name of the disk, its size
@@ -24,9 +25,9 @@ export function DisksPanel({ serverId }: { serverId: string }) {
       <h3 id="disks-heading">{t("servers.disks.title")}</h3>
       {disks.kind === "loading" && <p>{t("servers.disks.loading")}</p>}
       {disks.kind === "error" && (
-        <p role="alert">
+        <Notice kind="error">
           {t("servers.disks.loadError", { message: disks.message })}
-        </p>
+        </Notice>
       )}
       {disks.kind === "ready" &&
         (disks.items.length === 0 ? (
@@ -61,9 +62,9 @@ function DiskRow({ disk }: { disk: Disk }) {
       <td>{disk.size_bytes ? formatBytes(disk.size_bytes) : "-"}</td>
       <td>
         {disk.present ? (
-          <span className="status ok">{t("servers.disks.state.ok")}</span>
+          <StatusBadge state="ok">{t("servers.disks.state.ok")}</StatusBadge>
         ) : (
-          <span className="status off">{t("servers.disks.state.absent")}</span>
+          <StatusBadge state="off">{t("servers.disks.state.absent")}</StatusBadge>
         )}
       </td>
     </tr>

@@ -19,7 +19,7 @@ import { formatAgo } from "./format";
 import { catalogs, useT, type MessageKey } from "./i18n";
 import { useConnection } from "./LiveProvider";
 import { useSession } from "./session";
-import { DetailsDialog } from "./components";
+import { Button, Card, DetailsDialog, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 const POLL_MS = 2000;
@@ -176,9 +176,9 @@ export function ServerUpdates({
 
   if (missing || apt === null) {
     return error ? (
-      <p role="alert" className="settings-card">
+      <Notice kind="error" card>
         {error}
-      </p>
+      </Notice>
     ) : null;
   }
 
@@ -224,17 +224,9 @@ export function ServerUpdates({
 
   const aptBusy = busy || running;
   return (
-    <section
-      className="settings-card settings-card-stack"
-      aria-labelledby="stack-heading"
-    >
-      <div className="settings-card-head">
-        <h3 id="stack-heading" className="settings-card-title">
-          {t("updates.stack.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" stack headingId="stack-heading" title={t("updates.stack.title")}>
       <p className="muted">{t("updates.stack.intro")}</p>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
 
       <div
         className="update-toolbar"
@@ -256,8 +248,7 @@ export function ServerUpdates({
           {t("updates.stack.selected", { count: chosen.length })}
         </span>
         <span className="update-toolbar-actions">
-          <button
-            type="button"
+          <Button
             className="update-run-btn apt-refresh"
             disabled={aptBusy || chosenApt.length === 0}
             onClick={() =>
@@ -265,23 +256,21 @@ export function ServerUpdates({
             }
           >
             {t("updates.apt.refreshSelected")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             className="update-run-btn apt-security"
             disabled={aptBusy || chosenApt.length === 0}
             onClick={() => setConfirm("security")}
           >
             {t("updates.apt.applySecurity")}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
             className="update-run-btn apt"
             disabled={aptBusy || chosenApt.length === 0}
             onClick={() => setConfirm("all")}
           >
             {t("updates.apt.applyAll")}
-          </button>
+          </Button>
         </span>
       </div>
       <p className="muted">
@@ -299,7 +288,7 @@ export function ServerUpdates({
       )}
 
       {rows.length === 0 ? (
-        <p role="status">{t("updates.stack.none")}</p>
+        <Notice kind="success">{t("updates.stack.none")}</Notice>
       ) : (
         rows.map((r) => (
           <div key={r.id} className="update-server">
@@ -380,7 +369,7 @@ export function ServerUpdates({
           }}
         />
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -472,8 +461,7 @@ function AptCard({
         </div>
         {canAct && ready && (
           <div className="update-card-actions">
-            <button
-              type="button"
+            <Button
               className="update-run-btn apt-refresh"
               disabled={busy || working}
               onClick={onRefresh}
@@ -481,28 +469,26 @@ function AptCard({
               {working && run?.kind === "refresh"
                 ? t("updates.apt.refreshing")
                 : t("updates.apt.refresh")}
-            </button>
+            </Button>
             {ready.upgradable > 0 && ready.fresh && (
-              <button
-                type="button"
+              <Button
                 className="update-run-btn apt"
                 disabled={busy || working}
                 onClick={() => onUpgrade("all")}
               >
                 {t("updates.apt.upgrade", { count: ready.upgradable })}
-              </button>
+              </Button>
             )}
             {ready.security > 0 &&
               ready.security < ready.upgradable &&
               ready.fresh && (
-                <button
-                  type="button"
+                <Button
                   className="update-run-btn apt-security"
                   disabled={busy || working}
                   onClick={() => onUpgrade("security")}
                 >
                   {t("updates.apt.upgradeSecurity", { count: ready.security })}
-                </button>
+                </Button>
               )}
           </div>
         )}
@@ -528,14 +514,13 @@ function AptCard({
             </span>
           ))}
           {ready && ready.upgradable > shown.length && (
-            <button
-              type="button"
+            <Button
               className="pkg-tag pkg-more"
               onClick={() => setAll(true)}
               disabled={all || tags.length <= shown.length}
             >
               {t("updates.apt.more", { count: ready.upgradable - shown.length })}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -602,8 +587,7 @@ function MeshCard({
       : t("updates.mesh.hubCurrent", { version: cur });
     if (available) {
       button = (
-        <button
-          type="button"
+        <Button
           className="update-run-btn mesh"
           onClick={() =>
             document
@@ -612,7 +596,7 @@ function MeshCard({
           }
         >
           {t("updates.mesh.update")}
-        </button>
+        </Button>
       );
     }
   } else {
@@ -633,8 +617,7 @@ function MeshCard({
         lowers = { level: channel(rollout.target_level ?? "stable") };
       }
       button = (
-        <button
-          type="button"
+        <Button
           className="update-run-btn mesh"
           disabled={
             busy || !row.online || updating || (lowers !== null && !lowerOk)
@@ -642,7 +625,7 @@ function MeshCard({
           onClick={() => onUpdate(lowers !== null && lowerOk)}
         >
           {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}
-        </button>
+        </Button>
       );
     } else {
       pill = (
@@ -707,10 +690,10 @@ function AptRunView({
         : t("updates.apt.run.applyAll");
   return (
     <div role="group" aria-label={t("updates.apt.run.label")}>
-      <p role="status">
+      <Notice kind="success">
         <strong>{title}</strong>: {t(`updates.apt.run.${run.state}` as MessageKey)}
         {run.finished_at ? ` (${formatAgo(run.finished_at, undefined, t)})` : ""}
-      </p>
+      </Notice>
       <ul>
         {run.servers.map((s) => {
           const message = runMessage(t, s);
@@ -727,9 +710,9 @@ function AptRunView({
       </ul>
       {run.state === "running" && (
         <p className="row-actions">
-          <button type="button" onClick={onStop} disabled={busy}>
+          <Button onClick={onStop} disabled={busy}>
             {t("updates.apt.stop")}
-          </button>
+          </Button>
         </p>
       )}
     </div>
@@ -775,18 +758,17 @@ function ApplyDialog({
       onClose={onCancel}
       footer={
         <p className="row-actions">
-          <button
-            type="button"
+          <Button
             disabled={busy || !ok}
             onClick={() => onApply(work.map((r) => r.id))}
           >
             {work.length === 1
               ? t("updates.apt.confirm.applyOne")
               : t("updates.apt.confirm.apply", { count: work.length })}
-          </button>
-          <button type="button" onClick={onCancel}>
+          </Button>
+          <Button onClick={onCancel}>
             {t("updates.apt.confirm.cancel")}
-          </button>
+          </Button>
         </p>
       }
     >

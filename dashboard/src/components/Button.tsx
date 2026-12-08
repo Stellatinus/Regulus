@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 // Button is the one button of the dashboard. A look is a variant, never a new
 // component: add a variant here when a screen needs one that is missing.
@@ -21,7 +21,8 @@ const CLASS: Record<ButtonVariant, string | undefined> = {
   cta: "primary-cta-btn",
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+// ComponentProps carries `ref` (React 19 passes it as a prop), which tabs and dialogs need.
+export interface ButtonProps extends ComponentProps<"button"> {
   variant?: ButtonVariant;
   // busy sets aria-busy and disables the button while a request runs.
   busy?: boolean;

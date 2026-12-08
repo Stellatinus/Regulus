@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSharedAgents } from "./agents";
 import { displayName } from "./AgentList";
 import { useT, type MessageKey } from "./i18n";
-import { ConfirmButton } from "./components";
+import { Button, Card, ConfirmButton, PageHeader } from "./components";
 
 // The automation designer (design system v3): a list of automations and an
 // editor with a trigger, the nodes it watches, a condition and a list of
@@ -108,15 +108,16 @@ export function AutomationsPage() {
 
   return (
     <section aria-labelledby="automations-heading">
-      <div className="section-header">
-        <div>
-          <h2 id="automations-heading">{t("automations.title")}</h2>
-          <p>{t("automations.subtitle")}</p>
-        </div>
-        <button type="button" className="primary" onClick={() => setEditing({ draft: blank(), isNew: true })}>
-          + {t("automations.new")}
-        </button>
-      </div>
+      <PageHeader
+        id="automations-heading"
+        title={t("automations.title")}
+        subtitle={t("automations.subtitle")}
+        actions={
+          <Button variant="primary" onClick={() => setEditing({ draft: blank(), isNew: true })}>
+            + {t("automations.new")}
+          </Button>
+        }
+      />
       <p className="notice warn" role="note">
         {t("automations.draftNotice")}
       </p>
@@ -142,9 +143,9 @@ export function AutomationsPage() {
                 </div>
               </div>
               <div className="auto-actions">
-                <button type="button" onClick={() => setEditing({ draft: structuredClone(a), isNew: false })}>
+                <Button onClick={() => setEditing({ draft: structuredClone(a), isNew: false })}>
                   {t("automations.edit")}
-                </button>
+                </Button>
                 <ConfirmButton
                   label={t("automations.delete", { name: a.name })}
                   message={t("automations.deleteConfirm", { name: a.name })}
@@ -178,15 +179,14 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
 
   return (
     <section aria-labelledby="automation-editor-heading">
-      <div className="section-header">
-        <div>
-          <h2 id="automation-editor-heading">{isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}</h2>
-          <p>{t("automations.editor.subtitle")}</p>
-        </div>
-        <button type="button" onClick={onCancel}>
+      <PageHeader
+        id="automation-editor-heading"
+        title={isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}
+        subtitle={t("automations.editor.subtitle")}
+        actions={<Button onClick={onCancel}>
           ← {t("automations.editor.back")}
-        </button>
-      </div>
+        </Button>}
+      />
       <form
         className="auto-editor"
         onSubmit={(e) => {
@@ -194,14 +194,13 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
           if (valid) onSave({ ...d, name: d.name.trim() });
         }}
       >
-        <div className="settings-card">
+        <Card>
           <label>
             {t("automations.editor.name")}
             <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} maxLength={80} autoComplete="off" />
           </label>
-        </div>
-        <div className="settings-card">
-          <div className="settings-card-title">1 · {t("automations.editor.when")}</div>
+        </Card>
+        <Card title={<>1 · {t("automations.editor.when")}</>}>
           <label>
             {t("automations.editor.trigger")}
             <select value={d.trigger} onChange={(e) => setD({ ...d, trigger: e.target.value })}>
@@ -223,9 +222,8 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
               ))}
             </select>
           </label>
-        </div>
-        <div className="settings-card">
-          <div className="settings-card-title">2 · {t("automations.editor.if")}</div>
+        </Card>
+        <Card title={<>2 · {t("automations.editor.if")}</>}>
           <label>
             {t("automations.editor.condition")}
             <select value={d.condition} onChange={(e) => setD({ ...d, condition: e.target.value })}>
@@ -236,9 +234,8 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
               ))}
             </select>
           </label>
-        </div>
-        <div className="settings-card">
-          <div className="settings-card-title">3 · {t("automations.editor.then")}</div>
+        </Card>
+        <Card title={<>3 · {t("automations.editor.then")}</>}>
           {d.actions.map((x, i) => (
             <div key={i} className="auto-action-row">
               <label>
@@ -255,25 +252,25 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
                 {t("automations.editor.detail")}
                 <input value={x.detail} onChange={(e) => setAction(i, { detail: e.target.value })} maxLength={200} autoComplete="off" />
               </label>
-              <button type="button" className="danger" disabled={d.actions.length === 1} aria-label={t("automations.editor.removeAction", { n: i + 1 })} onClick={() => setD({ ...d, actions: d.actions.filter((_, j) => j !== i) })}>
+              <Button variant="danger" disabled={d.actions.length === 1} aria-label={t("automations.editor.removeAction", { n: i + 1 })} onClick={() => setD({ ...d, actions: d.actions.filter((_, j) => j !== i) })}>
                 ×
-              </button>
+              </Button>
             </div>
           ))}
-          <button type="button" onClick={() => setD({ ...d, actions: [...d.actions, { target: "notify_dashboard", detail: "" }] })}>
+          <Button onClick={() => setD({ ...d, actions: [...d.actions, { target: "notify_dashboard", detail: "" }] })}>
             + {t("automations.editor.addAction")}
-          </button>
-        </div>
+          </Button>
+        </Card>
         <p className="notice warn" role="note">
           {t("automations.draftNotice")}
         </p>
         <div className="dialog-actions">
-          <button type="button" onClick={onCancel}>
+          <Button onClick={onCancel}>
             {t("ui.cancel")}
-          </button>
-          <button type="submit" disabled={!valid}>
+          </Button>
+          <Button type="submit" disabled={!valid}>
             {t("automations.editor.save")}
-          </button>
+          </Button>
         </div>
       </form>
     </section>

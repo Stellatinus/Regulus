@@ -9,7 +9,7 @@ import { formatBytes, formatDuration, formatRate } from "./format";
 import { useT } from "./i18n";
 import { useLiveAgent, useRoster } from "./LiveProvider";
 import { useTelemetryPref } from "./nodePrefs";
-import { PanelBoundary } from "./components";
+import { Button, PanelBoundary } from "./components";
 import type { Translator } from "./widgets/registry";
 import { diskPercent, metricCards, netRates, visibleCards, type MetricCard } from "./telemetry";
 
@@ -42,14 +42,14 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
             <div className="telemetry-controls">
               <div className="mini-seg" role="group" aria-label={t("nodes.general.level")}>
                 {(["partial", "complete", "urgent"] as const).map((m) => (
-                  <button key={m} type="button" className="mini-seg-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                  <Button key={m} className="mini-seg-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
                     {t(`nodes.general.level.${m}`)}
-                  </button>
+                  </Button>
                 ))}
               </div>
-              <button type="button" className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg(!loadAvg)}>
+              <Button className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg(!loadAvg)}>
                 {t("nodes.general.loadAvg")}
-              </button>
+              </Button>
             </div>
           </div>
           {shown.length > 0 ? (

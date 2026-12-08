@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { ConfirmButton, DetailsDialog, Modal, NARROW, RowActions, useMediaQuery, useModal } from "./components";
+import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
 import { PlusButton } from "./UsersPage";
 import { errorMessage } from "./useApiList";
 
@@ -45,12 +45,12 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
         <h3 id="roles-heading">{t("users.roles.title")}</h3>
         <PlusButton label={t("users.roles.add")} triggerRef={add.trigger} onOpen={add.show} />
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
       {narrow ? (
         <ul className="role-cards">
           {roles.map((r) => (
             <li key={r.name}>
-              <button type="button" className="role-card" onClick={() => setDetails(r)}>
+              <Button className="role-card" onClick={() => setDetails(r)}>
                 <span className="role-card-name">
                   <strong>{r.name}</strong>
                   {r.builtin && t("users.roles.builtIn")}
@@ -61,7 +61,7 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
                     ? t("users.roles.nothing")
                     : `${r.permissions.slice(0, CARD_PERMISSIONS).join(", ")}${r.permissions.length > CARD_PERMISSIONS ? "…" : ""}`}
                 </span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -102,9 +102,9 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
                 <td>
                   {!r.builtin && (
                     <RowActions name={r.name}>
-                      <button type="button" onClick={() => setEditing(r)}>
+                      <Button onClick={() => setEditing(r)}>
                         {t("users.roles.edit", { name: r.name })}
-                      </button>
+                      </Button>
                       {r.users > 0 ? (
                         <span className="hint">{t("users.roles.inUse", { count: r.users })}</span>
                       ) : (
@@ -130,15 +130,14 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
           footer={
             !details.builtin && (
               <>
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     setEditing(details);
                     setDetails(null);
                   }}
                 >
                   {t("users.roles.edit", { name: details.name })}
-                </button>
+                </Button>
                 {details.users > 0 ? (
                   <span className="hint">{t("users.roles.inUse", { count: details.users })}</span>
                 ) : (
@@ -156,7 +155,7 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
             )
           }
         >
-          {details.description && <p className="hint">{roleText(t, details.name, details.builtin, details.description)}</p>}
+          {details.description && <Hint>{roleText(t, details.name, details.builtin, details.description)}</Hint>}
           <p>{t(details.users === 1 ? "users.roles.accountOne" : "users.roles.accountMany", { count: details.users })}</p>
           {details.permissions.length === 0 ? (
             <p>{t("users.roles.nothing")}</p>
@@ -277,14 +276,14 @@ function RoleForm({
           </label>
         ))}
       </fieldset>
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice kind="error">{error}</Notice>}
       <p className="row-actions">
-        <button type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {t("users.roles.save")}
-        </button>
-        <button type="button" onClick={onCancel}>
+        </Button>
+        <Button onClick={onCancel}>
           {t("users.roles.cancel")}
-        </button>
+        </Button>
       </p>
     </form>
   );

@@ -1361,3 +1361,8 @@ button.icon-button svg {
   margin: 0;
   color: var(--ink);
 }
+
+/* A label that follows a control inside a card gets space above it. */
+.field-gap {
+  margin-top: 12px;
+}

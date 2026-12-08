@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, callPluginOp, type PluginUI } from "./api";
 import { useLanguage, useT } from "./i18n";
 import { clampHeight, parseFrameMessage, PROTOCOL, readTheme } from "./pluginFrame";
+import { Button } from "./components";
 
 // How long a page has to say "ready" before the tab says it failed.
 const READY_TIMEOUT_MS = 10000;
@@ -112,8 +113,7 @@ export function PluginFrame({ plugin, node }: { plugin: PluginUI; node: string }
         <div className="placeholder-pane" role="alert">
           <h3>{t("nodes.plugin.failed", { name: title ?? plugin.id })}</h3>
           <p>{state.message}</p>
-          <button
-            type="button"
+          <Button
             onClick={() => {
               setSrc(null);
               setState({ kind: "loading" });
@@ -121,7 +121,7 @@ export function PluginFrame({ plugin, node }: { plugin: PluginUI; node: string }
             }}
           >
             {t("nodes.plugin.retry")}
-          </button>
+          </Button>
         </div>
       )}
       {src !== null && state.kind !== "error" && (

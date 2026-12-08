@@ -33,6 +33,7 @@ function formatIndexDetail(detail?: string): string {
   return Number.isNaN(ms) ? detail : new Date(ms).toLocaleString();
 }
 import { errorMessage } from "./useApiList";
+import { Button, Card, Notice } from "./components";
 
 // What the levels mean (alpha, beta, stable; major, minor, tiny). The docs on
 // GitHub until Regulus has a site of its own (#666).
@@ -114,15 +115,15 @@ export function UpdatesPage() {
   return (
     <>
       {error && (
-        <p role="alert" className="settings-card">
+        <Notice kind="error" card>
           {error}
-        </p>
+        </Notice>
       )}
       {status === null ? (
         !error && (
-          <p role="status" className="settings-card">
+          <Notice kind="success" card>
             {t("updates.loading")}
-          </p>
+          </Notice>
         )
       ) : (
         <>
@@ -215,14 +216,13 @@ function HostCheck({
                   {t(`updates.host.status.${i.status}`)}
                 </span>{" "}
                 {i.fixable ? (
-                  <button
-                    type="button"
+                  <Button
                     disabled={waiting}
                     aria-label={t("updates.host.repairOne", { name: i.name })}
                     onClick={() => void onRepair([i.id])}
                   >
                     {t("updates.host.repair")}
-                  </button>
+                  </Button>
                 ) : (
                   <span className="muted">{t("updates.host.notFixable")}</span>
                 )}
@@ -230,13 +230,12 @@ function HostCheck({
             ))}
           </ul>
           {fixable.length > 1 && (
-            <button
-              type="button"
+            <Button
               disabled={waiting}
               onClick={() => void onRepair(fixable.map((i) => i.id))}
             >
               {t("updates.host.repairAll")}
-            </button>
+            </Button>
           )}
           {fixable.length > 0 && (
             <p className="muted">{t("updates.host.repairNote")}</p>
@@ -244,20 +243,20 @@ function HostCheck({
         </>
       )}
       {status.host_repairing && (
-        <p role="status">{t("updates.host.repairing")}</p>
+        <Notice kind="success">{t("updates.host.repairing")}</Notice>
       )}
       {repair?.state === "done" && !status.host_repairing && (
         <>
-          <p role="status">{t("updates.host.repaired")}</p>
+          <Notice kind="success">{t("updates.host.repaired")}</Notice>
           {(repair.changes?.length ?? 0) > 0 && (
             <pre className="notes">{(repair.changes ?? []).join("\n")}</pre>
           )}
         </>
       )}
       {repair?.state === "failed" && !status.host_repairing && (
-        <p role="alert">
+        <Notice kind="error">
           {t("updates.host.repairFailed", { error: repair.error ?? "" })}
-        </p>
+        </Notice>
       )}
       {(sudoFix || needsInstaller) && (
         <p>
@@ -371,15 +370,7 @@ function Version({
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
-    <section
-      className="settings-card settings-card-stack"
-      aria-labelledby="version-heading"
-    >
-      <div className="settings-card-head">
-        <h3 id="version-heading" className="settings-card-title">
-          {t("updates.version.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" stack headingId="version-heading" title={t("updates.version.title")}>
       <p>
         {t("updates.version.runs")}{" "}
         <strong>{status.current_version || t("updates.unknown")}</strong>{" "}
@@ -389,11 +380,11 @@ function Version({
         <p className="muted">{t("updates.version.devBuild")}</p>
       )}
       {!status.checks_enabled && (
-        <p role="status">
+        <Notice kind="success">
           {t("updates.version.checksOffBefore")}
           <code>updates.check</code>
           {t("updates.version.checksOffAfter")}
-        </p>
+        </Notice>
       )}
 
       {status.checks_enabled && (
@@ -422,23 +413,23 @@ function Version({
           ) : (
             status.release_build &&
             latest && (
-              <p role="status">
+              <Notice kind="success">
                 {t("updates.version.upToDate", {
                   channel: channelName(status.channel),
                   version: latest.version,
                 })}
-              </p>
+              </Notice>
             )
           )}
           {status.release_build &&
             !latest &&
             status.checked_at &&
             !status.check_error && (
-              <p role="status">
+              <Notice kind="success">
                 {t("updates.version.noRelease", {
                   channel: channelName(status.channel),
                 })}
-              </p>
+              </Notice>
             )}
           <p className="muted">
             {status.checked_at
@@ -448,9 +439,9 @@ function Version({
               : t("updates.version.notChecked")}
           </p>
           {status.check_error && (
-            <p role="alert">
+            <Notice kind="error">
               {t("updates.version.checkFailed", { error: status.check_error })}
-            </p>
+            </Notice>
           )}
           {status.check_error && status.succeeded_at && !status.check_stale && (
             <p className="muted">
@@ -546,14 +537,14 @@ function Version({
           {t("updates.postgres.note")}
         </p>
       )}
-      {status.downloading && <p role="status">{t("updates.downloading")}</p>}
+      {status.downloading && <Notice kind="success">{t("updates.downloading")}</Notice>}
       {status.applying && (
-        <p role="status">
+        <Notice kind="success">
           {t("updates.applying.head", {
             what: staged?.version ?? t("updates.applying.theUpdate"),
           })}{" "}
           {t("updates.applying.rest")}
-        </p>
+        </Notice>
       )}
       {status.status_socket && (
         <p role="status" className="muted">
@@ -566,13 +557,13 @@ function Version({
         </p>
       )}
       {status.apply_stalled && (
-        <p role="alert">
+        <Notice kind="error">
           {t("updates.stalled")}{" "}
           <code>systemctl enable --now regulus-update.path</code>.
-        </p>
+        </Notice>
       )}
       {last && !status.applying && last.outcome === "applied" && (
-        <p role="status">
+        <Notice kind="success">
           {last.from
             ? t("updates.last.appliedFrom", {
                 version: last.version,
@@ -583,49 +574,46 @@ function Version({
                 version: last.version,
                 ago: formatAgo(last.at, undefined, t),
               })}
-        </p>
+        </Notice>
       )}
       {last && !status.applying && last.outcome !== "applied" && (
-        <p role="alert">
+        <Notice kind="error">
           {last.outcome === "rolled_back"
             ? t("updates.last.rolledBack", { version: last.version })
             : t("updates.last.notInstalled", { version: last.version })}
           {last.message ? ` ${applyMessageText(t, last)}` : ""}
-        </p>
+        </Notice>
       )}
       {status.download_error && (
-        <p role="alert">
+        <Notice kind="error">
           {t("updates.downloadFailed", { error: status.download_error })}
-        </p>
+        </Notice>
       )}
 
       <p className="row-actions">
-        <button
-          type="button"
+        <Button
           onClick={onCheck}
           disabled={busy || status.checking || !status.checks_enabled}
         >
           {status.checking
             ? t("updates.action.checking")
             : t("updates.action.checkNow")}
-        </button>
+        </Button>
         {status.update_available && latest && !downloaded && (
-          <button
-            type="button"
+          <Button
             onClick={onDownload}
             disabled={busy || status.downloading}
           >
             {t("updates.action.download", { version: latest.version })}
-          </button>
+          </Button>
         )}
         {status.apply_available && staged && !confirming && (
-          <button
-            type="button"
+          <Button
             onClick={() => setConfirming(true)}
             disabled={busy}
           >
             {t("updates.action.install", { version: staged.version })}
-          </button>
+          </Button>
         )}
       </p>
       {confirming && staged && status.apply_available && (
@@ -644,8 +632,7 @@ function Version({
             </label>
           )}
           <p className="row-actions">
-            <button
-              type="button"
+            <Button
               disabled={busy || (low !== undefined && !lowerOk)}
               onClick={() => {
                 setConfirming(false);
@@ -655,20 +642,19 @@ function Version({
               }}
             >
               {t("updates.action.installNow")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               onClick={() => {
                 setConfirming(false);
                 setLowerOk(false);
               }}
             >
               {t("updates.action.cancel")}
-            </button>
+            </Button>
           </p>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -702,15 +688,7 @@ function Settings({
   };
 
   return (
-    <section
-      className="settings-card settings-card-stack"
-      aria-labelledby="update-settings-heading"
-    >
-      <div className="settings-card-head">
-        <h3 id="update-settings-heading" className="settings-card-title">
-          {t("updates.settings.title")}
-        </h3>
-      </div>
+    <Card as="section" variant="ruled" stack headingId="update-settings-heading" title={t("updates.settings.title")}>
       <form onSubmit={submit}>
         <fieldset>
           <legend>{t("updates.settings.when")}</legend>
@@ -785,11 +763,11 @@ function Settings({
             <option value="alpha">{t("updates.settings.channelAlpha")}</option>
           </select>
         </label>
-        <button type="submit" disabled={!changed || !valid}>
+        <Button type="submit" disabled={!changed || !valid}>
           {t("updates.action.save")}
-        </button>
+        </Button>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -809,11 +787,11 @@ function WaitingServers({ waiting }: { waiting: RolloutAgent[] }) {
   const t = useT();
   return (
     <>
-      <p role="status">
+      <Notice kind="success">
         {waiting.length === 1
           ? t("updates.rollout.waitingOne")
           : t("updates.rollout.waitingMany", { count: waiting.length })}
-      </p>
+      </Notice>
       <ul aria-label={t("updates.rollout.waitingLabel")}>
         {waiting.map((a) => (
           <li key={a.id}>
@@ -881,7 +859,7 @@ function Servers({
     }
   };
 
-  if (rollout === null) return error ? <p role="alert">{error}</p> : null;
+  if (rollout === null) return error ? <Notice kind="error">{error}</Notice> : null;
 
   const behind = rollout.candidates;
   const waiting = rollout.waiting ?? [];
@@ -909,16 +887,8 @@ function Servers({
   );
   const finished = rollout.state !== "idle" && rollout.state !== "running";
   return (
-    <section
-      className="settings-card settings-card-stack"
-      aria-labelledby="servers-heading"
-    >
-      <div className="settings-card-head">
-        <h3 id="servers-heading" className="settings-card-title">
-          {t("updates.rollout.title")}
-        </h3>
-      </div>
-      {error && <p role="alert">{error}</p>}
+    <Card as="section" variant="ruled" stack headingId="servers-heading" title={t("updates.rollout.title")}>
+      {error && <Notice kind="error">{error}</Notice>}
       <p>
         {t("updates.rollout.intro")}
         <strong>{rollout.target || t("updates.unknown")}</strong>
@@ -927,21 +897,20 @@ function Servers({
 
       {rollout.state === "running" && (
         <>
-          <p role="status">
+          <Notice kind="success">
             {t("updates.rollout.running", { size: rollout.wave_size ?? 1 })}
-          </p>
+          </Notice>
           <AgentRows
             agents={rollout.agents}
             label={t("updates.rollout.progress")}
           />
           <p className="row-actions">
-            <button
-              type="button"
+            <Button
               onClick={() => void run(stopRollout)}
               disabled={busy}
             >
               {t("updates.action.stop")}
-            </button>
+            </Button>
           </p>
         </>
       )}
@@ -951,9 +920,9 @@ function Servers({
           {behind.length === 0 ? (
             <>
               {waiting.length === 0 ? (
-                <p role="status">
+                <Notice kind="success">
                   {t("updates.rollout.allCurrent", { target: rollout.target })}
-                </p>
+                </Notice>
               ) : (
                 <WaitingServers waiting={waiting} />
               )}
@@ -975,11 +944,11 @@ function Servers({
             </>
           ) : (
             <>
-              <p role="status">
+              <Notice kind="success">
                 {behind.length === 1
                   ? t("updates.rollout.behindOne")
                   : t("updates.rollout.behindMany", { count: behind.length })}
-              </p>
+              </Notice>
               <ul aria-label={t("updates.rollout.behindLabel")}>
                 {behind.map((a) => (
                   <li key={a.id}>
@@ -1043,8 +1012,7 @@ function Servers({
                     <option value={100}>{t("updates.rollout.all")}</option>
                   </select>
                 </label>
-                <button
-                  type="button"
+                <Button
                   onClick={() =>
                     void run(() => startRollout(wave, lowers > 0 && lowerOk))
                   }
@@ -1056,7 +1024,7 @@ function Servers({
                         count: behind.length,
                         target: rollout.target,
                       })}
-                </button>
+                </Button>
               </p>
             </>
           )}
@@ -1090,7 +1058,7 @@ function Servers({
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }
 

@@ -17,7 +17,7 @@ import {
 } from "./api";
 import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
-import { Modal } from "./components";
+import { Button, Modal, Notice, PageHeader } from "./components";
 import { AutomatedAppBuilder } from "./AutomatedApp";
 import { forgetAutomatedMeta, loadAutomatedMeta, type AutomatedMeta } from "./automatedApps";
 import { StoreRequestDialog } from "./StoreRequest";
@@ -156,12 +156,7 @@ export function AppsPanel() {
   const rt = data?.runtime;
   return (
     <section className="panel apps-panel" aria-labelledby="apps-heading">
-      <div className="section-header">
-        <div>
-          <h3 id="apps-heading">{t("apps.title")}</h3>
-          <p className="muted">{t("apps.subtitle")}</p>
-        </div>
-      </div>
+      <PageHeader level={3} muted id="apps-heading" title={t("apps.title")} subtitle={t("apps.subtitle")} />
       {servers.length > 1 && (
         <label className="apps-node">
           {t("apps.node.label")}{" "}
@@ -178,7 +173,7 @@ export function AppsPanel() {
           </select>
         </label>
       )}
-      {state.kind === "loading" && <p role="status">{t("apps.loading")}</p>}
+      {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}
       {state.kind === "error" && <p role="alert" className="notice error">{t("apps.loadError", { message: state.message })}</p>}
       {data && (
         <>
@@ -206,17 +201,16 @@ export function AppsPanel() {
               )}
             </div>
           )}
-          <div className="section-header">
-            <h4>{t("apps.list.title")}</h4>
+          <PageHeader level={4} title={t("apps.list.title")} actions={
             <div className="dialog-actions" style={{ marginTop: 0 }}>
-              <button type="button" className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
-                {t("apps.add")}
-              </button>
-              <button type="button" className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
-                {t("apps.automated.add")}
-              </button>
-            </div>
-          </div>
+                  <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
+                    {t("apps.add")}
+                  </Button>
+                  <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
+                    {t("apps.automated.add")}
+                  </Button>
+                </div>
+          } />
           {data.apps.length === 0 ? (
             <p>{t("apps.list.empty")}</p>
           ) : (
@@ -298,13 +292,13 @@ function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: AppsRun
       {canInstall && !rt.install.supported && <p className="muted">{t("apps.runtime.unsupported", { distro: rt.install.distro || "?" })}</p>}
       <div className="dialog-actions">
         {canInstall && rt.install.supported && (
-          <button type="button" className="primary" disabled={disabled} aria-busy={busy === "runtime"} onClick={onInstall}>
+          <Button variant="primary" disabled={disabled} aria-busy={busy === "runtime"} onClick={onInstall}>
             {rt.installed ? t("apps.runtime.installCompose") : t("apps.runtime.install")}
-          </button>
+          </Button>
         )}
-        <button type="button" disabled={disabled} aria-busy={busy === "refresh"} onClick={onRefresh}>
+        <Button disabled={disabled} aria-busy={busy === "refresh"} onClick={onRefresh}>
           {t("apps.refresh")}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -321,12 +315,12 @@ function RuntimeConfirm({ rt, onClose, onYes }: { rt: AppsRuntime; onClose: () =
         {!rt.compose && <li>{t("apps.runtime.confirmCompose", { packages: (rt.install.compose_packages ?? []).join(", ") })}</li>}
       </ul>
       <div className="dialog-actions">
-        <button type="button" className="primary" onClick={onYes}>
+        <Button variant="primary" onClick={onYes}>
           {t("apps.runtime.confirmYes")}
-        </button>
-        <button type="button" onClick={onClose}>
+        </Button>
+        <Button onClick={onClose}>
           {t("apps.custom.cancel")}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -365,28 +359,28 @@ function AppsTable({ apps, disabled, onControl, onRemove, node, onRequest }: { a
               <td data-label={t("apps.column.actions")}>
                 <div className="dialog-actions">
                   {a.status !== "running" && (
-                    <button type="button" className="install-btn" disabled={disabled} aria-label={label("start")} onClick={() => onControl(a, "start")}>
+                    <Button className="install-btn" disabled={disabled} aria-label={label("start")} onClick={() => onControl(a, "start")}>
                       {t("apps.action.start")}
-                    </button>
+                    </Button>
                   )}
                   {a.status !== "stopped" && a.status !== "missing" && (
-                    <button type="button" className="install-btn" disabled={disabled} aria-label={label("stop")} onClick={() => onControl(a, "stop")}>
+                    <Button className="install-btn" disabled={disabled} aria-label={label("stop")} onClick={() => onControl(a, "stop")}>
                       {t("apps.action.stop")}
-                    </button>
+                    </Button>
                   )}
                   {a.status !== "stopped" && a.status !== "missing" && (
-                    <button type="button" className="install-btn" disabled={disabled} aria-label={label("restart")} onClick={() => onControl(a, "restart")}>
+                    <Button className="install-btn" disabled={disabled} aria-label={label("restart")} onClick={() => onControl(a, "restart")}>
                       {t("apps.action.restart")}
-                    </button>
+                    </Button>
                   )}
                   {meta && (
-                    <button type="button" className="install-btn" aria-label={t("apps.store.request.of", { name })} onClick={() => onRequest(meta)}>
+                    <Button className="install-btn" aria-label={t("apps.store.request.of", { name })} onClick={() => onRequest(meta)}>
                       {t("apps.store.request")}
-                    </button>
+                    </Button>
                   )}
-                  <button type="button" className="install-btn danger-ghost" disabled={disabled} aria-label={label("remove")} onClick={() => onRemove(a)}>
+                  <Button className="install-btn danger-ghost" disabled={disabled} aria-label={label("remove")} onClick={() => onRemove(a)}>
                     {t("apps.action.remove")}
-                  </button>
+                  </Button>
                 </div>
               </td>
             </tr>
@@ -461,15 +455,15 @@ function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: (
         </div>
       )}
       <div className="dialog-actions">
-        <button type="button" disabled={working !== null || !nameOK || compose.trim() === ""} aria-busy={working === "check"} onClick={() => void check()}>
+        <Button disabled={working !== null || !nameOK || compose.trim() === ""} aria-busy={working === "check"} onClick={() => void check()}>
           {working === "check" ? t("apps.custom.checking") : t("apps.custom.check")}
-        </button>
-        <button type="button" className="primary" disabled={working !== null || !result?.ok} aria-busy={working === "install"} onClick={() => void install()}>
+        </Button>
+        <Button variant="primary" disabled={working !== null || !result?.ok} aria-busy={working === "install"} onClick={() => void install()}>
           {working === "install" ? t("apps.custom.installing") : t("apps.custom.install")}
-        </button>
-        <button type="button" disabled={working === "install"} onClick={onClose}>
+        </Button>
+        <Button disabled={working === "install"} onClick={onClose}>
           {t("apps.custom.cancel")}
-        </button>
+        </Button>
       </div>
     </Modal>
   );
@@ -497,12 +491,12 @@ function RemoveDialog({ app, onClose, onYes }: { app: AppsApp; onClose: () => vo
         </label>
       )}
       <div className="dialog-actions">
-        <button type="button" className="danger solid" disabled={!ok} onClick={() => onYes(del)}>
+        <Button variant="danger-solid" disabled={!ok} onClick={() => onYes(del)}>
           {t("apps.remove.yes")}
-        </button>
-        <button type="button" onClick={onClose}>
+        </Button>
+        <Button onClick={onClose}>
           {t("apps.remove.cancel")}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

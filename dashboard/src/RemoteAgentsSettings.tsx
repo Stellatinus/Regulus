@@ -4,7 +4,7 @@ import { disableRemoteAgents, fetchAgentListener, type AgentListener } from "./a
 import { useT } from "./i18n";
 import { useRoster } from "./LiveProvider";
 import { useCan } from "./session";
-import { ConfirmButton } from "./components";
+import { Card, ConfirmButton, Hint, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 // RemoteAgentsSettings is the card of Settings, Network and core, that says
@@ -29,10 +29,8 @@ export function RemoteAgentsSettings() {
   if (!listener) return null;
   if (!listener.enabled) {
     return (
-      <div className="settings-card">
-        <div className="settings-card-title">{t("servers.remoteOff.title")}</div>
-        <p className="settings-card-desc">{t("settings.remoteAgents.offNote")}</p>
-      </div>
+      <Card title={t("servers.remoteOff.title")} description={t("settings.remoteAgents.offNote")}>
+      </Card>
     );
   }
   return <RemoteAgentsOn listener={listener} canManage={canManage} onDisabled={setListener} />;
@@ -58,11 +56,9 @@ function RemoteAgentsOn({ listener, canManage, onDisabled }: { listener: AgentLi
   };
   const servers = roster.map(displayName).join(", ");
   return (
-    <div className="settings-card">
-      <div className="settings-card-title">{t("servers.remoteOn.title")}</div>
-      <p className="settings-card-desc">{t("servers.remoteOn.intro", { port: listener.port ?? DEFAULT_AGENT_PORT })}</p>
+    <Card title={t("servers.remoteOn.title")} description={t("servers.remoteOn.intro", { port: listener.port ?? DEFAULT_AGENT_PORT })}>
       {listener.source === "config" ? (
-        <p className="hint">{t("servers.remoteOn.inConfig")}</p>
+        <Hint>{t("servers.remoteOn.inConfig")}</Hint>
       ) : canManage ? (
         <ConfirmButton
           label={t("servers.remoteOn.turnOff")}
@@ -71,7 +67,7 @@ function RemoteAgentsOn({ listener, canManage, onDisabled }: { listener: AgentLi
           onConfirm={() => void turnOff()}
         />
       ) : null}
-      {error && <p role="alert">{error}</p>}
-    </div>
+      {error && <Notice kind="error">{error}</Notice>}
+    </Card>
   );
 }

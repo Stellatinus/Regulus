@@ -23,6 +23,7 @@ import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
 import { StoreApps, STORE_APPS_PERMISSION } from "./StoreApps";
 import { errorMessage } from "./useApiList";
+import { Button, Notice } from "./components";
 
 // The permission that installs plugins. The store backend (internal/store in
 // Regulus) defines it; this is the one place the dashboard names it.
@@ -353,7 +354,7 @@ export function StorePage() {
     working ?? (running ? { id: running.plugin, name: plugins.find((p) => p.id === running.plugin)?.name ?? running.plugin, action: running.action } : null);
   const shownProgress = current ? (running && running.plugin === current.id ? running : null) : remote?.state === "failed" ? remote : null;
 
-  if (state.kind === "loading") return <p role="status">{t("store.loading")}</p>;
+  if (state.kind === "loading") return <Notice kind="success">{t("store.loading")}</Notice>;
   if (state.kind === "error")
     return (
       <p role="alert" className="error">
@@ -409,14 +410,14 @@ export function StorePage() {
             {/* The design's category pills: the kinds, and the Downloaded switch (#534) drawn as one more pill. */}
             <div className="store-cat-pills" role="group" aria-label={t("store.kind.all")}>
               {["all", ...KINDS, "other"].map((k) => (
-                <button key={k} type="button" className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                <Button key={k} className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
                   {t(`store.kind.${k}` as MessageKey)}
-                </button>
+                </Button>
               ))}
-              <button type="button" className="filter-chip" role="switch" aria-checked={downloaded} aria-pressed={undefined} onClick={() => setDownloaded(!downloaded)}>
+              <Button className="filter-chip" role="switch" aria-checked={downloaded} aria-pressed={undefined} onClick={() => setDownloaded(!downloaded)}>
                 {t("store.downloaded")}
                 {updates > 0 && <span className="seg-count">{t("store.updatesAvailable", { count: updates })}</span>}
-              </button>
+              </Button>
             </div>
           </div>
           {shown.length === 0 && shownApps.length === 0 ? (
@@ -658,23 +659,23 @@ function PluginCard({
           {/* Install, or for an installed plugin Update, Repair and Remove. Each sits above the stretched card button, so it acts without opening the description (#618). */}
           <div className="catalog-actions">
             {!p.installed ? (
-              <button type="button" className="install-btn" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
+              <Button className="install-btn" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
                 {mine === "install" ? t("store.installing") : t("store.install")}
-              </button>
+              </Button>
             ) : (
               <>
                 {hasUpdate(p) && v && (
-                  <button type="button" className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
+                  <Button className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
                     {mine === "update" ? t("store.updating") : t("store.update")}
-                  </button>
+                  </Button>
                 )}
                 {/* An installed plugin always offers Remove and Repair, update or not (#573). */}
-                <button type="button" className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "repair"} aria-label={`${t("store.repair")}: ${p.name}`} onClick={() => onOpenRepair(p)}>
+                <Button className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "repair"} aria-label={`${t("store.repair")}: ${p.name}`} onClick={() => onOpenRepair(p)}>
                   {mine === "repair" ? t("store.repairing") : t("store.repair")}
-                </button>
-                <button type="button" className="install-btn danger-ghost" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
+                </Button>
+                <Button className="install-btn danger-ghost" disabled={!canInstall || busy} aria-busy={mine === "remove"} aria-label={`${t("store.remove")}: ${p.name}`} onClick={() => onAct(p, "remove")}>
                   {mine === "remove" ? t("store.removing") : t("store.remove")}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -716,12 +717,12 @@ function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plugin: Sto
         </>
       )}
       <div className="store-detail-actions">
-        <button type="button" className="install-btn" onClick={onCancel}>
+        <Button className="install-btn" onClick={onCancel}>
           {t("store.confirmRemove.no")}
-        </button>
-        <button type="button" className={`install-btn${remove ? " danger-ghost" : ""}`} onClick={onConfirm}>
+        </Button>
+        <Button className={`install-btn${remove ? " danger-ghost" : ""}`} onClick={onConfirm}>
           {remove ? t("store.confirmRemove.yes", { name: p.name }) : t(action === "update" ? "store.confirmUpdate.yes" : "store.confirmInstall.yes", { name: p.name })}
-        </button>
+        </Button>
       </div>
     </dialog>
   );
@@ -883,11 +884,10 @@ function Detail({
           </h4>
           <p className="update-desc">{t("store.confirmRemove.body", { name: p.name })}</p>
           <div className="store-detail-actions">
-            <button type="button" className="install-btn" onClick={() => setConfirmRemove(false)} disabled={busy}>
+            <Button className="install-btn" onClick={() => setConfirmRemove(false)} disabled={busy}>
               {t("store.confirmRemove.no")}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               className="install-btn danger-ghost"
               disabled={busy}
               onClick={() => {
@@ -896,7 +896,7 @@ function Detail({
               }}
             >
               {t("store.confirmRemove.yes", { name: p.name })}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -930,12 +930,11 @@ function Detail({
               </>
             ))}
           <div className="store-detail-actions">
-            <button type="button" className="install-btn" onClick={() => setRepair(null)} disabled={busy}>
+            <Button className="install-btn" onClick={() => setRepair(null)} disabled={busy}>
               {t("store.confirmRemove.no")}
-            </button>
+            </Button>
             {repair.state === "ready" && repair.diagnosis.findings.some((f) => f.code !== "hand_installed") && (
-              <button
-                type="button"
+              <Button
                 className="install-btn"
                 disabled={busy}
                 onClick={() => {
@@ -944,35 +943,35 @@ function Detail({
                 }}
               >
                 {t("store.confirmRepair.yes", { name: p.name })}
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
       <div className="store-detail-actions">
-        <button type="button" className="install-btn" onClick={onClose}>
+        <Button className="install-btn" onClick={onClose}>
           {t("store.detail.close")}
-        </button>
+        </Button>
         {p.installed && (
-          <button type="button" className="install-btn" disabled={!canInstall || busy} onClick={startRepair}>
+          <Button className="install-btn" disabled={!canInstall || busy} onClick={startRepair}>
             {working?.action === "repair" && working.id === p.id ? t("store.repairing") : t("store.repair")}
-          </button>
+          </Button>
         )}
         {p.installed && (
-          <button type="button" className="install-btn danger-ghost" disabled={!canInstall || busy} onClick={() => setConfirmRemove(true)}>
+          <Button className="install-btn danger-ghost" disabled={!canInstall || busy} onClick={() => setConfirmRemove(true)}>
             {working?.action === "remove" && working.id === p.id ? t("store.removing") : t("store.remove")}
-          </button>
+          </Button>
         )}
         {p.installed ? (
           hasUpdate(p) && v ? (
-            <button type="button" className="install-btn" disabled={!canInstall || busy} aria-busy={busy} onClick={() => void onRun(p, "update", v.version)}>
+            <Button className="install-btn" disabled={!canInstall || busy} aria-busy={busy} onClick={() => void onRun(p, "update", v.version)}>
               {working?.action === "update" && working.id === p.id ? t("store.updating") : t("store.updateTo", { version: v.version })}
-            </button>
+            </Button>
           ) : null
         ) : (
-          <button type="button" className="install-btn" disabled={!canInstall || !v || busy} aria-busy={busy} onClick={() => v && void onRun(p, "install", v.version)}>
+          <Button className="install-btn" disabled={!canInstall || !v || busy} aria-busy={busy} onClick={() => v && void onRun(p, "install", v.version)}>
             {working?.action === "install" && working.id === p.id ? t("store.installing") : v ? t("store.installVersion", { version: v.version }) : t("store.install")}
-          </button>
+          </Button>
         )}
       </div>
     </dialog>

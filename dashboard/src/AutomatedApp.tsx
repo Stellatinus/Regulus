@@ -10,6 +10,7 @@ import {
 import { useT, type MessageKey } from "./i18n";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, NAME_RE, NoAnswer, withDeadline } from "./AppsShared";
 import { forgetPrivateValues, metaFieldOf, saveAutomatedMeta, type AutomatedMeta, type MetaField } from "./automatedApps";
+import { Button, PageHeader } from "./components";
 
 // The builder of an automated app (#812), drawn as design V4 draws "Crea Nuova
 // App Custom": a screen of its own with two columns. On the left the name, the
@@ -173,9 +174,9 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
     </label>
   );
   const del = (r: Row) => (
-    <button type="button" className="action-btn" style={{ padding: "4px 7px", color: "var(--rose-ink)" }} aria-label={t("apps.automated.remove", { name: r.key || r.id })} onClick={() => remove(r)}>
+    <Button variant="action" style={{ padding: "4px 7px", color: "var(--rose-ink)" }} aria-label={t("apps.automated.remove", { name: r.key || r.id })} onClick={() => remove(r)}>
       ✕
-    </button>
+    </Button>
   );
   const describe = (r: Row) => (
     <input
@@ -191,29 +192,32 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
 
   return (
     <section className="apps-panel automated-builder" aria-labelledby="automated-title">
-      <div className="section-header">
-        <div>
-          <h3 id="automated-title">{t("apps.automated.title")}</h3>
-          <p className="muted">{t("apps.automated.subtitle")}</p>
-        </div>
+      <PageHeader
+        level={3}
+        muted
+        id="automated-title"
+        title={t("apps.automated.title")}
+        subtitle={t("apps.automated.subtitle")}
+        actions={
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <button type="button" className="action-btn" disabled={working === "install"} onClick={onClose}>
+          <Button variant="action" disabled={working === "install"} onClick={onClose}>
             {t("apps.automated.back")}
-          </button>
-          <button type="button" className="primary-cta-btn" disabled={!canInstall} aria-busy={working === "install"} onClick={() => void install()}>
+          </Button>
+          <Button variant="cta" disabled={!canInstall} aria-busy={working === "install"} onClick={() => void install()}>
             {working === "install" ? t("apps.automated.installing") : t("apps.automated.install")}
-          </button>
+          </Button>
         </div>
-      </div>
+        }
+      />
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
         <div className="segmented-tabs" role="group" aria-label={t("apps.automated.view")}>
-          <button type="button" className="seg-tab" aria-current={view === "ui" ? "page" : undefined} onClick={() => setView("ui")}>
+          <Button className="seg-tab" aria-current={view === "ui" ? "page" : undefined} onClick={() => setView("ui")}>
             {t("apps.automated.view.ui")}
-          </button>
-          <button type="button" className="seg-tab" aria-current={view === "doc" ? "page" : undefined} disabled={!analysis} onClick={() => void showDocument()}>
+          </Button>
+          <Button className="seg-tab" aria-current={view === "doc" ? "page" : undefined} disabled={!analysis} onClick={() => void showDocument()}>
             {t("apps.automated.view.doc")}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -257,9 +261,9 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
           <div className="editor-step-card">
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
               <strong style={{ fontSize: 13 }}>{t("apps.automated.github")}</strong>
-              <button type="button" className="primary-cta-btn" style={{ height: 31, padding: "0 11px" }} disabled={busy || repo.trim() === ""} aria-busy={working === "analyze"} onClick={() => void analyze()}>
+              <Button variant="cta" style={{ height: 31, padding: "0 11px" }} disabled={busy || repo.trim() === ""} aria-busy={working === "analyze"} onClick={() => void analyze()}>
                 {working === "analyze" ? t("apps.automated.analyzing") : t("apps.automated.analyze")}
-              </button>
+              </Button>
             </div>
             <div className="form-field">
               <label className="form-label" htmlFor="auto-repo">
@@ -382,9 +386,9 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                       <span className="form-label" style={{ color: "var(--violet-ink)" }}>
                         {t("apps.automated.env")}
                       </span>
-                      <button type="button" className="action-btn" style={{ padding: "3px 9px", fontSize: 11 }} onClick={addVariable}>
+                      <Button variant="action" style={{ padding: "3px 9px", fontSize: 11 }} onClick={addVariable}>
                         {t("apps.automated.env.add")}
-                      </button>
+                      </Button>
                     </div>
                     {envs.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{t("apps.automated.env.none")}</p>}
                     {envs.map((r) => (

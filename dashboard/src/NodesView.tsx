@@ -5,7 +5,7 @@ import { useT, type MessageKey } from "./i18n";
 import { isLimited } from "./limits";
 import { NODE_TYPES, NodeIcon, nodeTypeDef, useNodeTypes, type NodeTypeId } from "./nodeTypes";
 import { serverHref } from "./route";
-import { icons } from "./components";
+import { Button, icons } from "./components";
 import { Topology } from "./NodesTopology";
 
 // The Nodes page of the design system v3: one control bar (search, how many
@@ -237,9 +237,9 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
   for (const a of agents) typeCounts.set(typeOf(a), (typeCounts.get(typeOf(a)) ?? 0) + 1);
 
   const viewButton = (id: ViewMode, label: MessageKey, svg: ReactNode) => (
-    <button type="button" className="view-btn" aria-pressed={view === id} aria-label={t(label)} title={t(label)} onClick={() => setView(id)}>
+    <Button className="view-btn" aria-pressed={view === id} aria-label={t(label)} title={t(label)} onClick={() => setView(id)}>
       {svg}
-    </button>
+    </Button>
   );
   const viewIcon = (d: ReactNode) => (
     <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true" focusable="false">
@@ -271,9 +271,9 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
           />
           {filters.search ? (
-            <button type="button" className="clear-search-btn" aria-label={t("nodes.clearSearch")} title={t("nodes.clearSearch")} onClick={() => setFilters({ ...filters, search: "" })}>
+            <Button className="clear-search-btn" aria-label={t("nodes.clearSearch")} title={t("nodes.clearSearch")} onClick={() => setFilters({ ...filters, search: "" })}>
               {viewIcon(<path d="M6 6l8 8M14 6l-8 8" />)}
-            </button>
+            </Button>
           ) : (
             <kbd className="shortcut-kbd" aria-hidden="true">
               /
@@ -292,8 +292,7 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
           </div>
 
           <div className="filter-wrapper" ref={filterWrapper}>
-            <button
-              type="button"
+            <Button
               className={`icon-btn${filterOpen || activeFilters > 0 ? " active" : ""}`}
               aria-haspopup="true"
               aria-expanded={filterOpen}
@@ -304,22 +303,22 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
               {viewIcon(<path d="M3.5 5.5h13M6 10h8M8.5 14.5h3" />)}
               <span className="filter-btn-label">{t("nodes.filter.button")}</span>
               {activeFilters > 0 && <span className="filter-badge">{activeFilters}</span>}
-            </button>
+            </Button>
             {filterOpen && (
             <div id="nodes-filter" className="floating-menu filter-popover open" role="group" aria-label={t("nodes.filter.title")}>
               <span className="popover-title">{t("nodes.filter.status")}</span>
               <div className="status-chips-grid">
                 {STATUS_OPTIONS.map((o) => (
-                  <button key={o.id} type="button" className="filter-chip" aria-pressed={filters.status === o.id} onClick={() => setFilters({ ...filters, status: o.id })}>
+                  <Button key={o.id} className="filter-chip" aria-pressed={filters.status === o.id} onClick={() => setFilters({ ...filters, status: o.id })}>
                     {o.dot && <span className="dot-indicator" style={{ background: o.dot }} />}
                     <span>{t(o.label)}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="menu-divider" style={{ margin: "14px 0" }} />
               <span className="popover-title">{t("nodes.filter.type")}</span>
               <div className="role-list">
-                <button type="button" className="role-option" aria-pressed={filters.type === "all"} onClick={() => setFilters({ ...filters, type: "all" })}>
+                <Button className="role-option" aria-pressed={filters.type === "all"} onClick={() => setFilters({ ...filters, type: "all" })}>
                   <span className="role-option-left">
                     <span className="role-mini-icon role-icon-box" style={{ ["--role-bg" as string]: "var(--hover)", ["--role-fg" as string]: "var(--muted)", ["--role-bd" as string]: "var(--line)" }}>
                       {icons.nodes}
@@ -327,9 +326,9 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
                     <span>{t("nodes.filter.allTypes")}</span>
                   </span>
                   <span className="count">{agents.length}</span>
-                </button>
+                </Button>
                 {NODE_TYPES.map((n) => (
-                  <button key={n.id} type="button" className="role-option" aria-pressed={filters.type === n.id} onClick={() => setFilters({ ...filters, type: n.id })}>
+                  <Button key={n.id} className="role-option" aria-pressed={filters.type === n.id} onClick={() => setFilters({ ...filters, type: n.id })}>
                     <span className="role-option-left">
                       <span className={`role-mini-icon role-icon-box role-${n.id}`}>
                         <NodeIcon type={n.id} size={15} />
@@ -337,13 +336,13 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
                       <span>{t(n.label)}</span>
                     </span>
                     <span className="count">{typeCounts.get(n.id) ?? 0}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
               {activeFilters > 0 && (
-                <button type="button" className="popover-reset-btn" onClick={() => setFilters({ ...filters, status: "all", type: "all" })}>
+                <Button className="popover-reset-btn" onClick={() => setFilters({ ...filters, status: "all", type: "all" })}>
                   {t("nodes.filter.reset")}
-                </button>
+                </Button>
               )}
             </div>
             )}
@@ -391,9 +390,9 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
             <div className="empty-icon">{viewIcon(<><circle cx="9" cy="9" r="5.5" /><path d="M13.5 13.5L17 17" /></>)}</div>
             <div style={{ fontSize: 14, fontWeight: 600 }}>{t("nodes.empty.title")}</div>
             <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>{t("nodes.empty.body")}</div>
-            <button type="button" onClick={() => setFilters(NO_FILTERS)}>
+            <Button onClick={() => setFilters(NO_FILTERS)}>
               {t("nodes.filter.reset")}
-            </button>
+            </Button>
           </div>
         ) : view === "compact" ? (
           <CompactView agents={shown} typeOf={typeOf} />

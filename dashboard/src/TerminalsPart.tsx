@@ -23,7 +23,7 @@ import {
   type Layout,
   type ViewMode,
 } from "./terminalLayout";
-import { useMediaQuery } from "./components";
+import { Button, useMediaQuery } from "./components";
 
 // The phone width: always one terminal at a time.
 export const PHONE = "(max-width: 640px)";
@@ -224,9 +224,9 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
       {addError !== null && (
         <div className="ssh-chain failed" role="alert">
           <span>{t("nodes.terminal.tabs.addError", { message: addError })}</span>
-          <button type="button" className="ssh-chain-dismiss" onClick={() => setAddError(null)}>
+          <Button className="ssh-chain-dismiss" onClick={() => setAddError(null)}>
             {t("nodes.terminal.quick.dismiss")}
-          </button>
+          </Button>
         </div>
       )}
       <div className="term-bar">
@@ -286,12 +286,11 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
                     }}
                   />
                 ) : (
-                  <button
+                  <Button
                     ref={(el) => {
                       if (el) tabButtons.current.set(tm.id, el);
                       else tabButtons.current.delete(tm.id);
                     }}
-                    type="button"
                     role="tab"
                     className="term-tab-name"
                     aria-selected={selected}
@@ -302,28 +301,27 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
                   >
                     {tm.name}
                     {activity.includes(tm.id) && <span className="term-activity" role="img" aria-label={t("nodes.terminal.tabs.activity")} />}
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.rename", { name: tm.name })} title={t("nodes.terminal.tabs.rename", { name: tm.name })} onClick={() => startRename(tm.id, tm.name)}>
+                <Button className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.rename", { name: tm.name })} title={t("nodes.terminal.tabs.rename", { name: tm.name })} onClick={() => startRename(tm.id, tm.name)}>
                   <svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                     <path d="M12.5 4.5l3 3M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
                   </svg>
-                </button>
-                <button type="button" className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.park", { name: tm.name })} title={t("nodes.terminal.tabs.parkHint", { name: tm.name, max: MAX_SHARED })} onClick={() => park(tm.id)}>
+                </Button>
+                <Button className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.park", { name: tm.name })} title={t("nodes.terminal.tabs.parkHint", { name: tm.name, max: MAX_SHARED })} onClick={() => park(tm.id)}>
                   <svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                     <path d="M10 4v11M5 11l5 5 5-5" />
                   </svg>
-                </button>
-                <button type="button" className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.close", { name: tm.name })} title={t("nodes.terminal.tabs.close", { name: tm.name })} onClick={() => close(tm.id)}>
+                </Button>
+                <Button className="term-tab-btn" tabIndex={selected ? 0 : -1} aria-label={t("nodes.terminal.tabs.close", { name: tm.name })} title={t("nodes.terminal.tabs.close", { name: tm.name })} onClick={() => close(tm.id)}>
                   <svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
                     <path d="M5 5l10 10M15 5L5 15" />
                   </svg>
-                </button>
+                </Button>
               </div>
             );
           })}
-          <button
-            type="button"
+          <Button
             className="term-tab-add"
             aria-label={t("nodes.terminal.tabs.new")}
             title={layout.terms.length >= MAX_TERMINALS ? t("nodes.terminal.tabs.max", { count: MAX_TERMINALS }) : t("nodes.terminal.tabs.new")}
@@ -333,22 +331,22 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
             <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M10 4v12M4 10h12" />
             </svg>
-          </button>
+          </Button>
         </div>
         <div className="term-bar-right">
           {canChooseView(main.length, narrow) && (
             <div className="term-view" role="group" aria-label={t("nodes.terminal.view.label")}>
-              <button type="button" aria-pressed={view === "shared"} title={t("nodes.terminal.view.sharedHint")} onClick={() => setView("shared")}>
+              <Button aria-pressed={view === "shared"} title={t("nodes.terminal.view.sharedHint")} onClick={() => setView("shared")}>
                 {t("nodes.terminal.view.shared")}
-              </button>
-              <button type="button" aria-pressed={view === "single"} title={t("nodes.terminal.view.singleHint")} onClick={() => setView("single")}>
+              </Button>
+              <Button aria-pressed={view === "single"} title={t("nodes.terminal.view.singleHint")} onClick={() => setView("single")}>
                 {t("nodes.terminal.view.single")}
-              </button>
+              </Button>
             </div>
           )}
-          <button type="button" className="term-quick-edit" onClick={() => setEditing(true)}>
+          <Button className="term-quick-edit" onClick={() => setEditing(true)}>
             {t("nodes.terminal.quick.edit")}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -384,9 +382,9 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
         {layout.terms.length === 0 && (
           <div className="term-empty" role="status">
             <p>{t("nodes.terminal.tabs.empty")}</p>
-            <button type="button" className="primary-cta-btn" disabled={adding} onClick={() => void add()}>
+            <Button variant="cta" disabled={adding} onClick={() => void add()}>
               {t("nodes.terminal.tabs.new")}
-            </button>
+            </Button>
           </div>
         )}
         {layout.terms.length > 0 && main.length === 0 && (
@@ -415,11 +413,11 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
             <span key={tm.id} className="term-dock-chip" data-testid="dock-chip">
               <span className="term-dock-name">{tm.name}</span>
               {activity.includes(tm.id) && <span className="term-activity" role="img" aria-label={t("nodes.terminal.dock.activity", { name: tm.name })} />}
-              <button type="button" className="term-tab-btn" aria-label={t("nodes.terminal.dock.restore", { name: tm.name })} title={t("nodes.terminal.dock.restore", { name: tm.name })} onClick={() => restore(tm.id)}>
+              <Button className="term-tab-btn" aria-label={t("nodes.terminal.dock.restore", { name: tm.name })} title={t("nodes.terminal.dock.restore", { name: tm.name })} onClick={() => restore(tm.id)}>
                 <svg width="11" height="11" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                   <path d="M10 16V5M5 9l5-5 5 5" />
                 </svg>
-              </button>
+              </Button>
             </span>
           ))}
         </div>

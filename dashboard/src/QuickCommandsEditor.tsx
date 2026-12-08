@@ -10,7 +10,7 @@ import {
 import { useT } from "./i18n";
 import { validateQuickCommands, type QuickProblem } from "./terminalChain";
 import { newId } from "./terminalLayout";
-import { Modal } from "./components";
+import { Button, Hint, Modal, Notice } from "./components";
 
 // The editor of the quick commands of the user: a list of commands, each with
 // a name, an ordered list of steps (one line each) and a stop-on-error switch.
@@ -69,7 +69,7 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
     <Modal labelId={titleId} onClose={onClose} className="quick-editor">
       <form onSubmit={submit} noValidate>
         <h3 id={titleId}>{t("nodes.terminal.quick.title")}</h3>
-        <p className="hint">{t("nodes.terminal.quick.intro")}</p>
+        <Hint>{t("nodes.terminal.quick.intro")}</Hint>
         <ul className="quick-list">
           {draft.map((c, i) => {
             const name = c.name.trim() || `${i + 1}`;
@@ -81,15 +81,15 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
                     aria-label={`${t("nodes.terminal.quick.name")} ${i + 1}`}
                     onChange={(e) => change(i, (x) => ({ ...x, name: e.target.value }))}
                   />
-                  <button type="button" className="icon-btn" aria-label={t("nodes.terminal.quick.moveUp", { name })} disabled={i === 0} onClick={() => setDraft((d) => move(d, i, -1))}>
+                  <Button className="icon-btn" aria-label={t("nodes.terminal.quick.moveUp", { name })} disabled={i === 0} onClick={() => setDraft((d) => move(d, i, -1))}>
                     ↑
-                  </button>
-                  <button type="button" className="icon-btn" aria-label={t("nodes.terminal.quick.moveDown", { name })} disabled={i === draft.length - 1} onClick={() => setDraft((d) => move(d, i, 1))}>
+                  </Button>
+                  <Button className="icon-btn" aria-label={t("nodes.terminal.quick.moveDown", { name })} disabled={i === draft.length - 1} onClick={() => setDraft((d) => move(d, i, 1))}>
                     ↓
-                  </button>
-                  <button type="button" className="icon-btn" aria-label={t("nodes.terminal.quick.remove", { name })} onClick={() => setDraft((d) => d.filter((_, j) => j !== i))}>
+                  </Button>
+                  <Button className="icon-btn" aria-label={t("nodes.terminal.quick.remove", { name })} onClick={() => setDraft((d) => d.filter((_, j) => j !== i))}>
                     ×
-                  </button>
+                  </Button>
                 </div>
                 <label className="quick-check">
                   <input type="checkbox" checked={c.stop_on_error} onChange={(e) => change(i, (x) => ({ ...x, stop_on_error: e.target.checked }))} />
@@ -105,33 +105,32 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
                         aria-label={t("nodes.terminal.quick.step", { n: j + 1, name })}
                         onChange={(e) => change(i, (x) => ({ ...x, steps: x.steps.map((st, k) => (k === j ? { command: e.target.value } : st)) }))}
                       />
-                      <button type="button" className="icon-btn" aria-label={t("nodes.terminal.quick.stepUp", { n: j + 1, name })} disabled={j === 0} onClick={() => change(i, (x) => ({ ...x, steps: move(x.steps, j, -1) }))}>
+                      <Button className="icon-btn" aria-label={t("nodes.terminal.quick.stepUp", { n: j + 1, name })} disabled={j === 0} onClick={() => change(i, (x) => ({ ...x, steps: move(x.steps, j, -1) }))}>
                         ↑
-                      </button>
-                      <button type="button" className="icon-btn" aria-label={t("nodes.terminal.quick.stepDown", { n: j + 1, name })} disabled={j === c.steps.length - 1} onClick={() => change(i, (x) => ({ ...x, steps: move(x.steps, j, 1) }))}>
+                      </Button>
+                      <Button className="icon-btn" aria-label={t("nodes.terminal.quick.stepDown", { n: j + 1, name })} disabled={j === c.steps.length - 1} onClick={() => change(i, (x) => ({ ...x, steps: move(x.steps, j, 1) }))}>
                         ↓
-                      </button>
-                      <button type="button" className="icon-btn" aria-label={t("nodes.terminal.quick.removeStep", { n: j + 1, name })} onClick={() => change(i, (x) => ({ ...x, steps: x.steps.filter((_, k) => k !== j) }))}>
+                      </Button>
+                      <Button className="icon-btn" aria-label={t("nodes.terminal.quick.removeStep", { n: j + 1, name })} onClick={() => change(i, (x) => ({ ...x, steps: x.steps.filter((_, k) => k !== j) }))}>
                         ×
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ol>
-                <button type="button" className="quick-add-step" disabled={c.steps.length >= QUICK_MAX_STEPS} onClick={() => change(i, (x) => ({ ...x, steps: [...x.steps, { command: "" }] }))}>
+                <Button className="quick-add-step" disabled={c.steps.length >= QUICK_MAX_STEPS} onClick={() => change(i, (x) => ({ ...x, steps: [...x.steps, { command: "" }] }))}>
                   {t("nodes.terminal.quick.addStep")}
-                </button>
+                </Button>
               </li>
             );
           })}
         </ul>
-        <button
-          type="button"
+        <Button
           className="quick-add"
           disabled={draft.length >= QUICK_MAX_COMMANDS}
           onClick={() => setDraft((d) => [...d, { id: newId(), name: t("nodes.terminal.quick.newName"), steps: [{ command: "" }], stop_on_error: true }])}
         >
           {t("nodes.terminal.quick.add")}
-        </button>
+        </Button>
         {problems.length > 0 && (
           <ul className="quick-problems" role="alert">
             {problems.map((p, i) => (
@@ -139,14 +138,14 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
             ))}
           </ul>
         )}
-        {failure && <p role="alert">{failure}</p>}
+        {failure && <Notice kind="error">{failure}</Notice>}
         <p className="row-actions">
-          <button type="submit" className="primary" disabled={busy}>
+          <Button variant="primary" type="submit" disabled={busy}>
             {t("nodes.terminal.quick.save")}
-          </button>
-          <button type="button" onClick={onClose}>
+          </Button>
+          <Button onClick={onClose}>
             {t("nodes.terminal.quick.cancel")}
-          </button>
+          </Button>
         </p>
       </form>
     </Modal>

@@ -9,6 +9,10 @@ import type { ReactNode } from "react";
 //   hub                                     white (the hub's own server)
 export type StatusState = "ok" | "online" | "active" | "on" | "connected" | "warn" | "stale" | "failed" | "revoked" | "disabled" | "incompatible" | "off" | "offline" | "never" | "hub";
 
-export function StatusBadge({ state, children }: { state: StatusState; children: ReactNode }) {
-  return <span className={`status ${state}`}>{children}</span>;
+export function StatusBadge({ state, title, children }: { state: StatusState; title?: string; children: ReactNode }) {
+  return (
+    <span className={`status ${state}`} title={title}>
+      {children}
+    </span>
+  );
 }
