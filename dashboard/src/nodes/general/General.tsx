@@ -2,7 +2,7 @@ import { NodeUpdates } from "../../NodeUpdates";
 import type { Agent } from "../../api";
 import { DisksPanel } from "../../DisksPanel";
 import { useT } from "../../i18n";
-import { useLiveAgent } from "../../LiveProvider";
+import { useLiveAgent } from "../../live";
 import { useTelemetryPref } from "../../nodePrefs";
 import { Button, PanelBoundary } from "../../components";
 import { metricCards, visibleCards } from "../../telemetry";

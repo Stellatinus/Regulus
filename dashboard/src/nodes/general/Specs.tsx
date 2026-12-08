@@ -3,7 +3,7 @@ import { lastContact, roleLabel, statusLabel } from "../../AgentList";
 import { daysLeft } from "../../CertificateBanner";
 import { formatBytes, formatDuration } from "../../format";
 import { useT } from "../../i18n";
-import { useLiveAgent } from "../../LiveProvider";
+import { useLiveAgent } from "../../live";
 import type { Translator } from "../../widgets/registry";
 
 // Specs is the design's .specs-panel: one row for each fact, in the design's

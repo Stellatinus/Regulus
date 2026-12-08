@@ -1,5 +1,5 @@
-import type { Agent, MetricsPoint } from "./api";
-import { toAgent, toAgents, toMetricsPoint } from "./shapes";
+import type { Agent, MetricsPoint } from "../api";
+import { toAgent, toAgents, toMetricsPoint } from "../shapes";
 
 // How many reports are kept per agent; the hub keeps the same.
 export const MAX_POINTS = 3600;

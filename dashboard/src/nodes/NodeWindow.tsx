@@ -9,7 +9,7 @@ import { PowerButtons } from "../NodePower";
 import { FilesPart, TerminalPart } from "../NodeAccess";
 import { useLanguage, useT, type MessageKey } from "../i18n";
 import { PluginFrame } from "../PluginFrame";
-import { usePluginsVersion } from "../LiveProvider";
+import { usePluginsVersion } from "../live";
 import { NodeIcon, nodeTypeDef, useNodeTypes } from "../nodeTypes";
 import { EditNode } from "./EditNode";
 import { CloseIcon } from "./ServerPage";

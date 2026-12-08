@@ -1,9 +1,9 @@
 import { AuthFrame, AuthGate } from "./AuthGate";
 import { DatabaseBanner } from "./DatabaseBanner";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { ResetPage } from "./ResetPage";
 import { useRoute } from "./route";
-import { Shell } from "./Shell";
+import { Shell } from "./chrome";
 
 export function App() {
   // A reset link works without a login: the user has lost the password.
