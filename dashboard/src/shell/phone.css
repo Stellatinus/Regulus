@@ -1,0 +1,201 @@
+/* ---------- the phone layout (#619, from the phone test of #309) ----------
+   Phone width only; the desktop layout does not change. */
+.role-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.role-card {
+  width: 100%;
+  min-height: 0;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.role-card-name {
+  font-size: 14px;
+}
+
+.role-card-accounts {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.role-card-perms {
+  max-width: 100%;
+  margin-top: 2px;
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 680px) {
+  /* 1. The top bar spans the window, edge to edge, like a navigation bar. */
+  .notch-wrapper {
+    padding: 0;
+  }
+
+  .notch-shell {
+    width: 100%;
+  }
+
+  .organic-notch {
+    flex: 1 1 auto;
+    width: 100%;
+    justify-content: space-between;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: 0 10px 24px -16px rgba(0, 0, 0, 0.55), inset 0 -1px 0 var(--line);
+  }
+
+  /* 4 and 6. The controls sit next to the search field, so fewer rows stack. */
+  .control-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px;
+  }
+
+  .control-bar .control-actions {
+    display: contents;
+  }
+
+  .control-bar .search-box {
+    flex-basis: auto;
+  }
+
+  .control-bar .filter-popover {
+    left: auto;
+    right: 0;
+    width: min(296px, calc(100vw - 28px));
+  }
+
+  /* Nodes: [search] [Filters] [+] on top; the count at the left and the view
+     type at the right under them. */
+  .nodes-bar {
+    grid-template-areas:
+      "search filter add"
+      "counter view view";
+  }
+
+  .nodes-bar .search-box {
+    grid-area: search;
+  }
+
+  .nodes-bar .filter-wrapper {
+    grid-area: filter;
+  }
+
+  .nodes-bar .control-actions > .icon-btn {
+    grid-area: add;
+  }
+
+  .nodes-bar .counter-chip {
+    grid-area: counter;
+    justify-self: start;
+  }
+
+  .nodes-bar .view-switcher {
+    grid-area: view;
+    justify-self: end;
+  }
+
+  /* 5. The compact list: one row per node. Name and type icon, the type, the
+     update marker, then the state as a dot with the real elapsed time. */
+  .server-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .server-row .card-identity {
+    order: 0;
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .server-row .row-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .server-row .row-logo svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .server-row .card-sub,
+  .server-row .card-arrow,
+  .server-row .upd-pill.ok {
+    display: none;
+  }
+
+  .server-row > div:nth-child(2) {
+    order: 1;
+    flex: none;
+  }
+
+  .server-row .update-badges {
+    order: 2;
+    flex: none;
+  }
+
+  .server-row .row-status-col {
+    order: 3;
+    flex: none;
+    gap: 5px;
+  }
+
+  /* The update marker is an arrow here: the word does not fit next to the name in Italian. */
+  .server-row .upd-pill.mesh .upd-full {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .server-row .upd-pill.mesh .upd-short {
+    display: inline;
+  }
+
+  .server-row .role-pill {
+    padding: 2px 7px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  .server-row .status-pill {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  /* The word stays for screen readers; the dot and the time say it for the eye. */
+  .server-row .status-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

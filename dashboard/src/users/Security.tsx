@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import { fetchSecurity, saveSecurity, type SecuritySettings, type TwoFactorPolicy } from "../api";
+import { useT } from "../i18n";
+import { Hint, Notice } from "../components";
+import { errorMessage } from "../useApiList";
+
+// Security is where admins choose who must use two-factor authentication.
+export function Security() {
+  const t = useT();
+  const [settings, setSettings] = useState<SecuritySettings | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchSecurity(controller.signal).then(setSettings, (err: unknown) => {
+      if (!controller.signal.aborted) setError(errorMessage(err));
+    });
+    return () => controller.abort();
+  }, []);
+
+  const change = async (policy: TwoFactorPolicy) => {
+    setError("");
+    try {
+      setSettings(await saveSecurity(policy));
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  return (
+    <section aria-labelledby="security-heading" className="panel">
+      <h3 id="security-heading">{t("users.security.title")}</h3>
+      {error && <Notice kind="error">{error}</Notice>}
+      {settings && (
+        <label>
+          {t("users.security.who")}
+          <select
+            value={settings.two_factor_policy}
+            disabled={!settings.two_factor_available}
+            onChange={(e) => void change(e.target.value as TwoFactorPolicy)}
+          >
+            <option value="off">{t("users.security.nobody")}</option>
+            <option value="admins">{t("users.security.admins")}</option>
+            <option value="all">{t("users.security.all")}</option>
+          </select>
+        </label>
+      )}
+      <Hint>{t("users.security.hint")}</Hint>
+    </section>
+  );
+}

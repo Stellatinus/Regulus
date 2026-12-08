@@ -6,7 +6,7 @@ import { App } from "./App";
 import type { AuditEntry, RoleInfo, SessionInfo, User } from "./api";
 import { ResetPage } from "./ResetPage";
 import { SessionContext } from "./session";
-import { UsersPage } from "./UsersPage";
+import { UsersPage } from "./users";
 import { ADMIN_PERMISSIONS, CATALOGUE, VIEWER_PERMISSIONS } from "./test-users";
 
 const now = new Date().toISOString();

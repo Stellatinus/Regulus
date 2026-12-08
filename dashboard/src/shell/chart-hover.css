@@ -1,0 +1,92 @@
+/* ---------- reading a chart at a point (#615) ----------
+   ChartHover.tsx: a dashed vertical line under the pointer, a mark on each
+   series and a label with the value and its time. Used by the charts of the
+   widgets and by the sparklines of the node window. */
+.chart-hover {
+  position: relative;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.chart-hover:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.sparkline-plot {
+  width: 100%;
+  height: 100%;
+}
+
+.sparkline-box {
+  overflow: visible;
+}
+
+.chart-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--line-3);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.chart-mark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--surface);
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.chart-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  min-width: max-content;
+  max-width: 16rem;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  box-shadow: var(--shadow-pop);
+  font-size: 11.5px;
+  line-height: 1.35;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.chart-tip.start {
+  transform: none;
+}
+
+.chart-tip.end {
+  transform: translateX(-100%);
+}
+
+.chart-tip-time {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.chart-tip-value {
+  font-family: var(--f-mono);
+  font-weight: 600;
+}
+
+.chart-tip-note {
+  font-size: 10.5px;
+  color: var(--muted);
+}

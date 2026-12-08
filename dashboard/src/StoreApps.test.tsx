@@ -5,7 +5,7 @@ import { type StoreApp, type StoreCatalog, type User } from "./api";
 import { LanguageProvider } from "./i18n";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
-import { StorePage } from "./StorePage";
+import { StorePage } from "./store";
 
 const user = (permissions: string[]): User => ({ username: "eve", role: "admin", permissions, created_at: "", disabled: false, two_factor: false });
 

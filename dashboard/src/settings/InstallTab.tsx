@@ -1,4 +1,4 @@
-import { HostCheck, needsInstaller, useUpdateStatus } from "../UpdatesPage";
+import { HostCheck, needsInstaller, useUpdateStatus } from "../updates";
 import { repairHost } from "../api";
 import { Card, Notice } from "../components";
 import { useT } from "../i18n";

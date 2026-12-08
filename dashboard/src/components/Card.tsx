@@ -23,7 +23,7 @@ export interface CardProps {
 }
 
 export function Card({ title, headingId, description, actions, variant = "plain", stack, as = "div", onSubmit, children }: CardProps) {
-  const cls = ["settings-card", variant === "ruled" && "account-card"].filter(Boolean).join(" ");
+  const cls = ["settings-card", variant === "ruled" && (stack ? "ruled-stack" : "account-card")].filter(Boolean).join(" ");
   const head = !title ? null : variant === "ruled" ? (
       <div className="settings-card-head">
         <h3 id={headingId} className="settings-card-title">

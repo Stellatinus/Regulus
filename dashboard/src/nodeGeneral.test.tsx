@@ -5,7 +5,7 @@ import type { Agent, MetricsPoint, User } from "./api";
 import { FakeSocket } from "./fake-socket";
 import { LanguageProvider } from "./i18n";
 import { LiveProvider } from "./LiveProvider";
-import { ServerPage } from "./ServerPage";
+import { ServerPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
