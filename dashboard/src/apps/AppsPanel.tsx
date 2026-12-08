@@ -3,7 +3,7 @@ import { can, controlApp, fetchAgents, fetchApps, installAppsRuntime, refreshApp
 import { useT } from "../i18n";
 import { useSession } from "../session";
 import { Button, Notice, PageHeader } from "../components";
-import { AutomatedAppBuilder } from "../AutomatedApp";
+import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText, NoAnswer, withDeadline } from "../AppsShared";
