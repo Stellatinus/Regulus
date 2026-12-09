@@ -155,6 +155,11 @@ type agent struct {
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
+	// aptProg is what the root helper says it is doing during an apt operation
+	// (#871): the last progress read, and the one the hub was told (this
+	// session's loop only).
+	aptProg         *agentv1.AptProgress
+	aptProgReported *agentv1.AptProgress
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -259,6 +264,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	reported := a.lastUpdateResult()
 	// A new connection tells the hub the state of the packages again.
 	a.aptReported = nil
+	a.aptProgReported = nil
 	a.apps.mu.Lock()
 	a.apps.reported = ""
 	a.apps.mu.Unlock()
@@ -415,7 +421,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			}
 			switch k := cmd.GetKind().(type) {
 			case *agentv1.Command_AptRefresh:
-				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, results)
+				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, nil, results)
 				continue
 			case *agentv1.Command_AppRequest:
 				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
@@ -434,10 +440,14 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 				continue
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
-				if k.AptUpgrade.GetSecurityOnly() {
+				switch {
+				case len(k.AptUpgrade.GetPackages()) > 0:
+					// Only the chosen packages (#711); the helper checks every name.
+					op = apt.OpUpgradeSelected
+				case k.AptUpgrade.GetSecurityOnly():
 					op = apt.OpUpgradeSecurity
 				}
-				a.startApt(ctx, cmd.GetId(), op, results)
+				a.startApt(ctx, cmd.GetId(), op, k.AptUpgrade.GetPackages(), results)
 				continue
 			}
 			res := a.runCommand(cmd, heartbeat, metrics)
@@ -493,6 +503,12 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if newApt {
 		hb.Apt = apState
 	}
+	// The package the helper is working on goes when it changed (#871).
+	prog := a.aptProgress()
+	newProg := prog != nil && !proto.Equal(prog, a.aptProgReported)
+	if newProg {
+		hb.AptProgress = prog
+	}
 	appsState := a.appsForHeartbeat(context.Background())
 	if appsState != nil {
 		hb.Apps = appsState
@@ -516,6 +532,9 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	}
 	if newApt {
 		a.aptReported = apState
+	}
+	if newProg {
+		a.aptProgReported = prog
 	}
 	return nil
 }

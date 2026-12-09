@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -30,16 +31,20 @@ type Runner interface {
 // the output can be read, and no questions asked.
 type ExecRunner struct{}
 
-// Run implements Runner.
-func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Env = []string{
+func execEnv() []string {
+	return []string{
 		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
 		"LC_ALL=C",
 		"LANG=C",
 		"DEBIAN_FRONTEND=noninteractive",
 		"APT_LISTCHANGES_FRONTEND=none",
 	}
+}
+
+// Run implements Runner.
+func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = execEnv()
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
@@ -174,6 +179,15 @@ func (o Observer) Observe(ctx context.Context) (State, error) {
 			pkgs = append(pkgs, Package{Name: u.Name, Old: u.Old, New: u.New, Security: u.Security()})
 		}
 	}
+	// The package named "regulus" is never offered (#683, rule of #298): it is
+	// shown as left alone, like a held package.
+	pkgs = slices.DeleteFunc(pkgs, func(p Package) bool {
+		if Protected(p.Name) {
+			keptBack = append(keptBack, p.Name)
+			return true
+		}
+		return false
+	})
 	st.Held = len(sortedUnique(keptBack))
 	sort.SliceStable(pkgs, func(i, j int) bool {
 		if pkgs[i].Security != pkgs[j].Security {

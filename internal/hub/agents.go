@@ -90,6 +90,11 @@ type AgentInfo struct {
 	Apt *agentv1.AptState
 	// AptAt is when the hub received it.
 	AptAt time.Time
+	// AptProgress is the last progress of an apt operation the agent reported
+	// (Heartbeat.apt_progress, #871), and AptProgressAt when the hub received
+	// it; nil from an agent that does not report each package.
+	AptProgress   *agentv1.AptProgress
+	AptProgressAt time.Time
 	// Apps is what the node said about its container runtime and its apps
 	// (Heartbeat.apps); nil until it says, which is also what an agent older
 	// than the field looks like.
@@ -459,6 +464,9 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.storeSSHReportLocked(sess, p.Heartbeat.GetSshAccess())
 		if apState != nil {
 			sess.info.Apt, sess.info.AptAt = apState, now
+		}
+		if pr := p.Heartbeat.GetAptProgress(); pr != nil && !sess.info.UpdateOnly && sanitizeAptProgress(pr) {
+			sess.info.AptProgress, sess.info.AptProgressAt = pr, now
 		}
 		if keep && !proto.Equal(sess.info.UpdateResult, res) {
 			// The helper wrote a new result while this session lives (#411):

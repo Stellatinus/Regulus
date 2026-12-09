@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { type AptRun, type AptServer } from "../api";
+import { type AptRun, type AptScope, type AptServer } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, StatusBadge } from "../components";
+import { Button, PickList, StatusBadge } from "../components";
 import { ServerRow, runMessage } from "./rows";
 
 // How many package names a card shows before "+N more".
@@ -15,13 +15,17 @@ export function AptCard({
   busy,
   onRefresh,
   onUpgrade,
+  onUpgradeSelected,
 }: {
   row: ServerRow;
   info: AptServer | undefined;
   run: AptRun | null;
   busy: boolean;
   onRefresh: () => void;
-  onUpgrade: (scope: "security" | "all") => void;
+  onUpgrade: (scope: Exclude<AptScope, "selected">) => void;
+  // The packages ticked in the card, to upgrade only those (#711). A card that
+  // gives no handler (the bulk bar) offers no choice.
+  onUpgradeSelected?: (names: string[]) => void;
 }) {
   const t = useT();
   // ready is the server's packages when it reports them and has apt.
@@ -67,6 +71,13 @@ export function AptCard({
   const tags = ready?.packages ?? [];
   const [all, setAll] = useState(false);
   const shown = all ? tags : tags.slice(0, TAGS_SHOWN);
+  // Choosing packages: only names the server still lists count, so a package
+  // that was upgraded meanwhile drops out of the selection by itself.
+  const [choosing, setChoosing] = useState(false);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const listed = new Set(tags.map((p) => p.name));
+  const chosen = [...picked].filter((n) => listed.has(n));
+  const selectable = ready?.selectable === true;
 
   return (
     <div className="update-card">
@@ -125,10 +136,67 @@ export function AptCard({
                   {t("updates.apt.upgradeSecurity", { count: ready.security })}
                 </Button>
               )}
+            {ready.upgradable > 0 && onUpgradeSelected && (
+              <Button
+                className="update-run-btn apt-choose"
+                aria-expanded={choosing}
+                disabled={busy || working || !selectable}
+                title={selectable ? undefined : t("updates.apt.select.tooOld")}
+                onClick={() => setChoosing(!choosing)}
+              >
+                {choosing ? t("updates.apt.select.hide") : t("updates.apt.select.show")}
+              </Button>
+            )}
+            {choosing && selectable && onUpgradeSelected && ready.upgradable > 0 && ready.fresh && (
+              <Button
+                className="update-run-btn apt-selected"
+                disabled={busy || working || chosen.length === 0}
+                onClick={() => onUpgradeSelected?.(chosen)}
+              >
+                {t("updates.apt.upgradeSelected", { count: chosen.length })}
+              </Button>
+            )}
           </div>
         )}
       </div>
-      {shown.length > 0 && (
+      {choosing && selectable && tags.length > 0 && (
+        <PickList
+          items={tags.map((p) => ({
+            id: p.name,
+            label: p.name,
+            detail: `${p.old_version} → ${p.new_version}`,
+            tone: p.security ? ("security" as const) : undefined,
+            title: t(p.security ? "updates.apt.tagSecurity" : "updates.apt.tag", {
+              name: p.name,
+              old: p.old_version,
+              new: p.new_version,
+            }),
+          }))}
+          selected={picked}
+          onChange={setPicked}
+          disabled={busy || working}
+          ariaLabel={t("updates.apt.select.list", { name: row.name })}
+          searchLabel={t("updates.apt.select.search")}
+          clearLabel={t("updates.apt.select.clear")}
+          empty={t("updates.apt.select.empty")}
+          shortcuts={[
+            {
+              label: t("updates.apt.select.security", { count: ready?.security ?? 0 }),
+              ids: tags.filter((p) => p.security).map((p) => p.name),
+            },
+            {
+              label: t("updates.apt.select.all", { count: tags.length }),
+              ids: tags.map((p) => p.name),
+            },
+          ]}
+        />
+      )}
+      {choosing && selectable && ready && ready.upgradable > tags.length && (
+        <p className="muted">
+          {t("updates.apt.select.limit", { count: tags.length })}
+        </p>
+      )}
+      {!(choosing && selectable) && shown.length > 0 && (
         <div
           className="tag-row"
           role="list"

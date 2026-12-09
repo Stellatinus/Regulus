@@ -27,7 +27,7 @@ func ask(t *testing.T, h Helper, op string) {
 }
 
 func TestHelperIsAFixedList(t *testing.T) {
-	for _, op := range []string{OpUpdate, OpUpgrade, OpUpgradeSecurity} {
+	for _, op := range []string{OpUpdate, OpUpgrade, OpUpgradeSecurity, OpUpgradeSelected} {
 		if !ValidOp(op) {
 			t.Errorf("%q should be an operation", op)
 		}
@@ -63,7 +63,7 @@ func TestHelperUpdateRunsOnlyUpdate(t *testing.T) {
 
 func TestHelperUpgradeIsPlainUpgrade(t *testing.T) {
 	want := "apt-get -q -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold -o DPkg::Lock::Timeout=120 upgrade"
-	f := &fakeRunner{out: map[string]string{want: "3 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n"}}
+	f := &fakeRunner{out: map[string]string{cmdRootSim: ubuntuSim, want: "3 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.\n"}}
 	h := helperIn(t, f)
 	ask(t, h, OpUpgrade)
 	res, err := h.Apply(context.Background())

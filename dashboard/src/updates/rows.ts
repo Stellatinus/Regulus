@@ -1,4 +1,4 @@
-import { type Agent, type AptRunServer, type AptServer, type AptStatus } from "../api";
+import { type Agent, type AptRunServer, type AptScope, type AptServer, type AptStatus } from "../api";
 import { catalogs, useT, type MessageKey } from "../i18n";
 
 // The hub's own server has this id (internal/hub, BuiltinAgentID).
@@ -57,13 +57,20 @@ export function rowsOf(agents: Agent[] | null, apt: AptStatus | null): ServerRow
   return rows;
 }
 
-// aptCount is what an apply of this scope would upgrade on the server.
-export const aptCount = (s: AptServer | undefined, scope: "security" | "all") =>
-  !s || !s.reporting || !s.supported
-    ? 0
-    : scope === "security"
-      ? s.security
-      : s.upgradable;
+// aptCount is what an apply of this scope would upgrade on the server; for the
+// scope "selected" it is the packages chosen on it that it still lists.
+export const aptCount = (
+  s: AptServer | undefined,
+  scope: AptScope,
+  selection?: Record<string, string[]>,
+) => {
+  if (!s || !s.reporting || !s.supported) return 0;
+  if (scope === "selected") {
+    const chosen = new Set(selection?.[s.id] ?? []);
+    return s.packages.filter((p) => chosen.has(p.name)).length;
+  }
+  return scope === "security" ? s.security : s.upgradable;
+};
 
 export function runMessage(
   t: ReturnType<typeof useT>,

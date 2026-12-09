@@ -831,8 +831,17 @@ paths:
         `security` upgrades only the packages that come from a security pocket
         (`apt.upgrade_security`); `all` is `apt-get upgrade` (`apt.upgrade`): it
         never installs a package that is not installed, removes one, or upgrades the
-        distribution release, and it does not restart the machine. The request names
-        servers and a scope, never a package. It needs `confirm: true` (the
+        distribution release, and it does not restart the machine. `selected`
+        (#711) upgrades only the packages named in `packages` (by server id, the
+        names the server last reported as installed and upgradable): a name that is
+        not in that list, is held, is the package `regulus` or does not look like
+        a package name is refused whole with `400` `apt_unknown_package`, a chosen
+        server with no name with `400` `apt_no_packages`, and a server whose agent
+        is too old with `409` `apt_selection_unsupported`; `packages` with another
+        scope is `400` `apt_scope`. The root helper checks every name again against
+        its own reading and never installs a new package or removes one. The audit
+        log records the servers and never a package name. Without `selected` the
+        request names servers and a scope, never a package. It needs `confirm: true` (the
         administrator's yes after seeing the list of packages), and every chosen
         server with something to upgrade must have had its lists refreshed within
         the last hour (`apt_refresh_required`, 409): refresh first. 409 as well
@@ -852,8 +861,14 @@ paths:
                 agents:
                   type: array
                   items: { type: string }
-                scope: { type: string, enum: [security, all] }
+                scope: { type: string, enum: [security, all, selected] }
                 confirm: { type: boolean }
+                packages:
+                  type: object
+                  description: Only with the scope `selected`; the package names to upgrade on each chosen server.
+                  additionalProperties:
+                    type: array
+                    items: { type: string }
       responses:
         "202":
           description: The apply started.
@@ -3824,8 +3839,9 @@ components:
         reboot_required: { type: boolean, description: /var/run/reboot-required exists. The hub never restarts a server. }
         packages:
           type: array
-          description: At most 200, security updates first.
+          description: At most 200, security updates first. Held packages and the package `regulus` are never listed.
           items: { $ref: "#/components/schemas/AptPackage" }
+        selectable: { type: boolean, description: The agent can upgrade only chosen packages (#711). False from an older agent. }
         fresh: { type: boolean, description: The lists were refreshed within the last hour; an apply needs it. }
     AptPackage:
       type: object
@@ -3840,7 +3856,7 @@ components:
       required: [kind, state, servers, started_at, finished_at]
       properties:
         kind: { type: string, enum: [refresh, apply] }
-        scope: { type: string, enum: [security, all], description: Only for an apply. }
+        scope: { type: string, enum: [security, all, selected], description: Only for an apply. }
         state: { type: string, enum: [running, done, failed, stopped] }
         servers:
           type: array
@@ -3858,6 +3874,16 @@ components:
         message: { type: string, description: What happened, in English (the helper's own words for a failure). }
         code: { type: string, description: A code for a translation of `message`; see `updates.apt.msg.<code>` in the dashboard. }
         args: { type: object, additionalProperties: { type: string } }
+        selected: { type: integer, description: How many packages were chosen on this server (scope `selected`); the names are not kept in the run. }
+        progress:
+          type: object
+          description: What the root helper is doing on this server during an apply (#871), live while it works and final afterwards. Absent when the agent does not report each package.
+          required: [done, total, finished]
+          properties:
+            current: { type: string, description: The package being unpacked or configured; absent between two. }
+            done: { type: array, items: { type: string }, description: The packages finished, in order (at most 400). }
+            total: { type: integer, description: How many packages the operation upgrades; 0 when not known. }
+            finished: { type: boolean }
     UpdateApplyResult:
       type: object
       required: [version, outcome, at]

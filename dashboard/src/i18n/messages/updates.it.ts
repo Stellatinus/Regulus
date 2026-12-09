@@ -357,6 +357,19 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.apt.refreshing": "Aggiornamento…",
   "updates.apt.upgrade": "Aggiorna tutti ({count})",
   "updates.apt.upgradeSecurity": "Solo sicurezza ({count})",
+  "updates.apt.upgradeSelected": "Aggiorna i selezionati ({count})",
+  "updates.apt.select.show": "Scegli i pacchetti",
+  "updates.apt.select.hide": "Nascondi la scelta",
+  "updates.apt.select.tooOld":
+    "L'agente di questo server è troppo vecchio per aggiornare pacchetti scelti. Aggiornalo (Regulus Mesh, sotto).",
+  "updates.apt.select.list": "Pacchetti di {name} da aggiornare",
+  "updates.apt.select.search": "Cerca pacchetti",
+  "updates.apt.select.clear": "Deseleziona",
+  "updates.apt.select.empty": "Nessun pacchetto corrisponde.",
+  "updates.apt.select.security": "Seleziona sicurezza ({count})",
+  "updates.apt.select.all": "Seleziona tutti ({count})",
+  "updates.apt.select.limit":
+    "Solo i primi {count} pacchetti aggiornabili sono elencati e si possono scegliere; gli altri non sono offerti qui.",
   "updates.apt.working": "In corso…",
   "updates.apt.more": "+{count} altri",
   "updates.apt.tag": "{name}: da {old} a {new}",
@@ -365,6 +378,9 @@ export const updatesIt: Record<keyof typeof updates, string> = {
 
   "updates.apt.confirm.titleSecurity": "Applica gli aggiornamenti di sicurezza",
   "updates.apt.confirm.titleAll": "Applica tutti gli aggiornamenti",
+  "updates.apt.confirm.titleSelected": "Aggiorna i pacchetti scelti",
+  "updates.apt.confirm.dryRunSelected":
+    "Prova a secco: solo i pacchetti che hai scelto, all'ultima lettura di {name}. Non è stato ancora cambiato nulla. Prima di installare qualcosa il server simula di nuovo questo aggiornamento esatto (apt-get -s --only-upgrade) e lo rifiuta se servisse un pacchetto nuovo o ne togliesse uno.",
   "updates.apt.confirm.intro":
     "Questo aggiorna pacchetti già installati su {count} server, uno alla volta, e si ferma al primo errore. Non installa programmi nuovi, non ne rimuove, non cambia la versione della distribuzione e non riavvia nessun server.",
   "updates.apt.confirm.introOne":
@@ -388,6 +404,10 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.apt.run.refresh": "Aggiornamento delle liste dei pacchetti",
   "updates.apt.run.applySecurity": "Applicazione degli aggiornamenti di sicurezza",
   "updates.apt.run.applyAll": "Applicazione di tutti gli aggiornamenti",
+  "updates.apt.run.applySelected": "Aggiornamento dei pacchetti scelti",
+  "updates.apt.run.now": "installa {name} ({done} fatti)",
+  "updates.apt.run.nowOf": "installa {name} ({done} di {total} fatti)",
+  "updates.apt.run.nowShort": "installa {name}",
   "updates.apt.run.running": "in corso",
   "updates.apt.run.done": "terminata",
   "updates.apt.run.failed": "fermata da un errore",

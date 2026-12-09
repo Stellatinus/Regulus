@@ -356,6 +356,19 @@ export const updates = {
   "updates.apt.refreshing": "Refreshing…",
   "updates.apt.upgrade": "Upgrade all ({count})",
   "updates.apt.upgradeSecurity": "Security only ({count})",
+  "updates.apt.upgradeSelected": "Upgrade selected ({count})",
+  "updates.apt.select.show": "Choose packages",
+  "updates.apt.select.hide": "Hide the choice",
+  "updates.apt.select.tooOld":
+    "The agent of this server is too old to upgrade chosen packages. Update it (Regulus Mesh, below).",
+  "updates.apt.select.list": "Packages of {name} to upgrade",
+  "updates.apt.select.search": "Search packages",
+  "updates.apt.select.clear": "Clear",
+  "updates.apt.select.empty": "No package matches.",
+  "updates.apt.select.security": "Select security ({count})",
+  "updates.apt.select.all": "Select all ({count})",
+  "updates.apt.select.limit":
+    "Only the first {count} upgradable packages are listed and can be chosen; the others are not offered here.",
   "updates.apt.working": "Working…",
   "updates.apt.more": "+{count} more",
   "updates.apt.tag": "{name}: {old} to {new}",
@@ -364,6 +377,9 @@ export const updates = {
 
   "updates.apt.confirm.titleSecurity": "Apply security updates",
   "updates.apt.confirm.titleAll": "Apply all updates",
+  "updates.apt.confirm.titleSelected": "Upgrade the chosen packages",
+  "updates.apt.confirm.dryRunSelected":
+    "Dry run: only the packages you chose, at the last reading of {name}. Nothing has been changed yet. Before it installs anything the server simulates this exact upgrade again (apt-get -s --only-upgrade) and refuses it if it would need a new package or remove one.",
   "updates.apt.confirm.intro":
     "This upgrades packages that are already installed on {count} servers, one at a time, and stops at the first failure. It does not install new programs, remove any, upgrade the distribution release or restart a server.",
   "updates.apt.confirm.introOne":
@@ -387,6 +403,10 @@ export const updates = {
   "updates.apt.run.refresh": "Refreshing package lists",
   "updates.apt.run.applySecurity": "Applying security updates",
   "updates.apt.run.applyAll": "Applying all updates",
+  "updates.apt.run.applySelected": "Upgrading the chosen packages",
+  "updates.apt.run.now": "installing {name} ({done} done)",
+  "updates.apt.run.nowOf": "installing {name} ({done} of {total} done)",
+  "updates.apt.run.nowShort": "installing {name}",
   "updates.apt.run.running": "in progress",
   "updates.apt.run.done": "finished",
   "updates.apt.run.failed": "stopped by a failure",

@@ -16,17 +16,31 @@ import (
 
 // The operations the root helper knows. This is the whole list: a request
 // names one of them, and anything else is refused. There is no operation that
-// takes a package name, a repository or a command line.
+// takes a repository or a command line. Only apt.upgrade_selected takes package
+// names (#711), and each of them is checked against the helper's own reading of
+// what is installed and upgradable before it reaches apt-get.
 const (
 	OpUpdate          = "apt.update"
 	OpUpgrade         = "apt.upgrade"
 	OpUpgradeSecurity = "apt.upgrade_security"
+	OpUpgradeSelected = "apt.upgrade_selected"
 )
+
+// NeverUpgrade is the package no operation may touch (#298, #683): Regulus
+// updates itself through its signed releases, never through apt.
+const NeverUpgrade = "regulus"
+
+// Protected reports whether name is a package the helper never upgrades and
+// the lists never offer: "regulus", on any architecture.
+func Protected(name string) bool {
+	name, _, _ = strings.Cut(strings.TrimSpace(name), ":")
+	return name == NeverUpgrade
+}
 
 // ValidOp reports whether op is one of the fixed operations.
 func ValidOp(op string) bool {
 	switch op {
-	case OpUpdate, OpUpgrade, OpUpgradeSecurity:
+	case OpUpdate, OpUpgrade, OpUpgradeSecurity, OpUpgradeSelected:
 		return true
 	}
 	return false
@@ -48,7 +62,17 @@ const (
 	CodeNothingSecurity = "apt_nothing_security" //
 	CodeNotSupported    = "apt_not_supported"    //
 	CodeTimeout         = "apt_timeout"          // op
+	// A chosen package that is not installed and upgradable on this machine,
+	// that is held, or that is the one package that is never upgraded (#711,
+	// #683); a chosen upgrade that would install a new package; a chosen
+	// upgrade with no name in it.
+	CodeUnknownPackage  = "apt_unknown_package"   // package
+	CodeNeedsNew        = "apt_would_install_new" // package
+	CodeNothingSelected = "apt_nothing_selected"  //
 )
+
+// MaxSelected is how many packages one request may name.
+const MaxSelected = 500
 
 const (
 	requestName = "request.json"
@@ -66,6 +90,9 @@ type Request struct {
 	Op          string    `json:"op"`
 	RequestedBy string    `json:"requested_by,omitempty"`
 	RequestedAt time.Time `json:"requested_at"`
+	// Packages are the names to upgrade, for apt.upgrade_selected only; any
+	// other operation ignores them. The helper never takes them on trust.
+	Packages []string `json:"packages,omitempty"`
 }
 
 // Result is what the helper reports; the agent reads it. Like the update
@@ -201,12 +228,48 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 	run := h.runner()
 	var out []byte
 	var err error
+	// trk reports each package as apt works on it (#871); nil for an operation
+	// that installs nothing, and for a runner that cannot (a test's).
+	var trk *tracker
+	install := func(total int, words ...string) {
+		args := append([]string{}, upgradeOptions...)
+		sr, live := run.(StatusRunner)
+		if live {
+			trk = newTracker(h.Dir, req.ID, total, h.now)
+			args = append(args, "-o", "APT::Status-Fd=3")
+		}
+		args = append(args, words...)
+		if live {
+			out, err = sr.RunStatus(ctx, trk.onStatus, "apt-get", args...)
+			return
+		}
+		out, err = run.Run(ctx, "apt-get", args...)
+	}
+	only := []string{"--only-upgrade", "--no-remove", "install"}
 	switch req.Op {
 	case OpUpdate:
 		out, err = run.Run(ctx, "apt-get", "-q", "-o", "DPkg::Lock::Timeout=120", "update")
 	case OpUpgrade:
-		args := append(append([]string{}, upgradeOptions...), "upgrade")
-		out, err = run.Run(ctx, "apt-get", args...)
+		var names []string
+		var total int
+		names, total, err = h.upgradeNames(ctx)
+		if err != nil {
+			out = []byte(err.Error())
+			break
+		}
+		if names == nil {
+			install(total, "upgrade")
+			break
+		}
+		// The upgrade would include the package that is never upgraded:
+		// upgrade the others by name.
+		if len(names) == 0 {
+			res.Outcome, res.Code, res.At = OutcomeDone, CodeNothingSelected, h.now()
+			res.Message = "there is nothing to upgrade"
+			_ = writeResult(h.Dir, res)
+			return res, nil
+		}
+		install(total, append(only, names...)...)
 	case OpUpgradeSecurity:
 		var names []string
 		names, err = h.securityNames(ctx)
@@ -222,9 +285,16 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 		}
 		// --only-upgrade: a package that is not installed is not installed by
 		// this. --no-remove: nothing is removed to make room.
-		args := append(append([]string{}, upgradeOptions...), "--only-upgrade", "--no-remove", "install")
-		args = append(args, names...)
-		out, err = run.Run(ctx, "apt-get", args...)
+		install(len(names), append(only, names...)...)
+	case OpUpgradeSelected:
+		names, serr := h.checkSelected(ctx, req.Packages)
+		if serr != nil {
+			return fail(serr.code, serr.msg, serr.kv...)
+		}
+		install(len(names), append(only, names...)...)
+	}
+	if trk != nil {
+		trk.finish()
 	}
 	res.Output = tail(string(out), outputTail)
 	if ctx.Err() != nil {
@@ -258,7 +328,7 @@ func (h Helper) securityNames(ctx context.Context) ([]string, error) {
 	}
 	var names []string
 	for _, u := range ParseUpgradable(string(out)) {
-		if u.Security() && !held[u.Name] && ValidName(u.Name) {
+		if u.Security() && !held[u.Name] && ValidName(u.Name) && !Protected(u.Name) {
 			names = append(names, u.Name)
 		}
 	}
