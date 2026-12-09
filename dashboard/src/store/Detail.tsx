@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { diagnoseStorePlugin, type StoreDiagnosis, type StoreProgress, type StorePlugin } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button } from "../components";
+import { Button, Modal } from "../components";
 import { PermissionsAndNeeds } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
 import { CatalogIcon, Channel } from "./PluginCard";
@@ -28,7 +28,6 @@ export function Detail({
   onClose: () => void;
 }) {
   const t = useT();
-  const ref = useRef<HTMLDialogElement>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Repair (#573) first says what is wrong, and changes nothing until asked.
   const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(
@@ -36,12 +35,6 @@ export function Detail({
   );
   const v = offered(p);
   const busy = working !== null;
-  useEffect(() => {
-    const d = ref.current;
-    if (d && typeof d.showModal === "function" && !d.open) d.showModal();
-    else if (d && !d.open) d.setAttribute("open", "");
-  }, []);
-
   const diagnose = () =>
     diagnoseStorePlugin(p.id).then(
       (diagnosis) => setRepair({ state: "ready", diagnosis }),
@@ -59,7 +52,7 @@ export function Detail({
 
   const needs = needsOf(v);
   return (
-    <dialog ref={ref} className="store-detail" aria-labelledby="store-detail-title" onClose={onClose} onCancel={onClose}>
+    <Modal labelId="store-detail-title" className="store-detail" onClose={onClose}>
       <div className="catalog-head">
         <div className="catalog-identity">
           <CatalogIcon plugin={p} />
@@ -214,6 +207,6 @@ export function Detail({
           </Button>
         )}
       </div>
-    </dialog>
+    </Modal>
   );
 }

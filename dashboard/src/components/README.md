@@ -7,6 +7,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | Component | Use |
 |---|---|
 | `Modal`, `useModal`, `Layer`, `DetailsDialog` | a dialog over the page; the full content of something |
+| `Dialog`, `DialogActions` | a question or form over the page: `title`, `description`, `onSubmit` or `onConfirm`, `busy`, `error`, `submitLabel`, `cancelLabel`, `danger`, `footer`; `DialogActions` is the row of buttons (`flush`) |
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |
 | `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
@@ -30,4 +31,4 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
 | `SecurityMeter` | the state line of the security card, with a switch |
 
-`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header or a status badge. Still to come with #827: `SegmentedTabs`, a table component, `Dialog` forms.
+`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header or a status badge. Still to come with #827: `SegmentedTabs`, a table component.
