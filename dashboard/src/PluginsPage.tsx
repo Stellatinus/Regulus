@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./LiveProvider";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Modal, Notice, StatusBadge, type StatusState } from "./components";
+import { Button, Dialog, Notice, StatusBadge, type StatusState } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -185,19 +185,17 @@ function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
       )}
       <PluginRows plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
       {asking && (
-        <Modal labelId="remove-plugin-title" onClose={() => setAsking(null)}>
-          <h3 id="remove-plugin-title">{t("store.confirmRemove.title", { name: asking.id })}</h3>
-          <p>{t("store.confirmRemove.body", { name: asking.id })}</p>
+        <Dialog
+          title={t("store.confirmRemove.title", { name: asking.id })}
+          description={t("store.confirmRemove.body", { name: asking.id })}
+          onClose={() => setAsking(null)}
+          cancelLabel={t("store.confirmRemove.no")}
+          danger="solid"
+          submitLabel={t("store.confirmRemove.yes", { name: asking.id })}
+          onConfirm={() => void remove(asking)}
+        >
           <p className="muted">{t("plugins.remove.refusal")}</p>
-          <div className="dialog-actions">
-            <Button onClick={() => setAsking(null)}>
-              {t("store.confirmRemove.no")}
-            </Button>
-            <Button variant="danger-solid" onClick={() => void remove(asking)}>
-              {t("store.confirmRemove.yes", { name: asking.id })}
-            </Button>
-          </div>
-        </Modal>
+        </Dialog>
       )}
     </>
   );

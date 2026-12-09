@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { can, controlApp, fetchAgents, fetchApps, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsOverview } from "../api";
 import { useT } from "../i18n";
 import { useSession } from "../session";
-import { Button, Notice, PageHeader } from "../components";
+import { Button, DialogActions, Notice, PageHeader } from "../components";
 import { AutomatedAppBuilder } from "../AutomatedApp";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
@@ -191,14 +191,14 @@ export function AppsPanel() {
             </div>
           )}
           <PageHeader level={4} title={t("apps.list.title")} actions={
-            <div className="dialog-actions" style={{ marginTop: 0 }}>
+            <DialogActions flush>
                   <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
                     {t("apps.add")}
                   </Button>
                   <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
                     {t("apps.automated.add")}
                   </Button>
-                </div>
+                </DialogActions>
           } />
           {data.apps.length === 0 ? (
             <p>{t("apps.list.empty")}</p>

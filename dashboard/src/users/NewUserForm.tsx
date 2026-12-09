@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createUser, type PasswordReset, type Role, type RoleInfo } from "../api";
 import { useT } from "../i18n";
-import { Button, CopyButton, Notice } from "../components";
+import { Button, CopyButton, Dialog } from "../components";
 import { errorMessage } from "../useApiList";
 import { RoleOptions } from "./UserTable";
 
@@ -48,8 +48,7 @@ export function NewUserForm({ roles, onCreated, onCancel }: { roles: RoleInfo[];
   };
 
   return (
-    <form onSubmit={(e) => void submit(e)}>
-      <h3 id="new-user-title">{t("users.add.title")}</h3>
+    <Dialog title={t("users.add.title")} onClose={onCancel} onSubmit={(e) => void submit(e)} busy={busy} error={error} cancelLabel={t("ui.cancel")} submitLabel={t("users.add.submit")}>
       <label>
         {t("users.add.username")}
         <input value={username} onChange={(e) => { setUsername(e.target.value); setError(""); }} autoComplete="off" required />
@@ -64,15 +63,6 @@ export function NewUserForm({ roles, onCreated, onCancel }: { roles: RoleInfo[];
           <RoleOptions roles={roles} current="viewer" />
         </select>
       </label>
-      {error && <Notice kind="error">{error}</Notice>}
-      <div className="dialog-actions">
-        <Button onClick={onCancel}>
-          {t("ui.cancel")}
-        </Button>
-        <Button type="submit" disabled={busy}>
-          {t("users.add.submit")}
-        </Button>
-      </div>
-    </form>
+    </Dialog>
   );
 }

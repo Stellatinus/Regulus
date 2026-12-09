@@ -1,6 +1,6 @@
 import { type AppsApp } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button } from "../components";
+import { Button, DialogActions } from "../components";
 import { loadAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { portText } from "../AppsShared";
 
@@ -35,7 +35,7 @@ export function AppsTable({ apps, disabled, onControl, onRemove, node, onRequest
                 {(a.ports ?? []).length === 0 ? "–" : (a.ports ?? []).map((p) => <div key={`${p.service}${portText(p)}`}>{portText(p)}</div>)}
               </td>
               <td data-label={t("apps.column.actions")}>
-                <div className="dialog-actions">
+                <DialogActions>
                   {a.status !== "running" && (
                     <Button className="install-btn" disabled={disabled} aria-label={label("start")} onClick={() => onControl(a, "start")}>
                       {t("apps.action.start")}
@@ -59,7 +59,7 @@ export function AppsTable({ apps, disabled, onControl, onRemove, node, onRequest
                   <Button className="install-btn danger-ghost" disabled={disabled} aria-label={label("remove")} onClick={() => onRemove(a)}>
                     {t("apps.action.remove")}
                   </Button>
-                </div>
+                </DialogActions>
               </td>
             </tr>
           );

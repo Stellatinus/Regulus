@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import {
   QUICK_MAX_COMMANDS,
   QUICK_MAX_COMMAND_LENGTH,
@@ -10,7 +10,7 @@ import {
 import { useT } from "./i18n";
 import { validateQuickCommands, type QuickProblem } from "./terminalChain";
 import { newId } from "./terminalLayout";
-import { Button, Hint, Modal, Notice } from "./components";
+import { Button, Dialog, Hint } from "./components";
 
 // The editor of the quick commands of the user: a list of commands, each with
 // a name, an ordered list of steps (one line each) and a stop-on-error switch.
@@ -26,7 +26,6 @@ const move = <T,>(list: T[], from: number, delta: -1 | 1): T[] => {
 
 export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: QuickCommand[]; onClose: () => void; onSaved: (list: QuickCommand[]) => void }) {
   const t = useT();
-  const titleId = useId();
   const [draft, setDraft] = useState<QuickCommand[]>(() => commands.map((c) => ({ ...c, steps: c.steps.map((s) => ({ ...s })) })));
   const [problems, setProblems] = useState<QuickProblem[]>([]);
   const [failure, setFailure] = useState<string | null>(null);
@@ -66,9 +65,18 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
   };
 
   return (
-    <Modal labelId={titleId} onClose={onClose} className="quick-editor">
-      <form onSubmit={submit} noValidate>
-        <h3 id={titleId}>{t("nodes.terminal.quick.title")}</h3>
+    <Dialog
+      title={t("nodes.terminal.quick.title")}
+      onClose={onClose}
+      onSubmit={submit}
+      noValidate
+      className="quick-editor"
+      busy={busy}
+      error={failure}
+      submitVariant="primary"
+      submitLabel={t("nodes.terminal.quick.save")}
+      cancelLabel={t("nodes.terminal.quick.cancel")}
+    >
         <Hint>{t("nodes.terminal.quick.intro")}</Hint>
         <ul className="quick-list">
           {draft.map((c, i) => {
@@ -138,16 +146,6 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
             ))}
           </ul>
         )}
-        {failure && <Notice kind="error">{failure}</Notice>}
-        <p className="row-actions">
-          <Button variant="primary" type="submit" disabled={busy}>
-            {t("nodes.terminal.quick.save")}
-          </Button>
-          <Button onClick={onClose}>
-            {t("nodes.terminal.quick.cancel")}
-          </Button>
-        </p>
-      </form>
-    </Modal>
+    </Dialog>
   );
 }

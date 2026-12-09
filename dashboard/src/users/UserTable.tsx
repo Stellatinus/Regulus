@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { createReset, deleteUser, fetchUsers, resetUserTwoFactor, updateUser, type PasswordReset, type Role, type RoleInfo, type User } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, ConfirmButton, Modal, Notice, RowActions, StatusBadge, useModal } from "../components";
+import { Button, ConfirmButton, Notice, RowActions, StatusBadge, useModal } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
@@ -135,16 +135,14 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
       )}
       {reset && <ResetLink reset={reset} onClose={() => setReset(null)} />}
       {add.open && (
-        <Modal labelId="new-user-title" onClose={add.hide}>
-          <NewUserForm
-            roles={roles}
-            onCreated={() => {
-              add.hide();
-              reload();
-            }}
-            onCancel={add.hide}
-          />
-        </Modal>
+        <NewUserForm
+          roles={roles}
+          onCreated={() => {
+            add.hide();
+            reload();
+          }}
+          onCancel={add.hide}
+        />
       )}
     </>
   );

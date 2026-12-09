@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSharedAgents } from "./agents";
 import { displayName } from "./AgentList";
 import { useT, type MessageKey } from "./i18n";
-import { Button, Card, ConfirmButton, PageHeader } from "./components";
+import { Button, Card, ConfirmButton, DialogActions, PageHeader } from "./components";
 
 // The automation designer (design system v3): a list of automations and an
 // editor with a trigger, the nodes it watches, a condition and a list of
@@ -264,14 +264,14 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
         <p className="notice warn" role="note">
           {t("automations.draftNotice")}
         </p>
-        <div className="dialog-actions">
+        <DialogActions>
           <Button onClick={onCancel}>
             {t("ui.cancel")}
           </Button>
           <Button type="submit" disabled={!valid}>
             {t("automations.editor.save")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </section>
   );

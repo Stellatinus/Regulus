@@ -215,6 +215,10 @@
   margin-top: 8px;
 }
 
+.dialog-actions.flush {
+  margin-top: 0;
+}
+
 .settings-row {
   display: flex;
   align-items: center;

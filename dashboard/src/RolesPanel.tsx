@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
+import { Button, ConfirmButton, DetailsDialog, Dialog, Hint, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
 import { PlusButton } from "./users";
 import { errorMessage } from "./useApiList";
 
@@ -181,18 +181,16 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
         />
       )}
       {add.open && (
-        <Modal labelId="new-role-title" onClose={add.hide}>
-          <RoleForm
-            role={null}
-            inDialog
-            permissions={permissions}
-            onDone={() => {
-              add.hide();
-              onChanged();
-            }}
-            onCancel={add.hide}
-          />
-        </Modal>
+        <RoleForm
+          role={null}
+          inDialog
+          permissions={permissions}
+          onDone={() => {
+            add.hide();
+            onChanged();
+          }}
+          onCancel={add.hide}
+        />
       )}
     </section>
   );
@@ -246,17 +244,8 @@ function RoleForm({
     }
   };
 
-  return (
-    <form
-      className={inDialog ? undefined : "panel"}
-      onSubmit={(e) => void submit(e)}
-      aria-label={inDialog ? undefined : role ? t("users.roles.formLabel", { name: role.name }) : t("users.roles.add")}
-    >
-      {inDialog ? (
-        <h3 id="new-role-title">{t("users.roles.add")}</h3>
-      ) : (
-        <h4>{role ? t("users.roles.formTitle", { name: role.name }) : t("users.roles.add")}</h4>
-      )}
+  const fields = (
+    <>
       <label>
         {t("users.roles.name")}
         <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="off" required />
@@ -276,6 +265,19 @@ function RoleForm({
           </label>
         ))}
       </fieldset>
+    </>
+  );
+  if (inDialog) {
+    return (
+      <Dialog title={t("users.roles.add")} onClose={onCancel} onSubmit={(e) => void submit(e)} busy={busy} error={error} cancelLabel={t("users.roles.cancel")} submitLabel={t("users.roles.save")}>
+        {fields}
+      </Dialog>
+    );
+  }
+  return (
+    <form className="panel" onSubmit={(e) => void submit(e)} aria-label={role ? t("users.roles.formLabel", { name: role.name }) : t("users.roles.add")}>
+      <h4>{role ? t("users.roles.formTitle", { name: role.name }) : t("users.roles.add")}</h4>
+      {fields}
       {error && <Notice kind="error">{error}</Notice>}
       <p className="row-actions">
         <Button type="submit" disabled={busy}>

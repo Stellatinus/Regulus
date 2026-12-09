@@ -5,6 +5,7 @@ export { ConfirmButton } from "./ConfirmButton";
 export { RowActions } from "./RowActions";
 export { copyText, CopyIconButton, CopyButton } from "./Copy";
 export { useModal, Layer, Modal, DetailsDialog } from "./Modal";
+export { Dialog, DialogActions, type DialogProps } from "./Dialog";
 export { icons } from "./icons";
 export { Button, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
