@@ -1,6 +1,6 @@
 import { LANGUAGES, useLanguage, useT, type LanguageChoice, type MessageKey } from "./i18n";
 import { THEMES, useTheme, type Theme } from "./theme";
-import { Button } from "./components";
+import { SegmentedTabs } from "./components";
 
 // The theme and language switches, shown in the top bar and on the Account
 // page.
@@ -11,13 +11,7 @@ export function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
   const names: Record<Theme, MessageKey> = { system: "theme.system", light: "theme.light", dark: "theme.dark" };
   return (
-    <div className="seg" role="group" aria-label={t("app.theme")}>
-      {THEMES.map((th) => (
-        <Button key={th} aria-pressed={theme === th} onClick={() => setTheme(th)}>
-          {t(names[th])}
-        </Button>
-      ))}
-    </div>
+    <SegmentedTabs compact kind="buttons" label={t("app.theme")} items={THEMES.map((th) => ({ id: th, label: t(names[th]) }))} value={theme} onChange={(id) => setTheme(id as Theme)} />
   );
 }
 

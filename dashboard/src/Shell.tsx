@@ -8,7 +8,7 @@ import { useFeature } from "./features";
 import { useConnection } from "./LiveProvider";
 import { useT, type MessageKey } from "./i18n";
 import type { Session } from "./session";
-import { Button, icons, Notice } from "./components";
+import { Button, icons, Notice, SegmentedTabs } from "./components";
 
 // A page the user has no permission for is not offered in the dock and is not
 // opened by its address either: the dashboard opens instead (#621).
@@ -273,13 +273,9 @@ function AdminTabs({ user }: { user: Session["user"] }) {
   const shown = adminTabsOf(user);
   if (shown.length < 2) return null;
   return (
-    <nav className="admin-tabs" aria-label={t("nav.admin")}>
-      {shown.map((x) => (
-        <a key={x.id} href={x.href} aria-current={tab === x.id ? "page" : undefined}>
-          {t(x.label)}
-        </a>
-      ))}
-    </nav>
+    <div className="admin-tabs">
+      <SegmentedTabs kind="links" label={t("nav.admin")} value={tab} items={shown.map((x) => ({ id: x.id, label: t(x.label), href: x.href }))} />
+    </div>
   );
 }
 

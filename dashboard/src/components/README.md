@@ -22,6 +22,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `StatusBadge` | a state as a dot and a word (`state`) |
 | `FactList` | name and value rows |
 | `EmptyState` | what a list shows when it is empty |
+| `SegmentedTabs` | the segmented bar, `kind`: **links** for pages of a section (Services, Admin: `<a href>`, aria-current), **buttons** for a choice among a few values (theme: aria-pressed), **tabs** for real tabs over a panel (node window: tablist, arrows, Home/End). `compact` for the top bar. The terminals' tab bar (rename, reorder, drag) is its own, a terminal feature |
 | `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |
 | `Avatar`, `ProfileHero` | the picture or initials, and the head of the personal settings |
 | `WelcomeHero` | the head of the dashboard: badge, title, line, actions |

@@ -49,9 +49,53 @@
   color: var(--ink);
 }
 
-.seg-tab[aria-current="page"] {
+.seg-tab[aria-current="page"],
+.seg-tab[aria-pressed="true"],
+.seg-tab[aria-selected="true"] {
   background: var(--line-2);
   color: var(--ink);
+}
+
+/* A SegmentedTabs of buttons (aria-pressed, role tab) is a <button>: undo the
+   global button look. The Automated app's two view buttons have neither and keep
+   theirs. */
+.segmented-tabs button.seg-tab[aria-pressed],
+.segmented-tabs button.seg-tab[role="tab"] {
+  min-height: 0;
+  border: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.segmented-tabs button.seg-tab[aria-pressed]:not([aria-pressed="true"]),
+.segmented-tabs button.seg-tab[role="tab"][aria-selected="false"] {
+  background: none;
+}
+
+.segmented-tabs button.seg-tab[aria-pressed]:hover:not(:disabled),
+.segmented-tabs button.seg-tab[role="tab"]:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.seg-tab svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* compact: the theme switch of the top bar. */
+.segmented-tabs.compact {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.segmented-tabs.compact .seg-tab {
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-family: var(--f-mono);
+  font-size: 11px;
 }
 
 .seg-count {

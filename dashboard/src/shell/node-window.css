@@ -200,53 +200,6 @@ button.node-close,
   flex-wrap: wrap;
 }
 
-.node-tabs-list {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  overflow-x: auto;
-  max-width: 100%;
-}
-
-.node-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 0;
-  padding: 7px 14px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: none;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--muted);
-  white-space: nowrap;
-  transition: all 0.16s ease;
-}
-
-.node-tab-btn:hover:not(:disabled) {
-  color: var(--ink);
-  background: var(--hover);
-  border-color: transparent;
-}
-
-.node-tab-btn[aria-selected="true"],
-.node-tab-btn[aria-selected="true"]:hover:not(:disabled) {
-  background: rgba(139, 92, 246, 0.18);
-  border-color: rgba(139, 92, 246, 0.34);
-  color: var(--ink);
-}
-
-.node-tab-btn svg {
-  width: 15px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
 .node-tabs-note {
   font-family: var(--f-mono);
   font-size: 11px;
