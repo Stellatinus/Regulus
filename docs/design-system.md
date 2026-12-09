@@ -88,7 +88,7 @@ An earlier pull request (#572) marked the node window as built where it was not 
 |---|---|---|
 | Ping and Restart (header file and "Controllo rapido nodo" in General) | not drawn | no command can be sent to a node (the issue asks for it) |
 | IP address chip in the header, and in the terminal and file editor texts | not drawn | the agent does not report addresses |
-| Updates hub: *Pacchetti APT* and *Sistema Ubuntu* | **System packages (apt)** is drawn (#451) on the Updates page, with *Regulus Mesh*; the node window still draws only *Regulus Mesh*; *Sistema Ubuntu* is not drawn | see "The Updates page against v3.2" below |
+| Updates hub: *Pacchetti APT* and *Sistema Ubuntu* | **System packages (apt)** is drawn (#451) on the Updates page, with *Regulus Mesh*; the node window draws the apt packages, the operating system (*Check updates*, #911) and one *Regulus Mesh* card (#912); upgrading the release of the system is not drawn, because Regulus does not do it (#870) | see "The Updates page against v3.2" below |
 | CPU model and RAM speed in the cards and rows | "N cores" and the total memory | the agent reports the number of CPUs and the memory, not the model |
 | "Tunnel mTLS WireGuard" under Network | the received and sent rates | Regulus's tunnel is mTLS, not WireGuard, and the rates are what the hub has |
 | Network urgency at 75% of a link | never urgent | the hub knows no link capacity; the history is drawn against the busiest report of the window |

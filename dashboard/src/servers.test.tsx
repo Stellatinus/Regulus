@@ -538,8 +538,9 @@ describe("ServerPage", () => {
     renderAs(viewer, <ServerPage id="db1" />);
 
     expect(await screen.findByRole("status")).toHaveTextContent("offline");
-    // Its cards are dimmed and show a dash.
-    expect(document.querySelector('[data-metric="cpu"]')?.className).toContain("dim");
+    // #913: a node that sends no live data draws no telemetry at all.
+    expect(screen.queryByText("Real-time telemetry")).not.toBeInTheDocument();
+    expect(document.querySelector('[data-metric="cpu"]')).toBeNull();
     expect(screen.getAllByText(/^2h .*ago$/).length).toBeGreaterThan(0);
   });
 
@@ -552,8 +553,8 @@ describe("ServerPage", () => {
     expect(notice).toHaveTextContent("2h");
     expect(notice).toHaveTextContent("last known");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    // The notice comes before the telemetry.
-    expect(notice.compareDocumentPosition(screen.getByText("Real-time telemetry")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The notice comes before the last known data of the node.
+    expect(notice.compareDocumentPosition(screen.getByText("Updates hub")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("says that a stale server has not reported, and keeps the page", async () => {

@@ -120,7 +120,8 @@ describe("DisksPanel on the page of a server", () => {
     const seen: string[] = [];
     mockHub(seen);
     renderAs(viewer);
-    expect(await screen.findByText("Real-time telemetry")).toBeInTheDocument();
+    // The node is offline: its window is still drawn (#913), the disks are not.
+    expect(await screen.findByRole("dialog", { name: /Web/ })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Physical disks" })).not.toBeInTheDocument();
     expect(seen.some((p) => p.includes("disks"))).toBe(false);
   });

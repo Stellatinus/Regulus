@@ -6,6 +6,18 @@ import { ApplyConfirm } from "./ApplyConfirm";
 import { formatAgo } from "../format";
 import { ServerRow } from "./rows";
 
+// MeshCard is the one card of Regulus Mesh. In the node window it is also the
+// card of the hub's own release (#912): the release was a second card with its
+// own Check now, Download and Install, and it was a duplicate. The hub looks
+// for, downloads and installs a release, so the node window hands it the three
+// actions and the card shows them in the three states of the design:
+//
+//   no update            Check now
+//   update available     Download and install | Download update
+//   update downloaded    Install update | Check now
+//
+// The Settings page keeps the card without those actions (onCheck is absent) and
+// its own release card, until #883.
 export function MeshCard({
   row,
   status,
@@ -13,10 +25,14 @@ export function MeshCard({
   busy,
   onUpdate,
   onHubUpdate,
+  onCheck,
+  onDownloadUpdate,
+  onInstallUpdate,
+  onDownloadAndInstall,
 }: {
   row: ServerRow;
-  // What the button of the hub's own server does; the default scrolls to the
-  // version card of the page it is on.
+  // What the button of the hub's own server does on the Settings page; the
+  // default scrolls to the version card of the page it is on.
   onHubUpdate?: () => void;
   status: UpdateStatus;
   rollout: RolloutStatus | null;
@@ -24,31 +40,105 @@ export function MeshCard({
   // Called once the dialog is confirmed; the yes to a move to a less stable
   // level is asked in the dialog (#693).
   onUpdate: (lowers: boolean) => void;
+  // The release actions of the node window (#912). Absent on the Settings page.
+  onCheck?: () => void;
+  onDownloadUpdate?: () => void;
+  onInstallUpdate?: (lowerOk: boolean) => void;
+  onDownloadAndInstall?: (lowerOk: boolean) => void;
 }) {
   const t = useT();
   const channel = (c: string) => t(`updates.channel.${c}` as MessageKey);
   const [confirming, setConfirming] = useState(false);
+  // "install" is Install update, "both" is Download and install: both install,
+  // so both ask the confirmation of ApplyConfirm.
+  const [confirmInstall, setConfirmInstall] = useState<"install" | "both" | null>(null);
   let pill: React.ReactNode;
   let desc: string;
-  let button: React.ReactNode = null;
+  let actions: React.ReactNode = null;
   let lowers: { level: string } | null = null;
   let target: string | null = null;
   let mixed = false;
+  // What the hub's card says under the head when there is nothing to press.
+  let note: React.ReactNode = null;
+  // The confirmation of the hub's release, which is not the one of a server
+  // (that one uses lowers and target, as the Settings page has them).
+  let hubDialog: React.ReactNode = null;
+
+  const release = onCheck !== undefined && onDownloadUpdate !== undefined && onInstallUpdate !== undefined && onDownloadAndInstall !== undefined;
+  const releaseWorking = busy || status.checking || status.downloading || status.applying;
 
   if (row.isHub) {
     const latest = status.latest;
     const available = status.update_available && latest !== null;
     const cur = status.current_version || row.version;
+    const downloaded = available && latest !== null && status.staged !== null && status.staged.version === latest.version;
     pill = available ? (
       <StatusBadge variant="pill" tone="mesh">{`${cur} → ${latest.version}`}</StatusBadge>
     ) : (
       <StatusBadge variant="pill" tone="ok">{cur}</StatusBadge>
     );
     desc = available
-      ? t("updates.mesh.hubAvailable", { version: latest.version })
+      ? downloaded
+        ? t("nodes.updates.mesh.downloaded", { version: latest.version })
+        : t("updates.mesh.hubAvailable", { version: latest.version })
       : t("updates.mesh.hubCurrent", { version: cur });
-    if (available) {
-      button = (
+    if (release) {
+      const lowLabel = status.lower_level
+        ? t("updates.lower.confirm", { toLevel: channel(status.lower_level.to_level) })
+        : undefined;
+      actions = (
+        <span className="update-card-actions">
+          {available && (
+            <Button
+              className="update-run-btn mesh"
+              variant="action"
+              disabled={releaseWorking}
+              onClick={() => setConfirmInstall(downloaded ? "install" : "both")}
+            >
+              {downloaded
+                ? t("nodes.updates.mesh.install", { version: latest.version })
+                : t("nodes.updates.mesh.downloadInstall")}
+            </Button>
+          )}
+          {available && !downloaded && (
+            <Button className="update-run-btn mesh" disabled={releaseWorking} onClick={onDownloadUpdate}>
+              {t("nodes.updates.mesh.download")}
+            </Button>
+          )}
+          {status.checks_enabled && (
+            <Button variant="action" busy={status.checking} disabled={releaseWorking} onClick={onCheck}>
+              {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
+            </Button>
+          )}
+        </span>
+      );
+      if (!status.checks_enabled) note = <p className="update-desc">{t("nodes.updates.mesh.checksOff")}</p>;
+      if (status.check_error) {
+        note = <p role="alert" className="update-desc">{t("updates.version.checkFailed", { error: status.check_error })}</p>;
+      }
+      if (status.download_error) {
+        note = <p role="alert" className="update-desc">{t("updates.downloadFailed", { error: status.download_error })}</p>;
+      }
+      if (confirmInstall !== null) {
+        const version = latest?.version ?? "";
+        const how = confirmInstall;
+        hubDialog = (
+          <ApplyConfirm
+            title={t("updates.confirm.title", { version })}
+            text={t("updates.confirm.text", { version })}
+            lowerLabel={lowLabel}
+            busy={releaseWorking}
+            onConfirm={(lowerOk) => {
+              setConfirmInstall(null);
+              if (how === "both") onDownloadAndInstall(lowerOk);
+              else onInstallUpdate(lowerOk);
+            }}
+            onCancel={() => setConfirmInstall(null)}
+          />
+        );
+      }
+    } else if (available) {
+      actions = (
         <Button
           className="update-run-btn mesh"
           onClick={
@@ -60,6 +150,12 @@ export function MeshCard({
           }
         >
           {t("updates.mesh.update")}
+        </Button>
+      );
+    } else if (onCheck !== undefined && status.checks_enabled) {
+      actions = (
+        <Button variant="action" busy={status.checking} disabled={releaseWorking} onClick={onCheck}>
+          {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
         </Button>
       );
     }
@@ -82,14 +178,22 @@ export function MeshCard({
       if (cand.lowers_level) {
         lowers = { level: channel(rollout.target_level ?? "stable") };
       }
-      button = (
-        <Button
-          className="update-run-btn mesh"
-          disabled={busy || !row.online || updating}
-          onClick={() => setConfirming(true)}
-        >
-          {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}
-        </Button>
+      actions = (
+        <span className="update-card-actions">
+          <Button
+            className="update-run-btn mesh"
+            disabled={busy || !row.online || updating}
+            onClick={() => setConfirming(true)}
+          >
+            {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}
+          </Button>
+          {/* #913: nothing can be asked of a node that is offline. */}
+          {onCheck !== undefined && row.online && (
+            <Button disabled={busy} onClick={onCheck}>
+              {t("updates.action.checkNow")}
+            </Button>
+          )}
+        </span>
       );
     } else {
       // What the server itself reported, never the target: a server that has
@@ -107,6 +211,13 @@ export function MeshCard({
         desc = t("updates.mesh.agentMixed", { version: row.version, target: hubVersion });
         mixed = true;
       }
+      if (onCheck !== undefined && row.online) {
+        actions = (
+          <Button disabled={busy} onClick={onCheck}>
+            {t("updates.action.checkNow")}
+          </Button>
+        );
+      }
     }
   }
   return (
@@ -123,8 +234,10 @@ export function MeshCard({
             {!row.isHub && row.reportedAt && ` ${t("updates.mesh.reported", { ago: formatAgo(row.reportedAt, undefined, t) })}`}
           </p>
         </div>
-        {button}
+        {actions}
       </div>
+      {note}
+      {hubDialog}
       {mixed && (
         <p role="status" className="note warn">
           {t("updates.mesh.mixed")}

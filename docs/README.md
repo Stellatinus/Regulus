@@ -44,5 +44,6 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | work on Regulus as an AI coding agent | [AGENTS.md](../AGENTS.md) |
 | report a security problem | [SECURITY](../SECURITY.md) |
 | see what is open | the [issues](https://github.com/Stellatinus/Regulus/issues) and the roadmap in the [README](../README.md#roadmap) |
+| read the proposed design of the reachability of a node (mTLS, SSH and ping; not implemented) | [Node reachability](node-reachability.md) |
 
 Every new page under `docs/` is added to this table in the same pull request. Documents are in English; only the GUI is bilingual (see [CONTRIBUTING](../CONTRIBUTING.md)).

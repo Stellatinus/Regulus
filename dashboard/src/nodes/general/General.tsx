@@ -38,32 +38,37 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
     <div className="node-body">
       <div className="ws-column">
         <ConnectionNotice agent={agent} />
-        <div>
-          <div className="ws-section-head">
-            <span className="ws-section-title">{t("nodes.general.telemetry")}</span>
-            <div className="telemetry-controls">
-              <div className="mini-seg" role="group" aria-label={t("nodes.general.level")}>
-                {(["partial", "complete", "urgent"] as const).map((m) => (
-                  <Button key={m} className="mini-seg-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
-                    {t(`nodes.general.level.${m}`)}
-                  </Button>
+        {/* #913: a node that is offline sends no live data, so the section is
+            not drawn at all; the banner above says what follows is the last
+            known. */}
+        {online && (
+          <div>
+            <div className="ws-section-head">
+              <span className="ws-section-title">{t("nodes.general.telemetry")}</span>
+              <div className="telemetry-controls">
+                <div className="mini-seg" role="group" aria-label={t("nodes.general.level")}>
+                  {(["partial", "complete", "urgent"] as const).map((m) => (
+                    <Button key={m} className="mini-seg-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
+                      {t(`nodes.general.level.${m}`)}
+                    </Button>
+                  ))}
+                </div>
+                <Button className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg(!loadAvg)}>
+                  {t("nodes.general.loadAvg")}
+                </Button>
+              </div>
+            </div>
+            {shown.length > 0 ? (
+              <div className="telemetry-grid">
+                {shown.map((c) => (
+                  <TelemetryCard key={c.id} card={c} agent={agent} online={online} latest={live?.latest} />
                 ))}
               </div>
-              <Button className="mini-seg-btn alone" aria-pressed={loadAvg} title={t("nodes.general.loadAvgTitle")} onClick={() => setLoadAvg(!loadAvg)}>
-                {t("nodes.general.loadAvg")}
-              </Button>
-            </div>
+            ) : (
+              <div className="telemetry-card empty">{t("nodes.general.noUrgent", { name: agent.name || agent.hostname || agent.id })}</div>
+            )}
           </div>
-          {shown.length > 0 ? (
-            <div className="telemetry-grid">
-              {shown.map((c) => (
-                <TelemetryCard key={c.id} card={c} agent={agent} online={online} latest={live?.latest} />
-              ))}
-            </div>
-          ) : (
-            <div className="telemetry-card empty">{t("nodes.general.noUrgent", { name: agent.name || agent.hostname || agent.id })}</div>
-          )}
-        </div>
+        )}
         <NodeUpdates agent={agent} online={online} />
       </div>
       <div className="ws-column">

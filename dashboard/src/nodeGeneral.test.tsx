@@ -73,13 +73,13 @@ function mockHub(agent: Agent) {
         // Starting a rollout makes the hub answer with the running one from then on.
         if (path === "/api/updates/rollout" && afterStart) rollout = afterStart;
       }
-      const data = path === "/api/updates" ? updatesStatus : path === "/api/updates/rollout" ? rollout : path === "/api/updates/apt" ? aptStatus : path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
+      const data = path === "/api/updates" || path === "/api/updates/check" || path === "/api/updates/download" || path === "/api/updates/apply" ? updatesStatus : path === "/api/updates/rollout" ? rollout : path === "/api/updates/apt" || path === "/api/updates/apt/refresh" ? aptStatus : path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
       return Promise.resolve({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve(data) });
     }),
   );
 }
 
-async function openWindow(agent: Agent, agents: Agent[] = [agent], user: User = admin) {
+async function openWindow(agent: Agent, agents: Agent[] = [agent], user: User = admin, ready = "Real-time telemetry") {
   mockHub(agent);
   render(
     <LanguageProvider>
@@ -94,7 +94,7 @@ async function openWindow(agent: Agent, agents: Agent[] = [agent], user: User = 
   act(() => FakeSocket.last.open());
   act(() => FakeSocket.last.send({ type: "snapshot", stale_after_seconds: 30, agents }));
   act(() => FakeSocket.last.send({ type: "agent.metrics", id: agent.id, point }));
-  await screen.findByText("Real-time telemetry");
+  await screen.findByText(ready);
 }
 
 const card = (id: string) => document.querySelector(`[data-metric="${id}"]`) as HTMLElement;
@@ -202,7 +202,7 @@ describe("General, as design v3.2 draws it", () => {
     ...extra,
   });
 
-  it("draws the three update cards of design V4 in the node window: apt packages, the system and Regulus Mesh", async () => {
+  it("draws the update cards of design V4 in the node window: apt packages and the system, under one Regulus Mesh card", async () => {
     aptStatus = { servers: [aptServer()], run: null };
     rollout = { target: "0.2.0", state: "idle", candidates: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "pending" }], agents: [], started_at: null, finished_at: null };
     await openWindow({ ...web, compatibility: "behind" }, [hub, { ...web, compatibility: "behind" }]);
@@ -211,9 +211,44 @@ describe("General, as design v3.2 draws it", () => {
     expect(screen.getByText("2 packages")).toBeInTheDocument();
     expect(screen.getByText("openssl")).toBeInTheDocument();
     expect(screen.getByText("Operating system")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Update OS" })).toBeDisabled();
+    // #911: a check that works, not the disabled placeholder of #870.
+    expect(screen.getByRole("button", { name: "Check updates" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Update OS" })).not.toBeInTheDocument();
+    // #912: the release card is a duplicate, and it is gone.
+    expect(screen.queryByText("Regulus release")).not.toBeInTheDocument();
     expect(await screen.findByText("0.1.0 → 0.2.0")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update all" })).toBeInTheDocument();
+  });
+
+  // #911: the system card says whether the system has updates, and checks again.
+  it("checks the system updates of the node and says what is available", async () => {
+    aptStatus = { servers: [aptServer()], run: null };
+    const u = userEvent.setup();
+    await openWindow(web);
+    expect(await screen.findByText(/2 system updates available, 1 of them security/)).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Check updates" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apt/refresh", body: { agents: ["web1"] } }),
+    );
+  });
+
+  // #913: a node that is offline shows no live telemetry and no package card.
+  it("hides the live telemetry and the apt and system cards of a node that is offline, and keeps the disks and the terminal", async () => {
+    aptStatus = { servers: [aptServer()], run: null };
+    const off: Agent = { ...web, status: "offline", last_heartbeat: null };
+    await openWindow(off, [off], admin, "The node is offline: remote updates are paused until it connects again.");
+    expect(screen.queryByText("Real-time telemetry")).not.toBeInTheDocument();
+    expect(document.querySelector("[data-metric]")).toBeNull();
+    expect(screen.queryByText("System packages (apt)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Operating system")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check updates" })).not.toBeInTheDocument();
+    // The Mesh card keeps the banner, its version, and no button.
+    expect(screen.getByText("Regulus Mesh")).toBeInTheDocument();
+    expect(screen.getByText(/The node is offline: remote updates are paused/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
+    // What the hub last knew stays: the disks panel and the terminal.
+    expect(document.querySelector(".node-disks-panel")).not.toBeNull();
+    expect(screen.getByRole("tab", { name: "SSH terminal" })).toBeInTheDocument();
   });
 
   it("updates Regulus Mesh of this node alone and shows the bar of the phase it is in", async () => {
@@ -231,35 +266,69 @@ describe("General, as design v3.2 draws it", () => {
     expect(screen.getByRole("status", { name: "Progress of the Regulus update of this server" })).toHaveTextContent("installing, waiting for it to come back");
   });
 
-  it("checks for a new Regulus release from the node and says the hub comes first on another node", async () => {
+  // #912: the release card of the node window is gone. On the hub the Mesh card
+  // looks for the release; on another node Check now only reads the hub again.
+  it("checks for a new release from the node of the hub, and reads the hub's state on another node", async () => {
     const u = userEvent.setup();
     const release = { version: "0.3.0", channel: "stable", url: "https://example.test/r", notes: "" };
     const base = updatesStatus;
     updatesStatus = { ...base, latest: release, update_available: true };
     try {
       await openWindow(web);
-      expect(await screen.findByText("Version 0.3.0 is available for the hub. Update the hub first: the other nodes then follow it.")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Download 0.3.0" })).not.toBeInTheDocument();
-      await u.click(screen.getByRole("button", { name: "Check now" }));
+      await u.click(await screen.findByRole("button", { name: "Check now" }));
+      // A node follows the hub: it does not look for a release of its own.
+      expect(calls.some((c) => c.path === "/api/updates/check")).toBe(false);
+      cleanup();
+      calls.length = 0;
+      await openWindow(hub);
+      await u.click(await screen.findByRole("button", { name: "Check now" }));
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/check", body: {} });
     } finally {
       updatesStatus = base;
     }
   });
 
-  it("downloads and installs the new release from the node of the hub", async () => {
+  const stagedRelease = { version: "0.3.0", tag: "v0.3.0", archive: "regulus.tar.gz", sha256: "", size: 1, verified: "signature", staged_at: now, signed: true };
+
+  it("shows the three states of the release in the one Regulus Mesh card of the hub", async () => {
     const u = userEvent.setup();
     const release = { version: "0.3.0", channel: "stable", url: "https://example.test/r", notes: "" };
     const base = updatesStatus;
     updatesStatus = { ...base, latest: release, update_available: true, apply_available: true };
     try {
       await openWindow(hub);
-      await u.click(await screen.findByRole("button", { name: "Download 0.3.0" }));
-      expect(calls).toContainEqual({ method: "POST", path: "/api/updates/download", body: {} });
-      updatesStatus = { ...updatesStatus, staged: { version: "0.3.0", archive: "regulus.tar.gz", size: 1, verified: "signature" } };
-      await u.click(await screen.findByRole("button", { name: "Install 0.3.0" }, { timeout: 8000 }));
-      await u.click(within(screen.getByRole("alertdialog", { name: "Install 0.3.0" })).getByRole("button", { name: "Confirm" }));
+      // An update is available: Download and install on the left, Download update on the right.
+      const install = await screen.findByRole("button", { name: "Download and install" });
+      const download = screen.getByRole("button", { name: "Download update" });
+      expect(install.compareDocumentPosition(download) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Downloaded: Install update on the left, Check now on the right.
+      updatesStatus = { ...updatesStatus, staged: stagedRelease };
+      await u.click(download);
+      const apply = await screen.findByRole("button", { name: "Install update 0.3.0" });
+      expect(screen.queryByRole("button", { name: "Download update" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Download and install" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Check now" })).toBeInTheDocument();
+      await u.click(apply);
+      await u.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apply", body: {} });
+    } finally {
+      updatesStatus = base;
+    }
+  }, 15000);
+
+  it("downloads and installs the new release in one step from the node of the hub", async () => {
+    const u = userEvent.setup();
+    const release = { version: "0.3.0", channel: "stable", url: "https://example.test/r", notes: "" };
+    const base = updatesStatus;
+    updatesStatus = { ...base, latest: release, update_available: true, apply_available: true };
+    try {
+      await openWindow(hub);
+      await u.click(await screen.findByRole("button", { name: "Download and install" }));
+      // The hub downloads in the background: the release is staged when the person confirms.
+      updatesStatus = { ...updatesStatus, staged: stagedRelease };
+      await u.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
+      expect(calls).toContainEqual({ method: "POST", path: "/api/updates/download", body: {} });
+      await waitFor(() => expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apply", body: {} }));
     } finally {
       updatesStatus = base;
     }
