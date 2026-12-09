@@ -27,6 +27,7 @@ const RULES: [string, RegExp][] = [
   ["a status badge written by hand: use <StatusBadge>", /className=\{?[`"]status[ "`$]/],
   ["a table written by hand: use <Table>", /<table[ >]/],
   ["a pill, tag or role badge written by hand: use <StatusBadge variant>", /className=\{?[`"](status-pill|upd-pill|pkg-tag|badge-role|role-pill)[ "`$]/],
+  ["tabs written by hand: use <SegmentedTabs>", /className="(node-tabs-list|seg)"|<nav className="segmented-tabs"/],
 ];
 
 describe("components first", () => {

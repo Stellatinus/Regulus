@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { displayName, lastContact, statusLabel } from "../AgentList";
 import { can, fetchPluginUIs, PLUGINS_CHANGED_EVENT, type Agent, type PluginUI } from "../api";
 import { useSession } from "../session";
-import { Button, StatusBadge } from "../components";
+import { Button, SegmentedTabs, StatusBadge } from "../components";
 import { daysLeft } from "../CertificateBanner";
 import { General } from "./general";
 import { PowerButtons } from "../NodePower";
@@ -83,16 +83,6 @@ export function NodeWindow({
     { id: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
   ];
   const certDays = agent.cert_not_after ? daysLeft(agent.cert_not_after) : null;
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  // The tabs are a roving group: arrows move between them, Home and End go to the ends.
-  const onTabKey = (e: React.KeyboardEvent, index: number) => {
-    const to = e.key === "ArrowRight" ? index + 1 : e.key === "ArrowLeft" ? index - 1 : e.key === "Home" ? 0 : e.key === "End" ? parts.length - 1 : null;
-    if (to === null) return;
-    e.preventDefault();
-    const next = (to + parts.length) % parts.length;
-    setPart(parts[next].id);
-    tabs.current[next]?.focus();
-  };
   return (
     <>
       <div className="node-head">
@@ -136,27 +126,22 @@ export function NodeWindow({
         </div>
       </div>
       <div className="node-tabs-bar">
-        <div className="node-tabs-list" role="tablist" aria-label={t("nodes.part.label")}>
-          {parts.map((p, i) => (
-            <Button
-              key={p.id}
-              ref={(el) => {
-                tabs.current[i] = el;
-              }}
-              role="tab"
-              className="node-tab-btn"
-              aria-selected={part === p.id}
-              tabIndex={part === p.id ? 0 : -1}
-              onClick={() => setPart(p.id)}
-              onKeyDown={(e) => onTabKey(e, i)}
-            >
+        <SegmentedTabs
+          kind="tabs"
+          accent
+          label={t("nodes.part.label")}
+          value={part}
+          onChange={(id) => setPart(id as Part)}
+          items={parts.map((p) => ({
+            id: p.id,
+            icon: (
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true" focusable="false">
                 {p.icon}
               </svg>
-              <span>{p.text ?? (p.label ? t(p.label) : "")}</span>
-            </Button>
-          ))}
-        </div>
+            ),
+            label: p.text ?? (p.label ? t(p.label) : ""),
+          }))}
+        />
         {agent.version && (
           <span className="node-tabs-note">
             {certDays !== null && agent.id !== "local" ? t("nodes.tabs.agentCert", { version: agent.version, days: certDays }) : t("nodes.tabs.agent", { version: agent.version })}

@@ -49,9 +49,53 @@
   color: var(--ink);
 }
 
-.seg-tab[aria-current="page"] {
+.seg-tab[aria-current="page"],
+.seg-tab[aria-pressed="true"],
+.seg-tab[aria-selected="true"] {
   background: var(--line-2);
   color: var(--ink);
+}
+
+/* A SegmentedTabs of buttons (aria-pressed, role tab) is a <button>: undo the
+   global button look. The Automated app's two view buttons have neither and keep
+   theirs. */
+.segmented-tabs button.seg-tab[aria-pressed],
+.segmented-tabs button.seg-tab[role="tab"] {
+  min-height: 0;
+  border: 0;
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.segmented-tabs button.seg-tab[aria-pressed]:not([aria-pressed="true"]),
+.segmented-tabs button.seg-tab[role="tab"][aria-selected="false"] {
+  background: none;
+}
+
+.segmented-tabs button.seg-tab[aria-pressed]:hover:not(:disabled),
+.segmented-tabs button.seg-tab[role="tab"]:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+.seg-tab svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* compact: the theme switch of the top bar. */
+.segmented-tabs.compact {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.segmented-tabs.compact .seg-tab {
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-family: var(--f-mono);
+  font-size: 11px;
 }
 
 .seg-count {
@@ -541,3 +585,38 @@
 .audit-chips { margin-bottom: 16px; }
 .popover-field { display: block; margin-bottom: 12px; }
 .popover-field select { width: 100%; }
+
+/* compact keeps the theme switch's old look: the chosen option is ink on surface. */
+.segmented-tabs.compact .seg-tab[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* accent is the node window's violet tab (V4 .node-tab-btn.active). */
+.segmented-tabs.accent {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.segmented-tabs.accent .seg-tab {
+  padding: 7px 14px;
+  border-radius: 8px;
+}
+
+.segmented-tabs.accent button.seg-tab[role="tab"] {
+  border: 1px solid transparent;
+}
+
+.segmented-tabs.accent button.seg-tab[role="tab"]:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.segmented-tabs.accent button.seg-tab[aria-selected="true"],
+.segmented-tabs.accent button.seg-tab[aria-selected="true"]:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.34);
+  color: var(--ink);
+}
