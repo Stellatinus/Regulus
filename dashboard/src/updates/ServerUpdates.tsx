@@ -37,7 +37,6 @@ export function ServerUpdates({
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState<"security" | "all" | null>(null);
-  const [lowerOk, setLowerOk] = useState<Set<string>>(new Set());
 
   const fail = useCallback(
     (err: unknown) => {
@@ -246,15 +245,6 @@ export function ServerUpdates({
                 status={status}
                 rollout={rollout}
                 busy={busy}
-                lowerOk={lowerOk.has(r.id)}
-                onLowerOk={(v) =>
-                  setLowerOk((cur) => {
-                    const next = new Set(cur);
-                    if (v) next.add(r.id);
-                    else next.delete(r.id);
-                    return next;
-                  })
-                }
                 onUpdate={(lowers) => void meshRun(r.id, lowers)}
               />
             </div>

@@ -247,8 +247,6 @@ export const nodesIt: Record<keyof typeof nodes, string> = {
   "nodes.updates.release.downloaded": "La versione {version} è scaricata e verificata, non ancora installata.",
   "nodes.updates.release.hubFirst": "La versione {version} è disponibile per l'hub. Aggiorna prima l'hub: gli altri nodi lo seguono.",
   "nodes.updates.release.checksOff": "I controlli delle nuove release sono spenti (updates.check).",
-  "nodes.updates.release.confirm": "Installare {version} ora? L'hub si riavvia durante l'aggiornamento.",
-  "nodes.updates.release.confirmLower": "Capisco che questo porta l'hub a {level}.",
   "nodes.updates.release.working": "Lavoro sulla release in corso…",
   "nodes.updates.offline": "Il nodo è offline: gli aggiornamenti remoti sono sospesi finché non si ricollega.",
   "nodes.updates.system.title": "Sistema operativo",

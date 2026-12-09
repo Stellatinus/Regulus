@@ -247,8 +247,6 @@ export const nodes = {
   "nodes.updates.release.downloaded": "Version {version} is downloaded and checked, and not installed yet.",
   "nodes.updates.release.hubFirst": "Version {version} is available for the hub. Update the hub first: the other nodes then follow it.",
   "nodes.updates.release.checksOff": "Checks for new releases are off (updates.check).",
-  "nodes.updates.release.confirm": "Install {version} now? The hub restarts in the middle of the update.",
-  "nodes.updates.release.confirmLower": "I understand this moves the hub to {level}.",
   "nodes.updates.release.working": "Working on the release…",
   "nodes.updates.system.title": "Operating system",
   "nodes.updates.system.desc": "The node runs {system}. Packages are updated by the card above.",

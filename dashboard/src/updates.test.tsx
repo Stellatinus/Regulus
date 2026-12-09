@@ -587,10 +587,12 @@ describe("UpdatesPage", () => {
     await userEvent.click(
       await screen.findByRole("button", { name: "Install 0.2.0" }),
     );
-    const install = screen.getByRole("button", { name: "Install now" });
+    // One dialog: Confirm waits for the yes to the lower level (#693).
+    const dialog = screen.getByRole("alertdialog", { name: "Install 0.2.0" });
+    const install = within(dialog).getByRole("button", { name: "Confirm" });
     expect(install).toBeDisabled();
     await userEvent.click(
-      screen.getByRole("checkbox", { name: /moves this hub to alpha/ }),
+      within(dialog).getByRole("checkbox", { name: /moves this hub to alpha/ }),
     );
     await userEvent.click(install);
     await waitFor(() =>
@@ -825,14 +827,16 @@ describe("UpdatesPage", () => {
     expect(warning).toHaveTextContent(
       "2 of the servers run a more stable level than alpha (0.1.0)",
     );
-    const button = screen.getByRole("button", { name: /Update 2 servers/ });
-    expect(button).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Update 2 servers/ }));
+    const dialog = screen.getByRole("alertdialog", { name: /Update the servers to/ });
+    const confirm = within(dialog).getByRole("button", { name: "Confirm" });
+    expect(confirm).toBeDisabled();
     await userEvent.click(
-      screen.getByRole("checkbox", {
+      within(dialog).getByRole("checkbox", {
         name: /Force the move to a less stable release \(0\.1\.0 → 0\.2\.0 alpha 1\)/,
       }),
     );
-    await userEvent.click(button);
+    await userEvent.click(confirm);
     await waitFor(() =>
       expect(calls).toContainEqual({
         method: "POST",
@@ -872,13 +876,16 @@ describe("UpdatesPage", () => {
     expect(warning).toHaveTextContent(
       "You can still update by forcing the move to a less stable release.",
     );
+    // The yes itself is in the dialog the button opens, with the levels link.
+    await userEvent.click(screen.getByRole("button", { name: /Update this server/ }));
+    const dialog = screen.getByRole("alertdialog");
     expect(
-      screen.getByRole("checkbox", {
+      within(dialog).getByRole("checkbox", {
         name: /Force the move to a less stable release \(0\.4\.1 beta 4 → 0\.5\.0 alpha 1\)/,
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "What the levels mean" }),
+      within(dialog).getByRole("link", { name: "What the levels mean" }),
     ).toHaveAttribute("href", expect.stringContaining("release-levels"));
   });
 
@@ -915,10 +922,12 @@ describe("UpdatesPage", () => {
       await screen.findByRole("button", { name: "Install 0.2.0" }),
     );
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
-    expect(
-      screen.getByRole("group", { name: "Confirm installation" }),
-    ).toHaveTextContent("restarts");
-    await userEvent.click(screen.getByRole("button", { name: "Install now" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Install 0.2.0" });
+    expect(dialog).toHaveTextContent("restarts");
+    expect(dialog).toHaveTextContent("rollback");
+    // The focus starts on Cancel: an update is not one stray Enter away.
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Confirm" }));
     expect(await screen.findByText(/Installing 0.2.0…/)).toBeInTheDocument();
     expect(calls).toContainEqual({
       method: "POST",
@@ -946,10 +955,30 @@ describe("UpdatesPage", () => {
       await screen.findByRole("button", { name: "Install 0.2.0" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(
-      screen.queryByRole("group", { name: "Confirm installation" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("is cancelled by Escape and by a click outside, and nothing is started (#693)", async () => {
+    const calls = mockHub({ "GET /api/updates": [{ data: ready }] });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Install 0.2.0" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Install 0.2.0" }));
+    const backdrop = screen.getByRole("alertdialog").parentElement as HTMLElement;
+    await userEvent.pointer({ keys: "[MouseLeft]", target: backdrop });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("asks nothing inline: no second confirmation under the Install button (#693)", async () => {
+    mockHub({ "GET /api/updates": [{ data: ready }] });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Install 0.2.0" }));
+    expect(screen.queryByRole("group", { name: "Confirm installation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Install now" })).not.toBeInTheDocument();
   });
 
   it("does not offer to install a release that was not verified by its signature", async () => {
@@ -1120,6 +1149,8 @@ describe("UpdatesPage", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Update 2 servers to 0.2.0" }),
     );
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(calls).toContainEqual({
         method: "POST",

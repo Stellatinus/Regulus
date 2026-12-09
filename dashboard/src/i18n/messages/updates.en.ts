@@ -83,13 +83,13 @@ export const updates = {
   "updates.action.checking": "Checking…",
   "updates.action.download": "Download {version}",
   "updates.action.install": "Install {version}",
-  "updates.action.installNow": "Install now",
   "updates.action.cancel": "Cancel",
   "updates.action.save": "Save",
   "updates.action.stop": "Stop",
-  "updates.confirm.label": "Confirm installation",
+  "updates.confirm.title": "Install {version}",
+  "updates.confirm.confirm": "Confirm",
   "updates.confirm.text":
-    "The hub is checked and replaced by version {version} and restarts. Agents reconnect by themselves. If the new version does not start, the previous one is put back.",
+    "The hub is checked and replaced by version {version} and restarts: the dashboard and the agents reconnect by themselves. If the new version does not start, the previous one is put back (rollback).",
 
   "updates.settings.title": "Settings",
   "updates.settings.when": "When a new version is out",
@@ -182,6 +182,11 @@ export const updates = {
   "updates.rollout.all": "All",
   "updates.rollout.updateOne": "Update this server to {target}",
   "updates.rollout.updateMany": "Update {count} servers to {target}",
+  "updates.rollout.confirmTitle": "Update the servers to {target}",
+  "updates.rollout.confirmOne":
+    "This server downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
+  "updates.rollout.confirmMany":
+    "These {count} servers download {target} from the hub and install it, {wave} at a time, and reconnect. The update stops at the first failure. A server on which the new version does not start gets the previous one back (rollback).",
   "updates.rollout.lastDone": "Last update of the servers: done.",
   "updates.rollout.lastDoneAgo": "Last update of the servers: done, {ago}.",
   "updates.rollout.lastStopped": "Last update of the servers: stopped.",
@@ -398,5 +403,8 @@ export const updates = {
   "updates.mesh.lowers":
     "This moves the server to {level}, a less stable level than the one it runs now.",
   "updates.mesh.lowersConfirm": "Move {name} to {level}",
+  "updates.mesh.confirmTitle": "Update {name} to {target}",
+  "updates.mesh.confirmText":
+    "{name} downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
   "updates.mesh.progress": "Progress of the Regulus update of this server",
 } as const;

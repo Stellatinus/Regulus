@@ -46,7 +46,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 export function Modal({ labelId, onClose, className, role = "dialog", zIndex = 90, children }: { labelId: string; onClose: () => void; className?: string; role?: "dialog" | "alertdialog"; zIndex?: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button");
+    // A dialog can name the control that takes the focus (data-autofocus):
+    // the safe one of a question, never the one that confirms (#693).
+    const first = ref.current?.querySelector<HTMLElement>("[data-autofocus]") ?? ref.current?.querySelector<HTMLElement>("input, select, textarea, button");
     first?.focus();
   }, []);
   return (

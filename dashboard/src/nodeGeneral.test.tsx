@@ -199,6 +199,9 @@ describe("General, as design v3.2 draws it", () => {
     await openWindow({ ...web, compatibility: "behind" }, [hub, { ...web, compatibility: "behind" }]);
     afterStart = { target: "0.2.0", state: "running", candidates: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "installing" }], agents: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "installing" }], started_at: now, finished_at: null };
     await u.click(await screen.findByRole("button", { name: "Update Mesh" }));
+    // The button only opens the dialog; Confirm starts it (#693).
+    expect(calls.some((c) => c.path === "/api/updates/rollout" && c.method === "POST")).toBe(false);
+    await u.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
     expect(calls).toContainEqual({ method: "POST", path: "/api/updates/rollout", body: { wave_size: 1, agents: ["web1"] } });
     const bar = await screen.findByRole("progressbar");
     expect(bar).toHaveAttribute("aria-valuenow", "72");
@@ -232,7 +235,7 @@ describe("General, as design v3.2 draws it", () => {
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/download", body: {} });
       updatesStatus = { ...updatesStatus, staged: { version: "0.3.0", archive: "regulus.tar.gz", size: 1, verified: "signature" } };
       await u.click(await screen.findByRole("button", { name: "Install 0.3.0" }, { timeout: 8000 }));
-      await u.click(screen.getByRole("button", { name: "Install now" }));
+      await u.click(within(screen.getByRole("alertdialog", { name: "Install 0.3.0" })).getByRole("button", { name: "Confirm" }));
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apply", body: {} });
     } finally {
       updatesStatus = base;

@@ -366,12 +366,14 @@ describe("the per-server stack of the Updates page", () => {
     const web = within(await stack("web1"));
     expect(await web.findByText("0.5.0 → 0.6.0-alpha.1")).toBeInTheDocument();
     const button = web.getByRole("button", { name: "Update Mesh" });
-    // The level goes down (stable to alpha): the button waits for the yes.
-    expect(button).toBeDisabled();
+    // The level goes down (stable to alpha): the warning stays on the card, and
+    // the yes is asked once, in the dialog the button opens (#693).
     expect(web.getByText(/a less stable level than the one it runs now/)).toBeInTheDocument();
-    await userEvent.click(web.getByRole("checkbox", { name: "Move web1 to alpha" }));
-    expect(button).toBeEnabled();
     await userEvent.click(button);
+    const dialog = within(screen.getByRole("alertdialog", { name: "Update web1 to 0.6.0-alpha.1" }));
+    expect(dialog.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Move web1 to alpha" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Confirm" }));
     await waitFor(() =>
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/rollout", body: { wave_size: 1, confirm_lower_level: true, agents: ["agent-1"] } }),
     );

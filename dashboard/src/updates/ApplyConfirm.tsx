@@ -1,47 +1,48 @@
-import type { UpdateChannel, UpdateStatus } from "../api";
+import { useState, type ReactNode } from "react";
 import { useT } from "../i18n";
-import { Button, Checkbox } from "../components";
+import { Checkbox, Dialog } from "../components";
 
-// ApplyConfirm is the question before an update is installed: the version, the
-// lower-level yes when the update moves to a less stable level (#487), and the
-// install and cancel buttons.
+// ApplyConfirm is the one confirmation of an update, a dialog opened by the
+// button that starts it (#693): what is installed and what follows, the yes to
+// a move to a less stable level when there is one (#487), and two buttons.
+// Nothing is asked twice: the button that opens it only opens it. The focus
+// starts on Cancel, so an update is never one stray Enter away; Escape and a
+// click outside cancel too. Used for the hub, for one server and for the group
+// of servers.
 export function ApplyConfirm({
-  version,
-  low,
-  lowerOk,
-  onLowerOk,
+  title,
+  text,
+  lowerLabel,
   busy,
-  onApply,
+  onConfirm,
   onCancel,
 }: {
-  version: string;
-  low: UpdateStatus["lower_level"];
-  lowerOk: boolean;
-  onLowerOk: (ok: boolean) => void;
-  busy: boolean;
-  onApply: () => void;
+  title: string;
+  text: ReactNode;
+  // Set when the update moves to a less stable level: the checkbox that says so
+  // is in the dialog and Confirm waits for it.
+  lowerLabel?: ReactNode;
+  busy?: boolean;
+  onConfirm: (lowerLevelConfirmed: boolean) => void;
   onCancel: () => void;
 }) {
   const t = useT();
-  const channelName = (c: UpdateChannel) => t(`updates.channel.${c}`);
+  const [lowerOk, setLowerOk] = useState(false);
+  const lower = lowerLabel !== undefined;
   return (
-    <div role="group" aria-label={t("updates.confirm.label")}>
-      <p>{t("updates.confirm.text", { version })}</p>
-      {low && <LowerLevelChoice toLevel={channelName(low.to_level)} checked={lowerOk} onChange={onLowerOk} />}
-      <p className="row-actions">
-        <Button disabled={busy || (low !== undefined && !lowerOk)} onClick={onApply}>
-          {t("updates.action.installNow")}
-        </Button>
-        <Button onClick={onCancel}>{t("updates.action.cancel")}</Button>
-      </p>
-    </div>
-  );
-}
-
-// LowerLevelChoice is the checkbox of the yes to an update that moves to a less stable level.
-function LowerLevelChoice({ toLevel, checked, onChange }: { toLevel: string; checked: boolean; onChange: (ok: boolean) => void }) {
-  const t = useT();
-  return (
-    <Checkbox variant="choice" checked={checked} onChange={(e) => onChange(e.target.checked)} label={t("updates.lower.confirm", { toLevel })} />
+    <Dialog
+      title={title}
+      description={text}
+      role="alertdialog"
+      focusCancel
+      busy={busy}
+      submitLabel={t("updates.confirm.confirm")}
+      cancelLabel={t("updates.action.cancel")}
+      submitDisabled={lower && !lowerOk}
+      onClose={onCancel}
+      onConfirm={() => onConfirm(lower && lowerOk)}
+    >
+      {lower && <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)} label={lowerLabel} />}
+    </Dialog>
   );
 }

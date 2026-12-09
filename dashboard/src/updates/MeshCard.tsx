@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, StatusBadge, Checkbox } from "../components";
+import { Button, StatusBadge } from "../components";
+import { ApplyConfirm } from "./ApplyConfirm";
 import { ServerRow } from "./rows";
 
 export function MeshCard({
@@ -9,8 +10,6 @@ export function MeshCard({
   status,
   rollout,
   busy,
-  lowerOk,
-  onLowerOk,
   onUpdate,
   onHubUpdate,
 }: {
@@ -21,16 +20,18 @@ export function MeshCard({
   status: UpdateStatus;
   rollout: RolloutStatus | null;
   busy: boolean;
-  lowerOk: boolean;
-  onLowerOk: (v: boolean) => void;
+  // Called once the dialog is confirmed; the yes to a move to a less stable
+  // level is asked in the dialog (#693).
   onUpdate: (lowers: boolean) => void;
 }) {
   const t = useT();
   const channel = (c: string) => t(`updates.channel.${c}` as MessageKey);
+  const [confirming, setConfirming] = useState(false);
   let pill: React.ReactNode;
   let desc: string;
   let button: React.ReactNode = null;
   let lowers: { level: string } | null = null;
+  let target: string | null = null;
 
   if (row.isHub) {
     const latest = status.latest;
@@ -74,16 +75,15 @@ export function MeshCard({
         <StatusBadge variant="pill" tone="mesh">{`${cand.from} → ${rollout.target}`}</StatusBadge>
       );
       desc = t("updates.mesh.agentBehind", { target: rollout.target });
+      target = rollout.target;
       if (cand.lowers_level) {
         lowers = { level: channel(rollout.target_level ?? "stable") };
       }
       button = (
         <Button
           className="update-run-btn mesh"
-          disabled={
-            busy || !row.online || updating || (lowers !== null && !lowerOk)
-          }
-          onClick={() => onUpdate(lowers !== null && lowerOk)}
+          disabled={busy || !row.online || updating}
+          onClick={() => setConfirming(true)}
         >
           {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}
         </Button>
@@ -115,13 +115,20 @@ export function MeshCard({
       {lowers && (
         <div className="note warn">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
-          <Checkbox variant="choice" checked={lowerOk} onChange={(e) => onLowerOk(e.target.checked)}
-            label={t("updates.mesh.lowersConfirm", {
-                          name: row.name,
-                          level: lowers.level,
-                        })}
-          />
         </div>
+      )}
+      {confirming && target !== null && (
+        <ApplyConfirm
+          title={t("updates.mesh.confirmTitle", { name: row.name, target })}
+          text={t("updates.mesh.confirmText", { name: row.name, target })}
+          lowerLabel={lowers ? t("updates.mesh.lowersConfirm", { name: row.name, level: lowers.level }) : undefined}
+          busy={busy}
+          onConfirm={(lowerOk) => {
+            setConfirming(false);
+            onUpdate(lowerOk);
+          }}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </div>
   );
