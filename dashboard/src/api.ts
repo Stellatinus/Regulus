@@ -296,6 +296,7 @@ const HUB_ERROR_CODES = new Set([
   "rollout_running",
   "rollout_nothing_to_roll",
   "rollout_not_release",
+  "rollout_hub_updating",
   "rollout_wave_size",
   "apt_running",
   "apt_no_servers",
@@ -1418,6 +1419,11 @@ export interface RolloutStatus {
   // needs a confirmation, once for the group (#487). Absent from an older hub.
   target_level?: UpdateChannel;
   lowers_level?: number;
+  // True while the hub's own update has not finished (asked for, installing,
+  // restarting or in the installer's health watch, #823): the hub refuses a
+  // rollout then, and the page says to update the hub first. Absent from an
+  // older hub.
+  hub_updating?: boolean;
   // What the last rollout did, server by server.
   agents: RolloutAgent[];
   wave_size?: number;

@@ -532,6 +532,9 @@ export function BulkActions({ bulk }: { bulk: Bulk }) {
   const t = useT();
   const off = bulk.working;
   const aptOff = off || !bulk.aptReady;
+  // The hub is updated first, then the servers (#823): the hub refuses a rollout
+  // meanwhile, so the two buttons that start one say why they are off.
+  const hubFirst = bulk.rollout?.hub_updating === true;
   return (
     <>
       {!bulk.aptMissing && (
@@ -547,13 +550,18 @@ export function BulkActions({ bulk }: { bulk: Bulk }) {
           </Button>
         </>
       )}
-      <Button variant="action" disabled={off || bulk.rollout === null} onClick={() => bulk.ask("mesh")}>
+      <Button variant="action" disabled={off || bulk.rollout === null || hubFirst} title={hubFirst ? t("bulk.hubFirst") : undefined} onClick={() => bulk.ask("mesh")}>
         {t("bulk.mesh")}
       </Button>
       {!bulk.aptMissing && (
-        <Button variant="action" disabled={aptOff || bulk.rollout === null} title={t("bulk.updateAllHint")} onClick={() => bulk.ask("everything")}>
+        <Button variant="action" disabled={aptOff || bulk.rollout === null || hubFirst} title={hubFirst ? t("bulk.hubFirst") : t("bulk.updateAllHint")} onClick={() => bulk.ask("everything")}>
           {t("bulk.updateAll")}
         </Button>
+      )}
+      {hubFirst && (
+        <span className="muted" role="status">
+          {t("bulk.hubFirst")}
+        </span>
       )}
     </>
   );

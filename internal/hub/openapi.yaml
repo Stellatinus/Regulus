@@ -660,8 +660,9 @@ paths:
         connect to the hub again. A server is `updated` when it connects with the
         new version. The hub downloads what it lacks (the archive of each platform
         in use) first. `agents` limits the rollout to those ids. Answers 409 when
-        a rollout is running, no server is behind, or the release is not cached and
-        checks are off; 502 when the release cannot be downloaded. Follow it with
+        a rollout is running, no server is behind, the release is not cached and
+        checks are off, or the hub's own update is not finished (`rollout_hub_updating`:
+        the hub is updated first, then the servers, #823); 502 when the release cannot be downloaded. Follow it with
         `GET /api/updates/rollout`.
       requestBody:
         required: true
@@ -686,7 +687,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: A rollout is running, or no server is behind, or the release is not available.
+          description: A rollout is running, or no server is behind, or the release is not available, or the hub is being updated (`rollout_hub_updating`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3651,6 +3652,7 @@ components:
           items: { $ref: "#/components/schemas/RolloutAgent" }
         target_level: { type: string, enum: [stable, beta, alpha], description: The level of `target`. }
         lowers_level: { type: integer, description: "How many `candidates` run a more stable level than `target`: updating them moves them to a less stable one and needs `confirm_lower_level` (#487)." }
+        hub_updating: { type: boolean, description: "True while the hub's own update is not finished (asked for, installing, restarting or in the installer's health watch, #823). A rollout is refused then, and the Updates page says to update the hub first. Absent when false." }
         wave_size: { type: integer }
         started_by: { type: string }
         started_at: { type: [string, "null"], format: date-time }

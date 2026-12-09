@@ -53,6 +53,7 @@ var errorCodes = []struct {
 	{ErrRolloutRunning, "rollout_running"},
 	{ErrNothingToRoll, "rollout_nothing_to_roll"},
 	{ErrNotRelease, "rollout_not_release"},
+	{ErrHubUpdating, "rollout_hub_updating"},
 	{ErrAptRunning, "apt_running"},
 	{ErrAptNoServers, "apt_no_servers"},
 	{ErrAptConfirm, "apt_confirm_required"},

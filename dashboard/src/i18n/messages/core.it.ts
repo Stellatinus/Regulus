@@ -170,6 +170,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.update_upstream": "Il server delle release non è raggiungibile o ha dato una risposta inutilizzabile. Motivo (dall'hub): {detail}",
   "hub.error.rollout_running": "Un aggiornamento dei server è già in corso.",
   "hub.error.rollout_nothing_to_roll": "Nessun server connesso esegue una versione più vecchia di questo hub.",
+  "hub.error.rollout_hub_updating": "L'hub si sta aggiornando. Aggiorna i server quando l'aggiornamento dell'hub è finito.",
   "hub.error.rollout_not_release": "Questo hub non è una build di release, quindi non ha una release da offrire ai server.",
   "hub.error.rollout_wave_size": "La dimensione dell'ondata deve essere tra 1 e 100.",
   "hub.error.apt_running": "Un aggiornamento delle liste o dei pacchetti è già in corso sui server.",

@@ -144,7 +144,7 @@ func (r rolloutHandlers) reply(w http.ResponseWriter, ok int, st RolloutStatus, 
 	switch {
 	case err == nil:
 		writeJSONBody(w, ok, st)
-	case errors.Is(err, ErrRolloutRunning), errors.Is(err, ErrNothingToRoll), errors.Is(err, ErrNotRelease), errors.Is(err, update.ErrChecksOff), errors.Is(err, ErrRolloutLowerLevel):
+	case errors.Is(err, ErrRolloutRunning), errors.Is(err, ErrNothingToRoll), errors.Is(err, ErrNotRelease), errors.Is(err, ErrHubUpdating), errors.Is(err, update.ErrChecksOff), errors.Is(err, ErrRolloutLowerLevel):
 		writeJSONErr(w, http.StatusConflict, err)
 	case update.IsUpstream(err):
 		writeJSONErr(w, http.StatusBadGateway, err)
