@@ -18,12 +18,14 @@ import {
   type AptProgress,
   type AptRun,
   type AptScope,
+  type AptServer,
   type AptStatus,
   type RolloutStatus,
   type UpdateStatus,
 } from "./api";
 import { needsUpdate, versionNote } from "./AgentList";
-import { Button, Notice, StatusBadge, Tag } from "./components";
+import { formatAgo } from "./format";
+import { Button, Notice, StatusBadge } from "./components";
 import { useT } from "./i18n";
 import { useConnection } from "./live";
 import { useSession } from "./session";
@@ -31,7 +33,6 @@ import { ApplyDialog } from "./updates/ApplyDialog";
 import { UnitsCard } from "./updates/UnitsCard";
 import { AptCard } from "./updates/AptCard";
 import { MeshCard } from "./updates/MeshCard";
-import { NodeRelease } from "./updates/NodeRelease";
 import type { ServerRow } from "./updates/rows";
 import { errorMessage } from "./useApiList";
 
@@ -194,6 +195,44 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
     }
   };
 
+  // "Download and install" (#912): the hub downloads in the background, so the
+  // install starts when the release is staged, not before. The yes to a less
+  // stable level was asked once, in the confirmation of the button.
+  const installPending = useRef<boolean | null>(null);
+  useEffect(() => {
+    const lower = installPending.current;
+    if (lower === null || status === null) return;
+    const want = status.latest?.version;
+    if (status.download_error || !want) {
+      installPending.current = null;
+      return;
+    }
+    if (status.staged !== null && status.staged.version === want && !status.applying) {
+      installPending.current = null;
+      void release(() => applyUpdate(lower));
+    }
+  });
+  const downloadAndInstall = (lower: boolean) => {
+    installPending.current = lower;
+    void release(downloadUpdate);
+  };
+  // The node window's one Check now: on the hub it looks for a release, and on
+  // another node it reads the hub's state again (a node has no release of its
+  // own to look for; it follows the hub).
+  const check = () => {
+    if (row.isHub) {
+      void release(checkForUpdates);
+      return;
+    }
+    setError("");
+    setBusy(true);
+    void Promise.all([
+      fetchUpdates().then(setStatus, () => undefined),
+      fetchRollout().then(setRollout, () => undefined),
+      fetchApt().then(setApt, () => undefined),
+    ]).finally(() => setBusy(false));
+  };
+
   useEffect(() => {
     meshRunRef.current = meshRun;
   });
@@ -232,47 +271,52 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
       {!online && <Notice kind="warn" box>{t("nodes.updates.offline")}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       <div className="updates-stack">
-        <AptCard
-          row={row}
-          info={info}
-          run={apt?.run ?? null}
-          busy={working}
-          onRefresh={() => void run(() => refreshApt([agent.id]))}
-          onUpgrade={startApply}
-          onUpgradeSelected={(names) => {
-            setSelection({ [agent.id]: names });
-            setConfirm("selected");
-          }}
-        />
-        {before && mineApt && (
-          <AptSteps
-            packages={before}
-            remaining={ready?.packages ?? []}
-            progress={mineApt.progress}
-            run={apt?.run ?? null}
-            agentId={agent.id}
-            onStop={() => void run(stopApt)}
-            busy={busy}
-          />
+        {/* #913: nothing can be sent to a node that is offline, so its packages
+            and its operating system are not drawn at all. */}
+        {online && (
+          <>
+            <AptCard
+              row={row}
+              info={info}
+              run={apt?.run ?? null}
+              busy={working}
+              onRefresh={() => void run(() => refreshApt([agent.id]))}
+              onUpgrade={startApply}
+              onUpgradeSelected={(names) => {
+                setSelection({ [agent.id]: names });
+                setConfirm("selected");
+              }}
+            />
+            {before && mineApt && (
+              <AptSteps
+                packages={before}
+                remaining={ready?.packages ?? []}
+                progress={mineApt.progress}
+                run={apt?.run ?? null}
+                agentId={agent.id}
+                onStop={() => void run(stopApt)}
+                busy={busy}
+              />
+            )}
+            <SystemCard
+              agent={agent}
+              info={info}
+              run={apt?.run ?? null}
+              busy={busy}
+              onCheck={() => void run(() => refreshApt([agent.id]))}
+            />
+          </>
         )}
-        <SystemCard agent={agent} rebootRequired={ready?.reboot_required === true} />
-        <NodeRelease
-          status={status}
-          row={row}
-          busy={busy}
-          onCheck={() => void release(checkForUpdates)}
-          onDownload={() => void release(downloadUpdate)}
-          onApply={(lower) => void release(() => applyUpdate(lower))}
-        />
         <MeshCard
           row={row}
           status={status}
           rollout={rollout}
           busy={working}
           onUpdate={(lowers) => void meshRun(lowers)}
-          onHubUpdate={() => {
-            window.location.hash = "#/settings/updates";
-          }}
+          onCheck={check}
+          onDownloadUpdate={() => void release(downloadUpdate)}
+          onInstallUpdate={(lower) => void release(() => applyUpdate(lower))}
+          onDownloadAndInstall={downloadAndInstall}
         />
         {showUnits && (
           <UnitsCard
@@ -418,13 +462,45 @@ function AptSteps({
   );
 }
 
-// SystemCard is the design's "Ubuntu system" card: which system the node runs.
-// Upgrading the release is not done by Regulus and is not developed (#870):
-// the button is drawn disabled with the reason. A restart that apt asked for
-// is shown, never done.
-function SystemCard({ agent, rebootRequired }: { agent: Agent; rebootRequired: boolean }) {
+// SystemCard is the design's "Ubuntu system" card: which system the node runs,
+// and whether that system has updates to install (#911). The button that used
+// to be drawn disabled ("Update OS", #870) is a real check: it refreshes the
+// node's package lists, which is what says whether the system has updates. An
+// upgrade to a newer release of the distribution is still not done by Regulus.
+// A restart that apt asked for is shown, never done.
+function SystemCard({
+  agent,
+  info,
+  run,
+  busy,
+  onCheck,
+}: {
+  agent: Agent;
+  info: AptServer | undefined;
+  run: AptRun | null;
+  busy: boolean;
+  onCheck: () => void;
+}) {
   const t = useT();
   const system = agent.os_version ?? agent.os ?? "";
+  const ready = info && info.reporting && info.supported ? info : null;
+  const mine = run?.servers.find((s) => s.id === agent.id);
+  const checking =
+    run?.kind === "refresh" &&
+    run.state === "running" &&
+    (mine?.status === "running" || mine?.status === "pending");
+  const rebootRequired = ready?.reboot_required === true;
+
+  let result: string;
+  if (!info || !info.reporting) result = t("nodes.updates.system.notReporting");
+  else if (!ready) result = t("nodes.updates.system.noApt");
+  else if (ready.upgradable > 0)
+    result =
+      ready.security > 0
+        ? t("nodes.updates.system.availableSecurity", { count: ready.upgradable, security: ready.security })
+        : t("nodes.updates.system.available", { count: ready.upgradable });
+  else result = t("nodes.updates.system.upToDate");
+
   return (
     <div className="update-card">
       <div className="update-card-head">
@@ -435,15 +511,18 @@ function SystemCard({ agent, rebootRequired }: { agent: Agent; rebootRequired: b
             {rebootRequired ? <StatusBadge variant="pill" tone="warn">{t("updates.apt.pill.reboot")}</StatusBadge> : <StatusBadge variant="pill" tone="ok">{system || "?"}</StatusBadge>}
           </div>
           <p className="update-desc">{rebootRequired ? t("nodes.updates.system.reboot") : t("nodes.updates.system.desc", { system: system || "?" })}</p>
+          <p className="update-desc" role="status">
+            {result}
+            {ready?.refreshed_at && ` ${t("nodes.updates.system.checked", { ago: formatAgo(ready.refreshed_at, undefined, t) })}`}
+          </p>
         </div>
-        <span className="update-card-actions" title={t("nodes.updates.system.soon")}>
-          <Button className="update-run-btn ubuntu" disabled>
-            {t("nodes.updates.system.run")}
-          </Button>
-          <Tag variant="soon" title={t("nodes.updates.system.soon")}>
-            {t("settings.soon")}
-          </Tag>
-        </span>
+        {ready && (
+          <span className="update-card-actions">
+            <Button className="update-run-btn ubuntu" busy={checking} disabled={busy} onClick={onCheck}>
+              {checking ? t("nodes.updates.system.checking") : t("nodes.updates.system.check")}
+            </Button>
+          </span>
+        )}
       </div>
     </div>
   );
