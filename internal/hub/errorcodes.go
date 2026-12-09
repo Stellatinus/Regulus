@@ -124,7 +124,7 @@ func allErrorCodes() []string {
 		codeAlertNotFound, codeAlertNotOpen, codeAlertRuleBad, codeAlertCondition, codeAlertsUnavailab, codeAlertState, "invalid_limit",
 		codeChannelNotFound, codeChannelInvalid, codeChannelNameTaken, codeChannelTestFailed, codeChannelsUnavail, codeChannelTestLimited,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
-		update.CodeLowerLevel, codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable",
+		update.CodeLowerLevel, update.CodeApplyBlocked, "update_policy_channel", "update_policy_major", codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable",
 	}
 	codes = append(codes, terminalCodes()...)
 	codes = append(codes, powerCodes()...)

@@ -147,8 +147,14 @@ signs:
       - --bundle=${signature}
       - ${artifact}
 
+# An SBOM (SPDX, made by syft) for each archive and each package: <file>.sbom.json
+# (#378). They are listed in checksums.txt and published with the release.
+# release.yml runs scripts/check-sboms.sh, which fails when one is missing.
 sboms:
-  - artifacts: archive
+  - id: archives
+    artifacts: archive
+  - id: packages
+    artifacts: package
 
 release:
   # Published so that .../releases/latest/download/install.sh always works.

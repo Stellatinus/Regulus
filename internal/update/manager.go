@@ -185,6 +185,15 @@ type Status struct {
 	// explicit confirmation, and the automatic mode never does it by itself.
 	LowerLevel *LowerLevel `json:"lower_level,omitempty"`
 
+	// PolicyRefusal is set when the release an installation would put on this
+	// hub (the downloaded one, or else the newest on the channel) is one the
+	// local policy forbids, as far as the hub can read the policy (#378). The
+	// hub then does not download it, does not leave a request for the helper
+	// and the Updates page says it is the server's own policy. Absent when
+	// the policy allows it, there is none, or the hub cannot read it (the
+	// helper, which can, decides then).
+	PolicyRefusal *PolicyRefusal `json:"policy_refusal,omitempty"`
+
 	// Staged is the downloaded and checked release waiting in the cache.
 	Staged        *Staged `json:"staged"`
 	Downloading   bool    `json:"downloading"`
@@ -201,6 +210,11 @@ type Status struct {
 	ApplyAvailable bool `json:"apply_available"`
 	Applying       bool `json:"applying"`
 	ApplyStalled   bool `json:"apply_stalled,omitempty"`
+	// ApplyBlocked is set (to ApplyBlockedDataDir) when a request left for the
+	// helper would not be picked up on this machine, so the page turns Install
+	// off and says why, instead of an installation that waits for nothing. The
+	// fix is `sudo regulus host-sync` (#378).
+	ApplyBlocked string `json:"apply_blocked,omitempty"`
 	// LastApply is the outcome of the last installation.
 	LastApply *ApplyResult `json:"last_apply"`
 
@@ -235,7 +249,36 @@ type HostDrift struct {
 	// has wrong, each with whether the dashboard can repair it
 	// (hostsync.Check): units, directories, settings.
 	Items []HostItem `json:"items,omitempty"`
+	// ApplyBlocked says why a request left for the helper would not be picked
+	// up on this machine (ApplyBlockedDataDir); not part of the API, Status
+	// reports it as apply_blocked.
+	ApplyBlocked string `json:"-"`
 }
+
+// ApplyBlockedDataDir is the reason of Status.ApplyBlocked when the helper's
+// path unit does not watch this hub's data directory (a data_dir other than
+// the default, #378).
+const ApplyBlockedDataDir = "data_dir"
+
+// ApplyBlockedDataDirUnsafe is the same when the directory cannot be put in a
+// unit file at all (a space, a quote, a relative path), so host-sync cannot
+// make the units follow it either.
+const ApplyBlockedDataDirUnsafe = "data_dir_unsafe"
+
+// ErrApplyBlocked is the error of an installation that nothing would pick up.
+// The error returned is an *ApplyBlockedError.
+var ErrApplyBlocked = errors.New("the update helper does not watch this hub's data directory, so an installation would wait for nothing")
+
+// CodeApplyBlocked is the code of ErrApplyBlocked in the API.
+const CodeApplyBlocked = "update_apply_blocked"
+
+// ApplyBlockedError is ErrApplyBlocked with the reason.
+type ApplyBlockedError struct{ Reason string }
+
+func (e *ApplyBlockedError) Error() string        { return ErrApplyBlocked.Error() }
+func (e *ApplyBlockedError) Is(target error) bool { return target == ErrApplyBlocked }
+func (e *ApplyBlockedError) Code() string         { return CodeApplyBlocked }
+func (e *ApplyBlockedError) Args() map[string]any { return map[string]any{"reason": e.Reason} }
 
 // HostItem is one item of HostDrift.Items.
 type HostItem struct {
@@ -293,6 +336,36 @@ func (e *LowerLevelError) Is(target error) bool { return target == ErrLowerLevel
 func (e *LowerLevelError) Code() string         { return CodeLowerLevel }
 func (e *LowerLevelError) Args() map[string]any {
 	return map[string]any{"from_level": string(e.FromLevel), "from_version": e.FromVersion, "to_level": string(e.ToLevel), "to_version": e.ToVersion}
+}
+
+// PolicyRefusal is a release the local policy forbids: the code (one of
+// ApplyPolicyChannel, ApplyPolicyMajor, the codes the helper writes) with its
+// arguments, and the English text.
+type PolicyRefusal struct {
+	Version string            `json:"version"`
+	Code    string            `json:"code"`
+	Args    map[string]string `json:"args,omitempty"`
+	Message string            `json:"message"`
+}
+
+// ErrPolicyRefused is the error of a download or an installation that the
+// local policy forbids. The error returned is a *PolicyError.
+var ErrPolicyRefused = errors.New("this server's update policy does not allow this version")
+
+// PolicyError is ErrPolicyRefused with what it is about. Its API code is
+// "update_" and the code of the refusal (update_policy_channel,
+// update_policy_major).
+type PolicyError struct{ PolicyRefusal }
+
+func (e *PolicyError) Error() string        { return e.Message }
+func (e *PolicyError) Is(target error) bool { return target == ErrPolicyRefused }
+func (e *PolicyError) Code() string         { return "update_" + e.PolicyRefusal.Code }
+func (e *PolicyError) Args() map[string]any {
+	a := map[string]any{}
+	for k, v := range e.PolicyRefusal.Args {
+		a[k] = v
+	}
+	return a
 }
 
 // ApplyOptions say how an installation is requested.
@@ -381,6 +454,13 @@ type Options struct {
 	// every host-drift interval and only while installing from the dashboard
 	// is on, since only then does an update leave units behind.
 	HostDrift func() HostDrift
+	// Policy reads the local update policy for the check before a download or
+	// a request (#378). ok is false when the hub cannot read it (the file is
+	// root-only, or does not parse): nothing is then judged here and the
+	// helper, which can, decides. Nil: no check. The helper stays the
+	// authority; this only saves a download and a request that it would
+	// refuse.
+	Policy func() (p Policy, ok bool)
 	// Enabled is false when the hub must not contact the release server.
 	Enabled    bool
 	CheckEvery time.Duration
@@ -542,6 +622,11 @@ func (m *Manager) cycle(ctx context.Context) {
 		return
 	}
 	if st.Mode == ModeManual || !st.UpdateAvailable {
+		return
+	}
+	// check does not fill in the policy: ask the status, which does (#378).
+	if full, err := m.Status(ctx); err == nil && full.PolicyRefusal != nil {
+		m.opts.Log.Info("not downloading the update: this server's update policy does not allow it", "version", full.PolicyRefusal.Version, "reason", full.PolicyRefusal.Message)
 		return
 	}
 	if st.Staged == nil || st.Staged.Version != st.Latest.Version {
@@ -736,7 +821,12 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 	}
 	m.applyStatus(&st)
 	st.LowerLevel = m.lowerLevel(st)
+	st.PolicyRefusal = m.policyRefusal(st)
 	st.Host = m.hostDrift()
+	if st.Host != nil && st.Host.ApplyBlocked != "" && st.ApplyEnabled {
+		st.ApplyBlocked = st.Host.ApplyBlocked
+		st.ApplyAvailable = false
+	}
 	return st, nil
 }
 
@@ -762,6 +852,40 @@ func (m *Manager) lowerLevel(st Status) *LowerLevel {
 		return nil
 	}
 	return &LowerLevel{FromVersion: m.current.String(), FromLevel: m.current.Channel(), ToVersion: tv.String(), ToLevel: tv.Channel()}
+}
+
+// policyRefusal says whether the policy, if the hub can read it, forbids the
+// release an installation would put on the hub (see LowerLevel for which one).
+// Only when installing from the dashboard is on: otherwise nothing is installed
+// by this hub and the policy is not its concern.
+func (m *Manager) policyRefusal(st Status) *PolicyRefusal {
+	if !m.release || m.opts.Policy == nil || m.opts.ApplyDir == "" {
+		return nil
+	}
+	target := ""
+	switch {
+	case st.Staged != nil:
+		target = st.Staged.Version
+	case st.UpdateAvailable && st.Latest != nil:
+		target = st.Latest.Version
+	}
+	if target == "" {
+		return nil
+	}
+	tv, err := ParseVersion(target)
+	if err != nil {
+		return nil
+	}
+	p, ok := m.opts.Policy()
+	if !ok {
+		return nil
+	}
+	err = p.Check(tv)
+	var ce *codedError
+	if err == nil || !errors.As(err, &ce) {
+		return nil
+	}
+	return &PolicyRefusal{Version: tv.String(), Code: ce.code, Args: ce.args, Message: err.Error()}
 }
 
 // newer reports whether the release is newer than this build. A build that is
@@ -891,6 +1015,9 @@ func (m *Manager) Download(ctx context.Context, by string) (Status, error) {
 	}
 	if !st.UpdateAvailable {
 		return Status{}, ErrNothingToFetch
+	}
+	if st.PolicyRefusal != nil {
+		return Status{}, &PolicyError{*st.PolicyRefusal}
 	}
 
 	m.mu.Lock()
@@ -1050,6 +1177,9 @@ func (m *Manager) applyStatus(st *Status) {
 				st.Applying = true
 			}
 		} else {
+			if res.Policy() { // a result an older helper wrote has only the code
+				res.Refused = RefusedPolicy
+			}
 			st.LastApply = &res
 		}
 	}
@@ -1077,6 +1207,8 @@ func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Stat
 	case st.HostRepairing:
 		// One request file: an update must not replace a repair waiting in it.
 		return Status{}, ErrRepairBusy
+	case st.ApplyBlocked != "":
+		return Status{}, &ApplyBlockedError{Reason: st.ApplyBlocked}
 	case st.Staged == nil:
 		return Status{}, ErrNothingToApply
 	case st.Staged.Verified != VerifiedSignature:
@@ -1084,6 +1216,10 @@ func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Stat
 	}
 	if err := m.opts.Stager.Verify(*st.Staged); err != nil {
 		return Status{}, err
+	}
+	// The policy is checked before anything is asked of the helper (#378).
+	if st.PolicyRefusal != nil {
+		return Status{}, &PolicyError{*st.PolicyRefusal}
 	}
 	low := st.LowerLevel
 	if low != nil && !opts.ConfirmLowerLevel {

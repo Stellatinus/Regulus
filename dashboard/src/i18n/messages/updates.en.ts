@@ -77,6 +77,17 @@ export const updates = {
   "updates.last.rolledBack":
     "Version {version} did not start properly, so the previous version was put back.",
   "updates.last.notInstalled": "Version {version} was not installed.",
+  // The server's own update policy said no (#378): nothing failed.
+  "updates.last.policyRefused":
+    "Version {version} was not installed: this server's own update policy does not allow it. Nothing failed and nothing was changed.",
+  "updates.policy.refusal":
+    "This server's own update policy does not allow version {version}, so it is not downloaded and Install is off. The policy is the file /etc/regulus/update-policy.yaml on the server; it is not a problem of the release.",
+  "updates.blocked.dataDir":
+    "Install is off: this hub's data directory is not the default one, and the installer on this server does not watch it yet, so a request from here would wait for nothing. Run this once on the server (it makes the installer's units follow data_dir; nothing else is reinstalled), then reload this page:",
+  "updates.blocked.dataDirUnsafe":
+    "Install is off: this hub's data directory has characters that the installer's units cannot carry. Use an absolute path of letters, digits and . _ - / for data_dir, then run sudo regulus host-sync on the server.",
+  "updates.policy.change":
+    "To allow it, change that file on the server (only root can), then check again.",
   "updates.downloadFailed": "The download failed: {error}",
 
   "updates.action.checkNow": "Check now",
@@ -117,6 +128,9 @@ export const updates = {
   "updates.host.kind.setting": "Setting",
   "updates.host.status.missing": "missing",
   "updates.host.status.wrong": "cannot be read by the hub",
+  "updates.host.status.unsafe":
+    "cannot be used in a unit: use an absolute path of letters, digits and . _ - /",
+  "updates.host.dataDirSync": "run the command below on the server",
   "updates.host.repair": "Repair",
   "updates.host.repairOne": "Repair {name}",
   "updates.host.repairAll": "Repair all",
@@ -306,6 +320,8 @@ export const updates = {
     "The server did not connect again within {wait}.",
   "updates.rolloutMsg.helper_rolled_back":
     "The installer on the server rolled the update to {version} back: {detail}",
+  "updates.rolloutMsg.helper_policy":
+    "This server's own update policy does not allow version {version}, so nothing was installed: {detail}",
   "updates.rolloutMsg.helper_failed":
     "The installer on the server could not install version {version}: {detail}",
 

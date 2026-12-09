@@ -523,7 +523,10 @@ paths:
         is kept (`staged.verified` is `signature`).
         Nothing is installed by this call (see `POST /api/updates/apply`). Answers 409 when there is no newer release, a
         download is already running, checks are off, or this build is not a
-        release. The request needs a JSON body, which must be empty (`{}`).
+        release, and when **the local update policy** (`/etc/regulus/update-policy.yaml`,
+        read by the hub when its user can read it) forbids the version: the code is
+        `update_policy_channel` or `update_policy_major`, and nothing is
+        downloaded (#378). The request needs a JSON body, which must be empty (`{}`).
       requestBody:
         required: true
         content:
@@ -604,7 +607,10 @@ paths:
         the confirmation is recorded in the audit log
         (`update_lower_level_confirmed`), and the automatic mode never installs
         such an update by itself. A client that does not know the field sends `{}`
-        and is refused only for such an update (#487).
+        and is refused only for such an update (#487). The same 409 with the code
+        `update_policy_channel` or `update_policy_major` when the local update
+        policy forbids the version (`policy_refusal` in the status): no request is
+        left for the helper (#378).
       requestBody:
         required: true
         content:
@@ -3634,6 +3640,15 @@ components:
             error: { type: string }
             requested_by: { type: string }
             at: { type: string, format: date-time }
+        policy_refusal:
+          type: object
+          description: Present when the local update policy (`/etc/regulus/update-policy.yaml`, as far as the hub can read it) forbids the release an installation would put on the hub (the downloaded one, or else the newest on the channel). The hub then downloads nothing and leaves no request for the helper, and the page says it is the server's own policy, not a failure (#378). Absent when the hub cannot read the policy; the helper, which can, decides.
+          required: [version, code, message]
+          properties:
+            version: { type: string }
+            code: { type: string, enum: [policy_channel, policy_major], description: "The code of the refusal; the API error of a download or request is `update_` + this." }
+            args: { type: object, additionalProperties: { type: string }, description: "`version`, `channel` and `max` for policy_channel; `version` and `max` for policy_major." }
+            message: { type: string, description: The refusal in English. }
         lower_level:
           type: object
           description: Present when the release an installation would put on the hub (the downloaded one, or else the newest on the channel) is of a less stable level than the one the hub runs. Installing it needs `confirm_lower_level` (#487).
@@ -3782,6 +3797,9 @@ components:
         from: { type: string }
         outcome: { type: string, enum: [applied, rolled_back, failed] }
         message: { type: string }
+        code: { type: string, description: "What `message` says, for a translation: a code of the helper (#368)." }
+        args: { type: object, additionalProperties: { type: string } }
+        refused: { type: string, enum: [policy], description: "Present when the installation did not fail but was refused by this server's own rules: `policy` is the local update policy (`policy_channel`, `policy_major`, `policy_unreadable`). `outcome` is still `failed` (nothing was changed). Add-only (#378)." }
         requested_by: { type: string }
         at: { type: string, format: date-time }
     StoreInstallRequest:

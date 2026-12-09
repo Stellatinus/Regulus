@@ -105,6 +105,9 @@ const (
 	// is the helper's own message.
 	CodeHelperRolledBack = "helper_rolled_back" // version, detail
 	CodeHelperFailed     = "helper_failed"      // version, detail
+	// The helper did not fail: the server's own update policy refused the
+	// version (#378). detail is the helper's own message.
+	CodeHelperPolicy = "helper_policy" // version, detail
 )
 
 // rolloutMsg is the message of a rollout step: the English text, and a code
@@ -727,6 +730,9 @@ func helperVerdict(before, now AgentInfo, target string) rolloutMsg {
 	case update.OutcomeRolledBack:
 		return msg(fmt.Sprintf("the installer on the server rolled the update back: %s", r.GetMessage()), CodeHelperRolledBack, "version", target, "detail", r.GetMessage())
 	case update.OutcomeFailed:
+		if update.IsPolicyCode(r.GetCode()) {
+			return msg(fmt.Sprintf("the update policy of the server does not allow version %s: %s", target, r.GetMessage()), CodeHelperPolicy, "version", target, "detail", r.GetMessage())
+		}
 		return msg(fmt.Sprintf("the installer on the server could not install version %s: %s", target, r.GetMessage()), CodeHelperFailed, "version", target, "detail", r.GetMessage())
 	}
 	return rolloutMsg{}

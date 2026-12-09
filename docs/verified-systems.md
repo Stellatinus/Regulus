@@ -264,6 +264,9 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - `install.sh` options: `--version`, `--role agent`, `--database`, `--allow-unsigned`
 - an unsigned or wrongly signed release is refused
 - the closing text of the installer after a first install and after an upgrade
+- a hub with a `data_dir` other than `/var/lib/regulus` (set in `config.yaml` or `regulus.env` before or after the installation, #378): `sudo regulus host-sync` (or `install.sh` again, or an update from the dashboard) writes `/etc/systemd/system/regulus-update.path.d/10-regulus-data-dir.conf` and the drop-ins of the other helpers, `systemctl cat regulus-update.path` shows the new `PathExists=`, **Install** on the Updates page picks up the request and installs; until then the page shows `data_dir` as missing, **Install** is off and it names the command; a `data_dir` with a space is refused and the page says it is unsafe; an administrator's own drop-in is left alone; setting the default back removes only our files
+- a local update policy that forbids the newest release (`max_channel: stable` with a beta offered, or `max_major`): the Updates page says it is this server's own policy, not a failed installation, Download and Install are off and nothing is downloaded; a rollout to a server whose policy forbids it fails that server with the policy message, in English and Italian (#378)
+- the release files: every `.tar.gz`, `.deb` and `.rpm` has a `.sbom.json` next to it (SPDX), and `verify-release.yml` run on the tag rebuilds it in a clean container and reports the same hashes as `checksums.txt` (#378; not run on a real release yet)
 
 **Console and commands**
 

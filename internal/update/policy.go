@@ -32,6 +32,22 @@ type Policy struct {
 	MaxMajor *uint64 `yaml:"max_major"`
 }
 
+// RefusedPolicy is the value of ApplyResult.Refused for a refusal by this
+// policy: the release is fine and the installation did not fail, the server's
+// own rules say no (#378).
+const RefusedPolicy = "policy"
+
+// IsPolicyCode reports whether an Apply* code says that the local policy
+// refused an installation (the policy forbids the release, or it cannot be
+// read and so nothing is installed).
+func IsPolicyCode(code string) bool {
+	switch code {
+	case ApplyPolicyChannel, ApplyPolicyMajor, ApplyPolicyUnreadable:
+		return true
+	}
+	return false
+}
+
 // Check says whether the policy allows installing to. It returns a coded error
 // (ApplyPolicyChannel, ApplyPolicyMajor) when it does not.
 func (p Policy) Check(to Version) error {
