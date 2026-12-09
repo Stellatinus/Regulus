@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, PluginUI, User } from "./api";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { ServerPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";

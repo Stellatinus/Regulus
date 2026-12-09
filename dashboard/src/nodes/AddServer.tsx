@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createEnrollment, fetchEnrollmentTokens, type Enrollment, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
-import { useRoster } from "../LiveProvider";
-import { Button, Notice, Field, Input, Select } from "../components";
+import { useRoster } from "../live";
+import { Button, Notice } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { CommandBox, PendingTokens } from "./PendingTokens";
 
@@ -117,18 +117,20 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
         </span>
       </div>
       <form onSubmit={(e) => void create(e)}>
-        <Field label={t("servers.add.nameLabel")}>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} autoComplete="off" />
-        </Field>
-        <Field label={t("servers.add.ttlLabel")}>
-          <Select value={ttl} onChange={(e) => setTtl(e.target.value)}>
+        <label>
+          {t("servers.add.nameLabel")}
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} autoComplete="off" />
+        </label>
+        <label>
+          {t("servers.add.ttlLabel")}
+          <select value={ttl} onChange={(e) => setTtl(e.target.value)}>
             {TOKEN_LIFETIMES.map((l) => (
               <option key={l.ttl} value={l.ttl}>
                 {t(l.label)}
               </option>
             ))}
-          </Select>
-        </Field>
+          </select>
+        </label>
         {error && <Notice kind="error">{error}</Notice>}
         <Button type="submit" disabled={busy}>
           {t("servers.add.createToken")}
