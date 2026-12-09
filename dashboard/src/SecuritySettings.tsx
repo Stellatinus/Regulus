@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { can, fetchTerminalHTTP, saveTerminalHTTP } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Dialog, Hint, Notice } from "./components";
+import { Button, Dialog, Hint, Notice, Field, Input } from "./components";
 import { errorMessage } from "./useApiList";
 
 // The word to type in the second confirmation.
@@ -100,10 +100,9 @@ export function SecuritySettings() {
           submitLabel={t("settings.security.http.confirm")}
           submitDisabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}
         >
-          <label>
-            {CONFIRM_WORD}
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
-          </label>
+          <Field label={CONFIRM_WORD}>
+            <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
+          </Field>
         </Dialog>
       )}
     </section>

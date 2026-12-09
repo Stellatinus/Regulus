@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { can, controlApp, fetchAgents, fetchApps, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsOverview } from "../api";
 import { useT } from "../i18n";
 import { useSession } from "../session";
-import { Button, DialogActions, Notice, PageHeader } from "../components";
+import { Button, DialogActions, Notice, PageHeader, Select, Field } from "../components";
 import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
@@ -147,9 +147,8 @@ export function AppsPanel() {
     <section className="panel apps-panel" aria-labelledby="apps-heading">
       <PageHeader level={3} muted id="apps-heading" title={t("apps.title")} subtitle={t("apps.subtitle")} />
       {servers.length > 1 && (
-        <label className="apps-node">
-          {t("apps.node.label")}{" "}
-          <select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
+        <Field layout="inline" label={t("apps.node.label")}>
+          <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
             {servers.map((s) => {
               const isHub = s.role === "hub";
               const label = s.name || s.hostname || s.id;
@@ -159,8 +158,8 @@ export function AppsPanel() {
                 </option>
               );
             })}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}
       {state.kind === "error" && <p role="alert" className="notice error">{t("apps.loadError", { message: state.message })}</p>}

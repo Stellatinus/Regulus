@@ -9,13 +9,11 @@ export function LabTab() {
   return (
     <Card title={t("settings.lab.title")} description={t("settings.lab.desc")}>
       <SettingRow id="lab-welcome" label={t("settings.lab.welcome")} hint={t("settings.lab.welcomeHint")}>
-        <Select id="lab-welcome" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
-          {WELCOME_CHOICES.map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </Select>
+        <Select id="lab-welcome" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}
+          options={[
+            ...WELCOME_CHOICES.map((n) => ({ value: n, label: n })),
+          ]}
+        />
       </SettingRow>
     </Card>
   );

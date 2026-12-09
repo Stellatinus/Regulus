@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Dialog, StatusBadge } from "./components";
+import { Button, Dialog, StatusBadge, Radio } from "./components";
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
 // apps index and lists what this hub can install; Install asks the hub, which
@@ -262,11 +262,10 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
           <ul className="plain" role="radiogroup" aria-labelledby="store-app-target">
             {targets.map((x) => (
               <li key={x.id}>
-                <label>
-                  <input type="radio" name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)} />{" "}
-                  {x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
-                  {x.why && <span className="muted"> — {t(x.why, { name: x.label })}</span>}
-                </label>
+                <Radio name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)}
+                  label={<>{x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
+                                    {x.why && <span className="muted"> — {t(x.why, { name: x.label })}</span>}</>}
+                />
               </li>
             ))}
           </ul>

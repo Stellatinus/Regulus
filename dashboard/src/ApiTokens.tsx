@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Tag } from "./components";
+import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Tag, Checkbox, Input, Field } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in
@@ -59,9 +59,7 @@ export function ApiTokens() {
         </div>
       )}
       {manage && own && (
-        <label className="checkbox">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("account.tokens.all")}
-        </label>
+        <Checkbox labelClassName="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} label={t("account.tokens.all")} />
       )}
       {tokens.kind === "loading" && <p>{t("account.loading")}</p>}
       {tokens.kind === "error" && <Notice kind="error">{t("account.tokens.loadError", { message: tokens.message })}</Notice>}
@@ -160,31 +158,20 @@ function NewToken({ onMade }: { onMade: (name: string, token: string) => void })
 
   return (
     <form onSubmit={submit} noValidate aria-label={t("account.tokens.new")}>
-      <label className="popover-field">
-        <span>{t("account.tokens.newName")}</span>
-        <input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Field label={t("account.tokens.newName")}>
+        <Input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+      </Field>
       <fieldset>
         <legend>{t("account.tokens.newPermissions")}</legend>
         {offered.map((p) => (
-          <label key={p} className="checkbox">
-            <input
-              type="checkbox"
-              checked={picked.includes(p)}
-              onChange={(e) => setPicked(e.target.checked ? [...picked, p] : picked.filter((x) => x !== p))}
-            />{" "}
-            <code>{p}</code> {permissionText(t, p, p)}
-          </label>
+          <Checkbox key={p} labelClassName="checkbox" checked={picked.includes(p)} onChange={(e) => setPicked(e.target.checked ? [...picked, p] : picked.filter((x) => x !== p))} label={<><code>{p}</code> {permissionText(t, p, p)}</>} />
         ))}
       </fieldset>
-      <label className="popover-field">
-        <span>{t("account.tokens.newExpiry")}</span>
-        <input inputMode="numeric" value={days} disabled={never} onChange={(e) => setDays(e.target.value)} />
-      </label>
+      <Field label={t("account.tokens.newExpiry")}>
+        <Input inputMode="numeric" value={days} disabled={never} onChange={(e) => setDays(e.target.value)} />
+      </Field>
       {can(user, "tokens.manage") && (
-        <label className="checkbox">
-          <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} /> {t("account.tokens.newNoExpiry")}
-        </label>
+        <Checkbox labelClassName="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} label={t("account.tokens.newNoExpiry")} />
       )}
       <p>
         <Button variant="primary" type="submit" disabled={busy}>

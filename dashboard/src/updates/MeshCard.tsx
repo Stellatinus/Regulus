@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, StatusBadge } from "../components";
+import { Button, StatusBadge, Checkbox } from "../components";
 import { ServerRow } from "./rows";
 
 export function MeshCard({
@@ -115,17 +115,12 @@ export function MeshCard({
       {lowers && (
         <div className="note warn">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={lowerOk}
-              onChange={(e) => onLowerOk(e.target.checked)}
-            />
-            {t("updates.mesh.lowersConfirm", {
-              name: row.name,
-              level: lowers.level,
-            })}
-          </label>
+          <Checkbox variant="choice" checked={lowerOk} onChange={(e) => onLowerOk(e.target.checked)}
+            label={t("updates.mesh.lowersConfirm", {
+                          name: row.name,
+                          level: lowers.level,
+                        })}
+          />
         </div>
       )}
     </div>

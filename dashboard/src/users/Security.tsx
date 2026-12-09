@@ -37,11 +37,12 @@ export function Security() {
             value={settings.two_factor_policy}
             disabled={!settings.two_factor_available}
             onChange={(e) => void change(e.target.value as TwoFactorPolicy)}
-          >
-            <option value="off">{t("users.security.nobody")}</option>
-            <option value="admins">{t("users.security.admins")}</option>
-            <option value="all">{t("users.security.all")}</option>
-          </Select>
+            options={[
+              { value: "off", label: t("users.security.nobody") },
+              { value: "admins", label: t("users.security.admins") },
+              { value: "all", label: t("users.security.all") },
+            ]}
+          />
         </Field>
       )}
       <Hint>{t("users.security.hint")}</Hint>

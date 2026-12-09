@@ -203,12 +203,13 @@ export function Servers({
                   <Select
                     value={wave}
                     onChange={(e) => setWave(Number(e.target.value))}
-                  >
-                    <option value={1}>1</option>
-                    <option value={3}>3</option>
-                    <option value={10}>10</option>
-                    <option value={100}>{t("updates.rollout.all")}</option>
-                  </Select>
+                    options={[
+                      { value: 1, label: "1" },
+                      { value: 3, label: "3" },
+                      { value: 10, label: "10" },
+                      { value: 100, label: t("updates.rollout.all") },
+                    ]}
+                  />
                 </Field>
                 <Button
                   onClick={() =>

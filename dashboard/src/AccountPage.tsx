@@ -6,7 +6,7 @@ import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
-import { Button, Card, Field, Hint, Notice, PageHeader, StatusBadge, Table } from "./components";
+import { Button, Card, Field, Notice, PageHeader, StatusBadge, Table, Input } from "./components";
 import { describeUserAgent } from "./userAgent";
 import { errorMessage, useApiList } from "./useApiList";
 
@@ -57,13 +57,11 @@ function Appearance() {
         {t("app.theme")}
       </p>
       <ThemeSwitch />
-      <label htmlFor="account-language" className="field-gap">
-        {t("app.language")}
-      </label>
-      <div className="field-narrow">
-        <LanguageSelect id="account-language" />
-      </div>
-      <Hint>{t("account.appearance.hint")}</Hint>
+      <Field id="account-language" className="field-gap" label={t("app.language")} hint={t("account.appearance.hint")}>
+        <div className="field-narrow">
+          <LanguageSelect id="account-language" />
+        </div>
+      </Field>
     </Card>
   );
 }
@@ -94,10 +92,10 @@ function PasswordForm() {
   return (
     <Card as="form" variant="ruled" title={t("account.password.title")} onSubmit={(e) => void submit(e)}>
       <Field label={t("account.password.current")}>
-        <input type="password" value={current} onChange={(e) => { setCurrent(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="current-password" required />
+        <Input type="password" value={current} onChange={(e) => { setCurrent(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="current-password" required />
       </Field>
       <Field label={t("account.password.new")}>
-        <input type="password" value={next} onChange={(e) => { setNext(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="new-password" minLength={10} required />
+        <Input type="password" value={next} onChange={(e) => { setNext(e.target.value); setStatus({ kind: "idle" }); }} autoComplete="new-password" minLength={10} required />
       </Field>
       {status.kind === "error" && <Notice kind="error">{status.message}</Notice>}
       {status.kind === "done" && <Notice kind="success">{t("account.password.changed")}</Notice>}

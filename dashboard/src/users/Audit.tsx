@@ -4,7 +4,7 @@ import { formatAgo } from "../format";
 import { auditEntryDetail, eventText, eventsWithText } from "../hubTexts";
 import { AUDIT_GROUPS, type AuditGroup } from "../auditGroups";
 import { useT } from "../i18n";
-import { Button, Notice, Table } from "../components";
+import { Button, Notice, Table, Input, Select, Field } from "../components";
 import type { MessageKey } from "../i18n";
 import { errorMessage, useApiList } from "../useApiList";
 
@@ -119,7 +119,7 @@ export function Audit() {
               <path d="M13.5 13.5L17 17" />
             </svg>
           </span>
-          <input
+          <Input
             className="search-input"
             type="search"
             role="searchbox"
@@ -159,28 +159,22 @@ export function Audit() {
             </Button>
             {filterOpen && (
               <div id="audit-filter" className="floating-menu filter-popover open" role="group" aria-label={t("users.audit.filterTitle")}>
-                <label className="popover-field">
-                  <span className="popover-title">{t("users.audit.account")}</span>
-                  <select value={account} onChange={(e) => setAccount(e.target.value)}>
-                    <option value="">{t("users.audit.allAccounts")}</option>
-                    {accounts.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="popover-field">
-                  <span className="popover-title">{t("users.audit.group")}</span>
-                  <select value={group} onChange={(e) => setGroup(e.target.value as AuditGroup | "all")}>
-                    <option value="all">{t("users.audit.groupAll")}</option>
-                    {groups.map((g) => (
-                      <option key={g} value={g}>
-                        {t(GROUP_LABEL[g])}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <Field label={t("users.audit.account")}>
+                  <Select value={account} onChange={(e) => setAccount(e.target.value)}
+                    options={[
+                      { value: "", label: t("users.audit.allAccounts") },
+                      ...accounts.map((a) => ({ value: a, label: a })),
+                    ]}
+                  />
+                </Field>
+                <Field label={t("users.audit.group")}>
+                  <Select value={group} onChange={(e) => setGroup(e.target.value as AuditGroup | "all")}
+                    options={[
+                      { value: "all", label: t("users.audit.groupAll") },
+                      ...groups.map((g) => ({ value: g, label: t(GROUP_LABEL[g]) })),
+                    ]}
+                  />
+                </Field>
                 {active > 0 && (
                   <Button className="popover-reset-btn" onClick={clear}>
                     {t("users.audit.clearFilters")}

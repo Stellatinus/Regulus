@@ -66,9 +66,11 @@ export function Settings({
       <SettingRow id="upd-interval" label={t("settings.updates.interval")} hint={t("settings.updates.intervalHint")}>
         <span className="row-actions">
           <span title={t("settings.updates.intervalSoon")}>
-            <Select id="upd-interval" disabled value="6h">
-              <option value="6h">{t("settings.updates.every6h")}</option>
-            </Select>
+            <Select id="upd-interval" disabled value="6h"
+              options={[
+                { value: "6h", label: t("settings.updates.every6h") },
+              ]}
+            />
           </span>
           <Button variant="action" busy={busy || status.checking} disabled={!status.checks_enabled} onClick={onCheck}>
             {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}

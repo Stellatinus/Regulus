@@ -26,9 +26,11 @@ export function TimezoneTab() {
       </Notice>
       <Field label={t("settings.tz.field")} hint={t("settings.tz.browser", { zone })}>
         <span className="field-soon" title={t("settings.soon.hover")}>
-          <Select disabled value={zone}>
-            <option value={zone}>{zone}</option>
-          </Select>
+          <Select disabled value={zone}
+            options={[
+              { value: zone, label: zone },
+            ]}
+          />
         </span>
       </Field>
     </Card>

@@ -42,7 +42,7 @@ export function Input({ mono, compact, width, className, ...props }: InputProps)
 
 export interface SelectOption {
   value: string | number;
-  label: string;
+  label: string | number;
   disabled?: boolean;
 }
 

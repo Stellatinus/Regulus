@@ -2,7 +2,7 @@ import { useState } from "react";
 import { displayName } from "../AgentList";
 import { renameAgent, revokeAgent, type Agent } from "../api";
 import { errorMessage } from "../useApiList";
-import { Button, ConfirmButton, Dialog } from "../components";
+import { Button, ConfirmButton, Dialog, Field, Input } from "../components";
 import { UninstallCommand } from "../UninstallCommand";
 import { useT } from "../i18n";
 import { NodeIcon, NODE_TYPES, naturalType, savedNodeType, setNodeType, type NodeTypeId } from "../nodeTypes";
@@ -61,10 +61,9 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
       cancelLabel={t("ui.cancel")}
       submitLabel={t("nodes.edit.save")}
     >
-          <label>
-            {t("servers.server.nameLabel")}
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
-          </label>
+          <Field label={t("servers.server.nameLabel")}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
+          </Field>
           <p className="muted" style={{ marginTop: -6 }}>
             {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
           </p>

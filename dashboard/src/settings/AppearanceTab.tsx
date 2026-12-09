@@ -74,11 +74,13 @@ export function AppearanceTab() {
           </Field>
           <Field label={t("settings.density")}>
             <span className="field-soon" title={t("settings.density.soonHover")}>
-              <Select disabled defaultValue="standard">
-                <option value="compact">{t("settings.density.compact")}</option>
-                <option value="standard">{t("settings.density.standard")}</option>
-                <option value="relaxed">{t("settings.density.relaxed")}</option>
-              </Select>
+              <Select disabled defaultValue="standard"
+                options={[
+                  { value: "compact", label: t("settings.density.compact") },
+                  { value: "standard", label: t("settings.density.standard") },
+                  { value: "relaxed", label: t("settings.density.relaxed") },
+                ]}
+              />
             </span>
           </Field>
         </div>

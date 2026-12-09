@@ -42,13 +42,11 @@ export function RangedChart({ agentId, live, title, series, max, minTop, formatV
   return (
     <>
       <div className="chart-range">
-        <Select aria-label={t("servers.chart.range")} value={range} onChange={(e) => setRange(Number(e.target.value) as ChartRange)}>
-          {CHART_RANGES.map((r) => (
-            <option key={r} value={r}>
-              {t(RANGE_LABEL[r])}
-            </option>
-          ))}
-        </Select>
+        <Select aria-label={t("servers.chart.range")} value={range} onChange={(e) => setRange(Number(e.target.value) as ChartRange)}
+          options={[
+            ...CHART_RANGES.map((r) => ({ value: r, label: t(RANGE_LABEL[r]) })),
+          ]}
+        />
       </div>
       {bucketed?.errorCode && stored ? (
         <p className="chart-empty">{t("hub.error.history_off")}</p>

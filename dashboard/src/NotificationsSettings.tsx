@@ -10,7 +10,7 @@ import {
 } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Dialog, DialogActions, Hint, Notice } from "./components";
+import { Button, Dialog, DialogActions, Hint, Notice, Field, Input, Select, Checkbox } from "./components";
 import { errorMessage } from "./useApiList";
 
 // NotificationsSettings is the Notifications category of Settings (#727): the
@@ -213,42 +213,36 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
         submitDisabled={busy || typed.trim() !== "http"}
       >
         <Notice kind="error">{t("settings.notify.http.warning")}</Notice>
-        <label>
-          {t("settings.notify.http.type")}
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
-        </label>
+        <Field label={t("settings.notify.http.type")}>
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} autoFocus />
+        </Field>
       </Dialog>
     );
   }
   return (
     <Dialog title={t("settings.notify.addNtfy")} onClose={onCancel} onSubmit={submit} busy={busy} error={error} cancelLabel={t("settings.notify.cancel")} submitLabel={t("settings.notify.create")}>
         <Hint>{t("settings.notify.ntfy.intro")}</Hint>
-        <label>
-          {t("settings.notify.name")}
-          <input value={v.name} onChange={(e) => set("name", e.target.value)} required maxLength={64} autoComplete="off" />
-        </label>
-        <label>
-          {t("settings.notify.server")}
-          <input type="url" value={v.server} onChange={(e) => set("server", e.target.value)} required autoComplete="off" />
-        </label>
-        <label>
-          {t("settings.notify.topic")}
-          <input value={v.topic} onChange={(e) => set("topic", e.target.value)} autoComplete="off" spellCheck={false} />
-        </label>
-        <label>
-          {t("settings.notify.token")}
-          <input type="password" value={v.token} onChange={(e) => set("token", e.target.value)} autoComplete="new-password" />
-        </label>
-        <label>
-          {t("settings.notify.language")}
-          <select value={v.language} onChange={(e) => set("language", e.target.value === "it" ? "it" : "en")}>
-            <option value="en">English</option>
-            <option value="it">Italiano</option>
-          </select>
-        </label>
-        <label>
-          <input type="checkbox" checked={v.minimal} onChange={(e) => set("minimal", e.target.checked)} /> {t("settings.notify.minimalLabel")}
-        </label>
+        <Field label={t("settings.notify.name")} required>
+          <Input value={v.name} onChange={(e) => set("name", e.target.value)} maxLength={64} autoComplete="off" />
+        </Field>
+        <Field label={t("settings.notify.server")} required>
+          <Input type="url" value={v.server} onChange={(e) => set("server", e.target.value)} autoComplete="off" />
+        </Field>
+        <Field label={t("settings.notify.topic")}>
+          <Input value={v.topic} onChange={(e) => set("topic", e.target.value)} autoComplete="off" spellCheck={false} />
+        </Field>
+        <Field label={t("settings.notify.token")}>
+          <Input type="password" value={v.token} onChange={(e) => set("token", e.target.value)} autoComplete="new-password" />
+        </Field>
+        <Field label={t("settings.notify.language")}>
+          <Select value={v.language} onChange={(e) => set("language", e.target.value === "it" ? "it" : "en")}
+            options={[
+              { value: "en", label: "English" },
+              { value: "it", label: "Italiano" },
+            ]}
+          />
+        </Field>
+        <Checkbox checked={v.minimal} onChange={(e) => set("minimal", e.target.checked)} label={t("settings.notify.minimalLabel")} />
     </Dialog>
   );
 }

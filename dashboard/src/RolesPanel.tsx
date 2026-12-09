@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { Button, ConfirmButton, DetailsDialog, Dialog, Hint, NARROW, Notice, StatusBadge, Table, useMediaQuery, useModal } from "./components";
+import { Button, ConfirmButton, DetailsDialog, Dialog, Hint, NARROW, Notice, StatusBadge, Table, useMediaQuery, useModal, Field, Input, Checkbox } from "./components";
 import { PlusButton } from "./users";
 import { errorMessage } from "./useApiList";
 
@@ -250,23 +250,20 @@ function RoleForm({
 
   const fields = (
     <>
-      <label>
-        {t("users.roles.name")}
-        <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="off" required />
-      </label>
-      <label>
-        {t("users.roles.description")}
-        <input value={description} onChange={(e) => { setDescription(e.target.value); setError(""); }} autoComplete="off" />
-      </label>
+      <Field label={t("users.roles.name")} required>
+        <Input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="off" />
+      </Field>
+      <Field label={t("users.roles.description")}>
+        <Input value={description} onChange={(e) => { setDescription(e.target.value); setError(""); }} autoComplete="off" />
+      </Field>
       <fieldset>
         <legend>{t("users.roles.permissions")}</legend>
         {permissions.map((p) => (
-          <label key={p.id} className="check">
-            <input type="checkbox" checked={granted.has(p.id)} onChange={() => { toggle(p.id); setError(""); }} />
-            <span>
-              {p.id} <span className="hint">{permissionText(t, p.id, p.description)}</span>
-            </span>
-          </label>
+          <Checkbox key={p.id} variant="check" checked={granted.has(p.id)} onChange={() => { toggle(p.id); setError(""); }}
+            label={<><span>
+                          {p.id} <span className="hint">{permissionText(t, p.id, p.description)}</span>
+                        </span></>}
+          />
         ))}
       </fieldset>
     </>
