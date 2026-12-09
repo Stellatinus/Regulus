@@ -92,6 +92,10 @@ type Options struct {
 	// Apps turns on the apps of this node (apps.go). The zero value reports
 	// nothing and refuses AppRequest.
 	Apps AppsOptions
+	// Units turns on the check of the agent's own Regulus units, sent with the
+	// heartbeats, and the repair the hub can ask for (units.go). The zero value
+	// reports nothing, which the hub shows as "not reported".
+	Units UnitsOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -146,6 +150,8 @@ type agent struct {
 	powerBusy atomic.Bool
 	// apps is the state of the node's apps and the single-run guard (apps.go).
 	apps appsState
+	// units is the last reading of the agent's own units (units.go).
+	units unitsState
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
@@ -256,6 +262,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	a.apps.mu.Lock()
 	a.apps.reported = ""
 	a.apps.mu.Unlock()
+	a.resetUnitsReported()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:    protocol.Version,
 		MinProtocolVersion: protocol.MinSupported,
@@ -419,6 +426,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_PowerShutdown:
 				a.startPower(ctx, cmd.GetId(), power.OpPoweroff, results)
 				continue
+			case *agentv1.Command_HostRepair:
+				// Writing one small file: answered here, not in the background.
+				if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: a.hostRepair(ctx, cmd.GetId(), k.HostRepair)}}); err != nil {
+					return true, sendErr(err)
+				}
+				continue
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
 				if k.AptUpgrade.GetSecurityOnly() {
@@ -484,11 +497,19 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if appsState != nil {
 		hb.Apps = appsState
 	}
+	// The check of the agent's own units goes only when it changed (units.go).
+	unitsMsg := a.unitsForHeartbeat(context.Background())
+	if unitsMsg != nil {
+		hb.Units = unitsMsg
+	}
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
 		return err
 	}
 	if appsState != nil {
 		a.appsSent(appsState)
+	}
+	if unitsMsg != nil {
+		a.unitsSent(unitsMsg)
 	}
 	if newResult {
 		*reported = cur

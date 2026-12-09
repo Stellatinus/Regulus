@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ApiError, applyApt, fetchAgents, fetchApt, refreshApt, startRollout, stopApt, type Agent, type AptStatus, type RolloutStatus, type UpdateStatus } from "../api";
+import { ApiError, applyApt, can, fetchAgents, fetchApt, refreshApt, startRollout, stopApt, type Agent, type AptStatus, type RolloutStatus, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
@@ -10,6 +10,7 @@ import { AptCard } from "./AptCard";
 import { AptRunView } from "./AptRunView";
 import { MeshCard } from "./MeshCard";
 import { rowsOf } from "./rows";
+import { UnitsCard } from "./UnitsCard";
 import { IDLE_POLL_MS, POLL_MS } from "./shared";
 
 // ServerUpdates is the design's "Hub aggiornamenti" for every server at once: a
@@ -135,6 +136,7 @@ export function ServerUpdates({
     }
   };
 
+  const unitsOf = (id: string, isHub: boolean, online: boolean) => (isHub || !online ? undefined : (agents ?? []).find((a) => a.id === id));
   const aptBusy = busy || running;
   return (
     <Card
@@ -247,6 +249,12 @@ export function ServerUpdates({
                 busy={busy}
                 onUpdate={(lowers) => void meshRun(r.id, lowers)}
               />
+              {/* The units of a remote agent, only when something is wrong or it
+                  does not report: a server with everything in place is not
+                  listed (#707). The hub's own server has the installation check. */}
+              {unitsOf(r.id, r.isHub, r.online) && (
+                <UnitsCard agent={unitsOf(r.id, r.isHub, r.online) as Agent} canRepair={can(session?.user, "core.update")} hideOk />
+              )}
             </div>
           </div>
         ))
