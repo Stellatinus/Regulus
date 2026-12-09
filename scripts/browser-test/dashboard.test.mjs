@@ -159,6 +159,13 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       for (const [name, url, find] of pages) {
         await page.goto(url);
         await find().waitFor({ timeout: 30000 });
+        // The disks of the node window come from a request of their own and
+        // start as "Loading the disks…". Take the "before" picture only once
+        // that panel has its final text, or its arrival after the snapshot
+        // reads as a change made by the lost connection.
+        if (name === "node window") {
+          await page.getByText("Loading the disks…").waitFor({ state: "detached", timeout: 30000 });
+        }
         const before = text(await find().innerText());
         assert.ok(before.length > 0, `${name} shows something`);
         cut = true;
