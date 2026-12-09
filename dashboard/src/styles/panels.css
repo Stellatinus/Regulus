@@ -1,0 +1,99 @@
+/* ---------- panels and dashboard ---------- */
+.panel {
+  margin-top: 12px;
+  max-width: 44rem;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.panel h3,
+.panel > h2 {
+  margin-top: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+section.panel {
+  max-width: none;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 12px;
+}
+
+.save-status {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.widget {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.widget > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 7px;
+  border-bottom: 1px solid var(--line);
+}
+
+.widget-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.widget-tools {
+  display: flex;
+  gap: 4px;
+}
+
+.widget-tools button {
+  min-height: 28px;
+  padding: 0 0.5rem;
+  font-size: 12px;
+}
+
+.widget-body {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 12px;
+}
+
+.live-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sev, var(--muted));
+}
+
+.live-state i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sev, var(--muted));
+}
+

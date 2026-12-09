@@ -1,8 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSocket } from "./fake-socket";
-import { LiveProvider } from "./LiveProvider";
-import { LONG_OUTAGE_MS, MeshPill } from "./Shell";
+import { LiveProvider } from "./live";
+import { LONG_OUTAGE_MS, MeshPill } from "./chrome";
 
 const answer = (data: unknown) =>
   Promise.resolve({ ok: true, status: 200, headers: new Headers({ "Content-Type": "application/json" }), json: () => Promise.resolve(data) });

@@ -12,7 +12,8 @@ import { Button } from "./Button";
 //            aria-selected, one tab stop, arrows and Home/End move and choose
 //            (the node window)
 //
-// `compact` is the small mono size of the top bar. No text is written here:
+// `compact` is the small mono size of the top bar (chosen: ink on surface);
+// `accent` the violet selected tab of the node window. No text is written here:
 // labels and the group's name come as props.
 export interface SegmentedItem {
   id: string;
@@ -34,12 +35,14 @@ export interface SegmentedTabsProps {
   // label names the group (aria-label).
   label: string;
   compact?: boolean;
+  // accent is the violet selected tab of the node window.
+  accent?: boolean;
   className?: string;
 }
 
-export function SegmentedTabs({ kind, items, value, onChange, label, compact, className }: SegmentedTabsProps) {
+export function SegmentedTabs({ kind, items, value, onChange, label, compact, accent, className }: SegmentedTabsProps) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const cls = ["segmented-tabs", compact && "compact", className].filter(Boolean).join(" ");
+  const cls = ["segmented-tabs", compact && "compact", accent && "accent", className].filter(Boolean).join(" ");
   const body = (it: SegmentedItem) => (
     <>
       {it.icon}

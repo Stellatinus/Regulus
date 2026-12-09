@@ -1,0 +1,52 @@
+/* ---------- notices ---------- */
+.notice {
+  margin: 12px 0;
+  border: 1px solid var(--sev, var(--info));
+  border-left-width: 4px;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--sev, var(--info)) 7%, var(--surface));
+  color: var(--ink);
+}
+
+.notice.warn {
+  --sev: var(--warn);
+}
+
+.notice.error {
+  --sev: var(--crit);
+}
+
+.notice.ok {
+  --sev: var(--ok);
+}
+
+.notice p {
+  margin: 0 0 6px;
+}
+
+.notice p:last-child {
+  margin-bottom: 0;
+}
+
+/* inline confirmation of a destructive action */
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--crit);
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--crit) 6%, var(--surface));
+  white-space: normal;
+}
+
+.confirm p {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--ink);
+}
+

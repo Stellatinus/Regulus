@@ -595,3 +595,38 @@
 .audit-chips { margin-bottom: 16px; }
 .popover-field { display: block; margin-bottom: 12px; }
 .popover-field select { width: 100%; }
+
+/* compact keeps the theme switch's old look: the chosen option is ink on surface. */
+.segmented-tabs.compact .seg-tab[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* accent is the node window's violet tab (V4 .node-tab-btn.active). */
+.segmented-tabs.accent {
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.segmented-tabs.accent .seg-tab {
+  padding: 7px 14px;
+  border-radius: 8px;
+}
+
+.segmented-tabs.accent button.seg-tab[role="tab"] {
+  border: 1px solid transparent;
+}
+
+.segmented-tabs.accent button.seg-tab[role="tab"]:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.segmented-tabs.accent button.seg-tab[aria-selected="true"],
+.segmented-tabs.accent button.seg-tab[aria-selected="true"]:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.34);
+  color: var(--ink);
+}

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, MetricsPoint } from "./api";
 import { FakeSocket } from "./fake-socket";
 import { HISTORY_POINTS, MAX_POINTS } from "./live";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { CpuWidget } from "./widgets/BaseWidgets";
 
 // 50 agents with a full hour of reports each: a report of one agent must draw

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { buildStoreRequest, forgetAutomatedMeta, forgetPrivateValues, initialPrivate, loadAutomatedMeta, MAX_ISSUE_URL, PRIVATE_MARK, saveAutomatedMeta, STORE_REPO, type AutomatedMeta, type MetaField } from "./automatedApps";
-import { defaultName, repoAddress } from "./AutomatedApp";
+import { defaultName, repoAddress } from "./apps/builder";
 
 const field = (over: Partial<MetaField>): MetaField => ({ id: "env.web.X", kind: "env", service: "web", key: "X", value: "v", description: "", private: false, ...over });
 

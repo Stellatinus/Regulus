@@ -1,4 +1,4 @@
-import type { TerminalSocket } from "./terminalSocket";
+import type { TerminalSocket } from "./nodes/terminals/terminalSocket";
 
 // Stand-ins for xterm.js and for the terminal's WebSocket in tests: jsdom has
 // no canvas, and no test may open a real connection. A test file mounts them
