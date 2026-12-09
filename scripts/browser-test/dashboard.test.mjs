@@ -148,6 +148,13 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       for (const [name, url, find] of pages) {
         await page.goto(url);
         await find().waitFor({ timeout: 30000 });
+        // A freshly started agent sends its package inventory a little after it
+        // connects: until then the Updates card says the agent does not report
+        // its packages. Take the "before" picture only once it has arrived, or
+        // the later arrival reads as a change made by the reconnection.
+        if (name === "Updates") {
+          await page.getByRole("group", { name: "Updates of web1" }).getByRole("button", { name: "Refresh list" }).waitFor({ timeout: 60000 });
+        }
         const before = text(await find().innerText());
         assert.ok(before.length > 0, `${name} shows something`);
         cut = true;
