@@ -67,13 +67,28 @@ describe("PluginFrame", () => {
   it("tells the page the node, language and theme when it is ready", async () => {
     mockHub([]);
     document.documentElement.style.setProperty("--ink", "#123456");
+    document.documentElement.style.setProperty("--chart-disk", "#06b6d4");
+    document.documentElement.style.setProperty("--shadow-card", "0 1px 2px #000");
     render(<PluginFrame plugin={plugin} node="web1" />);
     const { frame, posted } = await frameOf();
     fromFrame(frame, { regulus: 1, type: "ready" });
     const init = posted[0] as { regulus: number; type: string; locale: string; theme: Record<string, string>; context: { node: string } };
     expect(init).toMatchObject({ regulus: 1, type: "init", locale: "en", context: { node: "web1" } });
     expect(init.theme["--ink"]).toBe("#123456");
+    // The Disks card's interface pill and card shadow (#674).
+    expect(init.theme["--chart-disk"]).toBe("#06b6d4");
+    expect(init.theme["--shadow-card"]).toBe("0 1px 2px #000");
     document.documentElement.style.removeProperty("--ink");
+    document.documentElement.style.removeProperty("--chart-disk");
+    document.documentElement.style.removeProperty("--shadow-card");
+  });
+
+  it("draws no title of its own above the page: the tab already names it (#688)", async () => {
+    mockHub([]);
+    const { container } = render(<PluginFrame plugin={plugin} node="web1" />);
+    await frameOf();
+    expect(container.querySelector(".ws-section-head, .ws-section-title")).toBeNull();
+    expect(screen.queryByText("Disks")).toBeNull(); // the frame's title attribute is not text
   });
 
   it("forwards a request to the bridge and answers with the data", async () => {
