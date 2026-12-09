@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Dialog } from "./components";
+import { Button, Dialog, StatusBadge } from "./components";
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
 // apps index and lists what this hub can install; Install asks the hub, which
@@ -233,7 +233,7 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
           <ul className="plain">
             {v.images.map((i) => (
               <li key={i}>
-                <code className="pkg-tag">{i}</code>
+                <StatusBadge variant="tag" as="code">{i}</StatusBadge>
               </li>
             ))}
           </ul>
@@ -246,9 +246,9 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
         {v && v.permissions.length > 0 ? (
           <div className="prereq-pills">
             {v.permissions.map((p) => (
-              <span key={p} className="pkg-tag">
+              <StatusBadge key={p} variant="tag">
                 {p}
-              </span>
+              </StatusBadge>
             ))}
           </div>
         ) : (

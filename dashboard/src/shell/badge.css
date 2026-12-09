@@ -1,0 +1,85 @@
+/* ---------- badges: one family (StatusBadge, #849) ----------
+   .status (dot and word) is in styles.css. These are its other variants: .pill
+   (a tinted word; a dot when it has one), .tag (neutral, monospace) and .role
+   (the colour of a node type, from .role-* in node-types-pills.css). Tokens only. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.badge.pill {
+  --sev: var(--muted);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-weight: 600;
+  flex-shrink: 0;
+  color: var(--sev);
+  background: color-mix(in srgb, var(--sev) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sev) 26%, transparent);
+}
+
+.badge.pill.ok { --sev: var(--ok); }
+.badge.pill.warn { --sev: var(--warn); }
+.badge.pill.crit { --sev: var(--crit); }
+.badge.pill.mesh { --sev: var(--violet-ink); }
+.badge.pill.apt { --sev: color-mix(in srgb, var(--accent-apt) 55%, var(--ink)); }
+
+.badge.pill.dot {
+  padding: 3px 9px;
+  font-weight: 500;
+}
+
+.badge.pill.dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.badge.pill.live::before {
+  animation: subtlePulse 2.6s ease-in-out infinite;
+}
+
+.badge.tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-family: var(--f-mono);
+  color: var(--ink);
+}
+
+.badge.tag.warn {
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--warn);
+}
+
+button.badge.more {
+  min-height: 0;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+button.badge.more:disabled {
+  cursor: default;
+}
+
+.badge.role {
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-weight: 500;
+  background: var(--role-bg);
+  border: 1px solid var(--role-bd);
+  color: var(--role-fg);
+}
+
+/* The SSH bar is dark in both themes: the pill uses the dark theme's colours. */
+.ssh-topbar .badge.pill {
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --crit: #f87171;
+}

@@ -1,4 +1,5 @@
 import { type StoreSource } from "../api";
+import { StatusBadge } from "../components";
 import { formatAgo } from "../format";
 import { useT, type MessageKey } from "../i18n";
 import { sourceClass } from "./logic";
@@ -20,7 +21,7 @@ export function SourceList({ sources }: { sources: StoreSource[] }) {
             </span>
             <span className="spec-val">
               {s.state === "ok" && s.issued_at && <span>{t("store.source.issued", { when: formatAgo(s.issued_at) })}</span>}
-              <span className={`status-pill ${sourceClass[s.state] ?? "offline"}`}>{t(`store.source.${s.state}` as MessageKey)}</span>
+              <StatusBadge variant="pill" state={sourceClass[s.state] ?? "offline"} dot={false}>{t(`store.source.${s.state}` as MessageKey)}</StatusBadge>
             </span>
           </div>
         ))}

@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Dialog, Notice, StatusBadge, type StatusState } from "./components";
+import { Button, Dialog, Notice, StatusBadge, type StatusState, Table } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -204,58 +204,60 @@ function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
 function PluginRows({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
   const t = useT();
   return (
-    <table className="cards">
-      <thead>
-        <tr>
-          <th>{t("plugins.column.plugin")}</th>
-          <th>{t("plugins.column.version")}</th>
-          <th>{t("plugins.column.state")}</th>
-          <th>{t("plugins.column.restarts")}</th>
-          <th>{t("plugins.column.since")}</th>
-          <th>{t("plugins.column.lastError")}</th>
-          {canManage && <th>{t("plugins.column.actions")}</th>}
-        </tr>
-      </thead>
-      <tbody>
-        {plugins.map((p) => {
-          const label = STATE_LABEL[p.state];
-          const hintKey = STATE_HINT[p.state];
-          const hint = hintKey ? t(hintKey) : "";
-          return (
-            <tr key={p.id}>
-              <td data-label={t("plugins.column.plugin")} className="mono">
-                {p.id}
-              </td>
-              <td data-label={t("plugins.column.version")} className="mono">
-                {p.version}
-              </td>
-              <td data-label={t("plugins.column.state")}>
-                <StatusBadge state={STATE_CLASS[p.state] ?? "off"} title={hint || undefined}>
-                  {label ? t(label) : p.state}
-                </StatusBadge>
-              </td>
-              <td data-label={t("plugins.column.restarts")}>{p.restarts}</td>
-              <td data-label={t("plugins.column.since")}>
-                {p.since ? formatAgo(p.since, undefined, t) : "–"}
-              </td>
-              <td data-label={t("plugins.column.lastError")} className="wrap">
+    <Table
+      rows={plugins}
+      rowKey={(p) => p.id}
+      columns={[
+        { key: "plugin", header: t("plugins.column.plugin"), className: "mono", render: (p) => p.id },
+        { key: "version", header: t("plugins.column.version"), className: "mono", render: (p) => p.version },
+        {
+          key: "state",
+          header: t("plugins.column.state"),
+          render: (p) => {
+            const label = STATE_LABEL[p.state];
+            const hintKey = STATE_HINT[p.state];
+            const hint = hintKey ? t(hintKey) : "";
+            return (
+              <StatusBadge state={STATE_CLASS[p.state] ?? "off"} title={hint || undefined}>
+                {label ? t(label) : p.state}
+              </StatusBadge>
+            );
+          },
+        },
+        { key: "restarts", header: t("plugins.column.restarts"), render: (p) => p.restarts },
+        { key: "since", header: t("plugins.column.since"), render: (p) => (p.since ? formatAgo(p.since, undefined, t) : "–") },
+        {
+          key: "lastError",
+          header: t("plugins.column.lastError"),
+          className: "wrap",
+          render: (p) => {
+            const hintKey = STATE_HINT[p.state];
+            const hint = hintKey ? t(hintKey) : "";
+            return (
+              <>
                 {p.last_error || "–"}
                 {p.last_error && (
                   <div className="hint">{t("plugins.ownWords")}</div>
                 )}
                 {hint && <div className="hint">{hint}</div>}
-              </td>
-              {canManage && (
-                <td data-label={t("plugins.column.actions")}>
+              </>
+            );
+          },
+        },
+        ...(canManage
+          ? [
+              {
+                key: "actions",
+                header: t("plugins.column.actions"),
+                render: (p: PluginStatus) => (
                   <Button className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
                     {t("store.remove")}
                   </Button>
-                </td>
-              )}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }

@@ -31,41 +31,6 @@
   border-radius: 7px;
 }
 
-.role-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 7px;
-  font-size: 11px;
-  font-weight: 500;
-  background: var(--role-bg);
-  border: 1px solid var(--role-bd);
-  color: var(--role-fg);
-  white-space: nowrap;
-}
-
-/* ---------- status and update pills ---------- */
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 500;
-  flex-shrink: 0;
-  color: var(--sev);
-  background: color-mix(in srgb, var(--sev) 11%, transparent);
-  border: 1px solid color-mix(in srgb, var(--sev) 26%, transparent);
-  white-space: nowrap;
-}
-
-.status-pill.connected { --sev: var(--ok); }
-.status-pill.stale,
-.status-pill.incompatible { --sev: var(--warn); }
-.status-pill.offline,
-.status-pill.revoked { --sev: var(--crit); }
-
 .status-dot {
   width: 6px;
   height: 6px;
@@ -86,34 +51,4 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-}
-
-.upd-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 7px;
-  font-family: var(--f-mono);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.upd-pill.mesh {
-  background: rgba(139, 92, 246, 0.14);
-  border: 1px solid rgba(139, 92, 246, 0.3);
-  color: var(--info);
-}
-
-.upd-pill.warn {
-  background: color-mix(in srgb, var(--warn) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--warn) 28%, transparent);
-  color: var(--warn);
-}
-
-.upd-pill.ok {
-  font-family: var(--f-body);
-  background: var(--hover);
-  border: 1px solid var(--line);
-  color: var(--muted);
 }

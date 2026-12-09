@@ -10,6 +10,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Dialog`, `DialogActions` | a question or form over the page: `title`, `description`, `onSubmit` or `onConfirm`, `busy`, `error`, `submitLabel`, `cancelLabel`, `danger`, `footer`; `DialogActions` is the row of buttons (`flush`) |
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |
+| `Table` | a data table: columns, rows, `data-label`s, one card per row on narrow screens, `actions` (RowActions), `empty` |
 | `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
 | `PanelBoundary` | keep an error inside one panel |
 | `useMediaQuery`, `NARROW` | follow a media query |
@@ -20,9 +21,10 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
 | `Field`, `Hint`, `SettingRow`, `Switch`, `Choice` | a label with its control, hints, a Settings row, an on/off switch, an option |
 | `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
-| `StatusBadge` | a state as a dot and a word (`state`) |
+| `StatusBadge` | every badge: `variant` status (dot and word, `state`), pill (tinted word, `tone` ok/warn/crit/mesh/apt/neutral, or `state` with a dot), tag (neutral monospace: a package, a permission; `onClick` makes it a button), role (a node type's colour) |
 | `FactList` | name and value rows |
 | `EmptyState` | what a list shows when it is empty |
+| `SegmentedTabs` | the segmented bar, `kind`: **links** for pages of a section (Services, Admin: `<a href>`, aria-current), **buttons** for a choice among a few values (theme: aria-pressed), **tabs** for real tabs over a panel (node window: tablist, arrows, Home/End). `compact` for the top bar. The terminals' tab bar (rename, reorder, drag) is its own, a terminal feature |
 | `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |
 | `Avatar`, `ProfileHero` | the picture or initials, and the head of the personal settings |
 | `WelcomeHero` | the head of the dashboard: badge, title, line, actions |

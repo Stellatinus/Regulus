@@ -25,6 +25,9 @@ const RULES: [string, RegExp][] = [
   ["a hint written by hand: use <Hint>", /<p className="hint">/],
   ["a page header written by hand: use <PageHeader>", /className="section-header"/],
   ["a status badge written by hand: use <StatusBadge>", /className=\{?[`"]status[ "`$]/],
+  ["a table written by hand: use <Table>", /<table[ >]/],
+  ["a pill, tag or role badge written by hand: use <StatusBadge variant>", /className=\{?[`"](status-pill|upd-pill|pkg-tag|badge-role|role-pill)[ "`$]/],
+  ["tabs written by hand: use <SegmentedTabs>", /className="(node-tabs-list|seg)"|<nav className="segmented-tabs"/],
   ["a dialog button row written by hand: use <DialogActions> or <Dialog>", /className="dialog-actions/],
   // StepUp keeps its own native <dialog> in its own layer (#425, StepUp.tsx).
   ["a native <dialog> written by hand: use <Dialog> or <Modal>", /<dialog[ >]/],
