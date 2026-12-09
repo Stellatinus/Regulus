@@ -135,12 +135,23 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       const stale = page.getByTestId("stale-notice");
 
       const pages = [
-        ["Updates", "/#/settings/updates", () => page.getByRole("group", { name: "Updates of web1" })],
+        ["Updates", "/#/settings/updates", () => page.getByRole("region", { name: "Regulus Mesh on this hub" })],
         ["node window", `/${nodeHref}`, () => page.getByRole("dialog").or(page.locator(".node-window")).first()],
-        ["Recent activity", "/#/users/activity", () => page.locator("#audit-heading")],
+        // The heading with #audit-heading is gone (#910): the tab above the page
+        // names it, and the section keeps the name for screen readers. The
+        // toolbar of the panel is the element that stays.
+        ["Recent activity", "/#/users/activity", () => page.locator("section.panel:has(.audit-bar)")],
       ];
       // "Reported 1s ago" and the live numbers move on their own; the rest must stay as it was.
-      const text = (t) => ((t || "").trim()).replace(/(\b\d+\s*(seconds?|minutes?|hours?|days?|s|m|h|d)\s+)+ago\b/g, "N ago").replace(/[\d.]+/g, "#");
+      // A live number is its value and its unit: a quiet network reads "0 B/s"
+      // after a busy one read "2.1 KiB/s", so the unit of a rate, a size or a
+      // percentage is ignored too, as the visual comparison does (#847).
+      const text = (t) => ((t || "").trim())
+        .replace(/(\b\d+\s*(seconds?|minutes?|hours?|days?|s|m|h|d)\s+)+ago\b/g, "N ago")
+        .replace(/\d[\d.,]*\s?[KMGT]?i?B\/s/g, "#/s")
+        .replace(/\d[\d.,]*\s?[KMGT]?i?B\b/g, "# size")
+        .replace(/\d[\d.,]*\s?%/g, "#%")
+        .replace(/[\d.]+/g, "#");
       // Each page is on screen when the hub goes away (a page opened while the
       // hub is already down has nothing to show: that is #903). The first one
       // stays cut for longer than the 60 seconds after which the pill turns red.
@@ -148,13 +159,6 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       for (const [name, url, find] of pages) {
         await page.goto(url);
         await find().waitFor({ timeout: 30000 });
-        // A freshly started agent sends its package inventory a little after it
-        // connects: until then the Updates card says the agent does not report
-        // its packages. Take the "before" picture only once it has arrived, or
-        // the later arrival reads as a change made by the reconnection.
-        if (name === "Updates") {
-          await page.getByRole("group", { name: "Updates of web1" }).getByRole("button", { name: "Refresh list" }).waitFor({ timeout: 60000 });
-        }
         const before = text(await find().innerText());
         assert.ok(before.length > 0, `${name} shows something`);
         cut = true;
