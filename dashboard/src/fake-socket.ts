@@ -1,4 +1,4 @@
-import type { SocketLike } from "./LiveProvider";
+import type { SocketLike } from "./live";
 
 // FakeSocket stands in for WebSocket in tests. Tests drive it by hand.
 export class FakeSocket implements SocketLike {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createEnrollment, fetchEnrollmentTokens, type Enrollment, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
-import { useRoster } from "../LiveProvider";
+import { useRoster } from "../live";
 import { Button, Notice } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { CommandBox, PendingTokens } from "./PendingTokens";

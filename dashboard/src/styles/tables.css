@@ -1,0 +1,154 @@
+/* ---------- tables ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+th {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+tbody tr:hover {
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+}
+
+td.chips-cell {
+  white-space: normal;
+  min-width: 14rem;
+}
+
+/* A table that turns into one card per row on narrow screens. Each cell
+   carries its column name in data-label. */
+@media (max-width: 48rem) {
+  table.cards,
+  table.cards tbody,
+  table.cards tr,
+  table.cards td {
+    display: block;
+    width: 100%;
+  }
+
+  table.cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.cards tr {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    background: var(--surface);
+  }
+
+  table.cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 5px 0;
+    border-bottom: 1px dashed var(--line);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-width: none;
+  }
+
+  table.cards td:last-child {
+    border-bottom: 0;
+  }
+
+  table.cards td[data-label]::before {
+    content: attr(data-label);
+    font-family: var(--f-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  table.cards td.chips-cell {
+    min-width: 0;
+  }
+
+  /* A badge may hold a whole sentence here (a disk that is not identifiable
+     says why): let it wrap instead of pushing the page wider than the screen. */
+  table.cards td .status {
+    white-space: normal;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 12px;
+    text-align: left;
+  }
+
+  table.cards td .status::before {
+    flex-shrink: 0;
+  }
+}
+
+.qr {
+  display: block;
+  background: #fff;
+  padding: 8px;
+  border-radius: 6px;
+  margin-bottom: 0.5rem;
+}
+
+.recovery-codes {
+  columns: 2;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  font-family: var(--f-mono);
+}
+
+.recovery-codes li {
+  padding: 0.15rem 0;
+}
+
+label.check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+label.check input {
+  width: 18px;
+  margin: 1px 0 0;
+  flex: none;
+}
+
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 0.5rem 0 0.9rem;
+  padding: 0.6rem 0.85rem;
+}
+
+legend {
+  padding: 0 0.3rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+

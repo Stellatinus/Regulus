@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, fetchRollout, type RolloutStatus } from "../api";
-import { useConnection } from "../LiveProvider";
+import { useConnection } from "../live";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
 import { IDLE_POLL_MS, POLL_MS } from "./shared";

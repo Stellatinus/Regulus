@@ -3,7 +3,7 @@ import { formatAgo } from "../format";
 import { useT } from "../i18n";
 import { partName, type Part } from "../limits";
 import { lastSeen } from "../live";
-import { useLiveAgent, type LiveAgent } from "../LiveProvider";
+import { useLiveAgent, type LiveAgent } from "../live";
 import type { WidgetProps } from "./registry";
 
 interface Props extends WidgetProps {

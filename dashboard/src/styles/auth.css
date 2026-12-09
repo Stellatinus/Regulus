@@ -1,0 +1,53 @@
+/* ---------- sign in, setup, reset ---------- */
+.auth {
+  max-width: 27rem;
+  margin: 8vh auto 2rem;
+  padding: 1.6rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.auth header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 1.2rem;
+}
+
+.auth h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-stretch: 125%;
+  font-weight: 850;
+  font-size: 1.5rem;
+}
+
+.auth h1::before {
+  content: "";
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--signal) radial-gradient(circle, var(--signal-ink) 0 4px, transparent 5px);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+}
+
+.auth header p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.auth h2 {
+  font-size: 1.1rem;
+}
+
+@media (max-width: 30rem) {
+  .auth {
+    margin: 1rem;
+    padding: 1.1rem;
+  }
+}
+
