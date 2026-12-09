@@ -118,6 +118,57 @@ describe("Settings of design V4", () => {
     expect(await screen.findByText("This is not an email address.")).toBeInTheDocument();
   });
 
+  // #864: a new email address needs a recent proof of the password (step-up).
+  // The card asks for it in a window of its own that stays open, like every
+  // other confirmation of the dashboard.
+  it("asks for the password in a window that stays open, and saves once it is confirmed", async () => {
+    const calls: string[] = [];
+    let proved = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        calls.push(`${method} ${path}`);
+        const answer = (status: number, body: unknown) =>
+          Promise.resolve({ ok: status < 400, status, headers: new Headers(), json: () => Promise.resolve(body) });
+        if (path === "/api/account/reauth") {
+          proved = true;
+          return answer(200, { reauth_until: "" });
+        }
+        if (path === "/api/account/profile" && method === "PATCH")
+          return proved
+            ? answer(200, { first_name: "", last_name: "", email: "ada@example.org", has_picture: false })
+            : answer(403, { error: "confirm your password to do this", code: "reauth_required" });
+        if (path === "/api/account/profile")
+          return answer(200, { first_name: "", last_name: "", email: "", has_picture: false });
+        return answer(200, []);
+      }),
+    );
+    renderAt("#/settings/account");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email address"), "ada@example.org");
+    expect(screen.getByText(/A new email address needs your password/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    // The window opens and waits: nothing is saved and no password is asked
+    // in the background.
+    const dialog = await screen.findByRole("dialog", { name: "Confirm it is you" });
+    expect(calls).not.toContain("POST /api/account/reauth");
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.getByRole("dialog", { name: "Confirm it is you" })).toBeInTheDocument();
+    // Cancel closes it and says the address is not saved.
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(await screen.findByText(/The email address is not saved/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Save again, confirm the password, and the change goes through.
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    const again = await screen.findByRole("dialog", { name: "Confirm it is you" });
+    await user.type(within(again).getByLabelText("Password"), "a long password");
+    await user.click(within(again).getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
+    expect(calls).toContain("POST /api/account/reauth");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("changes and removes the picture, and refuses a file that is too large before sending it", async () => {
     const sent: unknown[] = [];
     let has = false;

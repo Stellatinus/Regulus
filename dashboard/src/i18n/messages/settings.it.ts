@@ -145,6 +145,8 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.profile.choosePhoto": "Scegli un'immagine (PNG o JPEG)",
   "settings.profile.removePhoto": "Rimuovi la foto",
   "settings.profile.emailHint": "Usata per gli avvisi sul tuo account. Non serve per accedere.",
+  "settings.profile.emailNeedsPassword": "Un nuovo indirizzo email richiede la password: Regulus la chiede quando salvi.",
+  "settings.profile.emailNotSaved": "L'indirizzo email non è salvato: la conferma è stata annullata.",
   "settings.profile.title": "Informazioni personali",
   "settings.profile.desc": "Nome, cognome e indirizzo email mostrati nella console di Regulus. Sono tutti facoltativi.",
   "settings.profile.first": "Nome",

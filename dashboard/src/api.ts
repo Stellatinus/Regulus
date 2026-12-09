@@ -376,6 +376,10 @@ async function request<T>(
   signal?: AbortSignal,
   retried = false,
   blob = false,
+  // skipReauth is for a screen with a confirmation window of its own: the
+  // answer reauth_required reaches the caller instead of opening the shared
+  // one (the profile card, #864).
+  skipReauth = false,
 ): Promise<T> {
   let res: Response;
   const sendsBody =
@@ -424,11 +428,12 @@ async function request<T>(
       res.status === 403 &&
       code === REAUTH_REQUIRED &&
       !retried &&
+      !skipReauth &&
       reauthHandler &&
       !signal?.aborted
     ) {
       if (await reauthHandler())
-        return request<T>(method, path, body, signal, true, blob);
+        return request<T>(method, path, body, signal, true, blob, skipReauth);
     }
     const key = hubErrorKey(code);
     if (key !== undefined)
@@ -2199,8 +2204,11 @@ export interface Profile {
 export const fetchProfile = (signal?: AbortSignal) =>
   request<Profile>("GET", "/api/account/profile", undefined, signal);
 
+// A changed email needs a recent proof of the password. The Account card shows
+// that confirmation in a window of its own that stays open (AccountTab), so the
+// shared one does not open by itself here.
 export const saveProfile = (change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
-  request<Profile>("PATCH", "/api/account/profile", change);
+  request<Profile>("PATCH", "/api/account/profile", change, undefined, false, false, true);
 
 // The picture is sent as the base64 of the file inside JSON, like every other
 // change; the hub decodes it and keeps a PNG or a JPEG of the right size only.

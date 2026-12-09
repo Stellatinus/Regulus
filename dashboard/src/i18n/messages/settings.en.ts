@@ -143,6 +143,8 @@ export const settings = {
   "settings.profile.choosePhoto": "Choose a picture (PNG or JPEG)",
   "settings.profile.removePhoto": "Remove photo",
   "settings.profile.emailHint": "Used for notices about your account. Not used to sign in.",
+  "settings.profile.emailNeedsPassword": "A new email address needs your password: Regulus asks for it when you save.",
+  "settings.profile.emailNotSaved": "The email address is not saved: the confirmation was cancelled.",
   "settings.profile.title": "Personal information",
   "settings.profile.desc": "First name, last name and email address shown in the Regulus console. All of them are optional.",
   "settings.profile.first": "First name",
