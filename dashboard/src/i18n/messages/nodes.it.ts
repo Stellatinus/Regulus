@@ -278,7 +278,13 @@ export const nodesIt: Record<keyof typeof nodes, string> = {
   "nodes.updates.steps.label": "Pacchetti di questo aggiornamento",
   "nodes.updates.steps.title": "Pacchetti",
   "nodes.updates.steps.done": "{done} di {total} aggiornati",
-  "nodes.updates.steps.working": "apt sta installando. Ogni pacchetto è segnato alla fine; il passo in tempo reale di ogni pacchetto non è ancora sviluppato (#871).",
+  "nodes.updates.steps.working":
+    "apt sta installando. L'agente di questo server non comunica ogni pacchetto man mano (è una versione più vecchia): ogni pacchetto viene segnato a fine esecuzione.",
+  "nodes.updates.steps.workingLive":
+    "apt sta installando. Ogni pacchetto viene segnato appena il server lo finisce.",
+  "nodes.updates.steps.now": "Installa {name} ({done} di {total} fatti)",
+  "nodes.updates.steps.between": "Tra due pacchetti ({done} di {total} fatti)",
+  "nodes.updates.steps.current": "in installazione",
   "nodes.updates.steps.result": "Il risultato dell’ultimo aggiornamento, pacchetto per pacchetto.",
   "nodes.updates.steps.waiting": "in attesa",
   "nodes.updates.steps.updated": "aggiornato",

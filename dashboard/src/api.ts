@@ -53,6 +53,42 @@ export interface Agent {
   // older agent.
   collector?: string;
   unavailable?: string[];
+  // What a remote agent said about its own Regulus units (#643, #707, #791).
+  // Absent until it reports, which is also what an agent older than the check
+  // looks like: show "not reported", never "ok". Only the units that are not
+  // ok are listed.
+  units?: AgentUnits;
+}
+
+// The units check of a remote agent (internal/hub/units.go).
+export interface AgentUnits {
+  // False when the machine does not install its agent updates through systemd:
+  // there is nothing to compare with, which is not "ok".
+  managed: boolean;
+  // How many units the agent checked.
+  total: number;
+  problems: UnitProblem[];
+  // The last repair the agent's update helper reported.
+  repair?: {
+    state: "queued" | "done" | "failed";
+    changes?: string[];
+    error?: string;
+    at: string;
+  };
+  at: string;
+}
+
+// A unit that is not ok. A status or a feature this page does not know is shown
+// as it is.
+export interface UnitProblem {
+  id: string;
+  kind: string;
+  name: string;
+  status: "missing" | "inactive" | "differs" | string;
+  // Whether a repair can create it (a missing unit that host-sync writes).
+  fixable: boolean;
+  // What it serves: service, updates, packages, power or apps.
+  feature?: string;
 }
 
 // User as returned by the authentication endpoints (see internal/auth).
@@ -174,6 +210,15 @@ const HUB_ERROR_CODES = new Set([
   "power_name_mismatch",
   "power_hub_confirm_required",
   "power_failed",
+  "units_unavailable",
+  "units_offline",
+  "units_update_only",
+  "units_not_reported",
+  "units_not_repairable",
+  "units_hub_server",
+  "units_agent_too_old",
+  "units_failed",
+  "units_no_items",
   "terminal_ticket_invalid",
   "terminal_insecure",
   "terminal_limit_user",
@@ -192,6 +237,9 @@ const HUB_ERROR_CODES = new Set([
   "invalid_token",
   "token_rate_limited",
   "update_lower_level",
+  "update_apply_blocked",
+  "update_policy_channel",
+  "update_policy_major",
   "rollout_lower_level",
   "token_name_invalid",
   "token_permissions_none",
@@ -229,6 +277,8 @@ const HUB_ERROR_CODES = new Set([
   "too_many_points",
   "history_off",
   "backup_busy",
+  "database_check_busy",
+  "database_check_unavailable",
   "backup_failed",
   "passphrase_short",
   "backup_unavailable",
@@ -296,6 +346,7 @@ const HUB_ERROR_CODES = new Set([
   "rollout_running",
   "rollout_nothing_to_roll",
   "rollout_not_release",
+  "rollout_hub_updating",
   "rollout_wave_size",
   "apt_running",
   "apt_no_servers",
@@ -304,6 +355,9 @@ const HUB_ERROR_CODES = new Set([
   "apt_scope",
   "apt_refresh_required",
   "apt_server_unavailable",
+  "apt_no_packages",
+  "apt_unknown_package",
+  "apt_selection_unsupported",
   "port_invalid",
   "agents_on",
   "agents_in_config",
@@ -376,6 +430,10 @@ async function request<T>(
   signal?: AbortSignal,
   retried = false,
   blob = false,
+  // skipReauth is for a screen with a confirmation window of its own: the
+  // answer reauth_required reaches the caller instead of opening the shared
+  // one (the profile card, #864).
+  skipReauth = false,
 ): Promise<T> {
   let res: Response;
   const sendsBody =
@@ -424,11 +482,12 @@ async function request<T>(
       res.status === 403 &&
       code === REAUTH_REQUIRED &&
       !retried &&
+      !skipReauth &&
       reauthHandler &&
       !signal?.aborted
     ) {
       if (await reauthHandler())
-        return request<T>(method, path, body, signal, true, blob);
+        return request<T>(method, path, body, signal, true, blob, skipReauth);
     }
     const key = hubErrorKey(code);
     if (key !== undefined)
@@ -677,6 +736,27 @@ export const fetchMe = (signal?: AbortSignal) =>
 // login and carries one boolean (see /api/database in the OpenAPI file).
 export const fetchDatabaseStatus = (signal?: AbortSignal) =>
   request<{ ok: boolean }>("GET", "/api/database", undefined, signal);
+
+// The checks of `regulus db check`, run now by the hub (POST /api/database/check,
+// #884, needs settings.view). A failed check carries a code and never the
+// database's own text; the page has a text for each code.
+export type DatabaseCheckStatus = "ok" | "failed" | "skipped" | "not_applicable";
+export interface DatabaseCheckLine {
+  id: "engine" | "reachable" | "version" | "privileges" | "migrations" | "tls";
+  status: DatabaseCheckStatus;
+  value?: string;
+  code?: string;
+  args?: Record<string, string>;
+}
+export interface DatabaseCheck {
+  engine: "sqlite" | "postgres";
+  ok: boolean;
+  checked_at: string;
+  checks: DatabaseCheckLine[];
+}
+
+export const checkDatabase = () =>
+  request<DatabaseCheck>("POST", "/api/database/check", {});
 
 // The answer to a correct password when the account has two-factor on: no
 // session yet, only a token to send with a code to loginTwoFactor.
@@ -1314,6 +1394,11 @@ export interface UpdateStatus {
   // instead of a current one (#214); absent while the root is a current one.
   trust_fallback?: string;
   last_apply: UpdateApplyResult | null;
+  policy_refusal?: UpdatePolicyRefusal;
+  // Set when a request left for the installer would not be picked up on this
+  // server: "data_dir", the installer's units do not watch the hub's data
+  // directory (#378). Install is off until `sudo regulus host-sync`.
+  apply_blocked?: "data_dir" | "data_dir_unsafe";
   // Maintenance window of the automatic mode, "HH:MM" in the hub's local time.
   window_start?: string;
   window_end?: string;
@@ -1326,8 +1411,20 @@ export interface UpdateApplyResult {
   message?: string;
   code?: string;
   args?: Record<string, string>;
+  // "policy": the server's own update policy refused it; not a failure of the
+  // installation (#378).
+  refused?: "policy";
   requested_by?: string;
   at: string;
+}
+
+// A release the server's local update policy forbids, as far as the hub can
+// read the policy (#378). The hub downloads nothing and asks nothing.
+export interface UpdatePolicyRefusal {
+  version: string;
+  code: "policy_channel" | "policy_major";
+  args?: Record<string, string>;
+  message: string;
 }
 
 export const fetchUpdates = (signal?: AbortSignal) =>
@@ -1357,8 +1454,10 @@ export type HostItem = {
   id: string;
   kind: "unit" | "directory" | "setting";
   name: string;
-  status: "missing" | "wrong";
+  status: "missing" | "wrong" | "inactive" | "differs";
   fixable: boolean;
+  // What the item serves (service, updates, packages, power, apps, plugins).
+  feature?: string;
 };
 
 export type HostRepair = {
@@ -1369,6 +1468,15 @@ export type HostRepair = {
   requested_by?: string;
   at: string;
 };
+
+// Asks a remote agent to hand a repair of the chosen units (ids of
+// agent.units.problems that are fixable) to its own update helper (#791).
+export const repairAgentUnits = (agentId: string, items: string[]) =>
+  request<{ items: string[]; state: "queued" }>(
+    "POST",
+    `/api/agents/${encodeURIComponent(agentId)}/units/repair`,
+    { items },
+  );
 
 // Asks the root helper to create the chosen items (ids of host.items).
 export const repairHost = (items: string[]) =>
@@ -1418,6 +1526,11 @@ export interface RolloutStatus {
   // needs a confirmation, once for the group (#487). Absent from an older hub.
   target_level?: UpdateChannel;
   lowers_level?: number;
+  // True while the hub's own update has not finished (asked for, installing,
+  // restarting or in the installer's health watch, #823): the hub refuses a
+  // rollout then, and the page says to update the hub first. Absent from an
+  // older hub.
+  hub_updating?: boolean;
   // What the last rollout did, server by server.
   agents: RolloutAgent[];
   wave_size?: number;
@@ -1464,8 +1577,12 @@ export interface AptServer {
   security: number;
   held: number;
   reboot_required: boolean;
-  // At most 200, security updates first.
+  // At most 200, security updates first. Held packages and the package named
+  // "regulus" are never in it.
   packages: AptPackage[];
+  // The agent can upgrade only the packages it is told to (#711). Missing on
+  // an older agent: the card says it is too old for a chosen upgrade.
+  selectable?: boolean;
   // The lists were refreshed within the last hour: an apply needs it.
   fresh: boolean;
 }
@@ -1477,6 +1594,17 @@ export type AptRunServerStatus =
   | "failed"
   | "skipped";
 
+// What the root helper is doing on a server during an apply (#871): the
+// package being installed and the ones finished. Missing when the agent does
+// not report each package (an older one).
+export interface AptProgress {
+  current?: string;
+  done: string[];
+  // How many packages the operation upgrades; 0 when it is not known.
+  total: number;
+  finished: boolean;
+}
+
 export interface AptRunServer {
   id: string;
   hostname?: string;
@@ -1484,11 +1612,14 @@ export interface AptRunServer {
   message?: string;
   code?: string;
   args?: Record<string, string>;
+  // How many packages were chosen on this server (scope "selected").
+  selected?: number;
+  progress?: AptProgress;
 }
 
 export interface AptRun {
   kind: "refresh" | "apply";
-  scope?: "security" | "all";
+  scope?: AptScope;
   state: "running" | "done" | "failed" | "stopped";
   servers: AptRunServer[];
   started_by?: string;
@@ -1511,15 +1642,21 @@ export const fetchApt = (signal?: AbortSignal) =>
 export const refreshApt = (agents: string[]) =>
   request<AptStatus>("POST", "/api/updates/apt/refresh", { agents });
 
+export type AptScope = "security" | "all" | "selected";
+
+// packages (by server id) goes with the scope "selected" and with no other:
+// only those packages are upgraded (#711).
 export const applyApt = (
   agents: string[],
-  scope: "security" | "all",
+  scope: AptScope,
   confirm: boolean,
+  packages?: Record<string, string[]>,
 ) =>
   request<AptStatus>("POST", "/api/updates/apt/apply", {
     agents,
     scope,
     confirm,
+    ...(packages ? { packages } : {}),
   });
 
 export const stopApt = () =>
@@ -2199,8 +2336,11 @@ export interface Profile {
 export const fetchProfile = (signal?: AbortSignal) =>
   request<Profile>("GET", "/api/account/profile", undefined, signal);
 
+// A changed email needs a recent proof of the password. The Account card shows
+// that confirmation in a window of its own that stays open (AccountTab), so the
+// shared one does not open by itself here.
 export const saveProfile = (change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
-  request<Profile>("PATCH", "/api/account/profile", change);
+  request<Profile>("PATCH", "/api/account/profile", change, undefined, false, false, true);
 
 // The picture is sent as the base64 of the file inside JSON, like every other
 // change; the hub decodes it and keeps a PNG or a JPEG of the right size only.
@@ -2210,6 +2350,13 @@ export const uploadPicture = (base64: string) =>
 export const removePicture = () => request<void>("DELETE", "/api/account/picture", {});
 
 export const pictureUrl = (version?: number) => `/api/account/picture?v=${version ?? 0}`;
+
+// The profile of another account and its picture, for users.manage (#864).
+export const fetchUserProfile = (username: string, signal?: AbortSignal) =>
+  request<Profile>("GET", `/api/users/${encodeURIComponent(username)}/profile`, undefined, signal);
+
+export const userPictureUrl = (username: string, version?: number) =>
+  `/api/users/${encodeURIComponent(username)}/picture?v=${version ?? 0}`;
 
 // The most the hub keeps of a picture (internal/auth, MaxPictureBytes): the
 // page says so before it sends a file that is certainly too large.

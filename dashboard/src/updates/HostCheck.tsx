@@ -8,11 +8,18 @@ export function needsInstaller(status: UpdateStatus): boolean {
   const host = status.host;
   return (
     (host?.differ?.length ?? 0) > 0 ||
-    (host?.items ?? []).some((i) => !i.fixable) ||
+    (host?.items ?? []).some((i) => !i.fixable && !isDataDirItem(i.id)) ||
     (host?.missing ?? []).some(
       (u) => !(host?.items ?? []).some((i) => i.name === u && i.fixable),
     )
   );
+}
+
+// The data_dir item (#378) is not repaired from the dashboard (a repair is
+// asked in the data directory, which is what the installer does not watch yet)
+// and not by install.sh: the command is `sudo regulus host-sync`.
+function isDataDirItem(id: string): boolean {
+  return id === "setting:data_dir" || id === "setting:agent_data_dir";
 }
 
 const BACKUP_DOC =
@@ -44,7 +51,10 @@ export function HostCheck({
   );
   const repair = status.host_repair;
   const waiting = status.host_repairing === true || busy;
-  const sudoFix = fixable.length > 0 || repair?.state === "failed";
+  const sudoFix =
+    fixable.length > 0 ||
+    repair?.state === "failed" ||
+    items.some((i) => isDataDirItem(i.id) && i.status === "missing");
   return (
     <div
       role="status"
@@ -79,7 +89,13 @@ export function HostCheck({
                     {t("updates.host.repair")}
                   </Button>
                 ) : (
-                  <span className="muted">{t("updates.host.notFixable")}</span>
+                  <span className="muted">
+                    {isDataDirItem(i.id) && i.status === "missing"
+                      ? t("updates.host.dataDirSync")
+                      : isDataDirItem(i.id)
+                        ? ""
+                        : t("updates.host.notFixable")}
+                  </span>
                 )}
               </li>
             ))}

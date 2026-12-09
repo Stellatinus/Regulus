@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -49,6 +50,8 @@ func toProtoApt(st apt.State) *agentv1.AptState {
 	if !st.Supported {
 		return out
 	}
+	// This agent can upgrade only the packages it is told to (#711).
+	out.Selectable = true
 	if !st.RefreshedAt.IsZero() {
 		out.RefreshedAt = timestamppb.New(st.RefreshedAt)
 	}
@@ -67,6 +70,49 @@ func (a *agent) aptSnapshot() *agentv1.AptState {
 	a.aptMu.Lock()
 	defer a.aptMu.Unlock()
 	return a.aptCur
+}
+
+// aptProgress is the last progress of an apt operation, or nil.
+func (a *agent) aptProgress() *agentv1.AptProgress {
+	a.aptMu.Lock()
+	defer a.aptMu.Unlock()
+	return a.aptProg
+}
+
+// setAptProgress keeps p and tells the loop to send it when it changed.
+func (a *agent) setAptProgress(p *agentv1.AptProgress) {
+	a.aptMu.Lock()
+	changed := !proto.Equal(a.aptProg, p)
+	a.aptProg = p
+	a.aptMu.Unlock()
+	if changed && p != nil {
+		select {
+		case a.aptChanged <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// readAptProgress reads what the root helper wrote about request id and keeps
+// it for the heartbeat (#871). A file of another request, or none, is ignored.
+func (a *agent) readAptProgress(dir, id string) {
+	p, ok := apt.ReadProgress(dir)
+	if !ok || p.ID != id {
+		return
+	}
+	out := &agentv1.AptProgress{Finished: p.Finished}
+	if apt.ValidName(p.Current) {
+		out.Current = p.Current
+	}
+	for _, n := range p.Done {
+		if apt.ValidName(n) && len(out.Done) < apt.MaxProgressDone {
+			out.Done = append(out.Done, n)
+		}
+	}
+	if p.Total > 0 && p.Total <= 1<<20 {
+		out.Total = uint32(p.Total) //nolint:gosec // bounded just above
+	}
+	a.setAptProgress(out)
 }
 
 // readApt reads the state and, when it differs from the last one, keeps it and
@@ -112,7 +158,7 @@ func (a *agent) watchApt(ctx context.Context) {
 
 // startApt runs an apt command in the background and delivers its result: the
 // helper takes minutes, and heartbeats go on meanwhile.
-func (a *agent) startApt(ctx context.Context, id, op string, results chan<- *agentv1.CommandResult) {
+func (a *agent) startApt(ctx context.Context, id, op string, packages []string, results chan<- *agentv1.CommandResult) {
 	if !a.aptBusy.CompareAndSwap(false, true) {
 		select {
 		case results <- &agentv1.CommandResult{CommandId: id, Error: "another apt operation is still running on this server"}:
@@ -122,7 +168,7 @@ func (a *agent) startApt(ctx context.Context, id, op string, results chan<- *age
 	}
 	go func() {
 		res := &agentv1.CommandResult{CommandId: id}
-		if err := a.doApt(ctx, op); err != nil {
+		if err := a.doApt(ctx, op, packages); err != nil {
 			a.log.Warn("apt operation failed", "op", op, "err", err)
 			res.Error = err.Error()
 		} else {
@@ -140,9 +186,22 @@ func (a *agent) startApt(ctx context.Context, id, op string, results chan<- *age
 
 // doApt hands one of the fixed operations to the root helper and waits for its
 // answer. The agent never runs apt as root itself, and the request carries the
-// name of the operation and nothing else.
-func (a *agent) doApt(ctx context.Context, op string) error {
+// name of the operation; for apt.upgrade_selected it also carries the chosen
+// package names, which the helper checks against its own reading.
+func (a *agent) doApt(ctx context.Context, op string, packages []string) error {
 	o := a.opts.Apt
+	if op == apt.OpUpgradeSelected {
+		if len(packages) == 0 || len(packages) > apt.MaxSelected {
+			return errors.New("choose between one and " + strconv.Itoa(apt.MaxSelected) + " packages")
+		}
+		for _, n := range packages {
+			if !apt.ValidName(n) || apt.Protected(n) {
+				return errors.New("a chosen package is not one this server can upgrade")
+			}
+		}
+	} else {
+		packages = nil
+	}
 	if !o.Enabled {
 		return errors.New("this agent does not manage packages")
 	}
@@ -159,7 +218,7 @@ func (a *agent) doApt(ctx context.Context, op string) error {
 		return err
 	}
 	id := apt.NewID()
-	if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC()}); err != nil {
+	if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
 		return err
 	}
 	opTimeout := durOr(o.RefreshTimeout, 10*time.Minute)
@@ -167,6 +226,7 @@ func (a *agent) doApt(ctx context.Context, op string) error {
 		opTimeout = durOr(o.UpgradeTimeout, 45*time.Minute)
 	}
 	start := time.Now()
+	a.setAptProgress(nil)
 	tick := time.NewTicker(durOr(o.Poll, time.Second))
 	defer tick.Stop()
 	var res apt.Result
@@ -177,6 +237,7 @@ func (a *agent) doApt(ctx context.Context, op string) error {
 			return ctx.Err()
 		case <-tick.C:
 		}
+		a.readAptProgress(o.Dir, id)
 		if r, ok := apt.ReadResult(o.Dir); ok && r.ID == id {
 			if r.Outcome != apt.OutcomeRunning {
 				res = r
@@ -195,6 +256,7 @@ func (a *agent) doApt(ctx context.Context, op string) error {
 	// hub gets next is the new one. It is sent even when it is the same as the
 	// last one (a refresh that found nothing new): the hub waits for a state
 	// that is newer than its command, and "nothing changed" is an answer.
+	a.readAptProgress(o.Dir, id) // the final one, before the answer
 	a.readApt(ctx)
 	a.aptResend.Store(true)
 	select {

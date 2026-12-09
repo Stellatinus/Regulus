@@ -15,9 +15,11 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/logging"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/update"
+	"github.com/CodexCircle/Regulus/packaging"
 )
 
 // exitRejected is the exit status of an agent the hub does not accept (revoked
@@ -124,6 +126,14 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// of the apps and carries the hub's requests to the root helper of the apps
 	// (regulus-agent-apps.path), which does the work.
 	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path"}}
+	// The agent checks its own Regulus units (the same list host-sync uses) and
+	// reports what is missing, inactive or different to the hub; a repair the
+	// hub asks for goes to the agent's update helper (#643, #707, #791). It only
+	// reads, and a machine that does not install its updates through systemd
+	// reports that it has nothing to check.
+	opts.Units = agent.UnitsOptions{Check: func(ctx context.Context) ([]hostsync.Item, bool) {
+		return hostsync.CheckAgent(ctx, hostsync.Defaults(packaging.Units))
+	}}
 	// The certificate lasts five years; in the last one the agent renews it over
 	// this connection (#128).
 	go creds.RunRenewal(ctx, conn, cfg.DataDir, log)

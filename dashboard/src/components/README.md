@@ -10,6 +10,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Dialog`, `DialogActions` | a question or form over the page: `title`, `description`, `onSubmit` or `onConfirm`, `busy`, `error`, `submitLabel`, `cancelLabel`, `danger`, `footer`; `DialogActions` is the row of buttons (`flush`) |
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |
+| `RowMenu` | a table row's actions behind a three-dot button, at any width |
 | `Table` | a data table: columns, rows, `data-label`s, one card per row on narrow screens, `actions` (RowActions), `empty` |
 | `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
 | `PanelBoundary` | keep an error inside one panel |
@@ -22,6 +23,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
 | `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data; `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
 | `SettingRow`, `Switch` | a Settings row and its on/off switch |
+| `PickList` | a list to tick some items from: search box, shortcuts (`shortcuts`: label and the ids it ticks), clear, one ticked row per item (`items`, `selected`, `onChange`); no data, every label comes as a prop (the apt card's "choose packages") |
 | `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
 | `StatusBadge` | every badge: `variant` status (dot and word, `state`), pill (tinted word, `tone` ok/warn/crit/mesh/apt/neutral, or `state` with a dot), tag (neutral monospace: a package, a permission; `onClick` makes it a button), role (a node type's colour) |
 | `FactList` | name and value rows |
@@ -33,6 +35,8 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `BentoGrid`, `BentoCard` | the dashboard grid and one widget's card (`span` 4/6/8/12, `height` 1/2) |
 | `WidgetGroup`, `WidgetOption` | the widget picker: an app's group and one widget's switch |
 | `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
+| `SelectBox`, `BulkBar` | the tick of a list row, and the strip above a list with select-all, the count and the actions of the group (Nodes page, #883) |
+| `ProgressBar` | one step of a run: phase words, optional percent, `tone` mesh, apt or failed |
 | `SecurityMeter` | the state line of the security card, with a switch |
 
 `guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header, a status badge, a table, tabs, a dialog button row, a `<label>`, an `<input>`, a `<select>` or a `<textarea>`.

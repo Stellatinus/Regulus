@@ -77,6 +77,17 @@ export const updates = {
   "updates.last.rolledBack":
     "Version {version} did not start properly, so the previous version was put back.",
   "updates.last.notInstalled": "Version {version} was not installed.",
+  // The server's own update policy said no (#378): nothing failed.
+  "updates.last.policyRefused":
+    "Version {version} was not installed: this server's own update policy does not allow it. Nothing failed and nothing was changed.",
+  "updates.policy.refusal":
+    "This server's own update policy does not allow version {version}, so it is not downloaded and Install is off. The policy is the file /etc/regulus/update-policy.yaml on the server; it is not a problem of the release.",
+  "updates.blocked.dataDir":
+    "Install is off: this hub's data directory is not the default one, and the installer on this server does not watch it yet, so a request from here would wait for nothing. Run this once on the server (it makes the installer's units follow data_dir; nothing else is reinstalled), then reload this page:",
+  "updates.blocked.dataDirUnsafe":
+    "Install is off: this hub's data directory has characters that the installer's units cannot carry. Use an absolute path of letters, digits and . _ - / for data_dir, then run sudo regulus host-sync on the server.",
+  "updates.policy.change":
+    "To allow it, change that file on the server (only root can), then check again.",
   "updates.downloadFailed": "The download failed: {error}",
 
   "updates.action.checkNow": "Check now",
@@ -108,20 +119,6 @@ export const updates = {
   "updates.settings.channelBeta": "Beta (releases and betas)",
   "updates.settings.channelAlpha": "Alpha (every release, alphas included)",
 
-  "updates.rollout.title": "Regulus Mesh on the servers",
-  "updates.rollout.intro":
-    "The servers this hub manages are updated to the version the hub runs (",
-  "updates.rollout.introAfter":
-    "). They fetch it from the hub, so they need no internet access, and a server whose new version does not reconnect goes back to the previous one by itself.",
-  "updates.rollout.running":
-    "Updating the servers, {size} at a time. It stops at the first failure.",
-  "updates.rollout.progress": "Update progress",
-  "updates.rollout.allCurrent": "All servers are up to date ({target}).",
-  "updates.rollout.exceptions":
-    "Except these, which cannot be updated from here:",
-  "updates.rollout.exceptionsLabel": "Servers that cannot be updated from here",
-  "updates.rollout.behindOne": "1 server runs an older version.",
-  "updates.rollout.behindMany": "{count} servers run an older version.",
   "updates.rollout.behindLabel": "Servers behind",
   "updates.host.label": "Units to refresh",
   "updates.host.itemsIntro":
@@ -131,6 +128,9 @@ export const updates = {
   "updates.host.kind.setting": "Setting",
   "updates.host.status.missing": "missing",
   "updates.host.status.wrong": "cannot be read by the hub",
+  "updates.host.status.unsafe":
+    "cannot be used in a unit: use an absolute path of letters, digits and . _ - /",
+  "updates.host.dataDirSync": "run the command below on the server",
   "updates.host.repair": "Repair",
   "updates.host.repairOne": "Repair {name}",
   "updates.host.repairAll": "Repair all",
@@ -153,6 +153,47 @@ export const updates = {
     "If you did not change them yourself, refresh them once from a terminal on this server:",
   "updates.host.syncFix":
     "To install only the missing helper units (nothing else is reinstalled), run on this server:",
+  "updates.host.status.inactive": "installed but not active",
+  "updates.host.status.differs": "differs from the one this version ships",
+  "updates.units.label": "Regulus units of {name}",
+  "updates.units.title": "Regulus units on this server",
+  "updates.units.pill.notReported": "not reported",
+  "updates.units.pill.unmanaged": "not checked",
+  "updates.units.pill.ok": "all in place",
+  "updates.units.pill.one": "1 unit to fix",
+  "updates.units.pill.many": "{count} units to fix",
+  "updates.units.desc.notReported":
+    "This agent does not report its units: it is older than the check. Update it, and it will. Until then nothing here says the units are fine.",
+  "updates.units.desc.unmanaged":
+    "This server does not install the agent's updates through systemd, so there is no list of units to compare with.",
+  "updates.units.desc.ok":
+    "Every unit Regulus expects on this server is installed and active.",
+  "updates.units.desc.problems":
+    "An update from the dashboard replaces only the program, so a unit that is missing, not active or different stays that way until it is fixed. Each one is listed with what it is needed for and the command that fixes it.",
+  "updates.units.item": "{name}: {status}",
+  "updates.units.needed": "Needed for: {feature}.",
+  "updates.units.feature.service": "the agent itself",
+  "updates.units.feature.updates": "updating this server from the dashboard",
+  "updates.units.feature.packages": "system packages (apt)",
+  "updates.units.feature.power": "restart and shut down from the dashboard",
+  "updates.units.feature.apps": "Docker and the apps",
+  "updates.units.fix.hostSync":
+    "Run on this server to install it (nothing that exists is changed):",
+  "updates.units.fix.inactive": "Run on this server to start it:",
+  "updates.units.fix.reinstall":
+    "Run once on this server, with the options that Servers, Add a server shows (the server keeps its certificate and data):",
+  "updates.units.repair": "Repair",
+  "updates.units.repairOne": "Repair {name}",
+  "updates.units.repairAll": "Repair all",
+  "updates.units.requested":
+    "The repair was handed to this server. Its result shows here after the next report.",
+  "updates.units.repairing":
+    "Repairing… the update helper of this server is working on it.",
+  "updates.units.repaired": "The repair is done.",
+  "updates.units.repairFailed":
+    "The repair did not work: {error}. Use the commands above instead.",
+  "updates.units.repairNote":
+    "The repair is done by the update helper of this server, which runs as root. A unit that is not enabled on purpose stays as it is.",
   "updates.lower.label": "Less stable level",
   "updates.lower.warning":
     "You are on {fromLevel} {fromVersion} and this installs {toLevel} {toVersion}, a less stable level.",
@@ -181,23 +222,11 @@ export const updates = {
   "updates.rollout.runs": "{name} runs {version}",
   "updates.rollout.atATime": "At a time",
   "updates.rollout.all": "All",
-  "updates.rollout.updateOne": "Update this server to {target}",
-  "updates.rollout.updateMany": "Update {count} servers to {target}",
   "updates.rollout.confirmTitle": "Update the servers to {target}",
   "updates.rollout.confirmOne":
     "This server downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
   "updates.rollout.confirmMany":
     "These {count} servers download {target} from the hub and install it, {wave} at a time, and reconnect. The update stops at the first failure. A server on which the new version does not start gets the previous one back (rollback).",
-  "updates.rollout.lastDone": "Last update of the servers: done.",
-  "updates.rollout.lastDoneAgo": "Last update of the servers: done, {ago}.",
-  "updates.rollout.lastStopped": "Last update of the servers: stopped.",
-  "updates.rollout.lastStoppedAgo":
-    "Last update of the servers: stopped, {ago}.",
-  "updates.rollout.lastFailed":
-    "Last update of the servers: stopped by a failure.",
-  "updates.rollout.lastFailedAgo":
-    "Last update of the servers: stopped by a failure, {ago}.",
-  "updates.rollout.lastLabel": "Last update",
 
   "updates.agent.pending": "waiting",
   "updates.agent.offered": "fetching the update",
@@ -291,33 +320,16 @@ export const updates = {
     "The server did not connect again within {wait}.",
   "updates.rolloutMsg.helper_rolled_back":
     "The installer on the server rolled the update to {version} back: {detail}",
+  "updates.rolloutMsg.helper_policy":
+    "This server's own update policy does not allow version {version}, so nothing was installed: {detail}",
   "updates.rolloutMsg.helper_failed":
     "The installer on the server could not install version {version}: {detail}",
 
   // The design's per-server stack of updates (#451): the operating system's
   // packages (apt) and Regulus Mesh, each with its own button.
-  "updates.stack.title": "Updates by server",
-  "updates.stack.intro":
-    "Tick the servers, refresh their package lists, then apply. The operating system's packages and Regulus Mesh are separate: each has its own button.",
-  "updates.stack.loading": "Loading the servers…",
-  "updates.stack.none": "No server is connected.",
-  "updates.stack.selectAll": "Select all servers",
-  "updates.stack.select": "Select {name}",
-  "updates.stack.selected": "{count} selected",
-  "updates.stack.hubBadge": "this hub",
-  "updates.stack.offline":
-    "Server offline: remote updates are paused until the connection comes back.",
-  "updates.stack.label": "Updates of {name}",
 
   "updates.apt.title": "System packages (apt)",
-  "updates.apt.toolbar": "Package updates of the selected servers",
-  "updates.apt.refreshSelected": "Refresh package lists",
-  "updates.apt.applySecurity": "Apply security updates",
-  "updates.apt.applyAll": "Apply all updates",
   "updates.apt.stop": "Stop after this server",
-  "updates.apt.order":
-    "Applying visits one server at a time, stops at the first failure, and needs the lists refreshed within the last hour. Regulus never restarts a server.",
-  "updates.apt.noneSelected": "Select at least one server.",
   "updates.apt.pill.one": "1 package",
   "updates.apt.pill.many": "{count} packages",
   "updates.apt.pill.upToDate": "Up to date",
@@ -344,6 +356,19 @@ export const updates = {
   "updates.apt.refreshing": "Refreshing…",
   "updates.apt.upgrade": "Upgrade all ({count})",
   "updates.apt.upgradeSecurity": "Security only ({count})",
+  "updates.apt.upgradeSelected": "Upgrade selected ({count})",
+  "updates.apt.select.show": "Choose packages",
+  "updates.apt.select.hide": "Hide the choice",
+  "updates.apt.select.tooOld":
+    "The agent of this server is too old to upgrade chosen packages. Update it (Regulus Mesh, below).",
+  "updates.apt.select.list": "Packages of {name} to upgrade",
+  "updates.apt.select.search": "Search packages",
+  "updates.apt.select.clear": "Clear",
+  "updates.apt.select.empty": "No package matches.",
+  "updates.apt.select.security": "Select security ({count})",
+  "updates.apt.select.all": "Select all ({count})",
+  "updates.apt.select.limit":
+    "Only the first {count} upgradable packages are listed and can be chosen; the others are not offered here.",
   "updates.apt.working": "Working…",
   "updates.apt.more": "+{count} more",
   "updates.apt.tag": "{name}: {old} to {new}",
@@ -352,6 +377,9 @@ export const updates = {
 
   "updates.apt.confirm.titleSecurity": "Apply security updates",
   "updates.apt.confirm.titleAll": "Apply all updates",
+  "updates.apt.confirm.titleSelected": "Upgrade the chosen packages",
+  "updates.apt.confirm.dryRunSelected":
+    "Dry run: only the packages you chose, at the last reading of {name}. Nothing has been changed yet. Before it installs anything the server simulates this exact upgrade again (apt-get -s --only-upgrade) and refuses it if it would need a new package or remove one.",
   "updates.apt.confirm.intro":
     "This upgrades packages that are already installed on {count} servers, one at a time, and stops at the first failure. It does not install new programs, remove any, upgrade the distribution release or restart a server.",
   "updates.apt.confirm.introOne":
@@ -375,6 +403,10 @@ export const updates = {
   "updates.apt.run.refresh": "Refreshing package lists",
   "updates.apt.run.applySecurity": "Applying security updates",
   "updates.apt.run.applyAll": "Applying all updates",
+  "updates.apt.run.applySelected": "Upgrading the chosen packages",
+  "updates.apt.run.now": "installing {name} ({done} done)",
+  "updates.apt.run.nowOf": "installing {name} ({done} of {total} done)",
+  "updates.apt.run.nowShort": "installing {name}",
   "updates.apt.run.running": "in progress",
   "updates.apt.run.done": "finished",
   "updates.apt.run.failed": "stopped by a failure",
@@ -403,6 +435,7 @@ export const updates = {
     "The hub and this server run different releases. Update this server so that both run the same one.",
   "updates.mesh.reported": "Reported {ago}.",
   "updates.mesh.agentBehind": "Runs an older release than the hub ({target}).",
+  "updates.mesh.hubFirst": "Update the hub first: the hub is being updated.",
   "updates.mesh.update": "Update Mesh",
   "updates.mesh.updating": "Updating…",
   "updates.mesh.lowers":

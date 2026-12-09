@@ -284,6 +284,26 @@ SUDO=
 (systemctl() { echo called; }; self_update=0; enable_self_update; ) >/dev/null
 rm -f "$CONFIG_DIR/regulus.env"
 
+# #378: the installer runs host-sync, which makes the helpers' units follow a
+# data_dir other than the default, once the units are enabled (the step is
+# inside enable_self_update, which needs systemd); a failure of it is a warning
+# and never stops the installation.
+SUDO=
+printf '#!/bin/sh\necho "$*" >>"%s/host-sync.log"\nexit "${FAKE_STATUS:-0}"\n' "$tmp" >"$tmp/regulus-fake"
+chmod 0755 "$tmp/regulus-fake"
+REGULUS_BIN="$tmp/regulus-fake"
+export REGULUS_BIN
+sync_data_dir >/dev/null 2>&1
+equal "sync_data_dir runs the executable's host-sync" "$(cat "$tmp/host-sync.log")" "host-sync"
+out=$(FAKE_STATUS=1 sync_data_dir 2>&1)
+equal "a failing host-sync does not fail the installation" "$?" 0
+case $out in *"sudo regulus host-sync"*) pass "a failing host-sync says how to run it" ;; *) fail "a failing host-sync says how to run it" ;; esac
+REGULUS_BIN="$tmp/none"
+sync_data_dir >/dev/null 2>&1
+equal "no executable, nothing to run" "$?" 0
+unset REGULUS_BIN
+check "enable_self_update ends with the data_dir step" sh -c 'awk "/^enable_self_update\\(\\)/,/^}/" "$1" | grep -q "^	sync_data_dir\$"' _ "$here/../packaging/install.sh"
+
 # the port to wait for
 printf 'listen: "127.0.0.1:9090" # comment\nbuiltin_agent: true\n' >"$CONFIG_DIR/config.yaml"
 equal "reads the port from config.yaml" "$(REGULUS_LISTEN="" listen_port)" 9090

@@ -1,0 +1,71 @@
+name: Verify release
+
+# Rebuilds a published release from its tag in a clean container and fails when
+# the hash of an archive, a package or install.sh differs from the one the
+# release published in checksums.txt (#378). CI already builds the current
+# commit twice on one runner (scripts/check-reproducible.sh, the job
+# `reproducible`); this is the stronger check: the tag that was released,
+# built again later, on another base image, against what people downloaded.
+# It runs after every run of the Release workflow, and by hand for any tag.
+#
+# It reads and writes nothing of the release: it needs no secret and no token
+# beyond reading this repository. A failure here does not unpublish anything;
+# it says that the release is not what its source builds to, and the lines of
+# the log say which file (docs/releases.md, "Rebuilding a published tag").
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag to rebuild, such as v0.4.1-alpha.1"
+        required: true
+        type: string
+
+permissions: {}
+
+env:
+  GORELEASER_VERSION: v2.12.0 # the version release.yml builds with
+
+jobs:
+  rebuild:
+    name: Rebuild the tag and compare the hashes
+    # A run of the Release workflow on a tag that ended well (a refresh of
+    # latest.json is one too, and rebuilding then is only a repeat check).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    # A plain Debian image, not the runner's Ubuntu: nothing of the runner's
+    # preinstalled tools is there, so what the build needs is what it installs.
+    container: debian:bookworm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Tools of a clean machine
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl git make xz-utils
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag || github.event.workflow_run.head_branch }}
+          fetch-depth: 0 # the commit time and the changelog come from the history
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: ${{ env.GORELEASER_VERSION }}
+          install-only: true
+      - name: Rebuild the tag and compare with the release
+        env:
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+        run: sh scripts/check-release-rebuild.sh "$TAG" --repo "$GITHUB_REPOSITORY" --source "$GITHUB_WORKSPACE"

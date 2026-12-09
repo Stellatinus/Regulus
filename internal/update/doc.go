@@ -10,7 +10,11 @@
 //   - index.go: the signed index of releases (latest.json): verify it, refuse
 //     a replayed or expired one, and notice a release the list leaves out.
 //   - policy.go: the local limits (channel, major version) the root helper
-//     enforces on what it installs.
+//     enforces on what it installs. The hub reads the same file, as far as its
+//     user can, only to refuse a download or a request the helper would refuse
+//     (Manager, Options.Policy); it never decides in the helper's place, and
+//     the helper's refusal is marked as the server's own policy
+//     (ApplyResult.Refused).
 //   - stage.go: keep verified archives in a local cache.
 //   - manager.go: Manager, the entry point. It holds the settings (mode:
 //     manual, download or automatic; channel; maintenance window), checks for

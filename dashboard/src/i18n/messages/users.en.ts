@@ -23,15 +23,23 @@ export const users = {
   "users.twoFactor.on": "on",
   "users.twoFactor.off": "off",
 
-  "users.enable": "Enable {name}",
-  "users.disable": "Disable {name}",
-  "users.resetPassword": "Reset password of {name}",
+  "users.enable": "Activate account",
+  "users.disable": "Deactivate account",
+  "users.resetPassword": "Reset password",
   "users.confirmResetPassword":
     "Make a password reset link for {name}? It signs {name} out everywhere.",
-  "users.resetTwoFactor": "Reset two-factor of {name}",
+  "users.resetTwoFactor": "Reset two-factor",
   "users.confirmResetTwoFactor":
     "Remove the two-factor authentication of {name}? {name} is signed out everywhere and can sign in with the password alone.",
-  "users.delete": "Delete {name}",
+  "users.delete": "Delete account",
+  "users.deleteNamed": "Delete account {name}",
+  "users.profile.view": "View profile",
+  "users.profile.title": "Profile of {name}",
+  "users.profile.account": "Account",
+  "users.profile.name": "Name",
+  "users.profile.email": "Email",
+  "users.profile.none": "not set",
+  "users.profile.pictureOf": "Picture of {name}",
   "users.confirmDelete": "Delete the account {name}? This cannot be undone.",
   "users.confirm.resetPassword": "Make the link",
   "users.confirm.resetTwoFactor": "Reset two-factor",
@@ -209,6 +217,8 @@ export const users = {
   "users.event.update_host_repair_requested":
     "repair of missing units and settings requested",
   "users.event.update_host_repaired": "missing units and settings repaired",
+  "users.event.update_units_repair_failed": "repair of a server's units failed",
+  "users.event.update_units_repair_requested": "repair of a server's units requested",
   "users.event.update_agent_updated": "server updated",
   "users.event.update_apt_apply_started": "package upgrade started",
   "users.event.update_apt_failed": "package operation failed",
@@ -277,6 +287,8 @@ export const users = {
   "users.detail.code.apt_apply_security":
     "{servers} servers, security updates only",
   "users.detail.code.apt_apply_all": "{servers} servers, all updates",
+  "users.detail.code.apt_apply_selected":
+    "{servers} servers, chosen packages (the names are not recorded)",
   "users.detail.code.apt_refreshed":
     "lists refreshed: {upgradable} to upgrade, {security} of them security",
   "users.detail.code.apt_upgraded":

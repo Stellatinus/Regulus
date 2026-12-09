@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { SelectBox } from "../components";
 import type { Agent } from "../api";
 import { displayName, lastContact, needsUpdate, statusLabel, versionNote } from "../AgentList";
 import { StatusBadge } from "../components";
@@ -6,6 +7,7 @@ import { useT } from "../i18n";
 import { isLimited } from "../limits";
 import { NodeIcon, nodeTypeDef, type NodeTypeId } from "../nodeTypes";
 import { serverHref } from "../route";
+import { NodeProgressBar, type NodeProgress } from "./BulkUpdates";
 
 // Pills about the state of the node's software: what to do, in a word; the
 // whole sentence is the tooltip and is written in the node's window.
@@ -53,7 +55,30 @@ function Arrow() {
   );
 }
 
-export function GridView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agent) => NodeTypeId }) {
+// Selection is what a view needs to let a person tick nodes (#883): only drawn
+// for those who may update. A node that a run works on shows its bar under it.
+export interface Selection {
+  selected: Set<string>;
+  toggle: (id: string) => void;
+  progressOf: (id: string) => NodeProgress | null;
+}
+
+// Selectable wraps a node's card or row with its tick and its progress bar. The
+// tick is beside the link, not inside it: a control inside a link would open the node.
+function Selectable({ agent, select, children }: { agent: Agent; select?: Selection; children: ReactNode }) {
+  const t = useT();
+  if (!select) return <>{children}</>;
+  const progress = select.progressOf(agent.id);
+  return (
+    <div className={`select-item${select.selected.has(agent.id) ? " selected" : ""}`}>
+      <SelectBox checked={select.selected.has(agent.id)} label={t("bulk.select", { name: displayName(agent) })} onChange={() => select.toggle(agent.id)} />
+      {children}
+      {progress && <NodeProgressBar progress={progress} />}
+    </div>
+  );
+}
+
+export function GridView({ agents, typeOf, select }: { agents: Agent[]; typeOf: (a: Agent) => NodeTypeId; select?: Selection }) {
   const t = useT();
   return (
     <div className="servers-grid">
@@ -61,7 +86,8 @@ export function GridView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agen
         const type = typeOf(a);
         const online = a.status === "connected" || a.status === "stale";
         return (
-          <a key={a.id} className={`server-card${online ? "" : " offline-card"}`} href={serverHref(a.id)} aria-label={t("nodes.open", { name: displayName(a) })}>
+          <Selectable key={a.id} agent={a} select={select}>
+          <a className={`server-card${online ? "" : " offline-card"}`} href={serverHref(a.id)} aria-label={t("nodes.open", { name: displayName(a) })}>
             <div>
               <div className="card-top">
                 <div className="card-identity">
@@ -87,13 +113,14 @@ export function GridView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agen
               <Arrow />
             </div>
           </a>
+          </Selectable>
         );
       })}
     </div>
   );
 }
 
-export function CompactView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agent) => NodeTypeId }) {
+export function CompactView({ agents, typeOf, select }: { agents: Agent[]; typeOf: (a: Agent) => NodeTypeId; select?: Selection }) {
   const t = useT();
   return (
     <div className="servers-list">
@@ -101,7 +128,8 @@ export function CompactView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: A
         const type = typeOf(a);
         const online = a.status === "connected" || a.status === "stale";
         return (
-          <a key={a.id} className={`server-row${online ? "" : " offline-card"}`} href={serverHref(a.id)} aria-label={t("nodes.open", { name: displayName(a) })}>
+          <Selectable key={a.id} agent={a} select={select}>
+          <a className={`server-row${online ? "" : " offline-card"}`} href={serverHref(a.id)} aria-label={t("nodes.open", { name: displayName(a) })}>
             <div className="card-identity">
               <div className={`row-logo role-icon-box role-${type}`}>
                 <NodeIcon type={type} size={19} />
@@ -121,6 +149,7 @@ export function CompactView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: A
             <UpdateBadges agent={a} />
             <Arrow />
           </a>
+          </Selectable>
         );
       })}
     </div>

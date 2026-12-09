@@ -58,10 +58,23 @@ type ApplyResult struct {
 	// from the Apply* list below and its arguments. Both are add-only fields
 	// of result.json (docs/versioning.md): an older helper writes none, and
 	// then Message, in English, is all there is.
-	Code        string            `json:"code,omitempty"`
-	Args        map[string]string `json:"args,omitempty"`
-	RequestedBy string            `json:"requested_by,omitempty"`
-	At          time.Time         `json:"at"`
+	Code string            `json:"code,omitempty"`
+	Args map[string]string `json:"args,omitempty"`
+	// Refused says that the installation did not fail but was refused by a
+	// rule of this server, today RefusedPolicy (the local policy,
+	// /etc/regulus/update-policy.yaml), so the Updates page can say that it is
+	// the server's own policy and not a failure (#378). An add-only field of
+	// result.json: a helper that does not write it is read through Code
+	// (Policy).
+	Refused     string    `json:"refused,omitempty"`
+	RequestedBy string    `json:"requested_by,omitempty"`
+	At          time.Time `json:"at"`
+}
+
+// Policy reports whether the installation was refused by the local policy,
+// from Refused or, for a result an older helper wrote, from Code.
+func (r ApplyResult) Policy() bool {
+	return r.Refused == RefusedPolicy || IsPolicyCode(r.Code)
 }
 
 // ApplyDir is the directory, inside the hub's data directory, that the hub and

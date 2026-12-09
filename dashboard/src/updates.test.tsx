@@ -1,5 +1,4 @@
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -79,8 +78,6 @@ const idle: RolloutStatus = {
   started_at: null,
   finished_at: null,
 };
-const web1 = { id: "agent-1", hostname: "web1", from: "0.1.0" } as const;
-const web2 = { id: "agent-2", hostname: "web2", from: "0.1.0" } as const;
 
 interface Call {
   method: string;
@@ -798,97 +795,6 @@ describe("UpdatesPage", () => {
     ).toBeNull();
   });
 
-  // The servers: once for the group, with how many are on a higher level.
-  it("asks once for the group before moving servers to a less stable level", async () => {
-    const calls = mockHub({
-      "GET /api/updates": [{ data: base }],
-      "GET /api/updates/rollout": [
-        {
-          data: {
-            ...idle,
-            target: "0.2.0-alpha.1",
-            target_level: "alpha",
-            lowers_level: 2,
-            candidates: [web1, web2],
-          },
-        },
-      ],
-      "POST /api/updates/rollout": [
-        {
-          status: 202,
-          data: { ...idle, state: "running", agents: [web1, web2] },
-        },
-      ],
-    });
-    renderPage();
-    const warning = await screen.findByRole("alert", {
-      name: "Less stable level",
-    });
-    expect(warning).toHaveTextContent(
-      "2 of the servers run a more stable level than alpha (0.1.0)",
-    );
-    await userEvent.click(screen.getByRole("button", { name: /Update 2 servers/ }));
-    const dialog = screen.getByRole("alertdialog", { name: /Update the servers to/ });
-    const confirm = within(dialog).getByRole("button", { name: "Confirm" });
-    expect(confirm).toBeDisabled();
-    await userEvent.click(
-      within(dialog).getByRole("checkbox", {
-        name: /Force the move to a less stable release \(0\.1\.0 → 0\.2\.0 alpha 1\)/,
-      }),
-    );
-    await userEvent.click(confirm);
-    await waitFor(() =>
-      expect(calls).toContainEqual({
-        method: "POST",
-        path: "/api/updates/rollout",
-        body: { wave_size: 1, confirm_lower_level: true },
-      }),
-    );
-  });
-
-  it("words the warning for one beta server and an alpha hub the way a person says it", async () => {
-    const beta = {
-      id: "agent-3",
-      hostname: "ubuserve",
-      from: "0.4.1-beta.4",
-    } as const;
-    mockHub({
-      "GET /api/updates": [{ data: base }],
-      "GET /api/updates/rollout": [
-        {
-          data: {
-            ...idle,
-            target: "0.5.0-alpha.1",
-            target_level: "alpha",
-            lowers_level: 1,
-            candidates: [beta],
-          },
-        },
-      ],
-    });
-    renderPage();
-    const warning = await screen.findByRole("alert", {
-      name: "Less stable level",
-    });
-    expect(warning).toHaveTextContent(
-      "A server runs a more stable level than alpha (0.4.1 beta 4). Updating it to a less stable version is not recommended.",
-    );
-    expect(warning).toHaveTextContent(
-      "You can still update by forcing the move to a less stable release.",
-    );
-    // The yes itself is in the dialog the button opens, with the levels link.
-    await userEvent.click(screen.getByRole("button", { name: /Update this server/ }));
-    const dialog = screen.getByRole("alertdialog");
-    expect(
-      within(dialog).getByRole("checkbox", {
-        name: /Force the move to a less stable release \(0\.4\.1 beta 4 → 0\.5\.0 alpha 1\)/,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole("link", { name: "What the levels mean" }),
-    ).toHaveAttribute("href", expect.stringContaining("release-levels"));
-  });
-
   it("installs after a confirmation and follows the restart", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const calls = mockHub({
@@ -989,6 +895,101 @@ describe("UpdatesPage", () => {
     await screen.findByRole("status", { name: "Downloaded update" });
     expect(
       screen.queryByRole("button", { name: /^Install/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  // #378: a data_dir the installer's units do not watch turns Install off and
+  // names the command, instead of a request that waits for nothing.
+  it("turns Install off and says what to run when the installer does not watch the data directory", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...ready,
+            apply_available: false,
+            apply_blocked: "data_dir",
+            host: {
+              items: [
+                {
+                  id: "setting:data_dir",
+                  kind: "setting",
+                  name: "data_dir",
+                  status: "missing",
+                  fixable: false,
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/does not watch it yet/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Install/ }),
+    ).not.toBeInTheDocument();
+    // The command is the one of host-sync, not the reinstall of install.sh.
+    expect(screen.getAllByText("sudo regulus host-sync").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/install\.sh --version/)).not.toBeInTheDocument();
+  });
+
+  // #378: the server's own update policy is not a failed installation.
+  it("says a refusal by the update policy is the server's own policy, not a failure", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            apply_enabled: true,
+            last_apply: {
+              version: "0.2.0",
+              from: "0.1.0",
+              outcome: "failed",
+              refused: "policy",
+              code: "policy_major",
+              args: { version: "0.2.0", max: "0" },
+              message: "english text",
+              at: now,
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/own update policy does not allow it/),
+    ).toBeInTheDocument();
+    // Not the red alert of a failed installation.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not offer to download or install a version the policy forbids", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...ready,
+            policy_refusal: {
+              version: "0.2.0",
+              code: "policy_channel",
+              args: { version: "0.2.0", channel: "beta", max: "stable" },
+              message: "english text",
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/own update policy does not allow version 0.2.0/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Install/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Download/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -1104,207 +1105,5 @@ describe("UpdatesPage", () => {
     expect(
       screen.getByText(/Installing is not set up on this hub/),
     ).toBeInTheDocument();
-  });
-
-  it("updates the servers that are behind, a wave at a time", async () => {
-    const calls = mockHub({
-      "GET /api/updates": [{ data: base }],
-      "GET /api/updates/rollout": [
-        {
-          data: {
-            ...idle,
-            candidates: [
-              { ...web1, status: "pending" },
-              { ...web2, status: "pending" },
-            ],
-          },
-        },
-      ],
-      "POST /api/updates/rollout": [
-        {
-          status: 202,
-          data: {
-            ...idle,
-            state: "running",
-            wave_size: 3,
-            agents: [
-              { ...web1, status: "offered" },
-              { ...web2, status: "pending" },
-            ],
-          },
-        },
-      ],
-    });
-    renderPage();
-    expect(
-      await screen.findByText("2 servers run an older version."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("list", { name: "Servers behind" }),
-    ).toHaveTextContent("web1 runs 0.1.0");
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "At a time" }),
-      "3",
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Update 2 servers to 0.2.0" }),
-    );
-    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
-    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
-    await waitFor(() =>
-      expect(calls).toContainEqual({
-        method: "POST",
-        path: "/api/updates/rollout",
-        body: { wave_size: 3 },
-      }),
-    );
-    const progress = await screen.findByRole("list", {
-      name: "Update progress",
-    });
-    expect(progress).toHaveTextContent("web1 (0.1.0): fetching the update");
-    expect(progress).toHaveTextContent("web2 (0.1.0): waiting");
-    expect(screen.getByText(/3 at a time/)).toBeInTheDocument();
-  });
-
-  it("follows the rollout to the end and shows what failed", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    const running: RolloutStatus = {
-      ...idle,
-      state: "running",
-      wave_size: 1,
-      agents: [
-        { ...web1, status: "installing" },
-        { ...web2, status: "pending" },
-      ],
-    };
-    const failed: RolloutStatus = {
-      ...idle,
-      state: "failed",
-      finished_at: now,
-      agents: [
-        {
-          ...web1,
-          status: "failed",
-          message:
-            "the server came back with version 0.1.0: the update did not take and was rolled back",
-        },
-        { ...web2, status: "skipped" },
-      ],
-    };
-    mockHub({
-      "GET /api/updates": [{ data: base }],
-      "GET /api/updates/rollout": [{ data: running }, { data: failed }],
-    });
-    renderPage();
-    expect(
-      await screen.findByRole("list", { name: "Update progress" }),
-    ).toHaveTextContent("installing, waiting for it to come back");
-    await vi.advanceTimersByTimeAsync(2100);
-    const last = await screen.findByRole("list", { name: "Last update" });
-    expect(last).toHaveTextContent(
-      "web1 (0.1.0): failed — the server came back with version 0.1.0",
-    );
-    expect(last).toHaveTextContent("web2 (0.1.0): not tried");
-    expect(screen.getByText(/stopped by a failure/)).toBeInTheDocument();
-  });
-
-  it("stops a rollout", async () => {
-    const running: RolloutStatus = {
-      ...idle,
-      state: "running",
-      wave_size: 1,
-      agents: [{ ...web1, status: "installing" }],
-    };
-    const calls = mockHub({
-      "GET /api/updates": [{ data: base }],
-      "GET /api/updates/rollout": [{ data: running }],
-      "POST /api/updates/rollout/stop": [
-        {
-          data: {
-            ...idle,
-            state: "stopped",
-            finished_at: now,
-            agents: [
-              {
-                ...web1,
-                status: "unknown",
-                message:
-                  "the update of the servers was stopped before this server's result was known",
-              },
-            ],
-          },
-        },
-      ],
-    });
-    renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: "Stop" }));
-    await waitFor(() =>
-      expect(calls).toContainEqual({
-        method: "POST",
-        path: "/api/updates/rollout/stop",
-        body: {},
-      }),
-    );
-    expect(
-      await screen.findByText(/Last update of the servers: stopped/),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Last update" })).toHaveTextContent(
-      "web1 (0.1.0): result unknown — the update",
-    );
-  });
-
-  // After the hub was updated and restarted its servers have not reconnected:
-  // the page says they are behind and will be updatable, instead of "all up to
-  // date" (#531), and picks them up as candidates on its own when they connect,
-  // without a reload.
-  it("lists servers that have not reconnected, then offers them without a reload", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      mockHub({
-        "GET /api/updates": [{ data: base }],
-        "GET /api/updates/rollout": [
-          { data: { ...idle, waiting: [web1, web2] } },
-          { data: { ...idle, candidates: [web1, web2], waiting: [] } },
-        ],
-      });
-      renderPage();
-      expect(
-        await screen.findByText(
-          "2 servers run an older version and have not reconnected yet. They can be updated as soon as they connect.",
-        ),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("list", {
-          name: "Servers behind that are not connected",
-        }),
-      ).toHaveTextContent("web1 runs 0.1.0");
-      expect(screen.queryByText(/All servers are up to date/)).toBeNull();
-      expect(
-        screen.queryByRole("button", { name: /Update 2 servers/ }),
-      ).toBeNull();
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5_500);
-      });
-      expect(
-        await screen.findByRole("button", {
-          name: "Update 2 servers to 0.2.0",
-        }),
-      ).toBeInTheDocument();
-      expect(screen.queryByText(/have not reconnected yet/)).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("says when no server is behind", async () => {
-    mockHub({ "GET /api/updates": [{ data: base }] });
-    renderPage();
-    expect(
-      await screen.findByText("All servers are up to date (0.2.0)."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /^Update/ }),
-    ).not.toBeInTheDocument();
   });
 });

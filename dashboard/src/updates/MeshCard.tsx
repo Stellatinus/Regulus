@@ -71,7 +71,7 @@ export function MeshCard({
     const latest = status.latest;
     const available = status.update_available && latest !== null;
     const cur = status.current_version || row.version;
-    const downloaded = available && latest !== null && status.staged !== null && status.staged.version === latest.version;
+    const downloaded = available && latest !== null && status.staged?.version === latest.version;
     pill = available ? (
       <StatusBadge variant="pill" tone="mesh">{`${cur} → ${latest.version}`}</StatusBadge>
     ) : (
@@ -169,10 +169,15 @@ export function MeshCard({
         mine.status === "installing" ||
         mine.status === "pending");
     if (cand && rollout) {
+      // The hub is updated first, then the servers (#823): the hub refuses a
+      // rollout meanwhile, and the card says so instead of offering it.
+      const hubFirst = rollout.hub_updating === true;
       pill = (
         <StatusBadge variant="pill" tone="mesh">{`${cand.from} → ${rollout.target}`}</StatusBadge>
       );
-      desc = t("updates.mesh.agentBehind", { target: rollout.target });
+      desc = hubFirst
+        ? t("updates.mesh.hubFirst")
+        : t("updates.mesh.agentBehind", { target: rollout.target });
       target = rollout.target;
       mixed = true;
       if (cand.lowers_level) {
@@ -182,7 +187,7 @@ export function MeshCard({
         <span className="update-card-actions">
           <Button
             className="update-run-btn mesh"
-            disabled={busy || !row.online || updating}
+            disabled={busy || !row.online || updating || hubFirst}
             onClick={() => setConfirming(true)}
           >
             {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}
@@ -270,7 +275,7 @@ export function MeshCard({
 // waiting for its turn, fetching the release from the hub, installing and
 // waiting for it to come back, then done. The bar says which phase, not a
 // percentage the hub measured.
-const MESH_PHASE: Record<string, number> = { pending: 12, offered: 40, installing: 72, updated: 100, failed: 100 };
+export const MESH_PHASE: Record<string, number> = { pending: 12, offered: 40, installing: 72, updated: 100, failed: 100 };
 
 // MeshProgress is the bar under the Regulus Mesh card of a server while the
 // rollout works on it, and its result after (V4 .update-progress-box).

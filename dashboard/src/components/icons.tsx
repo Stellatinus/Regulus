@@ -47,6 +47,21 @@ export const icons = {
   ),
   chevron: icon(<path d="M4.5 6.5L8 10l3.5-3.5" />, 14),
   logout: icon(<path d="M7.5 16.5H4.8A1.8 1.8 0 0 1 3 14.7V5.3a1.8 1.8 0 0 1 1.8-1.8h2.7M13 13.5L16.5 10 13 6.5M16.5 10H8" />),
+  // The menu of a table row's actions.
+  more: icon(
+    <>
+      <circle cx="4.5" cy="10" r="1.2" fill="currentColor" />
+      <circle cx="10" cy="10" r="1.2" fill="currentColor" />
+      <circle cx="15.5" cy="10" r="1.2" fill="currentColor" />
+    </>
+  ),
+  // A trash can: the icon-only delete of a row.
+  trash: icon(
+    <>
+      <path d="M4 6h12M5.5 6l.7 10.1a1.4 1.4 0 0 0 1.4 1.3h4.8a1.4 1.4 0 0 0 1.4-1.3L14.5 6" />
+      <path d="M7.5 6V4.2h5V6M8.4 9.2v5.2M11.6 9.2v5.2" />
+    </>
+  ),
   user: icon(
     <>
       <circle cx="10" cy="7" r="3" />

@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AccountSecurity } from "../AccountPage";
-import { apiErrorText, fetchProfile, MAX_PICTURE_BYTES, pictureUrl, removePicture, saveProfile, uploadPicture, type Profile } from "../api";
-import { Avatar, Button, Card, Field, Notice, ProfileHero, Tag, Input } from "../components";
+import {
+  ApiError,
+  apiErrorText,
+  CODE_REQUIRED,
+  fetchProfile,
+  MAX_PICTURE_BYTES,
+  pictureUrl,
+  reauthenticate,
+  REAUTH_REQUIRED,
+  removePicture,
+  saveProfile,
+  uploadPicture,
+  type Profile,
+} from "../api";
+import { Avatar, Button, Card, Field, Hint, Input, Modal, Notice, ProfileHero, Tag } from "../components";
 import { useT } from "../i18n";
 import { useSession } from "../session";
 
@@ -29,6 +42,17 @@ export function AccountTab() {
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  // The confirmation of a new email address (#864) is a window of this card,
+  // like every other confirmation of the dashboard: it stays open until the
+  // person confirms the password or cancels.
+  const [confirming, setConfirming] = useState(false);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  // The code field shows when the account has two-factor on, or once the hub
+  // asked for one (two-factor turned on since the page loaded).
+  const [needCode, setNeedCode] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const askCode = (user?.two_factor ?? false) || needCode;
 
   useEffect(() => {
     const c = new AbortController();
@@ -43,21 +67,69 @@ export function AccountTab() {
   }, []);
 
   const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
+  // The hub asks for the password only when the address really changes, so the
+  // field says so before the window appears.
+  const emailChanged = profile !== null && form.email.trim() !== profile.email;
+
+  const saved = (p: Profile) => {
+    setProfile(p);
+    setForm({ first_name: p.first_name, last_name: p.last_name, email: p.email });
+    setNotice({ kind: "success", text: t("settings.profile.saved") });
+    setPassword("");
+    setCode("");
+    setConfirmError(null);
+    setNeedCode(false);
+    setConfirming(false);
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setNotice(null);
     try {
-      const p = await saveProfile(form);
-      setProfile(p);
-      setForm({ first_name: p.first_name, last_name: p.last_name, email: p.email });
-      setNotice({ kind: "success", text: t("settings.profile.saved") });
+      saved(await saveProfile(form));
     } catch (err) {
-      setNotice({ kind: "error", text: apiErrorText(t, err) });
+      if (err instanceof ApiError && err.code === REAUTH_REQUIRED) {
+        // A new address needs a recent proof of the password: ask for it in
+        // the window, which waits for the person.
+        setPassword("");
+        setCode("");
+        setConfirmError(null);
+        setConfirming(true);
+      } else {
+        setNotice({ kind: "error", text: apiErrorText(t, err) });
+      }
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmPassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setConfirmError(null);
+    try {
+      await reauthenticate(password, askCode ? code.trim() : undefined);
+      saved(await saveProfile(form));
+    } catch (err) {
+      if (err instanceof ApiError && err.code === CODE_REQUIRED) {
+        setNeedCode(true);
+        setConfirmError(t("auth.stepUp.codeHint"));
+      } else {
+        setConfirmError(apiErrorText(t, err));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelConfirm = () => {
+    setConfirming(false);
+    setPassword("");
+    setCode("");
+    setNeedCode(false);
+    setConfirmError(null);
+    setNotice({ kind: "error", text: t("settings.profile.emailNotSaved") });
   };
 
   const choose = async (f: File | undefined) => {
@@ -131,7 +203,7 @@ export function AccountTab() {
           <Field label={t("settings.profile.last")}>
             <Input value={form.last_name} maxLength={80} autoComplete="family-name" onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
           </Field>
-          <Field label={t("settings.profile.email")} hint={t("settings.profile.emailHint")}>
+          <Field label={t("settings.profile.email")} hint={t(emailChanged ? "settings.profile.emailNeedsPassword" : "settings.profile.emailHint")}>
             <Input type="email" value={form.email} maxLength={254} autoComplete="email" onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </Field>
           <Field label={t("settings.profile.username")}>
@@ -149,6 +221,36 @@ export function AccountTab() {
           </Button>
         </div>
       </Card>
+      {confirming && (
+        <Modal labelId="profile-confirm-heading" onClose={cancelConfirm}>
+          <form onSubmit={(e) => void confirmPassword(e)}>
+            <h3 id="profile-confirm-heading">{t("auth.stepUp.title")}</h3>
+            <p>{t("settings.profile.emailNeedsPassword")}</p>
+            <Field label={t("auth.stepUp.password")} required>
+              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" autoFocus />
+            </Field>
+            {askCode && (
+              <>
+                <Field label={t("auth.stepUp.code")} required>
+                  <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
+                </Field>
+                <Hint>{t("auth.stepUp.codeHint")}</Hint>
+              </>
+            )}
+            {confirmError && (
+              <Notice kind="error" box>
+                {confirmError}
+              </Notice>
+            )}
+            <p className="row-actions">
+              <Button type="submit" busy={busy}>
+                {t("auth.stepUp.confirm")}
+              </Button>
+              <Button onClick={cancelConfirm}>{t("auth.stepUp.cancel")}</Button>
+            </p>
+          </form>
+        </Modal>
+      )}
       <AccountSecurity />
     </>
   );

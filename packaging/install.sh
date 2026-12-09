@@ -1044,6 +1044,21 @@ enable_self_update() {
 	# Regulus starts, the second checks the new version once it has started.
 	$SUDO systemctl enable regulus-update-recover.service regulus-update-confirm.service ||
 		warn "could not enable the recovery of an interrupted update at the start of the machine (regulus-update-recover.service, regulus-update-confirm.service)"
+	sync_data_dir
+}
+
+# sync_data_dir makes the units of the root helpers follow a data_dir other than
+# the default (#378). They carry /var/lib/regulus (or /var/lib/regulus-agent) in
+# their text, so with another data_dir in config.yaml, regulus.env or agent.yaml
+# nothing would watch the place the hub leaves its requests, and the dashboard's
+# installs would wait for nothing. `regulus host-sync` writes a systemd drop-in
+# for each unit from the configured directory and does nothing for the default
+# one; it is the same step that runs after every update from the dashboard. It
+# never fails the installation.
+sync_data_dir() {
+	[ -x "${REGULUS_BIN:-/usr/bin/regulus}" ] || return 0
+	$SUDO "${REGULUS_BIN:-/usr/bin/regulus}" host-sync ||
+		warn "could not make the update helpers follow data_dir: run 'sudo regulus host-sync' once the cause above is fixed (installing from the dashboard needs it with a data_dir other than the default)"
 }
 
 # listen_address prints the address the dashboard listens on: the

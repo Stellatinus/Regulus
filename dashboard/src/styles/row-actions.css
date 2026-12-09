@@ -1,3 +1,72 @@
+/* row actions: the menu of a table row and the actions cell */
+td.actions-cell {
+  text-align: right;
+}
+
+.actions-end {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+/* The three dots of a row's menu, and the menu it opens. */
+.row-menu {
+  position: relative;
+  display: inline-block;
+}
+
+button.row-menu-trigger,
+button.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 32px;
+  padding: 0;
+}
+
+.row-menu-panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 12rem;
+  padding: 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.row-menu-panel button.menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 30px;
+  padding: 0.3rem 0.55rem;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+}
+
+.row-menu-panel button.menu-item:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+/* The card of a narrow screen puts the actions at its right. */
+@media (max-width: 48rem) {
+  table.cards td.actions-cell {
+    justify-content: flex-end;
+  }
+}
+
 /* row actions in a menu on narrow screens */
 details.row-menu {
   position: relative;
@@ -31,4 +100,3 @@ details.row-menu[open] > .row-actions {
   align-items: stretch;
   margin-top: 6px;
 }
-

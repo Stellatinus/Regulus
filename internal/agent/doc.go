@@ -23,6 +23,11 @@
 // tunnel to the node's sshd on 127.0.0.1. It never turns the access on or off
 // and never keeps or logs the private key.
 //
+// It checks its own Regulus units (internal/hostsync CheckAgent) and reports
+// them with the heartbeat when they change (units.go), and hands a repair
+// request that the hub sends (HostRepair) to its own update helper; it never
+// repairs anything itself and never takes a path or a command from the hub.
+//
 // Reading order: agent.go (Run and Options), collector.go and sysinfo.go (what is
 // measured), update.go (applying an update), remote.go (enrollment, and the remote
 // connection with its keepalive). Reports collected while no connection is up
