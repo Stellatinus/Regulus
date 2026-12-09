@@ -52,4 +52,7 @@ It was made on **2026-12-09 by reading the code, the tests and the earlier compa
 
 ## What to do next (follow-up issues)
 
-One issue each, in English with a *Done when* line, are opened with this pull request (see its description for the numbers): the screenshots audit, the Plugins list as a grid of cards, the position of the Disks part, the popups of Admin, the chips and the filter in Recent activity, and *Update everything* per server.
+- [#901](https://github.com/Stellatinus/Regulus/issues/901): the side-by-side screenshots of every screen, and the class of every row marked *not compared*.
+- [#902](https://github.com/Stellatinus/Regulus/issues/902): Plugins as a grid of cards, like Apps (class 1).
+- [#900](https://github.com/Stellatinus/Regulus/issues/900): the name and picture in the account menu and the Accounts table (class 1, after #864).
+- Class 4 rows (the position of Disks, the popups of Admin, the chips with the filter in Recent activity, the light theme, the values of the two new themes, *Physical disks* in General, the extras of the terminal and of the store) are **the maintainer's to keep or remove**; each is a question, not an issue, until he answers. *Update everything of a server* is a class 2 decision on chaining apt and Mesh.
