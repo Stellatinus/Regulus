@@ -1961,12 +1961,39 @@ export interface AppsApp {
   status: AppsState;
 }
 
+// An install of the container runtime on a machine, as the hub keeps it (#796):
+// a reloaded page or another browser still sees it running, and how it ended.
+export interface AppsRuntimeOp {
+  op: "runtime.install";
+  state: "running" | "done" | "failed";
+  // How far a running one is: waiting_for_helper or working.
+  step?: string;
+  code?: string;
+  helper_code?: string;
+  args?: Record<string, string | number>;
+  message?: string;
+  started_at: string;
+  finished_at?: string;
+}
+
 export interface AppsOverview {
   // node_offline and agent_too_old only come for a remote server.
   helper: "ready" | "helper_missing" | "node_offline" | "agent_too_old";
   runtime: AppsRuntime;
   apps: AppsApp[];
   checked_at?: string;
+  runtime_op?: AppsRuntimeOp;
+}
+
+// What one machine has for apps, from what it reported last (#795). `id` is empty
+// for the hub's own machine; a node that has not reported is `known: false`.
+export interface AppsNodeRuntime {
+  id: string;
+  known: boolean;
+  helper?: string;
+  runtime: AppsRuntime;
+  reported_at?: string;
+  runtime_op?: AppsRuntimeOp;
 }
 
 export interface AppsFinding {
@@ -2004,6 +2031,10 @@ const appsNode = (node: string | undefined, first = true) =>
 
 export const fetchApps = (signal?: AbortSignal, node?: string) =>
   request<AppsOverview>("GET", `/api/apps${appsNode(node)}`, undefined, signal);
+
+// The runtime of every connected machine in one answer; it wakes no helper.
+export const fetchAppsRuntimes = (signal?: AbortSignal) =>
+  request<{ nodes?: AppsNodeRuntime[] }>("GET", "/api/apps/runtimes", undefined, signal);
 
 // The helper looks at the daemon and the apps again; the answer is the new overview.
 export const refreshApps = (node?: string) =>

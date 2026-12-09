@@ -62,7 +62,7 @@ let afterStart: unknown;
 const calls: { method: string; path: string; body: unknown }[] = [];
 
 // The answer of GET /api/agents/{id}/ssh.
-let ssh: { state: string; username?: string; sshd?: string } = { state: "off" };
+let ssh: { state: string; username?: string; sshd?: string; terminal_insecure?: boolean } = { state: "off" };
 
 function mockHub(agent: Agent) {
   vi.stubGlobal(

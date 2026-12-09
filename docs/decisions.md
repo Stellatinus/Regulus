@@ -1249,6 +1249,8 @@ The maintainer wants apps (ntfy first) installed from the store as Docker projec
 - **Proposed:** one blue notice about all nodes that lack Docker, naming them and saying no app can be installed there.
 - **Bug, decided to fix:** the install state must live on the hub (per node, with its result), not in the page's memory; "ready" only when the daemon answered. Cause *to be confirmed*: the page's `busy` state is local and the status is not polled during an install.
 
+- **Done (#794 to #796):** the hub keeps the runtime install per node in memory (`runtime_op` in the overview, ten minutes after it ends); a second install on the same node is refused; the page follows it by polling every three seconds and asks the daemon when it ends. `GET /api/apps/runtimes` feeds the blue notice, from the nodes' last reports, so no helper is woken; an unreported node is "not known", never "missing". The cause of the maintainer's "ready when it was not" was not reproduced: the code only sets `ready` when the daemon was checked and runs (`Finish`), now covered by a test. Apps are a section title with a count and a grid of cards, not one card. A restart of the hub forgets a running install's state; the runtime read afterwards is the truth.
+
 ### Custom apps and the store (#797, #798, #802)
 - **Proposed:** a custom app is created on a dedicated guided screen (the paste dialog goes away), and a custom app or an automation can be **proposed to the store** as a prepared issue that the person submits; private data is stripped and shown first. **Plugins are not created inside Regulus.** An AI search assistant (part of AI Support, #63, Backlog) finds a match or writes the issue; it never installs or runs anything.
 

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { can, controlApp, fetchAgents, fetchApps, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsOverview } from "../api";
+import { ApiError, can, controlApp, fetchAgents, fetchApps, fetchAppsRuntimes, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsNodeRuntime, type AppsOverview } from "../api";
 import { useT } from "../i18n";
 import { useSession } from "../session";
 import { Button, DialogActions, Notice, PageHeader, Select, Field } from "../components";
+import { useConnection } from "../live";
 import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText, NoAnswer, withDeadline } from "../AppsShared";
-import { AppsTable } from "./AppsTable";
+import { AppCards } from "./AppCards";
+import { NoDockerNotice } from "./NoDockerNotice";
 import { CustomDialog } from "./CustomDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { RuntimeCard, RuntimeConfirm } from "./RuntimeCard";
@@ -18,6 +20,10 @@ import { RuntimeCard, RuntimeConfirm } from "./RuntimeCard";
 // root helper; this page only asks, and shows what the hub says (docs/apps.md).
 
 export const APPS_PERMISSION = "apps.manage";
+
+// While an install of the runtime runs (the hub keeps that, #796) the page asks
+// the overview this often, so the end shows with no button to press.
+export const APPS_FOLLOW_MS = 3000;
 
 // Re-exported: the texts of a refusal and of a finding live in AppsShared.
 export { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText };
@@ -42,6 +48,9 @@ export function AppsPanel() {
   const [node, setNode] = useState("");
   const [servers, setServers] = useState<Agent[]>([]);
   const looked = useRef(false);
+  // What every connected machine has, for the blue notice (#795).
+  const [nodes, setNodes] = useState<AppsNodeRuntime[]>([]);
+  const connection = useConnection();
 
   const apply = useCallback((data: AppsOverview) => setState({ kind: "ready", data }), []);
 
@@ -61,6 +70,21 @@ export function AppsPanel() {
     });
     return () => c.abort();
   }, [allowed, apply, t, node]);
+
+  const loadNodes = useCallback(
+    (signal?: AbortSignal) =>
+      fetchAppsRuntimes(signal).then(
+        (r) => setNodes(Array.isArray(r?.nodes) ? r.nodes : []),
+        () => undefined, // the notice is a help: without it the page works as before
+      ),
+    [],
+  );
+  useEffect(() => {
+    if (!allowed) return;
+    const c = new AbortController();
+    void loadNodes(c.signal);
+    return () => c.abort();
+  }, [allowed, loadNodes, connection]);
 
   // The servers that can be chosen: the connected ones.
   useEffect(() => {
@@ -103,6 +127,32 @@ export function AppsPanel() {
     }
   }, [needsLook, refresh]);
 
+  // An install that runs is followed until it ends, wherever it was started: a
+  // reload, a second browser, a second administrator (#796). When it ends the
+  // helper is asked about the daemon, so the card says ready only after that.
+  const installing = data?.runtime_op?.state === "running";
+  useEffect(() => {
+    if (!installing || !allowed) return;
+    let stop = false;
+    const timer = setInterval(() => {
+      fetchApps(undefined, node).then(
+        (next) => {
+          if (stop) return;
+          apply(next);
+          if (next.runtime_op?.state !== "running") {
+            looked.current = false;
+            void loadNodes();
+          }
+        },
+        () => undefined,
+      );
+    }, APPS_FOLLOW_MS);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [installing, allowed, node, apply, loadNodes]);
+
   // One change at a time: show that it works, then what it did.
   const run = async (what: string, job: () => Promise<unknown>, done: string) => {
     setBusy(what);
@@ -122,6 +172,7 @@ export function AppsPanel() {
     } catch {
       // the notice already says what happened; the list stays as it was
     }
+    void loadNodes();
     setBusy(null);
   };
 
@@ -143,9 +194,32 @@ export function AppsPanel() {
   }
   const working = busy !== null;
   const rt = data?.runtime;
+  const op = data?.runtime_op;
+  const opFailedText = op?.state === "failed" ? appsErrorText(t, new ApiError(500, op.message ?? "", op.code, undefined, undefined, { ...(op.args ?? {}), helper_code: op.helper_code ?? "" })).text : undefined;
+  // The section is a title over a grid of cards, like Plugins (#794): no card
+  // around it. The actions of the section are in its head.
   return (
-    <section className="panel apps-panel" aria-labelledby="apps-heading">
-      <PageHeader level={3} muted id="apps-heading" title={t("apps.title")} subtitle={t("apps.subtitle")} />
+    <section className="apps-panel" aria-labelledby="apps-heading">
+      <PageHeader
+        level={2}
+        id="apps-heading"
+        title={t("apps.title")}
+        count={data ? data.apps.length : undefined}
+        subtitle={t("apps.subtitle")}
+        actions={
+          data && (
+            <DialogActions flush>
+              <Button className="install-btn" disabled={working || installing || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
+                {t("apps.add")}
+              </Button>
+              <Button className="install-btn" disabled={working || installing || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
+                {t("apps.automated.add")}
+              </Button>
+            </DialogActions>
+          )
+        }
+      />
+      <NoDockerNotice nodes={nodes} servers={servers} onOpen={chooseNode} />
       {servers.length > 1 && (
         <Field layout="inline" label={t("apps.node.label")}>
           <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
@@ -171,6 +245,8 @@ export function AppsPanel() {
           {rt && (
             <RuntimeCard
               rt={rt}
+              op={op}
+              opFailedText={opFailedText}
               disabled={working || data.helper !== "ready"}
               busy={busy}
               onInstall={() => setConfirmRuntime(true)}
@@ -189,20 +265,10 @@ export function AppsPanel() {
               )}
             </div>
           )}
-          <PageHeader level={4} title={t("apps.list.title")} actions={
-            <DialogActions flush>
-                  <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
-                    {t("apps.add")}
-                  </Button>
-                  <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
-                    {t("apps.automated.add")}
-                  </Button>
-                </DialogActions>
-          } />
           {data.apps.length === 0 ? (
             <p>{t("apps.list.empty")}</p>
           ) : (
-            <AppsTable
+            <AppCards
               apps={data.apps}
               disabled={working || data.helper !== "ready"}
               onControl={(a, action) => void run(`${action}:${a.id}`, () => controlApp(a.id, action, node), "")}

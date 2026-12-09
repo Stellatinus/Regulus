@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type AppsApp, type AppsCheck, type AppsOverview, type AppsRuntime, type User } from "./api";
+import { ApiError, type AppsApp, type AppsNodeRuntime, type AppsRuntimeOp, type AppsCheck, type AppsOverview, type AppsRuntime, type User } from "./api";
 import { appsErrorText, AppsPanel, APPS_PERMISSION, findingText } from "./apps";
 import { en } from "./i18n/en";
 import { it as itTexts } from "./i18n/it";
@@ -174,13 +174,13 @@ describe("AppsPanel installed apps", () => {
   it("lists the apps with their state and the actions that make sense", async () => {
     mock(base([app(), app({ id: "other", status: "stopped", custom: false, title: "Other", ports: [] })]));
     renderPanel();
-    const row = (await screen.findByText("whoami")).closest("tr")!;
+    const row = (await screen.findByText("whoami")).closest("section")!;
     expect(within(row).getByText("Running")).toBeInTheDocument();
     expect(within(row).getByText("Custom")).toBeInTheDocument();
     expect(within(row).getByText("18080→80/tcp")).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: /^Start/ })).not.toBeInTheDocument();
     expect(within(row).getByRole("button", { name: "Stop: whoami" })).toBeInTheDocument();
-    const other = screen.getByText("Other").closest("tr")!;
+    const other = screen.getByText("Other").closest("section")!;
     expect(within(other).getByText("Stopped")).toBeInTheDocument();
     expect(within(other).getByRole("button", { name: "Start: Other" })).toBeInTheDocument();
     expect(within(other).queryByRole("button", { name: /^Stop/ })).not.toBeInTheDocument();
@@ -357,5 +357,107 @@ describe("texts", () => {
     for (const code of service) {
       expect(en, `error ${code}`).toHaveProperty(`apps.error.${code}`);
     }
+  });
+});
+
+// #794: the section is a title with a count over a grid of cards, not a card.
+describe("AppsPanel as a section", () => {
+  it("is a heading with the number of apps, and no card wraps the section", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: ready(), apps: [app(), app({ id: "other", title: "Other" })] }) } });
+    const { container } = renderPanel();
+    const heading = await screen.findByRole("heading", { level: 2, name: /^Apps\s*2$/ });
+    expect(heading).toBeInTheDocument();
+    expect(container.querySelector(".apps-panel.panel")).toBeNull();
+    expect(container.querySelector(".apps-grid")).not.toBeNull();
+    // The actions of the section are in its head.
+    expect(screen.getByRole("button", { name: "Add a custom app" })).toBeInTheDocument();
+  });
+});
+
+// #795: one blue box about every machine.
+describe("AppsPanel no-Docker notice", () => {
+  const nodeRt = (id: string, over: Partial<AppsNodeRuntime> = {}): AppsNodeRuntime => ({ id, known: true, runtime: runtime(), ...over });
+  const agent = (id: string, name: string, role = "agent") => ({ id, name, hostname: name, role, update_only: false });
+  const withNodes = (nodes: AppsNodeRuntime[]) => ({
+    "GET /api/apps": { body: overview({ runtime: ready() }) },
+    "GET /api/apps/runtimes": { body: { nodes } },
+    "GET /api/agents": { body: [agent("hub1", "Hub", "hub"), agent("n1", "Ubu server (lab)"), agent("n2", "second server")] },
+  });
+
+  it("shows nothing when every machine has Docker", async () => {
+    mock(withNodes([nodeRt("", { runtime: ready() }), nodeRt("n1", { runtime: ready() })]));
+    renderPanel();
+    await screen.findByRole("heading", { level: 2, name: /Apps/ });
+    await waitFor(() => expect(screen.queryByText(/Docker is not installed on:/)).not.toBeInTheDocument());
+  });
+
+  it("lists one machine without Docker, and says no app can be installed there", async () => {
+    mock(withNodes([nodeRt("", { runtime: ready() }), nodeRt("n1")]));
+    renderPanel();
+    const box = (await screen.findByText(/Docker is not installed on:/)).closest(".notice")!;
+    expect(within(box as HTMLElement).getByRole("button", { name: "Open the install step of Ubu server (lab)" })).toBeInTheDocument();
+    expect(box).toHaveTextContent("Apps cannot be installed on these machines");
+    // It says which package comes before the confirmation.
+    expect(box).toHaveTextContent("docker.io");
+  });
+
+  it("lists several, and a name opens that machine's install step", async () => {
+    const fn = mock({ ...withNodes([nodeRt("n1"), nodeRt("n2")]), "GET /api/apps?node=n2": { body: overview() } });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Open the install step of second server" }));
+    await waitFor(() => expect(calls(fn)).toContain("GET /api/apps?node=n2"));
+    expect(screen.getByRole("button", { name: "Open the install step of Ubu server (lab)" })).toBeInTheDocument();
+  });
+
+  it("says a machine that has not reported is unknown, not without Docker", async () => {
+    mock(withNodes([nodeRt("n1", { known: false }), nodeRt("", { runtime: ready() })]));
+    renderPanel();
+    const box = (await screen.findByText(/Not known yet/)).closest(".notice")!;
+    expect(box).not.toHaveTextContent("Docker is not installed on:");
+    expect(within(box as HTMLElement).getByText("Ubu server (lab)")).toBeInTheDocument();
+  });
+});
+
+// #796: the install is the hub's state, not the page's.
+describe("AppsPanel install state", () => {
+  const op = (over: Partial<AppsRuntimeOp> = {}): AppsRuntimeOp => ({ op: "runtime.install", state: "running", step: "working", started_at: "2026-12-06T10:00:00Z", ...over });
+
+  it("shows an install that is running when the page is opened (a reload), with nothing to press", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime_op: op() }) } });
+    renderPanel();
+    expect(await screen.findByText("Installing Docker…")).toBeInTheDocument();
+    expect(screen.getByText(/You can leave or reload this page/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Install Docker" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a custom app" })).toBeDisabled();
+  });
+
+  it("follows the install until it ends and then says ready, with no click", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let phase = 0;
+    const fn = mock({
+      "GET /api/apps": () => ({ body: phase === 0 ? overview({ runtime_op: op() }) : overview({ runtime: runtime({ installed: true, compose: true, version: "29.1.3", compose_version: "2.40.3", missing: [] }), runtime_op: op({ state: "done" }) }) }),
+      "POST /api/apps/refresh": () => ({ body: overview({ runtime: ready(), runtime_op: op({ state: "done" }) }) }),
+    });
+    renderPanel();
+    expect(await screen.findByText("Installing Docker…")).toBeInTheDocument();
+    phase = 1;
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(await screen.findByText("Docker 27.3.1 and Compose 2.29.7 are ready.")).toBeInTheDocument();
+    expect(calls(fn)).toContain("POST /api/apps/refresh");
+    vi.useRealTimers();
+  });
+
+  it("says why an install failed", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime_op: op({ state: "failed", code: "helper_failed", helper_code: "apps_failed", message: "apt failed" }) }) } });
+    renderPanel();
+    expect(await screen.findByText(/The installation of Docker did not finish/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install Docker" })).toBeInTheDocument();
+  });
+
+  it("never says ready while the daemon is down, even right after an install", async () => {
+    mock({ "GET /api/apps": { body: overview({ runtime: runtime({ installed: true, compose: true, checked: true, running: false, ready: false, version: "29.1.3", compose_version: "2.40.3", missing: ["daemon"] }), runtime_op: op({ state: "done" }) }) } });
+    renderPanel();
+    expect(await screen.findByText(/service is not running/)).toBeInTheDocument();
+    expect(screen.queryByText(/are ready/)).not.toBeInTheDocument();
   });
 });
