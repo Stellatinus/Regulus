@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSharedAgents } from "./agents";
 import { displayName } from "./AgentList";
 import { useT, type MessageKey } from "./i18n";
-import { Button, Card, ConfirmButton, PageHeader, Field, Input, Select, Switch } from "./components";
+import { Button, Card, ConfirmButton, DialogActions, PageHeader } from "./components";
 
 // The automation designer (design system v3): a list of automations and an
 // editor with a trigger, the nodes it watches, a condition and a list of
@@ -152,11 +152,13 @@ export function AutomationsPage() {
                   confirmLabel={t("automations.deleteYes")}
                   onConfirm={() => commit(list.filter((x) => x.id !== a.id))}
                 />
-                <Switch
-                  id={`automation-enabled-${a.id}`}
-                  label={t("automations.enable", { name: a.name })}
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="switch"
+                  aria-label={t("automations.enable", { name: a.name })}
                   checked={a.enabled}
-                  onChange={(on) => commit(list.map((x) => (x.id === a.id ? { ...x, enabled: on } : x)))}
+                  onChange={(e) => commit(list.map((x) => (x.id === a.id ? { ...x, enabled: e.target.checked } : x)))}
                 />
               </div>
             </article>
@@ -193,57 +195,63 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
         }}
       >
         <Card>
-          <Field label={t("automations.editor.name")}>
-            <Input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} maxLength={80} autoComplete="off" />
-          </Field>
+          <label>
+            {t("automations.editor.name")}
+            <input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} maxLength={80} autoComplete="off" />
+          </label>
         </Card>
         <Card title={<>1 · {t("automations.editor.when")}</>}>
-          <Field label={t("automations.editor.trigger")}>
-            <Select value={d.trigger} onChange={(e) => setD({ ...d, trigger: e.target.value })}>
+          <label>
+            {t("automations.editor.trigger")}
+            <select value={d.trigger} onChange={(e) => setD({ ...d, trigger: e.target.value })}>
               {TRIGGERS.map((x) => (
                 <option key={x.id} value={x.id}>
                   {t(x.label)}
                 </option>
               ))}
-            </Select>
-          </Field>
-          <Field label={t("automations.editor.node")}>
-            <Select value={d.node} onChange={(e) => setD({ ...d, node: e.target.value })}>
+            </select>
+          </label>
+          <label>
+            {t("automations.editor.node")}
+            <select value={d.node} onChange={(e) => setD({ ...d, node: e.target.value })}>
               <option value="all">{t("automations.editor.allNodes")}</option>
               {agents.map((a) => (
                 <option key={a.id} value={a.id}>
                   {displayName(a)}
                 </option>
               ))}
-            </Select>
-          </Field>
+            </select>
+          </label>
         </Card>
         <Card title={<>2 · {t("automations.editor.if")}</>}>
-          <Field label={t("automations.editor.condition")}>
-            <Select value={d.condition} onChange={(e) => setD({ ...d, condition: e.target.value })}>
+          <label>
+            {t("automations.editor.condition")}
+            <select value={d.condition} onChange={(e) => setD({ ...d, condition: e.target.value })}>
               {CONDITIONS.map((x) => (
                 <option key={x.id} value={x.id}>
                   {t(x.label)}
                 </option>
               ))}
-            </Select>
-          </Field>
+            </select>
+          </label>
         </Card>
         <Card title={<>3 · {t("automations.editor.then")}</>}>
           {d.actions.map((x, i) => (
             <div key={i} className="auto-action-row">
-              <Field label={t("automations.editor.action", { n: i + 1 })}>
-                <Select value={x.target} onChange={(e) => setAction(i, { target: e.target.value })}>
+              <label>
+                {t("automations.editor.action", { n: i + 1 })}
+                <select value={x.target} onChange={(e) => setAction(i, { target: e.target.value })}>
                   {ACTIONS.map((a) => (
                     <option key={a.id} value={a.id}>
                       {t(a.label)}
                     </option>
                   ))}
-                </Select>
-              </Field>
-              <Field label={t("automations.editor.detail")}>
-                <Input value={x.detail} onChange={(e) => setAction(i, { detail: e.target.value })} maxLength={200} autoComplete="off" />
-              </Field>
+                </select>
+              </label>
+              <label>
+                {t("automations.editor.detail")}
+                <input value={x.detail} onChange={(e) => setAction(i, { detail: e.target.value })} maxLength={200} autoComplete="off" />
+              </label>
               <Button variant="danger" disabled={d.actions.length === 1} aria-label={t("automations.editor.removeAction", { n: i + 1 })} onClick={() => setD({ ...d, actions: d.actions.filter((_, j) => j !== i) })}>
                 ×
               </Button>
@@ -256,14 +264,14 @@ function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation
         <p className="notice warn" role="note">
           {t("automations.draftNotice")}
         </p>
-        <div className="dialog-actions">
+        <DialogActions>
           <Button onClick={onCancel}>
             {t("ui.cancel")}
           </Button>
           <Button type="submit" disabled={!valid}>
             {t("automations.editor.save")}
           </Button>
-        </div>
+        </DialogActions>
       </form>
     </section>
   );

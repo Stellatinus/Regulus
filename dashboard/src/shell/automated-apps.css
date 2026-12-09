@@ -137,39 +137,12 @@
   width: min(760px, 92vw);
   max-width: none;
   max-height: 86vh;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 20px;
 }
 
 .issue-modal .issue-body {
-  padding: 20px 22px;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.issue-modal .issue-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px 22px;
-  border-bottom: 1px solid var(--line);
-}
-
-.issue-modal .issue-head h3 {
-  margin: 0;
-  font-size: 16px;
-}
-
-.issue-modal .issue-head p {
-  margin: 2px 0 0;
-  font-size: 12px;
-  color: var(--muted);
 }
 
 .issue-modal .setting-row {

@@ -3,7 +3,7 @@ import { fetchAgentDisks, type Disk } from "./api";
 import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import { useApiList } from "./useApiList";
-import { Notice, StatusBadge } from "./components";
+import { Notice, StatusBadge, Table } from "./components";
 
 // DisksPanel is what the core shows of a server's physical disks while the
 // Disks plugin is not installed: the device, the name of the disk, its size
@@ -33,40 +33,26 @@ export function DisksPanel({ serverId }: { serverId: string }) {
         (disks.items.length === 0 ? (
           <p>{t("servers.disks.none")}</p>
         ) : (
-          <table className="cards">
-            <thead>
-              <tr>
-                <th>{t("servers.disks.column.device")}</th>
-                <th>{t("servers.disks.column.disk")}</th>
-                <th>{t("servers.disks.column.size")}</th>
-                <th>{t("servers.disks.column.state")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {disks.items.map((d) => (
-                <DiskRow key={d.key + d.agent} disk={d} />
-              ))}
-            </tbody>
-          </table>
+          <Table
+            rows={disks.items}
+            rowKey={(d: Disk) => d.key + d.agent}
+            columns={[
+              { key: "device", header: t("servers.disks.column.device"), className: "mono", render: (d) => d.device },
+              { key: "disk", header: t("servers.disks.column.disk"), render: (d) => [d.vendor, d.model].filter(Boolean).join(" ") || "-" },
+              { key: "size", header: t("servers.disks.column.size"), render: (d) => (d.size_bytes ? formatBytes(d.size_bytes) : "-") },
+              {
+                key: "state",
+                header: t("servers.disks.column.state"),
+                render: (d) =>
+                  d.present ? (
+                    <StatusBadge state="ok">{t("servers.disks.state.ok")}</StatusBadge>
+                  ) : (
+                    <StatusBadge state="off">{t("servers.disks.state.absent")}</StatusBadge>
+                  ),
+              },
+            ]}
+          />
         ))}
     </section>
-  );
-}
-
-function DiskRow({ disk }: { disk: Disk }) {
-  const t = useT();
-  return (
-    <tr>
-      <td className="mono">{disk.device}</td>
-      <td>{[disk.vendor, disk.model].filter(Boolean).join(" ") || "-"}</td>
-      <td>{disk.size_bytes ? formatBytes(disk.size_bytes) : "-"}</td>
-      <td>
-        {disk.present ? (
-          <StatusBadge state="ok">{t("servers.disks.state.ok")}</StatusBadge>
-        ) : (
-          <StatusBadge state="off">{t("servers.disks.state.absent")}</StatusBadge>
-        )}
-      </td>
-    </tr>
   );
 }

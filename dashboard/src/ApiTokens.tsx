@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Tag, Input, Checkbox, Field } from "./components";
+import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Tag } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in
@@ -59,60 +59,64 @@ export function ApiTokens() {
         </div>
       )}
       {manage && own && (
-        <Checkbox labelClassName="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} label={t("account.tokens.all")} />
+        <label className="checkbox">
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {t("account.tokens.all")}
+        </label>
       )}
       {tokens.kind === "loading" && <p>{t("account.loading")}</p>}
       {tokens.kind === "error" && <Notice kind="error">{t("account.tokens.loadError", { message: tokens.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {tokens.kind === "ready" && tokens.items.length === 0 && <p>{t("account.tokens.empty")}</p>}
       {tokens.kind === "ready" && tokens.items.length > 0 && (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("account.tokens.name")}</th>
-              {all && <th>{t("account.tokens.owner")}</th>}
-              <th>{t("account.tokens.permissions")}</th>
-              <th>{t("account.tokens.expires")}</th>
-              <th>{t("account.tokens.lastUsed")}</th>
-              <th>{t("account.tokens.status")}</th>
-              <th>
-                <span className="visually-hidden">{t("account.sessions.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {tokens.items.map((tk) => {
-              const state = stateOf(tk);
-              return (
-                <tr key={tk.id}>
-                  <td data-label={t("account.tokens.name")} className="wrap">
-                    {tk.name} <span className="mono hint">{tk.prefix}…</span>
-                  </td>
-                  {all && <td data-label={t("account.tokens.owner")}>{tk.owner}</td>}
-                  <td data-label={t("account.tokens.permissions")} className="wrap">
-                    {tk.permissions.map((p) => permissionText(t, p, p)).join(", ")}
-                  </td>
-                  <td data-label={t("account.tokens.expires")}>{tk.expires_at ? formatAgo(tk.expires_at, undefined, t) : t("account.tokens.noExpiry")}</td>
-                  <td data-label={t("account.tokens.lastUsed")}>
-                    {tk.last_used_at ? formatAgo(tk.last_used_at, undefined, t) : t("account.tokens.neverUsed")}
-                    {tk.last_used_ip ? <span className="mono hint"> {tk.last_used_ip}</span> : null}
-                  </td>
-                  <td data-label={t("account.tokens.status")}>{t(`account.tokens.${state}`)}</td>
-                  <td>
-                    {state === "active" && (
-                      <ConfirmButton
-                        label={t("account.tokens.revokeNamed", { name: tk.name })}
-                        message={t("account.tokens.revokeConfirm", { name: tk.name })}
-                        confirmLabel={t("account.tokens.revokeYes")}
-                        onConfirm={() => void revoke(tk)}
-                      />
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <Table
+          rows={tokens.items}
+          rowKey={(tk) => String(tk.id)}
+          columns={[
+            {
+              key: "name",
+              header: t("account.tokens.name"),
+              className: "wrap",
+              render: (tk) => (
+                <>
+                  {tk.name} <span className="mono hint">{tk.prefix}…</span>
+                </>
+              ),
+            },
+            ...(all ? [{ key: "owner", header: t("account.tokens.owner"), render: (tk: (typeof tokens.items)[number]) => tk.owner }] : []),
+            {
+              key: "permissions",
+              header: t("account.tokens.permissions"),
+              className: "wrap",
+              render: (tk) => tk.permissions.map((p) => permissionText(t, p, p)).join(", "),
+            },
+            { key: "expires", header: t("account.tokens.expires"), render: (tk) => (tk.expires_at ? formatAgo(tk.expires_at, undefined, t) : t("account.tokens.noExpiry")) },
+            {
+              key: "lastUsed",
+              header: t("account.tokens.lastUsed"),
+              render: (tk) => (
+                <>
+                  {tk.last_used_at ? formatAgo(tk.last_used_at, undefined, t) : t("account.tokens.neverUsed")}
+                  {tk.last_used_ip ? <span className="mono hint"> {tk.last_used_ip}</span> : null}
+                </>
+              ),
+            },
+            { key: "status", header: t("account.tokens.status"), render: (tk) => t(`account.tokens.${stateOf(tk)}`) },
+            {
+              key: "actions",
+              header: t("account.sessions.actions"),
+              hideHeader: true,
+              render: (tk) =>
+                stateOf(tk) === "active" && (
+                  <ConfirmButton
+                    label={t("account.tokens.revokeNamed", { name: tk.name })}
+                    message={t("account.tokens.revokeConfirm", { name: tk.name })}
+                    confirmLabel={t("account.tokens.revokeYes")}
+                    onConfirm={() => void revoke(tk)}
+                  />
+                ),
+            },
+          ]}
+        />
       )}
     </Card>
   );
@@ -156,20 +160,31 @@ function NewToken({ onMade }: { onMade: (name: string, token: string) => void })
 
   return (
     <form onSubmit={submit} noValidate aria-label={t("account.tokens.new")}>
-      <Field label={t("account.tokens.newName")}>
-        <Input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
-      </Field>
+      <label className="popover-field">
+        <span>{t("account.tokens.newName")}</span>
+        <input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+      </label>
       <fieldset>
         <legend>{t("account.tokens.newPermissions")}</legend>
         {offered.map((p) => (
-          <Checkbox key={p} labelClassName="checkbox" checked={picked.includes(p)} onChange={(e) => setPicked(e.target.checked ? [...picked, p] : picked.filter((x) => x !== p))} label={<><code>{p}</code> {permissionText(t, p, p)}</>} />
+          <label key={p} className="checkbox">
+            <input
+              type="checkbox"
+              checked={picked.includes(p)}
+              onChange={(e) => setPicked(e.target.checked ? [...picked, p] : picked.filter((x) => x !== p))}
+            />{" "}
+            <code>{p}</code> {permissionText(t, p, p)}
+          </label>
         ))}
       </fieldset>
-      <Field label={t("account.tokens.newExpiry")}>
-        <Input inputMode="numeric" value={days} disabled={never} onChange={(e) => setDays(e.target.value)} />
-      </Field>
+      <label className="popover-field">
+        <span>{t("account.tokens.newExpiry")}</span>
+        <input inputMode="numeric" value={days} disabled={never} onChange={(e) => setDays(e.target.value)} />
+      </label>
       {can(user, "tokens.manage") && (
-        <Checkbox labelClassName="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} label={t("account.tokens.newNoExpiry")} />
+        <label className="checkbox">
+          <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} /> {t("account.tokens.newNoExpiry")}
+        </label>
       )}
       <p>
         <Button variant="primary" type="submit" disabled={busy}>

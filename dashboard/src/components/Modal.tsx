@@ -40,8 +40,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 
 // Modal is a real dialog over the page: labelled by the element `labelId`
 // names, it takes the focus, keeps Tab inside, and closes on Escape and on a
-// click outside it. The caller closes it on success and on Cancel too.
-export function Modal({ labelId, onClose, className, children }: { labelId: string; onClose: () => void; className?: string; children: ReactNode }) {
+// click outside it. The caller closes it on success and on Cancel too. `role`
+// is "alertdialog" for a question that must be answered; `zIndex` raises it
+// over another layer (a window that is already open).
+export function Modal({ labelId, onClose, className, role = "dialog", zIndex = 90, children }: { labelId: string; onClose: () => void; className?: string; role?: "dialog" | "alertdialog"; zIndex?: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button");
@@ -51,7 +53,7 @@ export function Modal({ labelId, onClose, className, children }: { labelId: stri
     <Layer>
       <div
         className="node-backdrop edit-backdrop"
-        style={{ zIndex: 90 }}
+        style={{ zIndex }}
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -75,7 +77,7 @@ export function Modal({ labelId, onClose, className, children }: { labelId: stri
           }
         }}
       >
-        <div ref={ref} className={`edit-dialog${className ? ` ${className}` : ""}`} role="dialog" aria-modal="true" aria-labelledby={labelId}>
+        <div ref={ref} className={`edit-dialog${className ? ` ${className}` : ""}`} role={role} aria-modal="true" aria-labelledby={labelId}>
           {children}
         </div>
       </div>
@@ -90,7 +92,9 @@ export function Modal({ labelId, onClose, className, children }: { labelId: stri
 // was; the page behind does not scroll and is inert; it takes the height of
 // the window and the body scrolls inside, so the title and the close button
 // stay in view (#617). Use it instead of expanding a card in place.
-export function DetailsDialog({ title, onClose, children, footer }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+// `description` is a line under the title; `className` widens it (a dialog
+// that needs more room than the default).
+export function DetailsDialog({ title, description, onClose, className, children, footer }: { title: string; description?: string; onClose: () => void; className?: string; children: ReactNode; footer?: ReactNode }) {
   const t = useT();
   const labelId = useId();
   // Read while rendering: the dialog's own effects move the focus into it.
@@ -104,9 +108,12 @@ export function DetailsDialog({ title, onClose, children, footer }: { title: str
     };
   }, [previous]);
   return (
-    <Modal labelId={labelId} onClose={onClose} className="details-dialog">
+    <Modal labelId={labelId} onClose={onClose} className={`details-dialog${className ? ` ${className}` : ""}`}>
       <div className="details-head">
-        <h3 id={labelId}>{title}</h3>
+        <div>
+          <h3 id={labelId}>{title}</h3>
+          {description && <p className="details-sub">{description}</p>}
+        </div>
         <button type="button" className="node-close" aria-label={t("ui.close")} title={t("ui.close")} onClick={onClose}>
           <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" focusable="false">
             <path strokeLinecap="round" d="M5 5l10 10M15 5L5 15" />

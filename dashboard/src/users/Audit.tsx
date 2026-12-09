@@ -4,7 +4,7 @@ import { formatAgo } from "../format";
 import { auditEntryDetail, eventText, eventsWithText } from "../hubTexts";
 import { AUDIT_GROUPS, type AuditGroup } from "../auditGroups";
 import { useT } from "../i18n";
-import { Button, Notice, Input, Select, Field } from "../components";
+import { Button, Notice, Table } from "../components";
 import type { MessageKey } from "../i18n";
 import { errorMessage, useApiList } from "../useApiList";
 
@@ -119,7 +119,7 @@ export function Audit() {
               <path d="M13.5 13.5L17 17" />
             </svg>
           </span>
-          <Input
+          <input
             className="search-input"
             type="search"
             role="searchbox"
@@ -159,26 +159,28 @@ export function Audit() {
             </Button>
             {filterOpen && (
               <div id="audit-filter" className="floating-menu filter-popover open" role="group" aria-label={t("users.audit.filterTitle")}>
-                <Field label={t("users.audit.account")}>
-                  <Select value={account} onChange={(e) => setAccount(e.target.value)}>
+                <label className="popover-field">
+                  <span className="popover-title">{t("users.audit.account")}</span>
+                  <select value={account} onChange={(e) => setAccount(e.target.value)}>
                     <option value="">{t("users.audit.allAccounts")}</option>
                     {accounts.map((a) => (
                       <option key={a} value={a}>
                         {a}
                       </option>
                     ))}
-                  </Select>
-                </Field>
-                <Field label={t("users.audit.group")}>
-                  <Select value={group} onChange={(e) => setGroup(e.target.value as AuditGroup | "all")}>
+                  </select>
+                </label>
+                <label className="popover-field">
+                  <span className="popover-title">{t("users.audit.group")}</span>
+                  <select value={group} onChange={(e) => setGroup(e.target.value as AuditGroup | "all")}>
                     <option value="all">{t("users.audit.groupAll")}</option>
                     {groups.map((g) => (
                       <option key={g} value={g}>
                         {t(GROUP_LABEL[g])}
                       </option>
                     ))}
-                  </Select>
-                </Field>
+                  </select>
+                </label>
                 {active > 0 && (
                   <Button className="popover-reset-btn" onClick={clear}>
                     {t("users.audit.clearFilters")}
@@ -206,30 +208,18 @@ export function Audit() {
       {entries.kind === "ready" && entries.items.length === 0 && !(account || group !== "all" || needle) && <p>{t("users.audit.empty")}</p>}
       {entries.kind === "ready" && entries.items.length === 0 && (account || group !== "all" || needle) && <p>{t("users.audit.noMatch")}</p>}
       {entries.kind === "ready" && shown.length > 0 && (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("users.audit.when")}</th>
-              <th>{t("users.audit.who")}</th>
-              <th>{t("users.audit.event")}</th>
-              <th>{t("users.audit.target")}</th>
-              <th>{t("users.audit.from")}</th>
-              <th>{t("users.audit.detail")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {shown.map((a) => (
-              <tr key={a.id}>
-                <td data-label={t("users.audit.when")}>{formatAgo(a.at, undefined, t)}</td>
-                <td data-label={t("users.audit.who")}>{a.actor || "–"}</td>
-                <td data-label={t("users.audit.event")}>{eventText(t, a.event)}</td>
-                <td data-label={t("users.audit.target")}>{a.target || "–"}</td>
-                <td data-label={t("users.audit.from")} className="mono">{a.remote || "–"}</td>
-                <td data-label={t("users.audit.detail")} className="wrap">{a.detail ? auditEntryDetail(t, a) : "–"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Table
+          rows={shown}
+          rowKey={(a) => String(a.id)}
+          columns={[
+            { key: "when", header: t("users.audit.when"), render: (a) => formatAgo(a.at, undefined, t) },
+            { key: "who", header: t("users.audit.who"), render: (a) => a.actor || "–" },
+            { key: "event", header: t("users.audit.event"), render: (a) => eventText(t, a.event) },
+            { key: "target", header: t("users.audit.target"), render: (a) => a.target || "–" },
+            { key: "from", header: t("users.audit.from"), className: "mono", render: (a) => a.remote || "–" },
+            { key: "detail", header: t("users.audit.detail"), className: "wrap", render: (a) => (a.detail ? auditEntryDetail(t, a) : "–") },
+          ]}
+        />
       )}
       {older.error && <Notice kind="error">{t("users.audit.loadFailed", { message: older.error })}</Notice>}
       {canLoadMore && (

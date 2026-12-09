@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { can, controlApp, fetchAgents, fetchApps, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsOverview } from "../api";
 import { useT } from "../i18n";
 import { useSession } from "../session";
-import { Button, Field, Notice, PageHeader, Select } from "../components";
+import { Button, DialogActions, Notice, PageHeader } from "../components";
 import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
@@ -147,8 +147,9 @@ export function AppsPanel() {
     <section className="panel apps-panel" aria-labelledby="apps-heading">
       <PageHeader level={3} muted id="apps-heading" title={t("apps.title")} subtitle={t("apps.subtitle")} />
       {servers.length > 1 && (
-        <Field layout="inline" label={t("apps.node.label")}>
-          <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
+        <label className="apps-node">
+          {t("apps.node.label")}{" "}
+          <select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
             {servers.map((s) => {
               const isHub = s.role === "hub";
               const label = s.name || s.hostname || s.id;
@@ -158,8 +159,8 @@ export function AppsPanel() {
                 </option>
               );
             })}
-          </Select>
-        </Field>
+          </select>
+        </label>
       )}
       {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}
       {state.kind === "error" && <p role="alert" className="notice error">{t("apps.loadError", { message: state.message })}</p>}
@@ -190,14 +191,14 @@ export function AppsPanel() {
             </div>
           )}
           <PageHeader level={4} title={t("apps.list.title")} actions={
-            <div className="dialog-actions" style={{ marginTop: 0 }}>
+            <DialogActions flush>
                   <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setAdding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
                     {t("apps.add")}
                   </Button>
                   <Button className="install-btn" disabled={working || data.helper !== "ready"} onClick={() => setBuilding(true)} title={rt && !(rt.installed && rt.compose) ? t("apps.add.needRuntime") : undefined}>
                     {t("apps.automated.add")}
                   </Button>
-                </div>
+                </DialogActions>
           } />
           {data.apps.length === 0 ? (
             <p>{t("apps.list.empty")}</p>

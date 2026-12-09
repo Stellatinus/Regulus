@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { checkCustomApp, installCustomApp, type AppsCheck } from "../api";
 import { useT } from "../i18n";
-import { Button, Modal, Field, Input, Textarea } from "../components";
+import { Button, Dialog } from "../components";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, NAME_RE, NoAnswer, withDeadline } from "../AppsShared";
 
 export function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: () => void; onInstalled: (name: string) => void }) {
@@ -40,42 +40,51 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
 
   const result = fresh ? checked.result : null;
   return (
-    <Modal labelId="apps-custom-title" onClose={working ? () => undefined : onClose} className="apps-custom-dialog">
-      <h3 id="apps-custom-title">{t("apps.custom.title")}</h3>
-      <p>{t("apps.custom.intro")}</p>
-      <Field label={t("apps.custom.name")}>
-        <Input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} autoComplete="off" aria-describedby="apps-name-hint" disabled={working !== null} />
-      </Field>
+    <Dialog
+      title={t("apps.custom.title")}
+      description={t("apps.custom.intro")}
+      onClose={working ? () => undefined : onClose}
+      className="apps-custom-dialog"
+      error={
+        error && (
+          <div role="alert" className="notice error">
+            <p>{error.text}</p>
+            {error.output && (
+              <details>
+                <summary>{t("apps.error.output")}</summary>
+                <pre className="mono">{error.output}</pre>
+              </details>
+            )}
+          </div>
+        )
+      }
+      footer={
+        <>
+          <Button disabled={working !== null || !nameOK || compose.trim() === ""} aria-busy={working === "check"} onClick={() => void check()}>
+            {working === "check" ? t("apps.custom.checking") : t("apps.custom.check")}
+          </Button>
+          <Button variant="primary" disabled={working !== null || !result?.ok} aria-busy={working === "install"} onClick={() => void install()}>
+            {working === "install" ? t("apps.custom.installing") : t("apps.custom.install")}
+          </Button>
+          <Button disabled={working === "install"} onClick={onClose}>
+            {t("apps.custom.cancel")}
+          </Button>
+        </>
+      }
+    >
+      <label>
+        {t("apps.custom.name")}
+        <input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} autoComplete="off" aria-describedby="apps-name-hint" disabled={working !== null} />
+      </label>
       <p id="apps-name-hint" className="hint">
         {t("apps.custom.nameHint")}
       </p>
-      <Field label={t("apps.custom.compose")}>
-        <Textarea mono rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
-      </Field>
+      <label>
+        {t("apps.custom.compose")}
+        <textarea className="mono" rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
+      </label>
       {checked && !fresh && <p role="status" className="hint">{t("apps.custom.edited")}</p>}
       {result && <CheckResult t={t} result={result} />}
-      {error && (
-        <div role="alert" className="notice error">
-          <p>{error.text}</p>
-          {error.output && (
-            <details>
-              <summary>{t("apps.error.output")}</summary>
-              <pre className="mono">{error.output}</pre>
-            </details>
-          )}
-        </div>
-      )}
-      <div className="dialog-actions">
-        <Button disabled={working !== null || !nameOK || compose.trim() === ""} aria-busy={working === "check"} onClick={() => void check()}>
-          {working === "check" ? t("apps.custom.checking") : t("apps.custom.check")}
-        </Button>
-        <Button variant="primary" disabled={working !== null || !result?.ok} aria-busy={working === "install"} onClick={() => void install()}>
-          {working === "install" ? t("apps.custom.installing") : t("apps.custom.install")}
-        </Button>
-        <Button disabled={working === "install"} onClick={onClose}>
-          {t("apps.custom.cancel")}
-        </Button>
-      </div>
-    </Modal>
+    </Dialog>
   );
 }

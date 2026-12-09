@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Radio } from "./components";
+import { Button, Dialog, StatusBadge } from "./components";
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
 // apps index and lists what this hub can install; Install asks the hub, which
@@ -215,25 +215,25 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
   const targets = useTargets();
   const [picked, setPicked] = useState<string | null>(null);
   const chosen = targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why);
-  const ref = useRef<HTMLDialogElement>(null);
   const v = offeredApp(app);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && typeof d.showModal === "function" && !d.open) d.showModal();
-    else if (d && !d.open) d.setAttribute("open", "");
-  }, []);
   return (
-    <dialog ref={ref} className="store-detail" role="alertdialog" aria-labelledby="store-app-title" onClose={onCancel} onCancel={onCancel}>
-      <h3 id="store-app-title" className="catalog-name">
-        {t("store.apps.confirmTitle", { name, version: v?.version ?? "" })}
-      </h3>
+    <Dialog
+      title={t("store.apps.confirmTitle", { name, version: v?.version ?? "" })}
+      className="store-detail"
+      role="alertdialog"
+      onClose={onCancel}
+      cancelLabel={t("store.confirmRemove.no")}
+      submitLabel={t("store.confirmInstall.yes", { name })}
+      submitDisabled={!chosen}
+      onConfirm={() => chosen && onConfirm(chosen.node)}
+    >
       <div className="prereq-block">
         <span className="prereq-label">{t("store.apps.confirmImages")}</span>
         {v && v.images.length > 0 ? (
           <ul className="plain">
             {v.images.map((i) => (
               <li key={i}>
-                <code className="pkg-tag">{i}</code>
+                <StatusBadge variant="tag" as="code">{i}</StatusBadge>
               </li>
             ))}
           </ul>
@@ -246,9 +246,9 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
         {v && v.permissions.length > 0 ? (
           <div className="prereq-pills">
             {v.permissions.map((p) => (
-              <span key={p} className="pkg-tag">
+              <StatusBadge key={p} variant="tag">
                 {p}
-              </span>
+              </StatusBadge>
             ))}
           </div>
         ) : (
@@ -262,24 +262,17 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
           <ul className="plain" role="radiogroup" aria-labelledby="store-app-target">
             {targets.map((x) => (
               <li key={x.id}>
-                <Radio name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)}
-                  label={<>{x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
-                                    {x.why && <span className="muted"> — {t(x.why, { name: x.label })}</span>}</>}
-                />
+                <label>
+                  <input type="radio" name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)} />{" "}
+                  {x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
+                  {x.why && <span className="muted"> — {t(x.why, { name: x.label })}</span>}
+                </label>
               </li>
             ))}
           </ul>
         )}
         {targets && !chosen && <p role="alert" className="notice error">{t("store.apps.target.none")}</p>}
       </div>
-      <div className="store-detail-actions">
-        <Button className="install-btn" onClick={onCancel}>
-          {t("store.confirmRemove.no")}
-        </Button>
-        <Button className="install-btn" disabled={!chosen} onClick={() => chosen && onConfirm(chosen.node)}>
-          {t("store.confirmInstall.yes", { name })}
-        </Button>
-      </div>
-    </dialog>
+    </Dialog>
   );
 }

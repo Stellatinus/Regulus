@@ -1,7 +1,6 @@
-import { useEffect, useRef } from "react";
 import { type StorePlugin, type StoreVersion } from "../api";
 import { useT } from "../i18n";
-import { Button } from "../components";
+import { Dialog, StatusBadge } from "../components";
 import { Action, needsOf, offered } from "./logic";
 
 // ActionConfirm is what a card's button asks before it acts: the permissions
@@ -9,41 +8,23 @@ import { Action, needsOf, offered } from "./logic";
 // shows what the description page shows, so the card is never a way around it.
 export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plugin: StorePlugin; action: Action; onCancel: () => void; onConfirm: () => void }) {
   const t = useT();
-  const ref = useRef<HTMLDialogElement>(null);
   const v = offered(p);
-  useEffect(() => {
-    const d = ref.current;
-    if (d && typeof d.showModal === "function" && !d.open) d.showModal();
-    else if (d && !d.open) d.setAttribute("open", "");
-  }, []);
   const needs = needsOf(v);
   const remove = action === "remove";
   return (
-    <dialog ref={ref} className="store-detail" role="alertdialog" aria-labelledby="store-action-title" onClose={onCancel} onCancel={onCancel}>
-      {remove ? (
-        <>
-          <h3 id="store-action-title" className="catalog-name">
-            {t("store.confirmRemove.title", { name: p.name })}
-          </h3>
-          <p className="catalog-desc">{t("store.confirmRemove.body", { name: p.name })}</p>
-        </>
-      ) : (
-        <>
-          <h3 id="store-action-title" className="catalog-name">
-            {t(action === "update" ? "store.confirmUpdate.title" : "store.confirmInstall.title", { name: p.name, version: v?.version ?? "" })}
-          </h3>
-          <PermissionsAndNeeds version={v} needs={needs} />
-        </>
-      )}
-      <div className="store-detail-actions">
-        <Button className="install-btn" onClick={onCancel}>
-          {t("store.confirmRemove.no")}
-        </Button>
-        <Button className={`install-btn${remove ? " danger-ghost" : ""}`} onClick={onConfirm}>
-          {remove ? t("store.confirmRemove.yes", { name: p.name }) : t(action === "update" ? "store.confirmUpdate.yes" : "store.confirmInstall.yes", { name: p.name })}
-        </Button>
-      </div>
-    </dialog>
+    <Dialog
+      title={remove ? t("store.confirmRemove.title", { name: p.name }) : t(action === "update" ? "store.confirmUpdate.title" : "store.confirmInstall.title", { name: p.name, version: v?.version ?? "" })}
+      description={remove ? t("store.confirmRemove.body", { name: p.name }) : undefined}
+      className="store-detail"
+      role="alertdialog"
+      onClose={onCancel}
+      cancelLabel={t("store.confirmRemove.no")}
+      danger={remove}
+      submitLabel={remove ? t("store.confirmRemove.yes", { name: p.name }) : t(action === "update" ? "store.confirmUpdate.yes" : "store.confirmInstall.yes", { name: p.name })}
+      onConfirm={onConfirm}
+    >
+      {!remove && <PermissionsAndNeeds version={v} needs={needs} />}
+    </Dialog>
   );
 }
 
@@ -61,7 +42,7 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
           <ul className="plain">
             {v.permissions.map((perm) => (
               <li key={perm.id}>
-                <code className="pkg-tag">{perm.id}</code> {perm.description}
+                <StatusBadge variant="tag" as="code">{perm.id}</StatusBadge> {perm.description}
               </li>
             ))}
           </ul>
@@ -76,9 +57,9 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
         ) : (
           <div className="prereq-pills">
             {needs.map((n) => (
-              <span key={n.capability} className="pkg-tag">
+              <StatusBadge key={n.capability} variant="tag">
                 {n.optional ? t("store.detail.needsOptional", { capability: n.capability }) : n.capability}
-              </span>
+              </StatusBadge>
             ))}
           </div>
         )}

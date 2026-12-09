@@ -3,7 +3,7 @@ import { ApiError, applyApt, fetchAgents, fetchApt, refreshApt, startRollout, st
 import { useT } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
-import { Button, Card, Notice, Tag, Checkbox } from "../components";
+import { Button, Card, Notice, StatusBadge, Tag } from "../components";
 import { errorMessage } from "../useApiList";
 import { ApplyDialog } from "./ApplyDialog";
 import { AptCard } from "./AptCard";
@@ -158,7 +158,17 @@ export function ServerUpdates({
         role="group"
         aria-label={t("updates.apt.toolbar")}
       >
-        <Checkbox labelClassName="update-check" checked={allSelected} disabled={allIds.length === 0} onChange={() => setSelected(allSelected ? new Set() : new Set(allIds)) } label={t("updates.stack.selectAll")} />
+        <label className="update-check">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            disabled={allIds.length === 0}
+            onChange={() =>
+              setSelected(allSelected ? new Set() : new Set(allIds))
+            }
+          />
+          {t("updates.stack.selectAll")}
+        </label>
         <span className="muted mono">
           {t("updates.stack.selected", { count: chosen.length })}
         </span>
@@ -208,14 +218,21 @@ export function ServerUpdates({
         rows.map((r) => (
           <div key={r.id} className="update-server">
             <div className="ws-section-head">
-              <Checkbox labelClassName="update-check update-select" checked={selected.has(r.id)} disabled={!r.online} aria-label={t("updates.stack.select", { name: r.name })} onChange={() => toggle(r.id)}
-                label={<><span className="ws-section-title">{r.name}</span>
-                                {r.isHub && (
-                                  <span className="upd-pill ok">
-                                    {t("updates.stack.hubBadge")}
-                                  </span>
-                                )}</>}
-              />
+              <label className="update-check update-select">
+                <input
+                  type="checkbox"
+                  checked={selected.has(r.id)}
+                  disabled={!r.online}
+                  aria-label={t("updates.stack.select", { name: r.name })}
+                  onChange={() => toggle(r.id)}
+                />
+                <span className="ws-section-title">{r.name}</span>
+                {r.isHub && (
+                  <StatusBadge variant="pill" tone="ok">
+                    {t("updates.stack.hubBadge")}
+                  </StatusBadge>
+                )}
+              </label>
               {r.version && (
                 <span className="muted mono">{r.version}</span>
               )}

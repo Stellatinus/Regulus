@@ -143,7 +143,7 @@
 
   .server-row .card-sub,
   .server-row .card-arrow,
-  .server-row .upd-pill.ok {
+  .server-row .update-badges .badge.ok {
     display: none;
   }
 
@@ -164,7 +164,7 @@
   }
 
   /* The update marker is an arrow here: the word does not fit next to the name in Italian. */
-  .server-row .upd-pill.mesh .upd-full {
+  .server-row .update-badges .badge.mesh .upd-full {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -173,17 +173,17 @@
     white-space: nowrap;
   }
 
-  .server-row .upd-pill.mesh .upd-short {
+  .server-row .update-badges .badge.mesh .upd-short {
     display: inline;
   }
 
-  .server-row .role-pill {
+  .server-row .badge.role {
     padding: 2px 7px;
     font-size: 10px;
     white-space: nowrap;
   }
 
-  .server-row .status-pill {
+  .server-row .badge.pill.dot {
     padding: 0;
     background: none;
     border: 0;

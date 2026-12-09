@@ -340,15 +340,6 @@ body {
   color: var(--faint);
 }
 
-.badge-role {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(139, 92, 246, 0.15);
-  border: 1px solid rgba(139, 92, 246, 0.28);
-  color: var(--info);
-  font-weight: 500;
-}
-
 .menu-item {
   width: 100%;
   display: flex;

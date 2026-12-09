@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { can, fetchTerminalHTTP, saveTerminalHTTP } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Hint, Modal, Notice, Field, Input } from "./components";
+import { Button, Dialog, Hint, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 // The word to type in the second confirmation.
@@ -83,39 +83,28 @@ export function SecuritySettings() {
       )}
 
       {step === 1 && (
-        <Modal labelId="http-step1" onClose={close}>
-          <h3 id="http-step1">{t("settings.security.http.step1Title")}</h3>
+        <Dialog title={t("settings.security.http.step1Title")} onClose={close} cancelLabel={t("ui.cancel")} danger submitLabel={t("settings.security.http.continue")} onConfirm={() => setStep(2)}>
           <p>{t("settings.security.http.step1Body")}</p>
           <p>{t("settings.security.http.warnOn")}</p>
-          <div className="dialog-actions">
-            <Button onClick={close}>
-              {t("ui.cancel")}
-            </Button>
-            <Button variant="danger" onClick={() => setStep(2)}>
-              {t("settings.security.http.continue")}
-            </Button>
-          </div>
-        </Modal>
+        </Dialog>
       )}
       {step === 2 && (
-        <Modal labelId="http-step2" onClose={close}>
-          <form onSubmit={submit}>
-            <h3 id="http-step2">{t("settings.security.http.step2Title")}</h3>
-            <p>{t("settings.security.http.step2Body", { word: CONFIRM_WORD })}</p>
-            <Field label={CONFIRM_WORD}>
-              <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
-            </Field>
-            {error && <Notice kind="error">{error}</Notice>}
-            <div className="dialog-actions">
-              <Button onClick={close}>
-                {t("ui.cancel")}
-              </Button>
-              <Button variant="danger" type="submit" disabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}>
-                {t("settings.security.http.confirm")}
-              </Button>
-            </div>
-          </form>
-        </Modal>
+        <Dialog
+          title={t("settings.security.http.step2Title")}
+          description={t("settings.security.http.step2Body", { word: CONFIRM_WORD })}
+          onClose={close}
+          onSubmit={submit}
+          error={error}
+          cancelLabel={t("ui.cancel")}
+          danger
+          submitLabel={t("settings.security.http.confirm")}
+          submitDisabled={busy || typed.trim().toUpperCase() !== CONFIRM_WORD}
+        >
+          <label>
+            {CONFIRM_WORD}
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
+          </label>
+        </Dialog>
       )}
     </section>
   );
