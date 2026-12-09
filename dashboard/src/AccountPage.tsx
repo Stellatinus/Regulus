@@ -6,7 +6,7 @@ import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
-import { Button, Card, Field, Hint, Notice, PageHeader, StatusBadge } from "./components";
+import { Button, Card, Field, Hint, Notice, PageHeader, StatusBadge, Table } from "./components";
 import { describeUserAgent } from "./userAgent";
 import { errorMessage, useApiList } from "./useApiList";
 
@@ -137,43 +137,31 @@ function Sessions() {
       {sessions.kind === "error" && <Notice kind="error">{t("account.sessions.loadError", { message: sessions.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {sessions.kind === "ready" && (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("account.sessions.browser")}</th>
-              <th>{t("account.sessions.from")}</th>
-              <th>{t("account.sessions.lastUsed")}</th>
-              <th>
-                <span className="visually-hidden">{t("account.sessions.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sessions.items.map((s) => {
-              const device = deviceName(s.user_agent, t);
-              const from = s.remote_addr || t("account.sessions.unknown");
-              const used = s.current ? t("account.sessions.thisOne") : formatAgo(s.last_used_at, undefined, t);
-              return (
-                <tr key={s.id}>
-                  <td data-label={t("account.sessions.browser")} className="wrap" title={s.user_agent || undefined}>
-                    {device}
-                  </td>
-                  <td data-label={t("account.sessions.from")} className="mono">
-                    {from}
-                  </td>
-                  <td data-label={t("account.sessions.lastUsed")}>{used}</td>
-                  <td>
-                    {!s.current && (
-                      <Button aria-label={t("account.sessions.signOutNamed", { device, from, used })} onClick={() => void end(s.id)}>
-                        {t("account.sessions.signOut")}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <Table
+          rows={sessions.items}
+          rowKey={(s) => s.id}
+          columns={[
+            { key: "browser", header: t("account.sessions.browser"), className: "wrap", title: (s) => s.user_agent || undefined, render: (s) => deviceName(s.user_agent, t) },
+            { key: "from", header: t("account.sessions.from"), className: "mono", render: (s) => s.remote_addr || t("account.sessions.unknown") },
+            { key: "used", header: t("account.sessions.lastUsed"), render: (s) => (s.current ? t("account.sessions.thisOne") : formatAgo(s.last_used_at, undefined, t)) },
+            {
+              key: "actions",
+              header: t("account.sessions.actions"),
+              hideHeader: true,
+              render: (s) => {
+                if (s.current) return null;
+                const device = deviceName(s.user_agent, t);
+                const from = s.remote_addr || t("account.sessions.unknown");
+                const used = formatAgo(s.last_used_at, undefined, t);
+                return (
+                  <Button aria-label={t("account.sessions.signOutNamed", { device, from, used })} onClick={() => void end(s.id)}>
+                    {t("account.sessions.signOut")}
+                  </Button>
+                );
+              },
+            },
+          ]}
+        />
       )}
     </Card>
   );

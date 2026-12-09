@@ -9,6 +9,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Modal`, `useModal`, `Layer`, `DetailsDialog` | a dialog over the page; the full content of something |
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |
+| `Table` | a data table: columns, rows, `data-label`s, one card per row on narrow screens, `actions` (RowActions), `empty` |
 | `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
 | `PanelBoundary` | keep an error inside one panel |
 | `useMediaQuery`, `NARROW` | follow a media query |

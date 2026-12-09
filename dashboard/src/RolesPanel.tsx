@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
+import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, Table, useMediaQuery, useModal } from "./components";
 import { PlusButton } from "./users";
 import { errorMessage } from "./useApiList";
 
@@ -66,62 +66,62 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
           ))}
         </ul>
       ) : (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("users.roles.colRole")}</th>
-              <th>{t("users.roles.colCan")}</th>
-              <th>{t("users.roles.colUsers")}</th>
-              <th>
-                <span className="visually-hidden">{t("users.roles.colActions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.map((r) => (
-              <tr key={r.name}>
-                <td data-label={t("users.roles.colRole")} className="wrap">
-                  <div>
-                    <strong>{r.name}</strong>
-                    {r.builtin && t("users.roles.builtIn")}
-                    {r.description && <div className="hint">{roleText(t, r.name, r.builtin, r.description)}</div>}
-                  </div>
-                </td>
-                <td data-label={t("users.roles.colCan")} className="chips-cell">
-                  {r.permissions.length === 0 ? (
-                    t("users.roles.nothing")
+        <Table
+          rows={roles}
+          rowKey={(r) => r.name}
+          columns={[
+            {
+              key: "role",
+              header: t("users.roles.colRole"),
+              className: "wrap",
+              render: (r) => (
+                <div>
+                  <strong>{r.name}</strong>
+                  {r.builtin && t("users.roles.builtIn")}
+                  {r.description && <div className="hint">{roleText(t, r.name, r.builtin, r.description)}</div>}
+                </div>
+              ),
+            },
+            {
+              key: "can",
+              header: t("users.roles.colCan"),
+              className: "chips-cell",
+              render: (r) =>
+                r.permissions.length === 0 ? (
+                  t("users.roles.nothing")
+                ) : (
+                  <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: r.name })}>
+                    {r.permissions.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                ),
+            },
+            { key: "users", header: t("users.roles.colUsers"), render: (r) => r.users },
+          ]}
+          actions={{
+            header: t("users.roles.colActions"),
+            name: (r) => r.name,
+            render: (r) =>
+              !r.builtin && (
+                <>
+                  <Button onClick={() => setEditing(r)}>
+                    {t("users.roles.edit", { name: r.name })}
+                  </Button>
+                  {r.users > 0 ? (
+                    <span className="hint">{t("users.roles.inUse", { count: r.users })}</span>
                   ) : (
-                    <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: r.name })}>
-                      {r.permissions.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
+                    <ConfirmButton
+                      label={t("users.roles.delete", { name: r.name })}
+                      message={t("users.roles.confirmDelete", { name: r.name })}
+                      confirmLabel={t("users.roles.confirm.delete")}
+                      onConfirm={() => void remove(r)}
+                    />
                   )}
-                </td>
-                <td data-label={t("users.roles.colUsers")}>{r.users}</td>
-                <td>
-                  {!r.builtin && (
-                    <RowActions name={r.name}>
-                      <Button onClick={() => setEditing(r)}>
-                        {t("users.roles.edit", { name: r.name })}
-                      </Button>
-                      {r.users > 0 ? (
-                        <span className="hint">{t("users.roles.inUse", { count: r.users })}</span>
-                      ) : (
-                        <ConfirmButton
-                          label={t("users.roles.delete", { name: r.name })}
-                          message={t("users.roles.confirmDelete", { name: r.name })}
-                          confirmLabel={t("users.roles.confirm.delete")}
-                          onConfirm={() => void remove(r)}
-                        />
-                      )}
-                    </RowActions>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </>
+              ),
+          }}
+        />
       )}
       {details && (
         <DetailsDialog
