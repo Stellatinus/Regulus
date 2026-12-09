@@ -110,22 +110,6 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.settings.channelBeta": "Beta (release e beta)",
   "updates.settings.channelAlpha": "Alpha (ogni release, alpha comprese)",
 
-  "updates.rollout.title": "Regulus Mesh sui server",
-  "updates.rollout.intro":
-    "I server gestiti da questo hub vengono aggiornati alla versione che esegue l'hub (",
-  "updates.rollout.introAfter":
-    "). La scaricano dall'hub, quindi non hanno bisogno di accesso a internet, e un server la cui nuova versione non si riconnette torna da solo alla precedente.",
-  "updates.rollout.running":
-    "Aggiornamento dei server, {size} alla volta. Si ferma al primo errore.",
-  "updates.rollout.progress": "Avanzamento dell'aggiornamento",
-  "updates.rollout.allCurrent": "Tutti i server sono aggiornati ({target}).",
-  "updates.rollout.exceptions":
-    "Tranne questi, che non si possono aggiornare da qui:",
-  "updates.rollout.exceptionsLabel":
-    "Server che non si possono aggiornare da qui",
-  "updates.rollout.behindOne": "1 server esegue una versione più vecchia.",
-  "updates.rollout.behindMany":
-    "{count} server eseguono una versione più vecchia.",
   "updates.rollout.behindLabel": "Server indietro",
   "updates.host.label": "Unit da aggiornare",
   "updates.host.itemsIntro":
@@ -185,24 +169,11 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.rollout.runs": "{name} esegue la {version}",
   "updates.rollout.atATime": "Alla volta",
   "updates.rollout.all": "Tutti",
-  "updates.rollout.updateOne": "Aggiorna questo server alla {target}",
-  "updates.rollout.updateMany": "Aggiorna {count} server alla {target}",
   "updates.rollout.confirmTitle": "Aggiorna i server alla {target}",
   "updates.rollout.confirmOne":
     "Questo server scarica la {target} dall'hub e la installa, poi si riconnette. Se la nuova versione non si avvia, viene rimessa la precedente (rollback).",
   "updates.rollout.confirmMany":
     "Questi {count} server scaricano la {target} dall'hub e la installano, {wave} alla volta, e si riconnettono. L'aggiornamento si ferma al primo errore. Un server su cui la nuova versione non si avvia riavrà la precedente (rollback).",
-  "updates.rollout.lastDone": "Ultimo aggiornamento dei server: completato.",
-  "updates.rollout.lastDoneAgo":
-    "Ultimo aggiornamento dei server: completato, {ago}.",
-  "updates.rollout.lastStopped": "Ultimo aggiornamento dei server: fermato.",
-  "updates.rollout.lastStoppedAgo":
-    "Ultimo aggiornamento dei server: fermato, {ago}.",
-  "updates.rollout.lastFailed":
-    "Ultimo aggiornamento dei server: fermato da un errore.",
-  "updates.rollout.lastFailedAgo":
-    "Ultimo aggiornamento dei server: fermato da un errore, {ago}.",
-  "updates.rollout.lastLabel": "Ultimo aggiornamento",
 
   "updates.agent.pending": "in attesa",
   "updates.agent.offered": "sta scaricando l'aggiornamento",
@@ -301,28 +272,9 @@ export const updatesIt: Record<keyof typeof updates, string> = {
 
   // Il blocco di aggiornamenti per server del design (#451): i pacchetti del
   // sistema operativo (apt) e Regulus Mesh, ciascuno con il suo pulsante.
-  "updates.stack.title": "Aggiornamenti per server",
-  "updates.stack.intro":
-    "Spunta i server, aggiorna le liste dei pacchetti, poi applica. I pacchetti del sistema operativo e Regulus Mesh sono separati: ognuno ha il suo pulsante.",
-  "updates.stack.loading": "Caricamento dei server…",
-  "updates.stack.none": "Nessun server è connesso.",
-  "updates.stack.selectAll": "Seleziona tutti i server",
-  "updates.stack.select": "Seleziona {name}",
-  "updates.stack.selected": "{count} selezionati",
-  "updates.stack.hubBadge": "questo hub",
-  "updates.stack.offline":
-    "Nodo offline: gli aggiornamenti remoti sono sospesi fino al ripristino della connessione.",
-  "updates.stack.label": "Aggiornamenti di {name}",
 
   "updates.apt.title": "Pacchetti di sistema (apt)",
-  "updates.apt.toolbar": "Aggiornamenti dei pacchetti dei server selezionati",
-  "updates.apt.refreshSelected": "Aggiorna le liste dei pacchetti",
-  "updates.apt.applySecurity": "Applica gli aggiornamenti di sicurezza",
-  "updates.apt.applyAll": "Applica tutti gli aggiornamenti",
   "updates.apt.stop": "Fermati dopo questo server",
-  "updates.apt.order":
-    "L'applicazione passa un server alla volta, si ferma al primo errore e richiede le liste aggiornate nell'ultima ora. Regulus non riavvia mai un server.",
-  "updates.apt.noneSelected": "Seleziona almeno un server.",
   "updates.apt.pill.one": "1 pacchetto",
   "updates.apt.pill.many": "{count} pacchetti",
   "updates.apt.pill.upToDate": "Aggiornato",

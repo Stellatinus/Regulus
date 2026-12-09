@@ -147,8 +147,5 @@ describe("UpdatesPage in Italian", () => {
     expect(
       screen.getByRole("button", { name: /^Stabil/ }),
     ).toBeInTheDocument();
-    expect(
-      await screen.findByText("2 server eseguono una versione più vecchia."),
-    ).toBeInTheDocument();
   });
 });

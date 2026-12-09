@@ -33,6 +33,8 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `BentoGrid`, `BentoCard` | the dashboard grid and one widget's card (`span` 4/6/8/12, `height` 1/2) |
 | `WidgetGroup`, `WidgetOption` | the widget picker: an app's group and one widget's switch |
 | `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
+| `SelectBox`, `BulkBar` | the tick of a list row, and the strip above a list with select-all, the count and the actions of the group (Nodes page, #883) |
+| `ProgressBar` | one step of a run: phase words, optional percent, `tone` mesh, apt or failed |
 | `SecurityMeter` | the state line of the security card, with a switch |
 
 `guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header, a status badge, a table, tabs, a dialog button row, a `<label>`, an `<input>`, a `<select>` or a `<textarea>`.

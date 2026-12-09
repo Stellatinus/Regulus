@@ -108,20 +108,6 @@ export const updates = {
   "updates.settings.channelBeta": "Beta (releases and betas)",
   "updates.settings.channelAlpha": "Alpha (every release, alphas included)",
 
-  "updates.rollout.title": "Regulus Mesh on the servers",
-  "updates.rollout.intro":
-    "The servers this hub manages are updated to the version the hub runs (",
-  "updates.rollout.introAfter":
-    "). They fetch it from the hub, so they need no internet access, and a server whose new version does not reconnect goes back to the previous one by itself.",
-  "updates.rollout.running":
-    "Updating the servers, {size} at a time. It stops at the first failure.",
-  "updates.rollout.progress": "Update progress",
-  "updates.rollout.allCurrent": "All servers are up to date ({target}).",
-  "updates.rollout.exceptions":
-    "Except these, which cannot be updated from here:",
-  "updates.rollout.exceptionsLabel": "Servers that cannot be updated from here",
-  "updates.rollout.behindOne": "1 server runs an older version.",
-  "updates.rollout.behindMany": "{count} servers run an older version.",
   "updates.rollout.behindLabel": "Servers behind",
   "updates.host.label": "Units to refresh",
   "updates.host.itemsIntro":
@@ -181,23 +167,11 @@ export const updates = {
   "updates.rollout.runs": "{name} runs {version}",
   "updates.rollout.atATime": "At a time",
   "updates.rollout.all": "All",
-  "updates.rollout.updateOne": "Update this server to {target}",
-  "updates.rollout.updateMany": "Update {count} servers to {target}",
   "updates.rollout.confirmTitle": "Update the servers to {target}",
   "updates.rollout.confirmOne":
     "This server downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
   "updates.rollout.confirmMany":
     "These {count} servers download {target} from the hub and install it, {wave} at a time, and reconnect. The update stops at the first failure. A server on which the new version does not start gets the previous one back (rollback).",
-  "updates.rollout.lastDone": "Last update of the servers: done.",
-  "updates.rollout.lastDoneAgo": "Last update of the servers: done, {ago}.",
-  "updates.rollout.lastStopped": "Last update of the servers: stopped.",
-  "updates.rollout.lastStoppedAgo":
-    "Last update of the servers: stopped, {ago}.",
-  "updates.rollout.lastFailed":
-    "Last update of the servers: stopped by a failure.",
-  "updates.rollout.lastFailedAgo":
-    "Last update of the servers: stopped by a failure, {ago}.",
-  "updates.rollout.lastLabel": "Last update",
 
   "updates.agent.pending": "waiting",
   "updates.agent.offered": "fetching the update",
@@ -296,28 +270,9 @@ export const updates = {
 
   // The design's per-server stack of updates (#451): the operating system's
   // packages (apt) and Regulus Mesh, each with its own button.
-  "updates.stack.title": "Updates by server",
-  "updates.stack.intro":
-    "Tick the servers, refresh their package lists, then apply. The operating system's packages and Regulus Mesh are separate: each has its own button.",
-  "updates.stack.loading": "Loading the servers…",
-  "updates.stack.none": "No server is connected.",
-  "updates.stack.selectAll": "Select all servers",
-  "updates.stack.select": "Select {name}",
-  "updates.stack.selected": "{count} selected",
-  "updates.stack.hubBadge": "this hub",
-  "updates.stack.offline":
-    "Server offline: remote updates are paused until the connection comes back.",
-  "updates.stack.label": "Updates of {name}",
 
   "updates.apt.title": "System packages (apt)",
-  "updates.apt.toolbar": "Package updates of the selected servers",
-  "updates.apt.refreshSelected": "Refresh package lists",
-  "updates.apt.applySecurity": "Apply security updates",
-  "updates.apt.applyAll": "Apply all updates",
   "updates.apt.stop": "Stop after this server",
-  "updates.apt.order":
-    "Applying visits one server at a time, stops at the first failure, and needs the lists refreshed within the last hour. Regulus never restarts a server.",
-  "updates.apt.noneSelected": "Select at least one server.",
   "updates.apt.pill.one": "1 package",
   "updates.apt.pill.many": "{count} packages",
   "updates.apt.pill.upToDate": "Up to date",

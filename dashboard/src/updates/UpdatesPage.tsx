@@ -2,16 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, applyUpdate, checkForUpdates, downloadUpdate, fetchUpdates, saveUpdateSettings, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
 import { useConnection } from "../live";
-import { ServerUpdates } from "./ServerUpdates";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
 import { Notice } from "../components";
 import { AutoUpdateCard } from "../settings/AutoUpdateCard";
-import { Servers } from "./Servers";
 import { Settings } from "./UpdateSettings";
 import { Version } from "./Version";
 import { POLL_MS } from "./shared";
-import { useRollout } from "./useRollout";
 
 // UpdatesPage shows the version of the hub, whether a newer release exists, and
 // lets those with core.update check, download and install it and choose how the
@@ -85,9 +82,6 @@ export function useUpdateStatus() {
 export function UpdatesPage() {
   const t = useT();
   const { status, error, busy, run } = useUpdateStatus();
-  const [rollout, setRollout, rolloutError] = useRollout(
-    status?.current_version ?? "",
-  );
 
   return (
     <>
@@ -115,11 +109,6 @@ export function UpdatesPage() {
           />
           <AutoUpdateCard kind="apt" />
           <AutoUpdateCard kind="system" />
-          <ServerUpdates
-            status={status}
-            rollout={rollout}
-            onRollout={setRollout}
-          />
           <Version
             status={status}
             busy={busy}
@@ -127,11 +116,6 @@ export function UpdatesPage() {
             onApply={(confirmLowerLevel) =>
               run(() => applyUpdate(confirmLowerLevel))
             }
-          />
-          <Servers
-            rollout={rollout}
-            setRollout={setRollout}
-            loadError={rolloutError}
           />
         </>
       )}

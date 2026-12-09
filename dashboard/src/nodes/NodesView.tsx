@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Agent } from "../api";
 import { agentRole, displayName, needsUpdate } from "../AgentList";
 import { useT, type MessageKey } from "../i18n";
 import { NODE_TYPES, NodeIcon, nodeTypeDef, useNodeTypes, type NodeTypeId } from "../nodeTypes";
-import { Button, icons, Input } from "../components";
+import { BulkBar, Button, icons, Input } from "../components";
+import { useCan } from "../session";
 import { Topology } from "../NodesTopology";
+import { BulkActions, BulkStatus, useBulkUpdates } from "./BulkUpdates";
 import { CompactView, GridView } from "./NodeViews";
 
 // The Nodes page of the design system v3: one control bar (search, how many
@@ -55,6 +57,16 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
   const [filterOpen, setFilterOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const filterWrapper = useRef<HTMLDivElement>(null);
+  // The nodes ticked for a group action (#883). It needs core.update; without
+  // it no checkbox is drawn. It survives a change of filter or view.
+  const canUpdate = useCan("core.update");
+  const [picked, setSelected] = useState<Set<string>>(() => new Set());
+  const clearSelection = () => setSelected((cur) => (cur.size === 0 ? cur : new Set()));
+  // A node that is gone cannot stay ticked.
+  const selected = useMemo(() => {
+    const ids = new Set(agents.map((a) => a.id));
+    return new Set([...picked].filter((id) => ids.has(id)));
+  }, [picked, agents]);
 
   const setView = (v: ViewMode) => {
     setViewState(v);
@@ -95,6 +107,19 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
     };
   }, [filterOpen]);
 
+  // Escape clears the selection, unless it is closing something else.
+  useEffect(() => {
+    if (selected.size === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || filterOpen || document.querySelector("[role='dialog']")) return;
+      const el = document.activeElement;
+      if ((el instanceof HTMLInputElement && el.type !== "checkbox") || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return;
+      setSelected(new Set());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected.size, filterOpen]);
+
   const matches = (a: Agent): boolean => {
     const q = filters.search.trim().toLowerCase();
     if (q) {
@@ -110,6 +135,23 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
   };
 
   const shown = agents.filter(matches);
+  const bulk = useBulkUpdates({ agents, enabled: canUpdate, selected, clear: clearSelection });
+  const shownSelected = shown.filter((a) => selected.has(a.id)).length;
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (shownSelected === shown.length) for (const a of shown) next.delete(a.id);
+      else for (const a of shown) next.add(a.id);
+      return next;
+    });
+  const select = canUpdate ? { selected, toggle, progressOf: bulk.progressOf } : undefined;
   const activeFilters = (filters.status !== "all" ? 1 : 0) + (filters.type !== "all" ? 1 : 0);
   const typeCounts = new Map<NodeTypeId, number>();
   for (const a of agents) typeCounts.set(typeOf(a), (typeCounts.get(typeOf(a)) ?? 0) + 1);
@@ -257,6 +299,23 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
         </div>
       </section>
       {belowControls}
+      {canUpdate && view !== "topology" && shown.length > 0 && (
+        <BulkBar
+          label={t("bulk.toolbar")}
+          selectAll={t("bulk.selectAll")}
+          allChecked={shownSelected === shown.length}
+          someChecked={shownSelected > 0}
+          onToggleAll={toggleAll}
+          count={selected.size}
+          countText={selected.size > shownSelected ? t("bulk.selectedHidden", { count: selected.size, hidden: selected.size - shownSelected }) : t("bulk.selected", { count: selected.size })}
+          clearText={t("bulk.clear")}
+          onClear={clearSelection}
+        >
+          <BulkActions bulk={bulk} />
+        </BulkBar>
+      )}
+      {canUpdate && <BulkStatus bulk={bulk} />}
+      {canUpdate && bulk.dialogs()}
 
       <section id="nodes-container" aria-live="polite" aria-label={t("nodes.title")}>
         {agents.length === 0 ? (
@@ -273,9 +332,9 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
             </Button>
           </div>
         ) : view === "compact" ? (
-          <CompactView agents={shown} typeOf={typeOf} />
+          <CompactView agents={shown} typeOf={typeOf} select={select} />
         ) : (
-          <GridView agents={shown} typeOf={typeOf} />
+          <GridView agents={shown} typeOf={typeOf} select={select} />
         )}
       </section>
     </>

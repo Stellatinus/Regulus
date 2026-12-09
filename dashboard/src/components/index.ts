@@ -25,3 +25,4 @@ export { SecurityMeter } from "./SecurityMeter";
 export { WelcomeHero } from "./Hero";
 export { BentoGrid, BentoCard } from "./Bento";
 export { WidgetGroup, WidgetOption } from "./WidgetOption";
+export { SelectBox, BulkBar, ProgressBar } from "./Bulk";

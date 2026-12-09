@@ -187,3 +187,153 @@
 .empty-state button {
   margin-top: 16px;
 }
+
+/* ---------- ticking several nodes for a group action (#883) ---------- */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.bulk-bar.active {
+  border-color: var(--accent-mesh);
+}
+
+.bulk-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bulk-tools {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.bulk-count {
+  color: var(--muted);
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.bulk-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.bulk-status p,
+.bulk-status ul {
+  margin: 0;
+}
+
+.select-box {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent-mesh);
+  cursor: pointer;
+}
+
+/* A node with its tick. The tick sits beside the link (a control inside a link
+   would open the node); the link makes room for it. */
+.select-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.select-item > .select-box {
+  position: absolute;
+  z-index: 1;
+}
+
+.servers-grid .select-item > .server-card {
+  flex: 1 1 auto;
+}
+
+.servers-grid .select-item > .select-box {
+  top: 10px;
+  left: 10px;
+}
+
+.servers-grid .select-item.selected > .server-card {
+  border-color: var(--accent-mesh);
+}
+
+.servers-grid .select-item > .update-progress-box {
+  padding: 8px 4px 0;
+  border-top: 0;
+}
+
+.servers-list .select-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.servers-list .select-item:last-child {
+  border-bottom: 0;
+}
+
+.servers-list .select-item > .server-row {
+  border-bottom: 0;
+  padding-left: 48px;
+}
+
+.servers-list .select-item > .select-box {
+  top: 23px;
+  left: 18px;
+}
+
+.servers-list .select-item.selected {
+  background: color-mix(in srgb, var(--accent-mesh) 8%, transparent);
+}
+
+.servers-list .select-item > .update-progress-box {
+  padding: 0 20px 12px 48px;
+  border-top: 0;
+}
+
+@media (max-width: 680px) {
+  .bulk-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .servers-list .select-item > .server-row {
+    padding-left: 38px;
+  }
+
+  .servers-list .select-item > .select-box {
+    top: 15px;
+    left: 12px;
+  }
+
+  .servers-list .select-item > .update-progress-box {
+    padding: 0 12px 10px 38px;
+  }
+}
