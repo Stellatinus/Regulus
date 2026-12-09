@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { displayName, lastContact, statusLabel } from "../AgentList";
 import { can, fetchPluginUIs, PLUGINS_CHANGED_EVENT, type Agent, type PluginUI } from "../api";
 import { useSession } from "../session";
-import { Button } from "../components";
+import { Button, StatusBadge } from "../components";
 import { daysLeft } from "../CertificateBanner";
 import { General } from "../NodeGeneral";
 import { PowerButtons } from "../NodePower";
@@ -105,11 +105,10 @@ export function NodeWindow({
               <h2 id="server-heading" className="node-name">
                 {displayName(agent)}
               </h2>
-              <span className={`role-pill role-${type}`}>{t(nodeTypeDef(type).label)}</span>
-              <span className={`status-pill ${agent.status}`}>
-                <span className={`status-dot ${agent.status}`} aria-hidden="true" />
+              <StatusBadge variant="role" role={type}>{t(nodeTypeDef(type).label)}</StatusBadge>
+              <StatusBadge variant="pill" state={agent.status}>
                 {statusLabel(agent, t)}
-              </span>
+              </StatusBadge>
             </div>
             <div className="node-sub-row">
               {agent.hostname && (

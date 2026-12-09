@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
+import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, StatusBadge, useMediaQuery, useModal } from "./components";
 import { PlusButton } from "./users";
 import { errorMessage } from "./useApiList";
 
@@ -93,7 +93,9 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
                   ) : (
                     <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: r.name })}>
                       {r.permissions.map((p) => (
-                        <li key={p}>{p}</li>
+                        <li key={p}>
+                          <StatusBadge variant="tag">{p}</StatusBadge>
+                        </li>
                       ))}
                     </ul>
                   )}
@@ -162,7 +164,9 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
           ) : (
             <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: details.name })}>
               {details.permissions.map((p) => (
-                <li key={p}>{p}</li>
+                <li key={p}>
+                  <StatusBadge variant="tag">{p}</StatusBadge>
+                </li>
               ))}
             </ul>
           )}

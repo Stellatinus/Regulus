@@ -1,6 +1,6 @@
 import { type AppsApp } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button } from "../components";
+import { Button, StatusBadge } from "../components";
 import { loadAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { portText } from "../AppsShared";
 
@@ -29,7 +29,7 @@ export function AppsTable({ apps, disabled, onControl, onRemove, node, onRequest
                 {a.custom && <span className="seg-count"> {meta ? t("apps.automated.chip") : t("apps.custom.chip")}</span>}
               </td>
               <td data-label={t("apps.column.state")}>
-                <span className={`status-pill ${sev}`}>{t(`apps.state.${a.status}` as MessageKey)}</span>
+                <StatusBadge variant="pill" state={sev} dot={false}>{t(`apps.state.${a.status}` as MessageKey)}</StatusBadge>
               </td>
               <td data-label={t("apps.column.ports")} className="mono">
                 {(a.ports ?? []).length === 0 ? "–" : (a.ports ?? []).map((p) => <div key={`${p.service}${portText(p)}`}>{portText(p)}</div>)}

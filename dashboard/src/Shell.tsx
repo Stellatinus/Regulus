@@ -8,7 +8,7 @@ import { useFeature } from "./features";
 import { useConnection } from "./LiveProvider";
 import { useT, type MessageKey } from "./i18n";
 import type { Session } from "./session";
-import { Button, icons, Notice } from "./components";
+import { Button, icons, Notice, StatusBadge } from "./components";
 
 // A page the user has no permission for is not offered in the dock and is not
 // opened by its address either: the dashboard opens instead (#621).
@@ -154,7 +154,7 @@ function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
           </div>
           <div className="account-card-badge-row">
             <span>{t("shell.accessLevel")}</span>
-            <span className="badge-role">{user.role}</span>
+            <StatusBadge variant="pill" tone="mesh">{user.role}</StatusBadge>
           </div>
         </div>
         <a className="menu-item" role="menuitem" href="#/settings" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}>

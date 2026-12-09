@@ -10,7 +10,7 @@ import { ApiError, REAUTH_REQUIRED, apiErrorText, requestTerminalTicket, termina
 import { useT } from "./i18n";
 import { createTerminalSocket, parseClosed, type TerminalSocket } from "./terminalSocket";
 import { DONE_OSC, STEP_TIMEOUT_MS, chainOutcome, parseDone, stepLine, type ChainState } from "./terminalChain";
-import { Button } from "./components";
+import { Button, StatusBadge } from "./components";
 
 export type SessionState = "closed" | "opening" | "connecting" | "live";
 
@@ -321,10 +321,10 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
   const running = chain?.kind === "running" ? chain : null;
   const pill =
     state === "live"
-      ? { cls: "connected", text: t("nodes.terminal.pill.live") }
+      ? { cls: "connected" as const, text: t("nodes.terminal.pill.live") }
       : state === "closed"
-        ? { cls: "offline", text: t("nodes.terminal.pill.closed") }
-        : { cls: "stale", text: state === "opening" ? t("nodes.terminal.pill.opening") : t("nodes.terminal.pill.connecting") };
+        ? { cls: "offline" as const, text: t("nodes.terminal.pill.closed") }
+        : { cls: "stale" as const, text: state === "opening" ? t("nodes.terminal.pill.opening") : t("nodes.terminal.pill.connecting") };
   const label = agent.name || agent.hostname || agent.id;
 
   return (
@@ -339,10 +339,9 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
           <span className="mono ssh-target">{name}</span>
         </div>
         <div className="ssh-topbar-right">
-          <span className={`status-pill ${pill.cls}`}>
-            <span className={`status-dot ${pill.cls}`} aria-hidden="true" />
+          <StatusBadge variant="pill" state={pill.cls}>
             {pill.text}
-          </span>
+          </StatusBadge>
           <Button className="ssh-close" aria-label={t("nodes.terminal.session.closeTerminal")} title={t("nodes.terminal.session.closeTerminal")} onClick={onClose}>
             <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M5 5l10 10M15 5L5 15" />

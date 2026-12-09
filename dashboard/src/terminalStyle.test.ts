@@ -79,7 +79,7 @@ describe("the colours of the terminal", () => {
   });
 
   it("draws the pill of the dark bar with the dark theme's status colours in the light theme too", () => {
-    const pill = rule(".ssh-topbar .status-pill");
+    const pill = rule(".ssh-topbar .badge.pill");
     expect(pill).toContain("--ok: #34d399");
     expect(pill).toContain("--crit: #f87171");
   });

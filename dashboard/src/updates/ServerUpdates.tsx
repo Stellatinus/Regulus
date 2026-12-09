@@ -3,7 +3,7 @@ import { ApiError, applyApt, fetchAgents, fetchApt, refreshApt, startRollout, st
 import { useT } from "../i18n";
 import { useConnection } from "../LiveProvider";
 import { useSession } from "../session";
-import { Button, Card, Notice, Tag } from "../components";
+import { Button, Card, Notice, StatusBadge, Tag } from "../components";
 import { errorMessage } from "../useApiList";
 import { ApplyDialog } from "./ApplyDialog";
 import { AptCard } from "./AptCard";
@@ -228,9 +228,9 @@ export function ServerUpdates({
                 />
                 <span className="ws-section-title">{r.name}</span>
                 {r.isHub && (
-                  <span className="upd-pill ok">
+                  <StatusBadge variant="pill" tone="ok">
                     {t("updates.stack.hubBadge")}
-                  </span>
+                  </StatusBadge>
                 )}
               </label>
               {r.version && (

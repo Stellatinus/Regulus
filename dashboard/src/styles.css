@@ -596,16 +596,6 @@ section.panel {
   list-style: none;
 }
 
-.chips li {
-  font-family: var(--f-mono);
-  font-size: 11px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--line-2);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 /* ---------- notices ---------- */
 .notice {
   margin: 12px 0;

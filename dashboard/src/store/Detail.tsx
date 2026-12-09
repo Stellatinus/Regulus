@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { diagnoseStorePlugin, type StoreDiagnosis, type StoreProgress, type StorePlugin } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button } from "../components";
+import { Button, StatusBadge } from "../components";
 import { PermissionsAndNeeds } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
 import { CatalogIcon, Channel } from "./PluginCard";
@@ -89,9 +89,9 @@ export function Detail({
         {v?.provides && v.provides.length > 0 ? (
           <div className="prereq-pills">
             {v.provides.map((x) => (
-              <span key={x} className="pkg-tag">
+              <StatusBadge key={x} variant="tag">
                 {x}
-              </span>
+              </StatusBadge>
             ))}
           </div>
         ) : (

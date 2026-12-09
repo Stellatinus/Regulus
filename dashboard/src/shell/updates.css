@@ -1,12 +1,6 @@
 /* ---------- Updates page: the design's per-server stack, with apt (#451) ----------
-   .updates-stack, .update-card, .update-run-btn and .upd-pill are the design's (above);
-   these are the cyan APT variants, the package tags, and the bar that ticks servers. */
-.upd-pill.apt {
-  background: color-mix(in srgb, var(--accent-apt) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent-apt) 28%, transparent);
-  color: color-mix(in srgb, var(--accent-apt) 55%, var(--ink));
-}
-
+   .updates-stack, .update-card and .update-run-btn are the design's (above);
+   these are the cyan APT variant, the package tags' row, and the bar that ticks servers. */
 .update-run-btn.apt {
   background: color-mix(in srgb, var(--accent-apt) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent-apt) 34%, transparent);
@@ -52,36 +46,11 @@
   gap: 8px;
 }
 
-.pkg-tags {
+.tag-row {
   margin-top: 12px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-.pkg-tag {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  font-family: var(--f-mono);
-  font-size: 11px;
-  color: var(--ink);
-}
-
-.pkg-tag.security {
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
-  color: var(--warn);
-}
-
-button.pkg-tag.pkg-more {
-  min-height: 0;
-  color: var(--muted);
-  cursor: pointer;
-}
-
-button.pkg-tag.pkg-more:disabled {
-  cursor: default;
 }
 
 .update-toolbar {

@@ -25,6 +25,7 @@ const RULES: [string, RegExp][] = [
   ["a hint written by hand: use <Hint>", /<p className="hint">/],
   ["a page header written by hand: use <PageHeader>", /className="section-header"/],
   ["a status badge written by hand: use <StatusBadge>", /className=\{?[`"]status[ "`$]/],
+  ["a pill, tag or role badge written by hand: use <StatusBadge variant>", /className=\{?[`"](status-pill|upd-pill|pkg-tag|badge-role|role-pill)[ "`$]/],
 ];
 
 describe("components first", () => {

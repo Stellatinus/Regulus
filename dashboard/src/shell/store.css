@@ -484,16 +484,6 @@
   color: var(--muted);
 }
 
-.store-detail .pkg-tag {
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  font-family: var(--f-mono);
-  font-size: 11px;
-  color: var(--ink);
-}
-
 .store-detail .specs-panel .spec-row.incompatible {
   opacity: 0.55;
 }

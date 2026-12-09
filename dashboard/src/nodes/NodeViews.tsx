@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import type { Agent } from "../api";
 import { displayName, lastContact, needsUpdate, statusLabel, versionNote } from "../AgentList";
+import { StatusBadge } from "../components";
 import { useT } from "../i18n";
 import { isLimited } from "../limits";
 import { NodeIcon, nodeTypeDef, type NodeTypeId } from "../nodeTypes";
@@ -12,19 +13,19 @@ function UpdateBadges({ agent }: { agent: Agent }) {
   const t = useT();
   const pills: ReactNode[] = [];
   const note = versionNote(agent, t);
-  if (needsUpdate(agent)) pills.push(<span key="u" className="upd-pill mesh" title={note}>
+  if (needsUpdate(agent)) pills.push(<StatusBadge key="u" variant="pill" tone="mesh" title={note}>
         <span className="upd-full">{t("nodes.badge.update")}</span>
         <span className="upd-short" aria-hidden="true">↑</span>
-      </span>);
-  else if (agent.compatibility === "ahead") pills.push(<span key="a" className="upd-pill warn" title={note}>{t("nodes.badge.ahead")}</span>);
-  if (agent.status === "incompatible") pills.push(<span key="i" className="upd-pill warn" title={note}>{t("nodes.badge.incompatible")}</span>);
-  if (isLimited(agent)) pills.push(<span key="l" className="upd-pill warn">{t("servers.metrics.limited")}</span>);
+      </StatusBadge>);
+  else if (agent.compatibility === "ahead") pills.push(<StatusBadge key="a" variant="pill" tone="warn" title={note}>{t("nodes.badge.ahead")}</StatusBadge>);
+  if (agent.status === "incompatible") pills.push(<StatusBadge key="i" variant="pill" tone="warn" title={note}>{t("nodes.badge.incompatible")}</StatusBadge>);
+  if (isLimited(agent)) pills.push(<StatusBadge key="l" variant="pill" tone="warn">{t("servers.metrics.limited")}</StatusBadge>);
   if (pills.length === 0) {
     const live = agent.status === "connected" || agent.status === "stale";
     pills.push(
-      <span key="ok" className="upd-pill ok">
+      <StatusBadge key="ok" variant="pill" tone="ok">
         {live ? t("nodes.badge.upToDate") : agent.version || t("nodes.badge.noVersion")}
-      </span>,
+      </StatusBadge>,
     );
   }
   return <div className="update-badges">{pills}</div>;
@@ -33,10 +34,9 @@ function UpdateBadges({ agent }: { agent: Agent }) {
 function StatusPill({ agent }: { agent: Agent }) {
   const t = useT();
   return (
-    <span className={`status-pill ${agent.status}`}>
-      <span className={`status-dot ${agent.status}`} aria-hidden="true" />
+    <StatusBadge variant="pill" state={agent.status}>
       <span className="status-label">{statusLabel(agent, t)}</span>
-    </span>
+    </StatusBadge>
   );
 }
 
@@ -76,7 +76,7 @@ export function GridView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: Agen
                 <StatusPill agent={a} />
               </div>
               <div className="card-meta-row">
-                <span className={`role-pill role-${type}`}>{t(nodeTypeDef(type).label)}</span>
+                <StatusBadge variant="role" role={type}>{t(nodeTypeDef(type).label)}</StatusBadge>
                 <span className="last-contact" title={t("servers.fact.lastContact")}>
                   {lastContact(a, t)}
                 </span>
@@ -112,7 +112,7 @@ export function CompactView({ agents, typeOf }: { agents: Agent[]; typeOf: (a: A
               </div>
             </div>
             <div>
-              <span className={`role-pill role-${type}`}>{t(nodeTypeDef(type).label)}</span>
+              <StatusBadge variant="role" role={type}>{t(nodeTypeDef(type).label)}</StatusBadge>
             </div>
             <div className="row-status-col">
               <StatusPill agent={a} />
