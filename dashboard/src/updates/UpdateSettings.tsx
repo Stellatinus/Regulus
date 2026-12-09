@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { type UpdateChannel, type UpdateMode, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch } from "../components";
+import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, Select } from "../components";
 
 // Settings is the first card of Mesh updates, as design V4: download
 // automatically, apply automatically, the channel. The choices map onto the
@@ -66,9 +66,9 @@ export function Settings({
       <SettingRow id="upd-interval" label={t("settings.updates.interval")} hint={t("settings.updates.intervalHint")}>
         <span className="row-actions">
           <span title={t("settings.updates.intervalSoon")}>
-            <select id="upd-interval" disabled value="6h">
+            <Select id="upd-interval" disabled value="6h">
               <option value="6h">{t("settings.updates.every6h")}</option>
-            </select>
+            </Select>
           </span>
           <Button variant="action" busy={busy || status.checking} disabled={!status.checks_enabled} onClick={onCheck}>
             {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
@@ -87,10 +87,10 @@ export function Settings({
         <>
           <div className="field-grid">
             <Field label={t("updates.settings.windowStarts")}>
-              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+              <Input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
             </Field>
             <Field label={t("updates.settings.windowEnds")}>
-              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
             </Field>
           </div>
           <Hint>{t("updates.settings.windowNote")}</Hint>

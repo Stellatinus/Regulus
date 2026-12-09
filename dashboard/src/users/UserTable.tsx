@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { createReset, deleteUser, fetchUsers, resetUserTwoFactor, updateUser, type PasswordReset, type Role, type RoleInfo, type User } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, ConfirmButton, Modal, Notice, RowActions, StatusBadge, useModal } from "../components";
+import { Button, ConfirmButton, Modal, Notice, RowActions, StatusBadge, useModal, Select } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
@@ -75,14 +75,14 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
                   </span>
                 </td>
                 <td data-label={t("users.col.role")}>
-                  <select
+                  <Select
                     aria-label={t("users.roleOf", { name: u.username })}
                     value={u.role}
                     disabled={u.username === self}
                     onChange={(e) => void run(() => updateUser(u.username, { role: e.target.value as Role }))}
                   >
                     <RoleOptions roles={roles} current={u.role} />
-                  </select>
+                  </Select>
                 </td>
                 <td data-label={t("users.col.status")}>
                   <StatusBadge state={u.disabled ? "disabled" : "active"}>

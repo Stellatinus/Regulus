@@ -4,6 +4,7 @@ import type { MetricsPoint } from "../api";
 import { CHART_RANGES, MEMORY_MINUTES, useBucketedSeries, type ChartRange } from "../history";
 import type { MessageKey } from "../i18n";
 import { useT } from "../i18n";
+import { Select } from "../components";
 
 interface Props {
   agentId: string;
@@ -42,13 +43,13 @@ export function RangedChart({ agentId, live, title, series, max, minTop, formatV
     <>
       <label className="chart-range">
         <span className="visually-hidden">{t("servers.chart.range")}</span>
-        <select value={range} onChange={(e) => setRange(Number(e.target.value) as ChartRange)}>
+        <Select value={range} onChange={(e) => setRange(Number(e.target.value) as ChartRange)}>
           {CHART_RANGES.map((r) => (
             <option key={r} value={r}>
               {t(RANGE_LABEL[r])}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {bucketed?.errorCode && stored ? (
         <p className="chart-empty">{t("hub.error.history_off")}</p>

@@ -23,7 +23,7 @@ import {
   type Layout,
   type ViewMode,
 } from "./terminalLayout";
-import { Button, useMediaQuery } from "./components";
+import { Button, useMediaQuery, Input } from "./components";
 
 // The phone width: always one terminal at a time.
 export const PHONE = "(max-width: 640px)";
@@ -264,7 +264,7 @@ export function TerminalsPart({ agent }: { agent: Agent }) {
                 onDragEnd={endDrag}
               >
                 {renaming === tm.id ? (
-                  <input
+                  <Input
                     className="term-tab-input"
                     value={draft}
                     maxLength={NAME_MAX}

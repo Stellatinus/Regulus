@@ -3,7 +3,7 @@ import { type UpdateChannel, type UpdateStatus } from "../api";
 import { formatAgo, formatBytes } from "../format";
 import { applyMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, Notice } from "../components";
+import { Button, Card, Notice, Checkbox } from "../components";
 import { formatIndexDetail } from "./shared";
 
 export function Version({
@@ -260,16 +260,11 @@ export function Version({
         <div role="group" aria-label={t("updates.confirm.label")}>
           <p>{t("updates.confirm.text", { version: staged.version })}</p>
           {low && (
-            <label className="choice">
-              <input
-                type="checkbox"
-                checked={lowerOk}
-                onChange={(e) => setLowerOk(e.target.checked)}
-              />
-              {t("updates.lower.confirm", {
-                toLevel: channelName(low.to_level),
-              })}
-            </label>
+            <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)}
+              label={t("updates.lower.confirm", {
+                              toLevel: channelName(low.to_level),
+                            })}
+            />
           )}
           <p className="row-actions">
             <Button

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { displayName } from "../AgentList";
 import { renameAgent, revokeAgent, type Agent } from "../api";
 import { errorMessage } from "../useApiList";
-import { Button, ConfirmButton, Layer, Notice } from "../components";
+import { Button, ConfirmButton, Layer, Notice, Field, Input } from "../components";
 import { UninstallCommand } from "../UninstallCommand";
 import { useT } from "../i18n";
 import { NodeIcon, NODE_TYPES, naturalType, savedNodeType, setNodeType, type NodeTypeId } from "../nodeTypes";
@@ -65,10 +65,9 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
       >
         <form className="edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-node-heading" onSubmit={(e) => void save(e)}>
           <h3 id="edit-node-heading">{t("nodes.edit.title", { name: displayName(agent) })}</h3>
-          <label>
-            {t("servers.server.nameLabel")}
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
-          </label>
+          <Field label={t("servers.server.nameLabel")}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
+          </Field>
           <p className="muted" style={{ marginTop: -6 }}>
             {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
           </p>

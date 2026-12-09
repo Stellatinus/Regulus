@@ -10,7 +10,7 @@ import {
 import { useT } from "./i18n";
 import { validateQuickCommands, type QuickProblem } from "./terminalChain";
 import { newId } from "./terminalLayout";
-import { Button, Hint, Modal, Notice } from "./components";
+import { Button, Hint, Modal, Notice, Input, Checkbox } from "./components";
 
 // The editor of the quick commands of the user: a list of commands, each with
 // a name, an ordered list of steps (one line each) and a stop-on-error switch.
@@ -76,7 +76,7 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
             return (
               <li key={c.id} className="quick-item">
                 <div className="quick-item-head">
-                  <input
+                  <Input
                     value={c.name}
                     aria-label={`${t("nodes.terminal.quick.name")} ${i + 1}`}
                     onChange={(e) => change(i, (x) => ({ ...x, name: e.target.value }))}
@@ -91,14 +91,11 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
                     ×
                   </Button>
                 </div>
-                <label className="quick-check">
-                  <input type="checkbox" checked={c.stop_on_error} onChange={(e) => change(i, (x) => ({ ...x, stop_on_error: e.target.checked }))} />
-                  {t("nodes.terminal.quick.stopOnError")}
-                </label>
+                <Checkbox labelClassName="quick-check" checked={c.stop_on_error} onChange={(e) => change(i, (x) => ({ ...x, stop_on_error: e.target.checked }))} label={t("nodes.terminal.quick.stopOnError")} />
                 <ol className="quick-steps" aria-label={`${t("nodes.terminal.quick.steps")}: ${name}`}>
                   {c.steps.map((s, j) => (
                     <li key={j}>
-                      <input
+                      <Input
                         className="mono"
                         value={s.command}
                         placeholder={t("nodes.terminal.quick.stepPlaceholder")}

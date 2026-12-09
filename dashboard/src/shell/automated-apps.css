@@ -2,7 +2,6 @@
    Components of regulus-console-v4.html ("Crea Nuova App Custom", "Proponi al
    Regulus Store"): .builder-shell, .editor-panel, .editor-step-card,
    .config-kv-row, .personal-flag, .alpha-overlay-box, .alpha-pill,
-   .form-field, .form-label, .form-input, .form-select, .form-grid-2,
    .console-box and .issue-modal. The design's --text-primary, --text-secondary,
    --text-muted, --bg-surface, --bg-deep and --border-subtle are this
    dashboard's --ink, --muted, --faint, --surface, --surface-deep and --line
@@ -94,58 +93,6 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
-}
-
-.form-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-
-.form-label {
-  display: block;
-  margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--faint);
-}
-
-.form-input,
-.form-select {
-  width: 100%;
-  box-sizing: border-box;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--surface-deep);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font-size: 13px;
-  outline: none;
-  font-family: inherit;
-}
-
-.form-input.mono {
-  font-family: var(--f-mono);
-}
-
-.form-input:focus,
-.form-select:focus {
-  border-color: var(--line-3);
-  background: var(--surface-2);
-}
-
-.form-input[aria-invalid="true"] {
-  border-color: var(--crit);
 }
 
 .config-kv-row .form-input {
@@ -259,8 +206,7 @@
 }
 
 @media (max-width: 960px) {
-  .builder-shell,
-  .form-grid-2 {
+  .builder-shell {
     grid-template-columns: 1fr;
   }
   .config-kv-row {

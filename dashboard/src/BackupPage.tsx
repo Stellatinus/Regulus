@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createBackup } from "./api";
 import { useT } from "./i18n";
 import { errorMessage } from "./useApiList";
-import { Button, Card, Hint, Notice } from "./components";
+import { Button, Card, Hint, Notice, Input, Field } from "./components";
 
 // MIN_PASSPHRASE is the shortest passphrase the hub accepts (MinBackupPassphrase
 // in internal/hub/backup_api.go).
@@ -61,23 +61,12 @@ export function BackupSettings() {
         {t("settings.backup.warn")}
       </p>
       <form onSubmit={submit} noValidate>
-        <label className="popover-field">
-          <span>{t("settings.backup.passphrase")}</span>
-          <input
-            type="password"
-            autoComplete="new-password"
-            value={passphrase}
-            onChange={(e) => setPassphrase(e.target.value)}
-            aria-describedby="backup-hint"
-          />
-        </label>
-        <p id="backup-hint" className="hint">
-          {t("settings.backup.hint", { min: MIN_PASSPHRASE })}
-        </p>
-        <label className="popover-field">
-          <span>{t("settings.backup.confirm")}</span>
-          <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-        </label>
+        <Field id="backup" label={t("settings.backup.passphrase")} hint={t("settings.backup.hint", { min: MIN_PASSPHRASE })}>
+          <Input type="password" autoComplete="new-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+        </Field>
+        <Field label={t("settings.backup.confirm")}>
+          <Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+        </Field>
         <p>
           <Button variant="primary" type="submit" disabled={busy}>
             {busy ? t("settings.backup.working") : t("settings.backup.download")}

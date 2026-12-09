@@ -10,7 +10,7 @@ import {
 import { useT, type MessageKey } from "./i18n";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, NAME_RE, NoAnswer, withDeadline } from "./AppsShared";
 import { forgetPrivateValues, metaFieldOf, saveAutomatedMeta, type AutomatedMeta, type MetaField } from "./automatedApps";
-import { Button, PageHeader } from "./components";
+import { Button, PageHeader, Input, Select, Textarea, Checkbox } from "./components";
 
 // The builder of an automated app (#812), drawn as design V4 draws "Crea Nuova
 // App Custom": a screen of its own with two columns. On the left the name, the
@@ -169,9 +169,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
   };
 
   const flag = (r: Row) => (
-    <label className="personal-flag" title={t("apps.automated.private.hint")}>
-      <input type="checkbox" checked={r.private} onChange={(e) => patch(r.id, { private: e.target.checked })} /> {t("apps.automated.private")}
-    </label>
+    <Checkbox labelClassName="personal-flag" title={t("apps.automated.private.hint")} checked={r.private} onChange={(e) => patch(r.id, { private: e.target.checked })} label={t("apps.automated.private")} />
   );
   const del = (r: Row) => (
     <Button variant="action" style={{ padding: "4px 7px", color: "var(--rose-ink)" }} aria-label={t("apps.automated.remove", { name: r.key || r.id })} onClick={() => remove(r)}>
@@ -179,7 +177,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
     </Button>
   );
   const describe = (r: Row) => (
-    <input
+    <Input
       className="form-input describe"
       type="text"
       placeholder={t("apps.automated.describe")}
@@ -228,13 +226,13 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
               <label className="form-label" htmlFor="auto-name">
                 {t("apps.automated.name")}
               </label>
-              <input id="auto-name" className="form-input" type="text" value={name} placeholder="my-app" spellCheck={false} autoComplete="off" aria-invalid={name !== "" && !nameOK} aria-describedby="auto-name-hint" onChange={(e) => setName(e.target.value)} />
+              <Input id="auto-name" className="form-input" type="text" value={name} placeholder="my-app" spellCheck={false} autoComplete="off" aria-invalid={name !== "" && !nameOK} aria-describedby="auto-name-hint" onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="form-field">
               <label className="form-label" htmlFor="auto-node">
                 {t("apps.automated.node")}
               </label>
-              <select id="auto-node" className="form-select" value={target} onChange={(e) => setTarget(e.target.value)} disabled={servers.length < 2}>
+              <Select id="auto-node" className="form-select" value={target} onChange={(e) => setTarget(e.target.value)} disabled={servers.length < 2}>
                 {servers.length === 0 && <option value="">{t("apps.node.hub", { name: "hub" })}</option>}
                 {servers.map((s) => {
                   const isHub = s.role === "hub";
@@ -245,7 +243,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                     </option>
                   );
                 })}
-              </select>
+              </Select>
             </div>
           </div>
           <p id="auto-name-hint" className="hint" style={{ margin: 0 }}>
@@ -255,7 +253,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
             <label className="form-label" htmlFor="auto-desc">
               {t("apps.automated.description")}
             </label>
-            <input id="auto-desc" className="form-input" type="text" value={description} placeholder={t("apps.automated.description.hint")} onChange={(e) => setDescription(e.target.value)} />
+            <Input id="auto-desc" className="form-input" type="text" value={description} placeholder={t("apps.automated.description.hint")} onChange={(e) => setDescription(e.target.value)} />
           </div>
 
           <div className="editor-step-card">
@@ -269,20 +267,20 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
               <label className="form-label" htmlFor="auto-repo">
                 {t("apps.automated.url")}
               </label>
-              <input id="auto-repo" className="form-input mono" type="text" value={repo} placeholder="https://github.com/owner/project" spellCheck={false} autoComplete="off" onChange={(e) => setRepo(e.target.value)} />
+              <Input id="auto-repo" className="form-input mono" type="text" value={repo} placeholder="https://github.com/owner/project" spellCheck={false} autoComplete="off" onChange={(e) => setRepo(e.target.value)} />
             </div>
             <div className="form-grid-2">
               <div className="form-field">
                 <label className="form-label" htmlFor="auto-branch">
                   {t("apps.automated.branch")}
                 </label>
-                <input id="auto-branch" className="form-input mono" type="text" value={branch} placeholder={t("apps.automated.branch.hint")} spellCheck={false} onChange={(e) => setBranch(e.target.value)} />
+                <Input id="auto-branch" className="form-input mono" type="text" value={branch} placeholder={t("apps.automated.branch.hint")} spellCheck={false} onChange={(e) => setBranch(e.target.value)} />
               </div>
               <div className="form-field">
                 <label className="form-label" htmlFor="auto-folder">
                   {t("apps.automated.folder")}
                 </label>
-                <input id="auto-folder" className="form-input mono" type="text" value={folder} placeholder={t("apps.automated.folder.hint")} spellCheck={false} onChange={(e) => setFolder(e.target.value)} />
+                <Input id="auto-folder" className="form-input mono" type="text" value={folder} placeholder={t("apps.automated.folder.hint")} spellCheck={false} onChange={(e) => setFolder(e.target.value)} />
               </div>
             </div>
             <p role="note" className="notice" style={{ margin: 0 }}>
@@ -332,11 +330,11 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
             <div className="form-grid-2">
               <div className="form-field">
                 <span className="form-label">{t("apps.automated.hybrid.image")}</span>
-                <input className="form-input mono" type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />
+                <Input className="form-input mono" type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />
               </div>
               <div className="form-field">
                 <span className="form-label">{t("apps.automated.hybrid.tag")}</span>
-                <input className="form-input mono" type="text" disabled placeholder="v1.0.0-stable" tabIndex={-1} />
+                <Input className="form-input mono" type="text" disabled placeholder="v1.0.0-stable" tabIndex={-1} />
               </div>
             </div>
           </div>
@@ -362,7 +360,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                           {t("apps.automated.image")}
                           {svcLabel(r)}
                         </label>
-                        <input id={`f-${r.id}`} className="form-input mono" type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
+                        <Input id={`f-${r.id}`} className="form-input mono" type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
                         {r.required && r.value.trim() === "" && <span className="hint">{t("apps.automated.image.needed")}</span>}
                       </div>
                     ))}
@@ -374,7 +372,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                             {t("apps.automated.port", { port: r.key })}
                             {svcLabel(r)}
                           </span>
-                          <input className="form-input mono" type="text" inputMode="numeric" value={r.value} placeholder={t("apps.automated.port.none")} aria-label={t("apps.automated.port.of", { port: r.key })} onChange={(e) => patch(r.id, { value: e.target.value })} />
+                          <Input className="form-input mono" type="text" inputMode="numeric" value={r.value} placeholder={t("apps.automated.port.none")} aria-label={t("apps.automated.port.of", { port: r.key })} onChange={(e) => patch(r.id, { value: e.target.value })} />
                           {del(r)}
                         </div>
                       </div>
@@ -394,8 +392,8 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                     {envs.map((r) => (
                       <div key={r.id} className="config-field">
                         <div className="config-kv-row">
-                          <input className="form-input mono" type="text" placeholder={t("apps.automated.key")} aria-label={t("apps.automated.key")} readOnly={!r.extra} value={r.key} onChange={(e) => patch(r.id, { key: e.target.value })} title={multi ? r.service : undefined} />
-                          <input className="form-input mono" type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key || r.id })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
+                          <Input className="form-input mono" type="text" placeholder={t("apps.automated.key")} aria-label={t("apps.automated.key")} readOnly={!r.extra} value={r.key} onChange={(e) => patch(r.id, { key: e.target.value })} title={multi ? r.service : undefined} />
+                          <Input className="form-input mono" type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key || r.id })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
                           {flag(r)}
                           {del(r)}
                         </div>
@@ -406,8 +404,8 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                     {vars.map((r) => (
                       <div key={r.id} className="config-field">
                         <div className="config-kv-row">
-                          <input className="form-input mono" type="text" readOnly aria-label={t("apps.automated.key")} value={r.key} />
-                          <input className="form-input mono" type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
+                          <Input className="form-input mono" type="text" readOnly aria-label={t("apps.automated.key")} value={r.key} />
+                          <Input className="form-input mono" type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
                           {flag(r)}
                           {del(r)}
                         </div>
@@ -424,7 +422,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
                     {vols.map((r) => (
                       <div key={r.id} className="config-field">
                         <div className="config-kv-row">
-                          <input className="form-input mono" type="text" placeholder="./data" aria-label={t("apps.automated.volume.of", { path: r.key })} value={r.value} onChange={(e) => patch(r.id, { value: e.target.value })} />
+                          <Input className="form-input mono" type="text" placeholder="./data" aria-label={t("apps.automated.volume.of", { path: r.key })} value={r.value} onChange={(e) => patch(r.id, { value: e.target.value })} />
                           <span className="mono" style={{ fontSize: 11.5 }}>
                             → {r.key}
                             {svcLabel(r)}
@@ -448,7 +446,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
               {missing.length > 0 || !nameOK ? (
                 <p className="muted">{t("apps.automated.doc.incomplete")}</p>
               ) : (
-                <textarea className="code-editor-area" readOnly spellCheck={false} aria-label={t("apps.automated.doc.title")} value={doc?.compose ?? ""} placeholder={working === "render" ? t("apps.automated.rendering") : ""} />
+                <Textarea className="code-editor-area" readOnly spellCheck={false} aria-label={t("apps.automated.doc.title")} value={doc?.compose ?? ""} placeholder={working === "render" ? t("apps.automated.rendering") : ""} />
               )}
             </>
           )}

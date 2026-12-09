@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { checkCustomApp, installCustomApp, type AppsCheck } from "../api";
 import { useT } from "../i18n";
-import { Button, Modal } from "../components";
+import { Button, Modal, Field, Input, Textarea } from "../components";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, NAME_RE, NoAnswer, withDeadline } from "../AppsShared";
 
 export function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: () => void; onInstalled: (name: string) => void }) {
@@ -43,17 +43,15 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
     <Modal labelId="apps-custom-title" onClose={working ? () => undefined : onClose} className="apps-custom-dialog">
       <h3 id="apps-custom-title">{t("apps.custom.title")}</h3>
       <p>{t("apps.custom.intro")}</p>
-      <label>
-        {t("apps.custom.name")}
-        <input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} autoComplete="off" aria-describedby="apps-name-hint" disabled={working !== null} />
-      </label>
+      <Field label={t("apps.custom.name")}>
+        <Input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} autoComplete="off" aria-describedby="apps-name-hint" disabled={working !== null} />
+      </Field>
       <p id="apps-name-hint" className="hint">
         {t("apps.custom.nameHint")}
       </p>
-      <label>
-        {t("apps.custom.compose")}
-        <textarea className="mono" rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
-      </label>
+      <Field label={t("apps.custom.compose")}>
+        <Textarea className="mono" rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
+      </Field>
       {checked && !fresh && <p role="status" className="hint">{t("apps.custom.edited")}</p>}
       {result && <CheckResult t={t} result={result} />}
       {error && (

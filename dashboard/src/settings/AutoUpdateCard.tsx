@@ -1,4 +1,4 @@
-import { Card, Field, Notice, SettingRow, Switch, Tag } from "../components";
+import { Card, Field, Notice, SettingRow, Switch, Tag, Select } from "../components";
 import { useT, type MessageKey } from "../i18n";
 
 // AutoUpdateCard is the card of Mesh updates for what the operating system
@@ -43,21 +43,21 @@ export function AutoUpdateCard({ kind }: { kind: Kind }) {
       <div className="field-grid">
         <Field label={t("settings.auto.check")} hint={t("settings.auto.checkHint")}>
           <span className="field-soon" title={soon}>
-            <select disabled defaultValue="24h">
+            <Select disabled defaultValue="24h">
               <option value="1h">{t("settings.auto.every1h")}</option>
               <option value="6h">{t("settings.auto.every6h")}</option>
               <option value="24h">{t("settings.auto.every24h")}</option>
-            </select>
+            </Select>
           </span>
         </Field>
         <Field label={t("settings.auto.delay")} hint={t("settings.auto.delayHint")}>
           <span className="field-soon" title={soon}>
-            <select disabled defaultValue="1d">
+            <Select disabled defaultValue="1d">
               <option value="now">{t("settings.auto.delayNow")}</option>
               <option value="1d">{t("settings.auto.delay1d")}</option>
               <option value="3d">{t("settings.auto.delay3d")}</option>
               <option value="7d">{t("settings.auto.delay7d")}</option>
-            </select>
+            </Select>
           </span>
         </Field>
       </div>

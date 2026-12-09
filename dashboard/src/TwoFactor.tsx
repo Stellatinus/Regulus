@@ -10,7 +10,7 @@ import {
   type TwoFactorStatus,
 } from "./api";
 import { useT } from "./i18n";
-import { Button, Card, copyText, Notice, SecurityMeter, Switch } from "./components";
+import { Button, Card, copyText, Notice, SecurityMeter, Switch, Checkbox, Field, Input } from "./components";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 
@@ -138,10 +138,9 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
         )}
         {(asked || mandatory) && (
       <form onSubmit={(e) => void start(e)}>
-        <label>
-          {t("account.twoFactor.yourPassword")}
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-        </label>
+        <Field label={t("account.twoFactor.yourPassword")} required>
+          <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </Field>
         {error && <Notice kind="error">{error}</Notice>}
         <Button type="submit" disabled={busy}>
           {t("account.twoFactor.setUp")}
@@ -159,17 +158,15 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
       <p>
         {t("account.twoFactor.key")} <code aria-label={t("account.twoFactor.secretKey")}>{setup.secret}</code>
       </p>
-      <label>
-        {t("account.twoFactor.enterCode")}
-        <input
+      <Field label={t("account.twoFactor.enterCode")} required>
+        <Input
           value={code}
           onChange={(e) => setCode(e.target.value)}
           inputMode="numeric"
           autoComplete="one-time-code"
           pattern="[0-9 ]*"
-          required
         />
-      </label>
+      </Field>
       {error && <Notice kind="error">{error}</Notice>}
       <Button type="submit" disabled={busy}>
         {t("account.twoFactor.turnOn")}
@@ -260,14 +257,12 @@ function Enabled({
               : t("account.twoFactor.disableWarning")}{" "}
             {t("account.twoFactor.confirmHint")}
           </p>
-          <label>
-            {t("account.twoFactor.yourPassword")}
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
-          </label>
-          <label>
-            {t("account.twoFactor.codeOrRecovery")}
-            <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" required />
-          </label>
+          <Field label={t("account.twoFactor.yourPassword")} required>
+            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          </Field>
+          <Field label={t("account.twoFactor.codeOrRecovery")} required>
+            <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
+          </Field>
           {error && <Notice kind="error">{error}</Notice>}
           <p className="row-actions">
             <Button type="submit" disabled={busy}>
@@ -332,10 +327,7 @@ function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void 
           {t("ui.copyManual")}
         </p>
       )}
-      <label className="check">
-        <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{" "}
-        {t("account.recovery.saved")}
-      </label>
+      <Checkbox variant="check" label={t("account.recovery.saved")} checked={saved} onChange={(e) => setSaved(e.target.checked)} />
       <Button disabled={!saved} onClick={onDone}>
         {t("account.recovery.done")}
       </Button>

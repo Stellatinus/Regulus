@@ -1,4 +1,4 @@
-import { Card, SettingRow } from "../components";
+import { Card, SettingRow, Select } from "../components";
 import { useT } from "../i18n";
 import { useWelcomeMinSeconds, WELCOME_CHOICES } from "../lab";
 
@@ -9,13 +9,13 @@ export function LabTab() {
   return (
     <Card title={t("settings.lab.title")} description={t("settings.lab.desc")}>
       <SettingRow id="lab-welcome" label={t("settings.lab.welcome")} hint={t("settings.lab.welcomeHint")}>
-        <select id="lab-welcome" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
+        <Select id="lab-welcome" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>
           {WELCOME_CHOICES.map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
           ))}
-        </select>
+        </Select>
       </SettingRow>
     </Card>
   );

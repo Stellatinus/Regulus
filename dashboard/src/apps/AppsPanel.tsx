@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { can, controlApp, fetchAgents, fetchApps, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsOverview } from "../api";
 import { useT } from "../i18n";
 import { useSession } from "../session";
-import { Button, Notice, PageHeader } from "../components";
+import { Button, Notice, PageHeader, Select } from "../components";
 import { AutomatedAppBuilder } from "../AutomatedApp";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
@@ -149,7 +149,7 @@ export function AppsPanel() {
       {servers.length > 1 && (
         <label className="apps-node">
           {t("apps.node.label")}{" "}
-          <select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
+          <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
             {servers.map((s) => {
               const isHub = s.role === "hub";
               const label = s.name || s.hostname || s.id;
@@ -159,7 +159,7 @@ export function AppsPanel() {
                 </option>
               );
             })}
-          </select>
+          </Select>
         </label>
       )}
       {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}

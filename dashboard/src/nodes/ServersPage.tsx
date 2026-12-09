@@ -7,7 +7,7 @@ import { enableRemoteAgents, fetchAgentListener, type AgentListener } from "../a
 import { useT } from "../i18n";
 import { useRoster } from "../LiveProvider";
 import { useCan } from "../session";
-import { Button, Notice } from "../components";
+import { Button, Notice, Field, Input } from "../components";
 import { errorMessage } from "../useApiList";
 import { AddServer } from "./AddServer";
 
@@ -135,10 +135,9 @@ function RemoteAgentsOff({
       <p>{t("servers.remoteOff.intro")}</p>
       {canManage && listener.editable ? (
         <form onSubmit={(e) => void turnOn(e)}>
-          <label>
-            {t("servers.remoteOff.portLabel")}
-            <input value={port} onChange={(e) => setPort(e.target.value.trim())} inputMode="numeric" autoComplete="off" />
-          </label>
+          <Field label={t("servers.remoteOff.portLabel")}>
+            <Input value={port} onChange={(e) => setPort(e.target.value.trim())} inputMode="numeric" autoComplete="off" />
+          </Field>
           {!valid && <p className="muted">{t("servers.remoteOff.portHint")}</p>}
           {error && <Notice kind="error">{error}</Notice>}
           <Button type="submit" disabled={busy || !valid}>

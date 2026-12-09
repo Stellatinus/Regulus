@@ -3,7 +3,7 @@ import { resetPassword } from "./api";
 import { useT } from "./i18n";
 import { resetTokenFromHash } from "./route";
 import { errorMessage } from "./useApiList";
-import { Button, Notice } from "./components";
+import { Button, Notice, Field, Input } from "./components";
 
 // ResetPage is where the owner of an account opens a reset link and chooses a
 // new password.
@@ -52,14 +52,12 @@ export function ResetPage() {
     <form onSubmit={(e) => void submit(e)} aria-labelledby="reset-heading">
       <h2 id="reset-heading">{t("auth.reset.title")}</h2>
       <p>{t("auth.reset.intro")}</p>
-      <label>
-        {t("auth.reset.password")}
-        <input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} autoComplete="new-password" minLength={10} required />
-      </label>
-      <label>
-        {t("auth.reset.repeat")}
-        <input type="password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(""); }} autoComplete="new-password" required />
-      </label>
+      <Field label={t("auth.reset.password")} required>
+        <Input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} autoComplete="new-password" minLength={10} />
+      </Field>
+      <Field label={t("auth.reset.repeat")} required>
+        <Input type="password" value={confirm} onChange={(e) => { setConfirm(e.target.value); setError(""); }} autoComplete="new-password" />
+      </Field>
       {error && <Notice kind="error">{error}</Notice>}
       <Button type="submit" disabled={busy}>
         {t("auth.reset.submit")}

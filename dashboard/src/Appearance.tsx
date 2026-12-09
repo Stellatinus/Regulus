@@ -1,6 +1,6 @@
 import { LANGUAGES, useLanguage, useT, type LanguageChoice, type MessageKey } from "./i18n";
 import { THEMES, useTheme, type Theme } from "./theme";
-import { Button } from "./components";
+import { Button, Select } from "./components";
 
 // The theme and language switches, shown in the top bar and on the Account
 // page.
@@ -26,14 +26,14 @@ export function LanguageSelect({ id }: { id?: string }) {
   const t = useT();
   const { choice, setLang } = useLanguage();
   return (
-    <select id={id} aria-label={id ? undefined : t("app.language")} value={choice} onChange={(e) => setLang(e.target.value as LanguageChoice)}>
+    <Select id={id} aria-label={id ? undefined : t("app.language")} value={choice} onChange={(e) => setLang(e.target.value as LanguageChoice)}>
       <option value="auto">{t("app.languageBrowser")}</option>
       {LANGUAGES.map((l) => (
         <option key={l.code} value={l.code} lang={l.code}>
           {l.name}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 

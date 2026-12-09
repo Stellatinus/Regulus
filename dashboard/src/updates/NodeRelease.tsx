@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type UpdateStatus } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, Notice } from "../components";
+import { Button, Notice, Checkbox } from "../components";
 import type { ServerRow } from "./rows";
 
 // NodeRelease is the "Check now" of the Regulus release, in the Updates hub of
@@ -88,10 +88,7 @@ export function NodeRelease({
         <div role="group" aria-label={t("updates.confirm.label")}>
           <p>{t("nodes.updates.release.confirm", { version: staged.version })}</p>
           {low && (
-            <label className="choice">
-              <input type="checkbox" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)} />
-              {t("nodes.updates.release.confirmLower", { level: level(low.to_level) })}
-            </label>
+            <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)} label={t("nodes.updates.release.confirmLower", { level: level(low.to_level) })} />
           )}
           <p className="row-actions">
             <Button

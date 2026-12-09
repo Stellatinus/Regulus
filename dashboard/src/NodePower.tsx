@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Button, Layer, Notice } from "./components";
+import { Button, Layer, Notice, Field, Input, Checkbox } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";
@@ -113,16 +113,12 @@ function PowerDialog({ agent, action, isHub, onClose, onDone }: { agent: Agent; 
           <h3 id="power-heading">{t(shutdown ? "nodes.power.shutdownTitle" : "nodes.power.restartTitle", { name })}</h3>
           <p>{t(shutdown ? "nodes.power.shutdownBody" : "nodes.power.restartBody")}</p>
           {shutdown && (
-            <label>
-              {t("nodes.power.typeName", { name })}
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
-            </label>
+            <Field label={t("nodes.power.typeName", { name })}>
+              <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
+            </Field>
           )}
           {isHub && (
-            <label className="check-row">
-              <input type="checkbox" checked={hubOk} onChange={(e) => setHubOk(e.target.checked)} />
-              <span>{t("nodes.power.hubWarning")}</span>
-            </label>
+            <Checkbox labelClassName="check-row" checked={hubOk} onChange={(e) => setHubOk(e.target.checked)} label={<><span>{t("nodes.power.hubWarning")}</span></>} />
           )}
           <p className="muted">{t("nodes.power.password")}</p>
           {error && <Notice kind="error">{error}</Notice>}

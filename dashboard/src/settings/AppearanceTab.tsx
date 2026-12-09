@@ -1,4 +1,4 @@
-import { Card, ChoiceCard, ChoiceGrid, Field, Hint, Tag } from "../components";
+import { Card, ChoiceCard, ChoiceGrid, Field, Hint, Tag, Select } from "../components";
 import { LanguageSelect, ThemeSwitch } from "../Appearance";
 import { useT, type MessageKey } from "../i18n";
 
@@ -76,11 +76,11 @@ export function AppearanceTab() {
           </div>
           <Field label={t("settings.density")}>
             <span className="field-soon" title={t("settings.density.soonHover")}>
-              <select disabled defaultValue="standard">
+              <Select disabled defaultValue="standard">
                 <option value="compact">{t("settings.density.compact")}</option>
                 <option value="standard">{t("settings.density.standard")}</option>
                 <option value="relaxed">{t("settings.density.relaxed")}</option>
-              </select>
+              </Select>
             </span>
           </Field>
         </div>

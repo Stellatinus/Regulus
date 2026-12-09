@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { revokeEnrollmentToken, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
-import { ConfirmButton, CopyIconButton, Notice } from "../components";
+import { ConfirmButton, CopyIconButton, Notice, Input } from "../components";
 import { errorMessage, type ListState } from "../useApiList";
 
 // PendingTokens lists the enrollment tokens nobody has used yet, so one that
@@ -71,7 +71,7 @@ export function CommandBox({ label, copyLabel, command }: { label: string; copyL
   return (
     <div className="command-box">
       <p className="command">
-        <input readOnly value={command} aria-label={label} onFocus={(e) => e.target.select()} className="mono" />
+        <Input readOnly value={command} aria-label={label} onFocus={(e) => e.target.select()} className="mono" />
         <CopyIconButton text={command} label={copyLabel} copiedLabel={t("servers.add.copied")} onResult={(ok) => setManual(!ok)} />
       </p>
       {manual && (
