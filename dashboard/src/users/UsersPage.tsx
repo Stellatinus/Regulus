@@ -33,11 +33,12 @@ export function UsersPage({ part = "all" }: { part?: UsersPart }) {
   const accounts = part === "all" || part === "accounts";
   const roles = part === "all" || part === "roles";
   const activity = part === "all" || part === "activity";
-  // The page is named after its tab; "Users" is the heading of the table inside it (#514).
-  const heading = part === "roles" ? t("users.tab.roles") : part === "activity" ? t("users.tab.activity") : t("users.tab.accounts");
+  // The Admin tabs above the page already name it: a heading here would repeat
+  // the tab and take space. The section keeps the name for screen readers.
+  // "Users" is the heading of the table inside the accounts part (#514).
+  const heading = part === "roles" ? t("users.tab.roles") : part === "activity" ? t("users.tab.activity") : part === "accounts" ? t("users.tab.accounts") : t("users.title");
   return (
-    <section aria-labelledby="users-heading">
-      <h2 id="users-heading">{heading}</h2>
+    <section aria-label={heading}>
       {((accounts && manageUsers) || (roles && manageRoles)) && (
         <Accounts self={user.username} manageUsers={manageUsers && accounts} manageRoles={manageRoles && roles} />
       )}

@@ -137,7 +137,10 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       const pages = [
         ["Updates", "/#/settings/updates", () => page.getByRole("group", { name: "Updates of web1" })],
         ["node window", `/${nodeHref}`, () => page.getByRole("dialog").or(page.locator(".node-window")).first()],
-        ["Recent activity", "/#/users/activity", () => page.locator("#audit-heading")],
+        // The heading with #audit-heading is gone (#910): the tab above the page
+        // names it, and the section keeps the name for screen readers. The
+        // toolbar of the panel is the element that stays.
+        ["Recent activity", "/#/users/activity", () => page.locator("section.panel:has(.audit-bar)")],
       ];
       // "Reported 1s ago" and the live numbers move on their own; the rest must stay as it was.
       // A live number is its value and its unit: a quiet network reads "0 B/s"
