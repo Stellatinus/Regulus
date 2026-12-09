@@ -66,7 +66,7 @@ const openNode = async (page) => {
 };
 const nodeTab = (name) => async (page) => {
   await openNode(page);
-  await page.locator(".node-tab-btn", { hasText: name }).click();
+  await page.getByRole("tab", { name }).click(); // by role: the class of the tabs changed in #851
 };
 
 export const PAGES = [
