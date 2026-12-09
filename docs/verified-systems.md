@@ -108,6 +108,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - `trusted_proxies` behind nginx and Caddy: the client address is the real one
 - two-factor sign-in, a recovery code, and step-up re-authentication on a sensitive action
 - users and roles: a viewer cannot do what an admin can; a viewer sees only the dashboard and the nodes in the dock, only Account and Appearance in Settings and no Disks tab in the node window, and no screen says "you do not have permission" where hiding was possible (#621, #629)
+- accounts, row actions (the maintainer's decision, 2026-12-09): the actions of a row sit at the right behind a three-dot menu (*Activate account* or *Deactivate account*, *Reset password*, *Reset two-factor* when it is on, *View profile*); the menu opens with a click and closes with Escape and with a click outside; the delete is one red trash icon with the tooltip *Delete account* and asks before it deletes; *View profile* shows the names and the email of #864; in English and Italian (#915)
 - an API token: bearer works, read-only by default, revoked token refused
 - `regulus reset-admin` and the reset of a user's credentials
 - the sign-in limit and the session lifetime
@@ -217,6 +218,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - Users, Updates, Settings and Disks pages
 - the Updates page looks like the updates part of design v3.2 (#451): per server a cyan System packages (apt) card and a violet Regulus Mesh card, in the dark and the light theme, in English and Italian, and at 390 px without a horizontal scrollbar; a server that is offline shows the banner and its buttons are disabled
 - Admin: the **+** of Users and of Roles opens a popup (Escape, Cancel, a click outside and success close it, and the focus goes back to the **+**); Recent activity has the search bar, the refresh icon and the filter button, and filtering by account and by event group works, with a keyboard and on a phone width (#514); the search and the filters are applied by the hub, so an entry older than the last 100 is found, and **Load more** reads the next page (#565)
+- Admin, Accounts: the row actions of the line above work on a desktop and as a card on a phone; *Reset password* is disabled for the own account and for a disabled one; *View profile* opens a dialog that closes with Escape, keeps the focus inside and gives it back; the delete asks for a second click and *Cancel* changes nothing (#915)
 - the live indicator: Connecting, Reconnecting and Hub unreachable states
 - Services, Installed: each plugin has a red **Remove** (only for someone with `plugins.manage`); it asks a second time, *Cancel* changes nothing, a confirmed removal shows its steps and the list is updated, and a refused one shows the reason and keeps the plugin (#596)
 - modals and windows blur the page behind them (the install confirmation, the node window, the Roles popup, in dark and light), and the page behind cannot be clicked or tabbed to while one is open (#595, #611)

@@ -10,6 +10,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Dialog`, `DialogActions` | a question or form over the page: `title`, `description`, `onSubmit` or `onConfirm`, `busy`, `error`, `submitLabel`, `cancelLabel`, `danger`, `footer`; `DialogActions` is the row of buttons (`flush`) |
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |
+| `RowMenu` | a table row's actions behind a three-dot button, at any width |
 | `Table` | a data table: columns, rows, `data-label`s, one card per row on narrow screens, `actions` (RowActions), `empty` |
 | `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
 | `PanelBoundary` | keep an error inside one panel |

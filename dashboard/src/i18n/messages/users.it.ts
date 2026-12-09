@@ -24,15 +24,23 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.twoFactor.on": "sì",
   "users.twoFactor.off": "no",
 
-  "users.enable": "Attiva {name}",
-  "users.disable": "Disattiva {name}",
-  "users.resetPassword": "Reimposta la password di {name}",
+  "users.enable": "Attiva account",
+  "users.disable": "Disattiva account",
+  "users.resetPassword": "Reimposta password",
   "users.confirmResetPassword":
     "Creare un link per reimpostare la password di {name}? {name} verrà disconnesso ovunque.",
-  "users.resetTwoFactor": "Reimposta il doppio fattore di {name}",
+  "users.resetTwoFactor": "Reimposta doppio fattore",
   "users.confirmResetTwoFactor":
     "Rimuovere l'autenticazione a due fattori di {name}? {name} verrà disconnesso ovunque e potrà accedere solo con la password.",
-  "users.delete": "Elimina {name}",
+  "users.delete": "Elimina account",
+  "users.deleteNamed": "Elimina account {name}",
+  "users.profile.view": "Visualizza profilo",
+  "users.profile.title": "Profilo di {name}",
+  "users.profile.account": "Account",
+  "users.profile.name": "Nome",
+  "users.profile.email": "Email",
+  "users.profile.none": "non impostato",
+  "users.profile.pictureOf": "Immagine di {name}",
   "users.confirmDelete":
     "Eliminare l'account {name}? L'operazione non si può annullare.",
   "users.confirm.resetPassword": "Crea il link",
