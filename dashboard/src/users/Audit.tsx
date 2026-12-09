@@ -109,8 +109,10 @@ export function Audit() {
   };
 
   return (
-    <section aria-labelledby="audit-heading" className="panel">
-      <h3 id="audit-heading">{t("users.audit.title")}</h3>
+    // The Admin tab above the page already says "Recent activity": no heading
+    // here, or the same text would show twice. The section keeps the name for
+    // screen readers.
+    <section aria-label={t("users.audit.title")} className="panel">
       <div className="control-bar audit-bar">
         <div className="search-box">
           <span className="search-icon" aria-hidden="true">
