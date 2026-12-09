@@ -91,6 +91,8 @@ export const core = {
   "hub.error.invalid_range": "The time range is not valid.",
   "hub.error.too_many_points": "The range would hold too many points: choose a shorter range.",
   "hub.error.history_off": "The hub does not keep a metrics history: both stored tiers are turned off in its settings.",
+  "hub.error.database_check_busy": "A database check is already running: try again in a moment.",
+  "hub.error.database_check_unavailable": "This hub cannot check its database from here.",
   "hub.error.backup_busy": "A backup is being made: try again in a moment.",
   "hub.error.backup_failed": "The backup could not be made. The reason is in the hub's log.",
   "hub.error.passphrase_short": "The passphrase must have at least 12 characters.",

@@ -234,19 +234,93 @@ describe("Settings of design V4", () => {
     expect(vi.mocked(fetch).mock.calls.filter(([p]) => p === "/api/updates").length).toBeGreaterThan(before);
   });
 
-  it("has a Check now in Database that asks the hub whether the database answers", async () => {
+  it("has a Check now in Database that runs the checks of regulus db check and lists them", async () => {
     const user = userEvent.setup();
-    mockHub({ "GET /api/database": { ok: true } });
+    mockHub({
+      "POST /api/database/check": {
+        engine: "postgres",
+        ok: true,
+        checked_at: "2026-12-09T10:00:00Z",
+        checks: [
+          { id: "engine", status: "ok", value: "PostgreSQL" },
+          { id: "reachable", status: "ok" },
+          { id: "version", status: "ok", value: "16.2", args: { min: "14" } },
+          { id: "privileges", status: "ok" },
+          { id: "migrations", status: "ok", value: "20", args: { applied: "20", known: "20" } },
+          { id: "tls", status: "ok", value: "verify-full", args: { encrypted: "true" } },
+        ],
+      },
+    });
     renderAt("#/settings/database");
     await user.click(await screen.findByRole("button", { name: "Check now" }));
-    expect(await screen.findByText("The database answers. The hub checks it every 15 seconds.")).toBeInTheDocument();
+    expect(await screen.findByText("Every check passed.")).toBeInTheDocument();
+    const list = within(screen.getByRole("group", { name: "Results of the database check" }));
+    for (const name of ["Engine", "Reachable", "Version supported", "Privileges", "Migrations", "TLS mode"]) {
+      expect(list.getByText(name)).toBeInTheDocument();
+    }
+    expect(list.getByText(/Version 16\.2 \(PostgreSQL 14 or newer is needed\)/)).toBeInTheDocument();
+    expect(list.getByText(/Level 20 of 20/)).toBeInTheDocument();
+    expect(list.getByText(/sslmode verify-full; the connection is encrypted/)).toBeInTheDocument();
+    // It asks the hub for a fresh check, with an empty JSON body.
+    const call = vi.mocked(fetch).mock.calls.find(([p]) => p === "/api/database/check");
+    expect(call?.[1]?.method).toBe("POST");
+    expect(call?.[1]?.body).toBe("{}");
   });
 
-  it("says when the database does not answer", async () => {
+  it("says what is wrong from the code, and skips what could not run", async () => {
     const user = userEvent.setup();
-    mockHub({ "GET /api/database": { ok: false } });
+    mockHub({
+      "POST /api/database/check": {
+        engine: "postgres",
+        ok: false,
+        checked_at: "2026-12-09T10:00:00Z",
+        checks: [
+          { id: "engine", status: "ok", value: "PostgreSQL" },
+          { id: "reachable", status: "failed", code: "auth_failed" },
+          { id: "version", status: "skipped" },
+          { id: "privileges", status: "skipped" },
+          { id: "migrations", status: "skipped" },
+          { id: "tls", status: "skipped", value: "prefer" },
+        ],
+      },
+    });
     renderAt("#/settings/database");
     await user.click(await screen.findByRole("button", { name: "Check now" }));
-    expect(await screen.findByText(/The database does not answer/)).toBeInTheDocument();
+    expect(await screen.findByText(/A check failed\./)).toBeInTheDocument();
+    expect(screen.getByText("Authentication failed: wrong password for this user.")).toBeInTheDocument();
+    expect(screen.getAllByText("Not checked")).toHaveLength(4);
+  });
+
+  it("lists the checks in Italian", async () => {
+    window.localStorage.setItem("regulus.language", "it");
+    const user = userEvent.setup();
+    mockHub({
+      "POST /api/database/check": {
+        engine: "sqlite",
+        ok: true,
+        checked_at: "2026-12-09T10:00:00Z",
+        checks: [
+          { id: "engine", status: "ok", value: "SQLite" },
+          { id: "reachable", status: "ok" },
+          { id: "version", status: "ok", value: "3.46.0" },
+          { id: "privileges", status: "not_applicable" },
+          { id: "migrations", status: "ok", value: "20", args: { applied: "20", known: "20" } },
+          { id: "tls", status: "not_applicable" },
+        ],
+      },
+    });
+    renderAt("#/settings/database");
+    await user.click(await screen.findByRole("button", { name: "Controlla ora" }));
+    expect(await screen.findByText("Tutti i controlli sono riusciti.")).toBeInTheDocument();
+    expect(screen.getByText("Il file del database si legge.")).toBeInTheDocument();
+    expect(screen.getAllByText("Non applicabile")).toHaveLength(2);
+  });
+
+  it("says so when the hub does not answer", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("network"))));
+    renderAt("#/settings/database");
+    await user.click(await screen.findByRole("button", { name: "Check now" }));
+    expect(await screen.findByText(/No answer from the hub to POST \/api\/database\/check/)).toBeInTheDocument();
   });
 });

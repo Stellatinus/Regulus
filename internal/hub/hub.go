@@ -81,7 +81,10 @@ type Hub struct {
 	stats *Stats
 	// demoted is set when another hub took the active-hub lock of the
 	// database (#344); stopTimers ends the timers that must run in one place.
-	demoted    atomic.Bool
+	demoted atomic.Bool
+	// dbChecking is set while a check of the database asked for from the
+	// dashboard runs (dbcheck_api.go): one at a time.
+	dbChecking atomic.Bool
 	timersMu   sync.Mutex
 	stopTimers context.CancelFunc
 	// serveCtx is the context of Serve: the timers are started under it, and
@@ -491,7 +494,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, DatabaseCheck: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -747,6 +750,9 @@ type Deps struct {
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
+	// DatabaseCheck runs the checks of `regulus db check` for POST
+	// /api/database/check (#884). May be nil: the endpoint then answers 404.
+	DatabaseCheck DatabaseCheck
 }
 
 // route is a protected API endpoint.
@@ -774,6 +780,7 @@ func apiRoutes(d Deps) []route {
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
+	dbc := dbCheckHandlers{check: d.DatabaseCheck}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -865,6 +872,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/alerts/rules", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.rules)), needsAuth: true},
 		{pattern: "PATCH /api/alerts/rules/{condition}", handler: need(auth.PermAlertsManage, auth.RequireJSON(http.HandlerFunc(al.setRule))), needsAuth: true},
 		{pattern: "POST /api/alerts/{id}/acknowledge", handler: need(auth.PermAlertsAcknowledge, auth.RequireJSON(http.HandlerFunc(al.acknowledge))), needsAuth: true},
+		{pattern: "POST /api/database/check", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(dbc.run))), needsAuth: true},
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}

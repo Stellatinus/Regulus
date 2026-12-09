@@ -229,6 +229,8 @@ const HUB_ERROR_CODES = new Set([
   "too_many_points",
   "history_off",
   "backup_busy",
+  "database_check_busy",
+  "database_check_unavailable",
   "backup_failed",
   "passphrase_short",
   "backup_unavailable",
@@ -678,6 +680,27 @@ export const fetchMe = (signal?: AbortSignal) =>
 // login and carries one boolean (see /api/database in the OpenAPI file).
 export const fetchDatabaseStatus = (signal?: AbortSignal) =>
   request<{ ok: boolean }>("GET", "/api/database", undefined, signal);
+
+// The checks of `regulus db check`, run now by the hub (POST /api/database/check,
+// #884, needs settings.view). A failed check carries a code and never the
+// database's own text; the page has a text for each code.
+export type DatabaseCheckStatus = "ok" | "failed" | "skipped" | "not_applicable";
+export interface DatabaseCheckLine {
+  id: "engine" | "reachable" | "version" | "privileges" | "migrations" | "tls";
+  status: DatabaseCheckStatus;
+  value?: string;
+  code?: string;
+  args?: Record<string, string>;
+}
+export interface DatabaseCheck {
+  engine: "sqlite" | "postgres";
+  ok: boolean;
+  checked_at: string;
+  checks: DatabaseCheckLine[];
+}
+
+export const checkDatabase = () =>
+  request<DatabaseCheck>("POST", "/api/database/check", {});
 
 // The answer to a correct password when the account has two-factor on: no
 // session yet, only a token to send with a code to loginTwoFactor.

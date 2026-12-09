@@ -92,6 +92,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.invalid_range": "L'intervallo di tempo non è valido.",
   "hub.error.too_many_points": "L'intervallo conterrebbe troppi punti: scegli un intervallo più breve.",
   "hub.error.history_off": "L'hub non conserva uno storico delle metriche: le due fasce sono disattivate nelle sue impostazioni.",
+  "hub.error.database_check_busy": "Un controllo del database è già in corso: riprova tra un momento.",
+  "hub.error.database_check_unavailable": "Questo hub non può controllare il suo database da qui.",
   "hub.error.backup_busy": "Un backup è in corso: riprova tra un momento.",
   "hub.error.backup_failed": "Non è stato possibile fare il backup. Il motivo è nel log dell'hub.",
   "hub.error.passphrase_short": "La passphrase deve avere almeno 12 caratteri.",

@@ -121,7 +121,7 @@ func allErrorCodes() []string {
 	codes := []string{
 		codeInternal, codeAgentNotFound, codeInvalidJSON, codeTokenNotFound, codeAgentNotEnrolled, codeInvalidTTLFormat,
 		codeLayoutsUnavailable, codeLayoutTooLarge, codeLayoutRequired, codeStreamUnavailable, codeTooManyStreams, codeInvalidRange, codeTooManyPoints, codeHistoryOff,
-		codeBackupBusy, codeBackupFailed, codePassphraseShort, codeBackupUnavailable,
+		codeDatabaseCheckBusy, codeDatabaseCheckUnavailable, codeBackupBusy, codeBackupFailed, codePassphraseShort, codeBackupUnavailable,
 		codeAlertNotFound, codeAlertNotOpen, codeAlertRuleBad, codeAlertCondition, codeAlertsUnavailab, codeAlertState, "invalid_limit",
 		codeChannelNotFound, codeChannelInvalid, codeChannelNameTaken, codeChannelTestFailed, codeChannelsUnavail, codeChannelTestLimited,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",

@@ -5,7 +5,10 @@
 // the two: the other packages receive a *sql.DB, write their queries with ?
 // placeholders and own their own tables. For the hub it also makes sure one
 // hub runs on a PostgreSQL database (OpenHub), and for tools beside the hub
-// it opens a database without migrating it (OpenExisting). It does not move
+// it opens a database without migrating it (OpenExisting), and Check and
+// Inspect report on one without changing it (`regulus db check`, and the
+// dashboard's Check now, as a list of checks that carry codes and no database
+// text). It does not move
 // data from one backend to the other (#124), and it does not lock the data
 // directory (the hub does).
 package storage
