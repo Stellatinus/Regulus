@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, StatusBadge, Checkbox } from "../components";
+import { Button, StatusBadge } from "../components";
+import { ApplyConfirm } from "./ApplyConfirm";
+import { formatAgo } from "../format";
 import { ServerRow } from "./rows";
 
 export function MeshCard({
@@ -9,8 +11,6 @@ export function MeshCard({
   status,
   rollout,
   busy,
-  lowerOk,
-  onLowerOk,
   onUpdate,
   onHubUpdate,
 }: {
@@ -21,16 +21,19 @@ export function MeshCard({
   status: UpdateStatus;
   rollout: RolloutStatus | null;
   busy: boolean;
-  lowerOk: boolean;
-  onLowerOk: (v: boolean) => void;
+  // Called once the dialog is confirmed; the yes to a move to a less stable
+  // level is asked in the dialog (#693).
   onUpdate: (lowers: boolean) => void;
 }) {
   const t = useT();
   const channel = (c: string) => t(`updates.channel.${c}` as MessageKey);
+  const [confirming, setConfirming] = useState(false);
   let pill: React.ReactNode;
   let desc: string;
   let button: React.ReactNode = null;
   let lowers: { level: string } | null = null;
+  let target: string | null = null;
+  let mixed = false;
 
   if (row.isHub) {
     const latest = status.latest;
@@ -74,28 +77,36 @@ export function MeshCard({
         <StatusBadge variant="pill" tone="mesh">{`${cand.from} → ${rollout.target}`}</StatusBadge>
       );
       desc = t("updates.mesh.agentBehind", { target: rollout.target });
+      target = rollout.target;
+      mixed = true;
       if (cand.lowers_level) {
         lowers = { level: channel(rollout.target_level ?? "stable") };
       }
       button = (
         <Button
           className="update-run-btn mesh"
-          disabled={
-            busy || !row.online || updating || (lowers !== null && !lowerOk)
-          }
-          onClick={() => onUpdate(lowers !== null && lowerOk)}
+          disabled={busy || !row.online || updating}
+          onClick={() => setConfirming(true)}
         >
           {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}
         </Button>
       );
     } else {
-      pill = (
-        <StatusBadge variant="pill" tone="ok">{row.version || "?"}</StatusBadge>
-      );
-      desc =
-        rollout && row.version === rollout.target
-          ? t("updates.mesh.agentCurrent")
-          : t("updates.mesh.agentOther", { version: row.version || "?" });
+      // What the server itself reported, never the target: a server that has
+      // not reported is unknown, and one on another version than the hub is a
+      // mixed pair, however the page got here (#695).
+      const hubVersion = rollout?.target || status.current_version;
+      if (!row.version) {
+        pill = <StatusBadge variant="pill" tone="neutral">{t("updates.unknown")}</StatusBadge>;
+        desc = t("updates.mesh.agentUnknown");
+      } else if (row.version === hubVersion) {
+        pill = <StatusBadge variant="pill" tone="ok">{row.version}</StatusBadge>;
+        desc = t("updates.mesh.agentCurrent");
+      } else {
+        pill = <StatusBadge variant="pill" tone="warn">{row.version}</StatusBadge>;
+        desc = t("updates.mesh.agentMixed", { version: row.version, target: hubVersion });
+        mixed = true;
+      }
     }
   }
   return (
@@ -107,21 +118,36 @@ export function MeshCard({
             <span className="update-title">{t("updates.mesh.title")}</span>
             {pill}
           </div>
-          <p className="update-desc">{desc}</p>
+          <p className="update-desc">
+            {desc}
+            {!row.isHub && row.reportedAt && ` ${t("updates.mesh.reported", { ago: formatAgo(row.reportedAt, undefined, t) })}`}
+          </p>
         </div>
         {button}
       </div>
-      {!row.isHub && <MeshProgress agentId={row.id} rollout={rollout} />}
+      {mixed && (
+        <p role="status" className="note warn">
+          {t("updates.mesh.mixed")}
+        </p>
+      )}
+      {!row.isHub && <MeshProgress agentId={row.id} rollout={rollout} reportedVersion={row.version} />}
       {lowers && (
         <div className="note warn">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
-          <Checkbox variant="choice" checked={lowerOk} onChange={(e) => onLowerOk(e.target.checked)}
-            label={t("updates.mesh.lowersConfirm", {
-                          name: row.name,
-                          level: lowers.level,
-                        })}
-          />
         </div>
+      )}
+      {confirming && target !== null && (
+        <ApplyConfirm
+          title={t("updates.mesh.confirmTitle", { name: row.name, target })}
+          text={t("updates.mesh.confirmText", { name: row.name, target })}
+          lowerLabel={lowers ? t("updates.mesh.lowersConfirm", { name: row.name, level: lowers.level }) : undefined}
+          busy={busy}
+          onConfirm={(lowerOk) => {
+            setConfirming(false);
+            onUpdate(lowerOk);
+          }}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </div>
   );
@@ -135,7 +161,11 @@ const MESH_PHASE: Record<string, number> = { pending: 12, offered: 40, installin
 
 // MeshProgress is the bar under the Regulus Mesh card of a server while the
 // rollout works on it, and its result after (V4 .update-progress-box).
-export function MeshProgress({ agentId, rollout }: { agentId: string; rollout: RolloutStatus | null }) {
+//
+// The last rollout stays on the hub, and it may have been to an older target, so
+// "updated" is shown only when the version the server reports is the one the
+// hub runs now (#695): the state shown is the reported one, not the recorded one.
+export function MeshProgress({ agentId, rollout, reportedVersion }: { agentId: string; rollout: RolloutStatus | null; reportedVersion?: string }) {
   const t = useT();
   const mine = (Array.isArray(rollout?.agents) ? rollout.agents : []).find((a) => a.id === agentId);
   const pct = mine ? MESH_PHASE[mine.status] : undefined;
@@ -146,6 +176,7 @@ export function MeshProgress({ agentId, rollout }: { agentId: string; rollout: R
     rollout?.state === "running" ||
     (rollout?.finished_at != null && Date.parse(rollout.finished_at) >= opened - 5 * 60 * 1000);
   if (!mine || pct === undefined || !recent) return null;
+  if (rollout?.state !== "running" && mine.status === "updated" && reportedVersion !== undefined && reportedVersion !== rollout?.target) return null;
   const failed = mine.status === "failed";
   return (
     <div className="update-progress-box" role="status" aria-label={t("updates.mesh.progress")}>

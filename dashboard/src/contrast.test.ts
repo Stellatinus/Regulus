@@ -18,6 +18,9 @@ function tokens(selector: string): Record<string, string> {
 const themes: Record<string, Record<string, string>> = {
   dark: tokens(":root"),
   light: tokens(':root[data-theme="light"]'),
+  // The two dark themes of design V4 are the dark tokens with their own values on top (#866).
+  obsidian: { ...tokens(":root"), ...tokens(':root[data-theme="dark"][data-style="obsidian"]') },
+  slate: { ...tokens(":root"), ...tokens(':root[data-theme="dark"][data-style="slate"]') },
 };
 
 function channel(c: number): number {

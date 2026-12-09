@@ -21,6 +21,8 @@ export function DialogActions({ flush, children }: { flush?: boolean; children: 
 //                  as an error Notice; a node is shown as it is)
 //   danger         the main button is a destructive one ("solid" for the
 //                  confirmed look); `submitVariant` sets any other look
+//   focusCancel    the focus starts on Cancel, not on the first control: for a
+//                  question that must not be one stray Enter away from yes
 //   footer         the buttons when Cancel and one main button are not enough
 //                  (they replace the default row)
 //
@@ -42,6 +44,7 @@ export interface DialogProps {
   submitClassName?: string;
   danger?: boolean | "solid";
   footer?: ReactNode;
+  focusCancel?: boolean;
   className?: string;
   role?: "dialog" | "alertdialog";
   zIndex?: number;
@@ -64,6 +67,7 @@ export function Dialog({
   submitClassName,
   danger,
   footer,
+  focusCancel,
   className,
   role,
   zIndex,
@@ -82,7 +86,11 @@ export function Dialog({
         <DialogActions>{footer}</DialogActions>
       ) : (
         <DialogActions>
-          {cancelLabel && <Button onClick={onClose}>{cancelLabel}</Button>}
+          {cancelLabel && (
+            <Button onClick={onClose} data-autofocus={focusCancel ? "" : undefined}>
+              {cancelLabel}
+            </Button>
+          )}
           {submitLabel && (
             <Button variant={variant} className={submitClassName} type={onSubmit ? "submit" : "button"} busy={busy} disabled={submitDisabled} onClick={onSubmit ? undefined : onConfirm}>
               {submitLabel}

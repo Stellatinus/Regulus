@@ -85,13 +85,13 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.action.checking": "Controllo in corso…",
   "updates.action.download": "Scarica {version}",
   "updates.action.install": "Installa {version}",
-  "updates.action.installNow": "Installa ora",
   "updates.action.cancel": "Annulla",
   "updates.action.save": "Salva",
   "updates.action.stop": "Ferma",
-  "updates.confirm.label": "Conferma installazione",
+  "updates.confirm.title": "Installa {version}",
+  "updates.confirm.confirm": "Conferma",
   "updates.confirm.text":
-    "L'hub viene verificato e sostituito dalla versione {version} e si riavvia. Gli agent si riconnettono da soli. Se la nuova versione non si avvia, viene rimessa la precedente.",
+    "L'hub viene verificato e sostituito dalla versione {version} e si riavvia: la dashboard e gli agent si riconnettono da soli. Se la nuova versione non si avvia, viene rimessa la precedente (rollback).",
 
   "updates.settings.title": "Impostazioni",
   "updates.settings.when": "Quando esce una nuova versione",
@@ -181,11 +181,17 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.rollout.waitingMany":
     "{count} server eseguono una versione più vecchia e non si sono ancora riconnessi. Si potranno aggiornare appena si connettono.",
   "updates.rollout.waitingLabel": "Server indietro non connessi",
+  "updates.rollout.unreported": "Non ancora noto, il server non ha riportato la sua versione: {names}.",
   "updates.rollout.runs": "{name} esegue la {version}",
   "updates.rollout.atATime": "Alla volta",
   "updates.rollout.all": "Tutti",
   "updates.rollout.updateOne": "Aggiorna questo server alla {target}",
   "updates.rollout.updateMany": "Aggiorna {count} server alla {target}",
+  "updates.rollout.confirmTitle": "Aggiorna i server alla {target}",
+  "updates.rollout.confirmOne":
+    "Questo server scarica la {target} dall'hub e la installa, poi si riconnette. Se la nuova versione non si avvia, viene rimessa la precedente (rollback).",
+  "updates.rollout.confirmMany":
+    "Questi {count} server scaricano la {target} dall'hub e la installano, {wave} alla volta, e si riconnettono. L'aggiornamento si ferma al primo errore. Un server su cui la nuova versione non si avvia riavrà la precedente (rollback).",
   "updates.rollout.lastDone": "Ultimo aggiornamento dei server: completato.",
   "updates.rollout.lastDoneAgo":
     "Ultimo aggiornamento dei server: completato, {ago}.",
@@ -396,12 +402,19 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.mesh.hubAvailable":
     "La versione {version} è disponibile. Installala da «Regulus Mesh su questo hub», sotto.",
   "updates.mesh.agentCurrent": "Esegue la stessa release dell'hub.",
+  "updates.mesh.agentUnknown": "Non ha ancora riportato la sua versione.",
+  "updates.mesh.agentMixed": "Esegue la {version} mentre l'hub esegue la {target}.",
+  "updates.mesh.mixed":
+    "L'hub e questo server eseguono release diverse. Aggiorna questo server perché entrambi eseguano la stessa.",
+  "updates.mesh.reported": "Riportata {ago}.",
   "updates.mesh.agentBehind": "Esegue una release più vecchia dell'hub ({target}).",
-  "updates.mesh.agentOther": "Esegue la versione {version}.",
   "updates.mesh.update": "Aggiorna Mesh",
   "updates.mesh.updating": "Aggiornamento…",
   "updates.mesh.lowers":
     "Questo porta il server a {level}, un livello meno stabile di quello che usa ora.",
   "updates.mesh.lowersConfirm": "Porta {name} a {level}",
+  "updates.mesh.confirmTitle": "Aggiorna {name} alla {target}",
+  "updates.mesh.confirmText":
+    "{name} scarica la {target} dall'hub e la installa, poi si riconnette. Se la nuova versione non si avvia, viene rimessa la precedente (rollback).",
   "updates.mesh.progress": "Avanzamento dell’aggiornamento di Regulus di questo server",
 };

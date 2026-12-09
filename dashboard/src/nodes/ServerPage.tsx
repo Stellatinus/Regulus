@@ -42,7 +42,8 @@ export function ServerPage({
           if (err instanceof ApiError && err.status === 401) return expired?.();
           if (err instanceof ApiError && err.status === 404)
             return setState({ kind: "missing" });
-          setState({ kind: "error", message: errorMessage(err) });
+          // The node window keeps what it shows when a reading fails: a hub that restarts must not blank it (#692).
+          setState((prev) => (prev.kind === "ready" ? prev : { kind: "error", message: errorMessage(err) }));
         },
       );
     void load();

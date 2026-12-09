@@ -2,7 +2,8 @@ import { useState } from "react";
 import { type UpdateStatus } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, Notice, StatusBadge, Checkbox } from "../components";
+import { Button, Notice, StatusBadge } from "../components";
+import { ApplyConfirm } from "./ApplyConfirm";
 import type { ServerRow } from "./rows";
 
 // NodeRelease is the "Check now" of the Regulus release, in the Updates hub of
@@ -33,7 +34,6 @@ export function NodeRelease({
   const downloaded = available && staged !== null && staged.version === latest.version;
   const low = status.lower_level;
   const [confirming, setConfirming] = useState(false);
-  const [lowerOk, setLowerOk] = useState(false);
   const working = busy || status.checking || status.downloading || status.applying;
   const level = (c: string) => t(`updates.channel.${c}` as "updates.channel.stable");
 
@@ -77,7 +77,7 @@ export function NodeRelease({
               {t("updates.action.download", { version: latest.version })}
             </Button>
           )}
-          {downloaded && status.apply_available && staged && !confirming && (
+          {downloaded && status.apply_available && staged && (
             <Button variant="action" disabled={working} onClick={() => setConfirming(true)}>
               {t("updates.action.install", { version: staged.version })}
             </Button>
@@ -85,35 +85,17 @@ export function NodeRelease({
         </p>
       )}
       {confirming && staged && status.apply_available && (
-        <div role="group" aria-label={t("updates.confirm.label")}>
-          <p>{t("nodes.updates.release.confirm", { version: staged.version })}</p>
-          {low && (
-            <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)} label={t("nodes.updates.release.confirmLower", { level: level(low.to_level) })} />
-          )}
-          <p className="row-actions">
-            <Button
-              variant="action"
-              disabled={working || (low !== undefined && !lowerOk)}
-              onClick={() => {
-                setConfirming(false);
-                const confirmed = low !== undefined && lowerOk;
-                setLowerOk(false);
-                onApply(confirmed);
-              }}
-            >
-              {t("updates.action.installNow")}
-            </Button>
-            <Button
-              variant="action"
-              onClick={() => {
-                setConfirming(false);
-                setLowerOk(false);
-              }}
-            >
-              {t("updates.action.cancel")}
-            </Button>
-          </p>
-        </div>
+        <ApplyConfirm
+          title={t("updates.confirm.title", { version: staged.version })}
+          text={t("updates.confirm.text", { version: staged.version })}
+          lowerLabel={low ? t("updates.lower.confirm", { toLevel: level(low.to_level) }) : undefined}
+          busy={working}
+          onConfirm={(lowerOk) => {
+            setConfirming(false);
+            onApply(lowerOk);
+          }}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </div>
   );

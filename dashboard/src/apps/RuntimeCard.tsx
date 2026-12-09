@@ -1,14 +1,21 @@
-import { type AppsRuntime } from "../api";
-import { useT } from "../i18n";
+import { type AppsRuntime, type AppsRuntimeOp } from "../api";
+import { useT, type MessageKey } from "../i18n";
 import { Button, Dialog, DialogActions } from "../components";
 
-export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: AppsRuntime; disabled: boolean; busy: string | null; onInstall: () => void; onRefresh: () => void }) {
+// `op` is an install of the runtime that the hub keeps for the machine (#796):
+// while it runs the card says so and offers nothing; when it failed it says why.
+// "Ready" is only said for `rt.ready`, which the hub sets after the helper asked
+// the Docker service; between the install and that answer the card says so.
+export function RuntimeCard({ rt, op, opFailedText, disabled, busy, onInstall, onRefresh }: { rt: AppsRuntime; op?: AppsRuntimeOp; opFailedText?: string; disabled: boolean; busy: string | null; onInstall: () => void; onRefresh: () => void }) {
   const t = useT();
   let tone: "ok" | "warn" = "warn";
   let text: string;
   const v = rt.version ?? "?";
   const c = rt.compose_version ?? "?";
-  if (rt.ready) {
+  const installing = op?.state === "running";
+  if (installing) {
+    text = t("apps.runtime.installing");
+  } else if (rt.ready) {
     tone = "ok";
     text = t("apps.runtime.ready", { version: v, compose: c });
   } else if (!rt.installed) {
@@ -20,11 +27,14 @@ export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: 
   } else {
     text = t("apps.runtime.daemonDown", { version: v });
   }
-  const canInstall = !rt.installed || !rt.compose;
+  const canInstall = (!rt.installed || !rt.compose) && !installing;
   return (
-    <div className={`apps-runtime ${tone}`} role="group" aria-label={t("apps.runtime.title")}>
+    <div className={`apps-runtime ${tone}`} role="group" aria-label={t("apps.runtime.title")} aria-busy={installing || undefined}>
       <span className="ws-section-title">{t("apps.runtime.title")}</span>
       <p>{text}</p>
+      {installing && <p className="muted" role="status">{t(`apps.runtime.step.${op?.step === "waiting_for_helper" ? "waiting_for_helper" : "working"}` as MessageKey)}</p>}
+      {op?.state === "failed" && !installing && <p role="alert" className="notice error">{t("apps.runtime.opFailed", { text: opFailedText ?? op.message ?? "" })}</p>}
+      {op?.state === "done" && !rt.ready && rt.installed && rt.compose && !rt.checked && <p className="muted">{t("apps.runtime.opDone")}</p>}
       {canInstall && !rt.install.supported && <p className="muted">{t("apps.runtime.unsupported", { distro: rt.install.distro || "?" })}</p>}
       <DialogActions>
         {canInstall && rt.install.supported && (
@@ -32,7 +42,7 @@ export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: 
             {rt.installed ? t("apps.runtime.installCompose") : t("apps.runtime.install")}
           </Button>
         )}
-        <Button disabled={disabled} aria-busy={busy === "refresh"} onClick={onRefresh}>
+        <Button disabled={disabled || installing} aria-busy={busy === "refresh"} onClick={onRefresh}>
           {t("apps.refresh")}
         </Button>
       </DialogActions>

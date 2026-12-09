@@ -82,7 +82,8 @@ export function PluginsPage() {
         (err: unknown) => {
           if (controller.signal.aborted) return;
           if (err instanceof ApiError && err.status === 401) return expired?.();
-          setState({ kind: "error", message: errorMessage(err) });
+          // Keep the list on screen when a reading fails (#692).
+          setState((prev) => (prev.kind === "ready" ? prev : { kind: "error", message: errorMessage(err) }));
         },
       );
     // The first load is at once; a reload waits for the burst to end. A newer

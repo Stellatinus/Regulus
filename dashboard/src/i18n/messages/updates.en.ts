@@ -83,13 +83,13 @@ export const updates = {
   "updates.action.checking": "Checking…",
   "updates.action.download": "Download {version}",
   "updates.action.install": "Install {version}",
-  "updates.action.installNow": "Install now",
   "updates.action.cancel": "Cancel",
   "updates.action.save": "Save",
   "updates.action.stop": "Stop",
-  "updates.confirm.label": "Confirm installation",
+  "updates.confirm.title": "Install {version}",
+  "updates.confirm.confirm": "Confirm",
   "updates.confirm.text":
-    "The hub is checked and replaced by version {version} and restarts. Agents reconnect by themselves. If the new version does not start, the previous one is put back.",
+    "The hub is checked and replaced by version {version} and restarts: the dashboard and the agents reconnect by themselves. If the new version does not start, the previous one is put back (rollback).",
 
   "updates.settings.title": "Settings",
   "updates.settings.when": "When a new version is out",
@@ -177,11 +177,17 @@ export const updates = {
   "updates.rollout.waitingMany":
     "{count} servers run an older version and have not reconnected yet. They can be updated as soon as they connect.",
   "updates.rollout.waitingLabel": "Servers behind that are not connected",
+  "updates.rollout.unreported": "Not known yet, the server has not reported its version: {names}.",
   "updates.rollout.runs": "{name} runs {version}",
   "updates.rollout.atATime": "At a time",
   "updates.rollout.all": "All",
   "updates.rollout.updateOne": "Update this server to {target}",
   "updates.rollout.updateMany": "Update {count} servers to {target}",
+  "updates.rollout.confirmTitle": "Update the servers to {target}",
+  "updates.rollout.confirmOne":
+    "This server downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
+  "updates.rollout.confirmMany":
+    "These {count} servers download {target} from the hub and install it, {wave} at a time, and reconnect. The update stops at the first failure. A server on which the new version does not start gets the previous one back (rollback).",
   "updates.rollout.lastDone": "Last update of the servers: done.",
   "updates.rollout.lastDoneAgo": "Last update of the servers: done, {ago}.",
   "updates.rollout.lastStopped": "Last update of the servers: stopped.",
@@ -391,12 +397,19 @@ export const updates = {
   "updates.mesh.hubAvailable":
     "Version {version} is available. Install it from “Regulus Mesh on this hub”, below.",
   "updates.mesh.agentCurrent": "Runs the same release as the hub.",
+  "updates.mesh.agentUnknown": "Has not reported its version yet.",
+  "updates.mesh.agentMixed": "Runs {version} while the hub runs {target}.",
+  "updates.mesh.mixed":
+    "The hub and this server run different releases. Update this server so that both run the same one.",
+  "updates.mesh.reported": "Reported {ago}.",
   "updates.mesh.agentBehind": "Runs an older release than the hub ({target}).",
-  "updates.mesh.agentOther": "Runs version {version}.",
   "updates.mesh.update": "Update Mesh",
   "updates.mesh.updating": "Updating…",
   "updates.mesh.lowers":
     "This moves the server to {level}, a less stable level than the one it runs now.",
   "updates.mesh.lowersConfirm": "Move {name} to {level}",
+  "updates.mesh.confirmTitle": "Update {name} to {target}",
+  "updates.mesh.confirmText":
+    "{name} downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
   "updates.mesh.progress": "Progress of the Regulus update of this server",
 } as const;

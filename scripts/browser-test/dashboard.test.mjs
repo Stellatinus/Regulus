@@ -109,6 +109,70 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       await page.getByText("online", { exact: true }).waitFor({ timeout: 30000 });
     }));
 
+  // #692: a lost connection must not wipe what the administrator was reading.
+  // The browser is cut off from the hub (offline), the Updates page, the node
+  // window and the Recent activity list are watched for more than 60 seconds,
+  // and each must still show what it showed, marked as old; when the hub is
+  // reachable again the marking goes and the data is read again.
+  it("keeps what is on screen when the connection to the hub is lost", () =>
+    scenario("lost connection", async (page, context) => {
+      // Going offline does not end a WebSocket that is already open, so the
+      // live stream goes through a route that can be cut, as a stopped hub would.
+      let cut = false;
+      let stream = null;
+      await page.routeWebSocket(/\/api\/stream/, (ws) => {
+        if (cut) {
+          ws.close();
+          return;
+        }
+        ws.connectToServer();
+        stream = ws;
+      });
+      await signIn(page);
+      await page.goto("/#/servers");
+      await page.getByRole("link", { name: "Open the node web1" }).first().waitFor({ timeout: 30000 });
+      const nodeHref = await page.getByRole("link", { name: "Open the node web1" }).first().getAttribute("href");
+      const stale = page.getByTestId("stale-notice");
+
+      const pages = [
+        ["Updates", "/#/settings/updates", () => page.getByRole("group", { name: "Updates of web1" })],
+        ["node window", `/${nodeHref}`, () => page.getByRole("dialog").or(page.locator(".node-window")).first()],
+        ["Recent activity", "/#/users/activity", () => page.locator("#audit-heading")],
+      ];
+      // "Reported 1s ago" and the live numbers move on their own; the rest must stay as it was.
+      const text = (t) => ((t || "").trim()).replace(/(\b\d+\s*(seconds?|minutes?|hours?|days?|s|m|h|d)\s+)+ago\b/g, "N ago").replace(/[\d.]+/g, "#");
+      // Each page is on screen when the hub goes away (a page opened while the
+      // hub is already down has nothing to show: that is #903). The first one
+      // stays cut for longer than the 60 seconds after which the pill turns red.
+      let first = true;
+      for (const [name, url, find] of pages) {
+        await page.goto(url);
+        await find().waitFor({ timeout: 30000 });
+        // A freshly started agent sends its package inventory a little after it
+        // connects: until then the Updates card says the agent does not report
+        // its packages. Take the "before" picture only once it has arrived, or
+        // the later arrival reads as a change made by the reconnection.
+        if (name === "Updates") {
+          await page.getByRole("group", { name: "Updates of web1" }).getByRole("button", { name: "Refresh list" }).waitFor({ timeout: 60000 });
+        }
+        const before = text(await find().innerText());
+        assert.ok(before.length > 0, `${name} shows something`);
+        cut = true;
+        await context.setOffline(true);
+        await stream?.close();
+        await stale.waitFor({ timeout: 30000 });
+        await page.waitForTimeout(first ? 65000 : 3000);
+        first = false;
+        assert.equal(text(await find().innerText()), before, `${name} keeps its content while the hub is unreachable`);
+        await stale.waitFor();
+        // The hub is reachable again: the marking goes and the content is still there.
+        cut = false;
+        await context.setOffline(false);
+        await stale.waitFor({ state: "detached", timeout: 60000 });
+        assert.equal(text(await find().innerText()), before, `${name} still shows its content when the hub is back`);
+      }
+    }));
+
   it("switches between English and Italian", () =>
     scenario("language", async (page) => {
       await signIn(page);

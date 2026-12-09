@@ -253,6 +253,11 @@ const HUB_ERROR_CODES = new Set([
   "bad_setup_token",
   "setup_done",
   "username_invalid",
+  "profile_name_invalid",
+  "profile_email_invalid",
+  "picture_not_image",
+  "picture_too_large",
+  "picture_dimensions",
   "password_too_short",
   "password_too_long",
   "new_password_length",
@@ -1839,6 +1844,11 @@ export type SshdState = "missing" | "stopped" | "running";
 
 export interface SshStatus {
   state: SshState;
+  // The hub says that a terminal would be refused for this browser because it is
+  // on plain HTTP from another machine (and the administrator has not allowed
+  // that, Settings, Security): the dashboard shows the terminal off up front
+  // (#710). Absent from an older hub.
+  terminal_insecure?: boolean;
   sshd?: SshdState;
   username?: string;
   since?: string;
@@ -1956,12 +1966,39 @@ export interface AppsApp {
   status: AppsState;
 }
 
+// An install of the container runtime on a machine, as the hub keeps it (#796):
+// a reloaded page or another browser still sees it running, and how it ended.
+export interface AppsRuntimeOp {
+  op: "runtime.install";
+  state: "running" | "done" | "failed";
+  // How far a running one is: waiting_for_helper or working.
+  step?: string;
+  code?: string;
+  helper_code?: string;
+  args?: Record<string, string | number>;
+  message?: string;
+  started_at: string;
+  finished_at?: string;
+}
+
 export interface AppsOverview {
   // node_offline and agent_too_old only come for a remote server.
   helper: "ready" | "helper_missing" | "node_offline" | "agent_too_old";
   runtime: AppsRuntime;
   apps: AppsApp[];
   checked_at?: string;
+  runtime_op?: AppsRuntimeOp;
+}
+
+// What one machine has for apps, from what it reported last (#795). `id` is empty
+// for the hub's own machine; a node that has not reported is `known: false`.
+export interface AppsNodeRuntime {
+  id: string;
+  known: boolean;
+  helper?: string;
+  runtime: AppsRuntime;
+  reported_at?: string;
+  runtime_op?: AppsRuntimeOp;
 }
 
 export interface AppsFinding {
@@ -1999,6 +2036,10 @@ const appsNode = (node: string | undefined, first = true) =>
 
 export const fetchApps = (signal?: AbortSignal, node?: string) =>
   request<AppsOverview>("GET", `/api/apps${appsNode(node)}`, undefined, signal);
+
+// The runtime of every connected machine in one answer; it wakes no helper.
+export const fetchAppsRuntimes = (signal?: AbortSignal) =>
+  request<{ nodes?: AppsNodeRuntime[] }>("GET", "/api/apps/runtimes", undefined, signal);
 
 // The helper looks at the daemon and the apps again; the answer is the new overview.
 export const refreshApps = (node?: string) =>
@@ -2141,3 +2182,35 @@ export const removeApp = (id: string, deleteData: boolean, node?: string) =>
     `/api/apps/${encodeURIComponent(id)}${deleteData ? `?delete_data=true&confirm=${encodeURIComponent(id)}${appsNode(node, false)}` : appsNode(node)}`,
     {},
   );
+
+// ---- The profile of the account (#864) ----
+
+// First name, last name, email address and whether there is a picture. All of
+// it is optional and none of it is used to sign in.
+export interface Profile {
+  first_name: string;
+  last_name: string;
+  email: string;
+  has_picture: boolean;
+  // Changes with the picture, so the page asks for the new one.
+  picture_version?: number;
+}
+
+export const fetchProfile = (signal?: AbortSignal) =>
+  request<Profile>("GET", "/api/account/profile", undefined, signal);
+
+export const saveProfile = (change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+  request<Profile>("PATCH", "/api/account/profile", change);
+
+// The picture is sent as the base64 of the file inside JSON, like every other
+// change; the hub decodes it and keeps a PNG or a JPEG of the right size only.
+export const uploadPicture = (base64: string) =>
+  request<Profile>("PUT", "/api/account/picture", { data: base64 });
+
+export const removePicture = () => request<void>("DELETE", "/api/account/picture", {});
+
+export const pictureUrl = (version?: number) => `/api/account/picture?v=${version ?? 0}`;
+
+// The most the hub keeps of a picture (internal/auth, MaxPictureBytes): the
+// page says so before it sends a file that is certainly too large.
+export const MAX_PICTURE_BYTES = 256 * 1024;

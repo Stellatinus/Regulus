@@ -62,7 +62,7 @@ let afterStart: unknown;
 const calls: { method: string; path: string; body: unknown }[] = [];
 
 // The answer of GET /api/agents/{id}/ssh.
-let ssh: { state: string; username?: string; sshd?: string } = { state: "off" };
+let ssh: { state: string; username?: string; sshd?: string; terminal_insecure?: boolean } = { state: "off" };
 
 function mockHub(agent: Agent) {
   vi.stubGlobal(
@@ -147,12 +147,35 @@ describe("General, as design v3.2 draws it", () => {
     expect(screen.getByText(/No urgent metric on Web/)).toBeInTheDocument();
   });
 
-  it("draws the identity rows in the design's order, only with what the hub knows, and the certificate in amber near its end", async () => {
+  it("draws the identity rows in the design's order, only with what the hub knows, split in parts, and the certificate in amber near its end", async () => {
     await openWindow(web);
     const rows = Array.from(document.querySelectorAll(".specs-panel .spec-key")).map((e) => e.textContent);
-    expect(rows).toEqual(["Server name", "Role", "Status", "System", "Kernel", "CPUs", "Memory", "Agent version", "Load average (1m / 5m / 15m)", "Uptime", "Certificate ends", "Last contact"]);
+    expect(rows).toEqual(["Server name", "Role", "Status", "Agent version", "Load average (1m / 5m / 15m)", "Uptime", "Last contact"]);
+    const keys = () => Array.from(document.querySelectorAll(".specs-panel .spec-key")).map((e) => e.textContent);
+    await userEvent.click(screen.getByRole("button", { name: "Hardware" }));
+    expect(keys()).toEqual(["System", "Kernel", "CPUs", "Memory"]);
+    await userEvent.click(screen.getByRole("button", { name: "Security and mTLS" }));
+    expect(keys()).toEqual(["Agent id", "Certificate ends"]);
     // Ten days left: the row is amber (a CSS variable, which jsdom does not resolve, so the attribute is read).
     expect(screen.getByText(/in (9|10) days/).closest(".spec-val")).toHaveAttribute("style", expect.stringContaining("var(--warn)"));
+  });
+
+  // #800: the agent id is masked, with the first three characters and the last one.
+  it("masks the agent id until Show, hides it again, and copies only when shown", async () => {
+    const id = "c2ef4a7b9d01";
+    await openWindow({ ...web, id });
+    await userEvent.click(screen.getByRole("button", { name: "Security and mTLS" }));
+    expect(screen.queryByText(id)).not.toBeInTheDocument();
+    expect(screen.getByText("c2e••••••••1")).toBeInTheDocument();
+    // A screen reader is told it is hidden, not given the mask.
+    expect(screen.getByText(/The agent id is hidden/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy the agent id" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByText(id)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy the agent id" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText(id)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy the agent id" })).not.toBeInTheDocument();
   });
 
   it("draws the services section as an empty state, since the hub has no data for it (#508)", async () => {
@@ -199,6 +222,9 @@ describe("General, as design v3.2 draws it", () => {
     await openWindow({ ...web, compatibility: "behind" }, [hub, { ...web, compatibility: "behind" }]);
     afterStart = { target: "0.2.0", state: "running", candidates: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "installing" }], agents: [{ id: "web1", hostname: "web1", from: "0.1.0", status: "installing" }], started_at: now, finished_at: null };
     await u.click(await screen.findByRole("button", { name: "Update Mesh" }));
+    // The button only opens the dialog; Confirm starts it (#693).
+    expect(calls.some((c) => c.path === "/api/updates/rollout" && c.method === "POST")).toBe(false);
+    await u.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Confirm" }));
     expect(calls).toContainEqual({ method: "POST", path: "/api/updates/rollout", body: { wave_size: 1, agents: ["web1"] } });
     const bar = await screen.findByRole("progressbar");
     expect(bar).toHaveAttribute("aria-valuenow", "72");
@@ -232,7 +258,7 @@ describe("General, as design v3.2 draws it", () => {
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/download", body: {} });
       updatesStatus = { ...updatesStatus, staged: { version: "0.3.0", archive: "regulus.tar.gz", size: 1, verified: "signature" } };
       await u.click(await screen.findByRole("button", { name: "Install 0.3.0" }, { timeout: 8000 }));
-      await u.click(screen.getByRole("button", { name: "Install now" }));
+      await u.click(within(screen.getByRole("alertdialog", { name: "Install 0.3.0" })).getByRole("button", { name: "Confirm" }));
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apply", body: {} });
     } finally {
       updatesStatus = base;
@@ -381,6 +407,50 @@ describe("the terminal part of the node window", () => {
     expect(await screen.findByRole("tablist", { name: "Terminals" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Terminal 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quick commands" })).toBeInTheDocument();
+  });
+
+  // #710: on plain HTTP from another machine the terminal is shown off up front, with how to get HTTPS.
+  it("shows the terminal off up front, and says how to get HTTPS, when the hub says this browser is on plain HTTP", async () => {
+    ssh = { state: "on", username: "regulus-ssh", terminal_insecure: true };
+    await open();
+    expect(await screen.findByText("The terminal needs HTTPS")).toBeInTheDocument();
+    expect(screen.getByText("HTTPS needed")).toBeInTheDocument();
+    expect(screen.getByText(/tls_cert and tls_key in \/etc\/regulus\/config.yaml/)).toBeInTheDocument();
+    expect(screen.getByText(/trusted_proxies/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How to serve the dashboard over HTTPS" })).toHaveAttribute("href", expect.stringContaining("reaching-the-dashboard"));
+    // An administrator may also allow it, in Settings, Security.
+    expect(screen.getByRole("link", { name: /Allow the terminal over plain HTTP/ })).toHaveAttribute("href", "#/settings/security");
+    // The action is there, and off, with its reason; no terminal opens.
+    const add = screen.getByRole("button", { name: "New terminal" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription("Needs HTTPS: the dashboard is on plain HTTP.");
+    expect(screen.queryByRole("tablist", { name: "Terminals" })).not.toBeInTheDocument();
+  });
+
+  it("opens the terminals when the hub does not flag the transport", async () => {
+    ssh = { state: "on", username: "regulus-ssh", terminal_insecure: false };
+    await open();
+    expect(await screen.findByRole("tablist", { name: "Terminals" })).toBeInTheDocument();
+    expect(screen.queryByText("The terminal needs HTTPS")).not.toBeInTheDocument();
+  });
+
+  it("says the HTTPS need in Italian", async () => {
+    window.localStorage.setItem("regulus.language", "it");
+    ssh = { state: "on", terminal_insecure: true };
+    const u = userEvent.setup();
+    mockHub(web);
+    render(
+      <LanguageProvider>
+        <SessionContext.Provider value={{ user: termAdmin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+          <LiveProvider>
+            <ServerPage id="web1" />
+          </LiveProvider>
+        </SessionContext.Provider>
+      </LanguageProvider>,
+    );
+    await u.click(await screen.findByRole("tab", { name: "Terminale SSH" }));
+    expect(await screen.findByText("Il terminale richiede HTTPS")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nuovo terminale" })).toBeDisabled();
   });
 
   it("gives a role without the terminal permission a note and no terminal, and never asks for the SSH state", async () => {

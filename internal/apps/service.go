@@ -91,6 +91,11 @@ type Service struct {
 	Send func(ctx context.Context, by string, req Request) (Result, error)
 	// Audit records an event; may be nil.
 	Audit func(ctx context.Context, actor, event, target, detail string)
+	// Ops keeps the state of a runtime operation per node, so that every page
+	// sees an install that is running or has just ended (#796); Node is the key
+	// of this service's node. Both may be unset (nothing is kept).
+	Ops  *Ops
+	Node string
 
 	mu sync.Mutex
 }
@@ -126,12 +131,21 @@ type Overview struct {
 	Apps    []AppStatus `json:"apps"`
 	// CheckedAt is when the helper last looked; zero when it never did.
 	CheckedAt time.Time `json:"checked_at,omitempty"`
+	// RuntimeOp is the install of the runtime that is running on this machine,
+	// or that ended in the last few minutes (#796); absent otherwise.
+	RuntimeOp *OpState `json:"runtime_op,omitempty"`
 }
 
 // Overview says what this machine has and what is installed. It runs one
 // unprivileged probe and reads the status the helper wrote last; it asks the
 // helper for nothing.
 func (s *Service) Overview(ctx context.Context) Overview {
+	ov := s.overview(ctx)
+	ov.RuntimeOp = s.Ops.Get(s.Node)
+	return ov
+}
+
+func (s *Service) overview(ctx context.Context) Overview {
 	if s.Read != nil && s.Send != nil {
 		return s.Read(ctx)
 	}
@@ -221,7 +235,14 @@ func (s *Service) InstallRuntime(ctx context.Context, by string) (Outcome, error
 	if !plan.Supported {
 		return Outcome{}, &Error{Code: ErrHelperFailed, Msg: plan.Reason, Helper: CodeNotSupported}
 	}
-	return s.change(ctx, by, Request{Op: OpRuntimeInstall}, EventRuntimeInstalled, true)
+	// One install at a time on a node, whoever asks (a second click, another
+	// browser, another administrator): the second one is told it is running.
+	if !s.Ops.Begin(s.Node, OpRuntimeInstall) {
+		return Outcome{}, errf(ErrBusy, "Docker is already being installed on this machine")
+	}
+	out, err := s.change(ctx, by, Request{Op: OpRuntimeInstall}, EventRuntimeInstalled, true)
+	s.Ops.End(s.Node, err)
+	return out, err
 }
 
 // InstallCustom installs the administrator's own Compose file as an app (#738).
@@ -381,7 +402,11 @@ func (s *Service) ask(ctx context.Context, by string, req Request) (Result, erro
 	tick := time.NewTicker(poll)
 	defer tick.Stop()
 	for {
-		if res, ok := ReadResult(dir); ok && res.ID == req.ID && res.Outcome != OutcomeRunning {
+		res, ok := ReadResult(dir)
+		if ok && res.ID == req.ID && res.Outcome == OutcomeRunning {
+			s.Ops.Step(s.Node, StepWorking) // the helper took the request
+		}
+		if ok && res.ID == req.ID && res.Outcome != OutcomeRunning {
 			if res.Outcome == OutcomeDone {
 				return res, nil
 			}

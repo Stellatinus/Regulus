@@ -20,6 +20,9 @@ import (
 
 // AppsNodes gives the Apps manager of a node. *Hub implements it.
 type AppsNodes interface {
+	// AppsRuntimes is the container runtime of every connected node, as each
+	// last reported it, in one answer (#795). It asks no helper.
+	AppsRuntimes(ctx context.Context) []AppsNodeRuntime
 	// AppsFor returns the manager of the node (BuiltinAgentID is the hub's own
 	// machine, "" means the same) or ErrAgentNotFound when no such node exists.
 	AppsFor(ctx context.Context, node string) (AppsManager, error)
@@ -80,7 +83,53 @@ func (h *Hub) AppsFor(ctx context.Context, node string) (AppsManager, error) {
 		},
 		// What the node reported already says whether its helper exists.
 		Wait: appsRemoteWait,
+		Ops:  h.appsOps,
+		Node: node,
 	}, nil
+}
+
+// AppsNodeRuntime is the container runtime of one node for GET
+// /api/apps/runtimes: what the node last reported, never a question to its
+// helper. Known is false when the node has not said (its agent is too old, or
+// it has not sent its first report): then nothing else is meaningful.
+type AppsNodeRuntime struct {
+	ID      string       `json:"id"`
+	Known   bool         `json:"known"`
+	Helper  string       `json:"helper,omitempty"`
+	Runtime apps.Runtime `json:"runtime"`
+	// ReportedAt is when the hub received the report; zero for the hub's own
+	// machine, which it reads itself.
+	ReportedAt *time.Time `json:"reported_at,omitempty"`
+	// RuntimeOp is an install of the runtime running there or just ended.
+	RuntimeOp *apps.OpState `json:"runtime_op,omitempty"`
+}
+
+// AppsRuntimes implements AppsNodes: the hub's own machine and every connected
+// node, from what each reported. A node that is not connected is not listed:
+// the dashboard says it is unknown, not that Docker is missing.
+func (h *Hub) AppsRuntimes(ctx context.Context) []AppsNodeRuntime {
+	out := []AppsNodeRuntime{}
+	if h.apps != nil {
+		ov := h.apps.Overview(ctx)
+		out = append(out, AppsNodeRuntime{ID: BuiltinAgentID, Known: true, Helper: ov.Helper, Runtime: ov.Runtime, RuntimeOp: ov.RuntimeOp})
+	}
+	for _, a := range h.agents.agents() {
+		if a.ID == BuiltinAgentID {
+			continue
+		}
+		n := AppsNodeRuntime{ID: a.ID, Runtime: apps.Runtime{Missing: []string{}}}
+		if a.UpdateOnly || a.Apps == nil {
+			n.Helper = apps.ErrNodeTooOld
+		} else {
+			ov := *a.Apps
+			ov.Runtime.Finish()
+			at := a.AppsAt
+			n.Known, n.Helper, n.Runtime, n.ReportedAt = true, ov.Helper, ov.Runtime, &at
+			n.RuntimeOp = h.appsOps.Get(a.ID)
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // remoteAppsOverview is the overview of a node as it last reported, or one that

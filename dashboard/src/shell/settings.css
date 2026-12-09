@@ -79,7 +79,7 @@
 }
 
 .settings-card {
-  padding: 20px;
+  padding: calc(20px * var(--density, 1));
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;

@@ -152,6 +152,11 @@ export const servers = {
   "servers.widget.disk.description": "How full each disk is.",
   "servers.widget.uptime.title": "Uptime",
   "servers.widget.uptime.description": "How long the server has been running.",
+  "servers.widget.mesh.title": "Mesh health",
+  "servers.widget.mesh.description": "Nodes online and updates waiting, at a glance.",
+  "servers.widget.mesh.online": "Nodes online",
+  "servers.widget.mesh.onlineLabel": "{online} of {total} nodes online",
+  "servers.widget.mesh.updates": "Updates available",
   "servers.widget.agents.title": "Nodes",
   "servers.widget.agents.description": "Connected servers with their status, last heartbeat and uptime.",
 

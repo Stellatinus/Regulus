@@ -5,7 +5,8 @@ import { useT } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
-import { Button, Card, Notice, Field, Select, Checkbox } from "../components";
+import { Button, Card, Notice, Field, Select } from "../components";
+import { ApplyConfirm } from "./ApplyConfirm";
 import { AgentRows } from "./AgentRows";
 import { WaitingServers } from "./WaitingServers";
 import { LEVELS_DOC_URL } from "./shared";
@@ -28,9 +29,9 @@ export function Servers({
   const error = actionError || loadError;
   const [busy, setBusy] = useState(false);
   const [wave, setWave] = useState(1);
-  // The yes to servers that would move to a less stable level, asked once for
-  // the group (#487).
-  const [lowerOk, setLowerOk] = useState(false);
+  // The confirmation dialog of the update; the yes to servers that would move
+  // to a less stable level is asked once for the group, inside it (#487, #693).
+  const [confirming, setConfirming] = useState(false);
 
   const fail = useCallback(
     (err: unknown) => {
@@ -49,7 +50,9 @@ export function Servers({
     const controller = new AbortController();
     fetchAgents(controller.signal).then(setAgents, () => undefined);
     return () => controller.abort();
-  }, [rollout?.state, rollout?.target, connection]);
+    // A server that connects, or reports another version, changes who is
+    // behind and who is waiting: read the list again then (#695).
+  }, [rollout?.state, rollout?.target, connection, rollout?.candidates?.length, rollout?.waiting?.length]);
 
   const run = async (action: () => Promise<RolloutStatus>) => {
     setError("");
@@ -89,6 +92,9 @@ export function Servers({
       !behind.some((b) => b.id === a.id) &&
       a.status !== "revoked",
   );
+  // Servers that are connected and have not said which version they run: the
+  // page cannot call them up to date (#695).
+  const unreported = (Array.isArray(agents) ? agents : []).filter((a) => a.status === "connected" && !a.version);
   const finished = rollout.state !== "idle" && rollout.state !== "running";
   return (
     <Card as="section" variant="ruled" stack headingId="servers-heading" title={t("updates.rollout.title")}>
@@ -123,12 +129,16 @@ export function Servers({
         <>
           {behind.length === 0 ? (
             <>
-              {waiting.length === 0 ? (
+              {waiting.length === 0 && unreported.length === 0 && (
                 <Notice kind="success">
                   {t("updates.rollout.allCurrent", { target: rollout.target })}
                 </Notice>
-              ) : (
-                <WaitingServers waiting={waiting} />
+              )}
+              {waiting.length > 0 && <WaitingServers waiting={waiting} />}
+              {unreported.length > 0 && (
+                <Notice kind="info">
+                  {t("updates.rollout.unreported", { names: unreported.map((a) => a.name || a.hostname || a.id).join(", ") })}
+                </Notice>
               )}
               {exceptions.length > 0 && (
                 <>
@@ -189,13 +199,6 @@ export function Servers({
                       toLevel: toLevelName,
                     })}
                   </p>
-                  <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)}
-                    label={<>{t("updates.lower.serversConfirm")} ({lowerFrom} →{" "}
-                                        {versionLabel(rollout.target)}){" "}
-                                        <a href={LEVELS_DOC_URL} target="_blank" rel="noreferrer">
-                                          {t("updates.lower.levelsLink")}
-                                        </a></>}
-                  />
                 </div>
               )}
               <p className="row-actions">
@@ -211,12 +214,7 @@ export function Servers({
                     ]}
                   />
                 </Field>
-                <Button
-                  onClick={() =>
-                    void run(() => startRollout(wave, lowers > 0 && lowerOk))
-                  }
-                  disabled={busy || (lowers > 0 && !lowerOk)}
-                >
+                <Button onClick={() => setConfirming(true)} disabled={busy}>
                   {behind.length === 1
                     ? t("updates.rollout.updateOne", { target: rollout.target })
                     : t("updates.rollout.updateMany", {
@@ -256,6 +254,32 @@ export function Servers({
             </>
           )}
         </>
+      )}
+      {confirming && (
+        <ApplyConfirm
+          title={t("updates.rollout.confirmTitle", { target: rollout.target })}
+          text={t(behind.length === 1 ? "updates.rollout.confirmOne" : "updates.rollout.confirmMany", {
+            count: behind.length,
+            target: rollout.target,
+            wave,
+          })}
+          lowerLabel={
+            lowers > 0 ? (
+              <>
+                {t("updates.lower.serversConfirm")} ({lowerFrom} → {versionLabel(rollout.target)}){" "}
+                <a href={LEVELS_DOC_URL} target="_blank" rel="noreferrer">
+                  {t("updates.lower.levelsLink")}
+                </a>
+              </>
+            ) : undefined
+          }
+          busy={busy}
+          onConfirm={(lowerOk) => {
+            setConfirming(false);
+            void run(() => startRollout(wave, lowers > 0 && lowerOk));
+          }}
+          onCancel={() => setConfirming(false)}
+        />
       )}
     </Card>
   );

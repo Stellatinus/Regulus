@@ -66,3 +66,18 @@ button.icon-button svg {
 .field-gap {
   margin-top: 12px;
 }
+
+/* The installed apps, one card each (#794). */
+.apps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.apps-grid .settings-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}

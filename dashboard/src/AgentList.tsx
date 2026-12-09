@@ -51,7 +51,8 @@ export function AgentList({ refreshMs = REFRESH_MS, heading = true, onUnauthoriz
             onUnauthorized?.();
             return;
           }
-          setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+          // The list already shown stays (the notice of the shell says it is old); an error replaces it only when there is nothing to keep (#692).
+          setState((prev) => (prev.kind === "ready" ? prev : { kind: "error", message: err instanceof Error ? err.message : String(err) }));
         },
       );
     };

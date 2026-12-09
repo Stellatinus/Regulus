@@ -22,7 +22,7 @@ export function Version({
   const { latest, staged, last_apply: last } = status;
   const channelName = (c: UpdateChannel) => t(`updates.channel.${c}`);
   const low = status.lower_level;
-  const actions = useVersionActions(low, onApply);
+  const actions = useVersionActions(onApply);
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
@@ -246,7 +246,7 @@ export function Version({
             {t("updates.action.download", { version: latest.version })}
           </Button>
         )}
-        {status.apply_available && staged && !actions.confirming && (
+        {status.apply_available && staged && (
           <Button
             onClick={actions.ask}
             disabled={busy}
@@ -257,12 +257,11 @@ export function Version({
       </p>
       {actions.confirming && staged && status.apply_available && (
         <ApplyConfirm
-          version={staged.version}
-          low={low}
-          lowerOk={actions.lowerOk}
-          onLowerOk={actions.setLowerOk}
+          title={t("updates.confirm.title", { version: staged.version })}
+          text={t("updates.confirm.text", { version: staged.version })}
+          lowerLabel={low ? t("updates.lower.confirm", { toLevel: channelName(low.to_level) }) : undefined}
           busy={busy}
-          onApply={actions.apply}
+          onConfirm={actions.apply}
           onCancel={actions.cancel}
         />
       )}

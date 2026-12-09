@@ -15,7 +15,7 @@ export const PROTOCOL = 1;
 // The CSS variables of the dashboard's theme that a page may use.
 export const THEME_VARS = [
   "--bg", "--surface", "--surface-2", "--surface-deep", "--ink", "--muted", "--faint", "--line", "--line-2",
-  "--ok", "--warn", "--crit", "--info", "--off", "--series-1", "--series-2", "--f-body", "--f-mono",
+  "--ok", "--warn", "--crit", "--info", "--off", "--series-1", "--series-2", "--chart-disk", "--shadow-card", "--f-body", "--f-mono",
 ] as const;
 
 // readTheme gives the current value of each variable, for the page to apply.

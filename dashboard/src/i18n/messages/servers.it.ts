@@ -141,6 +141,11 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.widget.disk.description": "Quanto è pieno ogni disco.",
   "servers.widget.uptime.title": "Uptime",
   "servers.widget.uptime.description": "Da quanto tempo il server è in funzione.",
+  "servers.widget.mesh.title": "Salute della mesh",
+  "servers.widget.mesh.description": "Nodi online e aggiornamenti in attesa, a colpo d'occhio.",
+  "servers.widget.mesh.online": "Nodi online",
+  "servers.widget.mesh.onlineLabel": "{online} nodi online su {total}",
+  "servers.widget.mesh.updates": "Aggiornamenti disponibili",
   "servers.widget.agents.title": "Nodi",
   "servers.widget.agents.description": "I server connessi con il loro stato, l'ultimo heartbeat e l'uptime.",
 

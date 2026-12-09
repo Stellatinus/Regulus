@@ -56,6 +56,7 @@ const rowOf = (agent: Agent, online: boolean): ServerRow => ({
   version: agent.version,
   isHub: agent.id === HUB_ID,
   updateOnly: agent.update_only === true,
+  reportedAt: agent.version ? (agent.connected_at ?? agent.last_seen_at ?? null) : null,
 });
 
 function Full({ agent, online }: { agent: Agent; online: boolean }) {
@@ -70,7 +71,6 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"security" | "all" | null>(null);
-  const [lowerOk, setLowerOk] = useState(false);
   // The packages the node had when the last apply started, to say afterwards
   // which are done and which stayed.
   const [before, setBefore] = useState<AptPackage[] | null>(null);
@@ -89,7 +89,7 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
   // "Update all": when the apt run it waited for has ended well, Mesh starts.
   const thenMeshRef = useRef(false);
   const wasRunning = useRef(false);
-  const meshRunRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const meshRunRef = useRef<(lowerOk?: boolean) => Promise<void>>(() => Promise.resolve());
   const load = useCallback((signal: AbortSignal) => {
     fetchUpdates(signal).then(setStatus, () => undefined);
     fetchRollout(signal).then(setRollout, () => undefined);
@@ -133,7 +133,9 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
       setBusy(false);
     }
   };
-  const meshRun = async () => {
+  // lowerOk is the yes given in the Mesh card's dialog to a move to a less
+  // stable level; the step chained after "Update all" never has it (#693).
+  const meshRun = async (lowerOk = false) => {
     setError("");
     setBusy(true);
     try {
@@ -185,7 +187,8 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
             variant="action"
             disabled={working}
             onClick={() => {
-              thenMeshRef.current = true;
+              // A move to a less stable level needs its own yes, in the Mesh card.
+              thenMeshRef.current = cand?.lowers_level !== true;
               startApply("all");
             }}
           >
@@ -228,9 +231,7 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
           status={status}
           rollout={rollout}
           busy={working}
-          lowerOk={lowerOk}
-          onLowerOk={setLowerOk}
-          onUpdate={() => void meshRun()}
+          onUpdate={(lowers) => void meshRun(lowers)}
           onHubUpdate={() => {
             window.location.hash = "#/settings/updates";
           }}

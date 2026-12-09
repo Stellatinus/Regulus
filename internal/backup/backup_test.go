@@ -290,11 +290,11 @@ func TestRestoreMigratesForwardAndRefusesANewerSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer closeAll()
-	// Schema 17 is before the alerts, their channels, the API tokens, the metrics history and the quick commands.
+	// Schema 17 is before the alerts, their channels, the API tokens, the metrics history, the quick commands and the profiles.
 	var old []storage.ImportTable
 	for _, tb := range tables {
 		switch tb.Name {
-		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels", "node_ssh", "terminal_quick_commands":
+		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels", "node_ssh", "terminal_quick_commands", "user_profiles":
 		case "agents":
 			old = append(old, dropColumns(tb, "cert_prev_serial", "cert_prev_until")) // schema 22 (#128)
 		default:

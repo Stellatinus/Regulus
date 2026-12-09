@@ -71,6 +71,19 @@ func appsHandler(n AppsNodes) http.HandlerFunc {
 	}
 }
 
+// appsRuntimesHandler serves GET /api/apps/runtimes: the container runtime of
+// every connected node in one answer, so that the Apps page can say which
+// machines have no Docker (#795).
+func appsRuntimesHandler(n AppsNodes) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if n == nil {
+			noApps(w)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, map[string]any{"nodes": n.AppsRuntimes(r.Context())})
+	}
+}
+
 // appsStatus is the HTTP status of a refusal of the apps, by its code.
 func appsStatus(err error) int {
 	var e *apps.Error

@@ -9,6 +9,7 @@ import { AdminTabs } from "./AdminTabs";
 import { Dock } from "./Dock";
 import { Notch } from "./Notch";
 import { Page } from "./Page";
+import { StaleNotice } from "./StaleNotice";
 
 // Shell is the frame of the signed-in dashboard: the notch on top (brand,
 // online count, live state, settings, account), the current page, and the dock
@@ -22,6 +23,7 @@ export function Shell({ user, signOut }: Session) {
       <Notch user={user} signOut={signOut} />
       <main className="main-container">
         <CertificateBanner />
+        <StaleNotice />
         {admin && <AdminTabs user={user} />}
         <Suspense fallback={<Notice kind="success">{t("auth.loading")}</Notice>}>
           <Page route={route} user={user} />

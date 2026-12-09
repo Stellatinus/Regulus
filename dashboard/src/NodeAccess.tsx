@@ -18,6 +18,7 @@ type SshView = { kind: "loading" } | { kind: "error"; message: string } | { kind
 export function TerminalPart({ agent }: { agent: Agent }) {
   const t = useT();
   const allowed = useCan("terminal.open");
+  const canSettings = useCan("settings.view");
   const [again, setAgain] = useState(0);
   // The answer for one node and one check; an older one counts as loading.
   const key = `${agent.id}:${again}`;
@@ -37,7 +38,13 @@ export function TerminalPart({ agent }: { agent: Agent }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, allowed]);
 
-  if (allowed && ssh.kind === "ok" && ssh.status.state === "on") return <TerminalsPart agent={agent} />;
+  // On plain HTTP from another machine the hub refuses every terminal request
+  // (docs/node-access.md): the action is shown off, with why and how to get
+  // HTTPS, instead of failing after the click (#710). The hub decides, since
+  // it knows its trusted proxy and the Settings switch; the page's own
+  // protocol only backs that up with an older hub that does not say.
+  const insecure = ssh.kind === "ok" && (ssh.status.terminal_insecure === true || (ssh.status.terminal_insecure === undefined && !window.isSecureContext && !isLoopbackHost(window.location.hostname)));
+  if (allowed && ssh.kind === "ok" && ssh.status.state === "on" && !insecure) return <TerminalsPart agent={agent} />;
 
   const name = displayName(agent).toLowerCase();
   const recheck = (
@@ -65,6 +72,9 @@ export function TerminalPart({ agent }: { agent: Agent }) {
         <span role="alert">{t("nodes.terminal.card.loadError", { message: ssh.message })}</span>
       </StateCard>
     );
+  } else if (insecure && ssh.status.state === "on") {
+    pill = { cls: "stale", text: t("nodes.terminal.pill.needsHttps") };
+    card = <HttpsCard recheck={recheck} canSettings={canSettings} />;
   } else if (ssh.status.state === "unsupported") {
     pill = { cls: "stale", text: t("nodes.terminal.pill.unsupported") };
     card = <StateCard title={t("nodes.terminal.card.unsupportedTitle")}>{t("nodes.terminal.card.unsupportedBody")}</StateCard>;
@@ -118,6 +128,48 @@ export function TerminalPart({ agent }: { agent: Agent }) {
         {card}
       </div>
     </div>
+  );
+}
+
+// isLoopbackHost: the page is served by this very machine (localhost, 127.x, ::1).
+const isLoopbackHost = (host: string) => host === "localhost" || host === "[::1]" || host === "::1" || /^127\./.test(host);
+
+// Where "Reaching the dashboard" explains HTTPS, until Regulus has a site of its own (#666).
+export const HTTPS_DOC_URL = "https://github.com/Stellatinus/Regulus/blob/main/docs/installation.md#reaching-the-dashboard";
+
+// HttpsCard is the card of a terminal the browser cannot use because the
+// dashboard is on plain HTTP (#710): a disabled New terminal, the reason, and
+// how to get HTTPS. Terminal bytes never cross plain HTTP unless an
+// administrator accepted that in Settings, Security.
+function HttpsCard({ recheck, canSettings }: { recheck: ReactNode; canSettings: boolean }) {
+  const t = useT();
+  return (
+    <StateCard title={t("nodes.terminal.card.httpsTitle")} action={recheck}>
+      <p>{t("nodes.terminal.card.httpsBody")}</p>
+      <ol className="ssh-steps">
+        <li>{t("nodes.terminal.card.httpsStep1")}</li>
+        <li>{t("nodes.terminal.card.httpsStep2")}</li>
+        <li>{t("nodes.terminal.card.httpsStep3")}</li>
+      </ol>
+      <p>
+        <a href={HTTPS_DOC_URL} target="_blank" rel="noreferrer">
+          {t("nodes.terminal.card.httpsDocs")}
+        </a>
+        {canSettings && (
+          <>
+            {" · "}
+            <a href="#/settings/security">{t("nodes.terminal.card.httpsSettings")}</a>
+          </>
+        )}
+      </p>
+      <Button disabled aria-describedby="terminal-https-reason" title={t("nodes.terminal.card.httpsReason")}>
+        {t("nodes.terminal.tabs.new")}
+      </Button>
+      <span id="terminal-https-reason" className="muted">
+        {" "}
+        {t("nodes.terminal.card.httpsReason")}
+      </span>
+    </StateCard>
   );
 }
 

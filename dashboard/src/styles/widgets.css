@@ -109,3 +109,26 @@
   background: var(--crit);
 }
 
+
+/* Mesh health: KPI numbers (#874). */
+.kpi-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kpi strong {
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+
+.kpi span {
+  color: var(--muted);
+  font-size: 12.5px;
+}

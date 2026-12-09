@@ -2,7 +2,7 @@
 .panel {
   margin-top: 12px;
   max-width: 44rem;
-  padding: 14px 16px;
+  padding: calc(14px * var(--density, 1)) calc(16px * var(--density, 1));
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;

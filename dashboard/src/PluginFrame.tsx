@@ -104,10 +104,7 @@ export function PluginFrame({ plugin, node }: { plugin: PluginUI; node: string }
   const title = lang === "it" ? plugin.node_tab?.title.it : plugin.node_tab?.title.en;
   return (
     <div className="node-body single plugin-pane">
-      {/* The part's head as design v3.2 draws it for Disks: the section title; the cards below are the plugin's. */}
-      <div className="ws-section-head">
-        <span className="ws-section-title">{title ?? plugin.id}</span>
-      </div>
+      {/* No title here: the tab already carries the plugin's name, and the space under it is the plugin's (#688). */}
       {state.kind === "loading" && <p>{t("nodes.plugin.loading")}</p>}
       {state.kind === "error" && (
         <div className="placeholder-pane" role="alert">
