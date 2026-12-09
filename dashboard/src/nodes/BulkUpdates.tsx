@@ -333,6 +333,12 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
     if (aptMine.status === "failed") return { label, text, percent: 100, tone: "failed", message };
     if (aptMine.status === "done") return { label, text, percent: 100, tone: "apt" };
     if (aptMine.status === "skipped") return { label, text, tone: "apt", message };
+    // While the server works, the package it is on and how far it is (#871).
+    const live = aptMine.status === "running" ? aptMine.progress : undefined;
+    if (live?.current) {
+      const percent = live.total > 0 ? Math.round((live.done.length / live.total) * 100) : undefined;
+      return { label, text: t("updates.apt.run.nowShort", { name: live.current }), percent, tone: "apt" };
+    }
     return { label, text, tone: "apt" };
   };
 

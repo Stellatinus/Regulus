@@ -37,6 +37,35 @@ const apt = (info: AptServer | undefined, r: ServerRow = row()) => (
   <AptCard row={r} info={info} run={null} busy={false} onRefresh={vi.fn()} onUpgrade={vi.fn()} />
 );
 
+describe("choosing packages in the apt card (#711)", () => {
+  it("hands the ticked packages to the page, which opens the confirmation", async () => {
+    const onSelected = vi.fn();
+    render(<AptCard row={row()} info={server({ selectable: true })} run={null} busy={false} onRefresh={vi.fn()} onUpgrade={vi.fn()} onUpgradeSelected={onSelected} />);
+    await userEvent.click(screen.getByRole("button", { name: "Choose packages" }));
+    await userEvent.click(screen.getByRole("button", { name: "Select security (2)" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /tzdata/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Upgrade selected (3)" }));
+    expect(onSelected).toHaveBeenCalledWith(["libssl3", "openssh-server", "tzdata"]);
+  });
+
+  it("offers no choice where the page gives no handler (the group bar), and says an old agent is too old", () => {
+    const { rerender } = render(apt(server({ selectable: true })));
+    expect(screen.queryByRole("button", { name: "Choose packages" })).not.toBeInTheDocument();
+    rerender(<AptCard row={row()} info={server()} run={null} busy={false} onRefresh={vi.fn()} onUpgrade={vi.fn()} onUpgradeSelected={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Choose packages" })).toBeDisabled();
+  });
+
+  it("speaks Italian", async () => {
+    window.localStorage.setItem("regulus.language", "it");
+    render(<AptCard row={row()} info={server({ selectable: true })} run={null} busy={false} onRefresh={vi.fn()} onUpgrade={vi.fn()} onUpgradeSelected={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Scegli i pacchetti" }));
+    expect(screen.getByRole("button", { name: "Seleziona sicurezza (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aggiorna i selezionati (0)" })).toBeDisabled();
+    expect(screen.getByRole("searchbox", { name: "Cerca pacchetti" })).toBeInTheDocument();
+    window.localStorage.clear();
+  });
+});
+
 describe("the apt card", () => {
   it("shows the packages, the security ones, the held ones and the package tags", () => {
     render(apt(server()));

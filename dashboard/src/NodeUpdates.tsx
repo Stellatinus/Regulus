@@ -15,7 +15,9 @@ import {
   stopApt,
   type Agent,
   type AptPackage,
+  type AptProgress,
   type AptRun,
+  type AptScope,
   type AptStatus,
   type RolloutStatus,
   type UpdateStatus,
@@ -94,7 +96,9 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
   const [apt, setApt] = useState<AptStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState<"security" | "all" | null>(null);
+    const [confirm, setConfirm] = useState<AptScope | null>(null);
+  // The packages ticked in the apt card, for the scope "selected" (#711).
+  const [selection, setSelection] = useState<Record<string, string[]>>({});
   // The units of a remote agent (#643, #707, #791): not the hub's own server,
   // which has its installation check, and not a server that is off.
   const showUnits = online && agent.id !== HUB_ID && agent.role !== "hub";
@@ -196,7 +200,7 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
 
   const pending = (ready && ready.upgradable > 0 ? 1 : 0) + (cand ? 1 : 0);
   const working = aptRunning || meshRunning || busy;
-  const startApply = (scope: "security" | "all") => setConfirm(scope);
+  const startApply = (scope: Exclude<AptScope, "selected">) => setConfirm(scope);
 
   if (status === null) {
     return (
@@ -235,11 +239,16 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
           busy={working}
           onRefresh={() => void run(() => refreshApt([agent.id]))}
           onUpgrade={startApply}
+          onUpgradeSelected={(names) => {
+            setSelection({ [agent.id]: names });
+            setConfirm("selected");
+          }}
         />
         {before && mineApt && (
           <AptSteps
             packages={before}
             remaining={ready?.packages ?? []}
+            progress={mineApt.progress}
             run={apt?.run ?? null}
             agentId={agent.id}
             onStop={() => void run(stopApt)}
@@ -279,6 +288,7 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
       {confirm && apt && (
         <ApplyDialog
           scope={confirm}
+          selection={selection}
           rows={[row]}
           maintenance={apt.window}
           aptOf={(id) => (id === agent.id ? info : undefined)}
@@ -290,10 +300,13 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
           onApply={(ids) => {
             const scope = confirm;
             setConfirm(null);
+            const chosen = new Set(selection[agent.id] ?? []);
             setBefore(
-              (info?.packages ?? []).filter((p) => scope === "all" || p.security),
+              (info?.packages ?? []).filter((p) =>
+                scope === "selected" ? chosen.has(p.name) : scope === "all" || p.security,
+              ),
             );
-            void run(() => applyApt(ids, scope, true));
+            void run(() => applyApt(ids, scope, true, scope === "selected" ? selection : undefined));
           }}
         />
       )}
@@ -302,13 +315,16 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
 }
 
 // AptSteps lists the packages an apply was asked to upgrade, and says for each
-// whether it is done. The agent reports the result of the whole run, not each
-// package as it goes (#871), so while it works every package is
-// "waiting" under one moving bar, and when the run ends the packages that are
-// no longer upgradable are marked updated and the ones that stayed say so.
+// whether it is done. While it works the root helper reports the package apt is
+// on and the ones it has finished (#871), which the hub keeps with the run and
+// this list shows as it changes: done, being installed now, waiting. An agent
+// that does not report them (an older one) leaves every package "waiting" under
+// one moving bar. When the run ends the packages that are no longer upgradable
+// are marked updated and the ones that stayed say so.
 function AptSteps({
   packages,
   remaining,
+  progress,
   run,
   agentId,
   onStop,
@@ -316,6 +332,7 @@ function AptSteps({
 }: {
   packages: AptPackage[];
   remaining: AptPackage[];
+  progress?: AptProgress;
   run: AptRun | null;
   agentId: string;
   onStop: () => void;
@@ -329,6 +346,11 @@ function AptSteps({
   if (packages.length === 0 || run?.kind !== "apply") return null;
   const shown = packages.slice(0, LIST_SHOWN);
   const updated = packages.filter((p) => !left.has(p.name)).length;
+  const doneNow = new Set(progress?.done ?? []);
+  // Live: what the helper says it has finished, and what it is on.
+  const live = running && progress !== undefined;
+  const total = progress?.total || packages.length;
+  const percent = Math.min(100, Math.round(((progress?.done.length ?? 0) / Math.max(1, total)) * 100));
   return (
     <div className="update-card" role="group" aria-label={t("nodes.updates.steps.label")}>
       <div className="update-card-head">
@@ -339,7 +361,9 @@ function AptSteps({
               <StatusBadge variant="pill" tone="ok">{t("nodes.updates.steps.done", { done: updated, total: packages.length })}</StatusBadge>
             )}
           </div>
-          <p className="update-desc">{running ? t("nodes.updates.steps.working") : t("nodes.updates.steps.result")}</p>
+          <p className="update-desc">
+            {running ? t(live ? "nodes.updates.steps.workingLive" : "nodes.updates.steps.working") : t("nodes.updates.steps.result")}
+          </p>
         </div>
         {running && (
           <Button variant="action" disabled={busy} onClick={onStop}>
@@ -349,14 +373,32 @@ function AptSteps({
       </div>
       {running && (
         <div className="update-progress-box">
-          <div className="progress-track indeterminate">
-            <div className="progress-fill" style={{ background: "var(--accent-apt)" }} />
+          <div className={live ? "progress-track" : "progress-track indeterminate"}>
+            <div
+              className="progress-fill"
+              style={live ? { background: "var(--accent-apt)", width: `${percent}%` } : { background: "var(--accent-apt)" }}
+            />
           </div>
         </div>
       )}
+      {live && (
+        <p className="update-desc apt-live" role="status">
+          {progress?.current
+            ? t("nodes.updates.steps.now", { name: progress.current, done: progress.done.length, total })
+            : t("nodes.updates.steps.between", { done: progress?.done.length ?? 0, total })}
+        </p>
+      )}
       <ul className="apt-steps">
         {shown.map((p) => {
-          const state = running ? "waiting" : left.has(p.name) ? "stayed" : "updated";
+          const state = running
+            ? live && doneNow.has(p.name)
+              ? "updated"
+              : live && progress?.current === p.name
+                ? "current"
+                : "waiting"
+            : left.has(p.name)
+              ? "stayed"
+              : "updated";
           return (
             <li key={p.name} className={`apt-step ${state}`}>
               <span className="mono">{p.name}</span>

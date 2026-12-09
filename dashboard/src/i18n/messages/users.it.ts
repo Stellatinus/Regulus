@@ -292,6 +292,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "{servers} server, solo aggiornamenti di sicurezza",
   "users.detail.code.apt_apply_all":
     "{servers} server, tutti gli aggiornamenti",
+  "users.detail.code.apt_apply_selected":
+    "{servers} server, pacchetti scelti (i nomi non sono registrati)",
   "users.detail.code.apt_refreshed":
     "liste aggiornate: {upgradable} da aggiornare, {security} di sicurezza",
   "users.detail.code.apt_upgraded":

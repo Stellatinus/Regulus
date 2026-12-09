@@ -283,6 +283,68 @@ describe("General, as design v3.2 draws it", () => {
     expect(steps).toHaveTextContent("1 of 2 updated");
   }, 12000);
 
+  it("chooses packages in the apt card and upgrades only those, after a dry run of exactly those (#711)", async () => {
+    aptStatus = { servers: [aptServer({ selectable: true })], run: null };
+    const u = userEvent.setup();
+    await openWindow(web);
+    await u.click(await screen.findByRole("button", { name: "Choose packages" }));
+    // Nothing is ticked: nothing can be upgraded yet.
+    expect(screen.getByRole("button", { name: "Upgrade selected (0)" })).toBeDisabled();
+    const list = within(screen.getByRole("list", { name: "Packages of Web to upgrade" }));
+    expect(list.getAllByRole("checkbox")).toHaveLength(2);
+    // The search narrows the list; the shortcuts tick a group.
+    await u.type(screen.getByRole("searchbox", { name: "Search packages" }), "cur");
+    expect(list.getAllByRole("checkbox")).toHaveLength(1);
+    await u.clear(screen.getByRole("searchbox", { name: "Search packages" }));
+    await u.click(screen.getByRole("button", { name: "Select security (1)" }));
+    expect(list.getByRole("checkbox", { name: /openssl/ })).toBeChecked();
+    expect(list.getByRole("checkbox", { name: /curl/ })).not.toBeChecked();
+    await u.click(screen.getByRole("button", { name: "Select all (2)" }));
+    await u.click(list.getByRole("checkbox", { name: /openssl/ }));
+    expect(screen.getByRole("button", { name: "Upgrade selected (1)" })).toBeEnabled();
+
+    await u.click(screen.getByRole("button", { name: "Upgrade selected (1)" }));
+    const dialog = await screen.findByRole("dialog", { name: "Upgrade the chosen packages" });
+    expect(dialog).toHaveTextContent("curl: 8.4 → 8.5");
+    expect(dialog).not.toHaveTextContent("openssl");
+    expect(dialog).toHaveTextContent("only the packages you chose");
+    await u.click(within(dialog).getByRole("button", { name: /^Apply/ }));
+    expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apt/apply", body: { agents: ["web1"], scope: "selected", confirm: true, packages: { web1: ["curl"] } } });
+  }, 15000);
+
+  it("says an older agent cannot upgrade chosen packages, and offers no choice for it", async () => {
+    aptStatus = { servers: [aptServer()], run: null };
+    await openWindow(web);
+    const choose = await screen.findByRole("button", { name: "Choose packages" });
+    expect(choose).toBeDisabled();
+    expect(choose).toHaveAttribute("title", expect.stringMatching(/too old to upgrade chosen packages/));
+    expect(screen.queryByRole("button", { name: /Upgrade selected/ })).not.toBeInTheDocument();
+  });
+
+  it("shows the package apt is installing and the ones done while the run goes on, without a reload (#871)", async () => {
+    aptStatus = { servers: [aptServer({ selectable: true })], run: null };
+    const u = userEvent.setup();
+    await openWindow(web);
+    await u.click(await screen.findByRole("button", { name: /Upgrade all/ }));
+    await u.click(await screen.findByRole("button", { name: /^Apply/ }));
+    // The hub's next answers: the helper is on curl and openssl is done, then it is over.
+    const running = (progress: object) => ({
+      servers: [aptServer({ selectable: true })],
+      run: { kind: "apply", scope: "all", state: "running", servers: [{ id: "web1", status: "running", progress }], started_at: now, finished_at: null },
+    });
+    aptStatus = running({ current: "curl", done: ["openssl"], total: 2, finished: false });
+    const steps = await screen.findByRole("group", { name: "Packages of this update" }, { timeout: 7000 });
+    await waitFor(() => expect(steps).toHaveTextContent("Installing curl (1 of 2 done)"), { timeout: 7000 });
+    expect(within(steps).getByText("openssl").closest("li")).toHaveTextContent("updated");
+    expect(within(steps).getByText("curl").closest("li")).toHaveTextContent("installing");
+    expect(steps).toHaveTextContent("Each package is marked as the server finishes it");
+    aptStatus = {
+      servers: [aptServer({ upgradable: 0, security: 0, packages: [] })],
+      run: { kind: "apply", scope: "all", state: "done", servers: [{ id: "web1", status: "done", progress: { done: ["openssl", "curl"], total: 2, finished: true } }], started_at: now, finished_at: now },
+    };
+    await waitFor(() => expect(steps).toHaveTextContent("2 of 2 updated"), { timeout: 7000 });
+  }, 20000);
+
   it("shows a person without core.update only the version of the node", async () => {
     await openWindow(web, [web], { ...admin, role: "viewer", permissions: ["servers.read"] });
     expect(screen.queryByRole("button", { name: "Update Mesh" })).not.toBeInTheDocument();

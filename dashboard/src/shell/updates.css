@@ -182,3 +182,48 @@ button.node-power {
 .apt-step.stayed .apt-step-state {
   color: var(--amber-ink);
 }
+
+/* A list to tick packages from (components/PickList.tsx, the apt card). */
+.pick-list {
+  margin-top: 10px;
+}
+.pick-list-search {
+  width: auto;
+  min-width: 12rem;
+  max-width: 16rem;
+}
+.pick-list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pick-list-items {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pick-list-item {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--surface-deep);
+  font-size: 12px;
+}
+.pick-list-item.security {
+  border-left: 2px solid var(--warn);
+}
+.apt-live {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.apt-step.current .apt-step-state {
+  color: var(--accent-apt);
+}
+.apt-step.current {
+  outline: 1px solid var(--accent-apt);
+}

@@ -217,7 +217,7 @@ func (a aptHandlers) reply(w http.ResponseWriter, ok int, st AptStatus, err erro
 		writeJSONBody(w, ok, st)
 	case errors.Is(err, ErrAptRunning), errors.Is(err, ErrAptNothing), errors.Is(err, ErrAptRefreshRequired), errors.Is(err, ErrAptServer):
 		writeJSONErr(w, http.StatusConflict, err)
-	case errors.Is(err, ErrAptNoServers), errors.Is(err, ErrAptConfirm), errors.Is(err, errAptScope):
+	case errors.Is(err, ErrAptNoServers), errors.Is(err, ErrAptConfirm), errors.Is(err, errAptScope), errors.Is(err, ErrAptNoPackages), errors.Is(err, ErrAptPackage):
 		writeJSONErr(w, http.StatusBadRequest, err)
 	default:
 		writeInternal(w)

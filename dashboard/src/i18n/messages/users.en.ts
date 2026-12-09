@@ -279,6 +279,8 @@ export const users = {
   "users.detail.code.apt_apply_security":
     "{servers} servers, security updates only",
   "users.detail.code.apt_apply_all": "{servers} servers, all updates",
+  "users.detail.code.apt_apply_selected":
+    "{servers} servers, chosen packages (the names are not recorded)",
   "users.detail.code.apt_refreshed":
     "lists refreshed: {upgradable} to upgrade, {security} of them security",
   "users.detail.code.apt_upgraded":

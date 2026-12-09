@@ -349,6 +349,9 @@ const HUB_ERROR_CODES = new Set([
   "apt_scope",
   "apt_refresh_required",
   "apt_server_unavailable",
+  "apt_no_packages",
+  "apt_unknown_package",
+  "apt_selection_unsupported",
   "port_invalid",
   "agents_on",
   "agents_in_config",
@@ -1520,8 +1523,12 @@ export interface AptServer {
   security: number;
   held: number;
   reboot_required: boolean;
-  // At most 200, security updates first.
+  // At most 200, security updates first. Held packages and the package named
+  // "regulus" are never in it.
   packages: AptPackage[];
+  // The agent can upgrade only the packages it is told to (#711). Missing on
+  // an older agent: the card says it is too old for a chosen upgrade.
+  selectable?: boolean;
   // The lists were refreshed within the last hour: an apply needs it.
   fresh: boolean;
 }
@@ -1533,6 +1540,17 @@ export type AptRunServerStatus =
   | "failed"
   | "skipped";
 
+// What the root helper is doing on a server during an apply (#871): the
+// package being installed and the ones finished. Missing when the agent does
+// not report each package (an older one).
+export interface AptProgress {
+  current?: string;
+  done: string[];
+  // How many packages the operation upgrades; 0 when it is not known.
+  total: number;
+  finished: boolean;
+}
+
 export interface AptRunServer {
   id: string;
   hostname?: string;
@@ -1540,11 +1558,14 @@ export interface AptRunServer {
   message?: string;
   code?: string;
   args?: Record<string, string>;
+  // How many packages were chosen on this server (scope "selected").
+  selected?: number;
+  progress?: AptProgress;
 }
 
 export interface AptRun {
   kind: "refresh" | "apply";
-  scope?: "security" | "all";
+  scope?: AptScope;
   state: "running" | "done" | "failed" | "stopped";
   servers: AptRunServer[];
   started_by?: string;
@@ -1567,15 +1588,21 @@ export const fetchApt = (signal?: AbortSignal) =>
 export const refreshApt = (agents: string[]) =>
   request<AptStatus>("POST", "/api/updates/apt/refresh", { agents });
 
+export type AptScope = "security" | "all" | "selected";
+
+// packages (by server id) goes with the scope "selected" and with no other:
+// only those packages are upgraded (#711).
 export const applyApt = (
   agents: string[],
-  scope: "security" | "all",
+  scope: AptScope,
   confirm: boolean,
+  packages?: Record<string, string[]>,
 ) =>
   request<AptStatus>("POST", "/api/updates/apt/apply", {
     agents,
     scope,
     confirm,
+    ...(packages ? { packages } : {}),
   });
 
 export const stopApt = () =>

@@ -89,6 +89,7 @@ const (
 	CodeAptRefreshStarted = "apt_refresh_started" // servers
 	CodeAptApplySecurity  = "apt_apply_security"  // servers
 	CodeAptApplyAll       = "apt_apply_all"       // servers
+	CodeAptApplySelected  = "apt_apply_selected"  // servers (never the package names, #711)
 	CodeAptRefreshed      = "apt_refreshed"       // upgradable, security
 	CodeAptUpgraded       = "apt_upgraded"        // upgradable, security (what is left)
 	CodeAptFailed         = "apt_failed"          // op, detail: the helper's own text, English
