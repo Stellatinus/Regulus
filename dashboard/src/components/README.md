@@ -20,7 +20,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
 | `Field`, `Hint`, `SettingRow`, `Switch`, `Choice` | a label with its control, hints, a Settings row, an on/off switch, an option |
 | `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
-| `StatusBadge` | a state as a dot and a word (`state`) |
+| `StatusBadge` | every badge: `variant` status (dot and word, `state`), pill (tinted word, `tone` ok/warn/crit/mesh/apt/neutral, or `state` with a dot), tag (neutral monospace: a package, a permission; `onClick` makes it a button), role (a node type's colour) |
 | `FactList` | name and value rows |
 | `EmptyState` | what a list shows when it is empty |
 | `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |

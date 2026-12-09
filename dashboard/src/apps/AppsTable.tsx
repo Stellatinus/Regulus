@@ -1,6 +1,6 @@
 import { type AppsApp } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Table } from "../components";
+import { Button, StatusBadge, Table } from "../components";
 import { loadAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { portText } from "../AppsShared";
 
@@ -27,7 +27,11 @@ export function AppsTable({ apps, disabled, onControl, onRemove, node, onRequest
           header: t("apps.column.state"),
           render: (a) => {
             const sev = a.status === "running" ? "connected" : a.status === "stopped" ? "stale" : "offline";
-            return <span className={`status-pill ${sev}`}>{t(`apps.state.${a.status}` as MessageKey)}</span>;
+            return (
+              <StatusBadge variant="pill" state={sev} dot={false}>
+                {t(`apps.state.${a.status}` as MessageKey)}
+              </StatusBadge>
+            );
           },
         },
         {

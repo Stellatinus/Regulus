@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { type StorePlugin, type StoreVersion } from "../api";
 import { useT } from "../i18n";
-import { Button } from "../components";
+import { Button, StatusBadge } from "../components";
 import { Action, needsOf, offered } from "./logic";
 
 // ActionConfirm is what a card's button asks before it acts: the permissions
@@ -61,7 +61,7 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
           <ul className="plain">
             {v.permissions.map((perm) => (
               <li key={perm.id}>
-                <code className="pkg-tag">{perm.id}</code> {perm.description}
+                <StatusBadge variant="tag" as="code">{perm.id}</StatusBadge> {perm.description}
               </li>
             ))}
           </ul>
@@ -76,9 +76,9 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
         ) : (
           <div className="prereq-pills">
             {needs.map((n) => (
-              <span key={n.capability} className="pkg-tag">
+              <StatusBadge key={n.capability} variant="tag">
                 {n.optional ? t("store.detail.needsOptional", { capability: n.capability }) : n.capability}
-              </span>
+              </StatusBadge>
             ))}
           </div>
         )}

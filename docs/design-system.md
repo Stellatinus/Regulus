@@ -166,7 +166,7 @@ The new Dashboard, the corrected Settings screens the maintainer is still testin
 
 The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everything the interface repeats is a component in `dashboard/src/components/`, and each single piece of a screen is a component too.** Import from `./components`.
 
-- **One component with variants, not many components.** A button is `Button` with a `variant`; a card is `Card`; a status word is `Pill` with a `tone`. Do not write `Button1`, `Button2` or a page-local copy. If a variant is missing, add it to the component.
+- **One component with variants, not many components.** A button is `Button` with a `variant`; a card is `Card`; a status word, a package name or a node type is `StatusBadge` with a `variant` (status, pill, tag, role) and a `tone`; its CSS is `shell/badge.css`. Do not write `Button1`, `Button2` or a page-local copy. If a variant is missing, add it to the component.
 - **Use what exists.** Look in `components/` before writing markup or CSS. A new component adds to the set; it does not redraw in another look something that exists, unless there is a strict need that the pull request states.
 - **The look is V4's** (`regulus-console-v4.html`); classes and values map to the tokens in `styles/tokens.css`.
 - **No data and no strings in a component.** Pages fetch; texts come as props or through `useT()`.

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type UpdateStatus } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, Notice } from "../components";
+import { Button, Notice, StatusBadge } from "../components";
 import type { ServerRow } from "./rows";
 
 // NodeRelease is the "Check now" of the Regulus release, in the Updates hub of
@@ -44,7 +44,7 @@ export function NodeRelease({
           <div className="update-title-row">
             <span className="dot-indicator" style={{ background: "var(--accent-mesh)" }} />
             <span className="update-title">{t("nodes.updates.release.title")}</span>
-            {available && latest && <span className="upd-pill mesh">{latest.version}</span>}
+            {available && latest && <StatusBadge variant="pill" tone="mesh">{latest.version}</StatusBadge>}
           </div>
           <p className="update-desc">{t("nodes.updates.release.desc")}</p>
         </div>

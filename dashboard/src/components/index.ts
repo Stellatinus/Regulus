@@ -12,7 +12,7 @@ export { Card } from "./Card";
 export { PageHeader } from "./PageHeader";
 export { Field, Hint, SettingRow, Switch, Choice } from "./Field";
 export { Notice, type NoticeKind } from "./Notice";
-export { StatusBadge, type StatusState } from "./StatusBadge";
+export { StatusBadge, type BadgeTone, type StatusState } from "./StatusBadge";
 export { FactList } from "./FactList";
 export { EmptyState } from "./EmptyState";
 export { Tag, type TagVariant } from "./Tag";

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import type { Session } from "../session";
-import { Button, icons } from "../components";
+import { Button, icons, StatusBadge } from "../components";
 
 export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
   const t = useT();
@@ -47,7 +47,7 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
           </div>
           <div className="account-card-badge-row">
             <span>{t("shell.accessLevel")}</span>
-            <span className="badge-role">{user.role}</span>
+            <StatusBadge variant="pill" tone="mesh">{user.role}</StatusBadge>
           </div>
         </div>
         <a className="menu-item" role="menuitem" href="#/settings" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}>
