@@ -1,0 +1,32 @@
+/* ---------- step-up dialog (StepUp.tsx) ---------- */
+dialog.modal::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(var(--modal-blur));
+}
+
+.modal {
+  /* A native dialog: centered by the browser, in the top layer. */
+  width: calc(100% - 32px);
+  max-width: 26rem;
+  padding: 18px 20px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+}
+
+.modal h2 {
+  margin-top: 0;
+}
+
+.modal label {
+  display: block;
+  margin-top: 10px;
+}
+
+.modal input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+

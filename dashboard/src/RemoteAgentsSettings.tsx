@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { displayName } from "./AgentList";
 import { disableRemoteAgents, fetchAgentListener, type AgentListener } from "./api";
 import { useT } from "./i18n";
-import { useRoster } from "./LiveProvider";
+import { useRoster } from "./live";
 import { useCan } from "./session";
 import { Card, ConfirmButton, Hint, Notice } from "./components";
 import { errorMessage } from "./useApiList";

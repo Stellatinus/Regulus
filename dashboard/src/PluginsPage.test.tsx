@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PluginsStatus, User } from "./api";
 import { FakeSocket } from "./fake-socket";
 import { LanguageProvider } from "./i18n";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { PluginsPage } from "./PluginsPage";
 import { SessionContext } from "./session";
 import { VIEWER_PERMISSIONS } from "./test-users";

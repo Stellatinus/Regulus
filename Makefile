@@ -1,4 +1,4 @@
-.PHONY: dashboard-html dashboard build lint test test-postgres test-one-connection smoke e2e browser-test fuzz proto proto-check proto-breaking clean
+.PHONY: dashboard-html dashboard build lint test test-postgres test-one-connection smoke e2e browser-test visual-compare fuzz proto proto-check proto-breaking clean
 
 # Build the dashboard into internal/webui/dist so it is embedded in the binary.
 dashboard:
@@ -69,6 +69,18 @@ e2e:
 # browser-test-artifacts/. See docs/development.md.
 browser-test: build
 	NODE_PATH="$${NODE_PATH:-$$(npm root -g)}" REGULUS_BIN=bin/regulus node --test scripts/browser-test/dashboard.test.mjs
+
+# The dashboard before and after a change, as screenshots (#847): builds the
+# dashboard and binary of REV (a git worktree) and of the working tree, starts a
+# real hub and agent for each, photographs every page (desktop and phone, dark
+# and light) and writes visual-compare-artifacts/ (before, after, diff,
+# report.md). Needs the same Playwright as browser-test. Takes several minutes.
+#   make visual-compare REV=main          flags: make visual-compare REV=main ARGS="--only nodes"
+# See docs/development.md, "Visual comparison".
+visual-compare:
+	@test -n "$(REV)" || { echo "usage: make visual-compare REV=<git revision>"; exit 2; }
+	cd scripts/browser-test && npm ci --ignore-scripts
+	NODE_PATH="$${NODE_PATH:-$$(npm root -g)}" node scripts/browser-test/compare.mjs --rev "$(REV)" $(ARGS)
 
 # Run every fuzz target for FUZZTIME each (the nightly Fuzz workflow uses 30s).
 # A plain `go test` already runs their seed corpora.

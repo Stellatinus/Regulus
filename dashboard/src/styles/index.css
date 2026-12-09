@@ -1,0 +1,21 @@
+/* The dashboard's tokens, base elements and shared pieces, in the order they must load (the cascade depends on it).
+   The shell, the nodes and the pages are in ../shell/index.css, which loads after this. */
+@import "./tokens.css"; /* The colour tokens: dark (default), light for the system preference, light for an explicit choice. */
+@import "./base.css"; /* Reset, typography and the base element rules (button, input, select, label...). */
+@import "./auth.css"; /* Sign in, setup and reset screens. */
+@import "./page.css"; /* Page title, page frame, scrim and reduced motion. */
+@import "./panels.css"; /* Panels and the dashboard blocks. */
+@import "./status.css"; /* Status badges: colour and a word. */
+@import "./chips.css"; /* Chips (permissions). */
+@import "./notices.css"; /* Notices and the inline confirmation of a destructive action. */
+@import "./lists.css"; /* Accounts and lists. */
+@import "./widgets.css"; /* Widgets. */
+@import "./charts.css"; /* Charts. */
+@import "./tables.css"; /* Tables, and the narrow-screen cards. */
+@import "./updates.css"; /* Updates. */
+@import "./db-state.css"; /* Database state banner. */
+@import "./row-actions.css"; /* Row actions menu on narrow screens. */
+@import "./command.css"; /* Read-only command with a Copy button. */
+@import "./error-boundary.css"; /* Last-resort error screen (RootBoundary). */
+@import "./step-up.css"; /* Step-up dialog (StepUp.tsx). */
+@import "./settings-card.css"; /* Title-row action, copyable command, settings card additions. */

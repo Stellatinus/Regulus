@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, User } from "./api";
 import { FakeSocket } from "./fake-socket";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { ServerPage } from "./nodes";
 import { agentCommand, installCommand, ServersPage } from "./nodes";
 import { SessionContext } from "./session";

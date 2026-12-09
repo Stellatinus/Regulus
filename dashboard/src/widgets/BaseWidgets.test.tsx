@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, MetricsPoint } from "../api";
 import { FakeSocket } from "../fake-socket";
-import { LiveProvider, retryDelay, STABLE_MS } from "../LiveProvider";
+import { LiveProvider, retryDelay, STABLE_MS } from "../live";
 import { CpuWidget, DiskWidget, MemoryWidget, NetworkWidget, SystemWidget, UptimeWidget } from "./BaseWidgets";
 import { registry } from "./index";
 import type { WidgetProps } from "./registry";
