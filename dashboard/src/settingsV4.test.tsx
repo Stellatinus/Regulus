@@ -5,6 +5,7 @@ import type { User } from "./api";
 import { LiveProvider } from "./live";
 import { SettingsPage } from "./SettingsPage";
 import { SessionContext } from "./session";
+import { ThemeProvider } from "./theme";
 import { ADMIN_PERMISSIONS } from "./test-users";
 
 // Settings as design V4 draws it (#863): what works, and what is drawn and
@@ -52,7 +53,9 @@ function renderAt(hash: string) {
   return render(
     <SessionContext.Provider value={{ user: admin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
       <LiveProvider>
-        <SettingsPage />
+        <ThemeProvider>
+          <SettingsPage />
+        </ThemeProvider>
       </LiveProvider>
     </SessionContext.Provider>,
   );
@@ -99,18 +102,36 @@ describe("Settings of design V4", () => {
     expect(screen.getByRole("combobox", { name: "Time zone of your account" })).toBeDisabled();
   });
 
-  it("draws the three themes disabled with the reason, and keeps the working mode and language", async () => {
+  // #866: the three dark themes and the density work, and are kept in this browser.
+  it("applies the theme and the density, keeps them, and makes the mode dark for a dark style", async () => {
+    window.localStorage.clear();
+    const user = userEvent.setup();
     renderAt("#/settings/appearance");
-    const regulus = screen.getByRole("button", { name: /Regulus Dark/ });
-    expect(regulus).toBeDisabled();
-    expect(regulus.closest("[title]")).toHaveAttribute("title", expect.stringContaining("not developed yet"));
-    expect(screen.getByRole("button", { name: /Obsidian OLED/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /Slate/ })).toBeDisabled();
-    const density = screen.getByRole("combobox", { name: "Layout density" });
-    expect(density).toBeDisabled();
-    expect(density).toHaveValue("standard");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Dark" }));
+    const root = document.documentElement;
+    expect(screen.getByRole("button", { name: /Regulus Dark/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Regulus Dark/ })).toHaveAttribute("aria-pressed", "true");
+    // Light mode, then a dark style: the mode becomes dark and the style applies.
+    await user.click(screen.getByRole("button", { name: "Light" }));
+    expect(root.getAttribute("data-theme")).toBe("light");
+    await user.click(screen.getByRole("button", { name: /Obsidian OLED/ }));
+    expect(screen.getByRole("button", { name: /Obsidian OLED/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Dark" })).toHaveAttribute("aria-pressed", "true");
+    expect(root.getAttribute("data-theme")).toBe("dark");
+    expect(root.getAttribute("data-style")).toBe("obsidian");
+    expect(window.localStorage.getItem("regulus.style")).toBe("obsidian");
+    await user.click(screen.getByRole("button", { name: /Slate/ }));
+    expect(root.getAttribute("data-style")).toBe("slate");
+    await user.click(screen.getByRole("button", { name: /Regulus Dark/ }));
+    expect(root.hasAttribute("data-style")).toBe(false);
+    // The density is a token: compact and relaxed set it, standard leaves it out.
+    const density = screen.getByRole("combobox", { name: "Layout density" });
+    expect(density).toHaveValue("standard");
+    await user.selectOptions(density, "compact");
+    expect(root.getAttribute("data-density")).toBe("compact");
+    expect(window.localStorage.getItem("regulus.density")).toBe("compact");
+    await user.selectOptions(density, "standard");
+    expect(root.hasAttribute("data-density")).toBe(false);
+    window.localStorage.clear();
   });
 
   it("shows three cards in Mesh updates: Regulus, apt packages and the system", async () => {

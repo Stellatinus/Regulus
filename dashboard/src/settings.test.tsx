@@ -155,7 +155,7 @@ describe("Settings", () => {
     ]);
     expect(within(nav).getByRole("link", { name: "Appearance and language" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByLabelText("Language")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Layout density" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Layout density" })).toBeEnabled();
   });
 
   it("opens Account and security first, and hides Mesh updates from those who may not update", () => {

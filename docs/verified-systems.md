@@ -224,7 +224,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - Settings, Mesh updates: drawn like the other categories, at 1440 px and 390 px, dark and light (#578); the Dashboard's Nodes widget shows the node type chosen in the edit dialog (#494); a node with no subtitle is centred in the list and the cards (#577); text contrast in both themes (#571)
 - **on a real phone** (360 to 400 px, portrait and landscape, English and Italian): no sideways scroll; the top bar spans the window; the node window fits with its header and close control and its content scrolls inside; Users and Roles shows small role cards that open the details dialog; Recent activity has refresh and Filter next to the search; Nodes has the toolbar *search, Filter, +* over *count, view type*, and the compact list is one row per node (#617, #619)
 - English and Italian, with no untranslated text and no broken layout
-- the modes (dark, light, system); the colour themes (Regulus Dark, Obsidian OLED, Slate) are **not built yet** (design waiting, #516)
+- the modes (dark, light, system); the colour themes (Regulus Dark, Obsidian OLED, Slate) and the layout density (compact, standard, relaxed) in Settings, Appearance and language: each applies at once, survives a reload, and the pages (Dashboard, Nodes, Services, Settings, a dialog, a table) stay readable on each (#866; the contrast of the tokens is tested, the look on a real screen is not)
 - a phone and a tablet
 - Chrome, Firefox and Safari
 - keyboard use and a screen reader

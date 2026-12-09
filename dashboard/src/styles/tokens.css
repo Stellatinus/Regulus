@@ -138,3 +138,44 @@
   --shadow-pop: 0 18px 40px -12px rgba(20, 23, 31, 0.35);
 }
 
+
+/* Two more dark themes, design V4 (#866). They are sets of the same tokens as the dark theme, applied when
+   data-style is set on <html> and the mode is dark (theme.tsx forces data-theme="dark" with them), so the
+   hue, status and chart tokens of the dark theme stay. Every text token is measured on every surface by
+   contrast.test.ts, as for the two modes. */
+:root[data-theme="dark"][data-style="obsidian"] {
+  --bg: #050608;
+  --surface: #0d0f14;
+  --surface-2: #141720;
+  --surface-deep: #08090c;
+  --notch-bg: #0a0c10;
+  --notch-bg-2: #08090c;
+  --glass: rgba(13, 15, 20, 0.94);
+  --scrim: rgba(0, 0, 0, 0.8);
+  --signal-ink: #050608;
+  --accent-mesh: #06b6d4;
+}
+
+:root[data-theme="dark"][data-style="slate"] {
+  --bg: #161b24;
+  --surface: #1f2531;
+  --surface-2: #272e3c;
+  --surface-deep: #1a1f2a;
+  --muted: #a9b2c4;
+  --faint: #9aa3b8;
+  --off: #9aa3b8;
+  --notch-bg: #1c212c;
+  --notch-bg-2: #191e28;
+  --glass: rgba(31, 37, 49, 0.92);
+  --signal-ink: #161b24;
+  --accent-mesh: #10b981;
+}
+
+/* Layout density (#866): spacing of the cards, tables and grids is multiplied by --density. */
+:root[data-density="compact"] {
+  --density: 0.8;
+}
+
+:root[data-density="relaxed"] {
+  --density: 1.2;
+}
