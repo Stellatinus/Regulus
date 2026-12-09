@@ -208,7 +208,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.power_hub_confirm_required": "Questo è il server su cui gira Regulus stesso. Conferma una seconda volta per continuare.",
   "hub.error.power_failed": "Il server non ha accettato la richiesta.",
   "hub.error.terminal_ticket_invalid": "Il biglietto del terminale non è valido, è scaduto o è già stato usato. Apri di nuovo il terminale.",
-  "hub.error.terminal_insecure": "Il terminale richiede HTTPS. Apri la dashboard tramite HTTPS, oppure dalla macchina dell'hub.",
+  "hub.error.terminal_insecure": "Il terminale richiede HTTPS. Servi la dashboard in HTTPS (tls_cert e tls_key, o un reverse proxy fidato; vedi Raggiungere la dashboard nella guida all'installazione) oppure aprila dalla macchina dell'hub, oppure un amministratore può consentire l'HTTP semplice in Impostazioni, Sicurezza.",
   "hub.error.terminal_limit_user": "Hai già il numero massimo di terminali aperti. Chiudine uno.",
   "hub.error.terminal_limit_node": "Questo server ha già il numero massimo di terminali aperti. Chiudine uno.",
   "hub.error.terminal_limit_hub": "L'hub ha già il numero massimo di terminali aperti. Riprova più tardi.",

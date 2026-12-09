@@ -79,6 +79,16 @@ A new installation serves the dashboard on **`127.0.0.1:8080`, this server only*
 
   then `sudo systemctl restart regulus` and open `https://hub-server:8443`. A renewed certificate is picked up within a minute, without a restart (for example a certbot `--deploy-hook` that copies the files and fixes their owner and mode). Details in [Configuration](configuration.md).
 - **A reverse proxy with TLS** (nginx, Caddy, Traefik) on the same machine: keep `listen: "127.0.0.1:8080"` and set `trusted_proxies: ["127.0.0.1"]` in `/etc/regulus/config.yaml`, so that the hub sees the real client address behind the proxy (the failed-login limit, the audit log and the session list use it; see [Authentication](authentication.md)). A proxy on another machine needs `listen` on an address it can reach, and its address in `trusted_proxies`; the hop between them is then plain HTTP.
+
+  A recipe with Caddy on the hub's machine (it gets and renews a certificate by itself for a public name; for a name that exists only on your network use `tls internal`, and trust Caddy's local CA in your browser). In `/etc/caddy/Caddyfile`:
+
+  ```
+  hub.example.org {
+      reverse_proxy 127.0.0.1:8080
+  }
+  ```
+
+  and `trusted_proxies: ["127.0.0.1"]` in `/etc/regulus/config.yaml`. Caddy sets `X-Forwarded-Proto` and `X-Forwarded-For` itself, and the hub believes them only from an address listed in `trusted_proxies`. This is what the terminal needs: it works only over HTTPS (directly or through a trusted proxy) or from the hub machine itself, unless an administrator allows plain HTTP in Settings, Security ([Node access](node-access.md)). *Not verified on a real machine.*
 - **Plain HTTP on every interface**, only on a network you trust: `sudo regulus config set listen 8080` (that is `:8080`) and restart the service. The hub logs a warning at every start while it serves plain HTTP beyond the loopback interface.
 
 **Upgrading an installation from before this default.** Earlier packages listened on `:8080`, every interface. So that an upgrade does not take the dashboard off the network without warning, the package keeps that address when it was the one in use (the `listen: ":8080"` of the old packaged file, or no `listen` line at all): it adds `REGULUS_LISTEN=:8080`, with a comment, to `/etc/regulus/regulus.env` and says so during the upgrade. An address you chose yourself, or a `REGULUS_LISTEN` already in that file, is left alone. To move such a hub to one of the choices above, delete that line (the environment file wins over `config.yaml`), make the change and restart the service. The hub's log warns at every start while the old address serves plain HTTP. Agents are not affected.

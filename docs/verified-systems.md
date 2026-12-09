@@ -225,6 +225,10 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - a phone and a tablet
 - Chrome, Firefox and Safari
 - keyboard use and a screen reader
+- **The connection to the hub lost** (#692): with the Updates page, a node window and Recent activity open, the hub stopped (an update restarts it) for more than 60 seconds: every page keeps what it showed, the line *The connection to the hub is lost…* says it is old, the pill is red after 60 seconds, and when the hub is back the line goes and the content is read again; the automated scenario cuts the browser from the hub, not the hub process, and a page *reloaded* while the hub is down is not kept (the browser has nothing to show)
+- **Updates, one confirmation** (#693): *Install*, *Update Mesh* of a server and *Update N servers* each open one dialog (Escape, a click outside and Cancel leave nothing started; the focus is on Cancel; a lower level asks for its checkbox inside the dialog), at 1440 px and 390 px, dark and light, English and Italian; there is no second prompt anywhere on the path
+- **Updates right after a hub update** (#695): update a hub that has a remote server from the dashboard and watch the page without reloading, then reload: the hub shows the new version, the server shows the version it reported (with when) and the mixed-pair warning while it is behind, a server that has not reported says so, and *updated* appears only once the server reports the hub's version
+- **The terminal on plain HTTP** (#710): from another machine over `http://`, the node window's terminal tab says *The terminal needs HTTPS*, shows *New terminal* off with its reason and the ways out, and a link to Settings, Security for an administrator; over `https://` (a certificate, or a trusted proxy) or from the hub machine it opens
 
 **Plugins**
 
@@ -234,6 +238,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - a plugin index signed by another identity than the one pinned for its source is shown by the Store as an error that names both identities, and offers no plugin (#502)
 - a plugin that crashes is restarted; one that cannot start is shown as failed
 - a plugin widget appears on the dashboard
+- a plugin's tab (Disks) shows the plugin's own content right under the tabs, with no title line drawn by the core above it, and a plugin that fails to load still names itself in its error (#688); the interface pill of a Disks card is cyan (`--chart-disk`) in the dark and the light theme and its cards carry the card shadow, in a real frame (#674)
 - the plugin store: install, update and remove from a verified source, from the card and from the description page
 - the apps of the store: the Store page lists the apps of the signed `regulus-apps` index, shows the images and permissions before **Install**, and installs one (needs Docker and `apps.manage`); an apps index signed by the plugin repository's identity is shown as an error that names both identities and offers no app (#774)
 - installing, updating and removing a plugin show a progress bar with the current step (downloading with a percentage, verifying, installing, removing); it reappears after a reload of the page and for a second administrator, and a failure ends in an error with its reason (#530)

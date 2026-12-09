@@ -1839,6 +1839,11 @@ export type SshdState = "missing" | "stopped" | "running";
 
 export interface SshStatus {
   state: SshState;
+  // The hub says that a terminal would be refused for this browser because it is
+  // on plain HTTP from another machine (and the administrator has not allowed
+  // that, Settings, Security): the dashboard shows the terminal off up front
+  // (#710). Absent from an older hub.
+  terminal_insecure?: boolean;
   sshd?: SshdState;
   username?: string;
   since?: string;

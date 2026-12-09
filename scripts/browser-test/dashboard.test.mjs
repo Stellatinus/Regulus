@@ -109,6 +109,51 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
       await page.getByText("online", { exact: true }).waitFor({ timeout: 30000 });
     }));
 
+  // #692: a lost connection must not wipe what the administrator was reading.
+  // The browser is cut off from the hub (offline), the Updates page, the node
+  // window and the Recent activity list are watched for more than 60 seconds,
+  // and each must still show what it showed, marked as old; when the hub is
+  // reachable again the marking goes and the data is read again.
+  it("keeps what is on screen when the connection to the hub is lost", () =>
+    scenario("lost connection", async (page, context) => {
+      await signIn(page);
+      await page.getByRole("link", { name: "Open the node web1" }).first().waitFor({ timeout: 30000 });
+      const nodeHref = await page.getByRole("link", { name: "Open the node web1" }).first().getAttribute("href");
+      const stale = page.getByTestId("stale-notice");
+
+      const pages = [
+        ["Updates", "/#/settings/updates", () => page.getByRole("group", { name: "Updates of web1" })],
+        ["node window", `/${nodeHref}`, () => page.getByRole("dialog").or(page.locator(".node-window")).first()],
+        ["Recent activity", "/#/users/activity", () => page.getByRole("heading", { name: "Recent activity" })],
+      ];
+      const before = {};
+      for (const [name, url, find] of pages) {
+        await page.goto(url);
+        await find().waitFor({ timeout: 30000 });
+        before[name] = ((await find().innerText()) || "").trim();
+        assert.ok(before[name].length > 0, `${name} shows something`);
+      }
+
+      // Cut the hub, and stay cut for longer than the 60 seconds after which the pill turns red.
+      await page.goto("/#/settings/updates");
+      await page.getByRole("group", { name: "Updates of web1" }).waitFor();
+      await context.setOffline(true);
+      await stale.waitFor({ timeout: 30000 });
+      await page.waitForTimeout(65000);
+      for (const [name, url, find] of pages) {
+        await page.evaluate((hash) => (window.location.hash = hash), url.replace(/^\/(?=#)/, ""));
+        await find().waitFor({ timeout: 10000 });
+        assert.equal(((await find().innerText()) || "").trim(), before[name], `${name} keeps its content while the hub is unreachable`);
+        await stale.waitFor();
+      }
+
+      // The hub is reachable again: the marking goes and the content is still there.
+      await context.setOffline(false);
+      await stale.waitFor({ state: "detached", timeout: 60000 });
+      await page.evaluate(() => (window.location.hash = "#/settings/updates"));
+      await page.getByRole("group", { name: "Updates of web1" }).waitFor();
+    }));
+
   it("switches between English and Italian", () =>
     scenario("language", async (page) => {
       await signIn(page);

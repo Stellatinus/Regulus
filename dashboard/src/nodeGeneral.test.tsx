@@ -386,6 +386,50 @@ describe("the terminal part of the node window", () => {
     expect(screen.getByRole("button", { name: "Quick commands" })).toBeInTheDocument();
   });
 
+  // #710: on plain HTTP from another machine the terminal is shown off up front, with how to get HTTPS.
+  it("shows the terminal off up front, and says how to get HTTPS, when the hub says this browser is on plain HTTP", async () => {
+    ssh = { state: "on", username: "regulus-ssh", terminal_insecure: true };
+    await open();
+    expect(await screen.findByText("The terminal needs HTTPS")).toBeInTheDocument();
+    expect(screen.getByText("HTTPS needed")).toBeInTheDocument();
+    expect(screen.getByText(/tls_cert and tls_key in \/etc\/regulus\/config.yaml/)).toBeInTheDocument();
+    expect(screen.getByText(/trusted_proxies/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How to serve the dashboard over HTTPS" })).toHaveAttribute("href", expect.stringContaining("reaching-the-dashboard"));
+    // An administrator may also allow it, in Settings, Security.
+    expect(screen.getByRole("link", { name: /Allow the terminal over plain HTTP/ })).toHaveAttribute("href", "#/settings/security");
+    // The action is there, and off, with its reason; no terminal opens.
+    const add = screen.getByRole("button", { name: "New terminal" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAccessibleDescription("Needs HTTPS: the dashboard is on plain HTTP.");
+    expect(screen.queryByRole("tablist", { name: "Terminals" })).not.toBeInTheDocument();
+  });
+
+  it("opens the terminals when the hub does not flag the transport", async () => {
+    ssh = { state: "on", username: "regulus-ssh", terminal_insecure: false };
+    await open();
+    expect(await screen.findByRole("tablist", { name: "Terminals" })).toBeInTheDocument();
+    expect(screen.queryByText("The terminal needs HTTPS")).not.toBeInTheDocument();
+  });
+
+  it("says the HTTPS need in Italian", async () => {
+    window.localStorage.setItem("regulus.language", "it");
+    ssh = { state: "on", terminal_insecure: true };
+    const u = userEvent.setup();
+    mockHub(web);
+    render(
+      <LanguageProvider>
+        <SessionContext.Provider value={{ user: termAdmin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+          <LiveProvider>
+            <ServerPage id="web1" />
+          </LiveProvider>
+        </SessionContext.Provider>
+      </LanguageProvider>,
+    );
+    await u.click(await screen.findByRole("tab", { name: "Terminale SSH" }));
+    expect(await screen.findByText("Il terminale richiede HTTPS")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Nuovo terminale" })).toBeDisabled();
+  });
+
   it("gives a role without the terminal permission a note and no terminal, and never asks for the SSH state", async () => {
     ssh = { state: "on" };
     const operator: User = { ...admin, role: "operator", permissions: ADMIN_PERMISSIONS };

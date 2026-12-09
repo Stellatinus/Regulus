@@ -108,6 +108,11 @@ type TerminalControl interface {
 	Ticket(w http.ResponseWriter, r *http.Request)
 	// Serve is GET /api/agents/{id}/terminal, the WebSocket.
 	Serve(w http.ResponseWriter, r *http.Request)
+	// InsecureTransport reports whether this very request, were it a terminal
+	// request, would be refused as plain HTTP: not HTTPS (directly or through a
+	// trusted proxy), not from the hub machine, and the administrator has not
+	// turned the rule off. The dashboard shows the terminal off up front with it.
+	InsecureTransport(r *http.Request) bool
 	// Denied records a refusal that happened before the handler ran (the
 	// permission, the proof of the password) in the audit log.
 	Denied(r *http.Request, reason string)
@@ -357,6 +362,12 @@ func (t *terminalService) Denied(r *http.Request, reason string) {
 
 // ---- checks shared by the ticket and the WebSocket ----
 
+// InsecureTransport is the one rule of the transport, used by the checks below
+// and by the SSH state the dashboard reads (#710).
+func (t *terminalService) InsecureTransport(r *http.Request) bool {
+	return !t.hub.auth.IsHTTPS(r) && !t.hub.auth.FromLoopback(r) && !t.hub.auth.TerminalOverHTTP()
+}
+
 // preflight is what both requests check first. It answers the request and
 // returns false when it is refused.
 func (t *terminalService) preflight(w http.ResponseWriter, r *http.Request) (user auth.User, sessionID, agentID string, ok bool) {
@@ -376,7 +387,7 @@ func (t *terminalService) preflight(w http.ResponseWriter, r *http.Request) (use
 	// Terminal bytes, and the ticket that opens them, never cross plain HTTP,
 	// except from the hub machine itself (docs/node-access.md, "Browser side"),
 	// or when an administrator turned the rule off in Settings, Security.
-	if !t.hub.auth.IsHTTPS(r) && !t.hub.auth.FromLoopback(r) && !t.hub.auth.TerminalOverHTTP() {
+	if t.InsecureTransport(r) {
 		t.deny(r, user.Username, agentID, "insecure_transport")
 		writeJSONErrorCode(w, http.StatusForbidden, "the terminal needs HTTPS: open the dashboard over HTTPS, or from the hub machine itself", codeTerminalInsecure)
 		return user, "", agentID, false

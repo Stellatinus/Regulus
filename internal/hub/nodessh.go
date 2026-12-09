@@ -247,6 +247,10 @@ type sshJSON struct {
 	Username string     `json:"username"`
 	Since    *time.Time `json:"since,omitempty"`
 	Sshd     string     `json:"sshd,omitempty"`
+	// TerminalInsecure is true when the terminal would be refused for this
+	// browser because it is on plain HTTP from another machine (#710); the
+	// dashboard then shows the terminal off, with the reason, before any click.
+	TerminalInsecure bool `json:"terminal_insecure,omitempty"`
 }
 
 // sshHandler serves GET /api/agents/{id}/ssh: the SSH state of a node, never
@@ -267,7 +271,7 @@ func sshHandler(t TerminalControl) http.HandlerFunc {
 			writeInternal(w)
 			return
 		}
-		out := sshJSON{State: st.State, Username: st.Username, Sshd: st.Sshd}
+		out := sshJSON{State: st.State, Username: st.Username, Sshd: st.Sshd, TerminalInsecure: t.InsecureTransport(r)}
 		if !st.Since.IsZero() {
 			s := st.Since.UTC()
 			out.Since = &s

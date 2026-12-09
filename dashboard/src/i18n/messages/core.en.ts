@@ -207,7 +207,7 @@ export const core = {
   "hub.error.power_hub_confirm_required": "This is the server that runs Regulus itself. Confirm a second time to go on.",
   "hub.error.power_failed": "The server did not accept the request.",
   "hub.error.terminal_ticket_invalid": "The terminal ticket is invalid, expired or already used. Open the terminal again.",
-  "hub.error.terminal_insecure": "The terminal needs HTTPS. Open the dashboard over HTTPS, or from the hub machine itself.",
+  "hub.error.terminal_insecure": "The terminal needs HTTPS. Serve the dashboard over HTTPS (tls_cert and tls_key, or a trusted reverse proxy; see Reaching the dashboard in the installation guide) or open it from the hub machine itself, or an administrator can allow plain HTTP in Settings, Security.",
   "hub.error.terminal_limit_user": "You already have the most terminals open. Close one first.",
   "hub.error.terminal_limit_node": "This server already has the most terminals open. Close one first.",
   "hub.error.terminal_limit_hub": "The hub already has the most terminals open. Try again later.",

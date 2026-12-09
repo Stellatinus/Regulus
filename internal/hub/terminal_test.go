@@ -417,6 +417,44 @@ func TestPlainHTTPIsRefusedUnlessLoopback(t *testing.T) {
 	}
 }
 
+// The SSH state tells the dashboard, before any click, that the terminal
+// would be refused for this browser (#710).
+func TestSSHStatusSaysWhenTheTerminalWouldBeRefusedAsPlainHTTP(t *testing.T) {
+	r := newTermRig(t, true)
+	path := "/api/agents/" + r.id + "/ssh"
+	insecure := func(remote string, tls bool) bool {
+		t.Helper()
+		rec := r.admin.doFrom(remote, tls, "GET", path, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("ssh state: %d %s", rec.Code, rec.Body)
+		}
+		var body struct {
+			TerminalInsecure bool `json:"terminal_insecure"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		return body.TerminalInsecure
+	}
+	remote := "203.0.113.9:4000"
+	if !insecure(remote, false) {
+		t.Error("plain HTTP from another machine was not flagged")
+	}
+	if insecure(remote, true) {
+		t.Error("HTTPS was flagged")
+	}
+	if insecure("127.0.0.1:4000", false) {
+		t.Error("the hub machine itself was flagged")
+	}
+	var admin auth.User
+	if err := r.h.auth.SetTerminalOverHTTP(context.Background(), admin, true); err != nil {
+		t.Fatal(err)
+	}
+	if insecure(remote, false) {
+		t.Error("plain HTTP was flagged although an administrator allowed it")
+	}
+}
+
 func TestPlainHTTPIsAllowedOnceAnAdministratorTurnsItOn(t *testing.T) {
 	r := newTermRig(t, true)
 	path := "/api/agents/" + r.id + "/terminal/ticket"
