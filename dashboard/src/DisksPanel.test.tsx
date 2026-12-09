@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, Disk, User } from "./api";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { ServerPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";

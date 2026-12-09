@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, startRollout, stopRollout, type RolloutStatus, fetchAgents, type Agent } from "../api";
 import { formatAgo, levelLowers, versionLabel } from "../format";
 import { useT } from "../i18n";
-import { useConnection } from "../LiveProvider";
+import { useConnection } from "../live";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
 import { Button, Card, Notice } from "../components";

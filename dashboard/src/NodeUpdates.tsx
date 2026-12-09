@@ -22,7 +22,7 @@ import {
 import { needsUpdate, versionNote } from "./AgentList";
 import { Button, Notice, Tag } from "./components";
 import { useT } from "./i18n";
-import { useConnection } from "./LiveProvider";
+import { useConnection } from "./live";
 import { useSession } from "./session";
 import { ApplyDialog } from "./updates/ApplyDialog";
 import { AptCard } from "./updates/AptCard";

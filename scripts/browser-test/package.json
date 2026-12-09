@@ -1,0 +1,8 @@
+{
+  "name": "regulus-browser-test-tools",
+  "private": true,
+  "description": "Dev dependencies of scripts/browser-test/compare.mjs (make visual-compare). Playwright is not here: it is installed globally and found through NODE_PATH, see docs/development.md.",
+  "devDependencies": {
+    "pngjs": "7.0.0"
+  }
+}

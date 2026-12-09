@@ -1,0 +1,111 @@
+/* ---------- widgets ---------- */
+.agent-view > select {
+  width: auto;
+  margin-bottom: 0.5rem;
+}
+
+.note {
+  margin: 0 0 0.5rem;
+  font-size: 13px;
+}
+
+.note.warn {
+  color: var(--warn);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0.5rem;
+}
+
+.stat strong {
+  font-family: var(--f-disp);
+  font-stretch: 112%;
+  font-weight: 750;
+  font-size: 1.8rem;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat span {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.facts {
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+}
+
+.facts dt {
+  color: var(--muted);
+  flex: none;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.facts.prose dd {
+  font-family: var(--f-body);
+}
+
+.disks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.disk-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  font-size: 13px;
+}
+
+.disk-head strong {
+  font-family: var(--f-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.disk-head span {
+  color: var(--muted);
+  font-family: var(--f-mono);
+  font-size: 12px;
+}
+
+.meter {
+  height: 6px;
+  margin-top: 0.3rem;
+  background: var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.meter > div {
+  height: 100%;
+  background: var(--ink);
+}
+
+.meter.full > div {
+  background: var(--crit);
+}
+
