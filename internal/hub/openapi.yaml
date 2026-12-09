@@ -1771,6 +1771,27 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/runtimes:
+    get:
+      tags: [apps]
+      summary: What every connected machine has for apps, in one answer (needs apps.manage)
+      description: |
+        The container runtime of this machine and of each connected node, from what each
+        reported last (`reported_at`), without asking any helper. A node that is not
+        connected is not listed: it is unknown, not without Docker. `runtime_op` is an
+        install of the runtime running on that machine or just ended. See docs/apps.md.
+      responses:
+        "200":
+          description: One entry per machine.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  nodes: { type: array, items: { $ref: "#/components/schemas/AppsNodeRuntime" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/refresh:
     post:
       tags: [apps]
@@ -3659,6 +3680,29 @@ components:
         runtime: { $ref: "#/components/schemas/AppsRuntime" }
         apps: { type: array, items: { $ref: "#/components/schemas/AppsApp" } }
         checked_at: { type: string, format: date-time }
+        runtime_op: { $ref: "#/components/schemas/AppsRuntimeOp" }
+    AppsRuntimeOp:
+      type: object
+      description: An install of the container runtime running on the machine, or how the last one ended (kept by the hub, so a reloaded page can say it).
+      properties:
+        op: { type: string, enum: [runtime.install] }
+        state: { type: string, enum: [running, done, failed] }
+        step: { type: string }
+        code: { type: string }
+        helper_code: { type: string }
+        args: { type: object, additionalProperties: { type: string } }
+        message: { type: string }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    AppsNodeRuntime:
+      type: object
+      properties:
+        id: { type: string, description: The node's id; empty for the hub's own machine. }
+        known: { type: boolean, description: False when the node has not reported yet. }
+        helper: { type: string }
+        runtime: { $ref: "#/components/schemas/AppsRuntime" }
+        reported_at: { type: string, format: date-time }
+        runtime_op: { $ref: "#/components/schemas/AppsRuntimeOp" }
     AppsOutcome:
       type: object
       properties:

@@ -119,6 +119,9 @@ type Hub struct {
 	pluginStop func()
 	// apps is the Apps page's service (internal/apps).
 	apps *apps.Service
+	// appsOps is the state of the runtime install of each node (#796), shared
+	// by the hub's own service and the per-request services of remote nodes.
+	appsOps *apps.Ops
 	// pluginInstaller installs, updates and removes plugins (internal/store).
 	pluginInstaller *pluginstore.Installer
 
@@ -389,8 +392,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			return m
 		},
 	})
+	h.appsOps = apps.NewOps()
 	h.apps = &apps.Service{
 		DataDir: cfg.DataDir,
+		Ops:     h.appsOps,
+		Node:    BuiltinAgentID,
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			authn.Record(ctx, actor, event, target, detail)
 		},
@@ -811,6 +817,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppInstallHandler(d.StoreApps, d.Apps))))},
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps))},
+		{pattern: "GET /api/apps/runtimes", handler: need(auth.PermAppsManage, appsRuntimesHandler(d.Apps))},
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRuntimeInstallHandler(d.Apps))))},
 		{pattern: "POST /api/apps/automated/analyze", handler: need(auth.PermAppsManage, auth.RequireJSON(appsAnalyzeHandler(d.AppsSource)))},

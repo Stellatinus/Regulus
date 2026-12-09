@@ -119,9 +119,38 @@ func TestAppsOnARemoteNode(t *testing.T) {
 		t.Fatalf("the node's helper got %+v", got)
 	}
 
+	// The hub kept how the install of the runtime ended, so a page opened now
+	// (a reload, another browser) can say it (#796).
+	rec := a.do("GET", "/api/apps"+node, nil)
+	var after apps.Overview
+	_ = json.Unmarshal(rec.Body.Bytes(), &after)
+	if after.RuntimeOp == nil || after.RuntimeOp.State != apps.OpStateDone || after.RuntimeOp.Op != apps.OpRuntimeInstall {
+		t.Errorf("runtime_op after the install = %+v", after.RuntimeOp)
+	}
+
+	// One answer says what every connected node has, from what each reported,
+	// and asks no helper (#795).
+	rec = a.do("GET", "/api/apps/runtimes", nil)
+	var all struct{ Nodes []AppsNodeRuntime }
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &all) != nil {
+		t.Fatalf("runtimes: %d %s", rec.Code, rec.Body)
+	}
+	var found *AppsNodeRuntime
+	for i := range all.Nodes {
+		if all.Nodes[i].ID == creds.AgentID {
+			found = &all.Nodes[i]
+		}
+	}
+	if found == nil || !found.Known || found.Runtime.Installed || !found.Runtime.Install.Supported || found.ReportedAt == nil {
+		t.Fatalf("the node's summary = %+v (all: %s)", found, rec.Body)
+	}
+	if got := helper.seen(); len(got) != 1 {
+		t.Errorf("listing the runtimes woke the node's helper: %+v", got)
+	}
+
 	// The node has no Docker (the fake runner), so the hub refuses an install
 	// before it asks.
-	rec := a.do("POST", "/api/apps/custom"+node, map[string]string{"name": "demo", "compose": "name: demo\nservices:\n  x:\n    image: ghcr.io/x/y@sha256:" + strings.Repeat("a", 64) + "\n"})
+	rec = a.do("POST", "/api/apps/custom"+node, map[string]string{"name": "demo", "compose": "name: demo\nservices:\n  x:\n    image: ghcr.io/x/y@sha256:" + strings.Repeat("a", 64) + "\n"})
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"runtime_missing"`) {
 		t.Fatalf("install without Docker on the node: %d %s", rec.Code, rec.Body)
 	}

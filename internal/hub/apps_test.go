@@ -22,6 +22,14 @@ type fakeApps struct {
 	err   error
 }
 
+// AppsRuntimes makes the fake an AppsNodes too: two nodes, one with Docker.
+func (f *fakeApps) AppsRuntimes(context.Context) []AppsNodeRuntime {
+	return []AppsNodeRuntime{
+		{ID: "local", Known: true, Helper: "ready", Runtime: apps.Runtime{Installed: true, Compose: true, Running: true, Checked: true, Ready: true, Missing: []string{}}},
+		{ID: "node-b", Known: true, Helper: "ready", Runtime: apps.Runtime{Missing: []string{"docker"}, Install: apps.InstallPlan{Supported: true, Manager: "apt", Packages: []string{"docker.io"}}}},
+	}
+}
+
 // AppsFor makes the fake an AppsNodes: every node is this fake, except "ghost".
 func (f *fakeApps) AppsFor(_ context.Context, node string) (AppsManager, error) {
 	f.nodes = append(f.nodes, node)
@@ -97,6 +105,40 @@ func TestAppsNeedThePermission(t *testing.T) {
 				t.Errorf("%s %s %s = %d, want 403", role, r.method, r.path, rec.Code)
 			}
 		}
+	}
+}
+
+func TestAppsRuntimesOfEveryNode(t *testing.T) {
+	a := appsAPI(t, auth.RoleAdmin, &fakeApps{})
+	rec := a.do("GET", "/api/apps/runtimes", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var out struct {
+		Nodes []struct {
+			ID      string
+			Known   bool
+			Runtime struct {
+				Installed bool
+				Install   struct{ Packages []string }
+			}
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Nodes) != 2 {
+		t.Fatalf("nodes: %s (%v)", rec.Body, err)
+	}
+	if out.Nodes[1].ID != "node-b" || out.Nodes[1].Runtime.Installed || len(out.Nodes[1].Runtime.Install.Packages) == 0 {
+		t.Errorf("second node = %+v", out.Nodes[1])
+	}
+	// It needs the same permission as the rest of the Apps page.
+	viewer := appsAPI(t, auth.RoleViewer, &fakeApps{})
+	if rec := viewer.do("GET", "/api/apps/runtimes", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("viewer: %d", rec.Code)
+	}
+	// And a hub without apps says so.
+	off := appsAPI(t, auth.RoleAdmin, nil)
+	if rec := off.do("GET", "/api/apps/runtimes", nil); rec.Code != http.StatusConflict {
+		t.Errorf("no apps: %d", rec.Code)
 	}
 }
 
