@@ -3,7 +3,7 @@ import type { Agent } from "../api";
 import { agentRole, displayName, needsUpdate } from "../AgentList";
 import { useT, type MessageKey } from "../i18n";
 import { NODE_TYPES, NodeIcon, nodeTypeDef, useNodeTypes, type NodeTypeId } from "../nodeTypes";
-import { Button, icons } from "../components";
+import { Button, icons, Input } from "../components";
 import { Topology } from "../NodesTopology";
 import { CompactView, GridView } from "./NodeViews";
 
@@ -137,7 +137,7 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
               </>,
             )}
           </span>
-          <input
+          <Input
             ref={searchRef}
             className="search-input"
             type="search"

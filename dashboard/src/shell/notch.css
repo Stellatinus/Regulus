@@ -32,6 +32,7 @@ body {
 }
 
 .notch-shell {
+  --fillet: 28px; /* the height and width of each curve: the outline joins them here */
   display: flex;
   align-items: flex-start;
   pointer-events: auto;
@@ -39,8 +40,8 @@ body {
 }
 
 .notch-fillet {
-  width: 28px;
-  height: 28px;
+  width: var(--fillet);
+  height: var(--fillet);
   flex-shrink: 0;
   color: var(--notch-bg);
   display: block;
@@ -54,19 +55,54 @@ body {
   margin-left: -1px;
 }
 
+/* The notch is ONE shape: the two curves (SVG, a fill and a stroke along their
+   curved edge) and the centre. The centre has no border of its own: its side
+   and bottom lines are the ::before below, which starts where the curves end
+   (the top --fillet of the sides is masked away), so the outline runs
+   curve, side, bottom, side, curve once, never twice over the same pixels and
+   never beside a curve. A border on the centre ran along the full height next
+   to the curves and showed as a vertical seam (#491). */
 .organic-notch {
+  position: relative;
   min-height: 58px;
   display: flex;
   align-items: center;
   gap: 22px;
   padding: 10px 26px;
   background: linear-gradient(180deg, var(--notch-bg) 0%, var(--notch-bg-2) 100%);
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line-2);
+  /* Transparent, not none: the box keeps its size and the background reaches
+     the edge, which sits under the outline. */
+  border: 1px solid transparent;
+  border-top-width: 0;
   border-radius: 0 0 26px 26px;
   box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.6), inset 0 -1px 0 var(--line);
   min-width: 0;
+}
+
+.organic-notch::before {
+  content: "";
+  position: absolute;
+  inset: 0 -1px -1px;
+  border: 1px solid var(--line);
+  border-bottom-color: var(--line-2);
+  border-radius: inherit;
+  pointer-events: none;
+  mask-image: linear-gradient(#000, #000);
+  mask-size: 100% calc(100% - var(--fillet));
+  mask-position: bottom;
+  mask-repeat: no-repeat;
+}
+
+/* On a phone the bar spans the window, with no curves and no side lines (see
+   phone.css): there is no join, so the plain bottom border is enough. */
+@media (max-width: 680px) {
+  .organic-notch {
+    border-bottom-color: var(--line-2);
+  }
+
+  .organic-notch::before {
+    display: none;
+  }
 }
 
 .brand-group {
@@ -302,15 +338,6 @@ body {
   margin-top: 8px;
   font-size: 10.5px;
   color: var(--faint);
-}
-
-.badge-role {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(139, 92, 246, 0.15);
-  border: 1px solid rgba(139, 92, 246, 0.28);
-  color: var(--info);
-  font-weight: 500;
 }
 
 .menu-item {

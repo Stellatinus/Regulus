@@ -3,8 +3,8 @@ import { displayName, statusLabel } from "./AgentList";
 import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api";
 import { useT } from "./i18n";
 import { useCan } from "./session";
-import { TerminalsPart } from "./TerminalsPart";
-import { Button } from "./components";
+import { TerminalsPart } from "./nodes/terminals";
+import { Button, StatusBadge, type StatusState } from "./components";
 
 // The SSH terminal and the File editor of the node window, drawn as design
 // v3.2 draws them (buildNodeSshTabHtml and buildNodeFilesTabHtml in
@@ -50,7 +50,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
   const command = <code className="ssh-command mono">{t("nodes.terminal.card.offCommand")}</code>;
   // The key is generated again, so the hub gets a new one (enable alone keeps the old key).
   const rotateCommand = <code className="ssh-command mono">{t("nodes.terminal.card.rotateCommand")}</code>;
-  let pill: { cls: string; text: string };
+  let pill: { cls: StatusState; text: string };
   let card: ReactNode;
   if (!allowed) {
     pill = { cls: "offline", text: t("nodes.terminal.pill.noAccess") };
@@ -111,10 +111,9 @@ export function TerminalPart({ agent }: { agent: Agent }) {
             </div>
             <span className="mono ssh-target">{t("nodes.terminal.target", { user: "regulus-ssh", name, host: agent.hostname || agent.id })}</span>
           </div>
-          <span className={`status-pill ${pill.cls}`}>
-            <span className={`status-dot ${pill.cls}`} aria-hidden="true" />
+          <StatusBadge variant="pill" state={pill.cls}>
             {pill.text}
-          </span>
+          </StatusBadge>
         </div>
         {card}
       </div>

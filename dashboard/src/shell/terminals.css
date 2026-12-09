@@ -291,13 +291,6 @@
   flex-shrink: 0;
 }
 
-/* The bar is dark in both themes: the pill uses the dark theme's colours. */
-.ssh-topbar .status-pill {
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --crit: #f87171;
-}
-
 .ssh-target {
   min-width: 0;
   overflow: hidden;

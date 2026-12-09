@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ApiError, startRollout, stopRollout, type RolloutStatus, fetchAgents, type Agent } from "../api";
 import { formatAgo, levelLowers, versionLabel } from "../format";
 import { useT } from "../i18n";
-import { useConnection } from "../LiveProvider";
+import { useConnection } from "../live";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
-import { Button, Card, Notice } from "../components";
+import { Button, Card, Notice, Field, Select, Checkbox } from "../components";
 import { AgentRows } from "./AgentRows";
 import { WaitingServers } from "./WaitingServers";
 import { LEVELS_DOC_URL } from "./shared";
@@ -189,33 +189,28 @@ export function Servers({
                       toLevel: toLevelName,
                     })}
                   </p>
-                  <label className="choice">
-                    <input
-                      type="checkbox"
-                      checked={lowerOk}
-                      onChange={(e) => setLowerOk(e.target.checked)}
-                    />
-                    {t("updates.lower.serversConfirm")} ({lowerFrom} →{" "}
-                    {versionLabel(rollout.target)}){" "}
-                    <a href={LEVELS_DOC_URL} target="_blank" rel="noreferrer">
-                      {t("updates.lower.levelsLink")}
-                    </a>
-                  </label>
+                  <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)}
+                    label={<>{t("updates.lower.serversConfirm")} ({lowerFrom} →{" "}
+                                        {versionLabel(rollout.target)}){" "}
+                                        <a href={LEVELS_DOC_URL} target="_blank" rel="noreferrer">
+                                          {t("updates.lower.levelsLink")}
+                                        </a></>}
+                  />
                 </div>
               )}
               <p className="row-actions">
-                <label>
-                  {t("updates.rollout.atATime")}
-                  <select
+                <Field label={t("updates.rollout.atATime")}>
+                  <Select
                     value={wave}
                     onChange={(e) => setWave(Number(e.target.value))}
-                  >
-                    <option value={1}>1</option>
-                    <option value={3}>3</option>
-                    <option value={10}>10</option>
-                    <option value={100}>{t("updates.rollout.all")}</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 1, label: "1" },
+                      { value: 3, label: "3" },
+                      { value: 10, label: "10" },
+                      { value: 100, label: t("updates.rollout.all") },
+                    ]}
+                  />
+                </Field>
                 <Button
                   onClick={() =>
                     void run(() => startRollout(wave, lowers > 0 && lowerOk))

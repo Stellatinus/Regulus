@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type AptRun, type AptServer } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button } from "../components";
+import { Button, StatusBadge } from "../components";
 import { ServerRow, runMessage } from "./rows";
 
 // How many package names a card shows before "+N more".
@@ -34,21 +34,21 @@ export function AptCard({
   let pill: React.ReactNode;
   let desc: string;
   if (!info || !info.reporting) {
-    pill = <span className="upd-pill ok">{t("updates.apt.pill.unknown")}</span>;
+    pill = <StatusBadge variant="pill" tone="ok">{t("updates.apt.pill.unknown")}</StatusBadge>;
     desc = row.online ? t("updates.apt.desc.notReporting") : "";
   } else if (!ready) {
-    pill = <span className="upd-pill ok">{t("updates.apt.pill.noApt")}</span>;
+    pill = <StatusBadge variant="pill" tone="ok">{t("updates.apt.pill.noApt")}</StatusBadge>;
     desc = t("updates.apt.desc.noApt");
   } else {
     pill =
       ready.upgradable > 0 ? (
-        <span className="upd-pill apt">
+        <StatusBadge variant="pill" tone="apt">
           {ready.upgradable === 1
             ? t("updates.apt.pill.one")
             : t("updates.apt.pill.many", { count: ready.upgradable })}
-        </span>
+        </StatusBadge>
       ) : (
-        <span className="upd-pill ok">{t("updates.apt.pill.upToDate")}</span>
+        <StatusBadge variant="pill" tone="ok">{t("updates.apt.pill.upToDate")}</StatusBadge>
       );
     const parts: string[] = [];
     parts.push(
@@ -77,19 +77,19 @@ export function AptCard({
             <span className="update-title">{t("updates.apt.title")}</span>
             {pill}
             {ready && ready.security > 0 && (
-              <span className="upd-pill warn">
+              <StatusBadge variant="pill" tone="warn">
                 {t("updates.apt.pill.security", { count: ready.security })}
-              </span>
+              </StatusBadge>
             )}
             {ready && ready.held > 0 && (
-              <span className="upd-pill ok" title={t("updates.apt.heldTitle")}>
+              <StatusBadge variant="pill" tone="ok" title={t("updates.apt.heldTitle")}>
                 {t("updates.apt.pill.held", { count: ready.held })}
-              </span>
+              </StatusBadge>
             )}
             {ready && ready.reboot_required && (
-              <span className="upd-pill warn">
+              <StatusBadge variant="pill" tone="warn">
                 {t("updates.apt.pill.reboot")}
-              </span>
+              </StatusBadge>
             )}
           </div>
           {desc && <p className="update-desc">{desc}</p>}
@@ -130,15 +130,16 @@ export function AptCard({
       </div>
       {shown.length > 0 && (
         <div
-          className="pkg-tags"
+          className="tag-row"
           role="list"
           aria-label={t("updates.apt.packagesLabel", { name: row.name })}
         >
           {shown.map((p) => (
-            <span
+            <StatusBadge
               key={p.name}
+              variant="tag"
               role="listitem"
-              className={p.security ? "pkg-tag security" : "pkg-tag"}
+              tone={p.security ? "warn" : "neutral"}
               title={t(p.security ? "updates.apt.tagSecurity" : "updates.apt.tag", {
                 name: p.name,
                 old: p.old_version,
@@ -146,16 +147,16 @@ export function AptCard({
               })}
             >
               {p.name}
-            </span>
+            </StatusBadge>
           ))}
           {ready && ready.upgradable > shown.length && (
-            <Button
-              className="pkg-tag pkg-more"
+            <StatusBadge
+              variant="tag"
               onClick={() => setAll(true)}
               disabled={all || tags.length <= shown.length}
             >
               {t("updates.apt.more", { count: ready.upgradable - shown.length })}
-            </Button>
+            </StatusBadge>
           )}
         </div>
       )}

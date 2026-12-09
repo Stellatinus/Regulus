@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button } from "../components";
+import { Button, StatusBadge, Checkbox } from "../components";
 import { ServerRow } from "./rows";
 
 export function MeshCard({
@@ -37,9 +37,9 @@ export function MeshCard({
     const available = status.update_available && latest !== null;
     const cur = status.current_version || row.version;
     pill = available ? (
-      <span className="upd-pill mesh">{`${cur} → ${latest.version}`}</span>
+      <StatusBadge variant="pill" tone="mesh">{`${cur} → ${latest.version}`}</StatusBadge>
     ) : (
-      <span className="upd-pill ok mono">{cur}</span>
+      <StatusBadge variant="pill" tone="ok">{cur}</StatusBadge>
     );
     desc = available
       ? t("updates.mesh.hubAvailable", { version: latest.version })
@@ -71,7 +71,7 @@ export function MeshCard({
         mine.status === "pending");
     if (cand && rollout) {
       pill = (
-        <span className="upd-pill mesh">{`${cand.from} → ${rollout.target}`}</span>
+        <StatusBadge variant="pill" tone="mesh">{`${cand.from} → ${rollout.target}`}</StatusBadge>
       );
       desc = t("updates.mesh.agentBehind", { target: rollout.target });
       if (cand.lowers_level) {
@@ -90,7 +90,7 @@ export function MeshCard({
       );
     } else {
       pill = (
-        <span className="upd-pill ok mono">{row.version || "?"}</span>
+        <StatusBadge variant="pill" tone="ok">{row.version || "?"}</StatusBadge>
       );
       desc =
         rollout && row.version === rollout.target
@@ -115,17 +115,12 @@ export function MeshCard({
       {lowers && (
         <div className="note warn">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={lowerOk}
-              onChange={(e) => onLowerOk(e.target.checked)}
-            />
-            {t("updates.mesh.lowersConfirm", {
-              name: row.name,
-              level: lowers.level,
-            })}
-          </label>
+          <Checkbox variant="choice" checked={lowerOk} onChange={(e) => onLowerOk(e.target.checked)}
+            label={t("updates.mesh.lowersConfirm", {
+                          name: row.name,
+                          level: lowers.level,
+                        })}
+          />
         </div>
       )}
     </div>

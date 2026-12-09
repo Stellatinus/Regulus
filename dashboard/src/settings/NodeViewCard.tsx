@@ -1,4 +1,4 @@
-import { Card, SettingRow, Switch } from "../components";
+import { Card, SettingRow, Switch, Select } from "../components";
 import { useT } from "../i18n";
 import { TELEMETRY_LEVELS, useTelemetryDefault } from "../nodePrefs";
 
@@ -14,13 +14,13 @@ export function NodeViewCard() {
         <Switch id="node-view-loadavg" checked={loadAvg} onChange={setLoadAvg} />
       </SettingRow>
       <SettingRow id="node-view-level" label={t("settings.nodeView.level")} hint={t("settings.nodeView.levelHint")}>
-        <select id="node-view-level" value={level} onChange={(e) => setLevel(e.target.value as (typeof TELEMETRY_LEVELS)[number])}>
+        <Select id="node-view-level" value={level} onChange={(e) => setLevel(e.target.value as (typeof TELEMETRY_LEVELS)[number])}>
           {TELEMETRY_LEVELS.map((m) => (
             <option key={m} value={m}>
               {t(`nodes.general.level.${m}`)}
             </option>
           ))}
-        </select>
+        </Select>
       </SettingRow>
     </Card>
   );

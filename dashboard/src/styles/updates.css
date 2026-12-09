@@ -1,0 +1,33 @@
+/* ---------- updates ---------- */
+pre.notes {
+  max-height: 14rem;
+  overflow: auto;
+  padding: 0.6rem 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+pre,
+code {
+  overflow-wrap: anywhere;
+}
+
+label.choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 0.4rem 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+label.choice input {
+  width: 18px;
+  flex: none;
+  margin-top: 1px;
+}
+

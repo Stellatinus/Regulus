@@ -4,7 +4,7 @@ import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
 import { StoreApps, STORE_APPS_PERMISSION } from "../StoreApps";
 import { errorMessage } from "../useApiList";
-import { Button, Notice } from "../components";
+import { Button, Notice, Input } from "../components";
 import { ActionConfirm } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
 import { Detail } from "./Detail";
@@ -206,7 +206,7 @@ export function StorePage() {
                   <path strokeLinecap="round" d="M13.5 13.5L17 17" />
                 </svg>
               </span>
-              <input
+              <Input
                 type="search"
                 className="search-input"
                 aria-label={t("store.search")}

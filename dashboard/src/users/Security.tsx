@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchSecurity, saveSecurity, type SecuritySettings, type TwoFactorPolicy } from "../api";
 import { useT } from "../i18n";
-import { Hint, Notice } from "../components";
+import { Hint, Notice, Field, Select } from "../components";
 import { errorMessage } from "../useApiList";
 
 // Security is where admins choose who must use two-factor authentication.
@@ -32,18 +32,18 @@ export function Security() {
       <h3 id="security-heading">{t("users.security.title")}</h3>
       {error && <Notice kind="error">{error}</Notice>}
       {settings && (
-        <label>
-          {t("users.security.who")}
-          <select
+        <Field label={t("users.security.who")}>
+          <Select
             value={settings.two_factor_policy}
             disabled={!settings.two_factor_available}
             onChange={(e) => void change(e.target.value as TwoFactorPolicy)}
-          >
-            <option value="off">{t("users.security.nobody")}</option>
-            <option value="admins">{t("users.security.admins")}</option>
-            <option value="all">{t("users.security.all")}</option>
-          </select>
-        </label>
+            options={[
+              { value: "off", label: t("users.security.nobody") },
+              { value: "admins", label: t("users.security.admins") },
+              { value: "all", label: t("users.security.all") },
+            ]}
+          />
+        </Field>
       )}
       <Hint>{t("users.security.hint")}</Hint>
     </section>

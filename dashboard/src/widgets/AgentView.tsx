@@ -3,8 +3,9 @@ import { formatAgo } from "../format";
 import { useT } from "../i18n";
 import { partName, type Part } from "../limits";
 import { lastSeen } from "../live";
-import { useLiveAgent, type LiveAgent } from "../LiveProvider";
+import { useLiveAgent, type LiveAgent } from "../live";
 import type { WidgetProps } from "./registry";
+import { Select } from "../components";
 
 interface Props extends WidgetProps {
   children: (live: LiveAgent) => ReactNode;
@@ -24,7 +25,7 @@ export function AgentView({ config, setConfig, children }: Props) {
   return (
     <div className="agent-view">
       {agents.length > 1 && !config.fixed && (
-        <select
+        <Select
           aria-label={t("servers.fact.server")}
           value={agent.id}
           onChange={(e) => setConfig({ ...config, agentId: e.target.value })}
@@ -34,7 +35,7 @@ export function AgentView({ config, setConfig, children }: Props) {
               {a.name || a.hostname ? `${a.name || a.hostname} (${a.id})` : a.id}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {stale && (
         <p role="status" className="note warn">

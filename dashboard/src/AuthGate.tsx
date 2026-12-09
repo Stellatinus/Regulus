@@ -17,7 +17,7 @@ import { useT, type MessageKey } from "./i18n";
 import { SessionContext, type Session } from "./session";
 import { StepUp } from "./StepUp";
 import { TwoFactor } from "./TwoFactor";
-import { Button, Hint, Notice } from "./components";
+import { Button, Hint, Notice, Field, Input } from "./components";
 
 type State =
   | { kind: "loading" }
@@ -239,20 +239,17 @@ function LoginForm({ onDone }: { onDone: (result: LoginResult) => void }) {
   return (
     <form onSubmit={submit} aria-labelledby="login-heading">
       <h2 id="login-heading">{t("auth.login.title")}</h2>
-      <label>
-        {t("auth.login.username")}
-        <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
-      </label>
-      <label>
-        {t("auth.login.password")}
-        <input
+      <Field label={t("auth.login.username")} required>
+        <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+      </Field>
+      <Field label={t("auth.login.password")} required>
+        <Input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
-          required
         />
-      </label>
+      </Field>
       {error && <Notice kind="error">{error}</Notice>}
       <Button type="submit" disabled={busy}>
         {t("auth.login.submit")}
@@ -271,17 +268,15 @@ function CodeForm({ pending, onDone, onBack }: { pending: string; onDone: (r: Lo
   return (
     <form onSubmit={submit} aria-labelledby="code-heading">
       <h2 id="code-heading">{t("auth.code.title")}</h2>
-      <label>
-        {t("auth.code.label")}
-        <input
+      <Field label={t("auth.code.label")} required>
+        <Input
           value={code}
           onChange={(e) => setCode(e.target.value)}
           autoComplete="one-time-code"
           inputMode="text"
           autoFocus
-          required
         />
-      </label>
+      </Field>
       <Hint>{t("auth.code.hint")}</Hint>
       {error && <Notice kind="error">{error}</Notice>}
       <p className="row-actions">
@@ -330,35 +325,29 @@ function SetupForm({ onDone }: { onDone: (result: LoginResult) => void }) {
     <form onSubmit={onSubmit} aria-labelledby="setup-heading">
       <h2 id="setup-heading">{t("auth.setup.title")}</h2>
       <p>{t("auth.setup.intro")}</p>
-      <label>
-        {t("auth.setup.token")}
-        <input value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" required />
-      </label>
-      <label>
-        {t("auth.setup.username")}
-        <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required />
-      </label>
-      <label>
-        {t("auth.setup.password")}
-        <input
+      <Field label={t("auth.setup.token")} required>
+        <Input value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" />
+      </Field>
+      <Field label={t("auth.setup.username")} required>
+        <Input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+      </Field>
+      <Field label={t("auth.setup.password")} required>
+        <Input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
           minLength={10}
-          required
         />
-      </label>
-      <label>
-        {t("auth.setup.repeat")}
-        <input
+      </Field>
+      <Field label={t("auth.setup.repeat")} required>
+        <Input
           type="password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
           autoComplete="new-password"
-          required
         />
-      </label>
+      </Field>
       {mismatch && <Notice kind="error">{t("auth.passwordsMismatch")}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       <Button type="submit" disabled={busy}>

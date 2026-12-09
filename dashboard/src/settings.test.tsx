@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, User } from "./api";
 import { AutomationsPage, loadAutomations } from "./AutomationsPage";
 import { FakeSocket } from "./fake-socket";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { ServicesPage } from "./ServicesPage";
 import { SettingsPage } from "./SettingsPage";
 import { clampSeconds, welcomeMinMs } from "./lab";

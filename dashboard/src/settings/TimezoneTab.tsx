@@ -1,4 +1,4 @@
-import { Card, Field, Notice, Tag } from "../components";
+import { Card, Field, Notice, Tag, Select } from "../components";
 import { useT } from "../i18n";
 import { browserZone } from "./AccountTab";
 
@@ -26,9 +26,11 @@ export function TimezoneTab() {
       </Notice>
       <Field label={t("settings.tz.field")} hint={t("settings.tz.browser", { zone })}>
         <span className="field-soon" title={t("settings.soon.hover")}>
-          <select disabled value={zone}>
-            <option value={zone}>{zone}</option>
-          </select>
+          <Select disabled value={zone}
+            options={[
+              { value: zone, label: zone },
+            ]}
+          />
         </span>
       </Field>
     </Card>

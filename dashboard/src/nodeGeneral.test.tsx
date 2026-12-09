@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, MetricsPoint, User } from "./api";
 import { FakeSocket } from "./fake-socket";
 import { LanguageProvider } from "./i18n";
-import { LiveProvider } from "./LiveProvider";
+import { LiveProvider } from "./live";
 import { ServerPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";

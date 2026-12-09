@@ -1,0 +1,29 @@
+/* ---------- signed-in shell: see shell.css (notch, dock, nodes) ---------- */
+.page-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 40;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Write `backdrop-filter` only, never a hand-written `-webkit-backdrop-filter` beside it: the CSS minifier
+   (lightningcss) then adds the prefix itself and keeps both. With the pair written by hand it kept only the
+   prefixed one for the window blur, the top bar and the pop-ups, and Chrome has no -webkit- alias, so the page
+   behind a window was not blurred in a production build (#637). A test (css.test.ts) keeps it so. */

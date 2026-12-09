@@ -1,0 +1,59 @@
+/* ---------- status badges: colour and a word ---------- */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--f-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--sev, var(--off)) 60%, transparent);
+  border-radius: 999px;
+  color: var(--sev, var(--off));
+  background: color-mix(in srgb, var(--sev, var(--off)) 8%, var(--surface));
+  white-space: nowrap;
+  vertical-align: middle;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status.connected,
+.status.online,
+.status.active,
+.status.on,
+.status.ok {
+  --sev: var(--ok);
+}
+
+.status.stale,
+.status.warn {
+  --sev: var(--warn);
+}
+
+.status.incompatible,
+.status.revoked,
+.status.disabled,
+.status.failed {
+  --sev: var(--crit);
+}
+
+.status.offline,
+.status.off,
+.status.never {
+  --sev: var(--off);
+}
+
+.status.hub {
+  --sev: var(--signal-ink);
+  background: var(--signal);
+  border-color: var(--signal);
+}
+

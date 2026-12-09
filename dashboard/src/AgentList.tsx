@@ -7,7 +7,7 @@ import { useT, type MessageKey } from "./i18n";
 import type { Translator } from "./widgets/registry";
 import { isLimited } from "./limits";
 import { nodeTypeDef, useNodeTypes } from "./nodeTypes";
-import { Notice, StatusBadge } from "./components";
+import { Notice, StatusBadge, Table } from "./components";
 
 const REFRESH_MS = 5000;
 
@@ -156,52 +156,53 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
   return (
     <>
     {counts && <StatusCounts agents={agents} />}
-    <table className="cards">
-      <thead>
-        <tr>
-          <th>{t("servers.list.node")}</th>
-          <th>{t("servers.list.nodeType")}</th>
-          <th>{t("servers.fact.system")}</th>
-          <th>{t("servers.list.version")}</th>
-          <th>{t("servers.fact.status")}</th>
-          <th>{t("servers.fact.lastContact")}</th>
-          <th>{t("servers.fact.uptime")}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {agents.map((a) => (
-          <tr key={a.id}>
-            <td data-label={t("servers.list.node")}>
-              <span>
-                <a href={serverHref(a.id)} className="mono">
-                  {displayName(a)}
-                </a>
-                {a.name && a.hostname && a.name !== a.hostname ? <span className="muted"> {a.hostname}</span> : null}
-              </span>
-            </td>
-            <td data-label={t("servers.list.nodeType")}>
-              {/* The type the person chose, as the Nodes page shows it; the role stays in the node window (#494). */}
-              <span className={agentRole(a) === "hub" ? "status hub" : "muted"}>{t(nodeTypeDef(typeOf(a)).label)}</span>
-            </td>
-            <td data-label={t("servers.fact.system")}>{[a.os_version ?? a.os, a.arch].filter(Boolean).join(" ") || "-"}</td>
-            <td data-label={t("servers.list.version")}>
-              <span>
-                <span className="mono">{a.version || "-"}</span>
-                {versionNote(a, t) && <span className="muted"> {versionNote(a, t)}</span>}
-              </span>
-            </td>
-            <td data-label={t("servers.fact.status")}>
-              <span>
-                <StatusBadge state={a.status}>{statusLabel(a, t)}</StatusBadge>
-                {isLimited(a) && <span className="muted"> {t("servers.metrics.limited")}</span>}
-              </span>
-            </td>
-            <td data-label={t("servers.fact.lastContact")}>{lastContact(a, t)}</td>
-            <td data-label={t("servers.fact.uptime")}>{a.uptime_seconds === null ? "-" : formatDuration(a.uptime_seconds, t)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <Table
+      rows={agents}
+      rowKey={(a) => a.id}
+      columns={[
+        {
+          key: "node",
+          header: t("servers.list.node"),
+          render: (a) => (
+            <span>
+              <a href={serverHref(a.id)} className="mono">
+                {displayName(a)}
+              </a>
+              {a.name && a.hostname && a.name !== a.hostname ? <span className="muted"> {a.hostname}</span> : null}
+            </span>
+          ),
+        },
+        {
+          key: "nodeType",
+          header: t("servers.list.nodeType"),
+          // The type the person chose, as the Nodes page shows it; the role stays in the node window (#494).
+          render: (a) => <span className={agentRole(a) === "hub" ? "status hub" : "muted"}>{t(nodeTypeDef(typeOf(a)).label)}</span>,
+        },
+        { key: "system", header: t("servers.fact.system"), render: (a) => [a.os_version ?? a.os, a.arch].filter(Boolean).join(" ") || "-" },
+        {
+          key: "version",
+          header: t("servers.list.version"),
+          render: (a) => (
+            <span>
+              <span className="mono">{a.version || "-"}</span>
+              {versionNote(a, t) && <span className="muted"> {versionNote(a, t)}</span>}
+            </span>
+          ),
+        },
+        {
+          key: "status",
+          header: t("servers.fact.status"),
+          render: (a) => (
+            <span>
+              <StatusBadge state={a.status}>{statusLabel(a, t)}</StatusBadge>
+              {isLimited(a) && <span className="muted"> {t("servers.metrics.limited")}</span>}
+            </span>
+          ),
+        },
+        { key: "lastContact", header: t("servers.fact.lastContact"), render: (a) => lastContact(a, t) },
+        { key: "uptime", header: t("servers.fact.uptime"), render: (a) => (a.uptime_seconds === null ? "-" : formatDuration(a.uptime_seconds, t)) },
+      ]}
+    />
     </>
   );
 }

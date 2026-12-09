@@ -25,12 +25,21 @@ const RULES: [string, RegExp][] = [
   ["a hint written by hand: use <Hint>", /<p className="hint">/],
   ["a page header written by hand: use <PageHeader>", /className="section-header"/],
   ["a status badge written by hand: use <StatusBadge>", /className=\{?[`"]status[ "`$]/],
+  ["a control written by hand: use <Input>, <Select>, <Textarea>, <Checkbox> or <Radio>", /<(input|select|textarea)[\s>]/],
+  ["a label written by hand: use <Field> (or <Checkbox>)", /<label[\s>]/],
+  ["the V4 form classes written by hand: use <Field>, <Input>, <Select>, <FormGrid>", /className="form-(field|input|select|grid-2)/],
+  ["a table written by hand: use <Table>", /<table[ >]/],
+  ["a pill, tag or role badge written by hand: use <StatusBadge variant>", /className=\{?[`"](status-pill|upd-pill|pkg-tag|badge-role|role-pill)[ "`$]/],
+  ["tabs written by hand: use <SegmentedTabs>", /className="(node-tabs-list|seg)"|<nav className="segmented-tabs"/],
+  ["a dialog button row written by hand: use <DialogActions> or <Dialog>", /className="dialog-actions/],
+  // StepUp keeps its own native <dialog> in its own layer (#425, StepUp.tsx).
+  ["a native <dialog> written by hand: use <Dialog> or <Modal>", /<dialog[ >]/],
 ];
 
 describe("components first", () => {
   for (const [why, re] of RULES) {
     it(`no page has ${why}`, () => {
-      const bad = files(SRC).filter((f) => re.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1));
+      const bad = files(SRC).filter((f) => !f.endsWith("StepUp.tsx") && re.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1));
       expect(bad, `${why}\n${bad.join("\n")}`).toEqual([]);
     });
   }

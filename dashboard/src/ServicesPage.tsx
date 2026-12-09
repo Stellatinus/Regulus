@@ -4,6 +4,7 @@ import { AppsPanel } from "./apps";
 import { PluginsPage } from "./PluginsPage";
 import { StorePage } from "./store";
 import { useTab } from "./route";
+import { SegmentedTabs } from "./components";
 
 // ServicesPage is the Services section of the dock: what runs on the mesh for
 // you (plugins, and later apps) and the store to get more. Two tabs, in the
@@ -25,14 +26,15 @@ export function ServicesPage() {
           <h2 id="services-heading">{t("services.title")}</h2>
           <p>{t("services.subtitle")}</p>
         </div>
-        <nav className="segmented-tabs" aria-label={t("services.tabs")}>
-          <a className="seg-tab" href="#/plugins" aria-current={store ? undefined : "page"}>
-            {t("services.tab.installed")}
-          </a>
-          <a className="seg-tab" href="#/plugins/store" aria-current={store ? "page" : undefined}>
-            {t("services.tab.store")}
-          </a>
-        </nav>
+        <SegmentedTabs
+          kind="links"
+          label={t("services.tabs")}
+          value={store ? "store" : "installed"}
+          items={[
+            { id: "installed", label: t("services.tab.installed"), href: "#/plugins" },
+            { id: "store", label: t("services.tab.store"), href: "#/plugins/store" },
+          ]}
+        />
       </div>
       {store ? (
         <StorePage />

@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { createReset, deleteUser, fetchUsers, resetUserTwoFactor, updateUser, type PasswordReset, type Role, type RoleInfo, type User } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, ConfirmButton, Modal, Notice, RowActions, StatusBadge, useModal } from "../components";
+import { Button, ConfirmButton, Notice, StatusBadge, Table, useModal, Select } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
@@ -52,99 +52,103 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
       {users.kind === "error" && <Notice kind="error">{t("users.loadFailed", { message: users.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
       {users.kind === "ready" && (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("users.col.user")}</th>
-              <th>{t("users.col.role")}</th>
-              <th>{t("users.col.status")}</th>
-              <th>{t("users.col.twoFactor")}</th>
-              <th>{t("users.col.created")}</th>
-              <th>
-                <span className="visually-hidden">{t("users.col.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.items.map((u) => (
-              <tr key={u.username}>
-                <td data-label={t("users.col.user")}>
-                  <span>
-                    {u.username}
-                    {u.username === self && t("users.you")}
-                  </span>
-                </td>
-                <td data-label={t("users.col.role")}>
-                  <select
-                    aria-label={t("users.roleOf", { name: u.username })}
-                    value={u.role}
-                    disabled={u.username === self}
-                    onChange={(e) => void run(() => updateUser(u.username, { role: e.target.value as Role }))}
-                  >
-                    <RoleOptions roles={roles} current={u.role} />
-                  </select>
-                </td>
-                <td data-label={t("users.col.status")}>
-                  <StatusBadge state={u.disabled ? "disabled" : "active"}>
-                    {u.disabled ? t("users.status.disabled") : t("users.status.active")}
-                  </StatusBadge>
-                </td>
-                <td data-label={t("users.col.twoFactor")}>
-                  <StatusBadge state={u.two_factor ? "on" : "off"}>
-                    {u.two_factor ? t("users.twoFactor.on") : t("users.twoFactor.off")}
-                  </StatusBadge>
-                </td>
-                <td data-label={t("users.col.created")}>{formatAgo(u.created_at, undefined, t)}</td>
-                <td>
-                  <RowActions name={u.username}>
-                    <Button
-                      disabled={u.username === self}
-                      onClick={() => void run(() => updateUser(u.username, { disabled: !u.disabled }))}
-                    >
-                      {u.disabled ? t("users.enable", { name: u.username }) : t("users.disable", { name: u.username })}
-                    </Button>
-                    <ConfirmButton
-                      danger={false}
-                      disabled={u.username === self || u.disabled}
-                      label={t("users.resetPassword", { name: u.username })}
-                      message={t("users.confirmResetPassword", { name: u.username })}
-                      confirmLabel={t("users.confirm.resetPassword")}
-                      onConfirm={() => void run(async () => setReset(await createReset(u.username)))}
-                    />
-                    {u.two_factor && u.username !== self && (
-                      <ConfirmButton
-                        label={t("users.resetTwoFactor", { name: u.username })}
-                        message={t("users.confirmResetTwoFactor", { name: u.username })}
-                        confirmLabel={t("users.confirm.resetTwoFactor")}
-                        onConfirm={() => void run(() => resetUserTwoFactor(u.username))}
-                      />
-                    )}
-                    <ConfirmButton
-                      disabled={u.username === self}
-                      label={t("users.delete", { name: u.username })}
-                      message={t("users.confirmDelete", { name: u.username })}
-                      confirmLabel={t("users.confirm.delete")}
-                      onConfirm={() => void run(() => deleteUser(u.username))}
-                    />
-                  </RowActions>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Table
+          rows={users.items}
+          rowKey={(u) => u.username}
+          columns={[
+            {
+              key: "user",
+              header: t("users.col.user"),
+              render: (u) => (
+                <span>
+                  {u.username}
+                  {u.username === self && t("users.you")}
+                </span>
+              ),
+            },
+            {
+              key: "role",
+              header: t("users.col.role"),
+              render: (u) => (
+                <Select
+                  aria-label={t("users.roleOf", { name: u.username })}
+                  value={u.role}
+                  disabled={u.username === self}
+                  onChange={(e) => void run(() => updateUser(u.username, { role: e.target.value as Role }))}
+                >
+                  <RoleOptions roles={roles} current={u.role} />
+                </Select>
+              ),
+            },
+            {
+              key: "status",
+              header: t("users.col.status"),
+              render: (u) => (
+                <StatusBadge state={u.disabled ? "disabled" : "active"}>
+                  {u.disabled ? t("users.status.disabled") : t("users.status.active")}
+                </StatusBadge>
+              ),
+            },
+            {
+              key: "twoFactor",
+              header: t("users.col.twoFactor"),
+              render: (u) => (
+                <StatusBadge state={u.two_factor ? "on" : "off"}>
+                  {u.two_factor ? t("users.twoFactor.on") : t("users.twoFactor.off")}
+                </StatusBadge>
+              ),
+            },
+            { key: "created", header: t("users.col.created"), render: (u) => formatAgo(u.created_at, undefined, t) },
+          ]}
+          actions={{
+            header: t("users.col.actions"),
+            name: (u) => u.username,
+            render: (u) => (
+              <>
+                <Button
+                  disabled={u.username === self}
+                  onClick={() => void run(() => updateUser(u.username, { disabled: !u.disabled }))}
+                >
+                  {u.disabled ? t("users.enable", { name: u.username }) : t("users.disable", { name: u.username })}
+                </Button>
+                <ConfirmButton
+                  danger={false}
+                  disabled={u.username === self || u.disabled}
+                  label={t("users.resetPassword", { name: u.username })}
+                  message={t("users.confirmResetPassword", { name: u.username })}
+                  confirmLabel={t("users.confirm.resetPassword")}
+                  onConfirm={() => void run(async () => setReset(await createReset(u.username)))}
+                />
+                {u.two_factor && u.username !== self && (
+                  <ConfirmButton
+                    label={t("users.resetTwoFactor", { name: u.username })}
+                    message={t("users.confirmResetTwoFactor", { name: u.username })}
+                    confirmLabel={t("users.confirm.resetTwoFactor")}
+                    onConfirm={() => void run(() => resetUserTwoFactor(u.username))}
+                  />
+                )}
+                <ConfirmButton
+                  disabled={u.username === self}
+                  label={t("users.delete", { name: u.username })}
+                  message={t("users.confirmDelete", { name: u.username })}
+                  confirmLabel={t("users.confirm.delete")}
+                  onConfirm={() => void run(() => deleteUser(u.username))}
+                />
+              </>
+            ),
+          }}
+        />
       )}
       {reset && <ResetLink reset={reset} onClose={() => setReset(null)} />}
       {add.open && (
-        <Modal labelId="new-user-title" onClose={add.hide}>
-          <NewUserForm
-            roles={roles}
-            onCreated={() => {
-              add.hide();
-              reload();
-            }}
-            onCancel={add.hide}
-          />
-        </Modal>
+        <NewUserForm
+          roles={roles}
+          onCreated={() => {
+            add.hide();
+            reload();
+          }}
+          onCancel={add.hide}
+        />
       )}
     </>
   );

@@ -1,5 +1,6 @@
 import { RangedChart } from "./RangedChart";
 import { useT } from "../i18n";
+import { Table } from "../components";
 import { formatBytes, formatDuration, formatPercent, formatRate } from "../format";
 import type { MetricsPoint } from "../api";
 import { countedInterfaces } from "../networkInterfaces";
@@ -249,24 +250,16 @@ export function NetworkWidget(props: WidgetProps) {
               formatValue={formatRate}
             />
             {latest.networks.length > 0 && (
-              <table>
-                <thead>
-                  <tr>
-                    <th>{t("servers.widget.interface")}</th>
-                    <th>{t("servers.widget.received")}</th>
-                    <th>{t("servers.widget.sent")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {latest.networks.map((n) => (
-                    <tr key={n.interface}>
-                      <td>{n.interface}</td>
-                      <td>{n.rx_bytes_per_sec === null ? "-" : formatRate(n.rx_bytes_per_sec)}</td>
-                      <td>{n.tx_bytes_per_sec === null ? "-" : formatRate(n.tx_bytes_per_sec)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <Table
+                cards={false}
+                rows={latest.networks}
+                rowKey={(n) => n.interface}
+                columns={[
+                  { key: "interface", header: t("servers.widget.interface"), render: (n) => n.interface },
+                  { key: "received", header: t("servers.widget.received"), render: (n) => (n.rx_bytes_per_sec === null ? "-" : formatRate(n.rx_bytes_per_sec)) },
+                  { key: "sent", header: t("servers.widget.sent"), render: (n) => (n.tx_bytes_per_sec === null ? "-" : formatRate(n.tx_bytes_per_sec)) },
+                ]}
+              />
             )}
           </>
         );

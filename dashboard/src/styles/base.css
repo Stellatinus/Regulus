@@ -1,0 +1,301 @@
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--f-disp);
+  font-stretch: 112%;
+  letter-spacing: -0.005em;
+}
+
+a {
+  color: var(--info);
+}
+
+code,
+pre,
+kbd,
+.mono {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- controls ---------- */
+button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+button[type="submit"],
+button.primary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--signal-ink);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+button[type="submit"]:hover:not(:disabled),
+button.primary:hover:not(:disabled) {
+  border-color: var(--signal-ink);
+}
+
+button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+button.danger {
+  color: var(--crit);
+  border-color: color-mix(in srgb, var(--crit) 55%, var(--line-2));
+}
+
+button.danger.solid {
+  background: var(--crit);
+  border-color: var(--crit);
+  color: #fff;
+}
+
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  color: var(--info);
+  text-decoration: underline;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+button[aria-busy="true"] {
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  min-height: 36px;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  width: 100%;
+}
+
+select {
+  appearance: none;
+  padding-right: 2rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 15px) 52%,
+    calc(100% - 10px) 52%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+input:hover,
+select:hover {
+  border-color: var(--ink);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--ink);
+}
+
+label {
+  display: block;
+  margin-bottom: 0.9rem;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+label > input,
+label > select {
+  margin-top: 0.3rem;
+  font-weight: 400;
+}
+
+/* ---------- forms: the V4 look of a field (components/Field.tsx, Controls.tsx) ----------
+   .form-field, .form-label, .form-input, .form-select and .form-grid-2 of
+   regulus-console-v4.html. Every form of the dashboard is made of them. */
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0 0 0.9rem;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 0.9rem;
+}
+
+/* Where a grid, the app builder or a step card sets the gap, a field adds none. */
+.form-grid-2 > .form-field,
+.editor-panel > .form-grid-2,
+.editor-step-card > .form-grid-2,
+.editor-panel > .form-field,
+.editor-step-card > .form-field,
+.config-kv-row > .form-field {
+  margin: 0;
+}
+
+.form-field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-field .hint {
+  margin: 0;
+}
+
+.form-label {
+  display: block;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+
+.form-label[data-required]::after {
+  content: " *";
+  color: var(--crit);
+}
+
+.form-error {
+  margin: 0;
+  color: var(--crit);
+  font-size: 12.5px;
+}
+
+.form-input,
+.form-select {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background-color: var(--surface-deep);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+  font-family: inherit;
+}
+
+.form-select {
+  padding-right: 2rem;
+}
+
+.form-textarea {
+  height: auto;
+  min-height: 5rem;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.form-input.mono {
+  font-family: var(--f-mono);
+}
+
+.form-input:focus,
+.form-select:focus {
+  border-color: var(--line-3);
+  background-color: var(--surface-2);
+}
+
+.form-input[aria-invalid="true"],
+.form-select[aria-invalid="true"] {
+  border-color: var(--crit);
+}
+
+/* width: a control that is not the full width of its field; compact: a dense row */
+.form-w-auto {
+  width: auto;
+}
+
+.form-w-narrow {
+  max-width: 16rem;
+}
+
+.form-compact {
+  height: 34px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 960px) {
+  .form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+[role="alert"] {
+  color: var(--crit);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.label {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+

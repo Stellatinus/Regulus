@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Button, Layer, Notice } from "./components";
+import { Button, Dialog, Field, Input, Checkbox } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";
@@ -98,44 +98,29 @@ function PowerDialog({ agent, action, isHub, onClose, onDone }: { agent: Agent; 
   };
 
   return (
-    <Layer>
-      <div
-        className="node-backdrop edit-backdrop"
-        style={{ zIndex: 95 }}
-        onMouseDown={(e) => {
-          if (e.target === e.currentTarget) onClose();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
-        }}
-      >
-        <form className="edit-dialog" role="alertdialog" aria-modal="true" aria-labelledby="power-heading" onSubmit={(e) => void submit(e)}>
-          <h3 id="power-heading">{t(shutdown ? "nodes.power.shutdownTitle" : "nodes.power.restartTitle", { name })}</h3>
-          <p>{t(shutdown ? "nodes.power.shutdownBody" : "nodes.power.restartBody")}</p>
+    <Dialog
+      title={t(shutdown ? "nodes.power.shutdownTitle" : "nodes.power.restartTitle", { name })}
+      description={t(shutdown ? "nodes.power.shutdownBody" : "nodes.power.restartBody")}
+      role="alertdialog"
+      zIndex={95}
+      onClose={onClose}
+      onSubmit={(e) => void submit(e)}
+      busy={busy}
+      error={error}
+      cancelLabel={t("ui.cancel")}
+      submitClassName={shutdown ? "power-confirm-shutdown" : "power-confirm-restart"}
+      submitLabel={t(shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
+      submitDisabled={!ready}
+    >
           {shutdown && (
-            <label>
-              {t("nodes.power.typeName", { name })}
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
-            </label>
+            <Field label={t("nodes.power.typeName", { name })}>
+              <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
+            </Field>
           )}
           {isHub && (
-            <label className="check-row">
-              <input type="checkbox" checked={hubOk} onChange={(e) => setHubOk(e.target.checked)} />
-              <span>{t("nodes.power.hubWarning")}</span>
-            </label>
+            <Checkbox labelClassName="check-row" checked={hubOk} onChange={(e) => setHubOk(e.target.checked)} label={<><span>{t("nodes.power.hubWarning")}</span></>} />
           )}
           <p className="muted">{t("nodes.power.password")}</p>
-          {error && <Notice kind="error">{error}</Notice>}
-          <div className="dialog-actions">
-            <Button onClick={onClose}>
-              {t("ui.cancel")}
-            </Button>
-            <Button type="submit" className={shutdown ? "power-confirm-shutdown" : "power-confirm-restart"} disabled={!ready || busy}>
-              {t(shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </Layer>
+    </Dialog>
   );
 }

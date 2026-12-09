@@ -20,9 +20,9 @@ import {
   type UpdateStatus,
 } from "./api";
 import { needsUpdate, versionNote } from "./AgentList";
-import { Button, Notice, Tag } from "./components";
+import { Button, Notice, StatusBadge, Tag } from "./components";
 import { useT } from "./i18n";
-import { useConnection } from "./LiveProvider";
+import { useConnection } from "./live";
 import { useSession } from "./session";
 import { ApplyDialog } from "./updates/ApplyDialog";
 import { AptCard } from "./updates/AptCard";
@@ -296,7 +296,7 @@ function AptSteps({
           <div className="update-title-row">
             <span className="update-title">{t("nodes.updates.steps.title")}</span>
             {finished && (
-              <span className="upd-pill ok">{t("nodes.updates.steps.done", { done: updated, total: packages.length })}</span>
+              <StatusBadge variant="pill" tone="ok">{t("nodes.updates.steps.done", { done: updated, total: packages.length })}</StatusBadge>
             )}
           </div>
           <p className="update-desc">{running ? t("nodes.updates.steps.working") : t("nodes.updates.steps.result")}</p>
@@ -350,7 +350,7 @@ function SystemCard({ agent, rebootRequired }: { agent: Agent; rebootRequired: b
           <div className="update-title-row">
             <span className="dot-indicator" style={{ background: "var(--accent-ubuntu)" }} />
             <span className="update-title">{t("nodes.updates.system.title")}</span>
-            {rebootRequired ? <span className="upd-pill warn">{t("updates.apt.pill.reboot")}</span> : <span className="upd-pill ok mono">{system || "?"}</span>}
+            {rebootRequired ? <StatusBadge variant="pill" tone="warn">{t("updates.apt.pill.reboot")}</StatusBadge> : <StatusBadge variant="pill" tone="ok">{system || "?"}</StatusBadge>}
           </div>
           <p className="update-desc">{rebootRequired ? t("nodes.updates.system.reboot") : t("nodes.updates.system.desc", { system: system || "?" })}</p>
         </div>
@@ -385,7 +385,7 @@ function ReadOnly({ agent }: { agent: Agent }) {
               <div className="update-title-row">
                 <span className="dot-indicator" style={{ background: "var(--accent-mesh)" }} />
                 <span className="update-title">{t("nodes.updates.mesh")}</span>
-                <span className={behind ? "upd-pill mesh" : "upd-pill ok mono"}>{agent.version || t("nodes.badge.noVersion")}</span>
+                <StatusBadge variant="pill" tone={behind ? "mesh" : "ok"}>{agent.version || t("nodes.badge.noVersion")}</StatusBadge>
               </div>
               <p className="update-desc">{behind ? note || t("nodes.updates.behind") : note || t("nodes.updates.current")}</p>
             </div>

@@ -1,5 +1,5 @@
 import { AccountSecurity } from "../AccountPage";
-import { Avatar, Button, Card, Field, Notice, ProfileHero, Tag } from "../components";
+import { Avatar, Button, Card, Field, Notice, ProfileHero, Tag, Input } from "../components";
 import { useT } from "../i18n";
 import { useSession } from "../session";
 
@@ -45,16 +45,16 @@ export function AccountTab() {
       >
         <div className="field-grid">
           <Field label={t("settings.profile.first")}>
-            <input disabled title={soon} />
+            <Input disabled title={soon} />
           </Field>
           <Field label={t("settings.profile.last")}>
-            <input disabled title={soon} />
+            <Input disabled title={soon} />
           </Field>
           <Field label={t("settings.profile.email")}>
-            <input type="email" disabled title={soon} />
+            <Input type="email" disabled title={soon} />
           </Field>
           <Field label={t("settings.profile.username")}>
-            <input className="mono" value={username} readOnly />
+            <Input mono value={username} readOnly />
           </Field>
         </div>
         <Notice kind="info" box>

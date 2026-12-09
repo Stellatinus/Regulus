@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Button, Hint, Modal } from "./components";
+import { Button, Checkbox, DetailsDialog, Hint } from "./components";
 import { buildStoreRequest, initialPrivate, PRIVATE_MARK, STORE_REPO, type AutomatedMeta } from "./automatedApps";
 
 // The dialog of "Request to add it to the Store" (#813), as design V4 draws
@@ -36,16 +36,25 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
   };
 
   return (
-    <Modal labelId="store-request-title" onClose={onClose} className="issue-modal">
-      <div className="issue-head">
-        <div>
-          <h3 id="store-request-title">{t("apps.store.title", { name: meta.id })}</h3>
-          <p>{t("apps.store.subtitle", { repo: STORE_REPO })}</p>
-        </div>
-        <Button variant="action" aria-label={t("apps.store.close")} onClick={onClose}>
-          ✕
-        </Button>
-      </div>
+    <DetailsDialog
+      title={t("apps.store.title", { name: meta.id })}
+      description={t("apps.store.subtitle", { repo: STORE_REPO })}
+      onClose={onClose}
+      className="issue-modal"
+      footer={
+        <>
+          <Button variant="action" onClick={onClose}>
+            {t("apps.store.cancel")}
+          </Button>
+          <Button variant="action" onClick={() => void copy()}>
+            {t("apps.store.copy")}
+          </Button>
+          <Button variant="cta" onClick={open}>
+            {t("apps.store.open")}
+          </Button>
+        </>
+      }
+    >
       <div className="issue-body">
         <div>
           <span className="form-label" style={{ display: "block", marginBottom: 8 }}>
@@ -56,14 +65,12 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
           ) : (
             <div className="issue-list">
               {fields.map((f) => (
-                <label key={f.id} className="setting-row">
+                <div key={f.id} className="setting-row">
                   <span className="mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>
                     {f.kind.toUpperCase()} · {f.key} = {f.private ? "••••••••" : f.value || t("apps.store.empty")}
                   </span>
-                  <span className="personal-flag">
-                    <input type="checkbox" checked={f.private} aria-label={t("apps.store.flag", { name: f.key })} onChange={(e) => toggle(f.id, e.target.checked)} /> {t("apps.store.flagLabel")}
-                  </span>
-                </label>
+                  <Checkbox labelClassName="personal-flag" checked={f.private} aria-label={t("apps.store.flag", { name: f.key })} onChange={(e) => toggle(f.id, e.target.checked)} label={t("apps.store.flagLabel")} />
+                </div>
               ))}
             </div>
           )}
@@ -82,18 +89,7 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
           {t("apps.store.sendsNothing")}
         </p>
         {copied && <p role="status" className="hint">{t("apps.store.copied")}</p>}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <Button variant="action" onClick={onClose}>
-            {t("apps.store.cancel")}
-          </Button>
-          <Button variant="action" onClick={() => void copy()}>
-            {t("apps.store.copy")}
-          </Button>
-          <Button variant="cta" onClick={open}>
-            {t("apps.store.open")}
-          </Button>
-        </div>
       </div>
-    </Modal>
+    </DetailsDialog>
   );
 }

@@ -1,12 +1,10 @@
-// @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { shellCss } from "./test-css";
+import { shellCss, stylesCss } from "./test-css";
 
-// WCAG 2.x contrast over the colour tokens of styles.css, for the dark theme
+// WCAG 2.x contrast over the colour tokens of src/styles/, for the dark theme
 // (the default) and the light one (#571). Colours are read from the stylesheet,
 // so a token changed there is measured here.
-const css = readFileSync("src/styles.css", "utf8") as string;
+const css = stylesCss();
 
 // The declarations of the block that starts with this selector.
 function tokens(selector: string): Record<string, string> {
@@ -72,7 +70,7 @@ describe("colour tokens contrast (WCAG AA)", () => {
   // translucent borders and washes, not text; --accent-* and --series-* colour
   // chart lines and logos (3:1 is the bar for graphics, and the lines are not
   // the only carrier of a value). The two
-  // theme blocks in styles.css (the system preference and the explicit choice)
+  // theme blocks in styles/tokens.css (the system preference and the explicit choice)
   // are one set of values: the test below keeps them equal.
   it("keeps the light set of the system preference equal to the explicit light theme", () => {
     const preference = tokens(':root:not([data-theme="dark"])');

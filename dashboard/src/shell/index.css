@@ -4,6 +4,7 @@
 @import "./main-dock.css"; /* The main area and the dock at the bottom. */
 @import "./nodes-bar.css"; /* The control bar of the nodes page. */
 @import "./node-types-pills.css"; /* Colours of a node type, status and update pills. */
+@import "./badge.css"; /* The badge family: pill, tag, role (StatusBadge). */
 @import "./nodes-views.css"; /* Grid and list views of the nodes. */
 @import "./mesh-map.css"; /* The mesh map. */
 @import "./node-window.css"; /* The node window (design v3 and v3.2). */

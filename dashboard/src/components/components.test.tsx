@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Button, Card, EmptyState, FactList, Field, Notice, PageHeader, SettingRow, StatusBadge, Switch } from ".";
+import { Button, Card, EmptyState, FactList, Field, Input, Notice, PageHeader, SettingRow, StatusBadge, Switch } from ".";
 
 describe("Button", () => {
   it("is type=button unless it says it submits, and a variant is a class", () => {
@@ -55,7 +55,7 @@ describe("the rest", () => {
     render(
       <>
         <PageHeader title="Settings" id="s" subtitle="sub" />
-        <Field label="Name" hint="hint"><input /></Field>
+        <Field label="Name" hint="hint"><Input /></Field>
         <SettingRow id="sw" label="Plugins" hint="on or off"><Switch id="sw" checked onChange={() => {}} /></SettingRow>
         <StatusBadge state="ok">Online</StatusBadge>
         <FactList items={[{ name: "listen", value: "address" }]} mono prose />

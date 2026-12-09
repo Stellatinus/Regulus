@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { createRole, deleteRole, updateRole, type PermissionInfo, type RoleInfo } from "./api";
 import { permissionText, roleText } from "./hubTexts";
 import { useT } from "./i18n";
-import { Button, ConfirmButton, DetailsDialog, Hint, Modal, NARROW, Notice, RowActions, useMediaQuery, useModal } from "./components";
+import { Button, ConfirmButton, DetailsDialog, Dialog, Hint, NARROW, Notice, StatusBadge, Table, useMediaQuery, useModal, Field, Input, Checkbox } from "./components";
 import { PlusButton } from "./users";
 import { errorMessage } from "./useApiList";
 
@@ -66,62 +66,64 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
           ))}
         </ul>
       ) : (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("users.roles.colRole")}</th>
-              <th>{t("users.roles.colCan")}</th>
-              <th>{t("users.roles.colUsers")}</th>
-              <th>
-                <span className="visually-hidden">{t("users.roles.colActions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {roles.map((r) => (
-              <tr key={r.name}>
-                <td data-label={t("users.roles.colRole")} className="wrap">
-                  <div>
-                    <strong>{r.name}</strong>
-                    {r.builtin && t("users.roles.builtIn")}
-                    {r.description && <div className="hint">{roleText(t, r.name, r.builtin, r.description)}</div>}
-                  </div>
-                </td>
-                <td data-label={t("users.roles.colCan")} className="chips-cell">
-                  {r.permissions.length === 0 ? (
-                    t("users.roles.nothing")
+        <Table
+          rows={roles}
+          rowKey={(r) => r.name}
+          columns={[
+            {
+              key: "role",
+              header: t("users.roles.colRole"),
+              className: "wrap",
+              render: (r) => (
+                <div>
+                  <strong>{r.name}</strong>
+                  {r.builtin && t("users.roles.builtIn")}
+                  {r.description && <div className="hint">{roleText(t, r.name, r.builtin, r.description)}</div>}
+                </div>
+              ),
+            },
+            {
+              key: "can",
+              header: t("users.roles.colCan"),
+              className: "chips-cell",
+              render: (r) =>
+                r.permissions.length === 0 ? (
+                  t("users.roles.nothing")
+                ) : (
+                  <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: r.name })}>
+                    {r.permissions.map((p) => (
+                      <li key={p}>
+                        <StatusBadge variant="tag">{p}</StatusBadge>
+                      </li>
+                    ))}
+                  </ul>
+                ),
+            },
+            { key: "users", header: t("users.roles.colUsers"), render: (r) => r.users },
+          ]}
+          actions={{
+            header: t("users.roles.colActions"),
+            name: (r) => r.name,
+            render: (r) =>
+              !r.builtin && (
+                <>
+                  <Button onClick={() => setEditing(r)}>
+                    {t("users.roles.edit", { name: r.name })}
+                  </Button>
+                  {r.users > 0 ? (
+                    <span className="hint">{t("users.roles.inUse", { count: r.users })}</span>
                   ) : (
-                    <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: r.name })}>
-                      {r.permissions.map((p) => (
-                        <li key={p}>{p}</li>
-                      ))}
-                    </ul>
+                    <ConfirmButton
+                      label={t("users.roles.delete", { name: r.name })}
+                      message={t("users.roles.confirmDelete", { name: r.name })}
+                      confirmLabel={t("users.roles.confirm.delete")}
+                      onConfirm={() => void remove(r)}
+                    />
                   )}
-                </td>
-                <td data-label={t("users.roles.colUsers")}>{r.users}</td>
-                <td>
-                  {!r.builtin && (
-                    <RowActions name={r.name}>
-                      <Button onClick={() => setEditing(r)}>
-                        {t("users.roles.edit", { name: r.name })}
-                      </Button>
-                      {r.users > 0 ? (
-                        <span className="hint">{t("users.roles.inUse", { count: r.users })}</span>
-                      ) : (
-                        <ConfirmButton
-                          label={t("users.roles.delete", { name: r.name })}
-                          message={t("users.roles.confirmDelete", { name: r.name })}
-                          confirmLabel={t("users.roles.confirm.delete")}
-                          onConfirm={() => void remove(r)}
-                        />
-                      )}
-                    </RowActions>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </>
+              ),
+          }}
+        />
       )}
       {details && (
         <DetailsDialog
@@ -162,7 +164,9 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
           ) : (
             <ul className="chips" aria-label={t("users.roles.permissionsOf", { name: details.name })}>
               {details.permissions.map((p) => (
-                <li key={p}>{p}</li>
+                <li key={p}>
+                        <StatusBadge variant="tag">{p}</StatusBadge>
+                      </li>
               ))}
             </ul>
           )}
@@ -181,18 +185,16 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
         />
       )}
       {add.open && (
-        <Modal labelId="new-role-title" onClose={add.hide}>
-          <RoleForm
-            role={null}
-            inDialog
-            permissions={permissions}
-            onDone={() => {
-              add.hide();
-              onChanged();
-            }}
-            onCancel={add.hide}
-          />
-        </Modal>
+        <RoleForm
+          role={null}
+          inDialog
+          permissions={permissions}
+          onDone={() => {
+            add.hide();
+            onChanged();
+          }}
+          onCancel={add.hide}
+        />
       )}
     </section>
   );
@@ -246,36 +248,37 @@ function RoleForm({
     }
   };
 
-  return (
-    <form
-      className={inDialog ? undefined : "panel"}
-      onSubmit={(e) => void submit(e)}
-      aria-label={inDialog ? undefined : role ? t("users.roles.formLabel", { name: role.name }) : t("users.roles.add")}
-    >
-      {inDialog ? (
-        <h3 id="new-role-title">{t("users.roles.add")}</h3>
-      ) : (
-        <h4>{role ? t("users.roles.formTitle", { name: role.name }) : t("users.roles.add")}</h4>
-      )}
-      <label>
-        {t("users.roles.name")}
-        <input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="off" required />
-      </label>
-      <label>
-        {t("users.roles.description")}
-        <input value={description} onChange={(e) => { setDescription(e.target.value); setError(""); }} autoComplete="off" />
-      </label>
+  const fields = (
+    <>
+      <Field label={t("users.roles.name")} required>
+        <Input value={name} onChange={(e) => { setName(e.target.value); setError(""); }} autoComplete="off" />
+      </Field>
+      <Field label={t("users.roles.description")}>
+        <Input value={description} onChange={(e) => { setDescription(e.target.value); setError(""); }} autoComplete="off" />
+      </Field>
       <fieldset>
         <legend>{t("users.roles.permissions")}</legend>
         {permissions.map((p) => (
-          <label key={p.id} className="check">
-            <input type="checkbox" checked={granted.has(p.id)} onChange={() => { toggle(p.id); setError(""); }} />
-            <span>
-              {p.id} <span className="hint">{permissionText(t, p.id, p.description)}</span>
-            </span>
-          </label>
+          <Checkbox key={p.id} variant="check" checked={granted.has(p.id)} onChange={() => { toggle(p.id); setError(""); }}
+            label={<><span>
+                          {p.id} <span className="hint">{permissionText(t, p.id, p.description)}</span>
+                        </span></>}
+          />
         ))}
       </fieldset>
+    </>
+  );
+  if (inDialog) {
+    return (
+      <Dialog title={t("users.roles.add")} onClose={onCancel} onSubmit={(e) => void submit(e)} busy={busy} error={error} cancelLabel={t("users.roles.cancel")} submitLabel={t("users.roles.save")}>
+        {fields}
+      </Dialog>
+    );
+  }
+  return (
+    <form className="panel" onSubmit={(e) => void submit(e)} aria-label={role ? t("users.roles.formLabel", { name: role.name }) : t("users.roles.add")}>
+      <h4>{role ? t("users.roles.formTitle", { name: role.name }) : t("users.roles.add")}</h4>
+      {fields}
       {error && <Notice kind="error">{error}</Notice>}
       <p className="row-actions">
         <Button type="submit" disabled={busy}>

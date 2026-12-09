@@ -9,6 +9,11 @@ internal/webui/dist/*
 # Screenshots and traces of a failed browser test (make browser-test)
 /browser-test-artifacts/
 
+# Result of make visual-compare (scripts/browser-test/compare.mjs) and the
+# dependencies of that script
+/visual-compare-artifacts/
+scripts/browser-test/node_modules/
+
 # Local hub data
 /data/
 /dist/

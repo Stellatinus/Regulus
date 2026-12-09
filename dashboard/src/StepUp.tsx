@@ -12,7 +12,7 @@ import {
   setReauthHandler,
 } from "./api";
 import { useT } from "./i18n";
-import { Button, Hint, Layer, Notice } from "./components";
+import { Button, Hint, Layer, Notice, Field, Input } from "./components";
 
 // StepUp is the dialog of step-up re-authentication (#279). Sensitive actions
 // (users, roles, enrollment tokens, updates...) need a recent proof of the
@@ -146,28 +146,24 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
         <form onSubmit={submit}>
           <h2 id="step-up-heading">{t("auth.stepUp.title")}</h2>
           <p>{t("auth.stepUp.intro")}</p>
-          <label>
-            {t("auth.stepUp.password")}
-            <input
+          <Field label={t("auth.stepUp.password")} required>
+            <Input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
               autoFocus
-              required
             />
-          </label>
+          </Field>
           {askCode && (
             <>
-              <label>
-                {t("auth.stepUp.code")}
-                <input
+              <Field label={t("auth.stepUp.code")} required>
+                <Input
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   autoComplete="one-time-code"
-                  required
                 />
-              </label>
+              </Field>
               <Hint>{t("auth.stepUp.codeHint")}</Hint>
             </>
           )}

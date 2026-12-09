@@ -1,6 +1,6 @@
 import { type AppsRuntime } from "../api";
 import { useT } from "../i18n";
-import { Button, Modal } from "../components";
+import { Button, Dialog, DialogActions } from "../components";
 
 export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: AppsRuntime; disabled: boolean; busy: string | null; onInstall: () => void; onRefresh: () => void }) {
   const t = useT();
@@ -26,7 +26,7 @@ export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: 
       <span className="ws-section-title">{t("apps.runtime.title")}</span>
       <p>{text}</p>
       {canInstall && !rt.install.supported && <p className="muted">{t("apps.runtime.unsupported", { distro: rt.install.distro || "?" })}</p>}
-      <div className="dialog-actions">
+      <DialogActions>
         {canInstall && rt.install.supported && (
           <Button variant="primary" disabled={disabled} aria-busy={busy === "runtime"} onClick={onInstall}>
             {rt.installed ? t("apps.runtime.installCompose") : t("apps.runtime.install")}
@@ -35,7 +35,7 @@ export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: 
         <Button disabled={disabled} aria-busy={busy === "refresh"} onClick={onRefresh}>
           {t("apps.refresh")}
         </Button>
-      </div>
+      </DialogActions>
     </div>
   );
 }
@@ -43,21 +43,19 @@ export function RuntimeCard({ rt, disabled, busy, onInstall, onRefresh }: { rt: 
 export function RuntimeConfirm({ rt, onClose, onYes }: { rt: AppsRuntime; onClose: () => void; onYes: () => void }) {
   const t = useT();
   return (
-    <Modal labelId="apps-runtime-title" onClose={onClose}>
-      <h3 id="apps-runtime-title">{t("apps.runtime.confirmTitle")}</h3>
-      <p>{t("apps.runtime.confirmBody", { distro: rt.install.distro || "?", manager: rt.install.manager || "?" })}</p>
+    <Dialog
+      title={t("apps.runtime.confirmTitle")}
+      description={t("apps.runtime.confirmBody", { distro: rt.install.distro || "?", manager: rt.install.manager || "?" })}
+      onClose={onClose}
+      submitVariant="primary"
+      submitLabel={t("apps.runtime.confirmYes")}
+      onConfirm={onYes}
+      cancelLabel={t("apps.custom.cancel")}
+    >
       <ul className="mono">
         {!rt.installed && (rt.install.packages ?? []).map((p) => <li key={p}>{p}</li>)}
         {!rt.compose && <li>{t("apps.runtime.confirmCompose", { packages: (rt.install.compose_packages ?? []).join(", ") })}</li>}
       </ul>
-      <div className="dialog-actions">
-        <Button variant="primary" onClick={onYes}>
-          {t("apps.runtime.confirmYes")}
-        </Button>
-        <Button onClick={onClose}>
-          {t("apps.custom.cancel")}
-        </Button>
-      </div>
-    </Modal>
+    </Dialog>
   );
 }

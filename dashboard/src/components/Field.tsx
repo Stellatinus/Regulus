@@ -1,17 +1,75 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 
-// Field is a label with its control, and a hint under them. The label wraps the
-// control, so the two are tied without ids.
-export function Field({ label, hint, children }: { label: ReactNode; hint?: ReactNode; children: ReactNode }) {
+// What a Field tells its control: the id the label points at, the ids of the
+// hint and the error to describe it with, and its state. Input, Select and
+// Textarea (Controls.tsx) read it, so a page never repeats an id/htmlFor pair.
+interface FieldState {
+  id: string;
+  describedBy?: string;
+  invalid: boolean;
+  required: boolean;
+}
+const FieldContext = createContext<FieldState | null>(null);
+
+// useFieldControl is what a control reads from the Field around it (null
+// outside a Field).
+export function useFieldControl(): FieldState | null {
+  return useContext(FieldContext);
+}
+
+// Field is a label, its control, and under them a hint and an error (V4
+// .form-field). The control is a child: an Input, a Select or a Textarea. The
+// label points at it by id, and the hint and the error describe it
+// (aria-describedby), so the accessible name is the label text exactly.
+//
+//   layout    stack: the label above the control; inline: the label beside it
+//   id        the control's id (and `<id>-hint`, `<id>-error`); generated if omitted
+//   required  marks the label and sets `required` on the control
+export function Field({
+  label,
+  hint,
+  error,
+  required,
+  layout = "stack",
+  id,
+  className,
+  children,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  error?: ReactNode;
+  required?: boolean;
+  layout?: "stack" | "inline";
+  id?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const generated = useId();
+  const base = id ?? generated;
+  const hintId = `${base}-hint`;
+  const errorId = `${base}-error`;
+  const describedBy = [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
+  const cls = ["form-field", layout === "inline" ? "form-field-inline" : "", className ?? ""].filter(Boolean).join(" ");
   return (
-    <>
-      <label>
+    <div className={cls}>
+      <label className="form-label" htmlFor={base} data-required={required ? "" : undefined}>
         {label}
-        {children}
       </label>
-      {hint && <p className="hint">{hint}</p>}
-    </>
+      <FieldContext.Provider value={{ id: base, describedBy, invalid: !!error, required: !!required }}>{children}</FieldContext.Provider>
+      {hint && <Hint id={hintId}>{hint}</Hint>}
+      {error && (
+        <p id={errorId} role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+    </div>
   );
+}
+
+// FormGrid lays Fields out in two columns (V4 .form-grid-2); one column on a
+// narrow screen.
+export function FormGrid({ children }: { children: ReactNode }) {
+  return <div className="form-grid-2">{children}</div>;
 }
 
 // Hint is the small grey text under a control.
@@ -65,9 +123,4 @@ export function Switch({
   ) : (
     input
   );
-}
-
-// Choice is one option of a list of options with a checkbox or radio.
-export function Choice({ children }: { children: ReactNode }) {
-  return <label className="choice">{children}</label>;
 }
