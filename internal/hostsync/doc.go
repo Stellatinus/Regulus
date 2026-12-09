@@ -24,6 +24,13 @@
 // Repair button (#787). Both use the lists Sync uses, so the page offers what
 // the sync fixes.
 //
+// When data_dir is not the default, the units of the root helpers (which carry
+// /var/lib/regulus in their text) are made to follow it with a systemd drop-in
+// per unit, written from the configured directory; an administrator's own
+// drop-in is left alone, a directory a unit file cannot carry is refused, and
+// until they follow the check says so and the Updates page turns Install off
+// (datadir.go, #378).
+//
 // It does not run the update, restart the hub for any other reason than a
 // setting it just added, download anything, or decide what a version needs
 // beyond the list in Sync. Adding to that list is part of any change that adds

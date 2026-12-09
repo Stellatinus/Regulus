@@ -109,6 +109,14 @@ func Check(ctx context.Context, o Options) []Item {
 			st = StatusMissing
 		}
 		items = append(items, Item{ID: settingPluginsDir, Kind: KindSetting, Name: "plugins_dir", Status: st, Fixable: true})
+		if it, ok := dataDirItem(o, true); ok {
+			items = append(items, it)
+		}
+	}
+	if isAgent {
+		if it, ok := dataDirItem(o, false); ok {
+			items = append(items, it)
+		}
 	}
 	return items
 }

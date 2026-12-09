@@ -223,12 +223,33 @@ export function Version({
               })}
         </Notice>
       )}
-      {last && !status.applying && last.outcome !== "applied" && (
+      {last && !status.applying && last.outcome === "failed" && last.refused === "policy" && (
+        <Notice kind="warn">
+          {t("updates.last.policyRefused", { version: last.version })}
+          {last.message ? ` ${applyMessageText(t, last)}` : ""}
+        </Notice>
+      )}
+      {last && !status.applying && last.outcome !== "applied" && last.refused !== "policy" && (
         <Notice kind="error">
           {last.outcome === "rolled_back"
             ? t("updates.last.rolledBack", { version: last.version })
             : t("updates.last.notInstalled", { version: last.version })}
           {last.message ? ` ${applyMessageText(t, last)}` : ""}
+        </Notice>
+      )}
+      {status.apply_blocked === "data_dir" && (
+        <div role="status" className="note warn">
+          <p>{t("updates.blocked.dataDir")}</p>
+          <pre className="notes">sudo regulus host-sync</pre>
+        </div>
+      )}
+      {status.apply_blocked === "data_dir_unsafe" && (
+        <Notice kind="warn">{t("updates.blocked.dataDirUnsafe")}</Notice>
+      )}
+      {status.policy_refusal && (
+        <Notice kind="warn">
+          {t("updates.policy.refusal", { version: status.policy_refusal.version })}{" "}
+          {applyMessageText(t, status.policy_refusal)} {t("updates.policy.change")}
         </Notice>
       )}
       {status.download_error && (
@@ -238,7 +259,7 @@ export function Version({
       )}
 
       <p className="row-actions">
-        {status.update_available && latest && !downloaded && (
+        {status.update_available && latest && !downloaded && !status.policy_refusal && (
           <Button
             onClick={onDownload}
             disabled={busy || status.downloading}
@@ -246,7 +267,7 @@ export function Version({
             {t("updates.action.download", { version: latest.version })}
           </Button>
         )}
-        {status.apply_available && staged && (
+        {status.apply_available && staged && !status.policy_refusal && (
           <Button
             onClick={actions.ask}
             disabled={busy}

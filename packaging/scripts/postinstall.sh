@@ -115,6 +115,14 @@ fi
 if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
 	systemctl enable --now regulus-agent-apps.path || true
 fi
+# A data_dir other than the default: the helpers' units follow it through a
+# systemd drop-in that host-sync writes from the configuration (#378). On an
+# upgrade it also refreshes a drop-in written for an older unit text; on a first
+# install no update path is enabled yet, so it does nothing and the installer
+# runs it again once they are. It never fails the package.
+if [ -x /usr/bin/regulus ]; then
+	/usr/bin/regulus host-sync || echo "Regulus: host-sync did not finish (data_dir other than the default needs it); run it by hand: sudo regulus host-sync" >&2
+fi
 if [ "$fresh" = true ] && [ "$role" = agent ]; then
 	echo "Regulus agent is installed; the installer enrolls it and starts the service."
 elif [ "$fresh" = true ]; then

@@ -992,6 +992,101 @@ describe("UpdatesPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  // #378: a data_dir the installer's units do not watch turns Install off and
+  // names the command, instead of a request that waits for nothing.
+  it("turns Install off and says what to run when the installer does not watch the data directory", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...ready,
+            apply_available: false,
+            apply_blocked: "data_dir",
+            host: {
+              items: [
+                {
+                  id: "setting:data_dir",
+                  kind: "setting",
+                  name: "data_dir",
+                  status: "missing",
+                  fixable: false,
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/does not watch it yet/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Install/ }),
+    ).not.toBeInTheDocument();
+    // The command is the one of host-sync, not the reinstall of install.sh.
+    expect(screen.getAllByText("sudo regulus host-sync").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/install\.sh --version/)).not.toBeInTheDocument();
+  });
+
+  // #378: the server's own update policy is not a failed installation.
+  it("says a refusal by the update policy is the server's own policy, not a failure", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...base,
+            apply_enabled: true,
+            last_apply: {
+              version: "0.2.0",
+              from: "0.1.0",
+              outcome: "failed",
+              refused: "policy",
+              code: "policy_major",
+              args: { version: "0.2.0", max: "0" },
+              message: "english text",
+              at: now,
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/own update policy does not allow it/),
+    ).toBeInTheDocument();
+    // Not the red alert of a failed installation.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("does not offer to download or install a version the policy forbids", async () => {
+    mockHub({
+      "GET /api/updates": [
+        {
+          data: {
+            ...ready,
+            policy_refusal: {
+              version: "0.2.0",
+              code: "policy_channel",
+              args: { version: "0.2.0", channel: "beta", max: "stable" },
+              message: "english text",
+            },
+          },
+        },
+      ],
+    });
+    renderPage();
+    expect(
+      await screen.findByText(/own update policy does not allow version 0.2.0/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Install/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Download/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("says a version was rolled back, and when nothing picks the request up", async () => {
     mockHub({
       "GET /api/updates": [

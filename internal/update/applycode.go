@@ -70,5 +70,8 @@ func (res *ApplyResult) setMessage(err error) {
 	var ce *codedError
 	if errors.As(err, &ce) {
 		res.Code, res.Args = ce.code, ce.args
+		if IsPolicyCode(ce.code) {
+			res.Refused = RefusedPolicy
+		}
 	}
 }

@@ -36,6 +36,14 @@ type Options struct {
 	// ConfigFile is the hub's configuration file, read only to see whether
 	// plugins_dir is set there.
 	ConfigFile string
+	// AgentEnvFile and AgentConfigFile are the same two files for an agent
+	// (/etc/regulus/agent.env, agent.yaml), read for its data_dir.
+	AgentEnvFile    string
+	AgentConfigFile string
+	// HubDataDir, when set, is the data directory the running hub uses (its
+	// configuration, as loaded); host-sync as root leaves it empty and reads the
+	// environment file and the configuration file the way the service does.
+	HubDataDir string
 	// Units holds the embedded unit files (packaging.Units).
 	Units fs.FS
 	// Run runs a command (systemctl); nil uses the real one.
@@ -56,6 +64,9 @@ func Defaults(units fs.FS) Options {
 		EnvFile:     "/etc/regulus/regulus.env",
 		ConfigFile:  "/etc/regulus/config.yaml",
 		Units:       units,
+
+		AgentEnvFile:    "/etc/regulus/agent.env",
+		AgentConfigFile: "/etc/regulus/agent.yaml",
 		NodeAccess: func(ctx context.Context) ([]string, error) {
 			return nodeaccess.Reassert(ctx, nodeaccess.RealHost())
 		},
@@ -108,7 +119,8 @@ func run(ctx context.Context, name string, args ...string) error {
 //
 // Today: on a hub that installs its updates (units, the plugins directory,
 // plugins_dir, the plugin store's helper enabled), on a hub and on an agent that
-// install theirs the root helper of the system packages (#451), and, on any
+// install theirs the root helper of the system packages (#451), a drop-in for
+// each helper unit when data_dir is not the default (#378), and, on any
 // node where SSH access is already on, its sshd drop-in and sudoers file.
 func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	return repair(ctx, o, scope{all: true})
@@ -146,16 +158,20 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 	// Only a machine that installs updates from the dashboard has the root
 	// helpers; the installer and the package decide the same way.
 	isHub, isAgent := roles(ctx, o)
+	// The units of the helpers follow a data_dir other than the default, after
+	// the units exist (#378).
 	if isHub {
 		syncPlugins(ctx, o, sc, note, fail)
 		syncApt(ctx, o, sc, aptHubUnits, note, fail)
 		syncApt(ctx, o, sc, powerHubUnits, note, fail)
 		syncApt(ctx, o, sc, appsHubUnits, note, fail)
+		syncDataDir(ctx, o, sc, true, note, fail)
 	}
 	if isAgent {
 		syncApt(ctx, o, sc, aptAgentUnits, note, fail)
 		syncApt(ctx, o, sc, powerAgentUnits, note, fail)
 		syncApt(ctx, o, sc, appsAgentUnits, note, fail)
+		syncDataDir(ctx, o, sc, false, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }

@@ -192,6 +192,9 @@ const HUB_ERROR_CODES = new Set([
   "invalid_token",
   "token_rate_limited",
   "update_lower_level",
+  "update_apply_blocked",
+  "update_policy_channel",
+  "update_policy_major",
   "rollout_lower_level",
   "token_name_invalid",
   "token_permissions_none",
@@ -1314,6 +1317,11 @@ export interface UpdateStatus {
   // instead of a current one (#214); absent while the root is a current one.
   trust_fallback?: string;
   last_apply: UpdateApplyResult | null;
+  policy_refusal?: UpdatePolicyRefusal;
+  // Set when a request left for the installer would not be picked up on this
+  // server: "data_dir", the installer's units do not watch the hub's data
+  // directory (#378). Install is off until `sudo regulus host-sync`.
+  apply_blocked?: "data_dir" | "data_dir_unsafe";
   // Maintenance window of the automatic mode, "HH:MM" in the hub's local time.
   window_start?: string;
   window_end?: string;
@@ -1326,8 +1334,20 @@ export interface UpdateApplyResult {
   message?: string;
   code?: string;
   args?: Record<string, string>;
+  // "policy": the server's own update policy refused it; not a failure of the
+  // installation (#378).
+  refused?: "policy";
   requested_by?: string;
   at: string;
+}
+
+// A release the server's local update policy forbids, as far as the hub can
+// read the policy (#378). The hub downloads nothing and asks nothing.
+export interface UpdatePolicyRefusal {
+  version: string;
+  code: "policy_channel" | "policy_major";
+  args?: Record<string, string>;
+  message: string;
 }
 
 export const fetchUpdates = (signal?: AbortSignal) =>

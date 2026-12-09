@@ -79,6 +79,16 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.last.rolledBack":
     "La versione {version} non si è avviata correttamente, quindi è stata rimessa la versione precedente.",
   "updates.last.notInstalled": "La versione {version} non è stata installata.",
+  "updates.last.policyRefused":
+    "La versione {version} non è stata installata: la politica di aggiornamento di questo server non la ammette. Non è fallito nulla e non è stato cambiato nulla.",
+  "updates.policy.refusal":
+    "La politica di aggiornamento di questo server non ammette la versione {version}, quindi non viene scaricata e Installa è disattivato. La politica è il file /etc/regulus/update-policy.yaml sul server; non è un problema della release.",
+  "updates.blocked.dataDir":
+    "Installa è disattivato: la directory dati di questo hub non è quella predefinita e l'installatore di questo server non la controlla ancora, quindi una richiesta da qui resterebbe senza risposta. Esegui una volta sul server questo comando (fa seguire a data_dir le unit dell'installatore; non reinstalla altro), poi ricarica la pagina:",
+  "updates.blocked.dataDirUnsafe":
+    "Installa è disattivato: la directory dati di questo hub ha caratteri che le unit dell'installatore non possono contenere. Usa per data_dir un percorso assoluto di lettere, cifre e . _ - / , poi esegui sudo regulus host-sync sul server.",
+  "updates.policy.change":
+    "Per ammetterla, cambia quel file sul server (solo root può), poi controlla di nuovo.",
   "updates.downloadFailed": "Il download non è riuscito: {error}",
 
   "updates.action.checkNow": "Controlla ora",
@@ -134,6 +144,9 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.host.kind.directory": "Cartella",
   "updates.host.kind.setting": "Impostazione",
   "updates.host.status.missing": "mancante",
+  "updates.host.status.unsafe":
+    "non usabile in una unit: usa un percorso assoluto di lettere, cifre e . _ - /",
+  "updates.host.dataDirSync": "esegui il comando qui sotto sul server",
   "updates.host.status.wrong": "non leggibile dall'hub",
   "updates.host.repair": "Ripara",
   "updates.host.repairOne": "Ripara {name}",
@@ -296,6 +309,8 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "Il server non si è ricollegato entro {wait}.",
   "updates.rolloutMsg.helper_rolled_back":
     "L'installazione sul server ha annullato l'aggiornamento alla {version}: {detail}",
+  "updates.rolloutMsg.helper_policy":
+    "La politica di aggiornamento di questo server non ammette la versione {version}, quindi non è stato installato nulla: {detail}",
   "updates.rolloutMsg.helper_failed":
     "L'installazione sul server non ha potuto installare la versione {version}: {detail}",
 

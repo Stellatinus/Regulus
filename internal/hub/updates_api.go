@@ -125,7 +125,7 @@ func (u updateHandlers) reply(w http.ResponseWriter, ok int, st update.Status, e
 	case errors.Is(err, update.ErrChecksOff), errors.Is(err, update.ErrBusy),
 		errors.Is(err, update.ErrNothingToFetch), errors.Is(err, update.ErrNotReleaseBuild),
 		errors.Is(err, update.ErrApplyDisabled), errors.Is(err, update.ErrNothingToApply),
-		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed), errors.Is(err, update.ErrRepairBusy):
+		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed), errors.Is(err, update.ErrPolicyRefused), errors.Is(err, update.ErrApplyBlocked), errors.Is(err, update.ErrRepairBusy):
 		writeJSONErr(w, http.StatusConflict, err)
 	case errors.Is(err, update.ErrInvalidSettings), errors.Is(err, update.ErrNoRepairItems):
 		writeJSONErr(w, http.StatusBadRequest, err)

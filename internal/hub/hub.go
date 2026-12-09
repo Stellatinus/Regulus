@@ -124,6 +124,10 @@ type Hub struct {
 	appsOps *apps.Ops
 	// pluginInstaller installs, updates and removes plugins (internal/store).
 	pluginInstaller *pluginstore.Installer
+	// updatePolicyFile is where the hub reads the update policy to check a
+	// version before it downloads or asks (#378); empty means the default, a
+	// test sets another.
+	updatePolicyFile string
 
 	// listenerCertEnd is when the current certificate of the agent listener
 	// ends (time.Time), zero while the listener is off.
@@ -340,10 +344,24 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		GOOS:     runtime.GOOS,
 		GOARCH:   runtime.GOARCH,
 		Enabled:  cfg.Updates.Check,
+		// The helper's policy, read here only to spare a download and a request
+		// it would refuse (#378). The file is meant to be readable by the hub's
+		// user; when it is not (root-only, or it does not parse) the hub judges
+		// nothing and the helper decides.
+		Policy: func() (update.Policy, bool) {
+			path := h.updatePolicyFile
+			if path == "" {
+				path = update.PolicyFile
+			}
+			p, err := update.LoadPolicy(path, false)
+			return p, err == nil
+		},
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
 			o := hostsync.Defaults(packaging.Units)
+			// The directory this hub really uses, which the helper's units must watch (#378).
+			o.HubDataDir = cfg.DataDir
 			d := hostsync.UnitDrift(o)
 			out := update.HostDrift{Differ: d.Differ, Missing: d.Missing}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -351,6 +369,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			for _, it := range hostsync.Check(ctx, o) {
 				if it.Problem() {
 					out.Items = append(out.Items, update.HostItem{ID: it.ID, Kind: it.Kind, Name: it.Name, Status: it.Status, Fixable: it.Fixable})
+					if it.ID == hostsync.SettingDataDir {
+						out.ApplyBlocked = update.ApplyBlockedDataDir
+						if it.Status == hostsync.StatusUnsafe {
+							out.ApplyBlocked = update.ApplyBlockedDataDirUnsafe
+						}
+					}
 				}
 			}
 			return out

@@ -351,6 +351,16 @@ func TestRolloutJudgesAHelperThatRefusesWithoutARestart(t *testing.T) {
 	}
 }
 
+// A refusal by the server's own update policy is not a failed installation
+// (#378): the rollout says so with a code of its own.
+func TestHelperVerdictSaysThePolicyRefused(t *testing.T) {
+	r := &agentv1.UpdateResult{Version: "9.9.9", Outcome: update.OutcomeFailed, Code: update.ApplyPolicyMajor, Message: "version 9.9.9 is a new major version"}
+	m := helperVerdict(AgentInfo{}, AgentInfo{UpdateResult: r}, "9.9.9")
+	if m.Code != CodeHelperPolicy || m.Args["version"] != "9.9.9" || m.Args["detail"] != r.Message {
+		t.Errorf("verdict = %+v", m)
+	}
+}
+
 // A result.json left by an earlier update, which the agent already reported
 // before the rollout started, is not a verdict on this one.
 func TestHelperVerdictIgnoresAStaleResult(t *testing.T) {
