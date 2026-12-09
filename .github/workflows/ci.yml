@@ -334,6 +334,7 @@ jobs:
       - run: sh scripts/test-update-recover.sh
       - run: sh scripts/test-package-plugin.sh
       - run: sh scripts/test-ci-changes.sh
+      - run: sh scripts/test-release-checks.sh
 
   dashboard:
     name: Dashboard (lint, typecheck, test, build)
