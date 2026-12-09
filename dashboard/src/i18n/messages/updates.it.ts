@@ -141,6 +141,47 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "Se non le hai modificate tu, aggiornale una volta da un terminale su questo server:",
   "updates.host.syncFix":
     "Per installare solo le unit mancanti (nient'altro viene reinstallato), lancia su questo server:",
+  "updates.host.status.inactive": "installata ma non attiva",
+  "updates.host.status.differs": "diversa da quella di questa versione",
+  "updates.units.label": "Unità Regulus di {name}",
+  "updates.units.title": "Unità Regulus su questo server",
+  "updates.units.pill.notReported": "non comunicate",
+  "updates.units.pill.unmanaged": "non controllate",
+  "updates.units.pill.ok": "tutte a posto",
+  "updates.units.pill.one": "1 unità da sistemare",
+  "updates.units.pill.many": "{count} unità da sistemare",
+  "updates.units.desc.notReported":
+    "Questo agente non comunica le sue unità: è più vecchio del controllo. Aggiornalo e le comunicherà. Fino ad allora nulla qui dice che le unità siano a posto.",
+  "updates.units.desc.unmanaged":
+    "Questo server non installa gli aggiornamenti dell'agente tramite systemd, quindi non c'è un elenco di unità con cui confrontarle.",
+  "updates.units.desc.ok":
+    "Ogni unità che Regulus si aspetta su questo server è installata e attiva.",
+  "updates.units.desc.problems":
+    "Un aggiornamento dalla dashboard sostituisce solo il programma, quindi un'unità mancante, non attiva o diversa resta così finché non viene sistemata. Ognuna è elencata con ciò a cui serve e il comando che la sistema.",
+  "updates.units.item": "{name}: {status}",
+  "updates.units.needed": "Serve a: {feature}.",
+  "updates.units.feature.service": "l'agente stesso",
+  "updates.units.feature.updates": "aggiornare questo server dalla dashboard",
+  "updates.units.feature.packages": "pacchetti di sistema (apt)",
+  "updates.units.feature.power": "riavviare e spegnere dalla dashboard",
+  "updates.units.feature.apps": "Docker e le app",
+  "updates.units.fix.hostSync":
+    "Esegui su questo server per installarla (nulla di ciò che esiste viene modificato):",
+  "updates.units.fix.inactive": "Esegui su questo server per avviarla:",
+  "updates.units.fix.reinstall":
+    "Esegui una volta su questo server, con le opzioni che mostra Server, Aggiungi un server (il server mantiene certificato e dati):",
+  "updates.units.repair": "Ripara",
+  "updates.units.repairOne": "Ripara {name}",
+  "updates.units.repairAll": "Ripara tutto",
+  "updates.units.requested":
+    "La riparazione è stata consegnata a questo server. Il risultato compare qui dopo il prossimo rapporto.",
+  "updates.units.repairing":
+    "Riparazione in corso… l'helper di aggiornamento di questo server ci sta lavorando.",
+  "updates.units.repaired": "La riparazione è conclusa.",
+  "updates.units.repairFailed":
+    "La riparazione non è riuscita: {error}. Usa invece i comandi qui sopra.",
+  "updates.units.repairNote":
+    "La riparazione la fa l'helper di aggiornamento di questo server, che gira come root. Un'unità non abilitata di proposito resta com'è.",
   "updates.lower.label": "Livello meno stabile",
   "updates.lower.warning":
     "Stai usando {fromLevel} {fromVersion} e questo installa {toLevel} {toVersion}, un livello meno stabile.",

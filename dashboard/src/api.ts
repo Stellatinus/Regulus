@@ -53,6 +53,42 @@ export interface Agent {
   // older agent.
   collector?: string;
   unavailable?: string[];
+  // What a remote agent said about its own Regulus units (#643, #707, #791).
+  // Absent until it reports, which is also what an agent older than the check
+  // looks like: show "not reported", never "ok". Only the units that are not
+  // ok are listed.
+  units?: AgentUnits;
+}
+
+// The units check of a remote agent (internal/hub/units.go).
+export interface AgentUnits {
+  // False when the machine does not install its agent updates through systemd:
+  // there is nothing to compare with, which is not "ok".
+  managed: boolean;
+  // How many units the agent checked.
+  total: number;
+  problems: UnitProblem[];
+  // The last repair the agent's update helper reported.
+  repair?: {
+    state: "queued" | "done" | "failed";
+    changes?: string[];
+    error?: string;
+    at: string;
+  };
+  at: string;
+}
+
+// A unit that is not ok. A status or a feature this page does not know is shown
+// as it is.
+export interface UnitProblem {
+  id: string;
+  kind: string;
+  name: string;
+  status: "missing" | "inactive" | "differs" | string;
+  // Whether a repair can create it (a missing unit that host-sync writes).
+  fixable: boolean;
+  // What it serves: service, updates, packages, power or apps.
+  feature?: string;
 }
 
 // User as returned by the authentication endpoints (see internal/auth).
@@ -174,6 +210,15 @@ const HUB_ERROR_CODES = new Set([
   "power_name_mismatch",
   "power_hub_confirm_required",
   "power_failed",
+  "units_unavailable",
+  "units_offline",
+  "units_update_only",
+  "units_not_reported",
+  "units_not_repairable",
+  "units_hub_server",
+  "units_agent_too_old",
+  "units_failed",
+  "units_no_items",
   "terminal_ticket_invalid",
   "terminal_insecure",
   "terminal_limit_user",
@@ -1357,8 +1402,10 @@ export type HostItem = {
   id: string;
   kind: "unit" | "directory" | "setting";
   name: string;
-  status: "missing" | "wrong";
+  status: "missing" | "wrong" | "inactive" | "differs";
   fixable: boolean;
+  // What the item serves (service, updates, packages, power, apps, plugins).
+  feature?: string;
 };
 
 export type HostRepair = {
@@ -1369,6 +1416,15 @@ export type HostRepair = {
   requested_by?: string;
   at: string;
 };
+
+// Asks a remote agent to hand a repair of the chosen units (ids of
+// agent.units.problems that are fixable) to its own update helper (#791).
+export const repairAgentUnits = (agentId: string, items: string[]) =>
+  request<{ items: string[]; state: "queued" }>(
+    "POST",
+    `/api/agents/${encodeURIComponent(agentId)}/units/repair`,
+    { items },
+  );
 
 // Asks the root helper to create the chosen items (ids of host.items).
 export const repairHost = (items: string[]) =>

@@ -6,6 +6,7 @@ import {
   can,
   checkForUpdates,
   downloadUpdate,
+  fetchAgent,
   fetchApt,
   fetchRollout,
   fetchUpdates,
@@ -25,6 +26,7 @@ import { useT } from "./i18n";
 import { useConnection } from "./live";
 import { useSession } from "./session";
 import { ApplyDialog } from "./updates/ApplyDialog";
+import { UnitsCard } from "./updates/UnitsCard";
 import { AptCard } from "./updates/AptCard";
 import { MeshCard } from "./updates/MeshCard";
 import { NodeRelease } from "./updates/NodeRelease";
@@ -45,7 +47,29 @@ const LIST_SHOWN = 12;
 // new backend. It needs core.update; without it the node shows only its version.
 export function NodeUpdates({ agent, online }: { agent: Agent; online: boolean }) {
   const session = useSession();
-  return can(session?.user, "core.update") ? <Full agent={agent} online={online} /> : <ReadOnly agent={agent} />;
+  return can(session?.user, "core.update") ? <Full agent={agent} online={online} /> : <ReadOnly agent={agent} online={online} />;
+}
+
+// useFreshAgent is the node as the hub says it now. The agent the window was
+// given comes from the live list, which does not carry a new units report until
+// the list is read again; the units card needs it as it is, and quickly after a
+// repair was asked for.
+function useFreshAgent(agent: Agent, enabled: boolean, fast: boolean): [Agent, () => void] {
+  const [fresh, setFresh] = useState<Agent | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const read = () => fetchAgent(agent.id, controller.signal).then(setFresh, () => undefined);
+    read();
+    const timer = window.setInterval(read, fast ? POLL_MS : IDLE_POLL_MS);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [agent.id, enabled, fast, tick]);
+  const merged = fresh && fresh.id === agent.id ? { ...agent, units: fresh.units } : agent;
+  return [merged, () => setTick((n) => n + 1)];
 }
 
 // rowOf is the node as the shared cards want it.
@@ -71,6 +95,11 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<"security" | "all" | null>(null);
+  // The units of a remote agent (#643, #707, #791): not the hub's own server,
+  // which has its installation check, and not a server that is off.
+  const showUnits = online && agent.id !== HUB_ID && agent.role !== "hub";
+  const [repairAsked, setRepairAsked] = useState(false);
+  const [unitsAgent, refreshUnits] = useFreshAgent(agent, showUnits, repairAsked || agent.units?.repair?.state === "queued");
   // The packages the node had when the last apply started, to say afterwards
   // which are done and which stayed.
   const [before, setBefore] = useState<AptPackage[] | null>(null);
@@ -236,6 +265,16 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
             window.location.hash = "#/settings/updates";
           }}
         />
+        {showUnits && (
+          <UnitsCard
+            agent={unitsAgent}
+            canRepair
+            onRequested={() => {
+              setRepairAsked(true);
+              refreshUnits();
+            }}
+          />
+        )}
       </div>
       {confirm && apt && (
         <ApplyDialog
@@ -370,7 +409,7 @@ function SystemCard({ agent, rebootRequired }: { agent: Agent; rebootRequired: b
 
 // ReadOnly is the node's version for a person without core.update, who cannot
 // see the packages or start anything.
-function ReadOnly({ agent }: { agent: Agent }) {
+function ReadOnly({ agent, online }: { agent: Agent; online: boolean }) {
   const t = useT();
   const behind = needsUpdate(agent);
   const note = versionNote(agent, t);
@@ -392,6 +431,7 @@ function ReadOnly({ agent }: { agent: Agent }) {
             </div>
           </div>
         </div>
+        {online && agent.id !== HUB_ID && agent.role !== "hub" && <UnitsCard agent={agent} canRepair={false} />}
       </div>
     </div>
   );

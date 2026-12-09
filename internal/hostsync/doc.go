@@ -24,6 +24,11 @@
 // Repair button (#787). Both use the lists Sync uses, so the page offers what
 // the sync fixes.
 //
+// An agent checks its own units with CheckAgent (the agent's service, update
+// helper and helpers; missing, inactive, differs) and reports them to the hub
+// (#643, #707, #791); Repair is what the agent's update helper runs for the
+// ones the hub asks to create. It only reads and never rewrites a unit.
+//
 // It does not run the update, restart the hub for any other reason than a
 // setting it just added, download anything, or decide what a version needs
 // beyond the list in Sync. Adding to that list is part of any change that adds

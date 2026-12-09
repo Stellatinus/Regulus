@@ -1467,6 +1467,55 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: The server cannot do it now (see the codes above). }
+  /api/agents/{id}/units/repair:
+    post:
+      tags: [agents]
+      summary: Repair the Regulus units an agent lacks (needs core.update and a recent proof of the password)
+      description: |
+        Sends the agent the ids of units it reported as missing and that a
+        repair can create (`units.problems[]` with `fixable: true` in the agent;
+        #791). The agent hands a repair request to its own update helper, which
+        runs as root and creates only those units (`host-sync`'s list; nothing
+        that exists is rewritten, and a helper an administrator disabled stays
+        disabled). Nothing in the request is a path or a command. Answers `202`
+        once the agent handed the request over; what the helper did shows in the
+        agent's `units` (and `units.repair`) after its next report. Refused
+        with `404` `agent_not_found`, `409` `units_offline`, `units_update_only`,
+        `units_not_reported` (an agent older than the check), `units_not_repairable`
+        (an id the agent does not report as missing and fixable),
+        `units_hub_server` (the hub's own server has the Updates page's check),
+        `units_agent_too_old`, `400` `units_no_items` and `502` `units_failed`.
+        Audited as `update_units_repair_requested` and `update_units_repair_failed`.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  maxItems: 64
+                  items: { type: string }
+      responses:
+        "202":
+          description: The agent handed the request to its update helper.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { type: string } }
+                  state: { type: string, enum: [queued] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The server cannot do it now (see the codes above). }
+        "502": { description: The agent refused or failed (`units_failed`). }
   /api/agents/{id}/terminal/ticket:
     post:
       tags: [agents]
@@ -4467,6 +4516,54 @@ components:
         incompatible_reason:
           type: string
           description: Why the hub refused the agent; with the status `incompatible`.
+        units:
+          type: object
+          description: |
+            What a remote agent said about its own Regulus units (the agent
+            units of `host-sync`: the service, the update helper and the helpers
+            of the packages, the power commands and the apps; #643, #707, #791).
+            **Absent until the agent reports it, which is also what an agent
+            older than the field looks like: show it as "not reported", never as
+            "ok".** The built-in agent of the hub's own server never has it (the
+            Updates page checks that machine). Only the units that are not `ok`
+            are listed, so a server where everything is `ok` has `problems: []`.
+          required: [managed, total, problems, at]
+          properties:
+            managed:
+              type: boolean
+              description: |
+                False when the machine does not install its agent updates
+                through systemd (there is nothing to compare with: not "ok").
+            total: { type: integer, description: How many units the agent checked. }
+            problems:
+              type: array
+              items:
+                type: object
+                required: [id, kind, name, status, fixable]
+                properties:
+                  id: { type: string, description: 'The id a repair names, such as `unit:regulus-agent-apps.path`.' }
+                  kind: { type: string }
+                  name: { type: string }
+                  status:
+                    type: string
+                    description: |
+                      `missing`, `inactive` (a path unit that is installed and
+                      not active) or `differs` (the package's copy is not the
+                      one this version ships). A client shows a value it does
+                      not know as it is.
+                  fixable: { type: boolean, description: Whether the repair can create it (a missing unit that host-sync writes). }
+                  feature:
+                    type: string
+                    description: What the unit serves (`service`, `updates`, `packages`, `power`, `apps`).
+            repair:
+              type: object
+              description: The last repair the agent's update helper reported.
+              properties:
+                state: { type: string, enum: [queued, done, failed] }
+                changes: { type: array, items: { type: string } }
+                error: { type: string }
+                at: { type: string, format: date-time }
+            at: { type: string, format: date-time, description: When the hub received the report. }
         update_only:
           type: boolean
           description: |

@@ -62,6 +62,25 @@ func goldenV1() map[string]proto.Message {
 			CommandId: "cmd-1", Success: false, Error: "an update is already being fetched",
 		}}},
 		"fetch_update_request": &agentv1.FetchUpdateRequest{Version: "0.3.0", File: agentv1.UpdateFile_UPDATE_FILE_ARCHIVE},
+		// The check an agent makes of its own units (#643, #707, #791): add-only
+		// field 7 of the heartbeat and command 14. The heartbeat above, without
+		// it, must keep decoding too: that is what an older agent sends.
+		"heartbeat_units": &agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: &agentv1.Heartbeat{
+			SentAt: timestamppb.New(at),
+			Units: &agentv1.UnitsState{
+				Managed: true,
+				Items: []*agentv1.UnitItem{
+					{Id: "unit:regulus-agent-update.path", Kind: "unit", Name: "regulus-agent-update.path", Status: "ok", Feature: "updates"},
+					{Id: "unit:regulus-agent-apps.path", Kind: "unit", Name: "regulus-agent-apps.path", Status: "missing", Fixable: true, Feature: "apps"},
+				},
+				Repair: &agentv1.UnitsRepair{State: "done", Changes: []string{"wrote /etc/systemd/system/regulus-agent-apps.path"}, At: timestamppb.New(at)},
+			},
+		}}},
+		"command_host_repair": &agentv1.HubMessage{Payload: &agentv1.HubMessage_Command{Command: &agentv1.Command{
+			Id: "cmd-3", Kind: &agentv1.Command_HostRepair{HostRepair: &agentv1.HostRepair{
+				Items: []string{"unit:regulus-agent-apps.path"}, RequestedBy: "admin",
+			}},
+		}}},
 	}
 }
 

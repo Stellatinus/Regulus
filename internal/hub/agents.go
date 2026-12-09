@@ -96,6 +96,11 @@ type AgentInfo struct {
 	Apps *apps.Overview
 	// AppsAt is when the hub received it.
 	AppsAt time.Time
+	// Units is what the agent said about its own Regulus units in its last
+	// heartbeat that carried it (Heartbeat.units, #643, #707, #791); nil until
+	// it says, which is also what an agent older than the field looks like: the
+	// dashboard shows "not reported", never "ok". units.go.
+	Units *UnitsReport
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -466,6 +471,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.noteSSHAccess(sess, p.Heartbeat.GetSshAccess())
 		s.notePower(sess, p.Heartbeat.GetPower())
 		s.noteApps(sess, p.Heartbeat.GetApps(), now)
+		s.noteUnits(sess, p.Heartbeat.GetUnits(), now)
 	case *agentv1.AgentMessage_SshEnrolled:
 		s.startSSHEnrolled(sess, p.SshEnrolled)
 	case *agentv1.AgentMessage_Metrics:

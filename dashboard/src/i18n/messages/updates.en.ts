@@ -139,6 +139,47 @@ export const updates = {
     "If you did not change them yourself, refresh them once from a terminal on this server:",
   "updates.host.syncFix":
     "To install only the missing helper units (nothing else is reinstalled), run on this server:",
+  "updates.host.status.inactive": "installed but not active",
+  "updates.host.status.differs": "differs from the one this version ships",
+  "updates.units.label": "Regulus units of {name}",
+  "updates.units.title": "Regulus units on this server",
+  "updates.units.pill.notReported": "not reported",
+  "updates.units.pill.unmanaged": "not checked",
+  "updates.units.pill.ok": "all in place",
+  "updates.units.pill.one": "1 unit to fix",
+  "updates.units.pill.many": "{count} units to fix",
+  "updates.units.desc.notReported":
+    "This agent does not report its units: it is older than the check. Update it, and it will. Until then nothing here says the units are fine.",
+  "updates.units.desc.unmanaged":
+    "This server does not install the agent's updates through systemd, so there is no list of units to compare with.",
+  "updates.units.desc.ok":
+    "Every unit Regulus expects on this server is installed and active.",
+  "updates.units.desc.problems":
+    "An update from the dashboard replaces only the program, so a unit that is missing, not active or different stays that way until it is fixed. Each one is listed with what it is needed for and the command that fixes it.",
+  "updates.units.item": "{name}: {status}",
+  "updates.units.needed": "Needed for: {feature}.",
+  "updates.units.feature.service": "the agent itself",
+  "updates.units.feature.updates": "updating this server from the dashboard",
+  "updates.units.feature.packages": "system packages (apt)",
+  "updates.units.feature.power": "restart and shut down from the dashboard",
+  "updates.units.feature.apps": "Docker and the apps",
+  "updates.units.fix.hostSync":
+    "Run on this server to install it (nothing that exists is changed):",
+  "updates.units.fix.inactive": "Run on this server to start it:",
+  "updates.units.fix.reinstall":
+    "Run once on this server, with the options that Servers, Add a server shows (the server keeps its certificate and data):",
+  "updates.units.repair": "Repair",
+  "updates.units.repairOne": "Repair {name}",
+  "updates.units.repairAll": "Repair all",
+  "updates.units.requested":
+    "The repair was handed to this server. Its result shows here after the next report.",
+  "updates.units.repairing":
+    "Repairing… the update helper of this server is working on it.",
+  "updates.units.repaired": "The repair is done.",
+  "updates.units.repairFailed":
+    "The repair did not work: {error}. Use the commands above instead.",
+  "updates.units.repairNote":
+    "The repair is done by the update helper of this server, which runs as root. A unit that is not enabled on purpose stays as it is.",
   "updates.lower.label": "Less stable level",
   "updates.lower.warning":
     "You are on {fromLevel} {fromVersion} and this installs {toLevel} {toVersion}, a less stable level.",
