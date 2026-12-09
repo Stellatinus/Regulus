@@ -54,6 +54,8 @@ func RequireAnyPermission(permissions []string, next http.Handler) http.Handler 
 //	DELETE /api/account/sessions/{id}  end one of the own sessions
 //	POST   /api/account/reauth         prove the password (and code) again, for StepUpWindow
 //
+// The profile (names, email, picture) has its own list at profileRoutes.
+//
 // The changes to accounts and roles also need a recent proof of the password
 // (RequireStepUp); the list is in docs/authentication.md.
 //
@@ -86,6 +88,7 @@ func APIRoutes(s *Service) []Route {
 		{"DELETE /api/account/sessions/{id}", RequireJSON(http.HandlerFunc(s.handleRevokeSession))},
 		{"POST /api/account/reauth", RequireJSON(http.HandlerFunc(s.handleReauth))},
 	}
+	routes = append(routes, profileRoutes(s)...)
 	routes = append(routes, tokenRoutes(s)...)
 	routes = append(routes, twoFactorRoutes(s)...)
 	return append(routes, hubSecurityRoutes(s)...)

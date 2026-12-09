@@ -1,0 +1,213 @@
+package auth
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"errors"
+	"image"
+	"image/color"
+	"image/jpeg"
+	"image/png"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+func pngOf(t *testing.T, w, h int) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	img.Set(0, 0, color.RGBA{R: 200, A: 255})
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func jpegOf(t *testing.T, w, h int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, image.NewRGBA(image.Rect(0, 0, w, h)), nil); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func TestProfileOfOneself(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	admin, _ := setup(t, s)
+
+	// A new account has an empty profile.
+	if p, err := s.Profile(ctx, admin); err != nil || p != (Profile{}) {
+		t.Fatalf("empty profile = %+v, %v", p, err)
+	}
+	p, err := s.UpdateProfile(ctx, admin, admin, ProfileChange{FirstName: ptr("  Ada "), LastName: ptr("Lovelace"), Email: ptr("ada@example.org")})
+	if err != nil || p.FirstName != "Ada" || p.LastName != "Lovelace" || p.Email != "ada@example.org" {
+		t.Fatalf("saved = %+v, %v", p, err)
+	}
+	// A field left out stays; an empty one clears it.
+	p, err = s.UpdateProfile(ctx, admin, admin, ProfileChange{Email: ptr("")})
+	if err != nil || p.FirstName != "Ada" || p.Email != "" {
+		t.Fatalf("partial change = %+v, %v", p, err)
+	}
+
+	for name, c := range map[string]ProfileChange{
+		"a name that is too long": {FirstName: ptr(strings.Repeat("a", MaxNameRunes+1))},
+		"a control character":     {LastName: ptr("Love\x00lace")},
+		"no at sign":              {Email: ptr("ada.example.org")},
+		"a display name":          {Email: ptr("Ada <ada@example.org>")},
+		"no domain dot":           {Email: ptr("ada@localhost")},
+	} {
+		if _, err := s.UpdateProfile(ctx, admin, admin, c); !isInputError(err) {
+			t.Errorf("%s: err = %v, want an input error", name, err)
+		}
+	}
+
+	// The audit log says which fields changed, never their values.
+	entries, _ := s.Audit(ctx, 20)
+	var found bool
+	for _, e := range entries {
+		if e.Event == EventProfileChanged {
+			found = true
+			if strings.Contains(e.Detail, "ada@") || strings.Contains(e.Detail, "Ada") {
+				t.Errorf("the audit detail carries a value: %q", e.Detail)
+			}
+		}
+	}
+	if !found {
+		t.Error("no user_profile_changed entry")
+	}
+}
+
+func TestProfileOfAnotherNeedsTheRight(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	admin, _ := setup(t, s)
+	other := addUser(t, s, admin, "gina", RoleViewer)
+
+	// Without users.manage: refused. With it: allowed for names, not for the picture.
+	if _, err := s.UpdateProfile(ctx, other, admin, ProfileChange{FirstName: ptr("X")}); !errors.Is(err, ErrForbidden) {
+		t.Errorf("a viewer changing the admin: err = %v", err)
+	}
+	manager := admin
+	manager.Permissions = []string{PermUsersManage}
+	if _, err := s.UpdateProfile(ctx, manager, other, ProfileChange{FirstName: ptr("Gina")}); err != nil {
+		t.Errorf("users.manage changing gina: %v", err)
+	}
+	if _, _, err := s.Picture(ctx, other, admin); !errors.Is(err, ErrForbidden) {
+		t.Errorf("a viewer reading the admin's picture: err = %v", err)
+	}
+	if err := s.RemovePicture(ctx, other, admin); !errors.Is(err, ErrForbidden) {
+		t.Errorf("a viewer removing the admin's picture: err = %v", err)
+	}
+}
+
+func TestPictureIsChecked(t *testing.T) {
+	s := newService(t)
+	ctx := context.Background()
+	admin, _ := setup(t, s)
+
+	if _, _, err := s.Picture(ctx, admin, admin); !errors.Is(err, ErrNoPicture) {
+		t.Fatalf("no picture yet: err = %v", err)
+	}
+	for name, data := range map[string][]byte{
+		"a PNG":  pngOf(t, 64, 64),
+		"a JPEG": jpegOf(t, 64, 48),
+	} {
+		p, err := s.SetPicture(ctx, admin, data)
+		if err != nil || !p.HasPicture {
+			t.Fatalf("%s: %+v, %v", name, p, err)
+		}
+		got, kind, err := s.Picture(ctx, admin, admin)
+		if err != nil || !bytes.Equal(got, data) || (kind != "image/png" && kind != "image/jpeg") {
+			t.Fatalf("%s read back: %v %s", name, err, kind)
+		}
+	}
+
+	big := pngOf(t, 64, 64)
+	big = append(big, bytes.Repeat([]byte{0}, MaxPictureBytes)...)
+	for name, data := range map[string][]byte{
+		"empty":             nil,
+		"an SVG":            []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`),
+		"a page":            []byte("<html><body>hi</body></html>"),
+		"a truncated PNG":   pngOf(t, 64, 64)[:40],
+		"too large a file":  big,
+		"too wide an image": pngOf(t, MaxPictureSide+1, 20),
+		"too small":         pngOf(t, 4, 4),
+	} {
+		if _, err := s.SetPicture(ctx, admin, data); !isInputError(err) {
+			t.Errorf("%s: err = %v, want an input error", name, err)
+		}
+	}
+	// Refused pictures left the good one in place.
+	if _, _, err := s.Picture(ctx, admin, admin); err != nil {
+		t.Errorf("the picture is gone: %v", err)
+	}
+
+	if err := s.RemovePicture(ctx, admin, admin); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Picture(ctx, admin, admin); !errors.Is(err, ErrNoPicture) {
+		t.Errorf("after removing: err = %v", err)
+	}
+	// Removing again is not an error and writes nothing new.
+	if err := s.RemovePicture(ctx, admin, admin); err != nil {
+		t.Errorf("remove twice: %v", err)
+	}
+}
+
+func TestProfileOverHTTP(t *testing.T) {
+	s := newService(t)
+	admin, _ := setup(t, s)
+	addUser(t, s, admin, "gina", RoleViewer)
+	c := newClient(t, s)
+
+	loginAs(t, c, "gina", otherPassword)
+	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"first_name": "Gina", "email": "gina@example.org"}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"first_name":"Gina"`) {
+		t.Fatalf("patch: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("GET", "/api/account/profile", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"email":"gina@example.org"`) {
+		t.Fatalf("get: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"email": "nope"}); rec.Code != http.StatusBadRequest || codeOf(t, rec) != "profile_email_invalid" {
+		t.Errorf("bad email: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("GET", "/api/account/picture", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("no picture: %d", rec.Code)
+	}
+	b64 := base64.StdEncoding.EncodeToString(pngOf(t, 32, 32))
+	if rec := c.do("PUT", "/api/account/picture", map[string]string{"data": b64}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"has_picture":true`) {
+		t.Fatalf("put picture: %d %s", rec.Code, rec.Body)
+	}
+	rec := c.do("GET", "/api/account/picture", nil)
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("X-Content-Type-Options") != "nosniff" || !strings.Contains(rec.Header().Get("Content-Security-Policy"), "sandbox") {
+		t.Errorf("serve picture: %d %v", rec.Code, rec.Header())
+	}
+	if rec := c.do("PUT", "/api/account/picture", map[string]string{"data": "not base64!"}); rec.Code != http.StatusBadRequest {
+		t.Errorf("bad base64: %d", rec.Code)
+	}
+	huge := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 400<<10))
+	if rec := c.do("PUT", "/api/account/picture", map[string]string{"data": huge}); rec.Code != http.StatusBadRequest || codeOf(t, rec) != "picture_too_large" {
+		t.Errorf("too large body: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("DELETE", "/api/account/picture", struct{}{}); rec.Code != http.StatusNoContent {
+		t.Errorf("delete picture: %d", rec.Code)
+	}
+
+	// A viewer cannot read or change another account's profile.
+	for _, r := range []struct{ method, path string }{{"GET", "/api/users/admin/profile"}, {"PATCH", "/api/users/admin/profile"}, {"GET", "/api/users/admin/picture"}, {"DELETE", "/api/users/admin/picture"}} {
+		if rec := c.do(r.method, r.path, map[string]any{}); rec.Code != http.StatusForbidden {
+			t.Errorf("viewer %s %s: %d, want 403", r.method, r.path, rec.Code)
+		}
+	}
+	// An administrator can, and the account's picture goes with the account.
+	loginAs(t, c, "admin", goodPassword)
+	if rec := c.do("PATCH", "/api/users/gina/profile", map[string]any{"last_name": "Rossi"}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"last_name":"Rossi"`) {
+		t.Errorf("admin patches gina: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("GET", "/api/users/nobody/profile", nil); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown user: %d", rec.Code)
+	}
+}
