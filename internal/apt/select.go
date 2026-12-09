@@ -59,7 +59,7 @@ func (h Helper) checkSelected(ctx context.Context, requested []string) ([]string
 	var names []string
 	for _, n := range requested {
 		base, _, _ := strings.Cut(n, ":")
-		if !ValidName(n) || Protected(n) || !(upgradable[n] || upgradable[base]) || held[n] || held[base] {
+		if !ValidName(n) || Protected(n) || (!upgradable[n] && !upgradable[base]) || held[n] || held[base] {
 			return nil, refuse(CodeUnknownPackage, "a chosen package is not installed and upgradable on this machine", "package", clean(n, 80))
 		}
 		names = append(names, n)
