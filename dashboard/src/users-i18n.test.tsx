@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RoleInfo, User } from "./api";
 import { SessionContext } from "./session";
@@ -42,7 +43,12 @@ describe("UsersPage in Italian", () => {
       </SessionContext.Provider>,
     );
     expect(await screen.findByRole("heading", { name: "Utenti" })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Disattiva eve" })).toBeInTheDocument();
+    const eveRow = (await screen.findByText("eve")).closest("tr")!;
+    await userEvent.setup().click(within(eveRow).getByRole("button", { name: "Azioni per eve" }));
+    expect(within(eveRow).getByRole("button", { name: "Disattiva account" })).toBeInTheDocument();
+    expect(within(eveRow).getByRole("button", { name: "Reimposta password" })).toBeInTheDocument();
+    expect(within(eveRow).getByRole("button", { name: "Visualizza profilo" })).toBeInTheDocument();
+    expect(within(eveRow).getByRole("button", { name: "Elimina account eve" })).toHaveAttribute("title", "Elimina account");
     expect(await screen.findByRole("heading", { name: "Ruoli" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Sicurezza" })).toBeInTheDocument();
     expect(await screen.findByText("Ancora niente.")).toBeInTheDocument();

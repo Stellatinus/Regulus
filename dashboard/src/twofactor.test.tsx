@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -331,12 +331,14 @@ describe("Two-factor administration", () => {
     const user = userEvent.setup();
     renderUsers();
 
-    await user.click(await screen.findByRole("button", { name: "Reset two-factor of eve" }));
-    await user.click(screen.getByRole("button", { name: "Reset two-factor" }));
+    const eveRow = (await screen.findByText("eve")).closest("tr")!;
+    await user.click(within(eveRow).getByRole("button", { name: "Actions for eve" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Reset two-factor" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Reset two-factor" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Reset two-factor of eve" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Reset two-factor" })).not.toBeInTheDocument());
     // Nothing to reset for users without it, nor for oneself.
-    expect(screen.queryByRole("button", { name: "Reset two-factor of admin" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reset two-factor" })).not.toBeInTheDocument();
   });
 
   it("lets an admin choose who must use two-factor", async () => {

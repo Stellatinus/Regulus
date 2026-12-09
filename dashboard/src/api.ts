@@ -2343,6 +2343,13 @@ export const removePicture = () => request<void>("DELETE", "/api/account/picture
 
 export const pictureUrl = (version?: number) => `/api/account/picture?v=${version ?? 0}`;
 
+// The profile of another account and its picture, for users.manage (#864).
+export const fetchUserProfile = (username: string, signal?: AbortSignal) =>
+  request<Profile>("GET", `/api/users/${encodeURIComponent(username)}/profile`, undefined, signal);
+
+export const userPictureUrl = (username: string, version?: number) =>
+  `/api/users/${encodeURIComponent(username)}/picture?v=${version ?? 0}`;
+
 // The most the hub keeps of a picture (internal/auth, MaxPictureBytes): the
 // page says so before it sends a file that is certainly too large.
 export const MAX_PICTURE_BYTES = 256 * 1024;

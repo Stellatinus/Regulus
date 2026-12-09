@@ -323,11 +323,56 @@ describe("UsersPage", () => {
     expect(await screen.findByRole("combobox", { name: "Role of eve" })).toBeInTheDocument();
     expect(screen.getByText("admin (you)")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Role of admin" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Disable admin" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete admin" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Delete eve" })).toBeEnabled();
+    const adminRow = screen.getByText("admin (you)").closest("tr")!;
+    await userEvent.setup().click(within(adminRow).getByRole("button", { name: "Actions for admin" }));
+    expect(within(adminRow).getByRole("button", { name: "Deactivate account" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete account admin" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete account eve" })).toBeEnabled();
     expect(await screen.findByText("user created")).toBeInTheDocument();
     expect(screen.getByText("role viewer")).toBeInTheDocument();
+  });
+
+  it("keeps the row actions in a menu behind three dots, with the delete as one icon (#915)", async () => {
+    mockHub({
+      "GET /api/users": () => ({ data: [admin, viewer] }),
+      "GET /api/audit?limit=100": () => ({ data: [] }),
+      "GET /api/users/eve/profile": () => ({ data: { first_name: "Eve", last_name: "Adams", email: "eve@example.com", has_picture: false } }),
+    });
+    renderAs(admin, <UsersPage />);
+    await screen.findByText("eve");
+    const user = userEvent.setup();
+    const eveRow = screen.getByText("eve").closest("tr")!;
+
+    // The cell is at the right, the menu is one icon with a tooltip, and the
+    // options are not in the page until it opens.
+    const trigger = within(eveRow).getByRole("button", { name: "Actions for eve" });
+    expect(trigger.closest("td")).toHaveClass("actions-cell");
+    expect(trigger).toHaveAttribute("title", "Actions for eve");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveTextContent("");
+    expect(within(eveRow).queryByRole("button", { name: "Deactivate account" })).not.toBeInTheDocument();
+
+    const del = within(eveRow).getByRole("button", { name: "Delete account eve" });
+    expect(del).toHaveAttribute("title", "Delete account");
+    expect(del).toHaveTextContent("");
+
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(within(eveRow).getByRole("button", { name: "Deactivate account" })).toBeInTheDocument();
+    expect(within(eveRow).getByRole("button", { name: "Reset password" })).toBeInTheDocument();
+    expect(within(eveRow).getByRole("button", { name: "View profile" })).toBeInTheDocument();
+
+    // Escape closes the menu and gives the focus back to its button.
+    await user.keyboard("{Escape}");
+    expect(within(eveRow).queryByRole("button", { name: "View profile" })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    // View profile shows the account and the profile the hub keeps (#864).
+    await user.click(trigger);
+    await user.click(within(eveRow).getByRole("button", { name: "View profile" }));
+    const dialog = await screen.findByRole("dialog", { name: "Profile of eve" });
+    expect(await within(dialog).findByText("Eve Adams")).toBeInTheDocument();
+    expect(within(dialog).getByText("eve@example.com")).toBeInTheDocument();
   });
 
   it("creates a user and reloads the list", async () => {
@@ -463,10 +508,12 @@ describe("UsersPage", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: "Role of eve" }), "admin");
     await waitFor(() => expect(calls).toContainEqual({ method: "PATCH", path: "/api/users/eve", body: { role: "admin" } }));
 
-    await user.click(screen.getByRole("button", { name: "Disable eve" }));
+    const eveRow = screen.getByText("eve").closest("tr")!;
+    await user.click(within(eveRow).getByRole("button", { name: "Actions for eve" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Deactivate account" }));
     await waitFor(() => expect(calls).toContainEqual({ method: "PATCH", path: "/api/users/eve", body: { disabled: true } }));
 
-    await user.click(screen.getByRole("button", { name: "Delete eve" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Delete account eve" }));
     expect(calls.some((c) => c.method === "DELETE")).toBe(false); // nothing before the confirmation
     await user.click(screen.getByRole("button", { name: "Delete the account" }));
     await waitFor(() => expect(calls).toContainEqual({ method: "DELETE", path: "/api/users/eve", body: {} }));
@@ -480,10 +527,10 @@ describe("UsersPage", () => {
     renderAs(admin, <UsersPage />);
     await screen.findByText("eve");
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Delete eve" }));
+    await user.click(screen.getByRole("button", { name: "Delete account eve" }));
     expect(screen.getByText("Delete the account eve? This cannot be undone.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Delete eve" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete account eve" })).toBeInTheDocument();
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
@@ -495,7 +542,10 @@ describe("UsersPage", () => {
     });
     renderAs(admin, <UsersPage />);
     await screen.findByText("eve");
-    await userEvent.setup().click(screen.getByRole("button", { name: "Disable eve" }));
+    const user = userEvent.setup();
+    const eveRow = screen.getByText("eve").closest("tr")!;
+    await user.click(within(eveRow).getByRole("button", { name: "Actions for eve" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Deactivate account" }));
     expect(await screen.findByText("there must be at least one active admin")).toBeInTheDocument();
   });
 
@@ -507,10 +557,15 @@ describe("UsersPage", () => {
     });
     renderAs(admin, <UsersPage />);
     await screen.findByRole("combobox", { name: "Role of eve" });
-    expect(screen.getByRole("button", { name: "Reset password of admin" })).toBeDisabled();
+    const user = userEvent.setup();
+    const adminRow = screen.getByText("admin (you)").closest("tr")!;
+    const eveRow = screen.getByText("eve").closest("tr")!;
+    await user.click(within(adminRow).getByRole("button", { name: "Actions for admin" }));
+    expect(within(adminRow).getByRole("button", { name: "Reset password" })).toBeDisabled();
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Reset password of eve" }));
-    await userEvent.setup().click(screen.getByRole("button", { name: "Make the link" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Actions for eve" }));
+    await user.click(within(eveRow).getByRole("button", { name: "Reset password" }));
+    await user.click(screen.getByRole("button", { name: "Make the link" }));
     const link = await screen.findByLabelText("Reset link");
     expect(link).toHaveValue(`${window.location.origin}${window.location.pathname}#/reset/tok_123`);
     expect(calls).toContainEqual({ method: "POST", path: "/api/users/eve/reset", body: {} });
@@ -526,7 +581,9 @@ describe("UsersPage", () => {
     });
     renderAs(admin, <UsersPage />);
     await screen.findByRole("combobox", { name: "Role of eve" });
-    expect(screen.getByRole("button", { name: "Reset password of eve" })).toBeDisabled();
+    const eveRow = screen.getByText("eve").closest("tr")!;
+    await userEvent.setup().click(within(eveRow).getByRole("button", { name: "Actions for eve" }));
+    expect(within(eveRow).getByRole("button", { name: "Reset password" })).toBeDisabled();
   });
 
   it("returns to the login page when the session is gone", async () => {
