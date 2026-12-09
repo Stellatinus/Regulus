@@ -334,6 +334,7 @@ jobs:
       - run: sh scripts/test-update-recover.sh
       - run: sh scripts/test-package-plugin.sh
       - run: sh scripts/test-ci-changes.sh
+      - run: sh scripts/test-release-checks.sh
 
   dashboard:
     name: Dashboard (lint, typecheck, test, build)
@@ -446,7 +447,12 @@ jobs:
           npm install --global playwright@1.63.0
           playwright install --with-deps chromium
       - name: make browser-test
-        run: make browser-test
+        run: make browser-test 2>&1 | tee browser-test.log
+      # The name of the failed scenario as an annotation, so the job page says
+      # which one without opening the log (as the Go job does for a test).
+      - name: Report failing tests
+        if: failure()
+        run: grep -E '^  ✖|^✖ ' browser-test.log | head -20 | sed 's/^/::error::/' || true
       # Screenshots, traces and the console of a failed scenario.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

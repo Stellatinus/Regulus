@@ -1,4 +1,4 @@
-import { type AptServer, type AptStatus } from "../api";
+import { type AptScope, type AptServer, type AptStatus } from "../api";
 import { useT } from "../i18n";
 import { Button, DetailsDialog } from "../components";
 import { ServerRow, aptCount } from "./rows";
@@ -11,6 +11,7 @@ const DIALOG_SHOWN = 40;
 // the button while a server's lists are older than the hub accepts.
 export function ApplyDialog({
   scope,
+  selection,
   rows,
   maintenance,
   aptOf,
@@ -18,7 +19,10 @@ export function ApplyDialog({
   onCancel,
   onApply,
 }: {
-  scope: "security" | "all";
+  scope: AptScope;
+  // The packages chosen on each server (by id), for the scope "selected": the
+  // dialog lists exactly those, and nothing else is sent (#711).
+  selection?: Record<string, string[]>;
   maintenance: AptStatus["window"];
   rows: ServerRow[];
   aptOf: (id: string) => AptServer | undefined;
@@ -31,7 +35,7 @@ export function ApplyDialog({
     const s = aptOf(r.id);
     return r.online && s?.reporting && s.supported;
   });
-  const work = usable.filter((r) => aptCount(aptOf(r.id), scope) > 0);
+  const work = usable.filter((r) => aptCount(aptOf(r.id), scope, selection) > 0);
   const stale = work.filter((r) => !aptOf(r.id)?.fresh);
   const skipped = rows.length - usable.length;
   const ok = work.length > 0 && stale.length === 0;
@@ -40,7 +44,9 @@ export function ApplyDialog({
       title={t(
         scope === "security"
           ? "updates.apt.confirm.titleSecurity"
-          : "updates.apt.confirm.titleAll",
+          : scope === "selected"
+            ? "updates.apt.confirm.titleSelected"
+            : "updates.apt.confirm.titleAll",
       )}
       onClose={onCancel}
       footer={
@@ -79,10 +85,13 @@ export function ApplyDialog({
       )}
       {usable.map((r) => {
         const info = aptOf(r.id);
-        const list = (info?.packages ?? []).filter(
-          (p) => scope === "all" || p.security,
+        const chosen = new Set(selection?.[r.id] ?? []);
+        const list = (info?.packages ?? []).filter((p) =>
+          scope === "selected"
+            ? chosen.has(p.name)
+            : scope === "all" || p.security,
         );
-        const n = aptCount(info, scope);
+        const n = aptCount(info, scope, selection);
         return (
           <div key={r.id}>
             <h4>{r.name}</h4>
@@ -98,7 +107,12 @@ export function ApplyDialog({
                   </p>
                 )}
                 <p className="muted">
-                  {t("updates.apt.confirm.dryRun", { name: r.name })}
+                  {t(
+                    scope === "selected"
+                      ? "updates.apt.confirm.dryRunSelected"
+                      : "updates.apt.confirm.dryRun",
+                    { name: r.name },
+                  )}
                 </p>
                 <ul className="apt-dry-run" aria-label={r.name}>
                   {list.slice(0, DIALOG_SHOWN).map((p) => (

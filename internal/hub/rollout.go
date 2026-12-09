@@ -31,6 +31,10 @@ var (
 	ErrRolloutRunning = errors.New("an update of the servers is already running")
 	ErrNothingToRoll  = errors.New("no connected server runs an older version than this hub")
 	ErrNotRelease     = errors.New("this hub is not a release build, so it has no release to offer the servers")
+	// ErrHubUpdating: the hub's own update is not finished (asked for,
+	// installing, restarting or in the helper's health watch), and the servers
+	// are updated after the hub, never before (#823).
+	ErrHubUpdating = errors.New("this hub is being updated; update the servers after the hub update has finished")
 	// ErrRolloutLowerLevel: some of the servers to update run a more stable
 	// level than the version they would get, and the request did not confirm
 	// it (#487). The error returned is a *LowerLevelRolloutError.
@@ -105,6 +109,9 @@ const (
 	// is the helper's own message.
 	CodeHelperRolledBack = "helper_rolled_back" // version, detail
 	CodeHelperFailed     = "helper_failed"      // version, detail
+	// The helper did not fail: the server's own update policy refused the
+	// version (#378). detail is the helper's own message.
+	CodeHelperPolicy = "helper_policy" // version, detail
 )
 
 // rolloutMsg is the message of a rollout step: the English text, and a code
@@ -151,6 +158,10 @@ type RolloutStatus struct {
 	// (#487).
 	TargetLevel string `json:"target_level,omitempty"`
 	LowersLevel int    `json:"lowers_level"`
+	// HubUpdating is true while the hub's own update has not finished (#823).
+	// A rollout is refused then, and the dashboard says "update the hub first"
+	// instead of offering the button. Absent from a hub older than that.
+	HubUpdating bool `json:"hub_updating,omitempty"`
 	// Agents is what the last rollout did.
 	Agents     []RolloutAgent `json:"agents"`
 	WaveSize   int            `json:"wave_size,omitempty"`
@@ -339,6 +350,7 @@ func (h *Hub) snapshotLocked() RolloutStatus {
 	if hv, ok := update.ParseBuildVersion(h.version); ok {
 		st.TargetLevel = string(hv.Channel())
 	}
+	st.HubUpdating = h.updates != nil && h.updates.HubUpdating()
 	return st
 }
 
@@ -351,6 +363,14 @@ func (h *Hub) rolloutRunning() bool {
 func (h *Hub) StartRollout(ctx context.Context, by string, opts RolloutOptions) (RolloutStatus, error) {
 	if _, ok := update.ParseBuildVersion(h.version); !ok {
 		return RolloutStatus{}, ErrNotRelease
+	}
+	// The hub is updated first, then the servers: the check is here, not in the
+	// dashboard, so that a second tab, an older dashboard, the API and the
+	// automatic mode cannot start a rollout in the middle of the hub's update
+	// (#823). After a rollback the hub runs the version it had, which is also
+	// the target, so no server is offered the version that failed.
+	if h.updates != nil && h.updates.HubUpdating() {
+		return RolloutStatus{}, ErrHubUpdating
 	}
 	if opts.WaveSize < 0 || opts.WaveSize > 100 {
 		return RolloutStatus{}, &rolloutInputError{"wave_size must be between 1 and 100"}
@@ -727,6 +747,9 @@ func helperVerdict(before, now AgentInfo, target string) rolloutMsg {
 	case update.OutcomeRolledBack:
 		return msg(fmt.Sprintf("the installer on the server rolled the update back: %s", r.GetMessage()), CodeHelperRolledBack, "version", target, "detail", r.GetMessage())
 	case update.OutcomeFailed:
+		if update.IsPolicyCode(r.GetCode()) {
+			return msg(fmt.Sprintf("the update policy of the server does not allow version %s: %s", target, r.GetMessage()), CodeHelperPolicy, "version", target, "detail", r.GetMessage())
+		}
 		return msg(fmt.Sprintf("the installer on the server could not install version %s: %s", target, r.GetMessage()), CodeHelperFailed, "version", target, "detail", r.GetMessage())
 	}
 	return rolloutMsg{}
@@ -748,6 +771,9 @@ func (h *Hub) autoRollout(ctx context.Context) {
 	set, err := h.updates.Settings(ctx)
 	if err != nil || set.Mode != update.ModeAutomatic || !set.InWindow(time.Now()) {
 		return
+	}
+	if h.updates.HubUpdating() {
+		return // the hub first, then the servers (#823)
 	}
 	h.rollout.mu.Lock()
 	skip := h.rolloutRunning() || h.rollout.failedTarget == h.version

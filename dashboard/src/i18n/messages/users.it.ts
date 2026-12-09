@@ -213,6 +213,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.update_host_repair_requested":
     "riparazione di unit e impostazioni mancanti richiesta",
   "users.event.update_host_repaired": "unit e impostazioni mancanti riparate",
+  "users.event.update_units_repair_failed": "riparazione delle unità di un server non riuscita",
+  "users.event.update_units_repair_requested": "riparazione delle unità di un server richiesta",
   "users.event.update_agent_updated": "server aggiornato",
   "users.event.update_apt_apply_started": "aggiornamento dei pacchetti avviato",
   "users.event.update_apt_failed": "operazione sui pacchetti fallita",
@@ -290,6 +292,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "{servers} server, solo aggiornamenti di sicurezza",
   "users.detail.code.apt_apply_all":
     "{servers} server, tutti gli aggiornamenti",
+  "users.detail.code.apt_apply_selected":
+    "{servers} server, pacchetti scelti (i nomi non sono registrati)",
   "users.detail.code.apt_refreshed":
     "liste aggiornate: {upgradable} da aggiornare, {security} di sicurezza",
   "users.detail.code.apt_upgraded":

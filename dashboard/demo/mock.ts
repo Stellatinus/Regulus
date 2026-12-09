@@ -171,6 +171,20 @@ function route(method: string, url: URL, body: unknown): Response {
   if (p === "/api/auth/me") return json({ setup_required: false, user: ME });
   if (p === "/api/auth/login" || p === "/api/auth/logout") return method === "POST" && p.endsWith("login") ? json(ME) : empty204();
   if (p === "/api/database") return json({ ok: true });
+  if (p === "/api/database/check")
+    return json({
+      engine: "sqlite",
+      ok: true,
+      checked_at: iso(now()),
+      checks: [
+        { id: "engine", status: "ok", value: "SQLite" },
+        { id: "reachable", status: "ok" },
+        { id: "version", status: "ok", value: "3.46.0" },
+        { id: "privileges", status: "not_applicable" },
+        { id: "migrations", status: "ok", value: "20", args: { applied: "20", known: "20" } },
+        { id: "tls", status: "not_applicable" },
+      ],
+    });
   if (p === "/api/layout") {
     if (method === "PUT") {
       layout = (body as { layout: Json }).layout;

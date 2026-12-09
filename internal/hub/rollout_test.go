@@ -351,6 +351,16 @@ func TestRolloutJudgesAHelperThatRefusesWithoutARestart(t *testing.T) {
 	}
 }
 
+// A refusal by the server's own update policy is not a failed installation
+// (#378): the rollout says so with a code of its own.
+func TestHelperVerdictSaysThePolicyRefused(t *testing.T) {
+	r := &agentv1.UpdateResult{Version: "9.9.9", Outcome: update.OutcomeFailed, Code: update.ApplyPolicyMajor, Message: "version 9.9.9 is a new major version"}
+	m := helperVerdict(AgentInfo{}, AgentInfo{UpdateResult: r}, "9.9.9")
+	if m.Code != CodeHelperPolicy || m.Args["version"] != "9.9.9" || m.Args["detail"] != r.Message {
+		t.Errorf("verdict = %+v", m)
+	}
+}
+
 // A result.json left by an earlier update, which the agent already reported
 // before the rollout started, is not a verdict on this one.
 func TestHelperVerdictIgnoresAStaleResult(t *testing.T) {
@@ -871,4 +881,85 @@ func candidateIDOf(t *testing.T, h *Hub, version string) string {
 	}
 	t.Fatalf("no candidate runs %s", version)
 	return ""
+}
+
+// The hub is updated first, then the servers (#823): while the hub's own update
+// is asked for, installing or in the installer's health watch, a rollout is
+// refused by the API and by the automatic mode, and the status says why. When
+// the installer has written its outcome, the normal case is back; after a
+// rollback the servers are offered the version the hub runs, not the one that
+// failed.
+func TestRolloutIsRefusedWhileTheHubIsBeingUpdated(t *testing.T) {
+	dataDir := t.TempDir()
+	h, _ := startRolloutHub(t, func(c *config.Config) { c.Updates.Apply = true; c.DataDir = dataDir })
+	admin := newAPI(t, h, auth.RoleAdmin)
+	creds := enrollNew(t, h, "web1")
+	runAgentVersion(t, h, creds, "9.8.1")
+	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
+	applyDir := update.ApplyDir(dataDir)
+	if err := os.MkdirAll(applyDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	status := func() RolloutStatus { return decodeRollout(t, admin.do("GET", "/api/updates/rollout", nil)) }
+	if status().HubUpdating {
+		t.Fatal("hub_updating with nothing asked for")
+	}
+
+	refused := func(when string) {
+		t.Helper()
+		if !status().HubUpdating {
+			t.Errorf("%s: hub_updating is false", when)
+		}
+		rec := admin.do("POST", "/api/updates/rollout", map[string]any{"wave_size": 1})
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"rollout_hub_updating"`) {
+			t.Errorf("%s: rollout = %d %s", when, rec.Code, rec.Body)
+		}
+		// The automatic mode in its window does not start one either.
+		now := time.Now()
+		if _, err := h.updates.SetSettings(t.Context(), "admin", update.Settings{Mode: update.ModeAutomatic, Channel: update.Stable,
+			WindowStart: now.Add(-time.Hour).Format("15:04"), WindowEnd: now.Add(time.Hour).Format("15:04")}); err != nil {
+			t.Fatal(err)
+		}
+		h.autoRollout(t.Context())
+		if st := status(); st.State != RolloutIdle {
+			t.Errorf("%s: the automatic mode started a rollout: %+v", when, st)
+		}
+	}
+
+	// Asked for, the helper has not started.
+	if err := update.WriteRequest(applyDir, update.ApplyRequest{Version: "9.9.9", RequestedBy: "admin", RequestedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	refused("pending")
+
+	// The helper is installing: the hub has restarted and the new version is
+	// in its health watch; the outcome is not written yet.
+	_ = os.Remove(filepath.Join(applyDir, "request.json"))
+	if err := update.WriteResult(applyDir, update.ApplyResult{Version: "9.9.9", From: "9.8.1", Outcome: update.OutcomeInstalling, At: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	refused("installing")
+
+	// A repair of the host is not an update of the version.
+	_ = os.Remove(filepath.Join(applyDir, "result.json"))
+	if err := update.WriteRequest(applyDir, update.ApplyRequest{Action: update.ActionHostRepair, RequestedAt: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	if status().HubUpdating {
+		t.Error("a repair of the host counts as an update of the hub")
+	}
+	_ = os.Remove(filepath.Join(applyDir, "request.json"))
+
+	// Rolled back: the hub runs the version it had, the servers are offered
+	// that one, and a rollout is allowed again.
+	if err := update.WriteResult(applyDir, update.ApplyResult{Version: "10.0.0", From: "9.9.9", Outcome: update.OutcomeRolledBack, At: time.Now().UTC()}); err != nil {
+		t.Fatal(err)
+	}
+	st := status()
+	if st.HubUpdating || st.Target != "9.9.9" {
+		t.Fatalf("after the rollback: %+v", st)
+	}
+	if rec := admin.do("POST", "/api/updates/rollout", map[string]any{"wave_size": 1}); rec.Code != http.StatusAccepted {
+		t.Fatalf("after the hub update ended: %d %s", rec.Code, rec.Body)
+	}
 }

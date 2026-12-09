@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -34,6 +35,11 @@ type aptBox struct {
 	refreshT time.Time
 	// rebootFile is what the observer looks at for "restart required".
 	rebootFile string
+	// asked are the package names of each apt.upgrade_selected request.
+	asked [][]string
+	// slow is how long the pretend helper takes for each package of an upgrade,
+	// while it writes its progress (#871); 0 writes none.
+	slow time.Duration
 }
 
 func (b *aptBox) Run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -87,6 +93,14 @@ func (b *aptBox) serve(t *testing.T, dir string) {
 			}
 			b.mu.Lock()
 			b.ops = append(b.ops, req.Op)
+			if req.Op == apt.OpUpgradeSelected {
+				b.asked = append(b.asked, req.Packages)
+			}
+			if b.slow > 0 && req.Op != apt.OpUpdate {
+				b.mu.Unlock()
+				b.progress(dir, req)
+				b.mu.Lock()
+			}
 			res := apt.Result{ID: req.ID, Op: req.Op, Outcome: apt.OutcomeDone, Message: req.Op + " finished"}
 			switch req.Op {
 			case b.failOn:
@@ -97,6 +111,15 @@ func (b *aptBox) serve(t *testing.T, dir string) {
 			case apt.OpUpgrade:
 				b.pending, b.reboot = nil, true
 				_ = os.WriteFile(b.rebootFile, nil, 0o644)
+			case apt.OpUpgradeSelected:
+				var left []string
+				for _, p := range b.pending {
+					n, _, _ := strings.Cut(p, ":")
+					if !slices.Contains(req.Packages, n) {
+						left = append(left, p)
+					}
+				}
+				b.pending = left
 			case apt.OpUpgradeSecurity:
 				var left []string
 				for _, p := range b.pending {
@@ -111,6 +134,36 @@ func (b *aptBox) serve(t *testing.T, dir string) {
 			_ = update.WriteControl(filepath.Join(dir, "result.json"), res, 0o644)
 		}
 	}()
+}
+
+// progress plays what the root helper writes while apt works: each package that
+// will be upgraded is current for a while, then done.
+func (b *aptBox) progress(dir string, req apt.Request) {
+	b.mu.Lock()
+	var names []string
+	for _, p := range b.pending {
+		n, kind, _ := strings.Cut(p, ":")
+		switch {
+		case req.Op == apt.OpUpgrade,
+			req.Op == apt.OpUpgradeSecurity && kind == "security",
+			req.Op == apt.OpUpgradeSelected && slices.Contains(req.Packages, n):
+			names = append(names, n)
+		}
+	}
+	slow := b.slow
+	b.mu.Unlock()
+	_ = update.WriteControl(filepath.Join(dir, "result.json"), apt.Result{ID: req.ID, Op: req.Op, Outcome: apt.OutcomeRunning}, 0o644)
+	var done []string
+	write := func(cur string, fin bool) {
+		_ = update.WriteControl(filepath.Join(dir, "progress.json"), apt.Progress{ID: req.ID, Current: cur, Done: done, Total: len(names), Finished: fin, UpdatedAt: time.Now()}, 0o644)
+	}
+	write("", false)
+	for _, n := range names {
+		write(n, false)
+		time.Sleep(slow)
+		done = append(done, n)
+	}
+	write("", true)
 }
 
 func (b *aptBox) operations() []string {

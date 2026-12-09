@@ -50,6 +50,10 @@ sudo regulus db check
 
 It connects with the configured settings and prints the backend, the server version, the schema version and whether the role can create tables and the extension, without changing anything that stays. Exit status `0` is usable, `1` is not (the message says what to fix: wrong password, host unreachable, database missing, missing privilege, schema from a newer Regulus), `2` is a usage error.
 
+### The same check from the dashboard (#884)
+
+**Settings, Database, Check now** runs the same checks on demand, with the settings the hub runs on (`POST /api/database/check`, permission `settings.view`; [HTTP API](http-api.md#database-check-884)), and lists each with its result: the engine, whether the database answers, whether the version is supported (PostgreSQL 14 or newer), the privileges (PostgreSQL: create tables and the `citext` extension), the migrations level (applied and known) and the TLS mode (the configured `sslmode`, and whether the server reports the connection as encrypted). It is a fresh check that connects, not the last background check of `GET /api/database` (one boolean, every 15 seconds). The logic is the one of the command, `storage.Check`; `storage.Inspect` only turns its result into the list. The answer never holds the password, the connection string, the address, the user or the database's own error text: a failed check carries a **code** (`auth_failed`, `unreachable`, `database_missing`, `schema_newer`, ...) and the dashboard writes the text, in English and Italian. The command prints the full sentence, which can quote what the server said, and the dashboard does not. One check runs at a time (`409`).
+
 ## What to back up
 
 With PostgreSQL the data is in the database, but **the key stays on the hub's disk**: the TOTP secrets are encrypted with a key derived from `secret.key` in `data_dir`, and the certificate authority for agents is in `data_dir/pki`. Back up the database **and** `data_dir` together. A database restored without `secret.key` cannot decrypt two-factor secrets.

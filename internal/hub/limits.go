@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -148,6 +149,27 @@ func reportTooSoon(last, now time.Time, interval time.Duration) bool {
 		return false
 	}
 	return now.Sub(last) < interval/minReportGapFraction
+}
+
+// sanitizeAptProgress limits what an agent says about the package it is working
+// on (#871), in place: only names that can be package names are kept, and the
+// list of finished ones is cut. It reports false for nil.
+func sanitizeAptProgress(p *agentv1.AptProgress) bool {
+	if p == nil {
+		return false
+	}
+	if !apt.ValidName(p.GetCurrent()) {
+		p.Current = ""
+	}
+	done := p.Done[:0]
+	for _, n := range p.GetDone() {
+		if apt.ValidName(n) && len(done) < apt.MaxProgressDone {
+			done = append(done, n)
+		}
+	}
+	p.Done = done
+	p.Total = min(p.GetTotal(), 1<<20)
+	return true
 }
 
 // maxAptPackages bounds the packages of an apt state, as the protocol says (the

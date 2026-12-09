@@ -14,6 +14,7 @@ export function ApplyConfirm({
   text,
   lowerLabel,
   busy,
+  children,
   onConfirm,
   onCancel,
 }: {
@@ -23,6 +24,9 @@ export function ApplyConfirm({
   // is in the dialog and Confirm waits for it.
   lowerLabel?: ReactNode;
   busy?: boolean;
+  // What the dialog also shows between the text and the yes: for a group, the
+  // servers it covers.
+  children?: ReactNode;
   onConfirm: (lowerLevelConfirmed: boolean) => void;
   onCancel: () => void;
 }) {
@@ -42,6 +46,7 @@ export function ApplyConfirm({
       onClose={onCancel}
       onConfirm={() => onConfirm(lower && lowerOk)}
     >
+      {children}
       {lower && <Checkbox variant="choice" checked={lowerOk} onChange={(e) => setLowerOk(e.target.checked)} label={lowerLabel} />}
     </Dialog>
   );

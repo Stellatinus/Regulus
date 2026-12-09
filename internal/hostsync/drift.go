@@ -27,6 +27,22 @@ var hubUnits = []string{
 	"regulus-apps.service",
 }
 
+// agentUnits are the units of an agent that installs its updates from the
+// dashboard: the service, the update helper, and the helpers of the system
+// packages, the power commands and the apps. The agent checks them itself
+// (CheckAgent) and reports the result to the hub (#643); a hub's are hubUnits.
+var agentUnits = []string{
+	"regulus-agent.service",
+	"regulus-agent-update.path",
+	"regulus-agent-update.service",
+	"regulus-agent-apt.path",
+	"regulus-agent-apt.service",
+	"regulus-agent-power.path",
+	"regulus-agent-power.service",
+	"regulus-agent-apps.path",
+	"regulus-agent-apps.service",
+}
+
 // Drift is what an update from the dashboard left behind: it replaces only the
 // executable, so a release that changed a unit, or added one, is not on the
 // machine until the package or install.sh puts it there (#254).
@@ -55,25 +71,10 @@ func (d Drift) Any() bool { return len(d.Differ) > 0 || len(d.Missing) > 0 }
 func UnitDrift(o Options) Drift {
 	var d Drift
 	for _, name := range hubUnits {
-		want, err := fs.ReadFile(o.Units, name)
-		if err != nil {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(o.WriteDir, name)); err == nil {
-			continue
-		}
-		var have []byte
-		found := false
-		for _, dir := range o.PackageDirs {
-			if b, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
-				have, found = b, true
-				break
-			}
-		}
-		switch {
-		case !found:
+		switch unitCompare(o, name) {
+		case cmpMissing:
 			d.Missing = append(d.Missing, name)
-		case !bytes.Equal(have, want):
+		case cmpDiffers:
 			d.Differ = append(d.Differ, name)
 		}
 	}
@@ -81,3 +82,35 @@ func UnitDrift(o Options) Drift {
 	slices.Sort(d.Missing)
 	return d
 }
+
+const (
+	cmpSame = iota
+	cmpMissing
+	cmpDiffers
+)
+
+// unitCompare compares the package's copy of a unit with the one this version
+// ships. A unit this version does not ship, or one with a copy in WriteDir (an
+// administrator's choice, or a file host-sync wrote), is left alone.
+func unitCompare(o Options, name string) int {
+	want, err := fs.ReadFile(o.Units, name)
+	if err != nil {
+		return cmpSame
+	}
+	if _, err := os.Stat(filepath.Join(o.WriteDir, name)); err == nil {
+		return cmpSame
+	}
+	for _, dir := range o.PackageDirs {
+		if b, err := os.ReadFile(filepath.Join(dir, name)); err == nil {
+			if bytes.Equal(b, want) {
+				return cmpSame
+			}
+			return cmpDiffers
+		}
+	}
+	return cmpMissing
+}
+
+// packageDiffers reports whether the package's copy of an installed unit is
+// not the one this version ships.
+func packageDiffers(o Options, name string) bool { return unitCompare(o, name) == cmpDiffers }

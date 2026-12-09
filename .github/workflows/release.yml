@@ -102,6 +102,8 @@ jobs:
           for f in dist/*.tar.gz dist/*.deb dist/*.rpm dist/*.sbom.json; do
             [ -e "$f" ] && cp "$f" release/
           done
+          # Every archive and package has its SBOM (#378).
+          sh scripts/check-sboms.sh release
           # The installer is published, and signed, with the packages.
           cp packaging/install.sh release/install.sh
           ls -l release
@@ -168,6 +170,17 @@ jobs:
           for f in *; do
             case "$f" in checksums.txt | CHANGELOG.md) continue ;; esac
             grep -q -- "  $f\$" checksums.txt || { echo "::error::$f is not listed in checksums.txt"; exit 1; }
+          done
+      # No checkout in this job, so the check is inline: the SBOM of every archive
+      # and package is in what is about to be published (#378; the same rule as
+      # scripts/check-sboms.sh in the build job).
+      - name: Check that every archive and package has its SBOM
+        working-directory: release
+        run: |
+          set -eu
+          for f in *.tar.gz *.deb *.rpm; do
+            [ -e "$f" ] || continue
+            [ -s "$f.sbom.json" ] || { echo "::error::$f has no SBOM ($f.sbom.json)"; exit 1; }
           done
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:

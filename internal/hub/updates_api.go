@@ -125,7 +125,7 @@ func (u updateHandlers) reply(w http.ResponseWriter, ok int, st update.Status, e
 	case errors.Is(err, update.ErrChecksOff), errors.Is(err, update.ErrBusy),
 		errors.Is(err, update.ErrNothingToFetch), errors.Is(err, update.ErrNotReleaseBuild),
 		errors.Is(err, update.ErrApplyDisabled), errors.Is(err, update.ErrNothingToApply),
-		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed), errors.Is(err, update.ErrRepairBusy):
+		errors.Is(err, update.ErrNotVerified), errors.Is(err, update.ErrApplying), errors.Is(err, update.ErrLowerLevelUnconfirmed), errors.Is(err, update.ErrPolicyRefused), errors.Is(err, update.ErrApplyBlocked), errors.Is(err, update.ErrRepairBusy):
 		writeJSONErr(w, http.StatusConflict, err)
 	case errors.Is(err, update.ErrInvalidSettings), errors.Is(err, update.ErrNoRepairItems):
 		writeJSONErr(w, http.StatusBadRequest, err)
@@ -144,7 +144,7 @@ func (r rolloutHandlers) reply(w http.ResponseWriter, ok int, st RolloutStatus, 
 	switch {
 	case err == nil:
 		writeJSONBody(w, ok, st)
-	case errors.Is(err, ErrRolloutRunning), errors.Is(err, ErrNothingToRoll), errors.Is(err, ErrNotRelease), errors.Is(err, update.ErrChecksOff), errors.Is(err, ErrRolloutLowerLevel):
+	case errors.Is(err, ErrRolloutRunning), errors.Is(err, ErrNothingToRoll), errors.Is(err, ErrNotRelease), errors.Is(err, ErrHubUpdating), errors.Is(err, update.ErrChecksOff), errors.Is(err, ErrRolloutLowerLevel):
 		writeJSONErr(w, http.StatusConflict, err)
 	case update.IsUpstream(err):
 		writeJSONErr(w, http.StatusBadGateway, err)
@@ -217,7 +217,7 @@ func (a aptHandlers) reply(w http.ResponseWriter, ok int, st AptStatus, err erro
 		writeJSONBody(w, ok, st)
 	case errors.Is(err, ErrAptRunning), errors.Is(err, ErrAptNothing), errors.Is(err, ErrAptRefreshRequired), errors.Is(err, ErrAptServer):
 		writeJSONErr(w, http.StatusConflict, err)
-	case errors.Is(err, ErrAptNoServers), errors.Is(err, ErrAptConfirm), errors.Is(err, errAptScope):
+	case errors.Is(err, ErrAptNoServers), errors.Is(err, ErrAptConfirm), errors.Is(err, errAptScope), errors.Is(err, ErrAptNoPackages), errors.Is(err, ErrAptPackage):
 		writeJSONErr(w, http.StatusBadRequest, err)
 	default:
 		writeInternal(w)

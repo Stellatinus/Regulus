@@ -90,12 +90,22 @@ type AgentInfo struct {
 	Apt *agentv1.AptState
 	// AptAt is when the hub received it.
 	AptAt time.Time
+	// AptProgress is the last progress of an apt operation the agent reported
+	// (Heartbeat.apt_progress, #871), and AptProgressAt when the hub received
+	// it; nil from an agent that does not report each package.
+	AptProgress   *agentv1.AptProgress
+	AptProgressAt time.Time
 	// Apps is what the node said about its container runtime and its apps
 	// (Heartbeat.apps); nil until it says, which is also what an agent older
 	// than the field looks like.
 	Apps *apps.Overview
 	// AppsAt is when the hub received it.
 	AppsAt time.Time
+	// Units is what the agent said about its own Regulus units in its last
+	// heartbeat that carried it (Heartbeat.units, #643, #707, #791); nil until
+	// it says, which is also what an agent older than the field looks like: the
+	// dashboard shows "not reported", never "ok". units.go.
+	Units *UnitsReport
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -455,6 +465,9 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		if apState != nil {
 			sess.info.Apt, sess.info.AptAt = apState, now
 		}
+		if pr := p.Heartbeat.GetAptProgress(); pr != nil && !sess.info.UpdateOnly && sanitizeAptProgress(pr) {
+			sess.info.AptProgress, sess.info.AptProgressAt = pr, now
+		}
 		if keep && !proto.Equal(sess.info.UpdateResult, res) {
 			// The helper wrote a new result while this session lives (#411):
 			// a rollout waiting for this server reads it as an event.
@@ -466,6 +479,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.noteSSHAccess(sess, p.Heartbeat.GetSshAccess())
 		s.notePower(sess, p.Heartbeat.GetPower())
 		s.noteApps(sess, p.Heartbeat.GetApps(), now)
+		s.noteUnits(sess, p.Heartbeat.GetUnits(), now)
 	case *agentv1.AgentMessage_SshEnrolled:
 		s.startSSHEnrolled(sess, p.SshEnrolled)
 	case *agentv1.AgentMessage_Metrics:

@@ -17,9 +17,10 @@ import { services } from "./messages/services.en";
 import { automations } from "./messages/automations.en";
 import { store } from "./messages/store.en";
 import { apps } from "./messages/apps.en";
+import { bulk } from "./messages/bulk.en";
 
-export const areas = { core, auth, servers, updates, users, account, plugins, nodes, settings, services, automations, store, apps } as const;
+export const areas = { core, auth, servers, updates, users, account, plugins, nodes, settings, services, automations, store, apps, bulk } as const;
 
-export const en = { ...core, ...auth, ...servers, ...updates, ...users, ...account, ...plugins, ...nodes, ...settings, ...services, ...automations, ...store, ...apps } as const;
+export const en = { ...core, ...auth, ...servers, ...updates, ...users, ...account, ...plugins, ...nodes, ...settings, ...services, ...automations, ...store, ...apps, ...bulk } as const;
 
 export type MessageKey = keyof typeof en;

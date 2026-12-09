@@ -92,6 +92,10 @@ type Options struct {
 	// Apps turns on the apps of this node (apps.go). The zero value reports
 	// nothing and refuses AppRequest.
 	Apps AppsOptions
+	// Units turns on the check of the agent's own Regulus units, sent with the
+	// heartbeats, and the repair the hub can ask for (units.go). The zero value
+	// reports nothing, which the hub shows as "not reported".
+	Units UnitsOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -146,9 +150,16 @@ type agent struct {
 	powerBusy atomic.Bool
 	// apps is the state of the node's apps and the single-run guard (apps.go).
 	apps appsState
+	// units is the last reading of the agent's own units (units.go).
+	units unitsState
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
+	// aptProg is what the root helper says it is doing during an apt operation
+	// (#871): the last progress read, and the one the hub was told (this
+	// session's loop only).
+	aptProg         *agentv1.AptProgress
+	aptProgReported *agentv1.AptProgress
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -253,9 +264,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	reported := a.lastUpdateResult()
 	// A new connection tells the hub the state of the packages again.
 	a.aptReported = nil
+	a.aptProgReported = nil
 	a.apps.mu.Lock()
 	a.apps.reported = ""
 	a.apps.mu.Unlock()
+	a.resetUnitsReported()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:    protocol.Version,
 		MinProtocolVersion: protocol.MinSupported,
@@ -408,7 +421,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			}
 			switch k := cmd.GetKind().(type) {
 			case *agentv1.Command_AptRefresh:
-				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, results)
+				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, nil, results)
 				continue
 			case *agentv1.Command_AppRequest:
 				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
@@ -419,12 +432,22 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_PowerShutdown:
 				a.startPower(ctx, cmd.GetId(), power.OpPoweroff, results)
 				continue
+			case *agentv1.Command_HostRepair:
+				// Writing one small file: answered here, not in the background.
+				if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: a.hostRepair(ctx, cmd.GetId(), k.HostRepair)}}); err != nil {
+					return true, sendErr(err)
+				}
+				continue
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
-				if k.AptUpgrade.GetSecurityOnly() {
+				switch {
+				case len(k.AptUpgrade.GetPackages()) > 0:
+					// Only the chosen packages (#711); the helper checks every name.
+					op = apt.OpUpgradeSelected
+				case k.AptUpgrade.GetSecurityOnly():
 					op = apt.OpUpgradeSecurity
 				}
-				a.startApt(ctx, cmd.GetId(), op, results)
+				a.startApt(ctx, cmd.GetId(), op, k.AptUpgrade.GetPackages(), results)
 				continue
 			}
 			res := a.runCommand(cmd, heartbeat, metrics)
@@ -480,9 +503,20 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if newApt {
 		hb.Apt = apState
 	}
+	// The package the helper is working on goes when it changed (#871).
+	prog := a.aptProgress()
+	newProg := prog != nil && !proto.Equal(prog, a.aptProgReported)
+	if newProg {
+		hb.AptProgress = prog
+	}
 	appsState := a.appsForHeartbeat(context.Background())
 	if appsState != nil {
 		hb.Apps = appsState
+	}
+	// The check of the agent's own units goes only when it changed (units.go).
+	unitsMsg := a.unitsForHeartbeat(context.Background())
+	if unitsMsg != nil {
+		hb.Units = unitsMsg
 	}
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
 		return err
@@ -490,11 +524,17 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if appsState != nil {
 		a.appsSent(appsState)
 	}
+	if unitsMsg != nil {
+		a.unitsSent(unitsMsg)
+	}
 	if newResult {
 		*reported = cur
 	}
 	if newApt {
 		a.aptReported = apState
+	}
+	if newProg {
+		a.aptProgReported = prog
 	}
 	return nil
 }

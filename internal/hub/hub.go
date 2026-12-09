@@ -81,7 +81,10 @@ type Hub struct {
 	stats *Stats
 	// demoted is set when another hub took the active-hub lock of the
 	// database (#344); stopTimers ends the timers that must run in one place.
-	demoted    atomic.Bool
+	demoted atomic.Bool
+	// dbChecking is set while a check of the database asked for from the
+	// dashboard runs (dbcheck_api.go): one at a time.
+	dbChecking atomic.Bool
 	timersMu   sync.Mutex
 	stopTimers context.CancelFunc
 	// serveCtx is the context of Serve: the timers are started under it, and
@@ -124,6 +127,10 @@ type Hub struct {
 	appsOps *apps.Ops
 	// pluginInstaller installs, updates and removes plugins (internal/store).
 	pluginInstaller *pluginstore.Installer
+	// updatePolicyFile is where the hub reads the update policy to check a
+	// version before it downloads or asks (#378); empty means the default, a
+	// test sets another.
+	updatePolicyFile string
 
 	// listenerCertEnd is when the current certificate of the agent listener
 	// ends (time.Time), zero while the listener is off.
@@ -340,10 +347,24 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		GOOS:     runtime.GOOS,
 		GOARCH:   runtime.GOARCH,
 		Enabled:  cfg.Updates.Check,
+		// The helper's policy, read here only to spare a download and a request
+		// it would refuse (#378). The file is meant to be readable by the hub's
+		// user; when it is not (root-only, or it does not parse) the hub judges
+		// nothing and the helper decides.
+		Policy: func() (update.Policy, bool) {
+			path := h.updatePolicyFile
+			if path == "" {
+				path = update.PolicyFile
+			}
+			p, err := update.LoadPolicy(path, false)
+			return p, err == nil
+		},
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
 			o := hostsync.Defaults(packaging.Units)
+			// The directory this hub really uses, which the helper's units must watch (#378).
+			o.HubDataDir = cfg.DataDir
 			d := hostsync.UnitDrift(o)
 			out := update.HostDrift{Differ: d.Differ, Missing: d.Missing}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -351,6 +372,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			for _, it := range hostsync.Check(ctx, o) {
 				if it.Problem() {
 					out.Items = append(out.Items, update.HostItem{ID: it.ID, Kind: it.Kind, Name: it.Name, Status: it.Status, Fixable: it.Fixable})
+					if it.ID == hostsync.SettingDataDir {
+						out.ApplyBlocked = update.ApplyBlockedDataDir
+						if it.Status == hostsync.StatusUnsafe {
+							out.ApplyBlocked = update.ApplyBlockedDataDirUnsafe
+						}
+					}
 				}
 			}
 			return out
@@ -491,7 +518,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -696,6 +723,9 @@ type Deps struct {
 	// Power restarts and shuts down a server from its node window (#705). May
 	// be nil: the endpoints then answer 404.
 	Power PowerControl
+	// Units repairs the units an agent reported as missing (units.go); nil
+	// answers 404.
+	Units UnitsControl
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -747,6 +777,9 @@ type Deps struct {
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
+	// DatabaseCheck runs the checks of `regulus db check` for POST
+	// /api/database/check (#884). May be nil: the endpoint then answers 404.
+	DatabaseCheck DatabaseCheck
 }
 
 // route is a protected API endpoint.
@@ -774,6 +807,8 @@ func apiRoutes(d Deps) []route {
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
+	un := unitsRoutes{u: d.Units}
+	dbc := dbCheckHandlers{check: d.DatabaseCheck}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -803,6 +838,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}/power", handler: need(auth.PermServersRead, http.HandlerFunc(pw.status))},
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/shutdown", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerShutdown))))), needsAuth: true},
+		{pattern: "POST /api/agents/{id}/units/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(un.repair)))), needsAuth: true},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
@@ -865,6 +901,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/alerts/rules", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.rules)), needsAuth: true},
 		{pattern: "PATCH /api/alerts/rules/{condition}", handler: need(auth.PermAlertsManage, auth.RequireJSON(http.HandlerFunc(al.setRule))), needsAuth: true},
 		{pattern: "POST /api/alerts/{id}/acknowledge", handler: need(auth.PermAlertsAcknowledge, auth.RequireJSON(http.HandlerFunc(al.acknowledge))), needsAuth: true},
+		{pattern: "POST /api/database/check", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(dbc.run))), needsAuth: true},
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}

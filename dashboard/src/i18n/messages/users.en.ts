@@ -209,6 +209,8 @@ export const users = {
   "users.event.update_host_repair_requested":
     "repair of missing units and settings requested",
   "users.event.update_host_repaired": "missing units and settings repaired",
+  "users.event.update_units_repair_failed": "repair of a server's units failed",
+  "users.event.update_units_repair_requested": "repair of a server's units requested",
   "users.event.update_agent_updated": "server updated",
   "users.event.update_apt_apply_started": "package upgrade started",
   "users.event.update_apt_failed": "package operation failed",
@@ -277,6 +279,8 @@ export const users = {
   "users.detail.code.apt_apply_security":
     "{servers} servers, security updates only",
   "users.detail.code.apt_apply_all": "{servers} servers, all updates",
+  "users.detail.code.apt_apply_selected":
+    "{servers} servers, chosen packages (the names are not recorded)",
   "users.detail.code.apt_refreshed":
     "lists refreshed: {upgradable} to upgrade, {security} of them security",
   "users.detail.code.apt_upgraded":

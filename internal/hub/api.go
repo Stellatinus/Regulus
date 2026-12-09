@@ -97,6 +97,11 @@ type agentJSON struct {
 	PowerState string     `json:"power_state,omitempty"`
 	PowerBy    string     `json:"power_by,omitempty"`
 	PowerAt    *time.Time `json:"power_at,omitempty"`
+	// Units is what the agent said about its own Regulus units (#643, #707,
+	// #791): only the ones that are not ok, with the feature each serves. Absent
+	// until the agent reports, which is what an agent older than the field looks
+	// like: a client shows "not reported", never "ok". units.go.
+	Units *unitsJSON `json:"units,omitempty"`
 }
 
 // plannedSource is implemented by sources that remember the stops an
@@ -185,6 +190,7 @@ func toAgentJSON(a AgentInfo, now time.Time, staleAfter time.Duration) agentJSON
 		out.Collector = m.GetCollector()
 		out.Unavailable = m.GetUnavailable()
 	}
+	out.Units = a.Units.toJSON()
 	return out
 }
 
