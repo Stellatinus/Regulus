@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useConnection } from "../live";
 import { useT } from "../i18n";
 import { Notice } from "../components";
@@ -13,9 +13,8 @@ export function StaleNotice() {
   const t = useT();
   const connection = useConnection();
   const [everLive, setEverLive] = useState(false);
-  useEffect(() => {
-    if (connection === "live") setEverLive(true);
-  }, [connection]);
+  // Set while rendering (React's way to derive state from a changed value).
+  if (connection === "live" && !everLive) setEverLive(true);
   if (!everLive || connection === "live") return null;
   return (
     <Notice kind="warn" box>

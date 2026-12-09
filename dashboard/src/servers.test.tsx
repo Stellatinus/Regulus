@@ -499,16 +499,18 @@ describe("ServerPage", () => {
 
     expect(await screen.findByRole("dialog", { name: /Web/ })).toBeInTheDocument();
     expect(screen.getAllByText("web1.lan").length).toBeGreaterThan(0); // the header
-    expect(screen.getByText("Ubuntu 24.04 amd64")).toBeInTheDocument();
     // The four cards of design v3.2 (waiting for the first report here) and the
     // rows of its identity panel.
     expect(screen.getByText("Real-time telemetry")).toBeInTheDocument();
     for (const metric of ["cpu", "ram", "disk", "net"]) {
       expect(document.querySelector(`[data-metric="${metric}"]`)).not.toBeNull();
     }
-    for (const row of ["Server name", "Kernel", "Agent version", "Last contact"]) {
+    for (const row of ["Server name", "Agent version", "Last contact"]) {
       expect(screen.getByText(row)).toBeInTheDocument();
     }
+    await userEvent.click(screen.getByRole("button", { name: "Hardware" }));
+    expect(screen.getByText("Kernel")).toBeInTheDocument();
+    expect(screen.getByText("Ubuntu 24.04 amd64")).toBeInTheDocument();
     // A viewer cannot manage the server, and the window has no Management
     // section: the pencil is the only way to manage a node (#515).
     expect(screen.queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
@@ -629,10 +631,12 @@ describe("ServerPage", () => {
     const end = new Date(Date.now() + 40 * 86_400_000 + 3_600_000).toISOString();
     mockHub({ "GET /api/agents/web1": () => ({ data: { ...online, cert_not_after: end } }) });
     const first = renderAs(admin, <ServerPage id="web1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Security and mTLS" }));
     expect(await screen.findByText(/\(in 40 days\)/)).toBeInTheDocument();
     first.unmount();
     mockHub({ "GET /api/agents/web1": () => ({ data: online }) });
     renderAs(admin, <ServerPage id="web1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Security and mTLS" }));
     expect(await screen.findByText(/not known yet/)).toBeInTheDocument();
   });
 

@@ -4,10 +4,11 @@ import { DisksPanel } from "../../DisksPanel";
 import { useT } from "../../i18n";
 import { useLiveAgent } from "../../live";
 import { useTelemetryPref } from "../../nodePrefs";
-import { Button, PanelBoundary } from "../../components";
+import { useState } from "react";
+import { Button, PanelBoundary, SegmentedTabs } from "../../components";
 import { metricCards, visibleCards } from "../../telemetry";
 import { ConnectionNotice } from "./ConnectionNotice";
-import { Specs } from "./Specs";
+import { Specs, type SpecSection } from "./Specs";
 import { TelemetryCard } from "./TelemetryCard";
 
 // General is the first part of the node window. It is built as design v3.2
@@ -28,6 +29,10 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
   const live = view.status === "ready" && view.agent.id === agent.id ? view : null;
   const cards = metricCards(agent, live?.points ?? []);
   const shown = visibleCards(cards, mode, online);
+  // A small switch splits the identity panel into parts (#800); the hub's own
+  // machine has no agent id or certificate, so it has no security part.
+  const [section, setSection] = useState<SpecSection>("overview");
+  const sections: SpecSection[] = agent.id === "local" ? ["overview", "hardware"] : ["overview", "hardware", "security"];
 
   return (
     <div className="node-body">
@@ -65,8 +70,16 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
         <div>
           <div className="ws-section-head">
             <span className="ws-section-title">{t("nodes.window.identity")}</span>
+            <SegmentedTabs
+              kind="buttons"
+              compact
+              label={t("nodes.section.label")}
+              value={sections.includes(section) ? section : "overview"}
+              onChange={(id) => setSection(id as SpecSection)}
+              items={sections.map((s) => ({ id: s, label: t(`nodes.section.${s}`) }))}
+            />
           </div>
-          <Specs agent={agent} online={online} loadAvg={loadAvg} />
+          <Specs agent={agent} online={online} loadAvg={loadAvg} section={section} />
         </div>
         <div>
           <div className="ws-section-head">

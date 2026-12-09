@@ -147,12 +147,35 @@ describe("General, as design v3.2 draws it", () => {
     expect(screen.getByText(/No urgent metric on Web/)).toBeInTheDocument();
   });
 
-  it("draws the identity rows in the design's order, only with what the hub knows, and the certificate in amber near its end", async () => {
+  it("draws the identity rows in the design's order, only with what the hub knows, split in parts, and the certificate in amber near its end", async () => {
     await openWindow(web);
     const rows = Array.from(document.querySelectorAll(".specs-panel .spec-key")).map((e) => e.textContent);
-    expect(rows).toEqual(["Server name", "Role", "Status", "System", "Kernel", "CPUs", "Memory", "Agent version", "Load average (1m / 5m / 15m)", "Uptime", "Certificate ends", "Last contact"]);
+    expect(rows).toEqual(["Server name", "Role", "Status", "Agent version", "Load average (1m / 5m / 15m)", "Uptime", "Last contact"]);
+    const keys = () => Array.from(document.querySelectorAll(".specs-panel .spec-key")).map((e) => e.textContent);
+    await userEvent.click(screen.getByRole("button", { name: "Hardware" }));
+    expect(keys()).toEqual(["System", "Kernel", "CPUs", "Memory"]);
+    await userEvent.click(screen.getByRole("button", { name: "Security and mTLS" }));
+    expect(keys()).toEqual(["Agent id", "Certificate ends"]);
     // Ten days left: the row is amber (a CSS variable, which jsdom does not resolve, so the attribute is read).
     expect(screen.getByText(/in (9|10) days/).closest(".spec-val")).toHaveAttribute("style", expect.stringContaining("var(--warn)"));
+  });
+
+  // #800: the agent id is masked, with the first three characters and the last one.
+  it("masks the agent id until Show, hides it again, and copies only when shown", async () => {
+    const id = "c2ef4a7b9d01";
+    await openWindow({ ...web, id });
+    await userEvent.click(screen.getByRole("button", { name: "Security and mTLS" }));
+    expect(screen.queryByText(id)).not.toBeInTheDocument();
+    expect(screen.getByText("c2e••••••••1")).toBeInTheDocument();
+    // A screen reader is told it is hidden, not given the mask.
+    expect(screen.getByText(/The agent id is hidden/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy the agent id" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show" }));
+    expect(screen.getByText(id)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy the agent id" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText(id)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy the agent id" })).not.toBeInTheDocument();
   });
 
   it("draws the services section as an empty state, since the hub has no data for it (#508)", async () => {
