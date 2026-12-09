@@ -25,6 +25,9 @@ const RULES: [string, RegExp][] = [
   ["a hint written by hand: use <Hint>", /<p className="hint">/],
   ["a page header written by hand: use <PageHeader>", /className="section-header"/],
   ["a status badge written by hand: use <StatusBadge>", /className=\{?[`"]status[ "`$]/],
+  ["a control written by hand: use <Input>, <Select>, <Textarea>, <Checkbox> or <Radio>", /<(input|select|textarea)[\s>]/],
+  ["a label written by hand: use <Field> (or <Checkbox>)", /<label[\s>]/],
+  ["the V4 form classes written by hand: use <Field>, <Input>, <Select>, <FormGrid>", /className="form-(field|input|select|grid-2)/],
 ];
 
 describe("components first", () => {

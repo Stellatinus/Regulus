@@ -50,7 +50,7 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
         {t("apps.custom.nameHint")}
       </p>
       <Field label={t("apps.custom.compose")}>
-        <Textarea className="mono" rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
+        <Textarea mono rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
       </Field>
       {checked && !fresh && <p role="status" className="hint">{t("apps.custom.edited")}</p>}
       {result && <CheckResult t={t} result={result} />}

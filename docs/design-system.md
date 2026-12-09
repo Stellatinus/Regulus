@@ -170,4 +170,5 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 - **Use what exists.** Look in `components/` before writing markup or CSS. A new component adds to the set; it does not redraw in another look something that exists, unless there is a strict need that the pull request states.
 - **The look is V4's** (`regulus-console-v4.html`); classes and values map to the tokens in `styles/tokens.css`.
 - **No data and no strings in a component.** Pages fetch; texts come as props or through `useT()`.
+- **Forms are `Field` + `Input`/`Select`/`Textarea`/`Checkbox`/`Radio`** (V4 `.form-field`, `.form-label`, `.form-input`, `.form-select`, `.form-grid-2`, in `styles/base.css`). A page never writes `<label>`, `<input>`, `<select>` or `<textarea>`, and a control's width is a prop (`width="auto"`, `"narrow"`), not an inline style.
 - The list of components, with when to use each, is in `components/README.md` (#834).

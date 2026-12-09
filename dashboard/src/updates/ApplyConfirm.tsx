@@ -1,6 +1,6 @@
 import type { UpdateChannel, UpdateStatus } from "../api";
 import { useT } from "../i18n";
-import { Button } from "../components";
+import { Button, Checkbox } from "../components";
 
 // ApplyConfirm is the question before an update is installed: the version, the
 // lower-level yes when the update moves to a less stable level (#487), and the
@@ -42,9 +42,6 @@ export function ApplyConfirm({
 function LowerLevelChoice({ toLevel, checked, onChange }: { toLevel: string; checked: boolean; onChange: (ok: boolean) => void }) {
   const t = useT();
   return (
-    <label className="choice">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {t("updates.lower.confirm", { toLevel })}
-    </label>
+    <Checkbox variant="choice" checked={checked} onChange={(e) => onChange(e.target.checked)} label={t("updates.lower.confirm", { toLevel })} />
   );
 }

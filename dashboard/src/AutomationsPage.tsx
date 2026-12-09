@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSharedAgents } from "./agents";
 import { displayName } from "./AgentList";
 import { useT, type MessageKey } from "./i18n";
-import { Button, Card, ConfirmButton, PageHeader, Field, Input, Select } from "./components";
+import { Button, Card, ConfirmButton, PageHeader, Field, Input, Select, Switch } from "./components";
 
 // The automation designer (design system v3): a list of automations and an
 // editor with a trigger, the nodes it watches, a condition and a list of
@@ -152,13 +152,11 @@ export function AutomationsPage() {
                   confirmLabel={t("automations.deleteYes")}
                   onConfirm={() => commit(list.filter((x) => x.id !== a.id))}
                 />
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="switch"
-                  aria-label={t("automations.enable", { name: a.name })}
+                <Switch
+                  id={`automation-enabled-${a.id}`}
+                  label={t("automations.enable", { name: a.name })}
                   checked={a.enabled}
-                  onChange={(e) => commit(list.map((x) => (x.id === a.id ? { ...x, enabled: e.target.checked } : x)))}
+                  onChange={(on) => commit(list.map((x) => (x.id === a.id ? { ...x, enabled: on } : x)))}
                 />
               </div>
             </article>

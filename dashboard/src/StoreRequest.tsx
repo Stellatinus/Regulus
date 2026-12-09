@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Button, Hint, Modal } from "./components";
+import { Button, Checkbox, Hint, Modal } from "./components";
 import { buildStoreRequest, initialPrivate, PRIVATE_MARK, STORE_REPO, type AutomatedMeta } from "./automatedApps";
 
 // The dialog of "Request to add it to the Store" (#813), as design V4 draws
@@ -56,14 +56,12 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
           ) : (
             <div className="issue-list">
               {fields.map((f) => (
-                <label key={f.id} className="setting-row">
+                <div key={f.id} className="setting-row">
                   <span className="mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>
                     {f.kind.toUpperCase()} · {f.key} = {f.private ? "••••••••" : f.value || t("apps.store.empty")}
                   </span>
-                  <span className="personal-flag">
-                    <input type="checkbox" checked={f.private} aria-label={t("apps.store.flag", { name: f.key })} onChange={(e) => toggle(f.id, e.target.checked)} /> {t("apps.store.flagLabel")}
-                  </span>
-                </label>
+                  <Checkbox labelClassName="personal-flag" checked={f.private} aria-label={t("apps.store.flag", { name: f.key })} onChange={(e) => toggle(f.id, e.target.checked)} label={t("apps.store.flagLabel")} />
+                </div>
               ))}
             </div>
           )}

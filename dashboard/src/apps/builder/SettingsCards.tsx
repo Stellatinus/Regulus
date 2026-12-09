@@ -1,5 +1,5 @@
 import { useT } from "../../i18n";
-import { Button } from "../../components";
+import { Button, Field, Input } from "../../components";
 import { DescribeInput, PrivateFlag, RemoveButton, ServiceLabel } from "./EnvRows";
 import type { Builder } from "./useBuilder";
 
@@ -23,14 +23,9 @@ export function SettingsCards({ b }: { b: Builder }) {
           {t("apps.automated.package")}
         </span>
         {images.map((r) => (
-          <div key={r.id} className="form-field">
-            <label className="form-label" htmlFor={`f-${r.id}`}>
-              {t("apps.automated.image")}
-              <ServiceLabel row={r} multi={multi} />
-            </label>
-            <input id={`f-${r.id}`} className="form-input mono" type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
-            {r.required && r.value.trim() === "" && <span className="hint">{t("apps.automated.image.needed")}</span>}
-          </div>
+          <Field key={r.id} id={`f-${r.id}`} label={<>{t("apps.automated.image")}<ServiceLabel row={r} multi={multi} /></>} hint={r.required && r.value.trim() === "" ? t("apps.automated.image.needed") : undefined}>
+            <Input mono type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
+          </Field>
         ))}
         {ports.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{t("apps.automated.noPorts")}</p>}
         {ports.map((r) => (
@@ -40,7 +35,7 @@ export function SettingsCards({ b }: { b: Builder }) {
                 {t("apps.automated.port", { port: r.key })}
                 <ServiceLabel row={r} multi={multi} />
               </span>
-              <input className="form-input mono" type="text" inputMode="numeric" value={r.value} placeholder={t("apps.automated.port.none")} aria-label={t("apps.automated.port.of", { port: r.key })} onChange={(e) => patch(r.id, { value: e.target.value })} />
+              <Input mono type="text" inputMode="numeric" value={r.value} placeholder={t("apps.automated.port.none")} aria-label={t("apps.automated.port.of", { port: r.key })} onChange={(e) => patch(r.id, { value: e.target.value })} />
               <RemoveButton row={r} remove={remove} />
             </div>
           </div>
@@ -60,8 +55,8 @@ export function SettingsCards({ b }: { b: Builder }) {
         {envs.map((r) => (
           <div key={r.id} className="config-field">
             <div className="config-kv-row">
-              <input className="form-input mono" type="text" placeholder={t("apps.automated.key")} aria-label={t("apps.automated.key")} readOnly={!r.extra} value={r.key} onChange={(e) => patch(r.id, { key: e.target.value })} title={multi ? r.service : undefined} />
-              <input className="form-input mono" type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key || r.id })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
+              <Input mono type="text" placeholder={t("apps.automated.key")} aria-label={t("apps.automated.key")} readOnly={!r.extra} value={r.key} onChange={(e) => patch(r.id, { key: e.target.value })} title={multi ? r.service : undefined} />
+              <Input mono type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key || r.id })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
               <PrivateFlag row={r} patch={patch} />
               <RemoveButton row={r} remove={remove} />
             </div>
@@ -72,8 +67,8 @@ export function SettingsCards({ b }: { b: Builder }) {
         {vars.map((r) => (
           <div key={r.id} className="config-field">
             <div className="config-kv-row">
-              <input className="form-input mono" type="text" readOnly aria-label={t("apps.automated.key")} value={r.key} />
-              <input className="form-input mono" type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
+              <Input mono type="text" readOnly aria-label={t("apps.automated.key")} value={r.key} />
+              <Input mono type="text" placeholder={t("apps.automated.value")} aria-label={t("apps.automated.valueOf", { name: r.key })} value={r.value} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
               <PrivateFlag row={r} patch={patch} />
               <RemoveButton row={r} remove={remove} />
             </div>
@@ -90,7 +85,7 @@ export function SettingsCards({ b }: { b: Builder }) {
         {vols.map((r) => (
           <div key={r.id} className="config-field">
             <div className="config-kv-row">
-              <input className="form-input mono" type="text" placeholder="./data" aria-label={t("apps.automated.volume.of", { path: r.key })} value={r.value} onChange={(e) => patch(r.id, { value: e.target.value })} />
+              <Input mono type="text" placeholder="./data" aria-label={t("apps.automated.volume.of", { path: r.key })} value={r.value} onChange={(e) => patch(r.id, { value: e.target.value })} />
               <span className="mono" style={{ fontSize: 11.5 }}>
                 → {r.key}
                 <ServiceLabel row={r} multi={multi} />

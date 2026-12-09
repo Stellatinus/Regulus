@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useT } from "../../i18n";
 import { MAX_SHARED, MAX_TERMINALS, NAME_MAX, canChooseView, shiftTerm, validName, type Layout, type TermInfo, type ViewMode } from "./terminalLayout";
-import { Button } from "../../components";
+import { Button, Input } from "../../components";
 import type { TabDrag } from "./useTabDrag";
 
 interface Props {
@@ -108,7 +108,7 @@ export function TerminalBar({ layout, update, main, selectedId, activity, drag, 
                 onDragEnd={endDrag}
               >
                 {renaming === tm.id ? (
-                  <input
+                  <Input
                     className="term-tab-input"
                     value={draft}
                     maxLength={NAME_MAX}

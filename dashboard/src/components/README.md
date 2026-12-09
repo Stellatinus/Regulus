@@ -17,7 +17,9 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, cta; `busy` |
 | `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form |
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
-| `Field`, `Hint`, `SettingRow`, `Switch`, `Choice` | a label with its control, hints, a Settings row, an on/off switch, an option |
+| `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
+| `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data; `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
+| `SettingRow`, `Switch` | a Settings row and its on/off switch |
 | `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
 | `StatusBadge` | a state as a dot and a word (`state`) |
 | `FactList` | name and value rows |
@@ -30,4 +32,4 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
 | `SecurityMeter` | the state line of the security card, with a switch |
 
-`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header or a status badge. Still to come with #827: `SegmentedTabs`, a table component, `Dialog` forms.
+`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header, a status badge, a `<label>`, an `<input>`, a `<select>` or a `<textarea>`. Still to come with #827: `SegmentedTabs`, a table component, `Dialog` forms.

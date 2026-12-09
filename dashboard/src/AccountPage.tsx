@@ -6,7 +6,7 @@ import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
-import { Button, Card, Field, Hint, Notice, PageHeader, StatusBadge, Input } from "./components";
+import { Button, Card, Field, Notice, PageHeader, StatusBadge, Input } from "./components";
 import { describeUserAgent } from "./userAgent";
 import { errorMessage, useApiList } from "./useApiList";
 
@@ -57,13 +57,11 @@ function Appearance() {
         {t("app.theme")}
       </p>
       <ThemeSwitch />
-      <label htmlFor="account-language" className="field-gap">
-        {t("app.language")}
-      </label>
-      <div className="field-narrow">
-        <LanguageSelect id="account-language" />
-      </div>
-      <Hint>{t("account.appearance.hint")}</Hint>
+      <Field id="account-language" className="field-gap" label={t("app.language")} hint={t("account.appearance.hint")}>
+        <div className="field-narrow">
+          <LanguageSelect id="account-language" />
+        </div>
+      </Field>
     </Card>
   );
 }

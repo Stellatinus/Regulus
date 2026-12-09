@@ -54,7 +54,7 @@ export function AccountTab() {
             <Input type="email" disabled title={soon} />
           </Field>
           <Field label={t("settings.profile.username")}>
-            <Input className="mono" value={username} readOnly />
+            <Input mono value={username} readOnly />
           </Field>
         </div>
         <Notice kind="info" box>

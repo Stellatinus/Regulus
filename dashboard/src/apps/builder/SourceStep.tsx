@@ -1,6 +1,6 @@
 import type { Agent, AutomatedAnalysis } from "../../api";
 import { useT, type MessageKey } from "../../i18n";
-import { Button } from "../../components";
+import { Button, Field, FormGrid, Input, Select } from "../../components";
 import type { Builder } from "./useBuilder";
 
 // The left column of the builder: the name, the server, the repository with
@@ -18,18 +18,12 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
 
   return (
     <div className="editor-panel">
-      <div className="form-grid-2">
-        <div className="form-field">
-          <label className="form-label" htmlFor="auto-name">
-            {t("apps.automated.name")}
-          </label>
-          <input id="auto-name" className="form-input" type="text" value={name} placeholder="my-app" spellCheck={false} autoComplete="off" aria-invalid={name !== "" && !nameOK} aria-describedby="auto-name-hint" onChange={(e) => b.setName(e.target.value)} />
-        </div>
-        <div className="form-field">
-          <label className="form-label" htmlFor="auto-node">
-            {t("apps.automated.node")}
-          </label>
-          <select id="auto-node" className="form-select" value={b.target} onChange={(e) => b.setTarget(e.target.value)} disabled={servers.length < 2}>
+      <FormGrid>
+        <Field id="auto-name" label={t("apps.automated.name")}>
+          <Input type="text" value={name} placeholder="my-app" spellCheck={false} autoComplete="off" aria-invalid={name !== "" && !nameOK} aria-describedby="auto-name-hint" onChange={(e) => b.setName(e.target.value)} />
+        </Field>
+        <Field id="auto-node" label={t("apps.automated.node")}>
+          <Select value={b.target} onChange={(e) => b.setTarget(e.target.value)} disabled={servers.length < 2}>
             {servers.length === 0 && <option value="">{t("apps.node.hub", { name: "hub" })}</option>}
             {servers.map((s) => {
               const isHub = s.role === "hub";
@@ -40,18 +34,15 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
                 </option>
               );
             })}
-          </select>
-        </div>
-      </div>
+          </Select>
+        </Field>
+      </FormGrid>
       <p id="auto-name-hint" className="hint" style={{ margin: 0 }}>
         {t("apps.custom.nameHint")}
       </p>
-      <div className="form-field">
-        <label className="form-label" htmlFor="auto-desc">
-          {t("apps.automated.description")}
-        </label>
-        <input id="auto-desc" className="form-input" type="text" value={b.description} placeholder={t("apps.automated.description.hint")} onChange={(e) => b.setDescription(e.target.value)} />
-      </div>
+      <Field id="auto-desc" label={t("apps.automated.description")}>
+        <Input type="text" value={b.description} placeholder={t("apps.automated.description.hint")} onChange={(e) => b.setDescription(e.target.value)} />
+      </Field>
 
       <div className="editor-step-card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -60,26 +51,17 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
             {working === "analyze" ? t("apps.automated.analyzing") : t("apps.automated.analyze")}
           </Button>
         </div>
-        <div className="form-field">
-          <label className="form-label" htmlFor="auto-repo">
-            {t("apps.automated.url")}
-          </label>
-          <input id="auto-repo" className="form-input mono" type="text" value={repo} placeholder="https://github.com/owner/project" spellCheck={false} autoComplete="off" onChange={(e) => b.setRepo(e.target.value)} />
-        </div>
-        <div className="form-grid-2">
-          <div className="form-field">
-            <label className="form-label" htmlFor="auto-branch">
-              {t("apps.automated.branch")}
-            </label>
-            <input id="auto-branch" className="form-input mono" type="text" value={b.branch} placeholder={t("apps.automated.branch.hint")} spellCheck={false} onChange={(e) => b.setBranch(e.target.value)} />
-          </div>
-          <div className="form-field">
-            <label className="form-label" htmlFor="auto-folder">
-              {t("apps.automated.folder")}
-            </label>
-            <input id="auto-folder" className="form-input mono" type="text" value={b.folder} placeholder={t("apps.automated.folder.hint")} spellCheck={false} onChange={(e) => b.setFolder(e.target.value)} />
-          </div>
-        </div>
+        <Field id="auto-repo" label={t("apps.automated.url")}>
+          <Input mono type="text" value={repo} placeholder="https://github.com/owner/project" spellCheck={false} autoComplete="off" onChange={(e) => b.setRepo(e.target.value)} />
+        </Field>
+        <FormGrid>
+          <Field id="auto-branch" label={t("apps.automated.branch")}>
+            <Input mono type="text" value={b.branch} placeholder={t("apps.automated.branch.hint")} spellCheck={false} onChange={(e) => b.setBranch(e.target.value)} />
+          </Field>
+          <Field id="auto-folder" label={t("apps.automated.folder")}>
+            <Input mono type="text" value={b.folder} placeholder={t("apps.automated.folder.hint")} spellCheck={false} onChange={(e) => b.setFolder(e.target.value)} />
+          </Field>
+        </FormGrid>
         <p role="note" className="notice" style={{ margin: 0 }}>
           <strong>{t("apps.automated.publicOnly")}</strong> {t("apps.automated.publicOnly.body")}
         </p>
@@ -124,16 +106,14 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
           <span className="alpha-pill">{t("apps.automated.hybrid.pill")}</span>
         </div>
         <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>{t("apps.automated.hybrid.body")}</div>
-        <div className="form-grid-2">
-          <div className="form-field">
-            <span className="form-label">{t("apps.automated.hybrid.image")}</span>
-            <input className="form-input mono" type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />
-          </div>
-          <div className="form-field">
-            <span className="form-label">{t("apps.automated.hybrid.tag")}</span>
-            <input className="form-input mono" type="text" disabled placeholder="v1.0.0-stable" tabIndex={-1} />
-          </div>
-        </div>
+        <FormGrid>
+          <Field label={t("apps.automated.hybrid.image")}>
+            <Input mono type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />
+          </Field>
+          <Field label={t("apps.automated.hybrid.tag")}>
+            <Input mono type="text" disabled placeholder="v1.0.0-stable" tabIndex={-1} />
+          </Field>
+        </FormGrid>
       </div>
     </div>
   );

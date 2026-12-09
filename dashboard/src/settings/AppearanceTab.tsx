@@ -1,4 +1,4 @@
-import { Card, ChoiceCard, ChoiceGrid, Field, Hint, Tag, Select } from "../components";
+import { Card, ChoiceCard, ChoiceGrid, Field, Tag, Select } from "../components";
 import { LanguageSelect, ThemeSwitch } from "../Appearance";
 import { useT, type MessageKey } from "../i18n";
 
@@ -69,11 +69,9 @@ export function AppearanceTab() {
       </Card>
       <Card as="section" variant="ruled" headingId="langdensity-heading" title={t("settings.langDensity.title")} description={t("settings.langDensity.desc")}>
         <div className="field-grid">
-          <div>
-            <label htmlFor="settings-language">{t("settings.language")}</label>
+          <Field id="settings-language" label={t("settings.language")} hint={t("settings.language.hint")}>
             <LanguageSelect id="settings-language" />
-            <Hint>{t("settings.language.hint")}</Hint>
-          </div>
+          </Field>
           <Field label={t("settings.density")}>
             <span className="field-soon" title={t("settings.density.soonHover")}>
               <Select disabled defaultValue="standard">

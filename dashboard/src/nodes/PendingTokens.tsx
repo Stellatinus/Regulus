@@ -71,7 +71,7 @@ export function CommandBox({ label, copyLabel, command }: { label: string; copyL
   return (
     <div className="command-box">
       <p className="command">
-        <Input readOnly value={command} aria-label={label} onFocus={(e) => e.target.select()} className="mono" />
+        <Input readOnly value={command} aria-label={label} onFocus={(e) => e.target.select()} mono />
         <CopyIconButton text={command} label={copyLabel} copiedLabel={t("servers.add.copied")} onResult={(ok) => setManual(!ok)} />
       </p>
       {manual && (
