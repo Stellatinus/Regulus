@@ -372,6 +372,18 @@ describe("Update Mesh", () => {
     expect(screen.getByRole("status", { name: "Progress of Web2" })).toHaveTextContent("waiting");
   });
 
+  it("does not offer Update Mesh or Update all while the hub is being updated (#823)", async () => {
+    state.rollout = { ...idle, hub_updating: true, candidates: [candidate("web1")] };
+    mockHub();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("link", { name: "Open the node Web1" });
+    await user.click(tick("Web1"));
+    expect(await screen.findByText("Update the hub first: the hub is being updated.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update Mesh" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Update all" })).toBeDisabled();
+  });
+
   it("names why a node is skipped: the hub, one that is current, one that cannot be updated", async () => {
     state.rollout = { ...idle, candidates: [candidate("web1")] };
     mockHub({ "POST /api/updates/rollout": () => (state.rollout = { ...idle, state: "done", started_at: "x", finished_at: now, agents: [{ ...candidate("web1"), status: "updated" }] }) });

@@ -46,7 +46,9 @@ const (
 	// Database, Metrics) and the Automations section (#621). They show what the
 	// hub reads from its configuration, so they are for administrators; no
 	// endpoint sits behind them, the permission decides what the dashboard
-	// shows. A viewer and an operator see only Account and Appearance.
+	// shows, except for the endpoints that read the system state: GET
+	// /api/settings/terminal-http and POST /api/database/check (#884). A viewer
+	// and an operator see only Account and Appearance.
 	PermSettingsView = "settings.view"
 	// PermTerminalOpen: open a shell on a server from the browser (the SSH
 	// terminal, docs/node-access.md "Revision of 2026-12-02"). It is a root

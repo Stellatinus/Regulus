@@ -57,6 +57,46 @@ paths:
                 required: [ok]
                 properties:
                   ok: { type: boolean }
+  /api/database/check:
+    post:
+      tags: [accounts]
+      summary: Check the database now, as `regulus db check` does (needs settings.view)
+      description: |
+        Runs the checks of `regulus db check` (#884) against the database this
+        hub is configured for, now, and lists each with its result: `engine`,
+        `reachable`, `version` (PostgreSQL 14 or newer), `privileges` (PostgreSQL:
+        the user can create tables and the `citext` extension), `migrations` (the
+        level applied and the level this version knows) and `tls` (the configured
+        `sslmode`, and whether the server reports the connection as encrypted).
+        It changes nothing that stays. It is not the last background check that
+        `GET /api/database` reports: each call connects. One check runs at a
+        time (`409` `database_check_busy`), and one takes at most 20 seconds.
+        A failed check carries a `code`, never the database's own sentence; the
+        answer never contains the password, the connection string, the address
+        or the user. Needs `Content-Type: application/json`: send `{}`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The checks. `ok` is false when one failed; the call itself succeeds either way.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DatabaseCheck" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: The hub has no database check (`database_check_unavailable`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Another check is running (`database_check_busy`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/auth/me:
     get:
       tags: [auth]
@@ -666,8 +706,9 @@ paths:
         connect to the hub again. A server is `updated` when it connects with the
         new version. The hub downloads what it lacks (the archive of each platform
         in use) first. `agents` limits the rollout to those ids. Answers 409 when
-        a rollout is running, no server is behind, or the release is not cached and
-        checks are off; 502 when the release cannot be downloaded. Follow it with
+        a rollout is running, no server is behind, the release is not cached and
+        checks are off, or the hub's own update is not finished (`rollout_hub_updating`:
+        the hub is updated first, then the servers, #823); 502 when the release cannot be downloaded. Follow it with
         `GET /api/updates/rollout`.
       requestBody:
         required: true
@@ -692,7 +733,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: A rollout is running, or no server is behind, or the release is not available.
+          description: A rollout is running, or no server is behind, or the release is not available, or the hub is being updated (`rollout_hub_updating`).
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -3516,6 +3557,33 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    DatabaseCheck:
+      type: object
+      required: [engine, ok, checks, checked_at]
+      properties:
+        engine: { type: string, enum: [sqlite, postgres] }
+        ok: { type: boolean, description: True when no check failed. }
+        checked_at: { type: string, format: date-time }
+        checks:
+          type: array
+          description: In this order, `engine`, `reachable`, `version`, `privileges`, `migrations`, `tls`.
+          items:
+            type: object
+            required: [id, status]
+            properties:
+              id: { type: string, enum: [engine, reachable, version, privileges, migrations, tls] }
+              status:
+                type: string
+                enum: [ok, failed, skipped, not_applicable]
+                description: "`skipped` is a check that did not run because an earlier one failed (or, for a SQLite file not created yet, has nothing to read); `not_applicable` means nothing for this engine (privileges and TLS of SQLite)."
+              value: { type: string, description: "What was found: the engine, the server version, the TLS mode (`sslmode`)." }
+              code:
+                type: string
+                description: "Why a check failed (status `failed`): `settings_invalid`, `auth_failed`, `connection_refused_by_server`, `database_missing`, `privilege_missing`, `starting_up`, `host_unresolved`, `unreachable`, `timeout`, `tls`, `version_too_old`, `schema_missing`, `cannot_create_tables`, `extension_missing`, `schema_newer`, `file_unreadable` or `failed`."
+              args:
+                type: object
+                additionalProperties: { type: string }
+                description: "Numbers and words for the text: `min` (the oldest PostgreSQL version supported) with `version`; `applied` and `known` (migration levels) with `migrations`; `encrypted` (`true` or `false`, absent when the server did not say) with `tls`."
     AgentListener:
       type: object
       required: [enabled, ca_fingerprint, editable]
@@ -3715,6 +3783,7 @@ components:
           items: { $ref: "#/components/schemas/RolloutAgent" }
         target_level: { type: string, enum: [stable, beta, alpha], description: The level of `target`. }
         lowers_level: { type: integer, description: "How many `candidates` run a more stable level than `target`: updating them moves them to a less stable one and needs `confirm_lower_level` (#487)." }
+        hub_updating: { type: boolean, description: "True while the hub's own update is not finished (asked for, installing, restarting or in the installer's health watch, #823). A rollout is refused then, and the Updates page says to update the hub first. Absent when false." }
         wave_size: { type: integer }
         started_by: { type: string }
         started_at: { type: [string, "null"], format: date-time }

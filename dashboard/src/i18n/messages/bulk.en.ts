@@ -12,6 +12,7 @@ export const bulk = {
   "bulk.upgradeSecurity": "Upgrade security",
   "bulk.mesh": "Update Mesh",
   "bulk.updateAll": "Update all",
+  "bulk.hubFirst": "Update the hub first: the hub is being updated.",
   "bulk.updateAllHint": "Packages first, then Regulus Mesh",
   "bulk.stop": "Stop",
   "bulk.dismiss": "Close summary",

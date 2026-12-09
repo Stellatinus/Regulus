@@ -1186,6 +1186,25 @@ func (m *Manager) applyStatus(st *Status) {
 	st.ApplyAvailable = !st.Applying && st.Staged != nil && st.Staged.Verified == VerifiedSignature
 }
 
+// HubUpdating reports whether an update of this hub has been asked for and is
+// not finished: the request waits for the helper, or the helper is installing,
+// restarting the hub or watching the new version's health (it writes the
+// outcome only after that, so until then the result still says "installing").
+// It reads the two files of the helper's directory and nothing else, so it is
+// cheap and never waits for the database. A repair of the host is not an
+// update of the version and does not count. False when installing from the
+// dashboard is off (#823).
+func (m *Manager) HubUpdating() bool {
+	if m.opts.ApplyDir == "" {
+		return false
+	}
+	if req, ok := ReadRequest(m.opts.ApplyDir); ok && req.Action != ActionHostRepair {
+		return true
+	}
+	res, ok := ReadResult(m.opts.ApplyDir)
+	return ok && res.Outcome == OutcomeInstalling && m.opts.Now().Sub(res.At) < installingMax
+}
+
 // Apply asks the helper that runs as root to install the downloaded release,
 // and returns at once. The hub restarts when the helper replaces it; the
 // outcome is in Status afterwards, and in the audit log.

@@ -416,6 +416,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "L'hub e questo server eseguono release diverse. Aggiorna questo server perché entrambi eseguano la stessa.",
   "updates.mesh.reported": "Riportata {ago}.",
   "updates.mesh.agentBehind": "Esegue una release più vecchia dell'hub ({target}).",
+  "updates.mesh.hubFirst": "Aggiorna prima l'hub: l'hub si sta aggiornando.",
   "updates.mesh.update": "Aggiorna Mesh",
   "updates.mesh.updating": "Aggiornamento…",
   "updates.mesh.lowers":

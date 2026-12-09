@@ -73,10 +73,15 @@ export function MeshCard({
         mine.status === "installing" ||
         mine.status === "pending");
     if (cand && rollout) {
+      // The hub is updated first, then the servers (#823): the hub refuses a
+      // rollout meanwhile, and the card says so instead of offering it.
+      const hubFirst = rollout.hub_updating === true;
       pill = (
         <StatusBadge variant="pill" tone="mesh">{`${cand.from} → ${rollout.target}`}</StatusBadge>
       );
-      desc = t("updates.mesh.agentBehind", { target: rollout.target });
+      desc = hubFirst
+        ? t("updates.mesh.hubFirst")
+        : t("updates.mesh.agentBehind", { target: rollout.target });
       target = rollout.target;
       mixed = true;
       if (cand.lowers_level) {
@@ -85,7 +90,7 @@ export function MeshCard({
       button = (
         <Button
           className="update-run-btn mesh"
-          disabled={busy || !row.online || updating}
+          disabled={busy || !row.online || updating || hubFirst}
           onClick={() => setConfirming(true)}
         >
           {updating ? t("updates.mesh.updating") : t("updates.mesh.update")}

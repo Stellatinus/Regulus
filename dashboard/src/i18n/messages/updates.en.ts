@@ -415,6 +415,7 @@ export const updates = {
     "The hub and this server run different releases. Update this server so that both run the same one.",
   "updates.mesh.reported": "Reported {ago}.",
   "updates.mesh.agentBehind": "Runs an older release than the hub ({target}).",
+  "updates.mesh.hubFirst": "Update the hub first: the hub is being updated.",
   "updates.mesh.update": "Update Mesh",
   "updates.mesh.updating": "Updating…",
   "updates.mesh.lowers":

@@ -13,6 +13,7 @@ export const bulkIt: Record<keyof typeof bulk, string> = {
   "bulk.upgradeSecurity": "Aggiorna la sicurezza",
   "bulk.mesh": "Aggiorna Mesh",
   "bulk.updateAll": "Aggiorna tutto subito",
+  "bulk.hubFirst": "Aggiorna prima l'hub: l'hub si sta aggiornando.",
   "bulk.updateAllHint": "Prima i pacchetti, poi Regulus Mesh",
   "bulk.stop": "Ferma",
   "bulk.dismiss": "Chiudi il riepilogo",
