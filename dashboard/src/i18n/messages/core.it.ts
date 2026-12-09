@@ -36,6 +36,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "live.connected": "Online",
   "live.connecting": "Connessione…",
   "live.lost": "Riconnessione…",
+  "live.stale":
+    "La connessione all'hub è persa. Quello che vedi sono gli ultimi dati ricevuti, che vengono riletti quando la connessione torna.",
   "live.failed": "Hub non raggiungibile, nuovo tentativo…",
   "live.title": "Aggiornamenti in diretta dall'hub",
   "ui.copied": "Copiato",

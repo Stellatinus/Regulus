@@ -35,6 +35,8 @@ export const core = {
   "live.connected": "Online",
   "live.connecting": "Connecting…",
   "live.lost": "Reconnecting…",
+  "live.stale":
+    "The connection to the hub is lost. What is on screen is the last data received, and it is read again when the connection returns.",
   "live.failed": "Hub unreachable, retrying…",
   "live.title": "Live updates from the hub",
   "ui.copied": "Copied",

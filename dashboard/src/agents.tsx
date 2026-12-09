@@ -11,7 +11,8 @@ const REFRESH_MS = 5000;
 export type AgentsState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; agents: Agent[] };
+  // stale: the last reading failed and the agents are the last ones received (#692).
+  | { kind: "ready"; agents: Agent[]; stale?: string };
 
 export interface AgentsValue {
   state: AgentsState;
@@ -39,7 +40,10 @@ export function useAgentsPolling(refreshMs = REFRESH_MS): AgentsValue {
             onUnauthorized?.();
             return;
           }
-          setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+          // Keep the last list on screen, marked stale: a hub that restarts
+          // must not empty the Nodes page and the notch (#692).
+          const message = err instanceof Error ? err.message : String(err);
+          setState((prev) => (prev.kind === "ready" ? { ...prev, stale: message } : { kind: "error", message }));
         },
       );
     };
