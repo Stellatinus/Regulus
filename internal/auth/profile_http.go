@@ -5,12 +5,13 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // The routes of the profile (#864):
 //
 //	GET    /api/account/profile             the own profile
-//	PATCH  /api/account/profile             change the own names and email
+//	PATCH  /api/account/profile             change the own names and email (a changed email needs a recent proof of the password)
 //	GET    /api/account/picture             the own picture (404 when none)
 //	PUT    /api/account/picture             set the own picture ({"data": base64 of a PNG or JPEG})
 //	DELETE /api/account/picture             remove the own picture
@@ -46,11 +47,7 @@ func (s *Service) handleOwnProfile(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, p)
 }
 
-func (s *Service) changeProfile(w http.ResponseWriter, r *http.Request, target User) {
-	var req ProfileChange
-	if !readJSON(w, r, &req) {
-		return
-	}
+func (s *Service) changeProfile(w http.ResponseWriter, r *http.Request, target User, req ProfileChange) {
 	by, _ := UserFrom(r.Context())
 	p, err := s.UpdateProfile(r.Context(), by, target, req)
 	if err != nil {
@@ -60,9 +57,30 @@ func (s *Service) changeProfile(w http.ResponseWriter, r *http.Request, target U
 	writeJSON(w, http.StatusOK, p)
 }
 
+// handleOwnProfileChange changes the names freely, but a changed email address
+// asks for a recent proof of the password, like the other actions that change
+// how an account is reached (docs/authentication.md, "User profile").
 func (s *Service) handleOwnProfileChange(w http.ResponseWriter, r *http.Request) {
+	var req ProfileChange
+	if !readJSON(w, r, &req) {
+		return
+	}
 	user, _ := UserFrom(r.Context())
-	s.changeProfile(w, r, user)
+	if req.Email != nil {
+		cur, err := s.Profile(r.Context(), user)
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		if strings.TrimSpace(*req.Email) != cur.Email {
+			proved := false
+			s.RequireStepUp(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { proved = true })).ServeHTTP(w, r)
+			if !proved {
+				return
+			}
+		}
+	}
+	s.changeProfile(w, r, user, req)
 }
 
 func (s *Service) handleUserProfile(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +103,11 @@ func (s *Service) handleUserProfileChange(w http.ResponseWriter, r *http.Request
 		s.fail(w, err)
 		return
 	}
-	s.changeProfile(w, r, target)
+	var req ProfileChange
+	if !readJSON(w, r, &req) {
+		return
+	}
+	s.changeProfile(w, r, target, req)
 }
 
 func (s *Service) servePicture(w http.ResponseWriter, r *http.Request, target User) {

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "./api";
@@ -13,7 +13,7 @@ import { ADMIN_PERMISSIONS } from "./test-users";
 const now = new Date().toISOString();
 const admin: User = { username: "ana", role: "admin", permissions: [...ADMIN_PERMISSIONS, "tokens.create"], created_at: now, disabled: false, two_factor: false };
 
-function mockHub(extra: Record<string, unknown> = {}) {
+function mockHub(extra: Record<string, unknown | ((init?: RequestInit) => unknown)> = {}) {
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string, init?: RequestInit) => {
@@ -39,9 +39,11 @@ function mockHub(extra: Record<string, unknown> = {}) {
         "GET /api/updates/rollout": { target: "1.0.0", state: "idle", candidates: [], agents: [], started_at: null, finished_at: null },
         "GET /api/updates/apt": { servers: [], run: null },
         "GET /api/tokens": [],
+        "GET /api/account/profile": { first_name: "", last_name: "", email: "", has_picture: false },
         ...extra,
       };
-      const data = answers[`${init?.method ?? "GET"} ${path}`];
+      const entry = answers[`${init?.method ?? "GET"} ${path}`];
+      const data = typeof entry === "function" ? (entry as (i?: RequestInit) => unknown)(init) : entry;
       const status = data === undefined ? 404 : 200;
       return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data ?? { error: "not found" }) });
     }),
@@ -72,17 +74,85 @@ afterEach(() => {
 });
 
 describe("Settings of design V4", () => {
-  it("draws the profile head from the account, with the photo and the personal fields marked as not developed", async () => {
+  // #864: the profile is real.
+  it("draws the profile head and saves the first name, last name and email", async () => {
+    let saved: unknown = null;
+    mockHub({
+      "GET /api/account/profile": { first_name: "Ada", last_name: "", email: "", has_picture: false },
+      "PATCH /api/account/profile": (init?: RequestInit) => {
+        saved = JSON.parse(String(init?.body));
+        return { ...(saved as object), has_picture: false };
+      },
+    });
     renderAt("#/settings/account");
-    const hero = await screen.findByRole("heading", { name: "ana" });
+    const hero = await screen.findByRole("heading", { name: "Ada" });
     expect(hero.closest(".profile-hero")).toHaveTextContent("@ana");
     expect(hero.closest(".profile-hero")).toHaveTextContent("admin");
-    expect(screen.getByRole("button", { name: "Change photo" })).toBeDisabled();
-    expect(screen.getByLabelText("First name")).toBeDisabled();
-    expect(screen.getByLabelText("Email address")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Change photo" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    expect(screen.getByLabelText("First name")).toHaveValue("Ada");
     expect(screen.getByLabelText("Username")).toHaveValue("ana");
-    expect(screen.getByRole("button", { name: "Save profile" })).toBeDisabled();
-    expect(screen.getAllByText("Not developed yet").length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Username")).toHaveAttribute("readonly");
+    await user.type(screen.getByLabelText("Last name"), "Lovelace");
+    await user.type(screen.getByLabelText("Email address"), "ada@example.org");
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByText("Profile saved.")).toBeInTheDocument();
+    expect(saved).toEqual({ first_name: "Ada", last_name: "Lovelace", email: "ada@example.org" });
+    expect(screen.getByRole("heading", { name: "Ada Lovelace" })).toBeInTheDocument();
+  });
+
+  it("shows what the hub refuses in the language of the page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) => {
+        const bad = init?.method === "PATCH";
+        const body = bad ? { error: "x", code: "profile_email_invalid" } : path === "/api/account/profile" ? { first_name: "", last_name: "", email: "", has_picture: false } : [];
+        return Promise.resolve({ ok: !bad, status: bad ? 400 : 200, headers: new Headers(), json: () => Promise.resolve(body) });
+      }),
+    );
+    renderAt("#/settings/account");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("Email address"), "ada@localhost");
+    await user.click(screen.getByRole("button", { name: "Save profile" }));
+    expect(await screen.findByText("This is not an email address.")).toBeInTheDocument();
+  });
+
+  it("changes and removes the picture, and refuses a file that is too large before sending it", async () => {
+    const sent: unknown[] = [];
+    let has = false;
+    mockHub({
+      "GET /api/account/profile": () => ({ first_name: "", last_name: "", email: "", has_picture: has, picture_version: 1 }),
+      "PUT /api/account/picture": (init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)));
+        has = true;
+        return { first_name: "", last_name: "", email: "", has_picture: true, picture_version: 2 };
+      },
+      "DELETE /api/account/picture": () => {
+        has = false;
+        return {};
+      },
+    });
+    const { container } = renderAt("#/settings/account");
+    const user = userEvent.setup();
+    const input = await waitFor(() => {
+      const el = container.querySelector('input[type="file"]');
+      expect(el).not.toBeNull();
+      return el as HTMLInputElement;
+    });
+    // Too large: nothing is sent.
+    await user.upload(input, new File([new Uint8Array(300 * 1024)], "big.png", { type: "image/png" }));
+    expect(await screen.findByText(/at most 256 KiB/)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+    // A file within the limit goes as base64 inside JSON.
+    await user.upload(input, new File([new Uint8Array([1, 2, 3])], "me.png", { type: "image/png" }));
+    expect(await screen.findByText("Profile picture changed.")).toBeInTheDocument();
+    expect(sent).toEqual([{ data: "AQID" }]);
+    const img = container.querySelector(".avatar-xl img");
+    expect(img).toHaveAttribute("src", "/api/account/picture?v=2");
+    await user.click(screen.getByRole("button", { name: "Remove photo" }));
+    expect(await screen.findByText("Profile picture removed.")).toBeInTheDocument();
+    expect(container.querySelector(".avatar-xl img")).toBeNull();
   });
 
   it("flags the API tokens as to redesign, because design V4 has no screen for them", async () => {

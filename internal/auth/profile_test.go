@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 func pngOf(t *testing.T, w, h int) []byte {
@@ -209,5 +210,37 @@ func TestProfileOverHTTP(t *testing.T) {
 	}
 	if rec := c.do("GET", "/api/users/nobody/profile", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown user: %d", rec.Code)
+	}
+}
+
+func TestChangingTheOwnEmailNeedsAProof(t *testing.T) {
+	s := newService(t)
+	now := clockAt(s)
+	admin, _ := setup(t, s)
+	addUser(t, s, admin, "gina", RoleViewer)
+	c := newClient(t, s)
+	loginAs(t, c, "gina", otherPassword)
+
+	// Right after the login, which is a proof, the email can change.
+	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"email": "gina@example.org"}); rec.Code != http.StatusOK {
+		t.Fatalf("right after the login: %d %s", rec.Code, rec.Body)
+	}
+	*now = now.Add(StepUpWindow + time.Second)
+	// Later, the names still change with no proof, the same email too, a new one does not.
+	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"first_name": "Gina"}); rec.Code != http.StatusOK {
+		t.Errorf("a name: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"email": "gina@example.org"}); rec.Code != http.StatusOK {
+		t.Errorf("the same email: %d", rec.Code)
+	}
+	rec := c.do("PATCH", "/api/account/profile", map[string]any{"email": "other@example.org"})
+	if rec.Code != http.StatusForbidden || codeOf(t, rec) != ReauthRequiredCode {
+		t.Errorf("a new email without a proof: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("POST", "/api/account/reauth", map[string]string{"password": otherPassword}); rec.Code != http.StatusOK {
+		t.Fatalf("reauth: %d %s", rec.Code, rec.Body)
+	}
+	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"email": "other@example.org"}); rec.Code != http.StatusOK {
+		t.Errorf("a new email after the proof: %d %s", rec.Code, rec.Body)
 	}
 }

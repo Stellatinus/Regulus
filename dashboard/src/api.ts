@@ -2182,3 +2182,35 @@ export const removeApp = (id: string, deleteData: boolean, node?: string) =>
     `/api/apps/${encodeURIComponent(id)}${deleteData ? `?delete_data=true&confirm=${encodeURIComponent(id)}${appsNode(node, false)}` : appsNode(node)}`,
     {},
   );
+
+// ---- The profile of the account (#864) ----
+
+// First name, last name, email address and whether there is a picture. All of
+// it is optional and none of it is used to sign in.
+export interface Profile {
+  first_name: string;
+  last_name: string;
+  email: string;
+  has_picture: boolean;
+  // Changes with the picture, so the page asks for the new one.
+  picture_version?: number;
+}
+
+export const fetchProfile = (signal?: AbortSignal) =>
+  request<Profile>("GET", "/api/account/profile", undefined, signal);
+
+export const saveProfile = (change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+  request<Profile>("PATCH", "/api/account/profile", change);
+
+// The picture is sent as the base64 of the file inside JSON, like every other
+// change; the hub decodes it and keeps a PNG or a JPEG of the right size only.
+export const uploadPicture = (base64: string) =>
+  request<Profile>("PUT", "/api/account/picture", { data: base64 });
+
+export const removePicture = () => request<void>("DELETE", "/api/account/picture", {});
+
+export const pictureUrl = (version?: number) => `/api/account/picture?v=${version ?? 0}`;
+
+// The most the hub keeps of a picture (internal/auth, MaxPictureBytes): the
+// page says so before it sends a file that is certainly too large.
+export const MAX_PICTURE_BYTES = 256 * 1024;
