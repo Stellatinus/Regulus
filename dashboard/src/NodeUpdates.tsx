@@ -56,6 +56,7 @@ const rowOf = (agent: Agent, online: boolean): ServerRow => ({
   version: agent.version,
   isHub: agent.id === HUB_ID,
   updateOnly: agent.update_only === true,
+  reportedAt: agent.version ? (agent.connected_at ?? agent.last_seen_at ?? null) : null,
 });
 
 function Full({ agent, online }: { agent: Agent; online: boolean }) {

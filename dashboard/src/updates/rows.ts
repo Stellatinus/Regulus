@@ -11,6 +11,10 @@ export interface ServerRow {
   version: string;
   isHub: boolean;
   updateOnly: boolean;
+  // When the server last told the hub its version (it says it when it
+  // connects); null when it has not, so a version is never shown as current
+  // without a report behind it (#695).
+  reportedAt: string | null;
 }
 
 export function rowsOf(agents: Agent[] | null, apt: AptStatus | null): ServerRow[] {
@@ -26,6 +30,7 @@ export function rowsOf(agents: Agent[] | null, apt: AptStatus | null): ServerRow
       version: a.version,
       isHub: a.id === HUB_ID,
       updateOnly: a.update_only === true,
+      reportedAt: a.version ? (a.connected_at ?? a.last_seen_at ?? null) : null,
     });
   }
   // Servers the packages endpoint knows and the list does not (the list could
@@ -39,6 +44,7 @@ export function rowsOf(agents: Agent[] | null, apt: AptStatus | null): ServerRow
       version: "",
       isHub: s.id === HUB_ID,
       updateOnly: false,
+      reportedAt: null,
     });
   }
   rows.sort((a, b) =>

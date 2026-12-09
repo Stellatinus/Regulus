@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, applyUpdate, checkForUpdates, downloadUpdate, fetchUpdates, saveUpdateSettings, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
+import { useConnection } from "../live";
 import { ServerUpdates } from "./ServerUpdates";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
@@ -19,6 +20,7 @@ import { useRollout } from "./useRollout";
 export function useUpdateStatus() {
   const session = useSession();
   const expired = session?.expired;
+  const connection = useConnection();
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,10 @@ export function useUpdateStatus() {
       if (!controller.signal.aborted) fail(err);
     });
     return () => controller.abort();
-  }, [fail]);
+    // Read again when the stream to the hub comes back: the hub may have
+    // restarted on a new version, and what is shown belongs to the old one
+    // (#695, as the servers are read again, #531).
+  }, [fail, connection]);
 
   // While the hub works in the background, ask again until it is done.
   const working =

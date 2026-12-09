@@ -379,6 +379,108 @@ describe("the per-server stack of the Updates page", () => {
     );
   });
 
+  // #695: right after a hub update the page shows what each server reported.
+  describe("the state shown after a hub update (#695)", () => {
+    const hubNew = { ...status, current_version: "0.6.0-alpha.1" };
+    const target = { ...idleRollout, target: "0.6.0-alpha.1" };
+    const apt = (id: string) => ({ servers: [server(id)], run: null }) satisfies AptStatus;
+
+    it("says a server is on the old version while the hub is on the new, as a mixed pair, and a reload says the same", async () => {
+      const behind = { ...target, candidates: [{ id: "agent-1", hostname: "web1", from: "0.5.0-alpha.1", status: "pending" as const }] };
+      const given = {
+        "GET /api/updates": [{ data: hubNew }],
+        "GET /api/agents?all=true": [{ data: [agent("agent-1", "web1", { version: "0.5.0-alpha.1" })] }],
+        "GET /api/updates/apt": [{ data: apt("agent-1") }],
+        "GET /api/updates/rollout": [{ data: behind }],
+      };
+      mockHub(given);
+      const first = renderPage();
+      let web = within(await stack("web1"));
+      expect(await web.findByText("0.5.0-alpha.1 → 0.6.0-alpha.1")).toBeInTheDocument();
+      expect(web.getByText(/Runs an older release than the hub \(0\.6\.0-alpha\.1\)/)).toBeInTheDocument();
+      expect(web.getByText(/Reported .+ ago/)).toBeInTheDocument();
+      expect(web.getByText(/run different releases/)).toBeInTheDocument();
+      expect(web.queryByText("updated")).not.toBeInTheDocument();
+      first.unmount();
+      // A reload reads the same state and shows the same.
+      mockHub(given);
+      renderPage();
+      web = within(await stack("web1"));
+      expect(await web.findByText("0.5.0-alpha.1 → 0.6.0-alpha.1")).toBeInTheDocument();
+      expect(web.getByText(/run different releases/)).toBeInTheDocument();
+    });
+
+    it("shows no warning when both run the new version", async () => {
+      mockHub({
+        "GET /api/updates": [{ data: hubNew }],
+        "GET /api/agents?all=true": [{ data: [agent("agent-1", "web1", { version: "0.6.0-alpha.1" })] }],
+        "GET /api/updates/apt": [{ data: apt("agent-1") }],
+        "GET /api/updates/rollout": [{ data: target }],
+      });
+      renderPage();
+      const web = within(await stack("web1"));
+      expect(await web.findByText(/^Runs the same release as the hub\. Reported .+ ago\.$/)).toBeInTheDocument();
+      expect(web.queryByText(/run different releases/)).not.toBeInTheDocument();
+    });
+
+    it("shows a server that has not reported as unknown, never as updated or current", async () => {
+      mockHub({
+        "GET /api/updates": [{ data: hubNew }],
+        "GET /api/agents?all=true": [{ data: [agent("agent-1", "web1", { version: "" })] }],
+        "GET /api/agents": [{ data: [agent("agent-1", "web1", { version: "" })] }],
+        "GET /api/updates/apt": [{ data: apt("agent-1") }],
+        "GET /api/updates/rollout": [{ data: target }],
+      });
+      renderPage();
+      const web = within(await stack("web1"));
+      expect(await web.findByText("Has not reported its version yet.")).toBeInTheDocument();
+      expect(web.queryByText(/Runs the same release as the hub/)).not.toBeInTheDocument();
+      expect(web.queryByText("updated")).not.toBeInTheDocument();
+      // Nor does the rollout section call everything up to date.
+      expect(await screen.findByText(/has not reported its version: web1/)).toBeInTheDocument();
+      expect(screen.queryByText(/All servers are up to date/)).not.toBeInTheDocument();
+    });
+
+    it("does not show the 'updated' of an older rollout against a server on another version", async () => {
+      const old = {
+        ...target,
+        state: "done" as const,
+        started_at: now,
+        finished_at: now,
+        agents: [{ id: "agent-1", hostname: "web1", from: "0.4.0-alpha.1", status: "updated" as const }],
+      };
+      mockHub({
+        "GET /api/updates": [{ data: hubNew }],
+        "GET /api/agents?all=true": [{ data: [agent("agent-1", "web1", { version: "0.5.0-alpha.1" })] }],
+        "GET /api/updates/apt": [{ data: apt("agent-1") }],
+        "GET /api/updates/rollout": [{ data: old }],
+      });
+      renderPage();
+      const web = within(await stack("web1"));
+      expect(await web.findByText(/Runs 0\.5\.0-alpha\.1 while the hub runs 0\.6\.0-alpha\.1/)).toBeInTheDocument();
+      expect(web.queryByRole("status", { name: "Progress of the Regulus update of this server" })).not.toBeInTheDocument();
+    });
+
+    it("shows 'updated' when the server reports the version of the hub", async () => {
+      const done = {
+        ...target,
+        state: "done" as const,
+        started_at: now,
+        finished_at: now,
+        agents: [{ id: "agent-1", hostname: "web1", from: "0.5.0-alpha.1", status: "updated" as const }],
+      };
+      mockHub({
+        "GET /api/updates": [{ data: hubNew }],
+        "GET /api/agents?all=true": [{ data: [agent("agent-1", "web1", { version: "0.6.0-alpha.1" })] }],
+        "GET /api/updates/apt": [{ data: apt("agent-1") }],
+        "GET /api/updates/rollout": [{ data: done }],
+      });
+      renderPage();
+      const web = within(await stack("web1"));
+      expect(await web.findByRole("status", { name: "Progress of the Regulus update of this server" })).toHaveTextContent("updated");
+    });
+  });
+
   it("points the hub's Mesh card at the hub's own update", async () => {
     mockHub({
       "GET /api/agents?all=true": [{ data: [fleet[0]] }],

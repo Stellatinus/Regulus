@@ -50,7 +50,9 @@ export function Servers({
     const controller = new AbortController();
     fetchAgents(controller.signal).then(setAgents, () => undefined);
     return () => controller.abort();
-  }, [rollout?.state, rollout?.target, connection]);
+    // A server that connects, or reports another version, changes who is
+    // behind and who is waiting: read the list again then (#695).
+  }, [rollout?.state, rollout?.target, connection, rollout?.candidates?.length, rollout?.waiting?.length]);
 
   const run = async (action: () => Promise<RolloutStatus>) => {
     setError("");
@@ -90,6 +92,9 @@ export function Servers({
       !behind.some((b) => b.id === a.id) &&
       a.status !== "revoked",
   );
+  // Servers that are connected and have not said which version they run: the
+  // page cannot call them up to date (#695).
+  const unreported = (Array.isArray(agents) ? agents : []).filter((a) => a.status === "connected" && !a.version);
   const finished = rollout.state !== "idle" && rollout.state !== "running";
   return (
     <Card as="section" variant="ruled" stack headingId="servers-heading" title={t("updates.rollout.title")}>
@@ -124,12 +129,16 @@ export function Servers({
         <>
           {behind.length === 0 ? (
             <>
-              {waiting.length === 0 ? (
+              {waiting.length === 0 && unreported.length === 0 && (
                 <Notice kind="success">
                   {t("updates.rollout.allCurrent", { target: rollout.target })}
                 </Notice>
-              ) : (
-                <WaitingServers waiting={waiting} />
+              )}
+              {waiting.length > 0 && <WaitingServers waiting={waiting} />}
+              {unreported.length > 0 && (
+                <Notice kind="info">
+                  {t("updates.rollout.unreported", { names: unreported.map((a) => a.name || a.hostname || a.id).join(", ") })}
+                </Notice>
               )}
               {exceptions.length > 0 && (
                 <>
