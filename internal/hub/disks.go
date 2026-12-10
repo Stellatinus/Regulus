@@ -29,10 +29,12 @@ import (
 // What this does not do: keep a history of a disk's other changes (the event
 // log is #150).
 
+// maxMoves is how many moves are kept; an agent that reports made-up serial
+// numbers cannot grow the table without limit. It is a variable so a test can
+// lower it; the hub never changes it.
+var maxMoves = 5000
+
 const (
-	// maxMoves is how many moves are kept; an agent that reports made-up
-	// serial numbers cannot grow the table without limit.
-	maxMoves = 5000
 	// maxDisksPerAgent is how many disks of one report are recorded.
 	maxDisksPerAgent = 256
 )
