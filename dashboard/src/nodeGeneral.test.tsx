@@ -80,6 +80,8 @@ function mockHub(agent: Agent) {
 }
 
 async function openWindow(agent: Agent, agents: Agent[] = [agent], user: User = admin, ready = "Real-time telemetry") {
+  // The part of the window is in the address: a test starts at General.
+  window.location.hash = "";
   mockHub(agent);
   render(
     <LanguageProvider>
@@ -101,6 +103,7 @@ const card = (id: string) => document.querySelector(`[data-metric="${id}"]`) as 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.location.hash = "";
   window.localStorage.clear();
   calls.length = 0;
   afterStart = undefined;
@@ -469,6 +472,28 @@ describe("the bar of parts of the node window", () => {
     expect(screen.queryByRole("button", { name: /Restart|Shut down/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit the node" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close the node window" })).toBeInTheDocument();
+  });
+
+  it("puts the part of the node window in the address, and opens the part in the address", async () => {
+    const u = userEvent.setup();
+    await openWindow(web);
+    expect(window.location.hash).toBe("");
+    await u.click(screen.getByRole("tab", { name: "SSH terminal" }));
+    expect(window.location.hash).toBe("#/servers/web1/terminal");
+    await u.click(screen.getByRole("tab", { name: "File editor" }));
+    expect(window.location.hash).toBe("#/servers/web1/files");
+    await u.click(screen.getByRole("tab", { name: "General" }));
+    expect(window.location.hash).toBe("#/servers/web1");
+    expect(screen.getByText("Real-time telemetry")).toBeInTheDocument();
+    // An address opens its part; a part this window does not have opens General.
+    act(() => {
+      window.location.hash = "#/servers/web1/files";
+    });
+    expect(await screen.findByText("No file open")).toBeInTheDocument();
+    act(() => {
+      window.location.hash = "#/servers/web1/nowhere";
+    });
+    expect(await screen.findByText("Real-time telemetry")).toBeInTheDocument();
   });
 
   it("draws the File editor off, with a note that says why", async () => {

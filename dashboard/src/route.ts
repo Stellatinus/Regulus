@@ -41,15 +41,34 @@ export function resetTokenFromHash(hash: string): string {
   return path.startsWith(RESET_PREFIX) ? decodeURIComponent(path.slice(RESET_PREFIX.length)) : "";
 }
 
+// serverParts splits "#/servers/<id>/<tab>" into the agent id and the part of
+// the node window. The id is encoded, so a "/" inside it is never the tab.
+function serverParts(hash: string): { id: string; tab: string } {
+  const path = hash.replace(/^#/, "");
+  if (!path.startsWith(SERVER_PREFIX)) return { id: "", tab: "" };
+  const rest = path.slice(SERVER_PREFIX.length);
+  const slash = rest.indexOf("/");
+  const id = slash === -1 ? rest : rest.slice(0, slash);
+  const tab = slash === -1 ? "" : rest.slice(slash + 1).split("/")[0];
+  return id ? { id: decodeURIComponent(id), tab: decodeURIComponent(tab) } : { id: "", tab: "" };
+}
+
 // serverIdFromHash returns the agent id of a server page ("#/servers/<id>"),
 // or "" for any other address.
 export function serverIdFromHash(hash: string): string {
-  const path = hash.replace(/^#/, "");
-  return path.startsWith(SERVER_PREFIX) ? decodeURIComponent(path.slice(SERVER_PREFIX.length)) : "";
+  return serverParts(hash).id;
 }
 
-// serverHref is the address of the page of one server.
-export const serverHref = (id: string) => `#${SERVER_PREFIX}${encodeURIComponent(id)}`;
+// serverTabFromHash returns the part of a server page ("#/servers/<id>/terminal"
+// is "terminal"), or "" for General.
+export function serverTabFromHash(hash: string): string {
+  return serverParts(hash).tab;
+}
+
+// serverHref is the address of the page of one server, or of one of its parts
+// ("#/servers/<id>/terminal"; no tab is General).
+export const serverHref = (id: string, tab = "") =>
+  `#${SERVER_PREFIX}${encodeURIComponent(id)}${tab ? `/${encodeURIComponent(tab)}` : ""}`;
 
 function subscribe(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -63,4 +82,14 @@ export function useRoute(): Route {
 // useTab is the tab of the current page ("" for the first one).
 export function useTab(): string {
   return tabFromHash(useSyncExternalStore(subscribe, () => window.location.hash));
+}
+
+// useServerTab is the part of the page of one server ("" for General). It is
+// empty while the address is another server's, so a window opened from the
+// Nodes page always starts at General.
+export function useServerTab(id: string): string {
+  return useSyncExternalStore(subscribe, () => {
+    const hash = window.location.hash;
+    return serverIdFromHash(hash) === id ? serverTabFromHash(hash) : "";
+  });
 }
