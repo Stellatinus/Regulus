@@ -147,21 +147,20 @@ export function ApiTokens() {
                 </StatusBadge>
               ),
             },
-            {
-              key: "actions",
-              header: t("account.sessions.actions"),
-              hideHeader: true,
-              render: (tk) =>
-                stateOf(tk) === "active" && (
-                  <ConfirmButton
-                    label={t("account.tokens.revokeNamed", { name: tk.name })}
-                    message={t("account.tokens.revokeConfirm", { name: tk.name })}
-                    confirmLabel={t("account.tokens.revokeYes")}
-                    onConfirm={() => void revoke(tk)}
-                  />
-                ),
-            },
           ]}
+          actions={{
+            header: t("account.sessions.actions"),
+            name: (tk) => tk.name,
+            render: (tk) =>
+              stateOf(tk) === "active" ? (
+                <ConfirmButton
+                  label={t("account.tokens.revokeNamed", { name: tk.name })}
+                  message={t("account.tokens.revokeConfirm", { name: tk.name })}
+                  confirmLabel={t("account.tokens.revokeYes")}
+                  onConfirm={() => void revoke(tk)}
+                />
+              ) : undefined,
+          }}
         />
       )}
       {making && (
