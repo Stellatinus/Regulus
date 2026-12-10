@@ -85,7 +85,7 @@ func (h *Hub) timersMayStart() bool {
 }
 
 func (h *Hub) timersMayStartLocked() bool {
-	return h.serveCtx != nil && h.serveCtx.Err() == nil && !h.timersRunning
+	return h.serveCtx != nil && h.serveCtx.Err() == nil && !h.timersRunning && !h.maint.Load()
 }
 
 // endTimers stops the timers and waits for them; Serve calls it on the way out.

@@ -158,6 +158,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.terminal_opened": "terminale aperto",
   "users.event.terminal_closed": "terminale chiuso",
   "users.event.terminal_denied": "terminale rifiutato",
+  "users.perm.storage.migrate":
+    "Spostare i dati dell'hub tra SQLite e PostgreSQL: controllare una destinazione, copiare e verificare, preparare il cambio (richiede di nuovo la password)",
   "users.perm.apps.manage":
     "Vedere le app, installare Docker, aggiungere un'app da un file Compose e avviare, fermare e rimuovere le app (richiede di nuovo la password)",
   "users.perm.servers.power":
@@ -192,6 +194,11 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.backup_schedule_changed": "pianificazione dei backup modificata",
   "users.event.backup_restore_requested": "ripristino di un backup richiesto",
   "users.event.backup_restore_failed": "ripristino di un backup non riuscito",
+  "users.event.database_migration_started": "spostamento del database avviato",
+  "users.event.database_migration_verified": "spostamento del database verificato",
+  "users.event.database_migration_failed": "spostamento del database non riuscito",
+  "users.event.database_migration_cancelled": "spostamento del database annullato",
+  "users.event.database_switch_prepared": "cambio di database preparato",
   "users.event.alert_opened": "allarme aperto",
   "users.event.alert_resolved": "allarme risolto",
   "users.event.alert_acknowledged": "allarme preso in carico",
@@ -351,6 +358,9 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.backup_schedule_changed": "attiva: {enabled}, alle {time}, conserva {keep}, passphrase {passphrase}",
   "users.detail.code.backup_restore_requested": "{file}, fatto il {time} dalla versione {version}; l'hub si riavvia",
   "users.detail.code.backup_restore_failed": "{file}: {reason}; l'hub funziona con i dati precedenti",
+  "users.detail.code.database_migration": "da {from} a {to}",
+  "users.detail.code.database_migration_verified": "da {from} a {to}: {rows} righe in {tables} tabelle",
+  "users.detail.code.database_migration_failed": "non è cambiato nulla; il motivo è nel log dell'hub",
   "users.detail.code.alert_opened": "{condition} su {server} ({severity})",
   "users.detail.code.alert_resolved": "{condition} su {server}: {reason}",
   "users.detail.code.alert_acknowledged": "{condition} su {server}",

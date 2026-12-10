@@ -52,6 +52,8 @@ export const core = {
   "database.down":
     "The database is not answering. Signing in and most pages will fail until it is back. The hub keeps running and reconnects by itself.",
   "database.recovered": "The database is answering again.",
+  "database.maintenance":
+    "The hub is in maintenance: it is moving its database. Pages can be read but changes are refused, and servers reconnect by themselves when it is done.",
 
   "request.failed": "The hub answered {status} to {method} {path}, without an explanation.",
   "request.notJson": "The answer to {method} {path} is not JSON ({type}); a proxy or captive portal may be in the way.",
@@ -94,6 +96,11 @@ export const core = {
   "hub.error.database_check_busy": "A database check is already running: try again in a moment.",
   "hub.error.database_check_unavailable": "This hub cannot check its database from here.",
   "hub.error.disk_health_unknown": "The hub has no health record of this disk.",
+  "hub.error.maintenance": "The hub is in maintenance while it moves its database: changes are refused until it is done.",
+  "hub.error.migration_unavailable": "Moving the database is not available on this hub.",
+  "hub.error.migration_busy": "A move of the database is already in progress.",
+  "hub.error.migration_checks_failed": "A check failed: nothing was copied. Run the checks to see which.",
+  "hub.error.migration_not_verified": "There is no verified copy to switch to.",
   "hub.error.backup_busy": "A backup is being made: try again in a moment.",
   "hub.error.backup_failed": "The backup could not be made. The reason is in the hub's log.",
   "hub.error.passphrase_short": "The passphrase must have at least 12 characters.",

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 )
 
@@ -55,7 +56,13 @@ const timeLayout = "2006-01-02T15:04:05.000000000Z"
 type store struct {
 	db *sql.DB
 	rd *sql.DB
+	// frozen, when set and true, stops the writes a read makes as a side
+	// effect (when a session or token was last used, the cleanup of expired
+	// sessions): the hub sets it while it copies its database (#124).
+	frozen *atomic.Bool
 }
+
+func (s store) isFrozen() bool { return s.frozen != nil && s.frozen.Load() }
 
 // read returns the pool for plain reads.
 func (s store) read() *sql.DB {
@@ -169,6 +176,9 @@ func (s store) deleteSession(ctx context.Context, tokenHash string) error {
 }
 
 func (s store) deleteExpiredSessions(ctx context.Context, now time.Time) error {
+	if s.isFrozen() {
+		return nil
+	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.UTC().Format(timeLayout))
 	return err
 }

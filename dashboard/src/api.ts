@@ -194,6 +194,11 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "maintenance",
+  "migration_unavailable",
+  "migration_busy",
+  "migration_checks_failed",
+  "migration_not_verified",
   "terminal_unavailable",
   "terminal_ssh_off",
   "terminal_ssh_key_missing",
@@ -751,7 +756,78 @@ export const fetchMe = (signal?: AbortSignal) =>
 // fetchDatabaseStatus asks whether the hub's database answers. It needs no
 // login and carries one boolean (see /api/database in the OpenAPI file).
 export const fetchDatabaseStatus = (signal?: AbortSignal) =>
-  request<{ ok: boolean }>("GET", "/api/database", undefined, signal);
+  request<{ ok: boolean; maintenance?: boolean }>("GET", "/api/database", undefined, signal);
+
+// Moving the hub's database to the other backend (#124, needs storage.migrate).
+export type DatabaseType = "sqlite" | "postgres";
+
+export interface MigrationTarget {
+  type: DatabaseType;
+  host?: string;
+  port?: number;
+  name?: string;
+  user?: string;
+  // Sent with check and start only; the hub never sends it back.
+  password?: string;
+  sslmode?: string;
+  sslrootcert?: string;
+  schema?: string;
+}
+
+export interface MigrationRequest {
+  target: MigrationTarget;
+  move_aside?: boolean;
+}
+
+export type MigrationCheckID = "backends" | "source_schema" | "target" | "target_empty" | "disk_space" | "busy" | "redundancy";
+
+export interface MigrationCheck {
+  id: MigrationCheckID;
+  state: "ok" | "warn" | "fail" | "skipped";
+  // An English sentence from the hub (the database's own words when it refused).
+  detail: string;
+}
+
+export type MigrationPhase = "idle" | "running" | "verified" | "failed" | "switch_prepared";
+
+export interface MigrationStatus {
+  phase: MigrationPhase;
+  maintenance: boolean;
+  current: string;
+  current_type: DatabaseType;
+  target?: string;
+  actor?: string;
+  started_at?: string;
+  checks?: MigrationCheck[];
+  progress?: { table: string; index: number; tables: number; rows: number };
+  result?: {
+    schema: number;
+    rows: number;
+    seconds: number;
+    moved_aside?: string;
+    tables: { name: string; rows: number; checksum: string }[];
+  };
+  error?: string;
+  switch_command?: string;
+}
+
+export const fetchMigration = (signal?: AbortSignal) =>
+  request<MigrationStatus>("GET", "/api/database/migration", undefined, signal);
+
+export const checkMigration = (req: MigrationRequest) =>
+  request<{ checks: MigrationCheck[] }>("POST", "/api/database/migration/check", req);
+
+// startMigration needs a recent proof of the password (the step-up dialog).
+export const startMigration = (req: MigrationRequest) =>
+  request<MigrationStatus>("POST", "/api/database/migration", req);
+
+export const cancelMigration = () =>
+  request<MigrationStatus>("POST", "/api/database/migration/cancel");
+
+// prepareSwitch needs a recent proof of the password; the switch itself is
+// made by the command it returns, run as root on the hub's machine.
+export const prepareSwitch = () =>
+  request<MigrationStatus>("POST", "/api/database/migration/switch");
 
 // The checks of `regulus db check`, run now by the hub (POST /api/database/check,
 // #884, needs settings.view). A failed check carries a code and never the

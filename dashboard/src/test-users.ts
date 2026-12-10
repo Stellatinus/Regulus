@@ -30,6 +30,7 @@ export const CATALOGUE: PermissionInfo[] = [
   { id: "settings.view", description: "See the system settings of the hub: features, network, database and metrics" },
   { id: "plugins.manage", description: "See the plugin store, and install, update and remove plugins" },
   { id: "apps.manage", description: "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps" },
+  { id: "storage.migrate", description: "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch" },
   {
     id: "core.update",
     description: "Check for, download and choose how to update Regulus",

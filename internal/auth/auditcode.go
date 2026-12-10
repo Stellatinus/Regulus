@@ -86,6 +86,10 @@ const (
 	// Disk health (#149): a read of a server's disk health or of a disk's
 	// history.
 	CodeDiskHealthRead = "disk_health_read" // what: server or disk, device
+	// Moving the database (#124).
+	CodeDatabaseMigration         = "database_migration"          // from, to
+	CodeDatabaseMigrationVerified = "database_migration_verified" // from, to, rows, tables
+	CodeDatabaseMigrationFailed   = "database_migration_failed"   // the reason is in the hub's log
 
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables

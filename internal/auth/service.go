@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -95,11 +96,22 @@ func WithTrustedProxies(p []netip.Prefix) Option {
 	return func(s *Service) { s.proxies = p }
 }
 
+// Freeze stops (true) or allows again (false) the writes that reads make as
+// a side effect: the time a session or an API token was last used, and the
+// cleanup of expired sessions. The hub freezes them while it copies its
+// database to the other backend (#124), so the copy and the source stay
+// equal.
+func (s *Service) Freeze(on bool) {
+	if s.store.frozen != nil {
+		s.store.frozen.Store(on)
+	}
+}
+
 // New returns the service for the hub database. If there is no user yet it
 // generates a one-time setup token and logs it: whoever can read the hub log
 // can create the first admin, and nobody else.
 func New(ctx context.Context, db *sql.DB, log *slog.Logger, opts ...Option) (*Service, error) {
-	s := &Service{store: store{db: db}, log: log, now: time.Now, failures: map[string]*failure{}, rolePerms: map[string]cachedPerms{}}
+	s := &Service{store: store{db: db, frozen: new(atomic.Bool)}, log: log, now: time.Now, failures: map[string]*failure{}, rolePerms: map[string]cachedPerms{}}
 	for _, opt := range opts {
 		opt(s)
 	}

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ApiError, checkDatabase, type DatabaseCheck, type DatabaseCheckLine } from "../api";
 import { Button, Card, FactList, Notice, StatusBadge } from "../components";
 import { useT, type MessageKey } from "../i18n";
-import { useSession } from "../session";
+import { useCan, useSession } from "../session";
 import { errorMessage } from "../useApiList";
 import { ConfigTab } from "./ConfigTab";
+import { DatabaseMigration } from "./DatabaseMigration";
 
 type Translate = ReturnType<typeof useT>;
 
@@ -20,6 +21,7 @@ type Result = { kind: "done"; check: DatabaseCheck; at: Date } | { kind: "error"
 export function DatabaseTab() {
   const t = useT();
   const session = useSession();
+  const canMigrate = useCan("storage.migrate");
   const expired = session?.expired;
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -91,6 +93,7 @@ function CheckValue({ line, engine, t }: { line: DatabaseCheckLine; engine: Data
   return (
     <>
       <StatusBadge state={BADGE[line.status]}>{t(`settings.database.check.status.${line.status}` as MessageKey)}</StatusBadge> {checkText(line, engine, t)}
+      {canMigrate && <DatabaseMigration />}
     </>
   );
 }

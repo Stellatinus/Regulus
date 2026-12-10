@@ -268,6 +268,9 @@ func (s store) tokenByHash(ctx context.Context, hash string) (tokenRow, error) {
 }
 
 func (s store) touchToken(ctx context.Context, id int64, now time.Time, ip string) {
+	if s.isFrozen() {
+		return
+	}
 	_, _ = s.db.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?`, now.UTC().Format(timeLayout), ip, id)
 }
 

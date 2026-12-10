@@ -11,6 +11,10 @@
 // text). It does not move
 // data from one backend to the other (#124), and it does not lock the data
 // directory (the hub does).
+// it opens a database without migrating it (OpenExisting). Copy moves the
+// data from one backend to the other in one verified transaction (#124);
+// deciding when and switching the settings is internal/dbmigrate's job. It
+// does not lock the data directory (the hub does).
 package storage
 
 import (

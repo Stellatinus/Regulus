@@ -358,11 +358,14 @@ func agentCommand(c commonFlags, e env, interactive bool) int {
 }
 
 func hostHooks(e env, file string) console.Hooks {
+	move, sw := dbMoveHooks(e, file)
 	return console.Hooks{
 		Restart:    restartService,
 		ResetAdmin: func(ctx context.Context) (string, error) { return resetAdminLink(ctx, e, file) },
 		SSHState:   sshStateHook,
 		SSHSwitch:  sshSwitchHook,
+		DBMove:     move,
+		DBSwitch:   sw,
 	}
 }
 

@@ -6,7 +6,7 @@ import { useT } from "./i18n";
 const POLL_MS = 10_000;
 const RECOVERED_MS = 15_000;
 
-export type DatabaseState = "ok" | "down" | "recovered";
+export type DatabaseState = "ok" | "down" | "recovered" | "maintenance";
 
 // useDatabaseState follows GET /api/database, which needs no login: while the
 // database is down the hub cannot check a session, so nobody could be told
@@ -21,13 +21,19 @@ export function useDatabaseState(): DatabaseState {
 
     const poll = () => {
       fetchDatabaseStatus(controller.signal).then(
-        ({ ok }) => {
+        ({ ok, maintenance }) => {
+          if (ok && maintenance) {
+            clearTimeout(recoveredTimer);
+            setState("maintenance");
+            return;
+          }
           if (!ok) {
             clearTimeout(recoveredTimer);
             setState("down");
             return;
           }
           setState((prev) => {
+            if (prev === "maintenance") return "ok";
             if (prev !== "down") return prev;
             clearTimeout(recoveredTimer);
             recoveredTimer = setTimeout(() => setState("ok"), RECOVERED_MS);
@@ -60,6 +66,12 @@ export function DatabaseBanner() {
   const state = useDatabaseState();
   const t = useT();
   if (state === "ok") return null;
+  if (state === "maintenance")
+    return (
+      <div className="banner banner-warn" role="status">
+        {t("database.maintenance")}
+      </div>
+    );
   return state === "down" ? (
     <div className="banner banner-danger" role="alert">
       {t("database.down")}

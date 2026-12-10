@@ -1,13 +1,18 @@
 // Package localstatus is the small channel between a running hub and the
 // tools on the same machine (the console and `regulus status`): a Unix socket
 // in the data directory, readable only by the user that runs the hub. It
-// carries no login; the file permissions are the proof of who may ask.
+// carries no login; the file permissions are the proof of who may ask. Besides
+// the status it carries the console's requests for the move of the database
+// (MigrationPath, Call); it does not move anything itself.
 package localstatus
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -137,4 +142,59 @@ func Fetch(ctx context.Context, dataDir string) (Status, error) {
 		return Status{}, err
 	}
 	return st, nil
+}
+
+// MigrationPath is where the hub serves the database move to the console
+// (#124): GET for the state; POST for start, and POST to /check, /cancel and
+// /switch. The bodies are those of /api/database/migration.
+const MigrationPath = "/migration"
+
+// Call sends a JSON request to the hub of dataDir and decodes the JSON answer
+// into out (when not nil). An answer that is not 2xx is an error carrying the
+// hub's message; out is still filled from it, so the caller can read the
+// checks of a refused start.
+func Call(ctx context.Context, dataDir, method, path string, body, out any) error {
+	client := &http.Client{
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, "unix", SocketPath(dataDir))
+			},
+		},
+	}
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://hub"+path, rd)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	if out != nil {
+		_ = json.Unmarshal(b, out)
+	}
+	if resp.StatusCode/100 != 2 {
+		var e struct {
+			Error string `json:"error"`
+		}
+		if json.Unmarshal(b, &e) == nil && e.Error != "" {
+			return errors.New(e.Error)
+		}
+		return fmt.Errorf("the hub answered %s", resp.Status)
+	}
+	return nil
 }

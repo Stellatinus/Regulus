@@ -53,6 +53,12 @@ type Hooks struct {
 	// returns what the command printed. Both nil hides the action.
 	SSHState  func(ctx context.Context) SSHState
 	SSHSwitch func(ctx context.Context, on bool) (string, error)
+	// DBMove reaches the running hub's move of its database (dbmove.go);
+	// nil says why the action cannot run. DBSwitch makes a prepared switch
+	// (`regulus db switch`: settings and restart, as root) and returns what it
+	// printed; nil leaves the switch to an administrator.
+	DBMove   DBMoveClient
+	DBSwitch func(ctx context.Context) (string, error)
 }
 
 // Options configures the console.
@@ -108,6 +114,9 @@ type Model struct {
 	// SSH access of this server (sshaccess.go).
 	ssh       SSHState
 	sshLoaded bool
+
+	// The move of the hub's database (dbmove.go), over the Actions tab.
+	dbm dbMove
 }
 
 // New returns the console model.
@@ -254,6 +263,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.tab == tabLogs && m.follow == nil {
 			cmds = append(cmds, m.loadLogs())
 		}
+		if m.dbm.open && !m.dbm.busy {
+			cmds = append(cmds, m.dbStatus())
+		}
 		return m, tea.Batch(cmds...)
 	case snapshotMsg:
 		m.snap = Snapshot(msg)
@@ -291,6 +303,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case opMsg:
 		return m.operationDone(msg)
+	case dbStatusMsg, dbChecksMsg, dbDoneMsg:
+		if !m.dbm.open {
+			return m, nil
+		}
+		return m.dbUpdate(msg)
 	case tea.MouseMsg:
 		return m.mouse(msg)
 	case tea.KeyMsg:
@@ -341,7 +358,7 @@ func (m *Model) say(text string, isErr bool) {
 }
 
 func (m Model) mouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
-	if m.editing || m.confirm != "" {
+	if m.editing || m.confirm != "" || m.dbm.open {
 		return m, nil
 	}
 	switch {
@@ -374,6 +391,8 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.answer(k)
 	case m.editing:
 		return m.edit(msg)
+	case m.dbm.open:
+		return m.dbKey(msg)
 	}
 	switch k {
 	case "q":
@@ -405,7 +424,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.logLevel = (m.logLevel + 1) % len(T.LogFilters)
 			m.logScroll = 0
 		}
-	case "r", "p", "a", "s":
+	case "r", "p", "a", "s", "d":
 		return m.ask(k)
 	case "esc":
 		m.notice, m.resetLink = "", ""
@@ -737,6 +756,12 @@ func (m Model) footer(w int) []string {
 		help = T.HelpEdit
 	} else if m.confirm != "" {
 		help = T.HelpConfirm
+	} else if m.dbm.open {
+		var st string
+		st, help = m.dbFooter()
+		if st != "" {
+			status = st
+		}
 	}
 	if !m.opt.Unicode {
 		help = strings.NewReplacer("↑/↓", "up/down", "←/→", "left/right").Replace(help)
@@ -764,6 +789,9 @@ func (m Model) body(w int) []string {
 	case tabHealth:
 		return m.healthBody()
 	case tabActions:
+		if m.dbm.open {
+			return m.dbBody()
+		}
 		return m.actionsBody()
 	}
 	return m.statusBody()
@@ -1037,7 +1065,11 @@ func (m Model) actions() []action {
 		title, info := sshAction(m.ssh)
 		acts = append(acts, action{key: "s", title: title, info: info, why: m.sshBlocker()})
 	}
-	return acts
+	move := action{key: "d", title: T.ActDBMove, info: T.ActDBMoveInfo}
+	if m.opt.Hooks.DBMove == nil {
+		move.why = T.WhyDBMove
+	}
+	return append(acts, move)
 }
 
 // sshOffered reports whether the SSH access action is shown: the command gave
@@ -1110,6 +1142,10 @@ func (m Model) ask(k string) (tea.Model, tea.Cmd) {
 		if m.ssh.Enabled {
 			m.confirm = "ssh-off"
 		}
+	case "d":
+		m.stopFollow()
+		m.tab, m.scroll = tabActions, 0
+		return m.openDB()
 	}
 	return m, nil
 }
