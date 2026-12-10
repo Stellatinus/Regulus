@@ -185,6 +185,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - SSH access of a node (node side only; the dashboard's terminal is verified separately): `sudo regulus node-access enable` on a machine with a running `sshd` creates the user `regulus-ssh`, the key file, the sshd drop-in and the sudoers file, and `ssh -i` with the key handed to the hub logs in as `regulus-ssh` while a password login does not; `regulus node-access status` says on; `disable` locks it again; on a machine whose `sshd_config` has an `AllowUsers` that excludes the account, `enable` refuses and changes nothing
 
 - the inventory of an agent running as the unprivileged `regulus` user: listening ports with their process where visible, packages and services, the sections that need root marked as such, and a changed machine (a new user, a new package) sent again within 5 minutes without a refresh; an operator does not see the tab, a custom role with only `inventory.system` does
+- disk health (#149): on a server with a SATA and an NVMe disk, `regulus-agent-smart.path` is installed and off; the server's page says reading is not allowed, with the command; after `apt install smartmontools` and `systemctl enable --now regulus-agent-smart.path` it shows each disk's verdict, hours and temperature within 15 minutes, and a disk's history after some hours; `disk_health_read` is in the audit log
 
 **Backup node and switching (not implemented yet: #103)**
 
@@ -304,6 +305,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - an update from the dashboard on a node where SSH access is on brings the sshd drop-in and the sudoers file up to date (`host-sync`), and creates nothing on a node where it is off
 
 - the inventory: every section on Debian or Ubuntu and on a system with rpm; an agent older than the inventory shows "does not report one"; an offline server shows the last snapshot; the audit log has `inventory_read` and `inventory_refresh`; no password hash, key, history or environment appears in the snapshot JSON; in English and Italian
+- disk health (#149) on each kind of disk: SATA HDD, SATA SSD, NVMe, SAS, a USB enclosure (no S.M.A.R.T. shown as such) and a virtual disk (likewise); a disk in standby is not woken up; a disk moved to another server keeps its history; the states without `smartctl` (`smartctl_missing`), without the units (`no_helper`, then `host-sync` writes them off) and with an agent of the previous release (`not reported`); on the hub's own server with `regulus-smart.path`; with PostgreSQL; in English and Italian
 
 **HTTP API**
 

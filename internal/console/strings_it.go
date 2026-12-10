@@ -140,6 +140,8 @@ var it = strs{
 		"metrics_budget":        "Memoria per lo storico delle metriche di tutti gli agent insieme, per esempio 256MiB (almeno 4MiB); quando è piena si scartano prima i campioni più vecchi",
 		"metrics_retention_1m":  "Per quanto tempo si conserva lo storico a 1 minuto delle metriche, per esempio 3d; 0 spegne il livello",
 		"metrics_retention_15m": "Per quanto tempo si conserva lo storico a 15 minuti delle metriche, per esempio 90d; 0 spegne il livello",
+		"disk_health_interval":  "Ogni quanto l'hub conserva un campione della salute S.M.A.R.T. di ogni disco, per esempio 1h (da 15m a 24h)",
+		"disk_health_retention": "Per quanto tempo si conserva lo storico della salute di ogni disco, per esempio 3650d (almeno 30d); i campioni più vecchi di 90 giorni si riducono a uno al giorno",
 		"log.level":             "Quanto dettaglio scrive l'hub nel log",
 		"log.format":            "Formato del log",
 		"updates.check":         "Cerca nuove release su GitHub ogni poche ore; false impedisce all'hub di contattare qualsiasi server per gli aggiornamenti",

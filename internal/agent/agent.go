@@ -104,6 +104,9 @@ type Options struct {
 	// Inventory turns on the inventory of the machine (inventory.go, #62).
 	// The zero value sends none and refuses InventoryRefresh.
 	Inventory InventoryOptions
+	// Smart turns on the reading of the disks' S.M.A.R.T. health through its
+	// root helper (smart.go, #149). The zero value sends no SmartReport.
+	Smart SmartOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -180,6 +183,12 @@ type agent struct {
 	offline chan struct{}
 	// inv is the inventory's state (inventory.go).
 	inv inventoryState
+
+	// The disks' health (smart.go): the last report read, and a signal that a
+	// new one is there for the session loop to send.
+	smartMu      sync.Mutex
+	smartCur     *agentv1.SmartReport
+	smartChanged chan struct{}
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -220,8 +229,9 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		system: systemInfo(),
 		id:     opts.ID,
 
-		aptChanged: make(chan struct{}, 1),
-		offline:    make(chan struct{}, 1),
+		aptChanged:   make(chan struct{}, 1),
+		smartChanged: make(chan struct{}, 1),
+		offline:      make(chan struct{}, 1),
 	}
 	a.replay.max = opts.ReplayRing
 	if a.replay.max == 0 {
@@ -232,6 +242,9 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 	}
 	if opts.Apt.Enabled {
 		go a.watchApt(ctx)
+	}
+	if opts.Smart.on() {
+		go a.watchSmart(ctx)
 	}
 
 	backoff := opts.MinBackoff
@@ -439,6 +452,10 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		metrics.Stop()
 	} else {
 		a.startCollection(ctx, reports)
+		// Every new connection tells the hub the last disk health read.
+		if err := a.sendSmart(stream); err != nil {
+			return true, sendErr(err)
+		}
 		// A key the node left for the hub goes along with every new connection
 		// until the hub confirms it.
 		if err := a.sendHandoff(stream, &handoffSent); err != nil {
@@ -485,6 +502,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			}
 			if again {
 				a.startInventory(ctx, inventory.TriggerRequest, "", invOut)
+			}
+		case <-a.smartChanged:
+			if !updateOnly {
+				if err := a.sendSmart(stream); err != nil {
+					return true, sendErr(err)
+				}
 			}
 		case report := <-reports:
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {

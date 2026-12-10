@@ -20,11 +20,11 @@ Regulus v0.3.0  Hub ● in esecuzione
    metrics_budget         256MiB                     predefinito
    metrics_retention_1m   3d                         predefinito
    metrics_retention_15m  90d                        predefinito
+   disk_health_interval   1h0m0s                     predefinito
+   disk_health_retention  3650d                      predefinito
    plugins_dir            (vuoto)                    predefinito
    log.level              info                       file
    log.format             text                       file
-   updates.check          true                       predefinito
-   updates.apply          false                      predefinito
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 tab/←/→ sezione  ↑/↓ muovi  invio modifica  r riavvia  q esci

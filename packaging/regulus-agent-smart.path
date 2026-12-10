@@ -1,0 +1,15 @@
+[Unit]
+Description=Read the S.M.A.R.T. health of this machine's disks when the agent asks
+Documentation=https://github.com/Stellatinus/Regulus
+
+[Path]
+# OFF until an administrator turns it on (docs/disk-health.md):
+#   sudo systemctl enable --now regulus-agent-smart.path
+# The package, install.sh and host-sync put this unit on the machine and never
+# enable it. The agent (an unprivileged user) leaves this file at an interval;
+# it names the one operation smart.read and nothing else.
+PathExists=/var/lib/regulus-agent/smart-read/request.json
+Unit=regulus-agent-smart.service
+
+[Install]
+WantedBy=multi-user.target

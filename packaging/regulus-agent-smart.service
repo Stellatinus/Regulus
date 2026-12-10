@@ -1,0 +1,29 @@
+[Unit]
+Description=Read the S.M.A.R.T. health of this machine's disks (read only)
+Documentation=https://github.com/Stellatinus/Regulus
+# Started by regulus-agent-smart.path; not meant to be enabled.
+
+[Service]
+Type=oneshot
+# Root: reading S.M.A.R.T. needs it. It trusts nothing in
+# /var/lib/regulus-agent, which the agent's user can write: the request names
+# the one operation smart.read, and anything else is refused. It lists the
+# disks itself and runs one fixed, read-only smartctl command for each; no
+# device, path or command line comes from the request (docs/disk-health.md).
+ExecStart=/usr/bin/regulus smart-read --data-dir /var/lib/regulus-agent
+TimeoutStartSec=15min
+UMask=0022
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=-/var/lib/regulus-agent/smart-read
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true

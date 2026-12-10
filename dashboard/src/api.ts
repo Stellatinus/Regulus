@@ -282,6 +282,7 @@ const HUB_ERROR_CODES = new Set([
   "invalid_range",
   "too_many_points",
   "history_off",
+  "disk_health_unknown",
   "backup_busy",
   "database_check_busy",
   "database_check_unavailable",
@@ -1909,6 +1910,73 @@ export const fetchInventory = (id: string, signal?: AbortSignal) =>
 
 export const refreshInventory = (id: string) =>
   request<Inventory>("POST", `/api/agents/${encodeURIComponent(id)}/inventory/refresh`);
+// The S.M.A.R.T. health of a server's disks (GET /api/agents/{id}/smart and
+// GET /api/disks/smart/history, #149, docs/disk-health.md). Both need
+// inventory.read and are audited by the hub. Values are as the drive reported
+// them; `source` names the attribute.
+export interface SmartValue {
+  metric: string;
+  source: string;
+  raw: number;
+  normalized?: number;
+}
+
+export interface SmartDisk {
+  key: string;
+  device: string;
+  vendor: string;
+  model: string;
+  transport: string;
+  size_bytes: number;
+  // ok, no_smart, standby or error; a newer value is shown as it is.
+  status: string;
+  protocol: string;
+  verdict: string;
+  message?: string;
+  block_size?: number;
+  values: SmartValue[];
+  read_at: string;
+  current: boolean;
+}
+
+export interface SmartAgent {
+  agent: string;
+  // ok, no_helper, not_granted, smartctl_missing, helper_failed, disabled or
+  // not_reported (an agent older than #149).
+  state: string;
+  smart_version?: number;
+  message?: string;
+  reported_at?: string;
+  disks: SmartDisk[];
+}
+
+export interface SmartPoint {
+  at: string;
+  verdict?: string;
+  block_size?: number;
+  values: Record<string, number>;
+  normalized?: Record<string, number>;
+}
+
+export interface SmartHistory {
+  key: string;
+  agent: string;
+  device: string;
+  from: string;
+  to: string;
+  points: SmartPoint[];
+  sources: Record<string, string>;
+  total: number;
+  thinned: boolean;
+  interval_seconds: number;
+  retention_days: number;
+}
+
+export const fetchAgentSmart = (id: string, signal?: AbortSignal) =>
+  request<SmartAgent>("GET", `/api/agents/${encodeURIComponent(id)}/smart`, undefined, signal);
+
+export const fetchDiskSmartHistory = (key: string, points: number, signal?: AbortSignal) =>
+  request<SmartHistory>("GET", `/api/disks/smart/history?key=${encodeURIComponent(key)}&points=${points}`, undefined, signal);
 
 export const fetchPlugins = (signal?: AbortSignal) =>
   request<PluginsStatus>("GET", "/api/plugins", undefined, signal);

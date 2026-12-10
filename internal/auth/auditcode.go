@@ -83,6 +83,9 @@ const (
 	// The inventory of a server (#62).
 	CodeInventoryRead    = "inventory_read"    // state: reported, not_reported or offline
 	CodeInventoryRefresh = "inventory_refresh" // outcome: ok, offline, update_only, not_supported, timeout, failed, not_found
+	// Disk health (#149): a read of a server's disk health or of a disk's
+	// history.
+	CodeDiskHealthRead = "disk_health_read" // what: server or disk, device
 
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables

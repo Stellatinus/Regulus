@@ -107,6 +107,10 @@ fi
 if systemctl is-enabled --quiet regulus-agent-update.path 2>/dev/null; then
 	systemctl enable --now regulus-agent-power.path || true
 fi
+# The root helper of disk health (regulus-smart.path, regulus-agent-smart.path,
+# #149) is installed and deliberately NOT enabled: reading S.M.A.R.T. is a
+# grant the administrator gives (docs/disk-health.md). An upgrade leaves it as
+# the administrator set it.
 # The root helper of the apps (Docker and the lifecycle of an app), on a hub and
 # on an agent.
 if systemctl is-enabled --quiet regulus-update.path 2>/dev/null; then

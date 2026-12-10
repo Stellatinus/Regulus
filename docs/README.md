@@ -25,6 +25,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | find my way in the biggest source files | [Code map](code-map.md) |
 | see how a disk keeps one identity between servers (disk identity, `inventory.read`) | [Disks](disks.md) |
 | see the inventory of a server: network and ports, hardware, drivers, accounts, packages and services (`inventory.system`) | [Server inventory](inventory.md) |
+| read the S.M.A.R.T. health of the disks and its history, and allow the reading on a server | [Disk health](disk-health.md) |
 | look up a term | [Glossary](glossary.md) |
 | read the guide to hub promotion, redundancy and failover (skeleton, not implemented) | [Hub redundancy](hub-redundancy.md) |
 | see the kinds of machine in a group (hub, redundant hub, backup node, access gateway…) | [Node types](node-types.md) (design draft) |

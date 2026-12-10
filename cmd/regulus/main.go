@@ -5,7 +5,9 @@
 // update-apply (core updates), plugin-apply (install, update and remove a
 // plugin of the Store), apt-apply (refresh and upgrade the operating
 // system's packages, three fixed operations) and power-apply (restart or power
-// off the machine, two fixed operations), which systemd starts for the hub
+// off the machine, two fixed operations) and smart-read (read the S.M.A.R.T.
+// health of the disks, one fixed read-only operation, only where the
+// administrator turned it on), which systemd starts for the hub
 // and which do nothing unless it left a request, and host-sync, which
 // puts on the machine what this version needs outside the executable and runs
 // after every update. `plugin check DIR` is for plugin authors: it runs the
@@ -76,6 +78,8 @@ func main() {
 		os.Exit(runAppsApply(os.Args[2:]))
 	case "power-apply":
 		os.Exit(runPowerApply(os.Args[2:]))
+	case "smart-read":
+		os.Exit(runSmartRead(os.Args[2:]))
 	case "plugin":
 		os.Exit(runPlugin(os.Args[2:]))
 	case "app":
@@ -145,6 +149,11 @@ Commands:
            restart or power off this machine, one of two fixed operations;
            systemd runs it as root (regulus-power.service and
            regulus-agent-power.service), you do not need to
+  smart-read
+           read the S.M.A.R.T. health of this machine's disks, one fixed,
+           read-only operation; systemd runs it as root (regulus-smart.service
+           and regulus-agent-smart.service) once an administrator turned it on
+           (docs/disk-health.md), you do not need to
   app      tools for app authors: 'regulus app check DIR' says whether an app
            manifest is one this Regulus accepts (--json for tools)
   plugin   tools for plugin authors: 'regulus plugin check DIR' says whether a

@@ -71,6 +71,10 @@ func (h *Hub) startTimers() {
 		defer h.timersWG.Done()
 		h.notifier.Run(tctx)
 	}()
+	go func() {
+		defer h.timersWG.Done()
+		h.runSmartPrune(tctx)
+	}()
 }
 
 // timersMayStart reports whether startTimers has anything to do.

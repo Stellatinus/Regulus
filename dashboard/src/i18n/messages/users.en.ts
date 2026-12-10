@@ -161,6 +161,8 @@ export const users = {
   "users.event.node_restart_requested": "server restart requested",
   "users.event.node_shutdown_requested": "server shut down requested",
   "users.event.node_power_result": "restart or shut down: result",
+  "users.event.disk_health_read": "disk health read",
+  "users.detail.code.disk_health_read": "{device}",
   "users.event.node_power_denied": "restart or shut down refused",
   "users.detail.code.node_power_requested": "{action}",
   "users.detail.code.node_power_result": "{action}: {outcome}",

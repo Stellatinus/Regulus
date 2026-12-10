@@ -1,0 +1,21 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {"version": [7, 3], "exit_status": 0},
+  "device": {"name": "/dev/sdb", "info_name": "/dev/sdb", "type": "scsi", "protocol": "SCSI"},
+  "scsi_vendor": "SEAGATE",
+  "scsi_product": "ST1200MM0099",
+  "scsi_model_name": "SEAGATE ST1200MM0099",
+  "serial_number": "WFK1ABCD0000E8123456",
+  "logical_block_size": 512,
+  "smart_support": {"available": true, "enabled": true},
+  "smart_status": {"passed": true},
+  "temperature": {"current": 30, "drive_trip": 60},
+  "power_on_time": {"hours": 51234, "minutes": 12},
+  "scsi_start_stop_cycle_counter": {"year_of_manufacture": "2017", "week_of_manufacture": "34", "specified_cycle_count_over_device_lifetime": 10000, "accumulated_start_stop_cycles": 86},
+  "scsi_grown_defect_list": 12,
+  "scsi_error_counter_log": {
+    "read": {"errors_corrected_by_eccfast": 0, "errors_corrected_by_eccdelayed": 3, "total_errors_corrected": 3, "total_uncorrected_errors": 0, "gigabytes_processed": "432113.776"},
+    "write": {"errors_corrected_by_eccfast": 0, "total_errors_corrected": 0, "total_uncorrected_errors": 1, "gigabytes_processed": "98234.511"},
+    "verify": {"total_errors_corrected": 0, "total_uncorrected_errors": 0, "gigabytes_processed": "0.000"}
+  }
+}

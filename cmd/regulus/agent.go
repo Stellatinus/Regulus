@@ -18,6 +18,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/logging"
 	"github.com/CodexCircle/Regulus/internal/power"
+	"github.com/CodexCircle/Regulus/internal/smart"
 	"github.com/CodexCircle/Regulus/internal/update"
 	"github.com/CodexCircle/Regulus/packaging"
 )
@@ -125,6 +126,10 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	if cfg.Updates {
 		opts.Power.Dir = power.Dir(cfg.DataDir)
 	}
+	// Disk health (#149, docs/disk-health.md): read through the root helper
+	// regulus-agent-smart.path, which the package installs off; the agent
+	// reports "not_granted" until an administrator turns it on.
+	opts.Smart = agent.SmartOptions{Unit: "regulus-agent-smart.path", Dir: smart.Dir(cfg.DataDir)}
 	// Apps (docs/apps.md): the agent reads the state of the container runtime and
 	// of the apps and carries the hub's requests to the root helper of the apps
 	// (regulus-agent-apps.path), which does the work.
