@@ -38,6 +38,24 @@ const (
 	RoleHub   = "hub"
 )
 
+// Kinds of plugin: what it is for (docs/plugins/store.md, "Kinds and
+// audiences"). It is a hint for the Store page, never a check on the runtime,
+// and adding a kind later is compatible (#464).
+const (
+	KindManager     = "manager"
+	KindIntegration = "integration"
+	KindFeature     = "feature"
+)
+
+// Audiences of a plugin: who is meant to see it. AudienceAdmin is the default
+// when the manifest says nothing, so a plugin is never shown to ordinary users
+// by mistake. It is a hint for the dashboard, not a security boundary: what a
+// person may do is decided by the permissions the hub checks (#464).
+const (
+	AudienceAdmin    = "admin"
+	AudienceEveryone = "everyone"
+)
+
 // Manifest is plugin.yaml. Unknown keys are refused, so that a misspelt key
 // is an error rather than a setting silently ignored.
 type Manifest struct {
@@ -65,9 +83,29 @@ type Manifest struct {
 	// name must say so, and the store's helper refuses to install it from an
 	// index: it is only installed from a directory on a development hub.
 	TestOnly bool `yaml:"test_only"`
-	// Provides names integration points other plugins can use. Reserved: no
-	// plugin can depend on another yet (docs/plugins/README.md).
+	// Kind says what the plugin is for: KindManager, KindIntegration or
+	// KindFeature. Optional; a hint for the Store page.
+	Kind string `yaml:"kind"`
+	// Audience says who the plugin is meant for: AudienceAdmin (the default
+	// when it is empty) or AudienceEveryone. A hint for the dashboard, never a
+	// security boundary.
+	Audience string `yaml:"audience"`
+	// Provides names the capabilities this plugin offers, each as a name and
+	// its major version: mail.send@1 ([Capabilities](capabilities.md)).
 	Provides []string `yaml:"provides"`
+	// Needs lists the capabilities of other plugins this one uses. The store
+	// checks them before installing, updating, removing and starting a plugin;
+	// how one plugin calls what another provides is not designed yet (#261).
+	Needs []Need `yaml:"needs"`
+}
+
+// Need is one capability a plugin needs from another.
+type Need struct {
+	// Capability is a name and its major version, such as mail.send@1: the
+	// same name with another major is a different capability.
+	Capability string `yaml:"capability"`
+	// Optional marks a need the plugin works without, with less.
+	Optional bool `yaml:"optional"`
 }
 
 // Components are the parts a plugin can have.
@@ -130,7 +168,13 @@ type Permission struct {
 var (
 	idRE   = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
 	permRE = regexp.MustCompile(`^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$`)
+	// capRE is a capability and its major version: lower-case names separated
+	// by dots, then @ and the major, starting at 1 (mail.send@1).
+	capRE = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*@[1-9][0-9]*$`)
 )
+
+// kinds are the values of `kind`.
+var kinds = map[string]bool{KindManager: true, KindIntegration: true, KindFeature: true}
 
 // ParseManifest reads and validates a manifest.
 func ParseManifest(r io.Reader) (Manifest, error) {
@@ -212,6 +256,35 @@ func (m Manifest) Validate() error {
 		seen[p.ID] = true
 		if strings.TrimSpace(p.Description) == "" {
 			return fmt.Errorf("permission %q needs a description: it is what the administrator reads before allowing it", p.ID)
+		}
+	}
+	if m.Kind != "" && !kinds[m.Kind] {
+		return fmt.Errorf("kind %q must be one of %s, %s and %s", m.Kind, KindManager, KindIntegration, KindFeature)
+	}
+	if m.Audience != "" && m.Audience != AudienceAdmin && m.Audience != AudienceEveryone {
+		return fmt.Errorf("audience %q must be %s or %s", m.Audience, AudienceAdmin, AudienceEveryone)
+	}
+	provided := map[string]bool{}
+	for _, c := range m.Provides {
+		if !capRE.MatchString(c) {
+			return fmt.Errorf("provides %q must be a capability and its major version, such as mail.send@1", c)
+		}
+		if provided[c] {
+			return fmt.Errorf("provides %q is listed twice", c)
+		}
+		provided[c] = true
+	}
+	needed := map[string]bool{}
+	for _, n := range m.Needs {
+		if !capRE.MatchString(n.Capability) {
+			return fmt.Errorf("needs %q must be a capability and its major version, such as mail.send@1", n.Capability)
+		}
+		if needed[n.Capability] {
+			return fmt.Errorf("needs %q is listed twice", n.Capability)
+		}
+		needed[n.Capability] = true
+		if provided[n.Capability] {
+			return fmt.Errorf("needs %q, which this plugin provides itself: it cannot satisfy its own need", n.Capability)
 		}
 	}
 	return nil

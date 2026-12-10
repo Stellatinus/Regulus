@@ -58,6 +58,15 @@ func TestManifestRefusals(t *testing.T) {
 		"permission of another":   {"id: docker.containers.read", "id: other.containers.read", "start with the plugin id"},
 		"permission twice":        {"id: docker.containers.restart", "id: docker.containers.read", "twice"},
 		"permission without text": {"description: Restart a container.", "description: ''", "description"},
+		"unknown kind":            {"name: Docker", "name: Docker\nkind: plugin", "kind"},
+		"unknown audience":        {"name: Docker", "name: Docker\naudience: root", "audience"},
+		"provides no major":       {"name: Docker", "name: Docker\nprovides: [mail.send]", "provides"},
+		"provides upper case":     {"name: Docker", "name: Docker\nprovides: [Mail.Send@1]", "provides"},
+		"provides twice":          {"name: Docker", "name: Docker\nprovides: [mail.send@1, mail.send@1]", "twice"},
+		"need no major":           {"name: Docker", "name: Docker\nneeds: [{capability: mail.send}]", "needs"},
+		"need twice":              {"name: Docker", "name: Docker\nneeds: [{capability: mail.send@1}, {capability: mail.send@1}]\nprovides: [mail.other@1]", "twice"},
+		"need without name":       {"name: Docker", "name: Docker\nneeds: [{optional: true}]", "needs"},
+		"needs what it provides":  {"name: Docker", "name: Docker\nprovides: [mail.send@1]\nneeds: [{capability: mail.send@1}]", "its own need"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			src := strings.Replace(goodManifest, tc.from, tc.to, 1)
@@ -78,6 +87,45 @@ func TestManifestRefusals(t *testing.T) {
 	}
 	if _, err := ParseManifest(strings.NewReader(strings.Repeat("#", maxManifest+1))); err == nil {
 		t.Error("a huge manifest was accepted")
+	}
+}
+
+// A plugin says what it is for, who it is meant for, and what it offers and
+// needs from other plugins (#464). Optional keys only: api stays 1.
+func TestKindAudienceAndCapabilities(t *testing.T) {
+	src := goodManifest + `kind: manager
+audience: everyone
+provides:
+  - mail.send@1
+  - hello.greet@2
+needs:
+  - capability: store.read@1
+  - capability: sms.send@1
+    optional: true
+`
+	m, err := ParseManifest(strings.NewReader(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Kind != KindManager || m.Audience != AudienceEveryone {
+		t.Errorf("kind = %q, audience = %q", m.Kind, m.Audience)
+	}
+	if len(m.Provides) != 2 || m.Provides[0] != "mail.send@1" {
+		t.Errorf("provides = %v", m.Provides)
+	}
+	if len(m.Needs) != 2 || m.Needs[0] != (Need{Capability: "store.read@1"}) || !m.Needs[1].Optional {
+		t.Errorf("needs = %+v", m.Needs)
+	}
+	// A plugin that says nothing is an admin plugin of no particular kind, and
+	// the keys are optional: the manifest of an older release still parses.
+	base, err := ParseManifest(strings.NewReader(goodManifest))
+	if err != nil || base.Kind != "" || base.Audience != "" || len(base.Provides) != 0 || len(base.Needs) != 0 {
+		t.Errorf("base = %+v, %v", base, err)
+	}
+	for _, kind := range []string{KindManager, KindIntegration, KindFeature} {
+		if _, err := ParseManifest(strings.NewReader(goodManifest + "kind: " + kind + "\naudience: admin\n")); err != nil {
+			t.Errorf("%s: %v", kind, err)
+		}
 	}
 }
 

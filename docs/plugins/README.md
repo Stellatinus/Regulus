@@ -112,7 +112,7 @@ Later, after the internal plugin system is stable: extra index sources, an **all
 ## Open questions
 
 1. **What a plugin can do.** The contract has only `Describe` and `Health`. What a plugin offers (metrics for the dashboard, commands an administrator runs, data the hub stores) and what it may ask of the host (a key-value store, the hub's audit log, the agent's connection) is the next design step. It must say how the permissions of the manifest are enforced.
-2. **Dependencies between plugins.** Proposed in [the plugin store](store.md), "Requirements": plugins provide and need *capabilities* (`mail.send@1`), and removing or updating a provider that others need is **blocked**, with the dependents named. Not implemented; `provides` is accepted but unused.
+2. **Dependencies between plugins.** Proposed in [the plugin store](store.md), "Requirements": plugins provide and need *capabilities* (`mail.send@1`), and removing or updating a provider that others need is **blocked**, with the dependents named. The manifest keys `provides` and `needs` are accepted and validated ([Capabilities](capabilities.md), #464); the hub does not check them yet (#518).
 3. **Tag format.** Is `plugin/<id>/vX.Y.Z` confirmed, and does the release workflow publish plugins from those tags?
 4. **Plugin signatures.** Do internal plugins use the same Sigstore keyless signature as core releases?
 5. **Isolation.** A plugin runs as the same user as the agent, with the same systemd sandbox. A user per plugin, or a stricter sandbox, is open (see [Runtime](runtime.md), "Security").
