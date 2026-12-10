@@ -21,6 +21,12 @@ export const STEP_TIMEOUT_MS = 10 * 60 * 1000;
 // ends it as before.
 export const stepLine = (command: string): string => `${command}\nprintf '\\033]777;${DONE_TAG};%s\\007' "$?"\r`;
 
+// plainLines is what is typed for a command whose report is off: every step as
+// written, one after another at once (the shell reads them in order), ended by
+// Enter. Nothing waits for a report, so the chain has no progress and no
+// result to show (#722, option A).
+export const plainLines = (command: QuickCommand): string => command.steps.map((s) => `${s.command}\r`).join("");
+
 // parseDone reads the data of an OSC 777 sequence ("regulus-done;<status>"):
 // the exit status, or null when it is some other 777 notification.
 export function parseDone(data: string): number | null {
