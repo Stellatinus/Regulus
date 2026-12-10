@@ -8,7 +8,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 // require, not import: it finds a globally installed playwright through NODE_PATH.
-export const { chromium } = createRequire(import.meta.url)("playwright");
+const playwright = createRequire(import.meta.url)("playwright");
+
+// The three engines the scenarios run in (#393). `make browser-test` starts one
+// process per engine, and REGULUS_BROWSER_ENGINE says which one this is.
+export const { chromium, firefox, webkit } = playwright;
+export const ENGINE = process.env.REGULUS_BROWSER_ENGINE || "chromium";
+export const BROWSER = { chromium, firefox, webkit }[ENGINE];
+if (!BROWSER) {
+  throw new Error(`unknown REGULUS_BROWSER_ENGINE "${ENGINE}": use chromium, firefox or webkit`);
+}
 
 export const PASSWORD = "browser-test-password";
 export const BIN = resolve(process.env.REGULUS_BIN ?? "bin/regulus");
@@ -127,7 +136,9 @@ export function totp(secret, atMs = Date.now()) {
 // screenshot, the Playwright trace and the console of the page.
 export async function keepFailure(name, context, page, consoleLines, error) {
   mkdirSync(ARTIFACTS, { recursive: true });
-  const slug = name.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  // One directory holds the artifacts of every engine, so the engine goes in
+  // the name and one run does not overwrite another's.
+  const slug = `${ENGINE}-${name.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
   try {
     await page.screenshot({ path: join(ARTIFACTS, `${slug}.png`), fullPage: true });
   } catch {
