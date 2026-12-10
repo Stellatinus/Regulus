@@ -54,16 +54,16 @@ export function AptCard({
       ) : (
         <StatusBadge variant="pill" tone="ok">{t("updates.apt.pill.upToDate")}</StatusBadge>
       );
-    const parts: string[] = [];
-    parts.push(
+    // One line only: when the lists were last read. Whether there is anything
+    // to upgrade is already the pill beside the title.
+    const parts: string[] = [
       ready.refreshed_at
-        ? t("updates.apt.desc.refreshed", {
+        ? t("updates.lastCheck", {
             ago: formatAgo(ready.refreshed_at, undefined, t),
           })
         : t("updates.apt.desc.never"),
-    );
-    if (ready.upgradable === 0) parts.push(t("updates.apt.desc.current"));
-    else if (!ready.fresh) parts.push(t("updates.apt.desc.stale"));
+    ];
+    if (ready.upgradable > 0 && !ready.fresh) parts.push(t("updates.apt.desc.stale"));
     if (ready.reboot_required) parts.push(t("updates.apt.desc.reboot"));
     desc = parts.join(" ");
   }

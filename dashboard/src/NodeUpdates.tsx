@@ -491,7 +491,9 @@ function SystemCard({
     (mine?.status === "running" || mine?.status === "pending");
   const rebootRequired = ready?.reboot_required === true;
 
-  let result: string;
+  // One line only: what is wrong or what is waiting, and when it was last
+  // checked. A system with nothing to install says nothing.
+  let result = "";
   if (!info || !info.reporting) result = t("nodes.updates.system.notReporting");
   else if (!ready) result = t("nodes.updates.system.noApt");
   else if (ready.upgradable > 0)
@@ -499,7 +501,11 @@ function SystemCard({
       ready.security > 0
         ? t("nodes.updates.system.availableSecurity", { count: ready.upgradable, security: ready.security })
         : t("nodes.updates.system.available", { count: ready.upgradable });
-  else result = t("nodes.updates.system.upToDate");
+  const checked = ready
+    ? ready.refreshed_at
+      ? t("updates.lastCheck", { ago: formatAgo(ready.refreshed_at, undefined, t) })
+      : t("updates.version.notChecked")
+    : "";
 
   return (
     <div className="update-card">
@@ -510,11 +516,11 @@ function SystemCard({
             <span className="update-title">{t("nodes.updates.system.title")}</span>
             {rebootRequired ? <StatusBadge variant="pill" tone="warn">{t("updates.apt.pill.reboot")}</StatusBadge> : <StatusBadge variant="pill" tone="ok">{system || "?"}</StatusBadge>}
           </div>
-          <p className="update-desc">{rebootRequired ? t("nodes.updates.system.reboot") : t("nodes.updates.system.desc", { system: system || "?" })}</p>
-          <p className="update-desc" role="status">
-            {result}
-            {ready?.refreshed_at && ` ${t("nodes.updates.system.checked", { ago: formatAgo(ready.refreshed_at, undefined, t) })}`}
-          </p>
+          {(result || checked) && (
+            <p className="update-desc" role="status">
+              {[result, checked].filter(Boolean).join(" ")}
+            </p>
+          )}
         </div>
         {ready && (
           <span className="update-card-actions">

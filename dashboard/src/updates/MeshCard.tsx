@@ -77,11 +77,13 @@ export function MeshCard({
     ) : (
       <StatusBadge variant="pill" tone="ok">{cur}</StatusBadge>
     );
+    // Nothing below the title when there is nothing to say: the version beside
+    // the title already says which one the hub runs (#914).
     desc = available
       ? downloaded
         ? t("nodes.updates.mesh.downloaded", { version: latest.version })
         : t("updates.mesh.hubAvailable", { version: latest.version })
-      : t("updates.mesh.hubCurrent", { version: cur });
+      : "";
     if (release) {
       const lowLabel = status.lower_level
         ? t("updates.lower.confirm", { toLevel: channel(status.lower_level.to_level) })
@@ -210,7 +212,7 @@ export function MeshCard({
         desc = t("updates.mesh.agentUnknown");
       } else if (row.version === hubVersion) {
         pill = <StatusBadge variant="pill" tone="ok">{row.version}</StatusBadge>;
-        desc = t("updates.mesh.agentCurrent");
+        desc = "";
       } else {
         pill = <StatusBadge variant="pill" tone="warn">{row.version}</StatusBadge>;
         desc = t("updates.mesh.agentMixed", { version: row.version, target: hubVersion });
@@ -225,6 +227,10 @@ export function MeshCard({
       }
     }
   }
+  // The one line the three cards of a node show: when the version beside the
+  // title was last read, and nothing else (#914).
+  const checkedAt = row.isHub ? status.checked_at : row.reportedAt;
+  const checked = checkedAt ? t("updates.lastCheck", { ago: formatAgo(checkedAt, undefined, t) }) : "";
   return (
     <div className="update-card">
       <div className="update-card-head">
@@ -234,10 +240,11 @@ export function MeshCard({
             <span className="update-title">{t("updates.mesh.title")}</span>
             {pill}
           </div>
-          <p className="update-desc">
-            {desc}
-            {!row.isHub && row.reportedAt && ` ${t("updates.mesh.reported", { ago: formatAgo(row.reportedAt, undefined, t) })}`}
-          </p>
+          {(desc || checked) && (
+            <p className="update-desc">
+              {[desc, checked].filter(Boolean).join(" ")}
+            </p>
+          )}
         </div>
         {actions}
       </div>

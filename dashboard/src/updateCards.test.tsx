@@ -73,7 +73,9 @@ describe("the apt card", () => {
     expect(screen.getByText("3 packages")).toBeInTheDocument();
     expect(screen.getByText("2 security")).toBeInTheDocument();
     expect(screen.getByText("1 held")).toBeInTheDocument();
-    expect(screen.getByText(/Package lists refreshed .+ ago/)).toBeInTheDocument();
+    expect(screen.getByText(/Last check: .+ ago/)).toBeInTheDocument();
+    // #914: nothing under the title when nothing is waiting.
+    expect(screen.queryByText("No package is waiting to be upgraded.")).not.toBeInTheDocument();
     const tags = within(screen.getByRole("list", { name: "Upgradable packages of web1" }));
     expect(tags.getAllByRole("listitem").map((e) => e.textContent)).toEqual(["libssl3", "openssh-server", "tzdata"]);
     expect(tags.getByTitle("libssl3: security update, 3.0.2-1 to 3.0.2-2")).toBeInTheDocument();
@@ -154,14 +156,16 @@ describe("the Regulus Mesh card", () => {
       const behind: RolloutStatus = { ...target, candidates: [{ id: "agent-1", hostname: "web1", from: "0.5.0-alpha.1", status: "pending" }] };
       render(mesh(row({ version: "0.5.0-alpha.1" }), behind, hubNew));
       expect(screen.getByText("0.5.0-alpha.1 → 0.6.0-alpha.1")).toBeInTheDocument();
-      expect(screen.getByText(/Reported .+ ago/)).toBeInTheDocument();
+      expect(screen.getByText(/Last check: .+ ago/)).toBeInTheDocument();
       expect(screen.getByText(/run different releases/)).toBeInTheDocument();
       expect(screen.queryByText("updated")).not.toBeInTheDocument();
     });
 
     it("shows no warning when both run the new version", () => {
       render(mesh(row({ version: "0.6.0-alpha.1" }), target, hubNew));
-      expect(screen.getByText(/^Runs the same release as the hub\. Reported .+ ago\.$/)).toBeInTheDocument();
+      // #914: only the last check, not a sentence that repeats the version.
+      expect(screen.getByText(/^Last check: .+ ago\.$/)).toBeInTheDocument();
+      expect(screen.queryByText(/Runs the same release as the hub/)).not.toBeInTheDocument();
       expect(screen.queryByText(/run different releases/)).not.toBeInTheDocument();
     });
 

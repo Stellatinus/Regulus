@@ -341,14 +341,13 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.apt.pill.noApt": "Senza apt",
   "updates.apt.heldTitle":
     "Trattenuti: bloccati, oppure richiedono un pacchetto nuovo, quindi apt upgrade li lascia com'è.",
-  "updates.apt.desc.refreshed": "Liste dei pacchetti aggiornate {ago}.",
+  "updates.lastCheck": "Ultimo controllo: {ago}.",
   "updates.apt.desc.never":
     "Le liste dei pacchetti non sono state aggiornate su questo server, oppure l'ora non è nota.",
   "updates.apt.desc.stale":
     "Aggiorna la lista prima di applicare: applicare richiede un aggiornamento dell'ultima ora.",
   "updates.apt.desc.reboot":
     "Serve un riavvio. Regulus non riavvia i server: fallo tu.",
-  "updates.apt.desc.current": "Nessun pacchetto è in attesa di aggiornamento.",
   "updates.apt.desc.notReporting":
     "L'agente di questo server non comunica i suoi pacchetti. Aggiorna l'agente (Regulus Mesh, sotto) per gestirli da qui.",
   "updates.apt.desc.noApt":
@@ -426,15 +425,12 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "questo agente è troppo vecchio per gestire i pacchetti: aggiornalo",
 
   "updates.mesh.title": "Regulus Mesh",
-  "updates.mesh.hubCurrent": "Questo hub esegue la versione {version}.",
   "updates.mesh.hubAvailable":
     "La versione {version} è disponibile. Installala da «Regulus Mesh su questo hub», sotto.",
-  "updates.mesh.agentCurrent": "Esegue la stessa release dell'hub.",
   "updates.mesh.agentUnknown": "Non ha ancora riportato la sua versione.",
   "updates.mesh.agentMixed": "Esegue la {version} mentre l'hub esegue la {target}.",
   "updates.mesh.mixed":
     "L'hub e questo server eseguono release diverse. Aggiorna questo server perché entrambi eseguano la stessa.",
-  "updates.mesh.reported": "Riportata {ago}.",
   "updates.mesh.agentBehind": "Esegue una release più vecchia dell'hub ({target}).",
   "updates.mesh.hubFirst": "Aggiorna prima l'hub: l'hub si sta aggiornando.",
   "updates.mesh.update": "Aggiorna Mesh",
