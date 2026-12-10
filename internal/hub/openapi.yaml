@@ -46,9 +46,6 @@ paths:
         session, so an endpoint that needs a login could not report it. Carries
         one boolean; the reason stays in the log, `regulus status` and the
         console. Always `ok: true` with SQLite. Updated every 15 seconds.
-        `maintenance` is true while the hub moves its database to the other
-        backend (#124) and refuses changes; a hub of an earlier release does
-        not send it.
       security: []
       responses:
         "200":
@@ -60,6 +57,7 @@ paths:
                 required: [ok]
                 properties:
                   ok: { type: boolean }
+                  maintenance: { type: boolean, description: "Present and true only while the hub moves its database (#124); changes are refused with 503 maintenance." }
   /api/database/check:
     post:
       tags: [accounts]
@@ -100,7 +98,6 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-                  maintenance: { type: boolean, description: "Present and true only while the hub moves its database (#124); changes are refused with 503 maintenance." }
   /api/auth/me:
     get:
       tags: [auth]
@@ -1168,69 +1165,6 @@ paths:
       responses:
         "200":
           description: The status.
-  /api/database/migration:
-    get:
-      tags: [accounts]
-      summary: The move of the database to the other backend (needs storage.migrate)
-      description: |
-        Where the move stands (#124, docs/database.md "Moving to the other
-        database"): `phase` is `idle`, `running`, `verified`, `failed` or
-        `switch_prepared`; `maintenance` is true while the hub refuses changes
-        (every request under /api/ but GET, the move's own routes, logout and
-        the proof of the password answers 503 with code `maintenance`, and
-        agents are disconnected and refused until it ends). Never carries the
-        target's password.
-      responses:
-        "200":
-          description: The state.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MigrationStatus" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { description: "Not available (code migration_unavailable)." }
-    post:
-      tags: [accounts]
-      summary: Start the move (needs storage.migrate and a recent proof of the password)
-      description: |
-        Runs every check; when all pass the hub goes into maintenance and copies
-        in the background (poll GET). The password of a PostgreSQL target is
-        sent here once and kept in the hub's memory only, until the switch is
-        prepared or the move cancelled. The source is never changed. Audit:
-        `database_migration_started`, then `database_migration_verified` or
-        `database_migration_failed` (a failed copy ends the maintenance).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/MigrationRequest" }
-      responses:
-        "202":
-          description: Started.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/MigrationStatus" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { description: "Not available (code migration_unavailable)." }
-        "409": { description: "A move is already in progress (code migration_busy), or a check failed (code migration_checks_failed, with `checks`)." }
-  /api/database/migration/check:
-    post:
-      tags: [accounts]
-      summary: Run the checks of a move without starting it (needs storage.migrate)
-      description: |
-        Backends differ, the source schema is current, the target answers with
-        the privileges the hub needs, the target is empty (or a SQLite file is
-        to be moved aside), the free space, no update or rollout, no other hub
-        on the database. Changes nothing.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/MigrationRequest" }
-      responses:
-        "200":
-          description: Every check, failed ones included.
           content:
             application/json:
               schema:
@@ -1342,6 +1276,74 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Code backup_not_found." }
         "409": { description: "Code backup_busy, restore_pending, restore_not_now or restore_standby." }
+  /api/database/migration:
+    get:
+      tags: [accounts]
+      summary: The move of the database to the other backend (needs storage.migrate)
+      description: |
+        Where the move stands (#124, docs/database.md "Moving to the other
+        database"): `phase` is `idle`, `running`, `verified`, `failed` or
+        `switch_prepared`; `maintenance` is true while the hub refuses changes
+        (every request under /api/ but GET, the move's own routes, logout and
+        the proof of the password answers 503 with code `maintenance`, and
+        agents are disconnected and refused until it ends). Never carries the
+        target's password.
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MigrationStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+    post:
+      tags: [accounts]
+      summary: Start the move (needs storage.migrate and a recent proof of the password)
+      description: |
+        Runs every check; when all pass the hub goes into maintenance and copies
+        in the background (poll GET). The password of a PostgreSQL target is
+        sent here once and kept in the hub's memory only, until the switch is
+        prepared or the move cancelled. The source is never changed. Audit:
+        `database_migration_started`, then `database_migration_verified` or
+        `database_migration_failed` (a failed copy ends the maintenance).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MigrationRequest" }
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MigrationStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+        "409": { description: "A move is already in progress (code migration_busy), or a check failed (code migration_checks_failed, with `checks`)." }
+  /api/database/migration/check:
+    post:
+      tags: [accounts]
+      summary: Run the checks of a move without starting it (needs storage.migrate)
+      description: |
+        Backends differ, the source schema is current, the target answers with
+        the privileges the hub needs, the target is empty (or a SQLite file is
+        to be moved aside), the free space, no update or rollout, no other hub
+        on the database. Changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MigrationRequest" }
+      responses:
+        "200":
+          description: Every check, failed ones included.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
                   checks: { type: array, items: { $ref: "#/components/schemas/MigrationCheck" } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -4013,33 +4015,6 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
-    DatabaseCheck:
-      type: object
-      required: [engine, ok, checks, checked_at]
-      properties:
-        engine: { type: string, enum: [sqlite, postgres] }
-        ok: { type: boolean, description: True when no check failed. }
-        checked_at: { type: string, format: date-time }
-        checks:
-          type: array
-          description: In this order, `engine`, `reachable`, `version`, `privileges`, `migrations`, `tls`.
-          items:
-            type: object
-            required: [id, status]
-            properties:
-              id: { type: string, enum: [engine, reachable, version, privileges, migrations, tls] }
-              status:
-                type: string
-                enum: [ok, failed, skipped, not_applicable]
-                description: "`skipped` is a check that did not run because an earlier one failed (or, for a SQLite file not created yet, has nothing to read); `not_applicable` means nothing for this engine (privileges and TLS of SQLite)."
-              value: { type: string, description: "What was found: the engine, the server version, the TLS mode (`sslmode`)." }
-              code:
-                type: string
-                description: "Why a check failed (status `failed`): `settings_invalid`, `auth_failed`, `connection_refused_by_server`, `database_missing`, `privilege_missing`, `starting_up`, `host_unresolved`, `unreachable`, `timeout`, `tls`, `version_too_old`, `schema_missing`, `cannot_create_tables`, `extension_missing`, `schema_newer`, `file_unreadable` or `failed`."
-              args:
-                type: object
-                additionalProperties: { type: string }
-                description: "Numbers and words for the text: `min` (the oldest PostgreSQL version supported) with `version`; `applied` and `known` (migration levels) with `migrations`; `encrypted` (`true` or `false`, absent when the server did not say) with `tls`."
     MigrationRequest:
       type: object
       required: [target]
@@ -4101,6 +4076,33 @@ components:
                   checksum: { type: string }
         error: { type: string }
         switch_command: { type: string, example: "sudo regulus db switch" }
+    DatabaseCheck:
+      type: object
+      required: [engine, ok, checks, checked_at]
+      properties:
+        engine: { type: string, enum: [sqlite, postgres] }
+        ok: { type: boolean, description: True when no check failed. }
+        checked_at: { type: string, format: date-time }
+        checks:
+          type: array
+          description: In this order, `engine`, `reachable`, `version`, `privileges`, `migrations`, `tls`.
+          items:
+            type: object
+            required: [id, status]
+            properties:
+              id: { type: string, enum: [engine, reachable, version, privileges, migrations, tls] }
+              status:
+                type: string
+                enum: [ok, failed, skipped, not_applicable]
+                description: "`skipped` is a check that did not run because an earlier one failed (or, for a SQLite file not created yet, has nothing to read); `not_applicable` means nothing for this engine (privileges and TLS of SQLite)."
+              value: { type: string, description: "What was found: the engine, the server version, the TLS mode (`sslmode`)." }
+              code:
+                type: string
+                description: "Why a check failed (status `failed`): `settings_invalid`, `auth_failed`, `connection_refused_by_server`, `database_missing`, `privilege_missing`, `starting_up`, `host_unresolved`, `unreachable`, `timeout`, `tls`, `version_too_old`, `schema_missing`, `cannot_create_tables`, `extension_missing`, `schema_newer`, `file_unreadable` or `failed`."
+              args:
+                type: object
+                additionalProperties: { type: string }
+                description: "Numbers and words for the text: `min` (the oldest PostgreSQL version supported) with `version`; `applied` and `known` (migration levels) with `migrations`; `encrypted` (`true` or `false`, absent when the server did not say) with `tls`."
     AgentListener:
       type: object
       required: [enabled, ca_fingerprint, editable]

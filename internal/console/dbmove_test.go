@@ -20,7 +20,6 @@ type fakeMove struct {
 	started  []dbmigrate.Request
 	startErr error
 	prepared int
-	switched int
 	cancels  int
 }
 

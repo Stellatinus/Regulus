@@ -11,7 +11,7 @@ import {
   type MigrationRequest,
   type MigrationStatus,
 } from "../api";
-import { Button, Card, ConfirmButton, CopyButton, FactList, Field, Hint, Notice, StatusBadge, Switch, type StatusState } from "../components";
+import { Button, Card, ConfirmButton, CopyButton, FactList, Field, Hint, Input, Notice, SettingRow, StatusBadge, Switch, type StatusState } from "../components";
 import { useT, type MessageKey } from "../i18n";
 import { errorMessage } from "../useApiList";
 
@@ -132,7 +132,7 @@ export function DatabaseMigration() {
 
   const field = (key: keyof PgForm, label: MessageKey, opts: { type?: string; hint?: MessageKey; auto?: string } = {}) => (
     <Field label={<span>{t(label)}</span>} hint={opts.hint ? t(opts.hint) : undefined}>
-      <input
+      <Input
         type={opts.type ?? "text"}
         autoComplete={opts.auto ?? "off"}
         value={pg[key]}
@@ -164,10 +164,9 @@ export function DatabaseMigration() {
               {field("schema", "settings.migrate.schema", { hint: "settings.migrate.schemaHint" })}
             </>
           ) : (
-            <p>
-              <Switch id="migrate-move-aside" checked={moveAside} onChange={setMoveAside} />{" "}
-              <label htmlFor="migrate-move-aside">{t("settings.migrate.moveAside")}</label>
-            </p>
+            <SettingRow id="migrate-move-aside" label={t("settings.migrate.moveAside")}>
+              <Switch id="migrate-move-aside" checked={moveAside} onChange={setMoveAside} />
+            </SettingRow>
           )}
           <p>
             <Button variant="action" type="submit" busy={busy} disabled={busy}>

@@ -99,11 +99,10 @@ func TestADiskWithoutSmartIsStoredWithoutValuesOrSamples(t *testing.T) {
 
 func TestPruneThinsOldSamplesToOneADayAndDropsExpiredOnes(t *testing.T) {
 	h := startHub(t)
-	h.cfg.DiskHealthInterval = 15 * time.Minute
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	old := now.Add(-100 * 24 * time.Hour).Truncate(24 * time.Hour)
-	for i := 0; i < 8; i++ { // eight readings over two hours of one old day
-		recordSmart(t, h, "a", old.Add(time.Duration(i)*15*time.Minute), smartOK(smartDisk("sda", "Z1", int64(i), 0)))
+	for i := 0; i < 8; i++ { // eight hourly readings of one old day
+		recordSmart(t, h, "a", old.Add(time.Duration(i)*time.Hour), smartOK(smartDisk("sda", "Z1", int64(i), 0)))
 	}
 	recordSmart(t, h, "a", now.Add(-time.Hour), smartOK(smartDisk("sda", "Z1", 50, 0)))
 	recordSmart(t, h, "a", now.Add(-11*365*24*time.Hour), smartOK(smartDisk("sda", "Z1", 1, 0))) // past the retention
