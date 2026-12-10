@@ -19,6 +19,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/inventory"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -92,6 +93,9 @@ type Options struct {
 	// Apps turns on the apps of this node (apps.go). The zero value reports
 	// nothing and refuses AppRequest.
 	Apps AppsOptions
+	// Inventory turns on the inventory of the machine (inventory.go, #62).
+	// The zero value sends none and refuses InventoryRefresh.
+	Inventory InventoryOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -149,6 +153,8 @@ type agent struct {
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
+	// inv is the inventory's state (inventory.go).
+	inv inventoryState
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -256,6 +262,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	a.apps.mu.Lock()
 	a.apps.reported = ""
 	a.apps.mu.Unlock()
+	a.resetInventory()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:    protocol.Version,
 		MinProtocolVersion: protocol.MinSupported,
@@ -346,6 +353,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	// Collected reports come back here; see startCollection.
 	reports := make(chan *agentv1.MetricsReport, 1)
+	// Inventory snapshots come back here (inventory.go); the ticker compares
+	// the fingerprint. Without the inventory both stay silent.
+	invOut := make(chan inventoryOut, 1)
+	var invCheck <-chan time.Time
+	inventoryOn := a.opts.Inventory.Enabled && !updateOnly
 
 	// handoffSent is the public key of the handoff this connection has sent.
 	handoffSent := ""
@@ -367,6 +379,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			return true, sendErr(err)
 		}
 	}
+	if inventoryOn {
+		a.startInventoryCheck(ctx, true, invOut)
+		t := time.NewTicker(durOr(a.opts.Inventory.CheckEvery, 5*time.Minute))
+		defer t.Stop()
+		invCheck = t.C
+	}
 
 	// Only this goroutine sends on the stream, which gRPC requires.
 	for {
@@ -386,6 +404,21 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		case <-a.aptChanged:
 			if err := a.sendHeartbeat(stream, &reported); err != nil {
 				return true, sendErr(err)
+			}
+		case <-invCheck:
+			a.startInventoryCheck(ctx, false, invOut)
+		case inv := <-invOut:
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Inventory{Inventory: inv.snap}}); err != nil {
+				return true, sendErr(err)
+			}
+			ids, again := a.inventorySent(inv.snap)
+			for _, id := range ids {
+				if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: &agentv1.CommandResult{CommandId: id, Success: true}}}); err != nil {
+					return true, sendErr(err)
+				}
+			}
+			if again {
+				a.startInventory(ctx, inventory.TriggerRequest, "", invOut)
 			}
 		case report := <-reports:
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
@@ -413,6 +446,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_AppRequest:
 				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
 				continue
+			case *agentv1.Command_InventoryRefresh:
+				if inventoryOn {
+					a.startInventory(ctx, inventory.TriggerRequest, cmd.GetId(), invOut)
+					continue
+				}
 			case *agentv1.Command_PowerRestart:
 				a.startPower(ctx, cmd.GetId(), power.OpReboot, results)
 				continue

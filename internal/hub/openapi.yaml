@@ -1312,6 +1312,75 @@ paths:
                     items: { $ref: "#/components/schemas/Disk" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agents/{id}/inventory:
+    get:
+      tags: [agents]
+      summary: The latest inventory of a server (needs inventory.system)
+      description: |
+        What the server's agent last read about the machine, without
+        privileges (#62, docs/inventory.md): network (interfaces, addresses,
+        MAC, routes, DNS, listening ports), hardware (CPU, memory, block
+        devices, PCI and USB devices, firmware tables, virtualization, boot,
+        kernel and OS), drivers, local accounts and groups, and configuration
+        (packages, pending updates, services, timers, cron, firewall, a fixed
+        list of sshd settings, mounts, a fixed list of kernel parameters). It
+        is served from the hub's copy, so it is there while the server is
+        offline. `state` is `reported` (a connected agent that sends it),
+        `not_reported` (a connected agent older than the inventory) or
+        `offline`. `snapshot` is the `InventorySnapshot` of
+        proto/regulus/agent/v1 in the protobuf JSON form (field names as in
+        the .proto, 64-bit numbers as strings, empty fields left out), or
+        null when none is stored. Every read is written to the audit log
+        (`inventory_read`).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The inventory.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inventory" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/inventory/refresh:
+    post:
+      tags: [agents]
+      summary: Ask the agent for a new inventory now (needs inventory.system)
+      description: |
+        Sends the command InventoryRefresh, waits for the snapshot (at most
+        two minutes) and answers with it, as GET does. Refused with 409 when
+        the server is not connected (`inventory_offline`), is connected only
+        to be updated (`inventory_update_only`), or its agent does not report
+        an inventory (`inventory_not_supported`); 502 `inventory_failed` and
+        504 `inventory_timeout` when the agent did not deliver. Every request
+        is written to the audit log (`inventory_refresh`, with the outcome).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The new inventory.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inventory" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The agent cannot be asked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          description: The agent could not collect it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "504":
+          description: The agent did not send it in time.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/agents/{id}/ssh:
     get:
       tags: [agents]
@@ -3793,6 +3862,22 @@ components:
           type: object
           description: For `helper_failed`, `helper_code` is the root helper's own code (`not_verified`, `incompatible`, `yanked`, `checksum`, `unsafe_package`, `bad_manifest`, `already_installed`, `not_installed`, `source_mismatch`, `hand_installed`, `plugins_dir`, `bad_request`, `unknown_source`, `internal`).
           additionalProperties: true
+    Inventory:
+      type: object
+      required: [agent, connected, state, can_refresh, collected_at, received_at, snapshot]
+      properties:
+        agent: { type: string }
+        connected: { type: boolean }
+        state: { type: string, enum: [reported, not_reported, offline] }
+        can_refresh: { type: boolean }
+        inventory_version: { type: integer }
+        trigger: { type: string, enum: [request, change, start] }
+        collected_at: { type: string, format: date-time, nullable: true }
+        received_at: { type: string, format: date-time, nullable: true }
+        snapshot:
+          type: object
+          nullable: true
+          description: The InventorySnapshot in the protobuf JSON form.
     Error:
       type: object
       required: [error]

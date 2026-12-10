@@ -25,6 +25,13 @@ const (
 	PermCoreUpdate    = "core.update"
 	// PermInventoryRead: what identifies hardware (serial numbers, WWNs).
 	PermInventoryRead = "inventory.read"
+	// PermInventorySystem: the full inventory of a server (#62): its network
+	// with the listening ports, hardware and serial numbers, drivers, local
+	// accounts and groups, packages, services and settings. It shows the
+	// attack surface of the machine, so it is for administrators: the built-in
+	// admin has it, operator and viewer do not (the operator keeps
+	// inventory.read for the disks), and a custom role may be given it alone.
+	PermInventorySystem = "inventory.system"
 	// PermTokensCreate lets a user make, list and revoke their own API tokens;
 	// PermTokensManage lists and revokes anyone's (#406).
 	PermTokensCreate = "tokens.create"
@@ -77,6 +84,7 @@ var catalogue = []Permission{
 	{PermRolesManage, "Create, change and delete roles"},
 	{PermAuditRead, "Read the audit log"},
 	{PermInventoryRead, "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved"},
+	{PermInventorySystem, "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one"},
 	{PermTokensCreate, "Make, list and revoke their own API tokens"},
 	{PermTokensManage, "List and revoke anybody's API tokens, and make tokens that never expire"},
 	{PermPluginsManage, "See the plugin store, and install, update and remove plugins"},

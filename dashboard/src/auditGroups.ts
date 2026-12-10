@@ -16,7 +16,7 @@ const RULES: readonly [AuditGroup, RegExp][] = [
   ["accounts", /^(user_|role_)/],
   // Servers, their updates and their alerts, the core's updates, and the SSH
   // terminal of a server.
-  ["nodes", /^(agent_|agents_|enroll_|update_|alert_|terminal_|node_ssh_|node_restart_|node_shutdown_|node_power_)/],
+  ["nodes", /^(agent_|agents_|enroll_|update_|alert_|terminal_|node_ssh_|node_restart_|node_shutdown_|node_power_|inventory_)/],
   // Plugins (the store), apps (Docker and the apps on the hub) and, later,
   // automations.
   ["plugins", /^(plugin_|app_|apps_|automation_)/],

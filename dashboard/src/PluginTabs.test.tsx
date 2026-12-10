@@ -59,7 +59,7 @@ describe("the tabs of plugins in the node window", () => {
     const switcher = await screen.findByRole("tablist", { name: "What to show of the node" });
     await within(switcher).findByRole("tab", { name: "Disks" });
     const names = within(switcher).getAllByRole("tab").map((r) => r.textContent);
-    expect(names).toEqual(["General", "Disks", "Backups", "SSH terminal", "File editor"]);
+    expect(names).toEqual(["General", "Disks", "Backups", "Inventory", "SSH terminal", "File editor"]);
   });
 
   it("does not draw a tab whose permission the person lacks, and keeps it for who holds it (#629)", async () => {
@@ -118,7 +118,7 @@ describe("the tabs of plugins in the node window", () => {
       const view = renderPage();
       expect(await screen.findByRole("heading", { name: "Physical disks" })).toBeInTheDocument();
       const names = within(screen.getByRole("tablist")).getAllByRole("tab").map((r) => r.textContent);
-      expect(names).toEqual(["General", "SSH terminal", "File editor"]);
+      expect(names).toEqual(["General", "Inventory", "SSH terminal", "File editor"]);
       view.unmount();
     }
   });

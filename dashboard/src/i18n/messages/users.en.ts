@@ -155,6 +155,12 @@ export const users = {
   "users.detail.code.node_power_requested": "{action}",
   "users.detail.code.node_power_result": "{action}: {outcome}",
   "users.detail.code.node_power_denied": "{reason}",
+  "users.event.inventory_read": "server inventory read",
+  "users.event.inventory_refresh": "server inventory refresh asked",
+  "users.detail.code.inventory_read": "state: {state}",
+  "users.detail.code.inventory_refresh": "result: {outcome}",
+  "users.perm.inventory.system":
+    "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one",
   "users.event.node_ssh_enabled": "SSH access turned on at a server",
   "users.event.node_ssh_disabled": "SSH access turned off at a server",
   "users.event.agent_enroll_failed": "server enrollment failed",

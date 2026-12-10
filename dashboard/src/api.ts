@@ -174,6 +174,12 @@ const HUB_ERROR_CODES = new Set([
   "power_name_mismatch",
   "power_hub_confirm_required",
   "power_failed",
+  "inventory_unavailable",
+  "inventory_offline",
+  "inventory_update_only",
+  "inventory_not_supported",
+  "inventory_failed",
+  "inventory_timeout",
   "terminal_ticket_invalid",
   "terminal_insecure",
   "terminal_limit_user",
@@ -1589,6 +1595,117 @@ export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
     undefined,
     signal,
   ).then((r) => r.disks);
+
+// The inventory of a server (GET /api/agents/{id}/inventory, needs
+// inventory.system, #62). `snapshot` is the agent's InventorySnapshot in the
+// protobuf JSON form: field names as in proto/regulus/agent/v1/agent.proto,
+// 64-bit numbers as strings, and empty fields left out (so every field is
+// optional here).
+export type Num = number | string;
+export interface InventoryNote {
+  code?: string;
+  subject?: string;
+  detail?: string;
+}
+export interface InventorySection {
+  name?: string;
+  state?: "ok" | "partial" | "unavailable" | (string & {});
+  notes?: InventoryNote[];
+}
+export interface InventoryDevice {
+  slot?: string;
+  vendor_id?: string;
+  device_id?: string;
+  class?: string;
+  class_name?: string;
+  vendor?: string;
+  product?: string;
+  driver?: string;
+  serial?: string;
+}
+export interface InventorySnapshot {
+  inventory_version?: number;
+  collected_at?: string;
+  duration_ms?: number;
+  trigger?: string;
+  truncated?: boolean;
+  sections?: InventorySection[];
+  network?: {
+    hostname?: string;
+    fqdn?: string;
+    interfaces?: { name?: string; state?: string; mac?: string; mtu?: number; speed_mbps?: number; driver?: string; addresses?: string[]; kind?: string }[];
+    routes?: { destination?: string; gateway?: string; interface?: string; metric?: number; family?: string }[];
+    dns_servers?: string[];
+    dns_search?: string[];
+    listeners?: { protocol?: string; address?: string; port?: number; process?: string; pid?: number; user?: string }[];
+  };
+  hardware?: {
+    cpu_model?: string;
+    cpu_vendor?: string;
+    cpu_cores?: number;
+    cpu_threads?: number;
+    cpu_sockets?: number;
+    cpu_flags?: string[];
+    memory_bytes?: Num;
+    swap_bytes?: Num;
+    block_devices?: { name?: string; type?: string; parent?: string; size_bytes?: Num; model?: string; rotational?: boolean; removable?: boolean; filesystem?: string; mountpoint?: string; firmware?: string }[];
+    pci?: InventoryDevice[];
+    usb?: InventoryDevice[];
+    dmi?: Record<string, string>;
+    virtualization?: string;
+    container?: string;
+    cloud?: string;
+    boot_time?: string;
+    kernel?: string;
+    os_name?: string;
+    os_version?: string;
+    arch?: string;
+    timezone?: string;
+    locale?: string;
+  };
+  drivers?: {
+    modules?: { name?: string; size_bytes?: Num; used_by?: number; version?: string; state?: string }[];
+    devices?: { bus?: string; slot?: string; description?: string; driver?: string; driver_version?: string; firmware?: string }[];
+  };
+  users?: {
+    users?: { name?: string; uid?: number; gid?: number; home?: string; shell?: string; system?: boolean; no_login_shell?: boolean; locked?: string; last_login?: string; last_login_from?: string; groups?: string[] }[];
+    groups?: { name?: string; gid?: number; members?: string[]; privilege?: string }[];
+    sudo_rules_state?: string;
+  };
+  config?: {
+    package_manager?: string;
+    packages_total?: number;
+    packages?: { name?: string; version?: string; arch?: string }[];
+    pending_reported?: boolean;
+    pending_updates?: number;
+    pending_security?: number;
+    reboot_required?: boolean;
+    services?: { name?: string; load?: string; active?: string; sub?: string; enabled?: string; description?: string }[];
+    timers?: { name?: string; unit?: string; active?: string; next?: string; last?: string }[];
+    cron?: { source?: string; schedule?: string; user?: string; program?: string }[];
+    firewall?: { tool?: string; state?: string; rules_state?: string };
+    sshd?: Record<string, string>;
+    mounts?: { device?: string; mountpoint?: string; fstype?: string; options?: string }[];
+    sysctl?: Record<string, string>;
+  };
+}
+export interface Inventory {
+  agent: string;
+  connected: boolean;
+  state: "reported" | "not_reported" | "offline";
+  can_refresh: boolean;
+  inventory_version?: number;
+  trigger?: string;
+  collected_at: string | null;
+  received_at: string | null;
+  snapshot: InventorySnapshot | null;
+}
+
+export const fetchInventory = (id: string, signal?: AbortSignal) =>
+  request<Inventory>("GET", `/api/agents/${encodeURIComponent(id)}/inventory`, undefined, signal);
+
+export const refreshInventory = (id: string) =>
+  request<Inventory>("POST", `/api/agents/${encodeURIComponent(id)}/inventory/refresh`);
 
 export const fetchPlugins = (signal?: AbortSignal) =>
   request<PluginsStatus>("GET", "/api/plugins", undefined, signal);

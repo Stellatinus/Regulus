@@ -14,6 +14,11 @@ export const CATALOGUE: PermissionInfo[] = [
     description:
       "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved",
   },
+  {
+    id: "inventory.system",
+    description:
+      "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one",
+  },
   { id: "alerts.read", description: "See the alerts and the rules that raise them" },
   { id: "alerts.acknowledge", description: "Acknowledge an alert" },
   { id: "alerts.manage", description: "Change the alert rules" },

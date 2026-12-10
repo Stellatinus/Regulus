@@ -110,6 +110,9 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// privileges); the commands that change it go through the root helper, which
 	// the installer sets up together with the agent's own updates (#451).
 	opts.Apt = agent.AptOptions{Enabled: true}
+	// The inventory of the machine (#62) is read without privileges, and only
+	// sent to the hub; it needs nothing outside the executable.
+	opts.Inventory = agent.InventoryOptions{Enabled: true}
 	if cfg.Updates {
 		opts.Apt.Dir = apt.Dir(cfg.DataDir)
 	}

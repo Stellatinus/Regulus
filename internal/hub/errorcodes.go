@@ -128,6 +128,7 @@ func allErrorCodes() []string {
 	}
 	codes = append(codes, terminalCodes()...)
 	codes = append(codes, powerCodes()...)
+	codes = append(codes, inventoryCodes()...)
 	codes = append(codes, pluginUICodes()...)
 	codes = append(codes, update.SettingsErrorCodes...)
 	for _, c := range errorCodes {

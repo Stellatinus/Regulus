@@ -141,7 +141,344 @@ message AgentMessage {
     // Handing over a new SSH access (see SshEnrolled); the hub answers with
     // Command.ssh_enrolled_ack when it stored it.
     SshEnrolled ssh_enrolled = 5;
+    // The inventory of the machine (#62, docs/inventory.md). Sent after every
+    // connection as a header only (the fingerprint, no sections), and in full
+    // when the hub asks (Command.inventory_refresh) or when the fingerprint
+    // changes. Numbers 6 to 9 are kept for other changes of this file; this is
+    // 10 on purpose. An older hub ignores it; an older agent never sends it,
+    // which the hub reads as "this server does not report an inventory".
+    InventorySnapshot inventory = 10;
   }
+}
+
+// InventorySnapshot is everything an agent reads, without privileges, about
+// how its machine is built and set up: network, hardware, drivers, local
+// accounts and configuration. It has its own version (inventory_version), so
+// its fields can grow without a new protocol version. A section that could not
+// be read, or only in part, says so in sections; it never fails the snapshot.
+// Never in it: passwords or their hashes, private keys, tokens, the environment
+// of other processes, shell history, the content of files outside a fixed
+// allowlist, and the arguments of scheduled commands.
+message InventorySnapshot {
+  // 1 for the fields below. 0 never comes from an agent that knows this message.
+  uint32 inventory_version = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  // How long the collection took.
+  uint32 duration_ms = 3;
+  // Changes when something the agent watches changes (accounts, groups,
+  // packages, interfaces and their addresses, routes, listening ports, kernel
+  // modules, sshd settings, the boot). The hub compares it with the one of the
+  // snapshot it keeps and asks for a new one when they differ.
+  string fingerprint = 4;
+  // True for the header sent after a connection: only version and fingerprint
+  // are set, and the hub keeps the snapshot it has.
+  bool header_only = 5;
+  // Why it was collected: "request" (the hub asked), "change" (the
+  // fingerprint changed) or "start".
+  string trigger = 6;
+  // One entry per section ("network", "hardware", "drivers", "users",
+  // "config"), with what could not be read.
+  repeated InventorySection sections = 7;
+  InventoryNetwork network = 8;
+  InventoryHardware hardware = 9;
+  InventoryDrivers drivers = 10;
+  InventoryUsers users = 11;
+  InventoryConfig config = 12;
+  // Some lists were cut so that the snapshot fits in one message; the
+  // sections say which (note "truncated").
+  bool truncated = 13;
+}
+
+// InventorySection says how much of a section was read.
+message InventorySection {
+  string name = 1;
+  // "ok", "partial" (some parts could not be read) or "unavailable".
+  string state = 2;
+  repeated InventoryNote notes = 3;
+}
+
+// InventoryNote is one thing that could not be read, as a stable code the
+// dashboard translates, and a detail (a path, a command, a count) shown as it
+// is. Codes: "not_found", "permission_denied", "needs_root", "needs_grant",
+// "command_failed", "timeout", "truncated", "not_supported".
+message InventoryNote {
+  string code = 1;
+  // What it is about, for example "listening_owner", "dmi_serial",
+  // "sudo_rules", "packages", "firewall_rules".
+  string subject = 2;
+  string detail = 3;
+}
+
+message InventoryNetwork {
+  string hostname = 1;
+  string fqdn = 2;
+  repeated InventoryInterface interfaces = 3;
+  repeated InventoryRoute routes = 4;
+  repeated string dns_servers = 5;
+  repeated string dns_search = 6;
+  repeated InventoryListener listeners = 7;
+}
+
+message InventoryInterface {
+  string name = 1;
+  // The kernel's operstate: "up", "down", "unknown", "dormant", ...
+  string state = 2;
+  string mac = 3;
+  uint32 mtu = 4;
+  // Link speed in Mbit/s; 0 when the interface does not report one.
+  uint32 speed_mbps = 5;
+  // The kernel driver bound to the device; empty for a virtual interface.
+  string driver = 6;
+  // Addresses with their prefix, IPv4 and IPv6, for example "192.0.2.4/24".
+  repeated string addresses = 7;
+  // "loopback", "ethernet", "wireless", "bridge", "bond", "vlan", "virtual"
+  // or "other".
+  string kind = 8;
+}
+
+message InventoryRoute {
+  // Destination with its prefix; "default" for a default route.
+  string destination = 1;
+  string gateway = 2;
+  string interface = 3;
+  uint32 metric = 4;
+  // "inet" or "inet6".
+  string family = 5;
+}
+
+message InventoryListener {
+  // "tcp", "tcp6", "udp" or "udp6".
+  string protocol = 1;
+  string address = 2;
+  uint32 port = 3;
+  // The owning process, when the agent may read it (its own, or any with
+  // the grant of #46); empty otherwise.
+  string process = 4;
+  uint32 pid = 5;
+  // The owner of the socket (a user name, or a uid when it has no name).
+  string user = 6;
+}
+
+message InventoryHardware {
+  string cpu_model = 1;
+  string cpu_vendor = 2;
+  // Physical cores and logical CPUs.
+  uint32 cpu_cores = 3;
+  uint32 cpu_threads = 4;
+  uint32 cpu_sockets = 5;
+  repeated string cpu_flags = 6;
+  uint64 memory_bytes = 7;
+  uint64 swap_bytes = 8;
+  repeated InventoryBlockDevice block_devices = 9;
+  repeated InventoryDevice pci = 10;
+  repeated InventoryDevice usb = 11;
+  // The firmware tables (DMI) the kernel exposes. A serial number or UUID
+  // only root may read is empty, and a note says so.
+  map<string, string> dmi = 12;
+  // "none", or the hypervisor: "kvm", "vmware", "hyperv", "xen", ...
+  string virtualization = 13;
+  // The container the agent runs in, as SystemInfo.container.
+  string container = 14;
+  // The cloud, when the firmware tables name one: "aws", "gcp", "azure",
+  // "digitalocean", "hetzner", "oracle", "openstack".
+  string cloud = 15;
+  google.protobuf.Timestamp boot_time = 16;
+  string boot_id = 17;
+  string kernel = 18;
+  string os_name = 19;
+  string os_id = 20;
+  string os_version = 21;
+  string arch = 22;
+  string timezone = 23;
+  string locale = 24;
+}
+
+// InventoryBlockDevice is a disk or a partition.
+message InventoryBlockDevice {
+  string name = 1;
+  // "disk" or "part"; the parent disk of a partition.
+  string type = 2;
+  string parent = 3;
+  uint64 size_bytes = 4;
+  string model = 5;
+  bool rotational = 6;
+  bool removable = 7;
+  string filesystem = 8;
+  string mountpoint = 9;
+  // The firmware revision, where the drive reports it.
+  string firmware = 10;
+}
+
+// InventoryDevice is a PCI or USB device and its driver.
+message InventoryDevice {
+  // The bus address: "0000:00:1f.6" or "1-2".
+  string slot = 1;
+  string vendor_id = 2;
+  string device_id = 3;
+  // For PCI the class code ("0200"); for USB the class.
+  string class = 4;
+  // A short word for the class: "network", "storage", "display", "usb",
+  // "audio", "bridge", "serial", "input", "other".
+  string class_name = 5;
+  // Names, where the system has them (USB descriptors; the PCI database is
+  // not read).
+  string vendor = 6;
+  string product = 7;
+  // The bound driver; empty when no driver is bound.
+  string driver = 8;
+  // USB only: the serial the device reports, where it reports one.
+  string serial = 9;
+}
+
+message InventoryDrivers {
+  repeated InventoryModule modules = 1;
+  // Every PCI and USB device with its driver, also those without one.
+  repeated InventoryDeviceDriver devices = 2;
+}
+
+message InventoryModule {
+  string name = 1;
+  uint64 size_bytes = 2;
+  // How many modules use it.
+  uint32 used_by = 3;
+  // The module's version and srcversion, where it has them.
+  string version = 4;
+  string srcversion = 5;
+  // "Live", "Loading" or "Unloading".
+  string state = 6;
+}
+
+message InventoryDeviceDriver {
+  // "pci" or "usb".
+  string bus = 1;
+  string slot = 2;
+  string description = 3;
+  string driver = 4;
+  // The version of the driver's module, where it has one.
+  string driver_version = 5;
+  // The firmware version the device reports, where it reports one.
+  string firmware = 6;
+}
+
+message InventoryUsers {
+  repeated InventoryUser users = 1;
+  repeated InventoryGroup groups = 2;
+  // What is known of the sudo rules: "needs_grant" (the rules are in files
+  // only root reads; the privilege grant of #46 is needed and does not exist
+  // yet). The accounts and groups are listed all the same.
+  string sudo_rules_state = 3;
+  // The rules, only with the grant. Always empty today.
+  repeated string sudo_rules = 4;
+}
+
+message InventoryUser {
+  string name = 1;
+  uint32 uid = 2;
+  uint32 gid = 3;
+  string home = 4;
+  string shell = 5;
+  // The account is a system one (uid below UID_MIN of /etc/login.defs, except
+  // root).
+  bool system = 6;
+  // The shell refuses a login (nologin, false).
+  bool no_login_shell = 7;
+  // Whether the password is locked: "unknown" without root (the state is in
+  // /etc/shadow, which is never read), "locked" or "unlocked" with a grant.
+  string locked = 8;
+  // The last login, from /var/log/lastlog where readable; unset when none.
+  google.protobuf.Timestamp last_login = 9;
+  string last_login_from = 10;
+  // The groups the account is in, the primary one first.
+  repeated string groups = 11;
+}
+
+message InventoryGroup {
+  string name = 1;
+  uint32 gid = 2;
+  // Members, from /etc/group and the accounts whose primary group it is.
+  repeated string members = 3;
+  // A group that gives power over the machine: "sudo", "wheel", "admin",
+  // "docker", "lxd", "libvirt", "adm", "systemd-journal", "root". Empty for
+  // the others.
+  string privilege = 4;
+}
+
+message InventoryConfig {
+  // "dpkg", "rpm", "apk" or empty when none was found.
+  string package_manager = 1;
+  uint32 packages_total = 2;
+  // The packages, at most a few thousand (packages_total is the real count).
+  repeated InventoryPackage packages = 3;
+  // From the agent's reading of the apt state (Heartbeat.apt), when it has
+  // one: pending_reported is false otherwise.
+  bool pending_reported = 4;
+  uint32 pending_updates = 5;
+  uint32 pending_security = 6;
+  bool reboot_required = 7;
+  repeated InventoryService services = 8;
+  repeated InventoryTimer timers = 9;
+  repeated InventoryCronJob cron = 10;
+  InventoryFirewall firewall = 11;
+  // sshd settings, only the keys of a fixed list, as sshd would take them
+  // (the first value wins). Settings inside Match blocks are not shown.
+  map<string, string> sshd = 12;
+  repeated InventoryMount mounts = 13;
+  // Kernel parameters of a fixed list.
+  map<string, string> sysctl = 14;
+}
+
+message InventoryPackage {
+  string name = 1;
+  string version = 2;
+  string arch = 3;
+}
+
+message InventoryService {
+  string name = 1;
+  // systemd's states: load ("loaded"), active ("active", "failed"), sub
+  // ("running", "exited") and the unit file's state ("enabled", "disabled").
+  string load = 2;
+  string active = 3;
+  string sub = 4;
+  string enabled = 5;
+  string description = 6;
+}
+
+message InventoryTimer {
+  string name = 1;
+  // The unit it starts.
+  string unit = 2;
+  string active = 3;
+  google.protobuf.Timestamp next = 4;
+  google.protobuf.Timestamp last = 5;
+}
+
+message InventoryCronJob {
+  // The file it is in: "/etc/crontab", "/etc/cron.d/<name>", or
+  // "/etc/cron.daily" (and the others) for the scripts in those directories.
+  string source = 1;
+  // The schedule ("17 * * * *", "@daily", or "daily" for a script).
+  string schedule = 2;
+  string user = 3;
+  // The program only, never its arguments: they can hold credentials.
+  string program = 4;
+}
+
+message InventoryFirewall {
+  // "ufw", "firewalld", "nftables", "iptables" or "none".
+  string tool = 1;
+  // "active", "inactive" or "unknown".
+  string state = 2;
+  // The rules need root to read: "needs_grant".
+  string rules_state = 3;
+}
+
+message InventoryMount {
+  string device = 1;
+  string mountpoint = 2;
+  string fstype = 3;
+  // The mount options, with any value that could be a credential removed.
+  string options = 4;
 }
 
 // Messages sent by the hub.
@@ -468,8 +805,18 @@ message Command {
     // the root helper of the node's apps (docs/apps.md). One operation of a
     // closed list; the helper validates the manifest again.
     AppRequest app_request = 11;
+    // Collect the inventory now and send it (#62). The agent answers with a
+    // CommandResult after it sent the snapshot. Numbers 12 to 19 are kept for
+    // other changes of this file; this is 20 on purpose. An older agent
+    // answers "unsupported command"; the hub offers it only to an agent that
+    // sent an InventorySnapshot on this connection.
+    InventoryRefresh inventory_refresh = 20;
   }
 }
+
+// InventoryRefresh asks for a full InventorySnapshot. It carries no argument:
+// what is read is fixed in the agent.
+message InventoryRefresh {}
 
 // AppRequest is one operation of the apps helper. op is one of runtime.install,
 // apps.refresh, app.install, app.start, app.stop, app.restart, app.remove;

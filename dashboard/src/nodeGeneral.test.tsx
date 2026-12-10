@@ -288,13 +288,13 @@ describe("the bar of parts of the node window", () => {
     const u = userEvent.setup();
     await openWindow(web);
     const tabs = screen.getByRole("tablist", { name: "What to show of the node" });
-    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["General", "SSH terminal", "File editor"]);
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["General", "Inventory", "SSH terminal", "File editor"]);
     expect(screen.getByText(/Agent 0\.1\.0 · mTLS cert: \d+d/)).toBeInTheDocument();
 
     within(tabs).getByRole("tab", { name: "General" }).focus();
     await u.keyboard("{ArrowRight}");
-    expect(within(tabs).getByRole("tab", { name: "SSH terminal" })).toHaveAttribute("aria-selected", "true");
-    expect(within(tabs).getByRole("tab", { name: "SSH terminal" })).toHaveFocus();
+    expect(within(tabs).getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
+    expect(within(tabs).getByRole("tab", { name: "Inventory" })).toHaveFocus();
     await u.keyboard("{End}");
     expect(within(tabs).getByRole("tab", { name: "File editor" })).toHaveAttribute("aria-selected", "true");
     await u.keyboard("{ArrowRight}");

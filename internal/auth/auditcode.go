@@ -80,6 +80,10 @@ const (
 	CodeNodePowerResult    = "node_power_result"    // action, outcome: accepted, failed or connection_lost
 	CodeNodePowerDenied    = "node_power_denied"    // reason
 
+	// The inventory of a server (#62).
+	CodeInventoryRead    = "inventory_read"    // state: reported, not_reported or offline
+	CodeInventoryRefresh = "inventory_refresh" // outcome: ok, offline, update_only, not_supported, timeout, failed, not_found
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size
