@@ -140,6 +140,8 @@ export const core = {
   "hub.error.token_permission_not_held": "You do not hold {permission}, so you cannot give it to a token.",
   "hub.error.token_no_expiry_forbidden": "A token that never expires needs the permission to manage tokens.",
   "hub.error.token_expiry_invalid": "The lifetime must be 1 to {max} days.",
+  "hub.error.token_note_invalid": "The note must be at most {max} characters.",
+  "hub.error.token_revoked": "A revoked token cannot be rotated.",
   "hub.error.token_limit": "An account can have {max} tokens: revoke one first.",
   "hub.error.role_description_length": "The description must be at most {max} characters.",
   "hub.error.terminal_over_http_missing": "Say whether the terminal over HTTP should be on or off.",

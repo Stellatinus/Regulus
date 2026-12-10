@@ -3346,6 +3346,36 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/tokens/{id}:
+    patch:
+      tags: [accounts]
+      summary: Rename an API token or change its note (the own, or anybody's with tokens.manage)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string }
+                note: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: The token after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiToken" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [accounts]
       summary: Revoke an API token (the own, or anybody's with tokens.manage)
@@ -3364,6 +3394,71 @@ paths:
       responses:
         "204":
           description: The token was revoked, from the next request on.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/tokens/{id}/rotate:
+    post:
+      tags: [accounts]
+      summary: Make a new token with the same name, note, permissions and life, and let the old one end after a grace period
+      description: Asks for the proof of the password. The old token lives for `grace_hours` (default 24, at most 168). A revoked token cannot be rotated.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grace_hours: { type: integer, minimum: 0 }
+      responses:
+        "201":
+          description: The new token, with its secret shown once.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiToken"
+                  - type: object
+                    required: [token]
+                    properties:
+                      token: { type: string, description: "The secret, shown once." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/users/{username}/tokens/revoke:
+    post:
+      tags: [accounts]
+      summary: Revoke all the tokens of a user (needs tokens.manage)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: How many tokens were revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -4277,6 +4372,7 @@ components:
         id: { type: integer }
         owner: { type: string }
         name: { type: string }
+        note: { type: string, description: "A free note, at most 200 characters." }
         prefix: { type: string, description: "The first eight characters of the token." }
         permissions:
           type: array

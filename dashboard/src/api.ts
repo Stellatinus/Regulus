@@ -248,6 +248,8 @@ const HUB_ERROR_CODES = new Set([
   "token_no_expiry_forbidden",
   "token_expiry_invalid",
   "token_limit",
+  "token_note_invalid",
+  "token_revoked",
   "user_not_found",
   "session_not_found",
   "role_not_found",

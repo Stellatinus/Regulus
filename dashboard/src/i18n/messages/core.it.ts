@@ -141,6 +141,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.token_permission_not_held": "Non hai {permission}, quindi non puoi darlo a un token.",
   "hub.error.token_no_expiry_forbidden": "Un token che non scade mai richiede il permesso di gestire i token.",
   "hub.error.token_expiry_invalid": "La durata deve essere da 1 a {max} giorni.",
+  "hub.error.token_note_invalid": "La nota può avere al massimo {max} caratteri.",
+  "hub.error.token_revoked": "Un token revocato non può essere ruotato.",
   "hub.error.token_limit": "Un account può avere {max} token: revocane uno prima.",
   "hub.error.role_description_length": "La descrizione deve avere al massimo {max} caratteri.",
   "hub.error.terminal_over_http_missing": "Indica se il terminale via HTTP deve essere attivo o no.",
