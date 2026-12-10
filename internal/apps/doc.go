@@ -4,9 +4,11 @@
 // lifecycle on the hub's own machine (#739) and on any connected node (#748).
 //
 // It does, in the hub's process (Service): parse and validate a manifest (a
-// Compose file with the one extra key x-regulus), report what it asks for and
-// what is refused, say whether Docker and its Compose plugin are there, and
-// leave a request for the root helper.
+// Compose file with the one extra key x-regulus, whose requests are checked:
+// the range of Regulus versions, the address to publish at, the CPU and memory
+// limits and how a backup reads the data), report what it asks for and what is
+// refused, say whether Docker and its Compose plugin are there, and leave a
+// request for the root helper.
 //
 // It does, as the root helper (Helper, run by `regulus apps-apply`): take one
 // request that names one operation of a closed list (runtime.install,
