@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -41,6 +42,8 @@ type seenRecorder struct {
 	closed  bool
 
 	failing bool // the last write failed (writer goroutine only)
+	// writing counts a write taken from pending and not finished (settled).
+	writing atomic.Int32
 	// onWrite, if set, is told how long each write took and whether it worked
 	// (GET /metrics, #389). Writer goroutine only.
 	onWrite func(took time.Duration, err error)
@@ -138,12 +141,14 @@ func (r *seenRecorder) drain() {
 		r.order = r.order[1:]
 		w := r.pending[key]
 		delete(r.pending, key)
+		r.writing.Add(1)
 		r.mu.Unlock()
 
 		ctx, cancel := context.WithTimeout(context.Background(), r.timeout)
 		began := time.Now()
 		err := w(ctx)
 		cancel()
+		r.writing.Add(-1)
 		if r.onWrite != nil {
 			r.onWrite(time.Since(began), err)
 		}
@@ -156,6 +161,25 @@ func (r *seenRecorder) drain() {
 		case err == nil && r.failing:
 			r.failing = false
 			r.log.Info("recording when agents were seen works again")
+		}
+	}
+}
+
+// settled waits until no write is pending or running, or ctx ends. The hub
+// calls it after it disconnected the agents for a database move (#124), so
+// the last "seen" of each is in the copy.
+func (r *seenRecorder) settled(ctx context.Context) {
+	for {
+		r.mu.Lock()
+		n := len(r.order)
+		r.mu.Unlock()
+		if n == 0 && r.writing.Load() == 0 {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(20 * time.Millisecond):
 		}
 	}
 }

@@ -26,6 +26,8 @@ if [ -d /run/systemd/system ]; then
 	systemctl disable --now regulus-agent-apps.path || true
 	systemctl disable --now regulus-power.path || true
 	systemctl disable --now regulus-agent-power.path || true
+	systemctl disable --now regulus-smart.path || true
+	systemctl disable --now regulus-agent-smart.path || true
 	systemctl disable regulus-update-recover.service regulus-update-confirm.service || true
 	systemctl disable --now regulus.service || true
 	systemctl disable --now regulus-agent.service || true

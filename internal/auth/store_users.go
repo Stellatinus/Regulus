@@ -171,6 +171,9 @@ func (s store) deleteSessionByID(ctx context.Context, userID int64, id string) e
 
 // touchSession records that the session was used, at most once a minute.
 func (s store) touchSession(ctx context.Context, tokenHash string, now time.Time) {
+	if s.isFrozen() {
+		return
+	}
 	_, _ = s.db.ExecContext(ctx,
 		`UPDATE sessions SET last_used_at = ? WHERE token_hash = ? AND last_used_at < ?`,
 		now.UTC().Format(timeLayout), tokenHash, now.Add(-sessionTouchEvery).UTC().Format(timeLayout))

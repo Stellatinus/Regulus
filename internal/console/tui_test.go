@@ -22,7 +22,8 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files")
 
 func TestMain(m *testing.M) {
-	lipgloss.SetColorProfile(termenv.Ascii) // no escape codes: the goldens are plain text
+	config.SetTotalMemoryForTesting(func() uint64 { return 0 }) // the tests do not depend on the machine's memory
+	lipgloss.SetColorProfile(termenv.Ascii)                     // no escape codes: the goldens are plain text
 	os.Exit(m.Run())
 }
 
@@ -417,7 +418,7 @@ func TestEnvironmentOverrideIsFlagged(t *testing.T) {
 		return ""
 	}
 	m := New(Options{System: sys, ConfigFile: "testdata/config.yaml", Unicode: true})
-	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 44})
 	m = settle(t, next.(Model), next.(Model).collect())
 	m = sendKey(t, m, rune1('2'))
 	view := m.View()

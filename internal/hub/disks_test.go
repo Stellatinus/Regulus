@@ -129,6 +129,11 @@ func TestTwoDisksWithTheSameSerialAreFlagged(t *testing.T) {
 }
 
 func TestOnlyTheMostRecentMovesAreKept(t *testing.T) {
+	// The cap is lowered so the test does not write thousands of rows; the
+	// eviction is the same one the hub does with 5000.
+	old := maxMoves
+	maxMoves = 20
+	t.Cleanup(func() { maxMoves = old })
 	h := startHub(t)
 	now := time.Now()
 	d := sata("sda", "Z1")
@@ -140,12 +145,12 @@ func TestOnlyTheMostRecentMovesAreKept(t *testing.T) {
 		recordDisks(t, h, agent, now, d)
 	}
 	moves, err := h.DiskMoves(t.Context(), 1000)
-	if err != nil || len(moves) != 1000 {
-		t.Fatalf("moves = %d, %v", len(moves), err)
+	if err != nil || len(moves) != maxMoves {
+		t.Fatalf("moves = %d, %v, want %d", len(moves), err, maxMoves)
 	}
 	var n int
-	if err := h.db.QueryRow(`SELECT COUNT(*) FROM disk_moves`).Scan(&n); err != nil || n > maxMoves {
-		t.Errorf("%d moves stored (%v), want at most %d", n, err, maxMoves)
+	if err := h.db.QueryRow(`SELECT COUNT(*) FROM disk_moves`).Scan(&n); err != nil || n != maxMoves {
+		t.Errorf("%d moves stored (%v), want %d", n, err, maxMoves)
 	}
 }
 

@@ -4,6 +4,7 @@ import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import { useApiList } from "./useApiList";
 import { Notice, StatusBadge, Table } from "./components";
+import { DiskHealth } from "./DiskHealth";
 
 // DisksPanel is what the core shows of a server's physical disks while the
 // Disks plugin is not installed: the device, the name of the disk, its size
@@ -53,6 +54,7 @@ export function DisksPanel({ serverId }: { serverId: string }) {
             ]}
           />
         ))}
+      {disks.kind === "ready" && disks.items.length > 0 && <DiskHealth serverId={serverId} disks={disks.items} />}
     </section>
   );
 }

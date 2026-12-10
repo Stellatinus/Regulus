@@ -64,6 +64,7 @@ func (s *Service) issueReset(ctx context.Context, by string, target User, detail
 	if err := s.store.deleteSessionsOf(ctx, target.ID, ""); err != nil {
 		return "", time.Time{}, err
 	}
+	s.revoke(Revocation{UserID: target.ID, Reason: "password_reset"})
 	if detail == "" {
 		s.RecordCode(ctx, by, EventResetCreated, target.Username, "sessions ended", CodeSessionsEnded)
 	} else {
@@ -127,6 +128,7 @@ func (s *Service) ResetPassword(ctx context.Context, remote, token, password str
 	if _, err := s.store.deletePasskeysOf(ctx, id); err != nil {
 		return err
 	}
+	s.revoke(Revocation{UserID: id, Reason: "password_reset"})
 	att.succeeded()
 	s.RecordCode(ctx, user.Username, EventPasswordReset, user.Username, "reset link used, sessions ended", CodeResetLinkUsed)
 	return nil

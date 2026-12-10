@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"golang.org/x/crypto/ssh"
@@ -343,6 +345,9 @@ func Enable(ctx context.Context, h Host, opts Options) (Result, error) {
 	if h.Euid() != 0 {
 		return res, ErrNotRoot
 	}
+	if err := checkPlatform(h); err != nil {
+		return res, err
+	}
 	opts = withDefaults(opts)
 	if st, err := os.Stat(p(h, opts.AgentDataDir)); err != nil || !st.IsDir() {
 		return res, fmt.Errorf("the agent's data directory %s does not exist, so there is nowhere to hand the key over. Is the agent (or the hub) installed on this machine? Use --agent-data-dir if it is somewhere else", opts.AgentDataDir)
@@ -441,6 +446,18 @@ func Enable(ctx context.Context, h Host, opts Options) (Result, error) {
 	}
 	if err := validateAndReload(ctx, h, sshd, reload); err != nil {
 		return fail(err)
+	}
+
+	// Prove the key works before the private half leaves this machine: a
+	// drop-in that sshd ignores, or a Match block earlier in the file, would
+	// otherwise be found only when an administrator opens a terminal.
+	if handoff != nil {
+		root := strings.TrimSuffix(h.Path("/"), "/")
+		addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(SSHPort(root)))
+		if err := h.SelfTest(ctx, addr, []byte(handoff.PrivateKey), handoff.HostKey); err != nil {
+			return fail(fmt.Errorf("the key was written, but a test login as %s at %s failed (%w), so everything was put back. Check that sshd reads %s (no earlier Match block, no AllowUsers/DenyUsers that excludes %s) and run this again", Username, addr, err, DropInPath, Username))
+		}
+		res.Changes = append(res.Changes, "tested a real login as "+Username)
 	}
 
 	if handoff != nil {

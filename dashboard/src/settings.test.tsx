@@ -136,10 +136,11 @@ describe("Settings, Security", () => {
 describe("Settings", () => {
   it("lists the categories in two groups and opens the one in the address", async () => {
     window.location.hash = "#/settings/appearance";
-    renderAs(<SettingsPage />);
+    renderAs(<SettingsPage />, { ...admin, permissions: [...ADMIN_PERMISSIONS, "tokens.create"] });
     const nav = screen.getByRole("navigation", { name: "Categories of settings" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Account and security",
+      "API reference",
       "Time zone",
       "Appearance and language",
       "Lab",

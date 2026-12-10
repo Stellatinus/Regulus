@@ -14,6 +14,14 @@ func copyOwner(f *os.File, info os.FileInfo) {
 	}
 }
 
+// chownLike gives the file at path the owner and group of info, when that is
+// allowed (root).
+func chownLike(path string, info os.FileInfo) {
+	if st, ok := info.Sys().(*syscall.Stat_t); ok {
+		_ = os.Lchown(path, int(st.Uid), int(st.Gid))
+	}
+}
+
 // matchOwner gives the write-ahead log and the shared-memory file of the
 // database at path the owner of the database. A process running as root that
 // opens a database nobody has open creates them as root, and the hub, which

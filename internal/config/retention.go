@@ -24,6 +24,18 @@ const (
 	MaxRetention Retention = Retention(3650 * 24 * time.Hour)
 )
 
+// The disk health history (#149, docs/disk-health.md): how often a sample of a
+// disk is kept and how long. It is kept long because its use is the lifetime
+// of a disk; the decision is in docs/decisions.md.
+const (
+	DefaultDiskHealthInterval = time.Hour
+	MinDiskHealthInterval     = 15 * time.Minute
+	MaxDiskHealthInterval     = 24 * time.Hour
+	// DefaultDiskHealthRetention is ten years, the longest accepted.
+	DefaultDiskHealthRetention = MaxRetention
+	MinDiskHealthRetention     = Retention(30 * 24 * time.Hour)
+)
+
 // ParseRetention reads "3d", "36h", "90m" or "0".
 func ParseRetention(s string) (Retention, error) {
 	v := strings.TrimSpace(s)

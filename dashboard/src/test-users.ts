@@ -14,6 +14,11 @@ export const CATALOGUE: PermissionInfo[] = [
     description:
       "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved",
   },
+  {
+    id: "inventory.system",
+    description:
+      "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one",
+  },
   { id: "alerts.read", description: "See the alerts and the rules that raise them" },
   { id: "alerts.acknowledge", description: "Acknowledge an alert" },
   { id: "alerts.manage", description: "Change the alert rules" },
@@ -21,9 +26,11 @@ export const CATALOGUE: PermissionInfo[] = [
     id: "backup.create",
     description: "Make and download an encrypted backup of the hub",
   },
+  { id: "backup.restore", description: "Restore a backup kept on the hub" },
   { id: "settings.view", description: "See the system settings of the hub: features, network, database and metrics" },
   { id: "plugins.manage", description: "See the plugin store, and install, update and remove plugins" },
   { id: "apps.manage", description: "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps" },
+  { id: "storage.migrate", description: "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch" },
   {
     id: "core.update",
     description: "Check for, download and choose how to update Regulus",

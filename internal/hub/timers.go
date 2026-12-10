@@ -37,7 +37,11 @@ func (h *Hub) startTimers() {
 	h.rollout.base = tctx
 	h.rollout.mu.Unlock()
 
-	h.timersWG.Add(5)
+	h.timersWG.Add(7)
+	go func() {
+		defer h.timersWG.Done()
+		h.runBackupSchedule(tctx) // the hub's scheduled backups (#651)
+	}()
 	go func() {
 		defer h.timersWG.Done()
 		tick := time.NewTicker(5 * time.Minute)
@@ -67,6 +71,10 @@ func (h *Hub) startTimers() {
 		defer h.timersWG.Done()
 		h.notifier.Run(tctx)
 	}()
+	go func() {
+		defer h.timersWG.Done()
+		h.runSmartPrune(tctx)
+	}()
 }
 
 // timersMayStart reports whether startTimers has anything to do.
@@ -77,7 +85,7 @@ func (h *Hub) timersMayStart() bool {
 }
 
 func (h *Hub) timersMayStartLocked() bool {
-	return h.serveCtx != nil && h.serveCtx.Err() == nil && !h.timersRunning
+	return h.serveCtx != nil && h.serveCtx.Err() == nil && !h.timersRunning && !h.maint.Load()
 }
 
 // endTimers stops the timers and waits for them; Serve calls it on the way out.

@@ -18,6 +18,7 @@ lint:
 
 test:
 	sh scripts/test-install.sh
+	sh scripts/test-realtest.sh
 	sh scripts/test-next-version.sh
 	sh scripts/test-update-recover.sh
 	sh scripts/test-package-plugin.sh
@@ -60,16 +61,24 @@ smoke:
 e2e:
 	REGULUS_E2E=1 go test -race -count=1 -timeout 10m -v ./internal/e2e/
 
-# The dashboard in a real browser (Chromium through Playwright) against the real
-# hub binary with the dashboard built into it and real agents (#390): first
-# admin, sign-in with two factors, the live stream, language, themes, a phone
-# layout, refused sign-ins, no Content-Security-Policy violation. Needs the
-# `playwright` package, resolvable through NODE_PATH, and a Chromium for it:
-#   npm install --global playwright@1.63.0 && playwright install --with-deps chromium
-# A failed scenario leaves a screenshot, a trace and its console in
-# browser-test-artifacts/. See docs/development.md.
+# The dashboard in real browsers (Chromium, Firefox and WebKit through
+# Playwright, #390, #393) against the real hub binary with the dashboard built
+# into it and real agents: first admin, sign-in with two factors, the live
+# stream, language, themes, a phone layout, refused sign-ins, no
+# Content-Security-Policy violation. Each engine runs in its own process, one
+# after the other. Needs the `playwright` package, resolvable through NODE_PATH,
+# and the three browsers:
+#   npm install --global playwright@1.63.0 && playwright install --with-deps chromium firefox webkit
+# BROWSER_ENGINES="chromium" runs one engine only (a shortcut while
+# working on a scenario). A failed scenario leaves a screenshot, a trace and its
+# console in browser-test-artifacts/, named after the engine. See
+# docs/development.md.
+BROWSER_ENGINES ?= chromium firefox webkit
 browser-test: build
-	NODE_PATH="$${NODE_PATH:-$$(npm root -g)}" REGULUS_BIN=bin/regulus node --test scripts/browser-test/dashboard.test.mjs
+	@set -e; for engine in $(BROWSER_ENGINES); do \
+		echo "browser test: $$engine"; \
+		NODE_PATH="$${NODE_PATH:-$$(npm root -g)}" REGULUS_BIN=bin/regulus REGULUS_BROWSER_ENGINE=$$engine node --test scripts/browser-test/dashboard.test.mjs; \
+	done
 
 # The dashboard before and after a change, as screenshots (#847): builds the
 # dashboard and binary of REV (a git worktree) and of the working tree, starts a

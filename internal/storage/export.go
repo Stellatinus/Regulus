@@ -14,7 +14,8 @@ import (
 // The portable export and import of the hub's tables (docs/backup.md). They
 // are the only code that reads the whole schema, and the only one that knows
 // how SQLite and PostgreSQL list their tables, columns and foreign keys, so a
-// backup made on one backend restores on the other (#124 can reuse them).
+// backup made on one backend restores on the other; Copy (#124) reads the source
+// through the same code.
 //
 // What is exported: every table of the schema except the ones that do not
 // belong in a copy: schema_migrations (the import makes it by applying the
@@ -76,11 +77,18 @@ type querier interface {
 // read in one REPEATABLE READ transaction. visit must read the rows to the end
 // before it returns.
 func Export(ctx context.Context, cfg Config, withMetrics bool, visit func(Table, Rows) error) (schema int, err error) {
+	return exportWith(ctx, cfg, func(name string) bool {
+		return !notExported[name] && (withMetrics || !metricsTables[name])
+	}, visit)
+}
+
+// exportWith is Export with the choice of tables made by keep.
+func exportWith(ctx context.Context, cfg Config, keep func(string) bool, visit func(Table, Rows) error) (schema int, err error) {
 	if err := cfg.Validate(); err != nil {
 		return 0, err
 	}
 	if cfg.IsPostgres() {
-		return exportPostgres(ctx, cfg, withMetrics, visit)
+		return exportPostgres(ctx, cfg, keep, visit)
 	}
 	tmp, err := os.MkdirTemp(cfg.DataDir, ".backup-")
 	if err != nil {
@@ -96,10 +104,10 @@ func Export(ctx context.Context, cfg Config, withMetrics bool, visit func(Table,
 		return 0, err
 	}
 	defer func() { _ = db.Close() }()
-	return exportFrom(ctx, db, false, withMetrics, visit)
+	return exportFrom(ctx, db, false, keep, visit)
 }
 
-func exportPostgres(ctx context.Context, cfg Config, withMetrics bool, visit func(Table, Rows) error) (int, error) {
+func exportPostgres(ctx context.Context, cfg Config, keep func(string) bool, visit func(Table, Rows) error) (int, error) {
 	db, err := openPool(cfg)
 	if err != nil {
 		return 0, err
@@ -116,10 +124,10 @@ func exportPostgres(ctx context.Context, cfg Config, withMetrics bool, visit fun
 		return 0, err
 	}
 	defer tx.Rollback() //nolint:errcheck // read only
-	return exportFrom(ctx, tx, true, withMetrics, visit)
+	return exportFrom(ctx, tx, true, keep, visit)
 }
 
-func exportFrom(ctx context.Context, q querier, postgres, withMetrics bool, visit func(Table, Rows) error) (int, error) {
+func exportFrom(ctx context.Context, q querier, postgres bool, keep func(string) bool, visit func(Table, Rows) error) (int, error) {
 	var v sql.NullInt64
 	if err := q.QueryRowContext(ctx, `SELECT MAX(version) FROM schema_migrations`).Scan(&v); err != nil {
 		return 0, fmt.Errorf("read the schema version: %w", err)
@@ -129,7 +137,7 @@ func exportFrom(ctx context.Context, q querier, postgres, withMetrics bool, visi
 		return 0, err
 	}
 	for _, t := range tables {
-		if notExported[t.Name] || (metricsTables[t.Name] && !withMetrics) {
+		if !keep(t.Name) {
 			continue
 		}
 		rows, err := q.QueryContext(ctx, `SELECT `+quoteList(t.Columns)+` FROM `+quoteIdent(t.Name))

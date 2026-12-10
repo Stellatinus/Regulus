@@ -29,6 +29,9 @@ tags:
 paths:
   /healthz:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       summary: Health check
       security: []
       responses:
@@ -39,6 +42,9 @@ paths:
               schema: { type: string, examples: [ok] }
   /api/database:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: Whether the database answers
       description: >
@@ -57,8 +63,13 @@ paths:
                 required: [ok]
                 properties:
                   ok: { type: boolean }
+                  maintenance: { type: boolean, description: "Present and true only while the hub moves its database (#124); changes are refused with 503 maintenance." }
   /api/database/check:
     post:
+      x-regulus-permission:
+        - settings.view
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Check the database now, as `regulus db check` does (needs settings.view)
       description: |
@@ -99,6 +110,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/auth/me:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: Who is logged in, and whether the first-run setup is pending
       security: []
@@ -110,6 +124,9 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
   /api/auth/setup:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: Create the first admin and log in
       description: |
@@ -148,6 +165,9 @@ paths:
         "503": { $ref: "#/components/responses/Busy" }
   /api/auth/login:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: Log in with username and password
       security: []
@@ -191,6 +211,9 @@ paths:
         "503": { $ref: "#/components/responses/Busy" }
   /api/auth/login/two-factor:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: Finish a login with the second factor
       description: |
@@ -239,6 +262,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/auth/logout:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: End the session
       security: []
@@ -252,6 +278,9 @@ paths:
           description: The session is closed and the cookie cleared.
   /api/auth/reset:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [auth]
       summary: Choose a new password with a one-time reset token
       description: |
@@ -366,6 +395,10 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/agents/listener:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Whether remote agents can connect, and where (needs servers.read)
       description: |
@@ -382,6 +415,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Turn remote agents on (needs servers.manage)
       description: |
@@ -416,6 +453,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
     delete:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Turn remote agents off (needs servers.manage and a recent proof of the password)
       description: |
@@ -440,6 +481,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/enrollment-tokens/{id}:
     delete:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Cancel a pending enrollment token (needs servers.manage)
       description: |
@@ -464,6 +509,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/enrollment-tokens:
     get:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Enrollment tokens that can still be used (needs servers.manage)
       description: |
@@ -489,6 +538,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Make a one-time token to enroll a remote agent (needs servers.manage)
       description: |
@@ -544,6 +597,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates:
     get:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: What the hub knows about updates of Regulus (needs core.update)
       description: |
@@ -561,6 +618,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/updates/settings:
     put:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [updates]
       summary: Choose the update mode and channel (needs core.update)
       description: |
@@ -595,6 +656,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/updates/check:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: Ask the release server for new releases now (needs core.update)
       description: |
@@ -630,6 +695,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/download:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: Download and check the newest release (needs core.update)
       description: |
@@ -665,6 +734,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/host/repair:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [updates]
       summary: Create the units, directories and settings this version needs and the machine lacks (needs core.update)
       description: |
@@ -705,6 +778,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/apply:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [updates]
       summary: Install the downloaded release (needs core.update)
       description: |
@@ -753,6 +830,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/rollout:
     get:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: The servers that run an older version, and the last rollout (needs core.update)
       description: |
@@ -771,6 +852,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [updates]
       summary: Update the servers to the version of the hub (needs core.update)
       description: |
@@ -821,6 +906,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/rollout/stop:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: Stop offering the update to more servers (needs core.update)
       description: Servers that already received the update finish it. The body must be empty (`{}`).
@@ -840,6 +929,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/updates/apt:
     get:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: The packages of the connected servers, and the last apt run (needs core.update)
       description: |
@@ -862,6 +955,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/updates/apt/refresh:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: Refresh the package lists of the chosen servers (needs core.update)
       description: |
@@ -900,6 +997,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/apt/apply:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [updates]
       summary: Upgrade the packages of the chosen servers (needs core.update and a recent proof of the password)
       description: |
@@ -962,6 +1063,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/updates/apt/stop:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [updates]
       summary: Visit no more servers in the current apt run (needs core.update)
       description: The server being worked on finishes; the others are `skipped`. The body must be empty (`{}`).
@@ -981,6 +1086,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/alerts:
     get:
+      x-regulus-permission:
+        - alerts.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The alerts, newest first (needs alerts.read)
       description: >-
@@ -1009,6 +1118,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/alerts/{id}/acknowledge:
     post:
+      x-regulus-permission:
+        - alerts.acknowledge
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Acknowledge an open alert (needs alerts.acknowledge)
       description: >-
@@ -1029,6 +1142,10 @@ paths:
         "409": { description: "The alert is not open: acknowledged already, or resolved (code alert_not_open)." }
   /api/alerts/channels:
     get:
+      x-regulus-permission:
+        - alerts.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The delivery channels of the alerts (needs alerts.manage)
       description: >-
@@ -1048,6 +1165,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     post:
+      x-regulus-permission:
+        - alerts.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Make a channel (needs alerts.manage and a recent proof of the password)
       description: >-
@@ -1081,6 +1202,10 @@ paths:
         "409": { description: Another channel has that name (alert_channel_name_taken). }
   /api/alerts/channels/{id}:
     patch:
+      x-regulus-permission:
+        - alerts.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Change a channel (needs alerts.manage and a recent proof of the password)
       description: >-
@@ -1106,6 +1231,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: Another channel has that name (alert_channel_name_taken). }
     delete:
+      x-regulus-permission:
+        - alerts.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Delete a channel (needs alerts.manage and a recent proof of the password)
       parameters:
@@ -1117,6 +1246,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/alerts/channels/{id}/test:
     post:
+      x-regulus-permission:
+        - alerts.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Send one test message through a channel (needs alerts.manage and a recent proof of the password)
       description: >-
@@ -1141,6 +1274,10 @@ paths:
         "502": { description: The message could not be delivered. }
   /api/alerts/rules:
     get:
+      x-regulus-permission:
+        - alerts.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The rule of every condition (needs alerts.read)
       responses:
@@ -1155,6 +1292,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/alerts/rules/{condition}:
     patch:
+      x-regulus-permission:
+        - alerts.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Change the rule of a condition (needs alerts.manage)
       description: >-
@@ -1194,6 +1335,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/backup:
     post:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Make and download an encrypted backup of the hub (needs backup.create and a recent proof of the password)
       description: |
@@ -1231,8 +1376,283 @@ paths:
         "404": { description: "Backups are not available (code backup_unavailable)." }
         "409": { description: "A backup is being made (code backup_busy)." }
         "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
+  /api/backup/schedule:
+    get:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [accounts]
+      summary: The schedule of the hub's own backups, the kept files and the last restore (needs backup.create)
+      description: |
+        #651, docs/backup.md "Scheduled and pre-update backups". Never carries
+        the passphrase, only whether one is stored (sealed with secret.key).
+      responses:
+        "200":
+          description: The status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  schedule:
+                    type: object
+                    properties:
+                      enabled: { type: boolean }
+                      time: { type: string, example: "03:30" }
+                      keep: { type: integer, minimum: 1, maximum: 90 }
+                  passphrase_set: { type: boolean }
+                  postgres: { type: boolean }
+                  last: { type: object, nullable: true }
+                  next: { type: string, format: date-time, nullable: true }
+                  files:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        kind: { type: string, enum: [scheduled, pre-update] }
+                        size: { type: integer }
+                        created_at: { type: string, format: date-time }
+                  restore: { type: object, nullable: true, description: "The result of the last restore from the dashboard (outcome restored or failed, reason, file, previous_data, previous_schema)." }
+                  restore_pending: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Backups are not available (code backup_unavailable)." }
+    put:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Change the schedule and its passphrase (needs backup.create and a recent proof of the password)
+      description: |
+        `passphrase` absent keeps the stored one, an empty string removes it and
+        turns the schedule off, anything else (at least 12 characters) replaces
+        it. Audited as `backup_schedule_changed`, without the passphrase.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, time, keep]
+              properties:
+                enabled: { type: boolean }
+                time: { type: string, example: "03:30" }
+                keep: { type: integer, minimum: 1, maximum: 90 }
+                passphrase: { type: string, maxLength: 1024 }
+      responses:
+        "200": { description: The new status (as GET). }
+        "400": { description: "Code backup_schedule_invalid or passphrase_short." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "The schedule cannot be on without a passphrase (code backup_no_passphrase)." }
+  /api/backup/run:
+    post:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Make a scheduled backup now (needs backup.create and a recent proof of the password)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: "The kept file: {name, kind, size, created_at}." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "Code backup_busy or backup_no_passphrase." }
+        "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
+  /api/backups/{name}:
+    get:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Download a backup kept on the hub (needs backup.create and a recent proof of the password)
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The encrypted file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not a kept backup (code backup_not_found)." }
+  /api/backups/{name}/restore:
+    post:
+      x-regulus-permission:
+        - backup.restore
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Restore a kept backup; the hub restarts (needs backup.restore and a recent proof of the password)
+      description: |
+        #651, docs/backup.md "Restore from the dashboard: design". The file is
+        decrypted and checked while the hub runs; nothing changes if that fails.
+        Then the hub answers 202, stops, restores in its restore mode (staging,
+        then a swap that keeps the previous data in restore-old-<time>/) and
+        starts again in the same process. Every session ends.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passphrase: { type: string, maxLength: 1024, description: "Empty for the stored passphrase." }
+      responses:
+        "202": { description: "{state: restarting, backup_created_at, backup_version}." }
+        "400": { description: "Code backup_wrong_passphrase, backup_schema_newer or backup_invalid." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Code backup_not_found." }
+        "409": { description: "Code backup_busy, restore_pending, restore_not_now or restore_standby." }
+  /api/database/migration:
+    get:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [accounts]
+      summary: The move of the database to the other backend (needs storage.migrate)
+      description: |
+        Where the move stands (#124, docs/database.md "Moving to the other
+        database"): `phase` is `idle`, `running`, `verified`, `failed` or
+        `switch_prepared`; `maintenance` is true while the hub refuses changes
+        (every request under /api/ but GET, the move's own routes, logout and
+        the proof of the password answers 503 with code `maintenance`, and
+        agents are disconnected and refused until it ends). Never carries the
+        target's password.
+      responses:
+        "200":
+          description: The state.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MigrationStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+    post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Start the move (needs storage.migrate and a recent proof of the password)
+      description: |
+        Runs every check; when all pass the hub goes into maintenance and copies
+        in the background (poll GET). The password of a PostgreSQL target is
+        sent here once and kept in the hub's memory only, until the switch is
+        prepared or the move cancelled. The source is never changed. Audit:
+        `database_migration_started`, then `database_migration_verified` or
+        `database_migration_failed` (a failed copy ends the maintenance).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MigrationRequest" }
+      responses:
+        "202":
+          description: Started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MigrationStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+        "409": { description: "A move is already in progress (code migration_busy), or a check failed (code migration_checks_failed, with `checks`)." }
+  /api/database/migration/check:
+    post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [accounts]
+      summary: Run the checks of a move without starting it (needs storage.migrate)
+      description: |
+        Backends differ, the source schema is current, the target answers with
+        the privileges the hub needs, the target is empty (or a SQLite file is
+        to be moved aside), the free space, no update or rollout, no other hub
+        on the database. Changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MigrationRequest" }
+      responses:
+        "200":
+          description: Every check, failed ones included.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  checks: { type: array, items: { $ref: "#/components/schemas/MigrationCheck" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+  /api/database/migration/cancel:
+    post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [accounts]
+      summary: Stop or give up the move and leave maintenance (needs storage.migrate)
+      description: |
+        A running copy is stopped (the target stays as it was); a verified copy
+        or a prepared switch is given up (the copy stays in the target, which
+        is then not empty). Audit: `database_migration_cancelled`.
+      responses:
+        "200":
+          description: The state afterwards.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MigrationStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+  /api/database/migration/switch:
+    post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Prepare the switch to the verified copy (needs storage.migrate and a recent proof of the password)
+      description: |
+        The hub cannot write /etc/regulus/regulus.env nor restart itself: it
+        writes the target's settings to `database-switch.json` in its data
+        directory (0600) and answers with `switch_command`, which an
+        administrator runs as root (`sudo regulus db switch`): it checks the
+        copy, writes the settings and restarts the hub. The hub stays in
+        maintenance until then. Audit: `database_switch_prepared`.
+      responses:
+        "200":
+          description: Prepared.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MigrationStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not available (code migration_unavailable)." }
+        "409": { description: "There is no verified copy (code migration_not_verified)." }
   /api/certificates:
     get:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: When the hub's certificates end, with warnings (needs servers.manage)
       description: |
@@ -1251,6 +1671,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/agents:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Connected agents, ordered by id
       description: |
@@ -1273,6 +1697,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/agents/{id}:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: One connected agent
       parameters:
@@ -1286,6 +1714,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Rename a remote agent (needs servers.manage)
       description: An empty name goes back to showing the host name. The built-in agent cannot be renamed (404).
@@ -1309,6 +1741,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Revoke a remote agent (needs servers.manage)
       description: |
@@ -1332,6 +1768,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/agents/{id}/metrics:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Recent metrics of an agent, or a stored range with from and to
       description: |
@@ -1415,6 +1855,10 @@ paths:
         "409": { description: "Both stored tiers are turned off (code history_off)." }
   /api/agents/{id}/disks:
     get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The physical disks of a server and their identity (needs inventory.read)
       description: |
@@ -1451,8 +1895,89 @@ paths:
                     items: { $ref: "#/components/schemas/Disk" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/agents/{id}/inventory:
+    get:
+      x-regulus-permission:
+        - inventory.system
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: The latest inventory of a server (needs inventory.system)
+      description: |
+        What the server's agent last read about the machine, without
+        privileges (#62, docs/inventory.md): network (interfaces, addresses,
+        MAC, routes, DNS, listening ports), hardware (CPU, memory, block
+        devices, PCI and USB devices, firmware tables, virtualization, boot,
+        kernel and OS), drivers, local accounts and groups, and configuration
+        (packages, pending updates, services, timers, cron, firewall, a fixed
+        list of sshd settings, mounts, a fixed list of kernel parameters). It
+        is served from the hub's copy, so it is there while the server is
+        offline. `state` is `reported` (a connected agent that sends it),
+        `not_reported` (a connected agent older than the inventory) or
+        `offline`. `snapshot` is the `InventorySnapshot` of
+        proto/regulus/agent/v1 in the protobuf JSON form (field names as in
+        the .proto, 64-bit numbers as strings, empty fields left out), or
+        null when none is stored. Every read is written to the audit log
+        (`inventory_read`).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The inventory.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inventory" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/inventory/refresh:
+    post:
+      x-regulus-permission:
+        - inventory.system
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Ask the agent for a new inventory now (needs inventory.system)
+      description: |
+        Sends the command InventoryRefresh, waits for the snapshot (at most
+        two minutes) and answers with it, as GET does. Refused with 409 when
+        the server is not connected (`inventory_offline`), is connected only
+        to be updated (`inventory_update_only`), or its agent does not report
+        an inventory (`inventory_not_supported`); 502 `inventory_failed` and
+        504 `inventory_timeout` when the agent did not deliver. Every request
+        is written to the audit log (`inventory_refresh`, with the outcome).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The new inventory.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Inventory" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: The agent cannot be asked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "502":
+          description: The agent could not collect it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "504":
+          description: The agent did not send it in time.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/agents/{id}/ssh:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The SSH state of a server, for the terminal (needs servers.read)
       description: |
@@ -1502,6 +2027,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/agents/{id}/power:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Whether a server can be restarted or shut down, and any stop in progress (needs servers.read)
       description: |
@@ -1538,6 +2067,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/agents/{id}/restart:
     post:
+      x-regulus-permission:
+        - servers.power
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Restart a server (needs servers.power and a recent proof of the password)
       description: |
@@ -1580,6 +2113,10 @@ paths:
         "409": { description: The server cannot do it now (see the codes above). }
   /api/agents/{id}/shutdown:
     post:
+      x-regulus-permission:
+        - servers.power
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Shut a server down (needs servers.power and a recent proof of the password)
       description: |
@@ -1617,6 +2154,10 @@ paths:
         "409": { description: The server cannot do it now (see the codes above). }
   /api/agents/{id}/units/repair:
     post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: Repair the Regulus units an agent lacks (needs core.update and a recent proof of the password)
       description: |
@@ -1666,6 +2207,10 @@ paths:
         "502": { description: The agent refused or failed (`units_failed`). }
   /api/agents/{id}/terminal/ticket:
     post:
+      x-regulus-permission:
+        - terminal.open
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [agents]
       summary: A one-time ticket to open a terminal on a server (needs terminal.open and a recent proof of the password)
       description: |
@@ -1707,6 +2252,10 @@ paths:
         "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub); see `Retry-After`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/agents/{id}/terminal:
     get:
+      x-regulus-permission:
+        - terminal.open
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [agents]
       summary: A terminal on a server, over WebSocket (needs terminal.open and a ticket)
       description: |
@@ -1747,6 +2296,10 @@ paths:
         "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/disks/moves:
     get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Disks that moved between servers, newest first (needs inventory.read)
       description: |
@@ -1784,8 +2337,153 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  # Disk health (#149, docs/disk-health.md).
+  /api/agents/{id}/smart:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: The S.M.A.R.T. health of a server's disks (needs inventory.read; audited)
+      description: |
+        What the server last said about reading its disks (state) and the last
+        reading of each disk it reported, by identity key. The values are as
+        the drive reported them, each with its source attribute. state is
+        not_reported for an agent that never sent a health report (older than
+        #149, or not connected since). Every read is written to the audit log
+        (disk_health_read).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The health of the server's disks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agent, state, disks]
+                properties:
+                  agent: { type: string }
+                  state:
+                    type: string
+                    description: ok, no_helper, not_granted, smartctl_missing, helper_failed, disabled or not_reported; a newer value is shown as it is.
+                  smart_version: { type: integer }
+                  message: { type: string }
+                  reported_at: { type: string, format: date-time }
+                  disks:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, device, status, values, read_at, current]
+                      properties:
+                        key: { type: string, description: The identity key of the disk (docs/disks.md). }
+                        device: { type: string }
+                        vendor: { type: string }
+                        model: { type: string }
+                        transport: { type: string }
+                        size_bytes: { type: integer }
+                        status: { type: string, description: "ok, no_smart, standby or error." }
+                        protocol: { type: string }
+                        verdict: { type: string, description: "passed, failed, or empty when the drive reports none." }
+                        message: { type: string }
+                        block_size: { type: integer }
+                        read_at: { type: string, format: date-time }
+                        current: { type: boolean, description: In the server's last report. }
+                        values:
+                          type: array
+                          items:
+                            type: object
+                            required: [metric, source, raw]
+                            properties:
+                              metric: { type: string }
+                              source: { type: string, description: "The attribute it comes from, such as ata:5 or nvme:media_errors." }
+                              raw: { type: integer }
+                              normalized: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/smart/history:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: The S.M.A.R.T. history of one disk (needs inventory.read; audited)
+      description: |
+        The samples the hub kept of one disk between from and to, oldest
+        first: one every disk_health_interval, one a day after 90 days, for
+        disk_health_retention. When the range holds more than points, evenly
+        spread samples are returned (the first and the last always) and
+        thinned is true. Every read is written to the audit log
+        (disk_health_read), with the server and the device, never the key.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          description: The identity key of the disk, as GET /api/agents/{id}/smart gives it.
+          schema: { type: string, maxLength: 512 }
+        - name: from
+          in: query
+          description: Start (RFC 3339); default the beginning.
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: End (RFC 3339); default now.
+          schema: { type: string, format: date-time }
+        - name: points
+          in: query
+          description: The most points returned, from 2 to 5000 (default 500).
+          schema: { type: integer, minimum: 2, maximum: 5000 }
+      responses:
+        "200":
+          description: The history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, agent, device, from, to, points, sources, total, thinned, interval_seconds, retention_days]
+                properties:
+                  key: { type: string }
+                  agent: { type: string, description: The server that last reported the disk. }
+                  device: { type: string }
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  total: { type: integer }
+                  thinned: { type: boolean }
+                  interval_seconds: { type: integer }
+                  retention_days: { type: integer }
+                  sources:
+                    type: object
+                    additionalProperties: { type: string }
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, values]
+                      properties:
+                        at: { type: string, format: date-time }
+                        verdict: { type: string }
+                        block_size: { type: integer }
+                        values:
+                          type: object
+                          additionalProperties: { type: integer }
+                        normalized:
+                          type: object
+                          additionalProperties: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/plugins:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: The state of the plugins of the hub and of the agents (needs servers.read)
       description: |
@@ -1809,6 +2507,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/plugins/ui:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: The installed plugins that have a page in the dashboard (any logged-in user)
       description: |
@@ -1853,6 +2554,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/plugins/{id}/ui:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: The page of a plugin, for a sandboxed frame (any logged-in user)
       description: |
@@ -1883,6 +2587,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/plugins/{id}/module:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: The module file of a plugin (any logged-in user)
       description: |
@@ -1904,6 +2611,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/plugins/{id}/call:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: The read door of a plugin's page (the plugin must request the permission and the person must hold the core one)
       description: |
@@ -1944,6 +2654,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/apps:
     get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: The container runtime and the installed apps (needs apps.manage)
       description: |
@@ -1970,6 +2684,10 @@ paths:
         "409": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/runtimes:
     get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: What every connected machine has for apps, in one answer (needs apps.manage)
       description: |
@@ -1991,6 +2709,10 @@ paths:
         "409": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/refresh:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Ask the helper to look at the daemon and the apps again (needs apps.manage)
       description: Runs the helper's `apps.refresh` and answers with the new overview. It changes nothing on the machine.
@@ -2009,6 +2731,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/runtime/install:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [apps]
       summary: Install Docker and its Compose plugin (needs apps.manage and a recent proof of the password)
       description: |
@@ -2035,6 +2761,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/automated/analyze:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Read a public GitHub repository for an automated app (needs apps.manage)
       description: |
@@ -2078,6 +2808,10 @@ paths:
           description: GitHub did not answer as expected; `code` is `github_unavailable`.
   /api/apps/automated/render:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Turn the values of an automated app into a Compose file and check it (needs apps.manage)
       description: |
@@ -2130,6 +2864,10 @@ paths:
           description: The template or the values cannot make a file; `code` is `automated_render_invalid`.
   /api/apps/custom/check:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Check the administrator's own Compose file (needs apps.manage)
       description: |
@@ -2157,6 +2895,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/apps/custom:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [apps]
       summary: Install the administrator's own Compose file as an app (needs apps.manage and a recent proof of the password)
       description: |
@@ -2188,6 +2930,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}/start:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Start an app (needs apps.manage)
       description: Runs `docker compose up -d` on the app's project, so a container removed by hand is made again. Recorded in the audit log (`app_started`).
@@ -2204,6 +2950,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}/stop:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Stop an app (needs apps.manage)
       description: Runs `docker compose stop` on the app's project. Recorded in the audit log (`app_stopped`).
@@ -2220,6 +2970,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}/restart:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [apps]
       summary: Restart an app (needs apps.manage)
       description: Runs `docker compose restart` on the app's project. Recorded in the audit log (`app_restarted`).
@@ -2236,6 +2990,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}:
     delete:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [apps]
       summary: Remove an app (needs apps.manage and a recent proof of the password)
       description: |
@@ -2261,6 +3019,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/store:
     get:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: The plugin store - the sources and the plugins they offer (needs plugins.manage)
       description: |
@@ -2289,6 +3051,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/store/progress:
     get:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: Where the install, update or removal in progress is (needs plugins.manage)
       description: |
@@ -2328,6 +3094,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/store/apps/{id}/install:
     post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [apps]
       summary: Install an app of the store (needs apps.manage and a recent proof of the password)
       description: |
@@ -2372,6 +3142,10 @@ paths:
         "504": { $ref: "#/components/responses/AppsRefused" }
   /api/store/plugins/{id}/install:
     post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [plugins]
       summary: Install a plugin from a source (needs plugins.manage and a recent proof of the password)
       description: |
@@ -2410,6 +3184,10 @@ paths:
         "504": { $ref: "#/components/responses/StoreRefused" }
   /api/store/plugins/{id}/update:
     post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [plugins]
       summary: Update an installed plugin (needs plugins.manage and a recent proof of the password)
       description: |
@@ -2441,6 +3219,10 @@ paths:
         "504": { $ref: "#/components/responses/StoreRefused" }
   /api/store/plugins/{id}:
     delete:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [plugins]
       summary: Remove an installed plugin (needs plugins.manage and a recent proof of the password)
       description: |
@@ -2471,6 +3253,10 @@ paths:
         "504": { $ref: "#/components/responses/StoreRefused" }
   /api/store/plugins/{id}/diagnosis:
     get:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [plugins]
       summary: What is wrong with a plugin's directory, before anything changes (needs plugins.manage)
       description: |
@@ -2494,6 +3280,10 @@ paths:
         "409": { $ref: "#/components/responses/StoreRefused" }
   /api/store/plugins/{id}/repair:
     post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [plugins]
       summary: Repair a plugin the store cannot act on (needs plugins.manage and a recent proof of the password)
       description: |
@@ -2530,6 +3320,10 @@ paths:
         "504": { $ref: "#/components/responses/StoreRefused" }
   /api/stream:
     get:
+      x-regulus-permission:
+        - servers.read
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [agents]
       summary: Live updates over WebSocket
       description: |
@@ -2562,6 +3356,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/layout:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [dashboard]
       summary: Dashboard layout of the logged-in user
       responses:
@@ -2572,6 +3369,9 @@ paths:
               schema: { $ref: "#/components/schemas/Layout" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     put:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [dashboard]
       summary: Save the dashboard layout of the logged-in user
       description: The hub stores any JSON value up to 64 KiB without interpreting it.
@@ -2597,6 +3397,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/me/quick-commands:
     get:
+      x-regulus-permission:
+        - terminal.open
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [dashboard]
       summary: Terminal quick commands of the logged-in user (needs terminal.open)
       description: |
@@ -2614,6 +3418,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
+      x-regulus-permission:
+        - terminal.open
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [dashboard]
       summary: Replace the terminal quick commands of the logged-in user (needs terminal.open)
       description: |
@@ -2668,6 +3476,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/users:
     get:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: List the accounts (needs users.manage)
       responses:
@@ -2681,6 +3493,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Create an account with an initial password (needs users.manage)
       requestBody:
@@ -2711,6 +3527,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/users/{username}:
     patch:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Change the role of an account or disable or enable it (needs users.manage)
       description: |
@@ -2744,6 +3564,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
     delete:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Delete an account and its sessions (needs users.manage)
       description: |
@@ -2769,6 +3593,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/users/{username}/reset:
     post:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Make a one-time password reset token for an account (needs users.manage)
       description: |
@@ -2804,6 +3632,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/audit:
     get:
+      x-regulus-permission:
+        - audit.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Account events, newest first, filtered on the server (needs audit.read)
       description: >-
@@ -2863,6 +3695,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/account/profile:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: The own first name, last name, email address and whether there is a picture
       description: A new account has an empty profile. All of it is optional and none of it is used to sign in.
@@ -2874,6 +3709,9 @@ paths:
               schema: { $ref: "#/components/schemas/Profile" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     patch:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Change the own first name, last name or email address
       description: |
@@ -2896,6 +3734,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/account/picture:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: The own profile picture
       description: The image as it was stored, with its own content type (`image/png` or `image/jpeg`), `nosniff` and a sandboxing policy. 404 when there is none.
@@ -2908,6 +3749,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
     put:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Set the own profile picture
       description: |
@@ -2935,6 +3779,9 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
     delete:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Remove the own profile picture
       description: Needs a JSON body (`{}`). Removing none is not an error. Audited as `user_picture_removed`.
@@ -2949,6 +3796,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/users/{username}/profile:
     get:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Another account's profile (needs users.manage)
       parameters:
@@ -2963,6 +3814,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Change another account's names or email (needs users.manage and a recent proof of the password)
       parameters:
@@ -2984,6 +3839,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/users/{username}/picture:
     get:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Another account's picture (needs users.manage)
       parameters:
@@ -2998,6 +3857,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Remove another account's picture (needs users.manage and a recent proof of the password)
       description: For a picture that should not be there. Needs a JSON body (`{}`).
@@ -3016,6 +3879,9 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/account/password:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Change the own password
       description: |
@@ -3051,6 +3917,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/account/reauth:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Confirm the password again (step-up re-authentication)
       description: |
@@ -3086,6 +3955,9 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/account/sessions:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Active sessions of the logged-in user
       responses:
@@ -3099,6 +3971,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/account/sessions/{id}:
     delete:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: End one of the own sessions
       parameters:
@@ -3223,6 +4098,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/account/two-factor:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Two-factor state of the logged-in user
       responses:
@@ -3234,6 +4112,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
   /api/account/two-factor/setup:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Start setting up two-factor authentication
       description: |
@@ -3275,6 +4156,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/account/two-factor/enable:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Confirm the setup with a code and turn two-factor on
       description: Returns the ten recovery codes. They are shown only this once.
@@ -3308,6 +4192,9 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/account/two-factor/disable:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Turn two-factor off
       description: Needs the password and a code (or a recovery code). Refused while the hub requires two-factor for the user.
@@ -3339,6 +4226,9 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/account/two-factor/recovery-codes:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Make new recovery codes
       description: Needs the password and a code (or a recovery code). The old codes stop working.
@@ -3373,6 +4263,10 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/users/{username}/two-factor:
     delete:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Remove the second factor of a user (needs users.manage)
       description: >-
@@ -3393,6 +4287,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/settings/security:
     get:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Who must use two-factor authentication or a passkey (needs users.manage)
       responses:
@@ -3404,6 +4302,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Change who must use two-factor authentication or a passkey (needs users.manage)
       description: |
@@ -3440,6 +4342,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/settings/terminal-http:
     get:
+      x-regulus-permission:
+        - settings.view
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Whether the terminal may be opened over plain HTTP (needs settings.view)
       responses:
@@ -3451,6 +4357,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
+      x-regulus-permission:
+        - users.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Allow or forbid the terminal over plain HTTP (needs users.manage)
       description: |
@@ -3480,6 +4390,11 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/tokens:
     get:
+      x-regulus-permission:
+        - tokens.create
+        - tokens.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: The own API tokens (needs tokens.create), or everybody's with all=true (needs tokens.manage)
       description: A token is never shown again after it was made; the list has its first eight characters (`prefix`). Revoked tokens stay in the list with `revoked_at`.
@@ -3500,6 +4415,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      x-regulus-permission:
+        - tokens.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Make an API token (needs tokens.create and a recent password confirmation)
       description: >
@@ -3542,6 +4461,11 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/tokens/{id}:
     delete:
+      x-regulus-permission:
+        - tokens.create
+        - tokens.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Revoke an API token (the own, or anybody's with tokens.manage)
       security:
@@ -3564,6 +4488,11 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/roles:
     get:
+      x-regulus-permission:
+        - users.manage
+        - roles.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: The roles and the permissions that exist (needs users.manage or roles.manage)
       description: The built-in roles first (admin, operator, viewer), then the custom ones.
@@ -3585,6 +4514,10 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      x-regulus-permission:
+        - roles.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Create a custom role (needs roles.manage)
       description: You can give a role only permissions you hold yourself.
@@ -3618,6 +4551,10 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/roles/{name}:
     patch:
+      x-regulus-permission:
+        - roles.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Rename a custom role or change its description or permissions (needs roles.manage)
       parameters:
@@ -3655,6 +4592,10 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
     delete:
+      x-regulus-permission:
+        - roles.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Delete a custom role (needs roles.manage)
       parameters:
@@ -3678,6 +4619,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/openapi.yaml:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       summary: This document
       responses:
         "200":
@@ -3767,6 +4711,67 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    MigrationRequest:
+      type: object
+      required: [target]
+      properties:
+        target:
+          type: object
+          required: [type]
+          properties:
+            type: { type: string, enum: [sqlite, postgres] }
+            host: { type: string }
+            port: { type: integer, default: 5432 }
+            name: { type: string, default: regulus }
+            user: { type: string, default: regulus }
+            password: { type: string, description: Sent once; never stored by the hub before the switch is prepared, never returned. }
+            sslmode: { type: string, default: prefer }
+            sslrootcert: { type: string }
+            schema: { type: string }
+        move_aside: { type: boolean, description: A SQLite target that already has regulus.db renames it instead of stopping. }
+    MigrationCheck:
+      type: object
+      required: [id, state, detail]
+      properties:
+        id: { type: string, enum: [backends, source_schema, target, target_empty, disk_space, busy, redundancy] }
+        state: { type: string, enum: [ok, warn, fail, skipped] }
+        detail: { type: string, description: An English sentence (the database's own words when it refused). }
+    MigrationStatus:
+      type: object
+      required: [phase, maintenance, current, current_type]
+      properties:
+        phase: { type: string, enum: [idle, running, verified, failed, switch_prepared] }
+        maintenance: { type: boolean }
+        current: { type: string, description: The database the hub runs on, without the password. }
+        current_type: { type: string, enum: [sqlite, postgres] }
+        target: { type: string }
+        actor: { type: string }
+        started_at: { type: string, format: date-time }
+        checks: { type: array, items: { $ref: "#/components/schemas/MigrationCheck" } }
+        progress:
+          type: object
+          properties:
+            table: { type: string }
+            index: { type: integer }
+            tables: { type: integer }
+            rows: { type: integer }
+        result:
+          type: object
+          properties:
+            schema: { type: integer }
+            rows: { type: integer }
+            seconds: { type: number }
+            moved_aside: { type: string }
+            tables:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  rows: { type: integer }
+                  checksum: { type: string }
+        error: { type: string }
+        switch_command: { type: string, example: "sudo regulus db switch" }
     DatabaseCheck:
       type: object
       required: [engine, ok, checks, checked_at]
@@ -4362,6 +5367,22 @@ components:
           type: object
           description: For `helper_failed`, `helper_code` is the root helper's own code (`not_verified`, `incompatible`, `yanked`, `checksum`, `unsafe_package`, `bad_manifest`, `already_installed`, `not_installed`, `source_mismatch`, `hand_installed`, `plugins_dir`, `bad_request`, `unknown_source`, `internal`).
           additionalProperties: true
+    Inventory:
+      type: object
+      required: [agent, connected, state, can_refresh, collected_at, received_at, snapshot]
+      properties:
+        agent: { type: string }
+        connected: { type: boolean }
+        state: { type: string, enum: [reported, not_reported, offline] }
+        can_refresh: { type: boolean }
+        inventory_version: { type: integer }
+        trigger: { type: string, enum: [request, change, start] }
+        collected_at: { type: string, format: date-time, nullable: true }
+        received_at: { type: string, format: date-time, nullable: true }
+        snapshot:
+          type: object
+          nullable: true
+          description: The InventorySnapshot in the protobuf JSON form.
     Error:
       type: object
       required: [error]

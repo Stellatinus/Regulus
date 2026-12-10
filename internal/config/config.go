@@ -78,6 +78,13 @@ type Config struct {
 	// docs/architecture.md). Days such as 3d; 0 turns a tier off.
 	MetricsRetention1m  Retention `yaml:"metrics_retention_1m"`
 	MetricsRetention15m Retention `yaml:"metrics_retention_15m"`
+	// DiskHealthInterval is how often the hub keeps a sample of the
+	// S.M.A.R.T. health of each disk (#149, docs/disk-health.md); agents read
+	// every 15 minutes, so a shorter value keeps every reading.
+	DiskHealthInterval time.Duration `yaml:"disk_health_interval"`
+	// DiskHealthRetention is how long the history of a disk's health is kept.
+	// Samples older than 90 days are thinned to one a day.
+	DiskHealthRetention Retention `yaml:"disk_health_retention"`
 	// PluginsDir, when set, is the directory of the plugins the hub runs, each
 	// as its own process with the role hub (docs/plugins/runtime.md). Empty:
 	// no plugin is run.
@@ -196,6 +203,8 @@ func Default() Config {
 		MetricsBudget:       defaultMetricsBudget(),
 		MetricsRetention1m:  DefaultRetention1m,
 		MetricsRetention15m: DefaultRetention15m,
+		DiskHealthInterval:  DefaultDiskHealthInterval,
+		DiskHealthRetention: DefaultDiskHealthRetention,
 		Database:            Database{Type: storage.TypeSQLite, Port: 5432, Name: "regulus", User: "regulus", SSLMode: "prefer"},
 		Log:                 Log{Level: "info", Format: "text"},
 		Console:             Console{TUI: true},
@@ -268,6 +277,12 @@ func (c Config) Validate() error {
 	}
 	if c.MetricsRetention1m < 0 || c.MetricsRetention1m > MaxRetention || c.MetricsRetention15m < 0 || c.MetricsRetention15m > MaxRetention {
 		return fmt.Errorf("metrics_retention_1m and metrics_retention_15m must be between 0 and %v", MaxRetention)
+	}
+	if c.DiskHealthInterval < MinDiskHealthInterval || c.DiskHealthInterval > MaxDiskHealthInterval {
+		return fmt.Errorf("disk_health_interval must be between %v and %v", MinDiskHealthInterval, MaxDiskHealthInterval)
+	}
+	if c.DiskHealthRetention < MinDiskHealthRetention || c.DiskHealthRetention > MaxRetention {
+		return fmt.Errorf("disk_health_retention must be between %v and %v", MinDiskHealthRetention, MaxRetention)
 	}
 	if c.Prometheus.Enabled && len(c.Prometheus.Token) < MinMetricsTokenLength {
 		return fmt.Errorf("prometheus.enabled needs a token of at least %d characters in REGULUS_PROMETHEUS_TOKEN (for example the output of `openssl rand -hex 32`), put it in /etc/regulus/regulus.env", MinMetricsTokenLength)
@@ -379,6 +394,20 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 			}
 			*e.to = r
 		}
+	}
+	if v := getenv("REGULUS_DISK_HEALTH_INTERVAL"); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid configuration: REGULUS_DISK_HEALTH_INTERVAL %q is not a duration (for example 1h)", v)
+		}
+		cfg.DiskHealthInterval = d
+	}
+	if v := getenv("REGULUS_DISK_HEALTH_RETENTION"); v != "" {
+		r, err := ParseRetention(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid configuration: REGULUS_DISK_HEALTH_RETENTION %q is not a retention (for example 3650d)", v)
+		}
+		cfg.DiskHealthRetention = r
 	}
 	if v := getenv("REGULUS_UPDATES_CHECK"); v != "" {
 		b, err := strconv.ParseBool(v)

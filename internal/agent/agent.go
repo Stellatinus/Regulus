@@ -19,6 +19,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/inventory"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -96,6 +97,16 @@ type Options struct {
 	// heartbeats, and the repair the hub can ask for (units.go). The zero value
 	// reports nothing, which the hub shows as "not reported".
 	Units UnitsOptions
+	// ReplayRing is how many reports the agent keeps to send again after the
+	// hub was away (replay.go, #334): 0 is DefaultReplayRing, a negative
+	// number keeps none.
+	ReplayRing int
+	// Inventory turns on the inventory of the machine (inventory.go, #62).
+	// The zero value sends none and refuses InventoryRefresh.
+	Inventory InventoryOptions
+	// Smart turns on the reading of the disks' S.M.A.R.T. health through its
+	// root helper (smart.go, #149). The zero value sends no SmartReport.
+	Smart SmartOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -160,6 +171,24 @@ type agent struct {
 	// session's loop only).
 	aptProg         *agentv1.AptProgress
 	aptProgReported *agentv1.AptProgress
+
+	// The replay of reports after an outage (replay.go): the ring, the window
+	// the last hub offered (nanoseconds, 0 for none), whether a session is
+	// up, and the metrics interval the hub last asked for (nanoseconds).
+	replay       replayRing
+	replayWindow atomic.Int64
+	online       atomic.Bool
+	metricsEvery atomic.Int64
+	// offline wakes collectOffline when a session ends.
+	offline chan struct{}
+	// inv is the inventory's state (inventory.go).
+	inv inventoryState
+
+	// The disks' health (smart.go): the last report read, and a signal that a
+	// new one is there for the session loop to send.
+	smartMu      sync.Mutex
+	smartCur     *agentv1.SmartReport
+	smartChanged chan struct{}
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -200,10 +229,22 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		system: systemInfo(),
 		id:     opts.ID,
 
-		aptChanged: make(chan struct{}, 1),
+		aptChanged:   make(chan struct{}, 1),
+		smartChanged: make(chan struct{}, 1),
+		offline:      make(chan struct{}, 1),
+	}
+	a.replay.max = opts.ReplayRing
+	if a.replay.max == 0 {
+		a.replay.max = DefaultReplayRing
+	}
+	if a.replay.max > 0 {
+		go a.collectOffline(ctx)
 	}
 	if opts.Apt.Enabled {
 		go a.watchApt(ctx)
+	}
+	if opts.Smart.on() {
+		go a.watchSmart(ctx)
 	}
 
 	backoff := opts.MinBackoff
@@ -269,6 +310,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	a.apps.reported = ""
 	a.apps.mu.Unlock()
 	a.resetUnitsReported()
+	a.resetInventory()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:    protocol.Version,
 		MinProtocolVersion: protocol.MinSupported,
@@ -320,8 +362,39 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	heartbeat := time.NewTicker(intervalOr(welcome.GetHeartbeatInterval().AsDuration(), defaultHeartbeatInterval))
 	defer heartbeat.Stop()
-	metrics := time.NewTicker(intervalOr(welcome.GetMetricsInterval().AsDuration(), defaultMetricsInterval))
+	metricsEvery := intervalOr(welcome.GetMetricsInterval().AsDuration(), defaultMetricsInterval)
+	metrics := time.NewTicker(metricsEvery)
 	defer metrics.Stop()
+
+	// The reports kept while the hub was away go first, oldest first, beside
+	// the live ones (replay.go). A hub that offers no window gets none.
+	a.metricsEvery.Store(int64(metricsEvery))
+	window := welcome.GetReplayWindow().AsDuration()
+	if updateOnly || a.replay.max <= 0 || window <= 0 {
+		window = 0
+		a.replay.clear()
+	}
+	a.replayWindow.Store(int64(window))
+	a.online.Store(true)
+	defer func() {
+		a.online.Store(false)
+		select {
+		case a.offline <- struct{}{}:
+		default:
+		}
+	}()
+	var backlog []*agentv1.MetricsReport
+	if window > 0 {
+		backlog = a.replay.take(window, time.Now())
+	}
+	defer func() { a.replay.putBack(backlog, time.Now()) }()
+	var replayTick <-chan time.Time
+	if len(backlog) > 0 {
+		a.log.Info("sending the reports kept while the hub was away", "reports", len(backlog))
+		t := time.NewTicker(replayGap)
+		defer t.Stop()
+		replayTick = t.C
+	}
 
 	msgs := make(chan *agentv1.HubMessage)
 	recvErr := make(chan error, 1)
@@ -359,6 +432,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	// Collected reports come back here; see startCollection.
 	reports := make(chan *agentv1.MetricsReport, 1)
+	// Inventory snapshots come back here (inventory.go); the ticker compares
+	// the fingerprint. Without the inventory both stay silent.
+	invOut := make(chan inventoryOut, 1)
+	var invCheck <-chan time.Time
+	inventoryOn := a.opts.Inventory.Enabled && !updateOnly
 
 	// handoffSent is the public key of the handoff this connection has sent.
 	handoffSent := ""
@@ -374,11 +452,21 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		metrics.Stop()
 	} else {
 		a.startCollection(ctx, reports)
+		// Every new connection tells the hub the last disk health read.
+		if err := a.sendSmart(stream); err != nil {
+			return true, sendErr(err)
+		}
 		// A key the node left for the hub goes along with every new connection
 		// until the hub confirms it.
 		if err := a.sendHandoff(stream, &handoffSent); err != nil {
 			return true, sendErr(err)
 		}
+	}
+	if inventoryOn {
+		a.startInventoryCheck(ctx, true, invOut)
+		t := time.NewTicker(durOr(a.opts.Inventory.CheckEvery, 5*time.Minute))
+		defer t.Stop()
+		invCheck = t.C
 	}
 
 	// Only this goroutine sends on the stream, which gRPC requires.
@@ -400,9 +488,43 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			if err := a.sendHeartbeat(stream, &reported); err != nil {
 				return true, sendErr(err)
 			}
+		case <-invCheck:
+			a.startInventoryCheck(ctx, false, invOut)
+		case inv := <-invOut:
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Inventory{Inventory: inv.snap}}); err != nil {
+				return true, sendErr(err)
+			}
+			ids, again := a.inventorySent(inv.snap)
+			for _, id := range ids {
+				if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: &agentv1.CommandResult{CommandId: id, Success: true}}}); err != nil {
+					return true, sendErr(err)
+				}
+			}
+			if again {
+				a.startInventory(ctx, inventory.TriggerRequest, "", invOut)
+			}
+		case <-a.smartChanged:
+			if !updateOnly {
+				if err := a.sendSmart(stream); err != nil {
+					return true, sendErr(err)
+				}
+			}
 		case report := <-reports:
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 				return true, sendErr(err)
+			}
+			if window > 0 {
+				a.replay.push(report, true, time.Now())
+			}
+		case <-replayTick:
+			r := backlog[0]
+			backlog = backlog[1:]
+			r.Replayed = true
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: r}}); err != nil {
+				return true, sendErr(err)
+			}
+			if len(backlog) == 0 {
+				replayTick = nil
 			}
 		case msg := <-msgs:
 			cmd := msg.GetCommand()
@@ -426,6 +548,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_AppRequest:
 				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
 				continue
+			case *agentv1.Command_InventoryRefresh:
+				if inventoryOn {
+					a.startInventory(ctx, inventory.TriggerRequest, cmd.GetId(), invOut)
+					continue
+				}
 			case *agentv1.Command_PowerRestart:
 				a.startPower(ctx, cmd.GetId(), power.OpReboot, results)
 				continue
@@ -588,6 +715,7 @@ func (a *agent) runCommand(cmd *agentv1.Command, heartbeat, metrics *time.Ticker
 		}
 		if m != 0 {
 			metrics.Reset(m)
+			a.metricsEvery.Store(int64(m))
 		}
 		res.Success = true
 	case *agentv1.Command_SshEnrolledAck:

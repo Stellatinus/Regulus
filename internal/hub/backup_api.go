@@ -146,6 +146,11 @@ func (b *backupHandlers) failed(w http.ResponseWriter, r *http.Request, actor st
 		b.log.Info("the backup was abandoned by the browser")
 		return
 	}
+	if errors.Is(err, ErrBackupBusy) {
+		w.Header().Set("Retry-After", "30")
+		writeJSONErrorCode(w, http.StatusConflict, "a backup is being made: try again in a moment", codeBackupBusy)
+		return
+	}
 	b.log.Error("making a backup", "err", err)
 	b.record(r, actor, auth.EventBackupFailed, "", auth.CodeBackupFailed)
 	writeJSONErrorCode(w, http.StatusInternalServerError, "the backup could not be made: see the hub's log", codeBackupFailed)
@@ -173,7 +178,13 @@ func humanSize(n int64) string {
 }
 
 // CreateBackup implements BackupControl.
+// It shares the one-at-a-time lock of the kept backups and the restore (#651).
 func (h *Hub) CreateBackup(ctx context.Context, passphrase string, w io.Writer) (backup.Manifest, error) {
+	unlock, err := h.lockBackup(ctx, false)
+	if err != nil {
+		return backup.Manifest{}, err
+	}
+	defer unlock()
 	return backup.Create(ctx, backup.CreateOptions{
 		Storage: h.cfg.Storage(), HubVersion: h.version, Passphrase: passphrase, Now: time.Now(),
 	}, w)

@@ -29,6 +29,8 @@ const (
 	codeInvalidRange  = "invalid_range"
 	codeTooManyPoints = "too_many_points"
 	codeHistoryOff    = "history_off"
+	// A disk the hub has no health of (GET /api/disks/smart/history, #149).
+	codeDiskHealthUnknown = "disk_health_unknown"
 
 	codeStreamUnavailable = "stream_unavailable"
 	codeTooManyStreams    = "too_many_streams"
@@ -123,14 +125,19 @@ func allErrorCodes() []string {
 		codeInternal, codeAgentNotFound, codeInvalidJSON, codeTokenNotFound, codeAgentNotEnrolled, codeInvalidTTLFormat,
 		codeLayoutsUnavailable, codeLayoutTooLarge, codeLayoutRequired, codeStreamUnavailable, codeTooManyStreams, codeInvalidRange, codeTooManyPoints, codeHistoryOff,
 		codeDatabaseCheckBusy, codeDatabaseCheckUnavailable, codeBackupBusy, codeBackupFailed, codePassphraseShort, codeBackupUnavailable,
+		codeLayoutsUnavailable, codeLayoutTooLarge, codeLayoutRequired, codeStreamUnavailable, codeTooManyStreams, codeInvalidRange, codeTooManyPoints, codeHistoryOff, codeDiskHealthUnknown,
+		codeBackupBusy, codeBackupFailed, codePassphraseShort, codeBackupUnavailable,
 		codeAlertNotFound, codeAlertNotOpen, codeAlertRuleBad, codeAlertCondition, codeAlertsUnavailab, codeAlertState, "invalid_limit",
 		codeChannelNotFound, codeChannelInvalid, codeChannelNameTaken, codeChannelTestFailed, codeChannelsUnavail, codeChannelTestLimited,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 		update.CodeLowerLevel, update.CodeApplyBlocked, "update_policy_channel", "update_policy_major", codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable", "apt_unknown_package", "apt_selection_unsupported",
 	}
+	codes = append(codes, backupKeptCodes()...)
+	codes = append(codes, migrationCodes()...)
 	codes = append(codes, terminalCodes()...)
 	codes = append(codes, powerCodes()...)
 	codes = append(codes, unitsCodes()...)
+	codes = append(codes, inventoryCodes()...)
 	codes = append(codes, pluginUICodes()...)
 	codes = append(codes, update.SettingsErrorCodes...)
 	for _, c := range errorCodes {

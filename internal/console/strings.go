@@ -159,6 +159,24 @@ type strs struct {
 	LANLocalOnly, LANTry, LANNoAddr, LANLater, LANOK, LANFail string
 	// --- end of the network reachability block.
 
+	// --- Moving the hub's database to the other backend (#124, dbmove.go).
+	// DBFields are the PostgreSQL fields in the order of the form;
+	// DBCheckNames the checks by dbmigrate id. DBRunning takes the table
+	// number, the number of tables, the table and the rows so far; DBVerified
+	// the rows, the tables and the seconds; DBPrepared and DBMsgSwitchFailed
+	// the command to run.
+	ActDBMove, ActDBMoveInfo, WhyDBMove                                       string
+	DBNow, DBTo, DBSQLite, DBPostgres, DBSafe, DBMoveAside, DBChecks          string
+	DBFields                                                                  [8]string
+	DBCheckNames                                                              map[string]string
+	DBRunning, DBRunningStart, DBFailed, DBVerified, DBMovedAside, DBPrepared string
+	DBAskStart, DBAskCancel, DBAskSwitch, DBAskPrepare                        string
+	DBHelpClose, DBHelpForm, DBHelpSQLite, DBHelpRunning, DBHelpVerified      string
+	DBMsgChecking, DBMsgChecksOK, DBMsgChecksFailed, DBMsgStarting            string
+	DBMsgStarted, DBMsgCancelling, DBMsgCancelled, DBMsgSwitching             string
+	DBMsgSwitched, DBMsgSwitchFailed, DBMsgFailed                             string
+	// --- end of the database move block.
+
 	// --- Setting errors (#318): why config.Normalize or config.SetFile
 	// refused a value, by config.ErrorCode. Each %s takes the arguments of
 	// config.SettingError.Args, in order (documented in internal/config).
@@ -402,6 +420,55 @@ var en = strs{
 	PlgProblem: "no plugin runs: %s",
 	PlgBad:     "need a look (see the Status tab): %s",
 	// --- end of the plugin health block.
+
+	// --- Moving the hub's database (#124).
+	ActDBMove:     "Move the database to the other backend",
+	ActDBMoveInfo: "Copies all the hub's data from SQLite to PostgreSQL or back, verifies it table by table and prepares the switch. The hub is in maintenance during the copy; the current database is never changed. The same as Settings, Database in the dashboard.",
+	WhyDBMove:     "the hub must be running, and the console must run as root or as the hub's user (sudo regulus)",
+	DBNow:         "Now",
+	DBTo:          "Move to",
+	DBSQLite:      "SQLite, in the data directory",
+	DBPostgres:    "PostgreSQL",
+	DBSafe:        "The current database is not changed or deleted. secret.key and the certificate authority stay in the data directory and stay valid.",
+	DBMoveAside:   "rename regulus.db if the data directory has one (space to change)",
+	DBChecks:      "Checks",
+	DBFields:      [8]string{"Host", "Port", "Database", "User", "Password", "TLS (sslmode)", "CA file (sslrootcert)", "Schema (empty: public)"},
+	DBCheckNames: map[string]string{
+		"backends":      "Databases",
+		"source_schema": "Current database",
+		"target":        "Target",
+		"target_empty":  "Target is empty",
+		"disk_space":    "Disk space",
+		"busy":          "Updates and rollouts",
+		"redundancy":    "Other hubs",
+	},
+	DBRunning:         "Copying table %d of %d (%s), %d rows so far. The hub is in maintenance.",
+	DBRunningStart:    "Preparing the copy. The hub is in maintenance.",
+	DBFailed:          "The copy failed and nothing was changed; the hub left maintenance: %s",
+	DBVerified:        "Copied and verified: %d rows in %d tables in %.1f s. The hub stays in maintenance until the switch.",
+	DBMovedAside:      "The old file was renamed to %s.",
+	DBPrepared:        "The switch is prepared. As root run: %s",
+	DBAskStart:        "Put the hub in maintenance and copy now? Changes are refused and servers reconnect when it ends.",
+	DBAskCancel:       "Cancel and go back to normal on the current database?",
+	DBAskSwitch:       "Write the settings and restart the hub on the new database?",
+	DBAskPrepare:      "Prepare the switch? It is made by a command run as root.",
+	DBHelpClose:       "esc close",
+	DBHelpForm:        "↑/↓ field  enter check, then enter again to start  esc close",
+	DBHelpSQLite:      "space rename  enter check, then enter again to start  esc close",
+	DBHelpRunning:     "c cancel  esc close (the copy goes on)",
+	DBHelpVerified:    "s switch  c cancel  esc close",
+	DBMsgChecking:     "Checking…",
+	DBMsgChecksOK:     "The checks passed. Press enter to start the copy.",
+	DBMsgChecksFailed: "Some checks failed: fix them and check again.",
+	DBMsgStarting:     "Starting…",
+	DBMsgStarted:      "The copy started.",
+	DBMsgCancelling:   "Cancelling…",
+	DBMsgCancelled:    "Cancelled: the hub works on its current database.",
+	DBMsgSwitching:    "Switching: checking the copy, writing the settings, restarting the hub…",
+	DBMsgSwitched:     "The hub was restarted on the new database.",
+	DBMsgSwitchFailed: "The switch was not made: %s. Run: %s",
+	DBMsgFailed:       "The hub refused: %s",
+	// --- end of the database move block.
 
 	// --- Setting errors (#318).
 	SettingErrors: map[string]string{

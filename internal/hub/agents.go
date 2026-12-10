@@ -106,6 +106,9 @@ type AgentInfo struct {
 	// it says, which is also what an agent older than the field looks like: the
 	// dashboard shows "not reported", never "ok". units.go.
 	Units *UnitsReport
+	// Inventory is what the agent said about its inventory on this
+	// connection (inventory.go); not Reported from an agent older than #62.
+	Inventory InventoryReport
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -150,6 +153,12 @@ type agentServer struct {
 	// disks, if set, is told the physical disks an agent reported, when they
 	// changed since its last report (#148). Like seen it must not wait.
 	disks func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time)
+	// inventory, if set, is told every inventory snapshot or header (#62).
+	// Like seen it must not wait.
+	inventory func(agentID string, snap *agentv1.InventorySnapshot, at time.Time)
+	// smart stores a disk health report (smart.go), off the stream. Nil
+	// drops the reports.
+	smart func(agentID string, rep *agentv1.SmartReport, at time.Time)
 	// history, when set, takes every report into the stored history (#405).
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
@@ -171,6 +180,11 @@ type agentServer struct {
 	// session ends (false): what the hub remembers about a stop it was asked
 	// for follows it (power.go). It must not block.
 	connChanged func(agentID string, connected bool)
+
+	// maintenance is set while the hub moves its database (#124): new
+	// streams are refused with Unavailable and the open ones were ended, so
+	// no agent writes to the database during the copy.
+	maintenance atomic.Bool
 
 	mu       sync.Mutex
 	sessions map[string]*session
@@ -231,18 +245,34 @@ type session struct {
 	replaced chan struct{} // closed when a newer connection takes over the agent id
 	revoked  chan struct{} // closed when the agent is revoked
 	revokeMu sync.Once
-	done     chan struct{} // closed when the stream ends
+	// paused is closed when the hub goes into maintenance (#124): the stream
+	// ends with Unavailable and the agent connects again by itself.
+	paused    chan struct{}
+	pauseOnce sync.Once
+	done      chan struct{} // closed when the stream ends
 
 	pendingMu sync.Mutex
 	pending   map[string]chan *agentv1.CommandResult
 	nextCmd   uint64
 
 	lastReport time.Time // when the last metrics report was accepted (serve goroutine only)
+	lastSmart  time.Time // when the last disk health report was accepted (serve goroutine only)
 	diskSig    string    // the last physical-disk report, to write only a change
 	// diskRecheck makes the next report of the disks be written even when it
 	// did not change (set by another goroutine, see recheckDisks).
 	diskRecheck atomic.Bool
 	reportsLogd bool // a dropped or cut report was already logged for this stream
+
+	// Replayed reports (replay.go), serve goroutine only: the minute the
+	// session started (Unix seconds; replays must be older), the agent's
+	// clock offset from its last heartbeat, the limits, and the previous
+	// replayed report for the network rates.
+	liveFrom     int64
+	clockOffset  time.Duration
+	replayCount  int
+	replayTokens float64
+	replayAt     time.Time
+	lastReplay   *MetricsSample
 
 	// The SSH handover and state (nodessh.go). sshLastEnroll and sshOffDone
 	// belong to the serve goroutine; sshBusy is set while a handover is stored.
@@ -272,6 +302,9 @@ func newAgentServer(log *slog.Logger) *agentServer {
 func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessage, agentv1.HubMessage]) error {
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
+	if s.maintenance.Load() {
+		return status.Error(codes.Unavailable, errMaintenanceAgent)
+	}
 
 	hello, err := s.readHello(ctx, stream)
 	if err != nil {
@@ -340,6 +373,9 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 		AgentId:           id,
 		HeartbeatInterval: durationpb.New(s.heartbeatInterval),
 		MetricsInterval:   durationpb.New(s.metricsInterval),
+	}
+	if w := s.replayWindowFor(); w > 0 && !updateOnly {
+		welcome.ReplayWindow = durationpb.New(w)
 	}
 	if updateOnly {
 		welcome.UpdateOnly = true
@@ -439,6 +475,8 @@ func (s *agentServer) serve(ctx context.Context, stream grpc.BidiStreamingServer
 			return status.Error(codes.AlreadyExists, "replaced by a newer connection of the same agent")
 		case <-sess.revoked:
 			return status.Error(codes.PermissionDenied, "this agent was revoked")
+		case <-sess.paused:
+			return status.Error(codes.Unavailable, errMaintenanceAgent)
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -455,6 +493,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		if sess.info.UpdateOnly || !sanitizeApt(apState) {
 			apState = nil
 		}
+		sess.noteClock(p.Heartbeat, now)
 		s.mu.Lock()
 		sess.info.LastHeartbeat = now
 		// The SSH report goes in under the same lock as the heartbeat time:
@@ -486,6 +525,11 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		if sess.info.UpdateOnly {
 			// Its reports are in a format this hub may no longer read right;
 			// an update-only session carries nothing but the update.
+			return nil
+		}
+		if p.Metrics.GetReplayed() {
+			// Not live: the stored history only, with limits of its own.
+			s.handleReplay(sess, p.Metrics)
 			return nil
 		}
 		now := time.Now()
@@ -522,6 +566,24 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 			s.events.publish(metricsEvent{Type: "agent.metrics", ID: sess.info.ID, Point: point})
 			s.history.record(sess.info.ID, sample.At, point)
 		}
+	case *agentv1.AgentMessage_Inventory:
+		s.noteInventory(sess, p.Inventory, time.Now())
+	case *agentv1.AgentMessage_Smart:
+		// The health of the disks (#149): kept off the stream, at most one
+		// report a minute per stream.
+		now := time.Now()
+		if sess.info.UpdateOnly || s.smart == nil || p.Smart == nil {
+			return nil
+		}
+		if !sess.lastSmart.IsZero() && now.Sub(sess.lastSmart) < smartMinGap {
+			s.logReportProblem(sess, "an agent sends disk health reports faster than once a minute; extra reports are dropped")
+			return nil
+		}
+		sess.lastSmart = now
+		if sanitizeSmart(p.Smart) {
+			s.logReportProblem(sess, "a disk health report listed too many disks or values; the rest was cut")
+		}
+		s.smart(sess.info.ID, p.Smart, now)
 	case *agentv1.AgentMessage_CommandResult:
 		sess.deliver(p.CommandResult)
 	case *agentv1.AgentMessage_Hello:
@@ -551,12 +613,14 @@ func (s *agentServer) markLegacy(sess *session) {
 // id is replaced: an agent that reconnects after a network failure must not be
 // blocked by its own stale stream.
 func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint32, compat update.Compat, updateOnly bool) *session {
+	connected := time.Now()
 	sess := &session{
+		liveFrom: connected.Unix() / 60 * 60,
 		info: AgentInfo{
 			ID:              id,
 			Version:         hello.GetAgentVersion(),
 			System:          hello.GetSystem(),
-			ConnectedAt:     time.Now(),
+			ConnectedAt:     connected,
 			ProtocolVersion: negotiated,
 			Compat:          compat,
 			UpdateOnly:      updateOnly,
@@ -565,6 +629,7 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),
 		revoked:  make(chan struct{}),
+		paused:   make(chan struct{}),
 		done:     make(chan struct{}),
 		pending:  map[string]chan *agentv1.CommandResult{},
 	}
@@ -572,6 +637,9 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 	s.mu.Lock()
 	old := s.sessions[id]
 	s.sessions[id] = sess
+	if s.maintenance.Load() { // went into maintenance during the handshake
+		sess.pauseOnce.Do(func() { close(sess.paused) })
+	}
 	delete(s.rejected, id)
 	s.notifyLocked(connEvent{Info: sess.info, Connected: true})
 	s.mu.Unlock()
@@ -608,6 +676,27 @@ func (s *agentServer) recheckDisks(id string) {
 		sess.diskRecheck.Store(true)
 	}
 }
+
+// errMaintenanceAgent is what an agent is told while the hub moves its
+// database. Unavailable makes it retry with its usual backoff.
+const errMaintenanceAgent = "the hub is in maintenance (moving its database): connect again later"
+
+// pause ends every agent stream and refuses new ones until resume (#124).
+func (s *agentServer) pause() {
+	s.maintenance.Store(true)
+	s.mu.Lock()
+	sessions := make([]*session, 0, len(s.sessions))
+	for _, sess := range s.sessions {
+		sessions = append(sessions, sess)
+	}
+	s.mu.Unlock()
+	for _, sess := range sessions {
+		sess.pauseOnce.Do(func() { close(sess.paused) })
+	}
+}
+
+// resume lets agents connect again.
+func (s *agentServer) resume() { s.maintenance.Store(false) }
 
 // disconnect ends the connection of a revoked agent.
 func (s *agentServer) disconnect(id string) {

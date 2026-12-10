@@ -21,18 +21,30 @@ const defaultEnvFile = "/etc/regulus/regulus.env"
 
 // runDB implements `regulus db`.
 func runDB(args []string) int {
+	if len(args) > 0 {
+		switch args[0] {
+		case "migrate":
+			return dbMigrate(args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr, readPasswordTTY)
+		case "switch":
+			return dbSwitch(args[1:], os.Getenv, os.Stdout, os.Stderr, restartService)
+		}
+	}
 	return dbCommand(args, os.Getenv, os.Stdout, os.Stderr)
 }
 
 func dbCommand(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		_, _ = fmt.Fprint(stderr, `Usage: regulus db check [--config FILE] [--env-file FILE]
+		_, _ = fmt.Fprint(stderr, `Usage: regulus db check|migrate|switch [options]
 
 check   connect with the configured database settings and report the backend,
         its version, the schema version and whether the user has the
         privileges the hub needs. It changes nothing that stays and never
         prints the password. Exit status 0 when the database is usable, 1
         when it is not, 2 for a usage error.
+migrate copy all the data to the other kind of database (SQLite or
+        PostgreSQL) with the hub stopped, verify it, and prepare the switch
+        (regulus db migrate --help).
+switch  make the prepared switch, or go back (regulus db switch --help).
 `)
 		if len(args) == 0 {
 			return 2
@@ -40,7 +52,7 @@ check   connect with the configured database settings and report the backend,
 		return 0
 	}
 	if args[0] != "check" {
-		_, _ = fmt.Fprintf(stderr, "regulus db: unknown command %q (known: check)\n", args[0])
+		_, _ = fmt.Fprintf(stderr, "regulus db: unknown command %q (known: check, migrate, switch)\n", args[0])
 		return 2
 	}
 	return dbCheck(args[1:], getenv, stdout, stderr)

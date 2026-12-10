@@ -9,7 +9,7 @@
 // artifact), a passing one leaves nothing.
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { BIN, PASSWORD, chromium, keepFailure, startAgent, startHub, totp } from "./harness.mjs";
+import { BIN, BROWSER, ENGINE, PASSWORD, keepFailure, startAgent, startHub, totp } from "./harness.mjs";
 
 let hub;
 let browser;
@@ -18,7 +18,7 @@ const cspViolations = [];
 
 before(async () => {
   hub = await startHub();
-  browser = await chromium.launch({ executablePath: process.env.REGULUS_BROWSER || undefined });
+  browser = await BROWSER.launch({ executablePath: process.env.REGULUS_BROWSER || undefined });
 });
 
 after(async () => {
@@ -26,10 +26,19 @@ after(async () => {
   await hub?.cleanup();
 });
 
+// Firefox does not support Playwright's isMobile option (#393): its phone
+// contexts keep the viewport and touch, which is what the layout checks need.
+function contextOptions(options) {
+  if (ENGINE !== "firefox") return options;
+  const rest = { ...options };
+  delete rest.isMobile;
+  return rest;
+}
+
 // scenario runs fn(page, context) in a fresh context. options are the context
 // options (viewport, locale…).
 async function scenario(name, fn, options = {}) {
-  const context = await browser.newContext({ baseURL: hub.base, ...options });
+  const context = await browser.newContext({ baseURL: hub.base, ...contextOptions(options) });
   await context.tracing.start({ screenshots: true, snapshots: true });
   const page = await context.newPage();
   const consoleLines = [];

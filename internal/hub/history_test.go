@@ -180,6 +180,11 @@ func TestHistoryPrunesByTier(t *testing.T) {
 }
 
 func TestHistoryPrunesInBatches(t *testing.T) {
+	// The batch is lowered so the test does not insert 5000 rows; two
+	// batches are still needed, which is what the test proves.
+	old := historyBatch
+	historyBatch = 50
+	t.Cleanup(func() { historyBatch = old })
 	m, clock := testHistory(t, time.Hour, 0)
 	for i := range historyBatch + 10 {
 		if _, err := m.db.Exec(`INSERT INTO metric_buckets (agent_id, tier, start, samples, load1, mem_used, mem_total, swap_used, swap_total) VALUES (?, 1, ?, 1, 0, 0, 0, 0, 0)`, "a", int64(1000+i)); err != nil {

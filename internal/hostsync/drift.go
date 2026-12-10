@@ -25,6 +25,8 @@ var hubUnits = []string{
 	"regulus-power.service",
 	"regulus-apps.path",
 	"regulus-apps.service",
+	"regulus-smart.path",
+	"regulus-smart.service",
 }
 
 // agentUnits are the units of an agent that installs its updates from the

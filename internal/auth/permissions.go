@@ -25,6 +25,13 @@ const (
 	PermCoreUpdate    = "core.update"
 	// PermInventoryRead: what identifies hardware (serial numbers, WWNs).
 	PermInventoryRead = "inventory.read"
+	// PermInventorySystem: the full inventory of a server (#62): its network
+	// with the listening ports, hardware and serial numbers, drivers, local
+	// accounts and groups, packages, services and settings. It shows the
+	// attack surface of the machine, so it is for administrators: the built-in
+	// admin has it, operator and viewer do not (the operator keeps
+	// inventory.read for the disks), and a custom role may be given it alone.
+	PermInventorySystem = "inventory.system"
 	// PermTokensCreate lets a user make, list and revoke their own API tokens;
 	// PermTokensManage lists and revokes anyone's (#406).
 	PermTokensCreate = "tokens.create"
@@ -37,6 +44,12 @@ const (
 	// not given to roles by default (admin has everything) and needs the proof
 	// of the password.
 	PermBackupCreate = "backup.create"
+	// PermBackupRestore: restore a backup kept on the hub from the dashboard
+	// (#651). It replaces every user, key and setting of the hub and restarts
+	// it, so it is for administrators: the built-in admin has it, operator and
+	// viewer do not, and a custom role may be given it. Every request also
+	// needs a recent proof of the password.
+	PermBackupRestore = "backup.restore"
 	// The alerts (#415, docs/alerts.md): see them and the rules; acknowledge one;
 	// change the rules.
 	PermAlertsRead        = "alerts.read"
@@ -69,6 +82,12 @@ const (
 	// it, operator and viewer do not, and a custom role may be given it. Every
 	// change also needs a recent proof of the password.
 	PermAppsManage = "apps.manage"
+	// PermStorageMigrate: move the hub's data to the other database backend
+	// (#124). It puts the hub in maintenance and prepares a change of the
+	// database the whole hub runs on, so it is for administrators: the
+	// built-in admin has it, operator and viewer do not. Starting a move and
+	// preparing the switch also need a recent proof of the password.
+	PermStorageMigrate = "storage.migrate"
 )
 
 var catalogue = []Permission{
@@ -79,10 +98,12 @@ var catalogue = []Permission{
 	{PermRolesManage, "Create, change and delete roles"},
 	{PermAuditRead, "Read the audit log"},
 	{PermInventoryRead, "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved"},
+	{PermInventorySystem, "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one"},
 	{PermTokensCreate, "Make, list and revoke their own API tokens"},
 	{PermTokensManage, "List and revoke anybody's API tokens, and make tokens that never expire"},
 	{PermPluginsManage, "See the plugin store, and install, update and remove plugins"},
 	{PermBackupCreate, "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority"},
+	{PermBackupRestore, "Restore a backup kept on the hub from the dashboard: it replaces the hub's data and restarts it"},
 	{PermAlertsRead, "See the alerts and the rules that raise them"},
 	{PermAlertsAcknowledge, "Acknowledge an alert: say that someone has seen it"},
 	{PermAlertsManage, "Change the alert rules: what raises an alert, from which level and for how long"},
@@ -90,6 +111,7 @@ var catalogue = []Permission{
 	{PermTerminalOpen, "Open a terminal on a server from the browser, on the servers that turned SSH access on"},
 	{PermServersPower, "Restart or shut down a server from its node window"},
 	{PermAppsManage, "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps on the hub's machine"},
+	{PermStorageMigrate, "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

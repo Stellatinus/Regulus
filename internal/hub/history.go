@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"log/slog"
 	"regexp"
+	"slices"
 	"sync"
 	"time"
 )
@@ -25,16 +26,17 @@ import (
 //     thousand at a time.
 //
 // The raw reports are not stored, and neither is anything per disk (#149).
-// What it does not do: serve the history (the API with from and to, and the
-// longer ranges of the dashboard, follow), and fill the past of an agent that
-// replays reports it kept while the hub was away (#334).
+//
+// Reports an agent kept while it had no session come back flagged as replayed
+// (#334, replay.go): they go into minutes of their own (recordReplay), which
+// never replace a minute made of live reports (the live buckets of a batch are
+// written first and a row that exists is kept), and a 15-minute window that
+// was already made when they arrive is made again from its 1-minute rows.
 
 const (
 	tierMinute  = 1
 	tierQuarter = 15
 
-	// historyBatch is how many rows one DELETE of the pruning removes.
-	historyBatch = 5000
 	// historyPending bounds the completed buckets waiting for the database,
 	// when it cannot be written for a long time: the oldest go first.
 	historyPending = 200_000
@@ -42,17 +44,29 @@ const (
 	historyPruneEvery = time.Hour
 	// historyFlushTimeout bounds one write.
 	historyFlushTimeout = 30 * time.Second
+	// replayIdle is how long a minute of replayed reports stays open after
+	// the last report that went into it: an agent sends its backlog in a
+	// burst, and a flush in the middle of it must not split a minute.
+	replayIdle = 10 * time.Second
 	// minuteSource is how long the 1-minute rows are kept at least when the
 	// 15-minute tier is on, whatever the retention of the 1-minute tier:
 	// they are what a 15-minute bucket is made of.
 	minuteSource = time.Hour
 )
 
+// historyBatch is how many rows one DELETE of the pruning removes. It is a
+// variable so a test can lower it; the hub never changes it.
+var historyBatch = 5000
+
 // metricsBucket is the average of the reports one agent sent in one minute.
 type metricsBucket struct {
 	agent string
 	start int64 // Unix seconds, a multiple of 60
 	n     int   // reports
+	// replay is set for a bucket made of replayed reports; touched is when
+	// the last one went into it (replayIdle).
+	replay  bool
+	touched time.Time
 
 	cpuSum              float64
 	cpuN                int
@@ -140,9 +154,12 @@ type metricsHistory struct {
 
 	retention1m, retention15m time.Duration
 
-	mu      sync.Mutex
-	open    map[string]*metricsBucket
-	pending []*metricsBucket
+	mu   sync.Mutex
+	open map[string]*metricsBucket
+	// replayOpen is the open minute of the replayed reports of every agent,
+	// apart from the live one.
+	replayOpen map[string]*metricsBucket
+	pending    []*metricsBucket
 	// nextWindow is the start of the first 15-minute window not yet made;
 	// zero until it is known (loadWindow).
 	nextWindow int64
@@ -150,7 +167,8 @@ type metricsHistory struct {
 }
 
 func newMetricsHistory(db *sql.DB, log *slog.Logger, retention1m, retention15m time.Duration) *metricsHistory {
-	return &metricsHistory{db: db, log: log, now: time.Now, retention1m: retention1m, retention15m: retention15m, open: map[string]*metricsBucket{}}
+	return &metricsHistory{db: db, log: log, now: time.Now, retention1m: retention1m, retention15m: retention15m,
+		open: map[string]*metricsBucket{}, replayOpen: map[string]*metricsBucket{}}
 }
 
 // enabled reports whether anything is stored.
@@ -181,6 +199,33 @@ func (m *metricsHistory) record(agentID string, at time.Time, p pointJSON) {
 	b.add(p)
 }
 
+// recordReplay takes a replayed report, stamped at (when it was collected,
+// already checked by the caller), into the open replay minute of the agent.
+// Replayed reports come oldest first; one of another minute completes the
+// open one. A minute that gets two buckets (the agent sent it twice) keeps
+// the first one written.
+func (m *metricsHistory) recordReplay(agentID string, at time.Time, p pointJSON) {
+	if m == nil || !m.enabled() {
+		return
+	}
+	start := at.Unix() / 60 * 60
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.replayOpen == nil {
+		m.replayOpen = map[string]*metricsBucket{}
+	}
+	b := m.replayOpen[agentID]
+	if b == nil || b.start != start {
+		if b != nil {
+			m.completeLocked(b)
+		}
+		b = &metricsBucket{agent: agentID, start: start, replay: true}
+		m.replayOpen[agentID] = b
+	}
+	b.touched = m.now()
+	b.add(p)
+}
+
 func (m *metricsHistory) completeLocked(b *metricsBucket) {
 	m.pending = append(m.pending, b)
 	if over := len(m.pending) - historyPending; over > 0 {
@@ -194,12 +239,19 @@ func (m *metricsHistory) flush(ctx context.Context) error {
 	if m == nil || !m.enabled() {
 		return nil
 	}
-	nowMin := m.now().Unix() / 60 * 60
+	now := m.now()
+	nowMin := now.Unix() / 60 * 60
 	m.mu.Lock()
 	for id, b := range m.open {
 		if b.start < nowMin {
 			m.completeLocked(b)
 			delete(m.open, id)
+		}
+	}
+	for id, b := range m.replayOpen {
+		if now.Sub(b.touched) >= replayIdle {
+			m.completeLocked(b)
+			delete(m.replayOpen, id)
 		}
 	}
 	batch := m.pending
@@ -232,6 +284,17 @@ func (m *metricsHistory) write(ctx context.Context, batch []*metricsBucket, nowM
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after a successful commit
 
+	// Live buckets first: of a live and a replayed bucket of the same minute
+	// the live one is kept (ON CONFLICT DO NOTHING keeps the first).
+	slices.SortStableFunc(batch, func(a, b *metricsBucket) int {
+		switch {
+		case a.replay == b.replay:
+			return 0
+		case b.replay:
+			return -1
+		}
+		return 1
+	})
 	if len(batch) > 0 {
 		stmt, err := tx.PrepareContext(ctx, `INSERT INTO metric_buckets
 			(agent_id, tier, start, samples, cpu, load1, mem_used, mem_total, swap_used, swap_total, rx_bps, tx_bps, disk_pct)
@@ -253,6 +316,9 @@ func (m *metricsHistory) write(ctx context.Context, batch []*metricsBucket, nowM
 	}
 	next, err := m.deriveQuarters(ctx, tx, nowMin)
 	if err != nil {
+		return err
+	}
+	if err := m.rederiveReplayed(ctx, tx, batch, next); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -280,6 +346,19 @@ func mean(sum float64, n int) any {
 	}
 	return sum / float64(n)
 }
+
+// quarterColumns are the means of a 15-minute bucket over its 1-minute rows,
+// after the count of reports.
+const quarterColumns = `
+			SUM(cpu * samples) / CAST(SUM(CASE WHEN cpu IS NOT NULL THEN samples END) AS DOUBLE PRECISION),
+			SUM(load1 * samples) / CAST(SUM(samples) AS DOUBLE PRECISION),
+			CAST(SUM(CAST(mem_used AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
+			CAST(SUM(CAST(mem_total AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
+			CAST(SUM(CAST(swap_used AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
+			CAST(SUM(CAST(swap_total AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
+			SUM(rx_bps * samples) / CAST(SUM(CASE WHEN rx_bps IS NOT NULL THEN samples END) AS DOUBLE PRECISION),
+			SUM(tx_bps * samples) / CAST(SUM(CASE WHEN tx_bps IS NOT NULL THEN samples END) AS DOUBLE PRECISION),
+			SUM(disk_pct * samples) / CAST(SUM(CASE WHEN disk_pct IS NOT NULL THEN samples END) AS DOUBLE PRECISION)`
 
 // deriveQuarters makes the 15-minute buckets of every window that completed
 // before nowMin and has none, from the 1-minute rows, and returns the start of
@@ -316,16 +395,7 @@ func (m *metricsHistory) deriveQuarters(ctx context.Context, tx *sql.Tx, nowMin 
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO metric_buckets
 		(agent_id, tier, start, samples, cpu, load1, mem_used, mem_total, swap_used, swap_total, rx_bps, tx_bps, disk_pct)
-		SELECT agent_id, 15, (start / 900) * 900, SUM(samples),
-			SUM(cpu * samples) / CAST(SUM(CASE WHEN cpu IS NOT NULL THEN samples END) AS DOUBLE PRECISION),
-			SUM(load1 * samples) / CAST(SUM(samples) AS DOUBLE PRECISION),
-			CAST(SUM(CAST(mem_used AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
-			CAST(SUM(CAST(mem_total AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
-			CAST(SUM(CAST(swap_used AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
-			CAST(SUM(CAST(swap_total AS DOUBLE PRECISION) * samples) / SUM(samples) AS BIGINT),
-			SUM(rx_bps * samples) / CAST(SUM(CASE WHEN rx_bps IS NOT NULL THEN samples END) AS DOUBLE PRECISION),
-			SUM(tx_bps * samples) / CAST(SUM(CASE WHEN tx_bps IS NOT NULL THEN samples END) AS DOUBLE PRECISION),
-			SUM(disk_pct * samples) / CAST(SUM(CASE WHEN disk_pct IS NOT NULL THEN samples END) AS DOUBLE PRECISION)
+		SELECT agent_id, 15, (start / 900) * 900, SUM(samples),`+quarterColumns+`
 		FROM metric_buckets
 		WHERE tier = 1 AND start >= ? AND start < ?
 		GROUP BY agent_id, (start / 900) * 900
@@ -336,6 +406,53 @@ func (m *metricsHistory) deriveQuarters(ctx context.Context, tx *sql.Tx, nowMin 
 	return end, nil
 }
 
+// rederiveReplayed makes again the 15-minute buckets of the windows that were
+// already made (before next) and that replayed minutes of this batch fall
+// into, from the 1-minute rows: a replay that arrives after its window was
+// made would otherwise be missing from the 15-minute tier. A window whose
+// 1-minute rows may already be pruned in part (older than what the pruning
+// keeps) is left as it is.
+func (m *metricsHistory) rederiveReplayed(ctx context.Context, tx *sql.Tx, batch []*metricsBucket, next int64) error {
+	if m.retention15m <= 0 {
+		return nil
+	}
+	const win = 15 * 60
+	type key struct {
+		agent string
+		start int64
+	}
+	oldest := m.now().Add(-m.keepMinutes()).Unix()
+	seen := map[key]bool{}
+	for _, b := range batch {
+		k := key{b.agent, b.start / win * win}
+		if !b.replay || seen[k] || k.start >= next || k.start < oldest {
+			continue
+		}
+		seen[k] = true
+		if _, err := tx.ExecContext(ctx, `DELETE FROM metric_buckets WHERE agent_id = ? AND tier = 15 AND start = ?`, k.agent, k.start); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO metric_buckets
+			(agent_id, tier, start, samples, cpu, load1, mem_used, mem_total, swap_used, swap_total, rx_bps, tx_bps, disk_pct)
+			SELECT agent_id, 15, CAST(? AS BIGINT), SUM(samples),`+quarterColumns+`
+			FROM metric_buckets
+			WHERE agent_id = ? AND tier = 1 AND start >= ? AND start < ?
+			GROUP BY agent_id`, k.start, k.agent, k.start, k.start+win); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// keepMinutes is how long the 1-minute rows are kept (prune).
+func (m *metricsHistory) keepMinutes() time.Duration {
+	keep := m.retention1m
+	if m.retention15m > 0 && keep < minuteSource {
+		keep = minuteSource
+	}
+	return keep
+}
+
 // prune deletes the rows older than the retention of their tier, a few
 // thousand at a time. The 1-minute rows are kept for at least minuteSource
 // while the 15-minute tier is on: they are what it is made of.
@@ -344,10 +461,7 @@ func (m *metricsHistory) prune(ctx context.Context) error {
 		return nil
 	}
 	now := m.now()
-	keep1 := m.retention1m
-	if m.retention15m > 0 && keep1 < minuteSource {
-		keep1 = minuteSource
-	}
+	keep1 := m.keepMinutes()
 	for _, t := range []struct {
 		tier int
 		keep time.Duration
@@ -364,7 +478,7 @@ func (m *metricsHistory) prune(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if n, _ := res.RowsAffected(); n < historyBatch {
+			if n, _ := res.RowsAffected(); n < int64(historyBatch) {
 				break
 			}
 		}

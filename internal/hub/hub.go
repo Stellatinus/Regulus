@@ -77,6 +77,10 @@ type Hub struct {
 	closeErr  error
 
 	dbState dbHealth
+	// maint is set while the hub moves its database (#124); migration is
+	// that move (dbmigrate_api.go).
+	maint     atomic.Bool
+	migration migrationJob
 	// stats are the counters of GET /metrics (#389).
 	stats *Stats
 	// demoted is set when another hub took the active-hub lock of the
@@ -102,6 +106,7 @@ type Hub struct {
 	rollout   *rolloutState
 	apt       *aptState       // refresh and upgrade of the servers' packages (apt.go)
 	power     *powerState     // the stops asked for from the node window (power.go)
+	inv       *inventoryState // the refreshes of the inventory waiting for a snapshot (inventory.go)
 	updateSrc update.Source   // nil: the GitHub releases of ReleaseRepo
 	updateVer update.Verifier // nil: the Sigstore signature of the release workflow
 	agentAddr atomic.Value    // string: where the agent listener is bound, once it is
@@ -144,6 +149,18 @@ type Hub struct {
 	// agentServerTune, if set, registers more services on the agent listener
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune func(*grpc.Server)
+
+	// The hub's own backups (#651, backup_schedule.go): backupSem lets one
+	// backup or restore run at a time; restartReq asks Serve to stop for the
+	// restore mode (ErrRestart). backupTick is how often the schedule looks,
+	// restartDelay how long the hub waits before it stops, and
+	// backupWorkFactor the scrypt work factor of kept backups (0: age's
+	// default; tests lower them).
+	backupSem        chan struct{}
+	restartReq       chan struct{}
+	backupTick       time.Duration
+	restartDelay     time.Duration
+	backupWorkFactor int
 }
 
 // tuneStorage, if set, changes the database settings before New opens the
@@ -232,7 +249,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err != nil {
 		return fail(err)
 	}
-	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies), auth.WithPublicURL(passkeyOrigin, passkeyRPID))
+	// The terminal closes at once when a login session ends or a permission
+	// changes; the service is made a moment later, so the hook checks for it.
+	var term *terminalService
+	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies),
+		auth.WithPublicURL(passkeyOrigin, passkeyRPID),
+		auth.WithRevocations(func(r auth.Revocation) { term.revoke(r) }))
 	if err != nil {
 		return fail(err)
 	}
@@ -256,6 +278,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		transport:      inproc.New(),
 		startedAt:      time.Now(),
 		agentKeepalive: defaultAgentKeepalive(),
+		backupSem:      make(chan struct{}, 1),
+		restartReq:     make(chan struct{}, 1),
+		backupTick:     time.Minute,
+		restartDelay:   time.Second,
 	}
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
@@ -267,6 +293,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	})
 	h.agents.stats = h.stats
 	h.term = newTerminalService(h)
+	term = h.term
 	h.agents.sshEnrolled = h.storeSSHEnrolled
 	h.agents.sshOff = func(ctx context.Context, agentID string) {
 		h.dropSSHKey(ctx, agentID, "the node reported SSH access off")
@@ -281,8 +308,13 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		}
 	}
 	h.agents.seen = h.seen.seen
+	h.inv = newInventoryState()
+	h.agents.inventory = h.onInventory
 	h.agents.disks = func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time) {
 		h.seen.put("disks/"+agentID, func(ctx context.Context) error { return h.recordDisks(ctx, agentID, disks, at) })
+	}
+	h.agents.smart = func(agentID string, rep *agentv1.SmartReport, at time.Time) {
+		h.seen.put("smart/"+agentID, func(ctx context.Context) error { return h.recordSmart(ctx, agentID, rep, at) })
 	}
 	if cfg.MetricsInterval > 0 {
 		h.agents.metricsInterval = cfg.MetricsInterval
@@ -363,6 +395,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			p, err := update.LoadPolicy(path, false)
 			return p, err == nil
 		},
+		// The pre-update backup (#651): before the request for the helper.
+		BeforeApply: h.preUpdateBackup,
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
@@ -449,6 +483,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			authn.Record(ctx, actor, event, target, detail)
 		},
 	}
+	// The result of a restore mode that ran before this start (#651).
+	h.recordRestoreResult(ctx)
 	if err := h.loadRollout(ctx); err != nil {
 		h.log.Warn("reading the state of the last update of the servers", "err", err)
 	}
@@ -522,7 +558,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Smart: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -563,6 +599,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	// are stopped (SIGTERM, then SIGKILL) before Serve returns.
 	defer h.startPlugins(ctx)()
 
+	h.discardStalePending()
 	stopLocal, socketProblem := h.serveLocal(ln.Addr().String())
 	defer stopLocal()
 	h.updates.SetStatusSocket(socketProblem)
@@ -592,11 +629,18 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	h.writeRunning(socketProblem)
 	h.log.Info("hub listening", "addr", ln.Addr().String())
 
+	restart := false
 	select {
 	case err := <-errc:
 		cancel() // before the deferred waits for the background work
 		return err
 	case <-ctx.Done():
+	case <-h.restartReq:
+		// A restore from the dashboard was staged (#651): stop as for a
+		// stop, and tell the caller to run the restore mode and start again.
+		restart = true
+		h.log.Warn("stopping to restore a backup")
+		cancel()
 	}
 
 	h.log.Info("shutting down")
@@ -608,8 +652,15 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	if restart {
+		return ErrRestart
+	}
 	return nil
 }
+
+// ErrRestart is what Serve returns when the hub stopped to restore a backup
+// (#651): close the hub, run RestoreMode and start a new one (RunWithRestore).
+var ErrRestart = errors.New("the hub stopped to restore a backup")
 
 // serveAgents starts the listener for remote agents: gRPC over TLS 1.3 with
 // the hub's own CA. Streams need the client certificate of an enrolled agent;
@@ -671,6 +722,8 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			SSHHandoffDir: h.cfg.DataDir,
 			Apt:           h.aptOptions(),
 			Power:         h.powerOptions(),
+			Inventory:     agent.InventoryOptions{Enabled: true},
+			Smart:         h.smartOptions(),
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -730,6 +783,9 @@ type Deps struct {
 	// Units repairs the units an agent reported as missing (units.go); nil
 	// answers 404.
 	Units UnitsControl
+	// Inventory serves the inventory of the servers (#62, inventory.system).
+	// May be nil: the endpoints then answer 404.
+	Inventory InventoryControl
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -778,6 +834,15 @@ type Deps struct {
 	// Backup makes the backup downloaded from the dashboard (#418). May be nil:
 	// the endpoint then answers 404.
 	Backup BackupControl
+	// Smart serves the disks' health (smart.go). May be nil: the routes then
+	// answer 404.
+	Smart SmartSource
+	// Migration moves the database to the other backend (#124). May be nil:
+	// the routes then answer 404 migration_unavailable.
+	Migration MigrationControl
+	// Maintenance reports whether the hub refuses changes because it moves
+	// its database. Nil means never.
+	Maintenance func() bool
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
@@ -813,6 +878,9 @@ func apiRoutes(d Deps) []route {
 	pw := powerRoutes{p: d.Power}
 	un := unitsRoutes{u: d.Units}
 	dbc := dbCheckHandlers{check: d.DatabaseCheck}
+	inv := inventoryRoutes{c: d.Inventory}
+	sm := smartRoutes{src: d.Smart, audit: smartAudit(d.Auth)}
+	mg := migrationHandlers{m: d.Migration}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -843,7 +911,11 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/shutdown", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerShutdown))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/units/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(un.repair)))), needsAuth: true},
+		{pattern: "GET /api/agents/{id}/inventory", handler: need(auth.PermInventorySystem, http.HandlerFunc(inv.get))},
+		{pattern: "POST /api/agents/{id}/inventory/refresh", handler: need(auth.PermInventorySystem, auth.RequireJSON(http.HandlerFunc(inv.refresh)))},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
+		{pattern: "GET /api/agents/{id}/smart", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.agent))},
+		{pattern: "GET /api/disks/smart/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.history))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
 		{pattern: "GET /api/me/quick-commands", handler: need(auth.PermTerminalOpen, http.HandlerFunc(qc.get))},
@@ -896,6 +968,16 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/updates/apt/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(ap.apply)))), needsAuth: true},
 		{pattern: "POST /api/updates/apt/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.stop))), needsAuth: true},
 		{pattern: "POST /api/backup", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.create)))), needsAuth: true},
+		{pattern: "GET /api/backup/schedule", handler: need(auth.PermBackupCreate, http.HandlerFunc(bk.schedule)), needsAuth: true},
+		{pattern: "PUT /api/backup/schedule", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.setSchedule)))), needsAuth: true},
+		{pattern: "POST /api/backup/run", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.run)))), needsAuth: true},
+		{pattern: "GET /api/backups/{name}", handler: need(auth.PermBackupCreate, stepUp(http.HandlerFunc(bk.download))), needsAuth: true},
+		{pattern: "POST /api/backups/{name}/restore", handler: need(auth.PermBackupRestore, stepUp(auth.RequireJSON(http.HandlerFunc(bk.restore)))), needsAuth: true},
+		{pattern: "GET /api/database/migration", handler: need(auth.PermStorageMigrate, http.HandlerFunc(mg.status)), needsAuth: true},
+		{pattern: "POST /api/database/migration/check", handler: need(auth.PermStorageMigrate, auth.RequireJSON(http.HandlerFunc(mg.check))), needsAuth: true},
+		{pattern: "POST /api/database/migration", handler: need(auth.PermStorageMigrate, stepUp(auth.RequireJSON(http.HandlerFunc(mg.start)))), needsAuth: true},
+		{pattern: "POST /api/database/migration/cancel", handler: need(auth.PermStorageMigrate, auth.RequireJSON(http.HandlerFunc(mg.cancel))), needsAuth: true},
+		{pattern: "POST /api/database/migration/switch", handler: need(auth.PermStorageMigrate, stepUp(auth.RequireJSON(http.HandlerFunc(mg.prepare)))), needsAuth: true},
 		{pattern: "GET /api/alerts", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.list)), needsAuth: true},
 		{pattern: "GET /api/alerts/channels", handler: need(auth.PermAlertsManage, http.HandlerFunc(ch.list)), needsAuth: true},
 		{pattern: "POST /api/alerts/channels", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.create)))), needsAuth: true},
@@ -933,11 +1015,17 @@ func NewHandler(d Deps) http.Handler {
 	// cannot check a session, so nobody could be told through an endpoint that
 	// needs a login. It carries one boolean and nothing else: the reason, the
 	// address and the user stay in the log, regulus status and the console.
+	// "maintenance" is added only while the hub moves its database (#124), so
+	// the page can say why changes are refused.
 	mux.HandleFunc("GET /api/database", func(w http.ResponseWriter, _ *http.Request) {
 		ok := d.DatabaseProblem == nil || d.DatabaseProblem() == ""
+		body := map[string]bool{"ok": ok}
+		if d.Maintenance != nil && d.Maintenance() {
+			body["maintenance"] = true
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(map[string]bool{"ok": ok})
+		_ = json.NewEncoder(w).Encode(body)
 	})
 
 	// /metrics is not under /api/ and not behind a login: a scraper cannot
@@ -977,7 +1065,7 @@ func NewHandler(d Deps) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return withSecurityHeaders(mux)
+	return withSecurityHeaders(maintenanceGuard(d.Maintenance, mux))
 }
 
 // stillAllowed makes the check an open stream repeats (see streamHandler); nil
