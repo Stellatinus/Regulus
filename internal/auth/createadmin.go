@@ -20,6 +20,16 @@ const (
 	EventBackupDownloaded = "backup_downloaded"
 	// EventBackupFailed: the file could not be made.
 	EventBackupFailed = "backup_failed"
+	// EventBackupDeleted: retention deleted a kept backup (#651).
+	EventBackupDeleted = "backup_deleted"
+	// EventBackupScheduleChanged: the schedule or its passphrase changed (#651).
+	EventBackupScheduleChanged = "backup_schedule_changed"
+	// EventBackupRestoreRequested: a restore from the dashboard was checked and
+	// staged; the hub restarts to apply it (#651).
+	EventBackupRestoreRequested = "backup_restore_requested"
+	// EventBackupRestoreFailed: the restore mode did not restore it; the hub
+	// runs on its previous data (#651).
+	EventBackupRestoreFailed = "backup_restore_failed"
 )
 
 // RecordRestore writes the audit entry of a restore: when the backup was made

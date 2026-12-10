@@ -37,6 +37,12 @@ const (
 	// not given to roles by default (admin has everything) and needs the proof
 	// of the password.
 	PermBackupCreate = "backup.create"
+	// PermBackupRestore: restore a backup kept on the hub from the dashboard
+	// (#651). It replaces every user, key and setting of the hub and restarts
+	// it, so it is for administrators: the built-in admin has it, operator and
+	// viewer do not, and a custom role may be given it. Every request also
+	// needs a recent proof of the password.
+	PermBackupRestore = "backup.restore"
 	// The alerts (#415, docs/alerts.md): see them and the rules; acknowledge one;
 	// change the rules.
 	PermAlertsRead        = "alerts.read"
@@ -83,6 +89,7 @@ var catalogue = []Permission{
 	{PermTokensManage, "List and revoke anybody's API tokens, and make tokens that never expire"},
 	{PermPluginsManage, "See the plugin store, and install, update and remove plugins"},
 	{PermBackupCreate, "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority"},
+	{PermBackupRestore, "Restore a backup kept on the hub from the dashboard: it replaces the hub's data and restarts it"},
 	{PermAlertsRead, "See the alerts and the rules that raise them"},
 	{PermAlertsAcknowledge, "Acknowledge an alert: say that someone has seen it"},
 	{PermAlertsManage, "Change the alert rules: what raises an alert, from which level and for how long"},

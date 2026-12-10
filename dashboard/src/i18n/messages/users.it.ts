@@ -141,6 +141,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Vedere gli aggiornamenti di Regulus, cercarli, scaricarli e scegliere modalità e canale di aggiornamento",
   "users.perm.backup.create":
     "Creare e scaricare un backup cifrato dell'hub: il database, le chiavi e l'autorità di certificazione",
+  "users.perm.backup.restore":
+    "Ripristinare dalla dashboard un backup conservato sull'hub: sostituisce i dati dell'hub e lo riavvia",
   "users.perm.alerts.read": "Vedere gli allarmi e le regole che li generano",
   "users.perm.alerts.acknowledge":
     "Prendere in carico un allarme: dire che qualcuno lo ha visto",
@@ -178,6 +180,10 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.backup_created": "backup creato",
   "users.event.backup_downloaded": "backup scaricato",
   "users.event.backup_failed": "backup non riuscito",
+  "users.event.backup_deleted": "backup vecchio eliminato",
+  "users.event.backup_schedule_changed": "pianificazione dei backup modificata",
+  "users.event.backup_restore_requested": "ripristino di un backup richiesto",
+  "users.event.backup_restore_failed": "ripristino di un backup non riuscito",
   "users.event.alert_opened": "allarme aperto",
   "users.event.alert_resolved": "allarme risolto",
   "users.event.alert_acknowledged": "allarme preso in carico",
@@ -331,6 +337,12 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.backup_created": "{tables} tabelle, {size}",
   "users.detail.code.backup_downloaded": "{size}",
   "users.detail.code.backup_failed": "il motivo è nel log dell'hub",
+  "users.detail.code.backup_kept": "{kind}: {file}, {tables} tabelle, {size}",
+  "users.detail.code.backup_kept_failed": "{kind}: il motivo è nel log dell'hub",
+  "users.detail.code.backup_deleted": "{file} (conservazione)",
+  "users.detail.code.backup_schedule_changed": "attiva: {enabled}, alle {time}, conserva {keep}, passphrase {passphrase}",
+  "users.detail.code.backup_restore_requested": "{file}, fatto il {time} dalla versione {version}; l'hub si riavvia",
+  "users.detail.code.backup_restore_failed": "{file}: {reason}; l'hub funziona con i dati precedenti",
   "users.detail.code.alert_opened": "{condition} su {server} ({severity})",
   "users.detail.code.alert_resolved": "{condition} su {server}: {reason}",
   "users.detail.code.alert_acknowledged": "{condition} su {server}",

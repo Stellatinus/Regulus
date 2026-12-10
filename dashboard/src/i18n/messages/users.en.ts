@@ -137,6 +137,8 @@ export const users = {
     "See the updates of Regulus, check for them, download them and choose the update mode and channel",
   "users.perm.backup.create":
     "Make and download an encrypted backup of the hub: its database, its keys and its certificate authority",
+  "users.perm.backup.restore":
+    "Restore a backup kept on the hub from the dashboard: it replaces the hub's data and restarts it",
   "users.perm.alerts.read": "See the alerts and the rules that raise them",
   "users.perm.alerts.acknowledge":
     "Acknowledge an alert: say that someone has seen it",
@@ -170,6 +172,10 @@ export const users = {
   "users.event.backup_created": "backup created",
   "users.event.backup_downloaded": "backup downloaded",
   "users.event.backup_failed": "backup failed",
+  "users.event.backup_deleted": "old backup deleted",
+  "users.event.backup_schedule_changed": "backup schedule changed",
+  "users.event.backup_restore_requested": "restore of a backup asked for",
+  "users.event.backup_restore_failed": "restore of a backup failed",
   "users.event.alert_opened": "alert opened",
   "users.event.alert_resolved": "alert resolved",
   "users.event.alert_acknowledged": "alert acknowledged",
@@ -317,6 +323,12 @@ export const users = {
   "users.detail.code.backup_created": "{tables} tables, {size}",
   "users.detail.code.backup_downloaded": "{size}",
   "users.detail.code.backup_failed": "see the hub log for the reason",
+  "users.detail.code.backup_kept": "{kind}: {file}, {tables} tables, {size}",
+  "users.detail.code.backup_kept_failed": "{kind}: see the hub log for the reason",
+  "users.detail.code.backup_deleted": "{file} (retention)",
+  "users.detail.code.backup_schedule_changed": "on: {enabled}, at {time}, keep {keep}, passphrase {passphrase}",
+  "users.detail.code.backup_restore_requested": "{file}, made {time} by version {version}; the hub restarts",
+  "users.detail.code.backup_restore_failed": "{file}: {reason}; the hub runs on its previous data",
   "users.detail.code.alert_opened": "{condition} on {server} ({severity})",
   "users.detail.code.alert_resolved": "{condition} on {server}: {reason}",
   "users.detail.code.alert_acknowledged": "{condition} on {server}",
