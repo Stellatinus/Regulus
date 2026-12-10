@@ -65,7 +65,6 @@ export const account = {
   "account.tokens.desc": "A token lets a script or another program use the hub's API without signing in. It can do at most what you can, and never what asks for your password. The secret is shown once, when the token is made.",
   "account.tokens.introUse": "Use one for a script or a tool that reads the servers, a cron job that acknowledges alerts, or a monitoring system. Make one token for each program, with only the permissions it needs.",
   "account.tokens.introDocs": "A token never replaces your password for the account or the actions that ask for it. The API reference lists every route and what it needs:",
-  "account.tokens.reference": "API reference",
   "account.tokens.add": "+ Make a token",
   "account.tokens.newIntro": "A token is a credential for one program. Give it a name you will recognize, the smallest set of permissions and a short life.",
   "account.tokens.cancel": "Cancel",
