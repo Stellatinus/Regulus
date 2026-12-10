@@ -43,19 +43,21 @@ A cron job that acknowledges the open alerts (it needs `alerts.acknowledge`):
 
 A request that changes something must be JSON, as it is for a browser. The origin rule of `POST` does not apply to a token, because a browser never adds a bearer header by itself. A cookie on the same request is ignored: the token is the only identity.
 
-Python with the standard library:
+Python with `requests`:
 
 ```python
-import json, os, urllib.request
+import os
+import requests
 
-req = urllib.request.Request(
-    os.environ["HUB"] + "/api/agents",
-    headers={"Authorization": "Bearer " + os.environ["TOKEN"]},
-)
-with urllib.request.urlopen(req, timeout=30) as answer:
-    for agent in json.load(answer):
-        print(agent["id"], agent["status"])
+hub, token = os.environ["HUB"], os.environ["TOKEN"]
+for agent in requests.get(f"{hub}/api/agents", headers={"Authorization": f"Bearer {token}"}, timeout=30).json():
+    print(agent["id"], agent["status"])
+
+for alert in requests.get(f"{hub}/api/alerts", headers={"Authorization": f"Bearer {token}"}, timeout=30).json():
+    print(alert["name"], alert["state"])
 ```
+
+A failed call raises `requests.HTTPError` with the status; read the JSON body for the hub's `code` (see *Refusals and limits* below).
 
 ## What it may do
 
@@ -95,6 +97,10 @@ The complete list is in `internal/hub/openapi.yaml` (also served at `/api/openap
 ## Audit
 
 Making, using (for requests that change something), failing and revoking a token writes audit events: `api_token_created`, `api_token_used`, `api_token_auth_failed`, `api_token_expired` and `api_token_revoked`. They never contain the secret.
+
+## `GET /metrics` is not a token
+
+`GET /metrics` looks like an API route but is a separate, public path for Prometheus (not under `/api/`, no login). It has its own bearer token, configured as `prometheus.token` / `REGULUS_PROMETHEUS_TOKEN`, and it serves only the figures, not the dashboard or the rest of the API. An API token is not accepted there, and the Prometheus token is not accepted on `/api/`. See [Metrics for Prometheus](metrics.md).
 
 ## What was checked
 
