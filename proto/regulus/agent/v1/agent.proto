@@ -232,6 +232,13 @@ message Welcome {
   bool update_only = 6;
   // Why, for the agent's log. Set with update_only.
   string notice = 7;
+  // How far back this hub stores reports an agent collected while it had no
+  // session and sends again with MetricsReport.replayed (#334). Unset or zero:
+  // the hub does not take replayed reports (a hub older than this field, or
+  // one with the stored history turned off), and the agent must neither keep
+  // nor send them, or an older hub would take them for live reports. Added in
+  // protocol 1 without a new version.
+  google.protobuf.Duration replay_window = 30;
 }
 
 // Reject refuses the agent; the hub closes the stream right after.
@@ -371,6 +378,14 @@ message MetricsReport {
   // protocol 1 without a new version: an older hub ignores both.
   uint32 disk_identity_version = 11;
   repeated PhysicalDisk physical_disks = 12;
+  // The report was collected while the agent had no session (or was sent just
+  // before a session was lost) and is sent again after the agent reconnected
+  // (#334). The hub stores it in the persistent history under collected_at
+  // and nowhere else: not as the server's current state, not in the live
+  // charts, not for alerts. An agent sends it only to a hub whose Welcome
+  // carried replay_window; false from an agent older than this field. Added
+  // in protocol 1 without a new version.
+  bool replayed = 30;
 }
 
 // PhysicalDisk is one drive as the machine reports it. Everything is read

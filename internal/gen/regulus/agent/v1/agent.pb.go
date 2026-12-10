@@ -1191,7 +1191,14 @@ type Welcome struct {
 	// collecting metrics; an older one ignores it and its reports are dropped.
 	UpdateOnly bool `protobuf:"varint,6,opt,name=update_only,json=updateOnly,proto3" json:"update_only,omitempty"`
 	// Why, for the agent's log. Set with update_only.
-	Notice        string `protobuf:"bytes,7,opt,name=notice,proto3" json:"notice,omitempty"`
+	Notice string `protobuf:"bytes,7,opt,name=notice,proto3" json:"notice,omitempty"`
+	// How far back this hub stores reports an agent collected while it had no
+	// session and sends again with MetricsReport.replayed (#334). Unset or zero:
+	// the hub does not take replayed reports (a hub older than this field, or
+	// one with the stored history turned off), and the agent must neither keep
+	// nor send them, or an older hub would take them for live reports. Added in
+	// protocol 1 without a new version.
+	ReplayWindow  *durationpb.Duration `protobuf:"bytes,30,opt,name=replay_window,json=replayWindow,proto3" json:"replay_window,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1273,6 +1280,13 @@ func (x *Welcome) GetNotice() string {
 		return x.Notice
 	}
 	return ""
+}
+
+func (x *Welcome) GetReplayWindow() *durationpb.Duration {
+	if x != nil {
+		return x.ReplayWindow
+	}
+	return nil
 }
 
 // Reject refuses the agent; the hub closes the stream right after.
@@ -1770,8 +1784,16 @@ type MetricsReport struct {
 	// protocol 1 without a new version: an older hub ignores both.
 	DiskIdentityVersion uint32          `protobuf:"varint,11,opt,name=disk_identity_version,json=diskIdentityVersion,proto3" json:"disk_identity_version,omitempty"`
 	PhysicalDisks       []*PhysicalDisk `protobuf:"bytes,12,rep,name=physical_disks,json=physicalDisks,proto3" json:"physical_disks,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The report was collected while the agent had no session (or was sent just
+	// before a session was lost) and is sent again after the agent reconnected
+	// (#334). The hub stores it in the persistent history under collected_at
+	// and nowhere else: not as the server's current state, not in the live
+	// charts, not for alerts. An agent sends it only to a hub whose Welcome
+	// carried replay_window; false from an agent older than this field. Added
+	// in protocol 1 without a new version.
+	Replayed      bool `protobuf:"varint,30,opt,name=replayed,proto3" json:"replayed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MetricsReport) Reset() {
@@ -1886,6 +1908,13 @@ func (x *MetricsReport) GetPhysicalDisks() []*PhysicalDisk {
 		return x.PhysicalDisks
 	}
 	return nil
+}
+
+func (x *MetricsReport) GetReplayed() bool {
+	if x != nil {
+		return x.Replayed
+	}
+	return false
 }
 
 // PhysicalDisk is one drive as the machine reports it. Everything is read
@@ -3377,7 +3406,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x04arch\x18\x05 \x01(\tR\x04arch\x12\x1b\n" +
 	"\tcpu_count\x18\x06 \x01(\rR\bcpuCount\x12,\n" +
 	"\x12memory_total_bytes\x18\a \x01(\x04R\x10memoryTotalBytes\x12\x1c\n" +
-	"\tcontainer\x18\b \x01(\tR\tcontainer\"\xb9\x02\n" +
+	"\tcontainer\x18\b \x01(\tR\tcontainer\"\xf9\x02\n" +
 	"\aWelcome\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x1f\n" +
 	"\vhub_version\x18\x02 \x01(\tR\n" +
@@ -3387,7 +3416,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x10metrics_interval\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\x0fmetricsInterval\x12\x1f\n" +
 	"\vupdate_only\x18\x06 \x01(\bR\n" +
 	"updateOnly\x12\x16\n" +
-	"\x06notice\x18\a \x01(\tR\x06notice\"\xbd\x02\n" +
+	"\x06notice\x18\a \x01(\tR\x06notice\x12>\n" +
+	"\rreplay_window\x18\x1e \x01(\v2\x19.google.protobuf.DurationR\freplayWindow\"\xbd\x02\n" +
 	"\x06Reject\x127\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1f.regulus.agent.v1.Reject.ReasonR\x06reason\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x120\n" +
@@ -3429,7 +3459,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"oldVersion\x12\x1f\n" +
 	"\vnew_version\x18\x03 \x01(\tR\n" +
 	"newVersion\x12\x1a\n" +
-	"\bsecurity\x18\x04 \x01(\bR\bsecurity\"\xef\x04\n" +
+	"\bsecurity\x18\x04 \x01(\bR\bsecurity\"\x8b\x05\n" +
 	"\rMetricsReport\x12=\n" +
 	"\fcollected_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vcollectedAt\x12.\n" +
 	"\x03cpu\x18\x02 \x01(\v2\x1c.regulus.agent.v1.CpuMetricsR\x03cpu\x127\n" +
@@ -3443,7 +3473,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\vunavailable\x18\n" +
 	" \x03(\tR\vunavailable\x122\n" +
 	"\x15disk_identity_version\x18\v \x01(\rR\x13diskIdentityVersion\x12E\n" +
-	"\x0ephysical_disks\x18\f \x03(\v2\x1e.regulus.agent.v1.PhysicalDiskR\rphysicalDisks\"\xf0\x01\n" +
+	"\x0ephysical_disks\x18\f \x03(\v2\x1e.regulus.agent.v1.PhysicalDiskR\rphysicalDisks\x12\x1a\n" +
+	"\breplayed\x18\x1e \x01(\bR\breplayed\"\xf0\x01\n" +
 	"\fPhysicalDisk\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x16\n" +
 	"\x06vendor\x18\x02 \x01(\tR\x06vendor\x12\x14\n" +
@@ -3649,50 +3680,51 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	44, // 13: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
 	45, // 14: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
 	45, // 15: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
-	1,  // 16: regulus.agent.v1.Reject.reason:type_name -> regulus.agent.v1.Reject.Reason
-	44, // 17: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
-	12, // 18: regulus.agent.v1.Heartbeat.update_result:type_name -> regulus.agent.v1.UpdateResult
-	6,  // 19: regulus.agent.v1.Heartbeat.ssh_access:type_name -> regulus.agent.v1.SshAccess
-	19, // 20: regulus.agent.v1.Heartbeat.apt:type_name -> regulus.agent.v1.AptState
-	18, // 21: regulus.agent.v1.Heartbeat.power:type_name -> regulus.agent.v1.PowerState
-	17, // 22: regulus.agent.v1.Heartbeat.apps:type_name -> regulus.agent.v1.AppsState
-	44, // 23: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
-	20, // 24: regulus.agent.v1.AptState.packages:type_name -> regulus.agent.v1.AptPackage
-	44, // 25: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
-	24, // 26: regulus.agent.v1.MetricsReport.cpu:type_name -> regulus.agent.v1.CpuMetrics
-	25, // 27: regulus.agent.v1.MetricsReport.memory:type_name -> regulus.agent.v1.MemoryMetrics
-	26, // 28: regulus.agent.v1.MetricsReport.disks:type_name -> regulus.agent.v1.DiskMetrics
-	27, // 29: regulus.agent.v1.MetricsReport.networks:type_name -> regulus.agent.v1.NetworkMetrics
-	23, // 30: regulus.agent.v1.MetricsReport.plugins:type_name -> regulus.agent.v1.PluginStatus
-	22, // 31: regulus.agent.v1.MetricsReport.physical_disks:type_name -> regulus.agent.v1.PhysicalDisk
-	44, // 32: regulus.agent.v1.PluginStatus.since:type_name -> google.protobuf.Timestamp
-	36, // 33: regulus.agent.v1.Command.ping:type_name -> regulus.agent.v1.Ping
-	37, // 34: regulus.agent.v1.Command.set_intervals:type_name -> regulus.agent.v1.SetIntervals
-	39, // 35: regulus.agent.v1.Command.apply_update:type_name -> regulus.agent.v1.ApplyUpdate
-	32, // 36: regulus.agent.v1.Command.open_tunnel:type_name -> regulus.agent.v1.OpenTunnel
-	33, // 37: regulus.agent.v1.Command.ssh_enrolled_ack:type_name -> regulus.agent.v1.SshEnrolledAck
-	34, // 38: regulus.agent.v1.Command.apt_refresh:type_name -> regulus.agent.v1.AptRefresh
-	35, // 39: regulus.agent.v1.Command.apt_upgrade:type_name -> regulus.agent.v1.AptUpgrade
-	30, // 40: regulus.agent.v1.Command.power_restart:type_name -> regulus.agent.v1.PowerRestart
-	31, // 41: regulus.agent.v1.Command.power_shutdown:type_name -> regulus.agent.v1.PowerShutdown
-	29, // 42: regulus.agent.v1.Command.app_request:type_name -> regulus.agent.v1.AppRequest
-	45, // 43: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
-	45, // 44: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
-	43, // 45: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
-	0,  // 46: regulus.agent.v1.FetchUpdateRequest.file:type_name -> regulus.agent.v1.UpdateFile
-	9,  // 47: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
-	40, // 48: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
-	7,  // 49: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
-	2,  // 50: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
-	10, // 51: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
-	41, // 52: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
-	8,  // 53: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
-	3,  // 54: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
-	51, // [51:55] is the sub-list for method output_type
-	47, // [47:51] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	45, // 16: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
+	1,  // 17: regulus.agent.v1.Reject.reason:type_name -> regulus.agent.v1.Reject.Reason
+	44, // 18: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
+	12, // 19: regulus.agent.v1.Heartbeat.update_result:type_name -> regulus.agent.v1.UpdateResult
+	6,  // 20: regulus.agent.v1.Heartbeat.ssh_access:type_name -> regulus.agent.v1.SshAccess
+	19, // 21: regulus.agent.v1.Heartbeat.apt:type_name -> regulus.agent.v1.AptState
+	18, // 22: regulus.agent.v1.Heartbeat.power:type_name -> regulus.agent.v1.PowerState
+	17, // 23: regulus.agent.v1.Heartbeat.apps:type_name -> regulus.agent.v1.AppsState
+	44, // 24: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
+	20, // 25: regulus.agent.v1.AptState.packages:type_name -> regulus.agent.v1.AptPackage
+	44, // 26: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
+	24, // 27: regulus.agent.v1.MetricsReport.cpu:type_name -> regulus.agent.v1.CpuMetrics
+	25, // 28: regulus.agent.v1.MetricsReport.memory:type_name -> regulus.agent.v1.MemoryMetrics
+	26, // 29: regulus.agent.v1.MetricsReport.disks:type_name -> regulus.agent.v1.DiskMetrics
+	27, // 30: regulus.agent.v1.MetricsReport.networks:type_name -> regulus.agent.v1.NetworkMetrics
+	23, // 31: regulus.agent.v1.MetricsReport.plugins:type_name -> regulus.agent.v1.PluginStatus
+	22, // 32: regulus.agent.v1.MetricsReport.physical_disks:type_name -> regulus.agent.v1.PhysicalDisk
+	44, // 33: regulus.agent.v1.PluginStatus.since:type_name -> google.protobuf.Timestamp
+	36, // 34: regulus.agent.v1.Command.ping:type_name -> regulus.agent.v1.Ping
+	37, // 35: regulus.agent.v1.Command.set_intervals:type_name -> regulus.agent.v1.SetIntervals
+	39, // 36: regulus.agent.v1.Command.apply_update:type_name -> regulus.agent.v1.ApplyUpdate
+	32, // 37: regulus.agent.v1.Command.open_tunnel:type_name -> regulus.agent.v1.OpenTunnel
+	33, // 38: regulus.agent.v1.Command.ssh_enrolled_ack:type_name -> regulus.agent.v1.SshEnrolledAck
+	34, // 39: regulus.agent.v1.Command.apt_refresh:type_name -> regulus.agent.v1.AptRefresh
+	35, // 40: regulus.agent.v1.Command.apt_upgrade:type_name -> regulus.agent.v1.AptUpgrade
+	30, // 41: regulus.agent.v1.Command.power_restart:type_name -> regulus.agent.v1.PowerRestart
+	31, // 42: regulus.agent.v1.Command.power_shutdown:type_name -> regulus.agent.v1.PowerShutdown
+	29, // 43: regulus.agent.v1.Command.app_request:type_name -> regulus.agent.v1.AppRequest
+	45, // 44: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
+	45, // 45: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
+	43, // 46: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
+	0,  // 47: regulus.agent.v1.FetchUpdateRequest.file:type_name -> regulus.agent.v1.UpdateFile
+	9,  // 48: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
+	40, // 49: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
+	7,  // 50: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
+	2,  // 51: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
+	10, // 52: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
+	41, // 53: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
+	8,  // 54: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
+	3,  // 55: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
+	52, // [52:56] is the sub-list for method output_type
+	48, // [48:52] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_regulus_agent_v1_agent_proto_init() }

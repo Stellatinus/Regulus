@@ -43,6 +43,8 @@ scrape_configs:
 | `regulus_certificate_agents_unknown` | gauge | agents whose certificate end the hub does not know yet |
 | `regulus_certificate_legacy_agents` | gauge | connected agents on a certificate without a kind (#322) |
 
+Replayed reports (an agent sending again what it collected while the hub was away, #334) are counted in neither `regulus_reports_received_total` nor `regulus_reports_rejected_total`: they go to the stored history only.
+
 The counters live as long as the hub process: they start from 0 at every restart, which Prometheus handles as a counter reset.
 
 ## Metrics of each server
