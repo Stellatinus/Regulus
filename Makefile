@@ -18,6 +18,7 @@ lint:
 
 test:
 	sh scripts/test-install.sh
+	sh scripts/test-realtest.sh
 	sh scripts/test-next-version.sh
 	sh scripts/test-update-recover.sh
 	sh scripts/test-package-plugin.sh
