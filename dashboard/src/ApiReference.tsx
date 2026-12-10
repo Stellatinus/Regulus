@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Button, Card, Input, Table, Tag } from "./components";
+import { Button, Card, Field, Input, Table, Tag } from "./components";
 
 interface Operation {
   method: string;
@@ -134,9 +134,9 @@ export function ApiReference() {
   return (
     <Card as="section" headingId="api-reference-heading" title={t("account.apiReference.title")}>
       <p>{t("account.apiReference.desc")}</p>
-      <FieldLike label={t("account.apiReference.search")}>
+      <Field label={t("account.apiReference.search")}>
         <Input value={query} onChange={(e) => setQuery(e.target.value)} />
-      </FieldLike>
+      </Field>
       {error && <p>{error}</p>}
       {!text && !error && <p>{t("account.loading")}</p>}
       {text && (
@@ -191,15 +191,5 @@ export function ApiReference() {
         />
       )}
     </Card>
-  );
-}
-
-// Small wrapper to keep the search field labelled without importing Field typing.
-function FieldLike({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      {children}
-    </label>
   );
 }
