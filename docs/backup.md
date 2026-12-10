@@ -1,6 +1,6 @@
 # Hub backup and restore
 
-**Status: design (#253); steps 1, 2 and 3 are implemented (#407 `regulus backup`, #408 `regulus restore`, #418 the dashboard download, the permission and the audit events).** The schedules, the automatic `pre-update` backup, the dashboard restore and a real-machine `[Test]` are not. See [What exists](#what-exists-407-408). Today a backup is a copy of `data_dir` and of the database by hand ([Database](database.md)), and with PostgreSQL a database restored without `secret.key` cannot decrypt the two-factor secrets. The only copy Regulus makes is the SQLite snapshot (`pre-update.db`) that the update helper takes before it swaps the executable and removes when the update ends.
+**Status: design (#253); steps 1 to 5 are implemented (#407 `regulus backup`, #408 `regulus restore`, #418 the dashboard download, the permission and the audit events, #651 the scheduled and `pre-update` backups and the restore from the dashboard).** A real-machine `[Test]` is not done. See [What exists](#what-exists-407-408). Today a backup is a copy of `data_dir` and of the database by hand ([Database](database.md)), and with PostgreSQL a database restored without `secret.key` cannot decrypt the two-factor secrets. The only copy Regulus makes is the SQLite snapshot (`pre-update.db`) that the update helper takes before it swaps the executable and removes when the update ends.
 
 The goal is "install once" ([Design decisions](decisions.md)): a hub that has to be reinstalled, or that lost its disk, must come back with its users, servers, enrolled agents and settings **without enrolling every agent again**. This page is about the hub's own state. Backups of *other* servers are the backup node (#166), and moving data between database backends is #124; both can reuse the format below.
 
@@ -36,7 +36,7 @@ One file, `regulus-backup-<hub id>-<UTC time>.rgb`, which is a `tar` stream of t
 ## Restore
 
 - **From the console, on a fresh installation:** `regulus restore FILE`, as the user that owns the data directory, with the hub **stopped** (it holds the instance lock of #217 while it runs, and restore takes the same lock, so two cannot run at once). It asks for the passphrase, verifies every checksum **before it changes anything**, then writes into an empty data directory. A data directory that already holds a hub's data is refused unless `--force` is given, which moves the old files into `data_dir/restore-old-<time>/` instead of deleting them.
-- **From the dashboard:** not in the first version. Replacing the running database from a browser needs the hub to stop serving, restart in a restore mode and come back; that has its own failure cases and is built after the console restore works (issue 5 below). Until then the dashboard offers **download** only.
+- **From the dashboard** (#651): a backup kept on the hub (`data_dir/backups/`) is restored from **Settings → Backup**; the hub stops serving, restores in a restore mode and comes back. Its design and failure cases are in [Restore from the dashboard](#restore-from-the-dashboard-design-651) below. A file uploaded from the browser is not restored yet.
 - **A backup made by an older version** is restored and then migrated forward by the normal migrations. **A backup made by a newer version** (a schema this hub does not know) is refused, with the version that made it.
 - **Agents enrolled after the backup was made** are not in the restored database, so their certificate serial is unknown and the hub refuses them; they enroll again with a new token. **Agents revoked after the backup** are connectable again, because the revocation was made after the copy: the restore prints the date of the backup so the administrator can revoke them again. Agents in the backup keep working without a new token, because the CA, the listener certificate and the serials came back.
 - **Sessions** are not restored: every user signs in again. A user who turned two-factor on after the backup is asked to set it up again (the secret is not in the file).
@@ -45,8 +45,8 @@ One file, `regulus-backup-<hub id>-<UTC time>.rgb`, which is a `tar` stream of t
 ## Permissions and audit
 
 - `backup.create`: make and download a backup, set the schedule (admin only; step-up).
-- `backup.restore`: reserved for the dashboard restore; the console restore needs the machine, not a permission.
-- Audit events with a code and arguments: `backup_created`, `backup_downloaded`, `backup_failed`, `backup_deleted` (retention), `backup_restored`. They never carry a passphrase.
+- `backup.restore`: restore a backup kept on the hub from the dashboard (#651; admin only by default; step-up). The console restore needs the machine, not a permission.
+- Audit events with a code and arguments: `backup_created`, `backup_downloaded`, `backup_failed`, `backup_deleted` (retention), `backup_restored`, and for the dashboard restore (#651) `backup_restore_requested` and `backup_restore_failed`; `backup_schedule_changed` when the schedule or its passphrase changes. They never carry a passphrase.
 
 ## What is decided, and why
 
@@ -76,11 +76,54 @@ One file, `regulus-backup-<hub id>-<UTC time>.rgb`, which is a `tar` stream of t
 - **Dashboard:** *Settings → Backup* (English and Italian): the two passphrase fields, the warning that a lost passphrase cannot be recovered, the button, the name of the file saved, and what is not included. The step-up dialog is the usual one.
 - **Not done (the later steps of the page):** scheduled backups and a directory on the hub (4), the automatic `pre-update` backup (M5), restore from the dashboard (5), deleting old backups. **Not verified:** the download in a real browser with a large database, and `regulus restore` of a file downloaded from a package-installed hub (`[Test]`).
 
+## Scheduled and `pre-update` backups (#651)
+
+- **Where:** `data_dir/backups/` (mode `0700`; the hub creates it the first time it writes a backup and puts the mode back to `0700` if it finds it wider). Every file is `regulus-backup-<kind>-<UTC time>.rgb`, mode `0600`, `<kind>` being `scheduled` or `pre-update`. A file is written as `.partial-*` in the same directory, synced and renamed, so a file with the final name is always whole; a `.partial-*` left by a crash is removed at the next backup.
+- **The schedule** is a setting of the hub kept in the database (the `settings` table, like the update mode), changed in **Settings → Backup** by a user with `backup.create` and a recent proof of the password: on or off, a time of day in the hub's local time (default `03:30`) and how many scheduled files to keep (1 to 90, default 7). It cannot be turned on without a passphrase. It is not in `config.yaml`: the file is root's and the dashboard cannot write it, and two places for one setting would disagree.
+- **The passphrase** of the hub's own backups is stored in the same `settings` table, **sealed with `secret.key`** (AES-256-GCM under a key derived from it for this purpose only, `auth.SecretBox`). So the files in `data_dir/backups/` protect against losing the **database or a damaged file**, and a copy of them made elsewhere is as safe as the passphrase; they do **not** protect against someone who can read the whole data directory (who has `secret.key` and so the passphrase), and they do **not** survive the loss of the disk unless they are copied off the machine. The dashboard says both next to the field. Changing the passphrase does not re-encrypt older files: they keep the passphrase they were made with, which the restore dialog asks for when the stored one does not open them.
+- **When:** a timer of the active hub (the same timers that only one hub runs, #344) looks every minute. When the time of the day has passed and no scheduled backup was made since that time today, it makes one; so a hub that was off at 03:30 makes the day's backup when it starts again, once.
+- **Retention:** only after a new file was written whole are the oldest of **its own kind** deleted, down to the count (scheduled: the setting; `pre-update`: 3). A failed backup deletes nothing. Every file deleted is audited as `backup_deleted` (actor `system`, the file's name).
+- **Audit:** `backup_created` (actor `system`, with the kind, the tables and the size), `backup_failed` (actor `system`, with the kind; the reason is in the log only, it can name paths), `backup_deleted`. The dashboard shows the last result and the next time.
+- **`pre-update`:** when an update is asked for (from the dashboard or by the automatic mode), the hub makes a backup of kind `pre-update` **before** it writes the request for the update helper. The request file and the helper do not change (the frozen update contract, [Versioning](versioning.md)): the hook is in the hub's update manager (`update.Options.BeforeApply`). It uses the stored passphrase; with none set it is skipped (and logged), and the Updates page tells a PostgreSQL hub to set one. **A failed `pre-update` backup does not stop the update** (it is audited as `backup_failed`): the decision of #383 that an update is not refused for want of a backup stands, and the automatic mode would otherwise stop updating on a full disk with nobody told. For **PostgreSQL** this file is the rollback the helper cannot make (#247): restore it from the dashboard after a rollback that left a schema the previous program refuses.
+
+## Restore from the dashboard: design (#651)
+
+The restore replaces the database and the keys the running hub uses, so it cannot run under a live hub (decided above: "Restore is offline"). The hub runs as `regulus` and cannot restart itself through systemd or `sudo`, and no new privilege is added. So the hub **restarts itself inside its own process**: the HTTP server, the agent listener and the timers stop, the database is closed and the lock of the data directory is let go, exactly as on a stop; the process then applies the restore in a **restore mode** (holding the lock again, nothing serving) and starts the hub again. The same restore mode runs at **every start** of `regulus hub`, before the hub opens its database, so a process that is killed in the middle (or a machine that loses power) settles the restore when systemd starts it again. The process keeps its PID, so systemd sees nothing.
+
+**The steps:**
+
+1. **Ask** (`POST /api/backups/{name}/restore`, `backup.restore` and step-up): a file of `data_dir/backups/` only, by its name (no path). The hub refuses while an update is being installed, while another backup or restore runs, and when it is not the active hub (#344).
+2. **Check, while the hub runs:** the file is decrypted with the passphrase given, or the stored one, into `data_dir/restore-pending/` (mode `0700`; whatever an earlier attempt left there is removed first), and every check of `regulus restore` runs: the manifest, the format, every checksum, a schema not newer than this version. **Nothing of the hub is changed yet**; any failure is an answer to the browser (`backup_wrong_passphrase`, `backup_schema_newer`, `backup_invalid`) and the hub goes on. Then `request.json` is written into that directory (atomically, last), the audit log gets `backup_restore_requested`, and the hub answers `202`.
+3. **Stop:** about a second later (so the answer reaches the browser) the hub shuts down as for a stop.
+4. **Restore mode:** the process takes the lock of the data directory and finds `restore-pending/request.json`. It marks it `applying` (so a crash is seen at the next start), then:
+   - **imports into a staging place**, never into the live database: SQLite into `restore-pending/data/regulus.db`; PostgreSQL into a schema of its own, `<schema>_restore` (created by the hub; one left by a failed attempt is dropped first). The import is the one of `regulus restore`: the schema at the backup's version, the rows in one transaction, then the migrations of this version;
+   - **swaps**: it records in `request.json` where the old data goes, moves the live `regulus.db` (and its `-wal` and `-shm`), `secret.key` and `pki/` into `data_dir/restore-old-<UTC time>/`, then moves the staged ones in (renames in one file system). On PostgreSQL, after the keys were swapped, the live tables are moved into a new schema `<schema>_pre_restore_<UTC time>` and the staged ones into the live schema in **one transaction**; if that transaction fails the keys are moved back;
+   - writes `data_dir/restore-result.json` (outcome, the backup's time and release, the user who asked, where the previous data is) and removes `restore-pending/`.
+5. **Start:** the hub starts on the restored data. It records `backup_restored` (actor: the user who asked) or `backup_restore_failed` once, and the dashboard shows the result. Every session is gone (sessions are not in a backup), so the browser that asked is sent to the sign-in page.
+
+**Failure cases, and what is left:**
+
+| What fails | Where | What the hub has afterwards |
+|---|---|---|
+| Wrong passphrase, damaged or unknown file, a newer schema | step 2 | Unchanged; the hub never stopped; the dialog says why. |
+| The disk fills while the file is decrypted | step 2 | Unchanged; `restore-pending/` removed; `500 backup_failed`. |
+| The import into the staging place fails (a row the schema refuses, a migration that fails, PostgreSQL refuses `CREATE SCHEMA`) | step 4 | Unchanged: nothing live was touched. The staging place is removed, `backup_restore_failed` is recorded, the hub starts on its old data. |
+| A move of the swap fails | step 4 | The moves already made are undone (the new files removed, the old ones moved back), the hub starts on its old data, `backup_restore_failed`. If even the undo fails, the old files are in `restore-old-<time>/` and the result says so. |
+| The PostgreSQL transaction of the swap fails | step 4 | The transaction is rolled back (the live schema is as it was), the keys are moved back. |
+| The process is killed, or the power is cut, during step 4 | next start | `request.json` says `applying`: the next start **does not try again**. It puts back what was moved (from what `request.json` recorded), removes the staging place and records `backup_restore_failed` (reason `interrupted`). A restore that may have crashed the process once is not run in a loop. The administrator can ask again. On PostgreSQL a swap transaction either committed or not: if the live schema already holds the restored tables (the `_pre_restore_` schema exists), the restore is counted as done and only the result is written. |
+| The restored hub does not start (for example a backup that migrates forward into a schema that then fails) | step 5 | The previous data is in `restore-old-<time>/` (and, on PostgreSQL, in the schema `<schema>_pre_restore_<time>`). Putting it back is by hand, with the hub stopped: the same files moved back, or the schemas renamed. `restore-result.json` names them. |
+
+**What is kept and for how long:** `restore-old-<time>/` and the `_pre_restore_` schema are never deleted by the hub; the dashboard shows where they are after a restore and says to delete them once the restored hub works. A restore also keeps every file of `data_dir/backups/`: they are files, not rows.
+
+**What the restore does to the rest:** as with `regulus restore`: servers enrolled after the backup must enroll again, servers revoked after it can connect again (the dialog shows the date of the backup and says so), everybody signs in again, a user who turned two-factor on after the backup sets it up again. The metrics history is lost unless the backup had it (it is in `restore-old-<time>/`).
+
+**Not in this version:** restoring a file uploaded from the browser (a hub that lost its disk has no dashboard; the console `regulus restore` is for that), and putting the previous data back from the dashboard.
+
 ## Implementation issues
 
 1. Create a backup: the export of both backends, the format, `age` encryption, `regulus backup`, the manifest and its tests (M4).
 2. Restore on a clean installation: `regulus restore`, verification before writing, forward migration, refusal of a newer schema, the instance lock (M4).
 3. The dashboard: **Settings → Backup**, download, the passphrase dialog, English and Italian (M4). **Done in #418.**
-4. Scheduled backups and the automatic `pre-update` backup with retention (M5).
-5. Restore from the dashboard (after 2).
+4. Scheduled backups and the automatic `pre-update` backup with retention (M5). **Done in #651.**
+5. Restore from the dashboard (after 2). **Done in #651** (a kept file; an uploaded one is not).
 6. `[Test]`: a restore on a real machine, with an enrolled agent that keeps working, and a PostgreSQL hub (M4).
