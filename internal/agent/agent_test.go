@@ -444,37 +444,3 @@ func TestHungCollectorDoesNotStopHeartbeats(t *testing.T) {
 		t.Fatal("no report after the collector came back")
 	}
 }
-
-// An agent runs no plugins and reports none (#566): plugins are on the hubs only.
-func TestMetricsReportCarriesNoPlugins(t *testing.T) {
-	reports := make(chan *agentv1.MetricsReport, 1)
-	conn := newFakeHub(t, func(_ int, stream grpc.BidiStreamingServer[agentv1.AgentMessage, agentv1.HubMessage]) error {
-		if _, err := stream.Recv(); err != nil {
-			return err
-		}
-		if err := stream.Send(welcome("a", time.Hour, time.Hour)); err != nil {
-			return err
-		}
-		for {
-			msg, err := stream.Recv()
-			if err != nil {
-				return nil
-			}
-			if m := msg.GetMetrics(); m != nil {
-				select {
-				case reports <- m:
-				default:
-				}
-			}
-		}
-	})
-	runAgent(t, conn, opts())
-	select {
-	case r := <-reports:
-		if r.GetPluginsEnabled() || len(r.GetPlugins()) != 0 {
-			t.Fatalf("enabled = %v, plugins = %v", r.GetPluginsEnabled(), r.GetPlugins())
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("no metrics report")
-	}
-}

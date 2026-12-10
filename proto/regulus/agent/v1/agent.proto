@@ -427,12 +427,13 @@ message MetricsReport {
   repeated DiskMetrics disks = 4;
   repeated NetworkMetrics networks = 5;
   uint64 uptime_seconds = 6;
-  // The plugins the agent runs (docs/plugins/runtime.md), sent with every
-  // report. plugins_enabled is false when the agent has no plugins directory;
-  // an agent older than this field sends neither, which reads the same.
-  // Added in protocol 1 without a new version: an older hub ignores them.
-  repeated PluginStatus plugins = 7;
-  bool plugins_enabled = 8;
+  // 7 and 8 were the plugins the agent ran and whether it had a plugins
+  // directory (#566). An agent runs no plugin and reports none: the numbers are
+  // reserved and are never reused. An agent older than this change still sends
+  // them, and the hub reads them as unknown fields and ignores them, which is
+  // what add-only means (docs/versioning.md, "The agent protocol").
+  reserved 7, 8;
+  reserved "plugins", "plugins_enabled";
   // Which collector made the report: "linux" (everything from /proc and
   // statfs) or "basic" (a system without /proc: time and uptime only). Empty
   // from an agent older than this field.
@@ -478,22 +479,7 @@ message PhysicalDisk {
   bool virtual = 9;
 }
 
-// PluginStatus is the state of one plugin as the agent's supervisor sees it.
-message PluginStatus {
-  string id = 1;
-  string version = 2;
-  // One of starting, running, restarting, failed, incompatible, stopped,
-  // invalid (a directory that is not a usable plugin: id is the directory
-  // name, version is empty, last_error says why). A hub shows a value it
-  // does not know as it is.
-  string state = 3;
-  // How many times it was started again since the agent started.
-  uint32 restarts = 4;
-  // Why it last stopped, failed or cannot run; empty while it runs.
-  string last_error = 5;
-  // When it entered this state.
-  google.protobuf.Timestamp since = 6;
-}
+
 
 message CpuMetrics {
   // Utilisation over the last interval, 0 to 100, across all cores.
