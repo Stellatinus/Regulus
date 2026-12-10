@@ -19,13 +19,13 @@ function parseOperations(text: string): Operation[] {
   let currentPath = "";
   let i = 0;
   while (i < lines.length) {
-    const pathMatch = lines[i].match(/^  (\/.*):$/);
+    const pathMatch = lines[i].match(/^ {2}(\/.*):$/);
     if (pathMatch) {
       currentPath = pathMatch[1];
       i++;
       continue;
     }
-    const methodMatch = lines[i].match(/^    (get|post|put|patch|delete):$/);
+    const methodMatch = lines[i].match(/^ {4}(get|post|put|patch|delete):$/);
     if (methodMatch && currentPath) {
       const method = methodMatch[1].toUpperCase();
       const op: Operation = {
@@ -39,10 +39,10 @@ function parseOperations(text: string): Operation[] {
       let j = i + 1;
       while (
         j < lines.length &&
-        !/^  \//.test(lines[j]) &&
-        !/^    (get|post|put|patch|delete):$/.test(lines[j])
+        !/^ {2}\//.test(lines[j]) &&
+        !/^ {4}(get|post|put|patch|delete):$/.test(lines[j])
       ) {
-        const perm = lines[j].match(/^      x-regulus-permission:\s*$/);
+        const perm = lines[j].match(/^ {6}x-regulus-permission:\s*$/);
         if (perm) {
           let k = j + 1;
           while (k < lines.length && /^\s+-\s+/.test(lines[k])) {
@@ -53,19 +53,19 @@ function parseOperations(text: string): Operation[] {
           j = k;
           continue;
         }
-        const permInline = lines[j].match(/^      x-regulus-permission:\s*\[\s*\]\s*$/);
+        const permInline = lines[j].match(/^ {6}x-regulus-permission:\s*\[\s*\]\s*$/);
         if (permInline) {
           op.permissions = [];
           j++;
           continue;
         }
-        const step = lines[j].match(/^      x-regulus-step-up:\s*(true|false)\s*$/);
+        const step = lines[j].match(/^ {6}x-regulus-step-up:\s*(true|false)\s*$/);
         if (step) {
           op.stepUp = step[1] === "true";
           j++;
           continue;
         }
-        const tok = lines[j].match(/^      x-regulus-tokens:\s*(true|false)\s*$/);
+        const tok = lines[j].match(/^ {6}x-regulus-tokens:\s*(true|false)\s*$/);
         if (tok) {
           op.tokens = tok[1] === "true";
           j++;
