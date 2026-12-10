@@ -426,11 +426,11 @@ jobs:
           if grep -q -e '--- SKIP: TestAgentOfAnOlderRelease' e2e.log; then echo "::warning::the test of the previous release was skipped: $(grep -h -e 'no previous release' e2e.log | head -1)"; fi
 
   browser:
-    name: Browser tests (dashboard in Chromium against the real hub)
+    name: Browser tests (dashboard in Chromium, Firefox and WebKit against the real hub)
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -442,10 +442,10 @@ jobs:
       # Playwright is installed outside the dashboard project on purpose: it is
       # a test tool, and it keeps package.json and its lockfile free of a
       # browser downloader (#390).
-      - name: Install Playwright and Chromium
+      - name: Install Playwright and the browsers
         run: |
           npm install --global playwright@1.63.0
-          playwright install --with-deps chromium
+          playwright install --with-deps chromium firefox webkit
       - name: make browser-test
         run: make browser-test 2>&1 | tee browser-test.log
       # The name of the failed scenario as an annotation, so the job page says
