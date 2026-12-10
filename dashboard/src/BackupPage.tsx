@@ -14,7 +14,7 @@ import { useT } from "./i18n";
 import { useCan } from "./session";
 import { errorMessage } from "./useApiList";
 import { formatBytes } from "./format";
-import { Button, Card, DetailsDialog, Field, Hint, Input, Notice, RowActions, SettingRow, Switch } from "./components";
+import { Button, Card, DetailsDialog, Field, Hint, Input, Notice, SettingRow, Switch, Table } from "./components";
 
 // MIN_PASSPHRASE is the shortest passphrase the hub accepts (MinBackupPassphrase
 // in internal/hub/backup_api.go).
@@ -216,19 +216,19 @@ function KeptBackups() {
           <Switch id="backup-enabled" checked={enabled} onChange={setEnabled} />
         </SettingRow>
         <Field label={t("settings.backupKept.time")} hint={t("settings.backupKept.timeHint")}>
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+          <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
         </Field>
         <Field label={t("settings.backupKept.keep")} hint={t("settings.backupKept.keepHint")}>
-          <input type="number" min={1} max={90} value={keep} onChange={(e) => setKeep(Number(e.target.value))} />
+          <Input type="number" min={1} max={90} value={keep} onChange={(e) => setKeep(Number(e.target.value))} />
         </Field>
         <Field
           label={status.passphrase_set ? t("settings.backupKept.newPassphrase") : t("settings.backupKept.passphrase")}
           hint={status.passphrase_set ? t("settings.backupKept.passphraseSet") : t("settings.backup.hint", { min: MIN_PASSPHRASE })}
         >
-          <input type="password" autoComplete="new-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+          <Input type="password" autoComplete="new-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
         </Field>
         <Field label={t("settings.backupKept.confirm")}>
-          <input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
+          <Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         </Field>
         <p className="row-actions">
           <Button variant="primary" type="submit" disabled={busy}>
@@ -265,48 +265,40 @@ function KeptBackups() {
         {status.files.length === 0 ? (
           <p>{t("settings.backupKept.noFiles")}</p>
         ) : (
-          <table className="cards">
-            <thead>
-              <tr>
-                <th>{t("settings.backupKept.made")}</th>
-                <th>{t("settings.backupKept.kind")}</th>
-                <th>{t("settings.backupKept.size")}</th>
-                <th>
-                  <span className="visually-hidden">{t("settings.backupKept.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {status.files.map((f) => (
-                <tr key={f.name}>
-                  <td data-label={t("settings.backupKept.made")} title={f.name}>
-                    {new Date(f.created_at).toLocaleString()}
-                  </td>
-                  <td data-label={t("settings.backupKept.kind")}>
-                    {t(f.kind === "pre-update" ? "settings.backupKept.kindPreUpdate" : "settings.backupKept.kindScheduled")}
-                  </td>
-                  <td data-label={t("settings.backupKept.size")}>{formatBytes(f.size)}</td>
-                  <td>
-                    <RowActions name={f.name}>
-                      <Button onClick={() => void download(f)} aria-label={t("settings.backupKept.downloadNamed", { name: f.name })}>
-                        {t("settings.backupKept.download")}
-                      </Button>
-                      {mayRestore && (
-                        <Button
-                          variant="danger"
-                          disabled={status.restore_pending}
-                          onClick={() => setRestoring(f)}
-                          aria-label={t("settings.backupKept.restoreNamed", { name: f.name })}
-                        >
-                          {t("settings.backupKept.restore")}
-                        </Button>
-                      )}
-                    </RowActions>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table
+            rows={status.files}
+            rowKey={(f) => f.name}
+            columns={[
+              { key: "made", header: t("settings.backupKept.made"), title: (f) => f.name, render: (f) => new Date(f.created_at).toLocaleString() },
+              {
+                key: "kind",
+                header: t("settings.backupKept.kind"),
+                render: (f) => t(f.kind === "pre-update" ? "settings.backupKept.kindPreUpdate" : "settings.backupKept.kindScheduled"),
+              },
+              { key: "size", header: t("settings.backupKept.size"), render: (f) => formatBytes(f.size) },
+            ]}
+            actions={{
+              header: t("settings.backupKept.actions"),
+              name: (f) => f.name,
+              render: (f) => (
+                <>
+                  <Button onClick={() => void download(f)} aria-label={t("settings.backupKept.downloadNamed", { name: f.name })}>
+                    {t("settings.backupKept.download")}
+                  </Button>
+                  {mayRestore && (
+                    <Button
+                      variant="danger"
+                      disabled={status.restore_pending}
+                      onClick={() => setRestoring(f)}
+                      aria-label={t("settings.backupKept.restoreNamed", { name: f.name })}
+                    >
+                      {t("settings.backupKept.restore")}
+                    </Button>
+                  )}
+                </>
+              ),
+            }}
+          />
         )}
         <Hint>{t("settings.backupKept.copyOff")}</Hint>
       </Card>
@@ -396,10 +388,10 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
             <li>{t("settings.backupKept.keptPrevious")}</li>
           </ul>
           <Field label={t("settings.backupKept.restorePassphrase")} hint={t("settings.backupKept.restorePassphraseHint")}>
-            <input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
+            <Input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
           </Field>
           <Field label={t("settings.backupKept.typeToConfirm", { word })}>
-            <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <Input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </Field>
           {error && <Notice kind="error">{error}</Notice>}
         </>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, fetchAgentSmart, fetchDiskSmartHistory, type Disk, type SmartAgent, type SmartDisk, type SmartHistory, type SmartPoint } from "./api";
 import { Chart } from "./Chart";
-import { Button, Notice, StatusBadge, type StatusState } from "./components";
+import { Button, Notice, StatusBadge, Table, type StatusState } from "./components";
 import { formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
@@ -149,43 +149,51 @@ export function DiskHealth({ serverId, disks }: { serverId: string; disks: Disk[
       )}
       {h.state === "ok" && rows.length === 0 && <p>{t("servers.health.none")}</p>}
       {rows.length > 0 && (
-        <table className="cards">
-          <thead>
-            <tr>
-              <th>{t("servers.disks.column.device")}</th>
-              <th>{t("servers.health.column.health")}</th>
-              <th>{t("servers.health.column.hours")}</th>
-              <th>{t("servers.health.column.temperature")}</th>
-              <th>{t("servers.health.column.history")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((d) => {
-              const hours = d.values.find((v) => v.metric === "power_on_hours");
-              const temp = d.values.find((v) => v.metric === "temperature_celsius");
-              return (
-                <tr key={d.key}>
-                  <td className="mono">{d.device}</td>
-                  <td>
-                    {verdictBadge(d, t)}
-                    {d.status !== "ok" && d.message ? <span className="muted"> {d.message}</span> : null}
-                  </td>
-                  <td>{hours ? t("servers.health.hours", { hours: hours.raw }) : "-"}</td>
-                  <td>{temp ? t("servers.health.celsius", { value: temp.raw }) : "-"}</td>
-                  <td>
-                    {d.status === "ok" ? (
-                      <Button variant="link" aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
-                        {open === d.key ? t("servers.health.hide") : t("servers.health.show")}
-                      </Button>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <Table
+          rows={rows}
+          rowKey={(d) => d.key}
+          columns={[
+            { key: "device", header: t("servers.disks.column.device"), className: "mono", render: (d) => d.device },
+            {
+              key: "health",
+              header: t("servers.health.column.health"),
+              render: (d) => (
+                <>
+                  {verdictBadge(d, t)}
+                  {d.status !== "ok" && d.message ? <span className="muted"> {d.message}</span> : null}
+                </>
+              ),
+            },
+            {
+              key: "hours",
+              header: t("servers.health.column.hours"),
+              render: (d) => {
+                const hours = d.values.find((v) => v.metric === "power_on_hours");
+                return hours ? t("servers.health.hours", { hours: hours.raw }) : "-";
+              },
+            },
+            {
+              key: "temperature",
+              header: t("servers.health.column.temperature"),
+              render: (d) => {
+                const temp = d.values.find((v) => v.metric === "temperature_celsius");
+                return temp ? t("servers.health.celsius", { value: temp.raw }) : "-";
+              },
+            },
+            {
+              key: "history",
+              header: t("servers.health.column.history"),
+              render: (d) =>
+                d.status === "ok" ? (
+                  <Button variant="link" aria-expanded={open === d.key} onClick={() => setOpen(open === d.key ? null : d.key)}>
+                    {open === d.key ? t("servers.health.hide") : t("servers.health.show")}
+                  </Button>
+                ) : (
+                  "-"
+                ),
+            },
+          ]}
+        />
       )}
       {open && <DiskHealthHistory key={open} diskKey={open} device={byKey.get(open)?.device ?? ""} />}
     </div>

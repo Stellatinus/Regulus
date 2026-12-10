@@ -94,12 +94,12 @@ export function NodeWindow({
       text: (lang === "it" ? p.node_tab?.title.it : p.node_tab?.title.en) ?? p.id,
       icon: <><rect x="3.5" y="4" width="13" height="4.5" rx="1.3" /><rect x="3.5" y="11.5" width="13" height="4.5" rx="1.3" /><circle cx="6.5" cy="6.25" r="0.8" fill="currentColor" /><circle cx="6.5" cy="13.75" r="0.8" fill="currentColor" /></>,
     })),
-    { id: "terminal", tab: "terminal", label: "nodes.part.terminal", icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> },
-    { id: "files", tab: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
     // The inventory (#62) is only drawn for a role with inventory.system.
     ...(can(session?.user, "inventory.system")
       ? [{ id: "inventory" as Part, tab: "inventory", label: "nodes.part.inventory" as MessageKey, icon: <><rect x="4" y="3" width="12" height="14" rx="1.6" /><path strokeLinecap="round" d="M7 7h6M7 10h6M7 13h4" /></> }]
       : []),
+    { id: "terminal", tab: "terminal", label: "nodes.part.terminal", icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> },
+    { id: "files", tab: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
   ];
   // An unknown part in the address opens General, not an empty window.
   const part: Part = (() => {
