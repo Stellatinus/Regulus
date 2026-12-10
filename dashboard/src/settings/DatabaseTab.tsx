@@ -81,6 +81,7 @@ export function DatabaseTab() {
           </p>
         )}
       </Card>
+      {canMigrate && <DatabaseMigration />}
     </>
   );
 }
@@ -93,7 +94,6 @@ function CheckValue({ line, engine, t }: { line: DatabaseCheckLine; engine: Data
   return (
     <>
       <StatusBadge state={BADGE[line.status]}>{t(`settings.database.check.status.${line.status}` as MessageKey)}</StatusBadge> {checkText(line, engine, t)}
-      {canMigrate && <DatabaseMigration />}
     </>
   );
 }
