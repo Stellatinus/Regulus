@@ -3143,7 +3143,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
     patch:
       x-regulus-permission: []
-      x-regulus-step-up: false
+      x-regulus-step-up: true
       x-regulus-tokens: false
       tags: [accounts]
       summary: Change the own first name, last name or email address
