@@ -103,6 +103,8 @@ export const accountIt: Record<keyof typeof account, string> = {
   "account.tokens.copied": "Copiato",
   "account.tokens.done": "L'ho copiato",
   "account.tokens.usage": "Invialo in un'intestazione, mai nell'indirizzo: curl -H \"Authorization: Bearer <token>\" https://il-tuo-hub/api/agents",
+  "account.tokens.reference": "Riferimento API",
+  "account.tokens.referenceHint": "Cosa richiede ogni endpoint e se un token puo chiamarlo.",
   "account.twoFactor.meterOff": "Consigliato: attiva l’autenticazione a due fattori",
   "account.twoFactor.meterOffText": "Chiede un codice dalla tua app di autenticazione a ogni accesso.",
   "account.twoFactor.meterOn": "Account ben protetto: l’autenticazione a due fattori è attiva",

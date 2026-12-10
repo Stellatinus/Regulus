@@ -44,6 +44,30 @@ func TestOpenAPIMatchesTheRoutes(t *testing.T) {
 	}
 }
 
+// Every operation carries its permission and token availability, so the file
+// cannot go stale and a reader knows what to call.
+func TestOpenAPIHasPermissionMetadata(t *testing.T) {
+	var spec struct {
+		Paths map[string]map[string]map[string]any `yaml:"paths"`
+	}
+	if err := yaml.Unmarshal(openAPISpec, &spec); err != nil {
+		t.Fatalf("openapi.yaml is not valid YAML: %v", err)
+	}
+	for path, ops := range spec.Paths {
+		for method, op := range ops {
+			if _, ok := op["x-regulus-permission"]; !ok {
+				t.Errorf("%s %s: missing x-regulus-permission", strings.ToUpper(method), path)
+			}
+			if _, ok := op["x-regulus-step-up"]; !ok {
+				t.Errorf("%s %s: missing x-regulus-step-up", strings.ToUpper(method), path)
+			}
+			if _, ok := op["x-regulus-tokens"]; !ok {
+				t.Errorf("%s %s: missing x-regulus-tokens", strings.ToUpper(method), path)
+			}
+		}
+	}
+}
+
 func TestOpenAPIIsServed(t *testing.T) {
 	rec := get(t, NewHandler(Deps{UI: fstest.MapFS{}}), "/api/openapi.yaml")
 	if rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "openapi: 3.1.0") {

@@ -99,6 +99,8 @@ export const account = {
   "account.tokens.copied": "Copied",
   "account.tokens.done": "I have copied it",
   "account.tokens.usage": "Send it in a header, never in the address: curl -H \"Authorization: Bearer <token>\" https://your-hub/api/agents",
+  "account.tokens.reference": "API reference",
+  "account.tokens.referenceHint": "What every endpoint needs, and whether a token may call it.",
   "account.twoFactor.meterOff": "Recommended: turn on two-factor authentication",
   "account.twoFactor.meterOffText": "It asks for a code from your authenticator app each time you sign in.",
   "account.twoFactor.meterOn": "Your account is well protected: two-factor authentication is on",

@@ -43,6 +43,12 @@ export function ApiTokens() {
   return (
     <Card as="section" variant="ruled" headingId="tokens-heading" title={t("account.tokens.title")} actions={<Tag variant="redesign" title={t("settings.redesign.note")}>{t("settings.redesign")}</Tag>}>
       <p>{t("account.tokens.desc")}</p>
+      <p>
+        <a href="/api/openapi.yaml" target="_blank" rel="noreferrer">
+          {t("account.tokens.reference")}
+        </a>{" "}
+        <span className="hint">{t("account.tokens.referenceHint")}</span>
+      </p>
       {own && <NewToken onMade={(name, token) => { setSecret({ name, token }); reload(); }} />}
       {secret && (
         <div role="alert" className="callout">
