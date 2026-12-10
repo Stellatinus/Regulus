@@ -564,7 +564,7 @@ describe("quick commands in a terminal", () => {
     const bar = within(screen.getByRole("region", { name: "Terminal Terminal 2" }));
     expect(bar.getByRole("button", { name: /Update system/ })).toBeInTheDocument();
     await user.click(bar.getByRole("button", { name: /Update system/ }));
-    expect(second.typed()).toBe(`sudo apt update; printf '\\033]777;regulus-done;%s\\007' "$?"\r`);
+    expect(second.typed()).toBe(`sudo apt update\nprintf '\\033]777;regulus-done;%s\\007' "$?"\r`);
     expect(first.typed()).toBe("");
   });
 
@@ -580,7 +580,7 @@ describe("quick commands in a terminal", () => {
     expect(ws.typed().split("\r")).toHaveLength(2);
     act(() => void term.osc(777, "regulus-done;0"));
     await screen.findByText("2/2");
-    expect(ws.typed()).toContain("sudo apt upgrade -y; printf");
+    expect(ws.typed()).toContain("sudo apt upgrade -y\nprintf");
     act(() => void term.osc(777, "regulus-done;0"));
     // No banner: the chip turns green and stays so until something is typed.
     await waitFor(() => expect(screen.getByRole("button", { name: /Update system/ })).toHaveClass("ok"));
