@@ -5,8 +5,9 @@
 // The pieces, in the order a plugin goes through them:
 //
 //   - manifest.go: plugin.yaml, read strictly and validated (id, version,
-//     plugin API, the core versions it needs, its components and the
-//     permissions it asks for).
+//     plugin API, the core versions it needs, its components, the permissions
+//     it asks for, what it is for and who it is meant for, and the capabilities
+//     it offers to and needs from other plugins).
 //   - discover.go: the plugins directory, one directory per plugin, named
 //     after its id, either with plugin.yaml at its top or (the layout of the
 //     store) with a link current to the version directory that holds it.

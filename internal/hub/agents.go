@@ -500,10 +500,12 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 			s.logReportProblem(sess, "an agent report listed too many disks or interfaces; the rest was cut")
 		}
 		// An older agent may still report the plugins it runs: plugins are on the
-		// hubs only (#566), so the report is dropped, not stored or shown.
-		p.Metrics.Plugins, p.Metrics.PluginsEnabled = nil, false
-		// So are the physical disks: they go to the disks table when they
-		// change, not into the metrics history.
+		// hubs only (#566). Fields 7 and 8 are reserved in the protocol, so what
+		// such an agent sends arrives as unknown fields, which are never read,
+		// stored or shown (#662).
+		//
+		// The physical disks go to the disks table when they change, not into
+		// the metrics history.
 		physical := p.Metrics.GetPhysicalDisks()
 		p.Metrics.PhysicalDisks, p.Metrics.DiskIdentityVersion = nil, 0
 		if s.disks != nil && len(physical) > 0 {

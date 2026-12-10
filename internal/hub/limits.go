@@ -112,9 +112,6 @@ func sanitizeReport(r *agentv1.MetricsReport) (cut bool) {
 	if len(r.Networks) > maxListEntries {
 		r.Networks, cut = r.Networks[:maxListEntries], true
 	}
-	if len(r.Plugins) > maxListEntries {
-		r.Plugins, cut = r.Plugins[:maxListEntries], true
-	}
 	if len(r.Unavailable) > maxListEntries {
 		r.Unavailable, cut = r.Unavailable[:maxListEntries], true
 	}
@@ -128,9 +125,6 @@ func sanitizeReport(r *agentv1.MetricsReport) (cut bool) {
 	r.Collector = cleanText(r.GetCollector())
 	for i, u := range r.Unavailable {
 		r.Unavailable[i] = cleanText(u)
-	}
-	for _, p := range r.Plugins {
-		p.Id, p.Version, p.State, p.LastError = cleanText(p.GetId()), cleanText(p.GetVersion()), cleanText(p.GetState()), cleanText(p.GetLastError())
 	}
 	for _, d := range r.Disks {
 		d.MountPoint, d.Filesystem = cleanText(d.GetMountPoint()), cleanText(d.GetFilesystem())
