@@ -530,8 +530,9 @@ func TestANodeThatDisconnectsEndsTheSession(t *testing.T) {
 }
 
 func TestASessionEndsWhenTheUserIsDisabled(t *testing.T) {
+	// The 30-second recheck is the backstop; the event itself must close it.
 	old := sessionRecheck
-	sessionRecheck = 50 * time.Millisecond
+	sessionRecheck = time.Hour
 	t.Cleanup(func() { sessionRecheck = old })
 	r := newTermRig(t, true)
 	bob := r.secondUser("bob", auth.RoleAdmin)
@@ -556,7 +557,7 @@ func TestASessionEndsWhenTheUserIsDisabled(t *testing.T) {
 
 func TestASessionEndsWhenTheRoleLosesThePermission(t *testing.T) {
 	old := sessionRecheck
-	sessionRecheck = 50 * time.Millisecond
+	sessionRecheck = time.Hour
 	t.Cleanup(func() { sessionRecheck = old })
 	r := newTermRig(t, true)
 	ctx := context.Background()
@@ -575,6 +576,21 @@ func TestASessionEndsWhenTheRoleLosesThePermission(t *testing.T) {
 	c.waitFor("ready")
 	none := []string{auth.PermServersRead}
 	if _, err := r.h.auth.UpdateRole(ctx, by, "shell", auth.RoleChange{Permissions: &none}); err != nil {
+		t.Fatal(err)
+	}
+	if reason := c.readClosed(); reason != closeSessionEnded {
+		t.Errorf("reason = %q, want %q", reason, closeSessionEnded)
+	}
+}
+
+func TestASessionEndsWhenTheUserLogsOut(t *testing.T) {
+	old := sessionRecheck
+	sessionRecheck = time.Hour
+	t.Cleanup(func() { sessionRecheck = old })
+	r := newTermRig(t, true)
+	c := r.open(r.admin, 80, 24)
+	c.waitFor("ready")
+	if err := r.h.auth.Logout(context.Background(), r.admin.cookie.Value); err != nil {
 		t.Fatal(err)
 	}
 	if reason := c.readClosed(); reason != closeSessionEnded {

@@ -23,11 +23,12 @@ func (h *naHost) Run(_ context.Context, name string, args ...string) ([]byte, er
 	h.runs = append(h.runs, name+" "+strings.Join(args, " "))
 	return nil, nil
 }
-func (h *naHost) LookPath(string) (string, error) { return "", errors.New("not found") }
-func (h *naHost) Euid() int                       { return 0 }
-func (h *naHost) Chown(string, string) error      { return nil }
-func (h *naHost) exists(abs string) bool          { _, err := os.Stat(h.Path(abs)); return err == nil }
-func (h *naHost) read(abs string) string          { b, _ := os.ReadFile(h.Path(abs)); return string(b) }
+func (h *naHost) LookPath(string) (string, error)                        { return "", errors.New("not found") }
+func (h *naHost) Euid() int                                              { return 0 }
+func (h *naHost) Chown(string, string) error                             { return nil }
+func (h *naHost) SelfTest(context.Context, string, []byte, string) error { return nil }
+func (h *naHost) exists(abs string) bool                                 { _, err := os.Stat(h.Path(abs)); return err == nil }
+func (h *naHost) read(abs string) string                                 { b, _ := os.ReadFile(h.Path(abs)); return string(b) }
 func (h *naHost) write(t *testing.T, abs, s string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(h.Path(abs)), 0o755); err != nil {

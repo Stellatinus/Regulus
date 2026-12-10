@@ -228,7 +228,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err != nil {
 		return fail(err)
 	}
-	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies))
+	// The terminal closes at once when a login session ends or a permission
+	// changes; the service is made a moment later, so the hook checks for it.
+	var term *terminalService
+	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies),
+		auth.WithRevocations(func(r auth.Revocation) { term.revoke(r) }))
 	if err != nil {
 		return fail(err)
 	}
@@ -263,6 +267,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	})
 	h.agents.stats = h.stats
 	h.term = newTerminalService(h)
+	term = h.term
 	h.agents.sshEnrolled = h.storeSSHEnrolled
 	h.agents.sshOff = func(ctx context.Context, agentID string) {
 		h.dropSSHKey(ctx, agentID, "the node reported SSH access off")

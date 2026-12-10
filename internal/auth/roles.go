@@ -260,6 +260,9 @@ func (s *Service) UpdateRole(ctx context.Context, by User, name Role, ch RoleCha
 		return RoleInfo{}, err
 	}
 	s.forgetRoles()
+	// Any user of the role may have lost terminal.open: the live connections
+	// check at once, not at their next recheck.
+	s.revoke(Revocation{Reason: "permissions_changed"})
 	detail := strings.Join(next.permissions, ", ")
 	perms := strings.Join(next.permissions, ",")
 	if next.name != cur.name {

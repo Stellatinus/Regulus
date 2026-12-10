@@ -458,6 +458,7 @@ func (s *Service) ResetTwoFactor(ctx context.Context, by User, username string) 
 	if err := s.store.deleteSessionsOf(ctx, target.ID, ""); err != nil {
 		return err
 	}
+	s.revoke(Revocation{UserID: target.ID, Reason: "two_factor_reset"})
 	s.RecordCode(ctx, by.Username, EventTwoFactorReset, target.Username, "sessions ended", CodeSessionsEnded)
 	return nil
 }

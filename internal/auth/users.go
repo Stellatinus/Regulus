@@ -98,6 +98,7 @@ func (s *Service) UpdateUser(ctx context.Context, by User, username string, ch U
 			}
 			s.RecordCode(ctx, by.Username, EventRoleChanged, target.Username, fmt.Sprintf("%s to %s", target.Role, *ch.Role), CodeFromTo, "from", string(target.Role), "to", string(*ch.Role))
 			target.Role = *ch.Role
+			s.revoke(Revocation{UserID: target.ID, Reason: "role_changed"})
 		}
 	}
 	if ch.Disabled != nil && *ch.Disabled != target.Disabled {
@@ -110,6 +111,7 @@ func (s *Service) UpdateUser(ctx context.Context, by User, username string, ch U
 			if err := s.store.deleteSessionsOf(ctx, target.ID, ""); err != nil {
 				return User{}, err
 			}
+			s.revoke(Revocation{UserID: target.ID, Reason: "account_disabled"})
 		}
 		s.audit(ctx, by.Username, event, target.Username, "")
 		target.Disabled = *ch.Disabled
@@ -131,6 +133,7 @@ func (s *Service) DeleteUser(ctx context.Context, by User, username string) erro
 		return err
 	}
 	_ = s.store.deleteSessionsOf(ctx, target.ID, "") // also cascaded by the database
+	s.revoke(Revocation{UserID: target.ID, Reason: "account_deleted"})
 	s.audit(ctx, by.Username, EventUserDeleted, target.Username, "")
 	return nil
 }
@@ -181,6 +184,7 @@ func (s *Service) ChangePassword(ctx context.Context, user User, keepToken, curr
 	if err := s.store.deleteSessionsOf(ctx, user.ID, hashToken(keepToken)); err != nil {
 		return err
 	}
+	s.revoke(Revocation{UserID: user.ID, Reason: "password_changed"})
 	s.RecordCode(ctx, user.Username, EventPasswordChange, user.Username, "other sessions ended", CodeOtherSessionsEnded)
 	return nil
 }
@@ -196,6 +200,7 @@ func (s *Service) RevokeSession(ctx context.Context, user User, id string) error
 	if err := s.store.deleteSessionByID(ctx, user.ID, id); err != nil {
 		return err
 	}
+	s.revoke(Revocation{UserID: user.ID, Reason: "session_revoked"})
 	s.audit(ctx, user.Username, EventSessionRevoked, user.Username, "")
 	return nil
 }

@@ -20,6 +20,9 @@ func (h emptyHost) Run(context.Context, string, ...string) ([]byte, error) {
 func (h emptyHost) LookPath(string) (string, error) { return "", errors.New("not found") }
 func (h emptyHost) Euid() int                       { return 1000 }
 func (h emptyHost) Chown(string, string) error      { return errors.New("not available in this test") }
+func (h emptyHost) SelfTest(context.Context, string, []byte, string) error {
+	return errors.New("not available in this test")
+}
 
 func runNA(t *testing.T, args ...string) (int, string, string) {
 	t.Helper()
