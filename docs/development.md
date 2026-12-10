@@ -159,6 +159,20 @@ Nothing was dropped: every call answered and no WebSocket closed. The 200 agents
 
 **Still not measured**: several machines and a real network between agents and hub (all of this is loopback, so network latency and the cost of many real TLS handshakes at once are not in it), the write paths under many users writing to the same rows or under load from the agents' own writes (agent presence), PostgreSQL on another host, and the browser with the React Profiler or on a slow device. The limits written in the documents ("tested with") mean these runs only. Findings become `[Audit]` issues: none from this run.
 
+## Real-machine tests (scripts/realtest, #440)
+
+A `[Test]` issue asks a person on a real machine for outputs that are easy to lose or mistype. `scripts/realtest/collect.sh` gathers them in one run. Fetch it from `main` or from a tag, read it, and run it as root:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Stellatinus/Regulus/main/scripts/realtest/collect.sh | sudo sh
+```
+
+It is **read-only**: it runs no command that changes the system. It prints a short summary that fits in a screenshot (host, distribution, architecture, Regulus version, the state of the Regulus units, the number of TCP listeners, the path of the report) and writes the full report to `/tmp/regulus-realtest-<host>-<time>.txt`; attach that file to the `[Test]` issue, or read it out. The report has `lsb_release -a`, `uname -a` and `uname -m`, `regulus version`, `systemctl status` and `is-active`/`is-enabled`/`is-failed` of the Regulus units, `systemctl --failed`, `ss -ltnp`, `ls -la /etc/regulus`, the last 80 lines of `journalctl -u regulus -u regulus-agent` and the configuration files with secret values removed. Environment files show their variable names only; YAML keys that name a password, token or key are replaced with `<redacted>`; the journal is scrubbed the same way. It never reads `secret.key` or the contents of a configuration file outside that list.
+
+`sh scripts/test-realtest.sh` (also in `make test`) runs it with stub commands and a temporary `/etc/regulus` that contains a fake password and tokens, and fails if one of them reaches the report or the summary. It checks that no command that changes the system is called.
+
+The collector does not replace the checks a `[Test]` issue describes: it only gathers what they ask a person to report. A test that changes something (stop the agent, turn on HTTPS with a self-signed certificate) needs its own script, which says what it changes, asks first and undoes it; none exists yet.
+
 ## How CI is organised, and why (#488)
 
 `.github/workflows/ci.yml` runs on every pull request, on every push to `main` and by hand. Measured on the runs of 2026-11-25: 4m50 to 6m53 per run, and 25 minutes of runner time over 15 jobs, even for a pull request that only changed a document.
