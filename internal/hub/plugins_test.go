@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protowire"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -209,6 +210,30 @@ func TestAnUnreadablePluginsDirectoryIsReported(t *testing.T) {
 	}
 }
 
+// anOlderAgentsPluginFields puts back what an agent of a previous release sent
+// with every report: a list of plugins (field 7) and whether it had a plugins
+// directory (field 8). The numbers are reserved and the message is gone (#566,
+// #662), so they arrive as unknown fields and the hub ignores them.
+func anOlderAgentsPluginFields(r *agentv1.MetricsReport, state ...string) {
+	st := "failed"
+	if len(state) > 0 {
+		st = state[0]
+	}
+	var ps []byte
+	ps = protowire.AppendTag(ps, 1, protowire.BytesType)
+	ps = protowire.AppendString(ps, "docker")
+	ps = protowire.AppendTag(ps, 2, protowire.BytesType)
+	ps = protowire.AppendString(ps, "1.0.0")
+	ps = protowire.AppendTag(ps, 3, protowire.BytesType)
+	ps = protowire.AppendString(ps, st)
+	raw := r.ProtoReflect().GetUnknown()
+	raw = protowire.AppendTag(raw, 7, protowire.BytesType)
+	raw = protowire.AppendBytes(raw, ps)
+	raw = protowire.AppendTag(raw, 8, protowire.VarintType)
+	raw = protowire.AppendVarint(raw, 1)
+	r.ProtoReflect().SetUnknown(raw)
+}
+
 // Plugins are on the hubs only (#566): what an older agent still reports about
 // its plugins is dropped, never shown, stored or pushed.
 func TestAnOlderAgentsPluginReportIsIgnored(t *testing.T) {
@@ -220,11 +245,8 @@ func TestAnOlderAgentsPluginReportIsIgnored(t *testing.T) {
 	if _, err := stream.Recv(); err != nil {
 		t.Fatal(err)
 	}
-	report := &agentv1.MetricsReport{
-		CollectedAt:    timestamppb.Now(),
-		PluginsEnabled: true,
-		Plugins:        []*agentv1.PluginStatus{{Id: "docker", Version: "1.0.0", State: "failed", Restarts: 6}},
-	}
+	report := &agentv1.MetricsReport{CollectedAt: timestamppb.Now()}
+	anOlderAgentsPluginFields(report)
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 		t.Fatal(err)
 	}
@@ -233,11 +255,8 @@ func TestAnOlderAgentsPluginReportIsIgnored(t *testing.T) {
 	if body := getPlugins(t, handler); body.Agents != nil || len(body.Hub.Plugins) != 0 {
 		t.Errorf("an agent's plugins were shown: %+v", body)
 	}
-	samples, _ := h.Metrics("web1")
-	for _, s := range samples {
-		if len(s.Report.GetPlugins()) != 0 || s.Report.GetPluginsEnabled() {
-			t.Error("the plugins were kept in the metrics history")
-		}
+	if samples, _ := h.Metrics("web1"); len(samples) != 1 || samples[0].Report.GetCpu() != nil {
+		t.Errorf("the report was not stored as it came: %+v", samples)
 	}
 }
 
@@ -304,10 +323,8 @@ func TestAnAgentPluginReportPushesNoPluginsChanged(t *testing.T) {
 	conn, ctx := dialStream(t, h)
 	next(t, ctx, conn, "snapshot")
 	for _, state := range []string{"running", "failed"} {
-		report := &agentv1.MetricsReport{
-			CollectedAt: timestamppb.Now(), PluginsEnabled: true,
-			Plugins: []*agentv1.PluginStatus{{Id: "p", Version: "1", State: state}},
-		}
+		report := &agentv1.MetricsReport{CollectedAt: timestamppb.Now()}
+		anOlderAgentsPluginFields(report, state)
 		if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 			t.Fatal(err)
 		}

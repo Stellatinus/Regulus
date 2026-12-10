@@ -26,11 +26,15 @@ x-regulus:
   title: { en: Radarr, it: Radarr }
   description: { en: Movie collection manager., it: Gestore di film. }
   requires: [container-runtime]
+  regulus: ">=0.4.0"
   volumes:
-    config: { role: configuration }
+    config: { role: configuration, size_hint: 1GiB }
   secrets:
     api_key: { generate: 32 }
   permissions: [network.lan]
+  publish: { host: radarr, port: 7878, path: / }
+  limits: { memory: 1GiB, cpus: 1.0 }
+  backup: { consistency: stop }
 `
 
 func codes(c Check, level Level) []string {
@@ -253,6 +257,87 @@ func TestNameRules(t *testing.T) {
 	for _, good := range []string{"ntfy", "my-app_2", "ab"} {
 		if !ValidID(good) {
 			t.Errorf("%q refused as an id", good)
+		}
+	}
+}
+
+// The requests of the design are accepted and checked: publish, limits and
+// backup, and the range of Regulus releases (#760). The manifest of
+// docs/apps.md, "The app manifest", is the one officialOK copies.
+func TestTheRequestsOfTheDesignAreAccepted(t *testing.T) {
+	c := Parse([]byte(officialOK), Official, "")
+	if !c.OK() || c.Manifest == nil {
+		t.Fatalf("refused: %v", c.Findings)
+	}
+	r := c.Manifest.Regulus
+	if r.Regulus != ">=0.4.0" {
+		t.Errorf("regulus = %q", r.Regulus)
+	}
+	if r.Publish == nil || r.Publish.Host != "radarr" || r.Publish.Port != 7878 || r.Publish.Path != "/" {
+		t.Errorf("publish = %+v", r.Publish)
+	}
+	if r.Limits == nil || r.Limits.Memory != "1GiB" || r.Limits.CPUs != 1 {
+		t.Errorf("limits = %+v", r.Limits)
+	}
+	if r.Backup == nil || r.Backup.Consistency != "stop" {
+		t.Errorf("backup = %+v", r.Backup)
+	}
+	if r.Volumes["config"].SizeHint != "1GiB" {
+		t.Errorf("volumes = %+v", r.Volumes)
+	}
+}
+
+// A request the design allows is checked and refused when it does not make
+// sense: a host name, a port, a path, a size, a range and the way a backup
+// reads the data.
+func TestTheRequestsOfTheDesignAreChecked(t *testing.T) {
+	cases := []struct {
+		name, from, to, code string
+	}{
+		{"no host", "host: radarr", "host: ''", CodePublishInvalid},
+		{"host with a scheme", "host: radarr", "host: https://radarr", CodePublishInvalid},
+		{"host with a port", "host: radarr", "host: radarr:7878", CodePublishInvalid},
+		{"port zero", "port: 7878", "port: 0", CodePublishInvalid},
+		{"port too large", "port: 7878", "port: 70000", CodePublishInvalid},
+		{"path without a slash", "path: /", "path: home", CodePublishInvalid},
+		{"memory without a unit", "memory: 1GiB", "memory: a lot", CodeLimitsInvalid},
+		{"memory zero", "memory: 1GiB", "memory: 0", CodeLimitsInvalid},
+		{"memory too large", "memory: 1GiB", "memory: 2TiB", CodeLimitsInvalid},
+		{"negative cpus", "cpus: 1.0", "cpus: -1", CodeLimitsInvalid},
+		{"cpus too many", "cpus: 1.0", "cpus: 999", CodeLimitsInvalid},
+		{"limits empty", "limits: { memory: 1GiB, cpus: 1.0 }", "limits: {}", CodeLimitsInvalid},
+		{"backup unknown", "consistency: stop", "consistency: pause", CodeBackupInvalid},
+		{"backup missing", "backup: { consistency: stop }", "backup: {}", CodeBackupInvalid},
+		{"bad range", `regulus: ">=0.4.0"`, `regulus: "0.4"`, CodeRegulusRange},
+		{"bad size hint", "size_hint: 1GiB", "size_hint: plenty", CodeSizeHint},
+		{"unknown publish key", "publish: { host: radarr, port: 7878, path: / }", "publish:\n    host: radarr\n    port: 7878\n    expose: true", CodeRegulusKey},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			src := strings.Replace(officialOK, tc.from, tc.to, 1)
+			if src == officialOK {
+				t.Fatal("the test did not change the manifest")
+			}
+			c := Parse([]byte(src), Official, "")
+			if c.OK() {
+				t.Fatalf("accepted: %+v", c.Findings)
+			}
+			if !has(c, LevelError, tc.code) {
+				t.Errorf("errors = %v, want %s", codes(c, LevelError), tc.code)
+			}
+		})
+	}
+}
+
+func TestParseSize(t *testing.T) {
+	for in, want := range map[string]int64{"1GiB": 1 << 30, "512MiB": 512 << 20, "1g": 1 << 30, "2k": 2 << 10, "4096": 4096, " 1 GiB ": 1 << 30} {
+		if got, err := parseSize(in); err != nil || got != want {
+			t.Errorf("%q = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", "1.5GiB", "0", "-1GiB", "plenty", "1TiB"} {
+		if n, err := parseSize(bad); err == nil {
+			t.Errorf("%q accepted as %d", bad, n)
 		}
 	}
 }

@@ -10,5 +10,16 @@ lint:
     - RPC_REQUEST_STANDARD_NAME
     - RPC_RESPONSE_STANDARD_NAME
 breaking:
+  # FILE, with one exception: a field or a message may be deleted from a
+  # message, but only once the numbers and names of the fields are reserved, so
+  # nothing can reuse them. MetricsReport.plugins (7), plugins_enabled (8) and
+  # the message PluginStatus went that way (#662). The strict rules would refuse
+  # every deletion, reserved or not, and keeping a field nobody sends for ever
+  # is not what the contract asks: the numbers are what must never come back.
   use:
     - FILE
+    - FIELD_NO_DELETE_UNLESS_NUMBER_RESERVED
+    - FIELD_NO_DELETE_UNLESS_NAME_RESERVED
+  except:
+    - FIELD_NO_DELETE
+    - MESSAGE_NO_DELETE

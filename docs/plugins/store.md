@@ -1,6 +1,6 @@
 # The plugin store (design)
 
-**Status: design, with the read side of the store client built (2026-11-26): `internal/store` and `GET /api/store` read and verify the indexes of the sources and say which versions a hub can run (see [Decisions](../decisions.md), "The store backend, read side"). **Installing, updating and removing are built too (2026-11-26), on the hubs only, with a root helper** (`regulus plugin-apply`, [Decisions](../decisions.md), "The store backend, install, update and remove"). Not built: rollback, pinning, the requirements checks, the automatic mode and its "needs approval" state, adding a source from the dashboard, per-plugin channels. **Nothing has run against a real signed index, a real GitHub release, or as root under systemd.** The rest of this page is still design, and the code does not accept the new manifest keys yet (the manifest is read strictly, see [Manifest](manifest.md)). It is the design that `regulus-plugins#1` (lifecycle, index, installation) and `regulus-plugins#3` (other sources) were waiting for. It follows the maintainer's decision of 2026-11-25 (see [Decisions](../decisions.md), "The plugin store: the client here, the catalog there"). Nothing should be coded from it until the maintainer has agreed with it, as for any new area ([AGENTS.md](../../AGENTS.md)).
+**Status: design, with the read side of the store client built (2026-11-26): `internal/store` and `GET /api/store` read and verify the indexes of the sources and say which versions a hub can run (see [Decisions](../decisions.md), "The store backend, read side"). **Installing, updating and removing are built too (2026-11-26), on the hubs only, with a root helper** (`regulus plugin-apply`, [Decisions](../decisions.md), "The store backend, install, update and remove"). Not built: rollback, pinning, the requirements checks, the automatic mode and its "needs approval" state, adding a source from the dashboard, per-plugin channels. **Nothing has run against a real signed index, a real GitHub release, or as root under systemd.** The rest of this page is still design, except the manifest keys of "Requirements" and "Kinds and audiences" (`kind`, `audience`, `provides`, `needs`), which the parser accepts and validates since #464 ([Manifest](manifest.md)). It is the design that `regulus-plugins#1` (lifecycle, index, installation) and `regulus-plugins#3` (other sources) were waiting for. It follows the maintainer's decision of 2026-11-25 (see [Decisions](../decisions.md), "The plugin store: the client here, the catalog there"). Nothing should be coded from it until the maintainer has agreed with it, as for any new area ([AGENTS.md](../../AGENTS.md)).
 
 > **Under review (2026-11-26).** The maintainer decided that plugins are installed on the **hubs only**, and that the redundant hub has the same plugins ([#496](https://github.com/Stellatinus/Regulus/issues/496), [Direction of 2026-11-26](../ui-and-apps-direction.md)). This page still describes a plugin that can run on an agent, and the store sending plugins to agents; that part is not settled and is not to be built before #496 decides what becomes of the agent component.
 
@@ -170,7 +170,7 @@ needs:
     optional: true          # works without it, with less
 ```
 
-`provides` already exists in the manifest as a list of names, reserved and unused ([Manifest](manifest.md)). This design gives it its meaning, with `@<major>` in each entry. Capability names are lower-case, dotted, and **the first-party ones are listed in one page in Regulus** (`docs/plugins/capabilities.md`, to write), so two plugins do not invent two names for the same thing. A capability's major version changes only when its contract does.
+`provides` and `needs` are manifest keys since #464: the parser accepts them, checks the names and the majors, refuses duplicates and a plugin that needs what it provides, and the capability names are registered in [Capabilities](capabilities.md), so two plugins do not invent two names for the same thing. A capability's major version changes only when its contract does. **What is still design** is the checking itself: the hub does not look at `needs` when it installs, updates, removes or starts a plugin (#518); today a plugin with an unmet need is installed and started as any other.
 
 Resolution rules, for the hub, which decides for every agent:
 
@@ -258,7 +258,7 @@ Where a requirement is **used** (how one plugin calls what another provides) is 
 
 ## Kinds and audiences
 
-Two separate questions, two keys. Both are **proposed manifest keys, not accepted by the code yet**.
+Two separate questions, two keys. Both are **optional manifest keys, accepted and validated since #464**; the Store page does not group or filter by them yet, so they are written and shown, and nothing more.
 
 **`kind`: what a plugin is for.** Used by the Store page to group and describe, not by the runtime.
 

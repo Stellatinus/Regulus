@@ -17,19 +17,24 @@ func auditCount(t *testing.T, s *Service, where string) int {
 }
 
 func TestFloodOfUnauthenticatedFailuresKeepsThePrivilegedHistory(t *testing.T) {
+	// The budget is lowered so the test does not insert 20,000 rows; the
+	// eviction is the same one the hub does with 5000.
+	old := maxUnauthenticatedAuditRows
+	maxUnauthenticatedAuditRows = 20
+	t.Cleanup(func() { maxUnauthenticatedAuditRows = old })
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
 	addUser(t, s, admin, "dana", RoleViewer)
 	s.audit(ctx, admin.Username, EventTwoFactorReset, "dana", "sessions ended")
 
-	// 20,000 events that anybody can cause, from many addresses.
-	for i := range 10000 {
+	// Twice the budget of events that anybody can cause, from many addresses.
+	for i := range 2 * maxUnauthenticatedAuditRows {
 		fctx := WithClient(ctx, Client{Remote: fmt.Sprintf("2001:db8:%x::1", i)})
 		s.audit(fctx, "someone", EventLoginFailed, "", "")
 		s.Record(fctx, "", enrollFailedEvent, "", "invalid token")
 	}
-	if got := auditCount(t, s, ""); got < 20000 {
+	if got := auditCount(t, s, ""); got < 2*maxUnauthenticatedAuditRows {
 		t.Fatalf("writing must not delete anything: %d rows", got)
 	}
 	if err := s.PruneAudit(ctx); err != nil {

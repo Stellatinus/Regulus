@@ -250,7 +250,11 @@ type sshJSON struct {
 	// TerminalInsecure is true when the terminal would be refused for this
 	// browser because it is on plain HTTP from another machine (#710); the
 	// dashboard then shows the terminal off, with the reason, before any click.
-	TerminalInsecure bool `json:"terminal_insecure,omitempty"`
+	// The field is always in the answer, false too: a dashboard that does not
+	// get it falls back to the page's own protocol, so an omitted false made it
+	// show "The terminal needs HTTPS" even with the switch on in Settings,
+	// Security.
+	TerminalInsecure bool `json:"terminal_insecure"`
 }
 
 // sshHandler serves GET /api/agents/{id}/ssh: the SSH state of a node, never

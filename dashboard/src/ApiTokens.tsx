@@ -94,6 +94,12 @@ export function ApiTokens() {
           {t("account.tokens.reference")}
         </a>
       </Hint>
+      <p>
+        <a href="#/settings/api">
+          {t("account.tokens.reference")}
+        </a>{" "}
+        <span className="hint">{t("account.tokens.referenceHint")}</span>
+      </p>
       {secret && (
         <div role="alert" className="callout">
           <strong>{t("account.tokens.secretTitle")}</strong>

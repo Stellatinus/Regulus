@@ -422,6 +422,9 @@ func TestPlainHTTPIsRefusedUnlessLoopback(t *testing.T) {
 func TestSSHStatusSaysWhenTheTerminalWouldBeRefusedAsPlainHTTP(t *testing.T) {
 	r := newTermRig(t, true)
 	path := "/api/agents/" + r.id + "/ssh"
+	// The answer always carries the field, false too: a dashboard that does not
+	// find it falls back to the page's own protocol and refuses a terminal that
+	// the hub would open.
 	insecure := func(remote string, tls bool) bool {
 		t.Helper()
 		rec := r.admin.doFrom(remote, tls, "GET", path, nil)
@@ -429,12 +432,15 @@ func TestSSHStatusSaysWhenTheTerminalWouldBeRefusedAsPlainHTTP(t *testing.T) {
 			t.Fatalf("ssh state: %d %s", rec.Code, rec.Body)
 		}
 		var body struct {
-			TerminalInsecure bool `json:"terminal_insecure"`
+			TerminalInsecure *bool `json:"terminal_insecure"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
-		return body.TerminalInsecure
+		if body.TerminalInsecure == nil {
+			t.Fatalf("the ssh state has no terminal_insecure: %s", rec.Body)
+		}
+		return *body.TerminalInsecure
 	}
 	remote := "203.0.113.9:4000"
 	if !insecure(remote, false) {

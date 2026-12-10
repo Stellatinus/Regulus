@@ -36,7 +36,10 @@ permissions:
 | `requires` | no | The Regulus releases the plugin works with: constraints separated by spaces or commas, all of which must hold. Operators `>=`, `>`, `<=`, `<`, `=`. Empty means any. A development build of Regulus (not a release) runs any plugin whose `api` it speaks. |
 | `components` | yes, at least one | The parts of the plugin, below. |
 | `permissions` | no | What the plugin asks to be allowed, below. |
-| `provides` | no | Names of integration points for other plugins. Reserved; not used yet. |
+| `kind` | no | What the plugin is for: `manager`, `integration` or `feature`. A hint for the Store page, not for the runtime. |
+| `audience` | no | Who it is meant for: `admin` (the default) or `everyone`. A hint for the dashboard, **never a security boundary**. |
+| `provides` | no | The capabilities this plugin offers, each as `name@major` (`mail.send@1`). |
+| `needs` | no | The capabilities of other plugins this one uses: `capability` and `optional`, below. |
 
 ### Version ranges
 
@@ -80,6 +83,27 @@ A plugin has at most one tab. The tab is placed after **General**. Other keys un
 
 `test_only: true` marks a **fixture of the platform** that breaks on purpose ([the test plugin](test-plugin.md), #627). The `name` must contain *test only*, and the store's root helper refuses a package with this key (`test_only`), so it is installed only from a directory on a development hub. A real plugin never sets it.
 
+### Kind, audience and capabilities
+
+Three optional keys that say what a plugin is for and how it relates to other plugins. All three are compatible additions: `api` stays 1, and a manifest of an older release parses as it did.
+
+- **`kind`** is what the plugin is for, a hint for the Store page: `manager` (a function of the server, a backend of a manager: a firewall, a reverse proxy), `integration` (a capability other plugins or the core use, with little of its own to show: mail) or `feature` (something a person looks at: a widget). `components` says *where* it runs; `kind` says *what for*. Adding a kind later is compatible.
+- **`audience`** is who it is meant for: `admin` (the default when the key is absent, so nobody is shown a plugin by mistake) or `everyone`. It is a hint for the dashboard and **not a security boundary**: what a person may do is decided by the permissions the hub checks. A plugin with an admin page and a user-facing widget needs the audience per dashboard entry, which waits for #21; until then this key is the upper bound and the loader may only narrow it.
+- **`provides` and `needs`** are **capabilities**, not plugin names: a plugin needs *sending mail*, not *the SMTP plugin* ([Capabilities](capabilities.md)).
+
+```yaml
+kind: integration
+audience: admin
+provides:
+  - mail.send@1
+needs:
+  - capability: store.read@1
+  - capability: sms.send@1
+    optional: true          # works without it, with less
+```
+
+Each capability is a lower-case dotted name and a major version, `mail.send@1`; the same name with another major is another capability. Malformed names, a capability listed twice, and a plugin that **needs what it provides** are refused. `needs` is not enforced by the hub yet: the store refuses an install whose needs are not met and does not start a plugin with an unmet need (#518).
+
 ### Permissions
 
 Each permission has an `id` that starts with the plugin id and a dot (`docker.containers.read`), and a `description`, which is what an administrator reads before allowing it. An id may appear only once.
@@ -90,7 +114,7 @@ Permissions in the manifest are a **request**. They will become permissions that
 
 `plugin.ParseManifest` returns the first problem it finds, with the key in the message. The tests in `internal/plugin/manifest_test.go` list what is refused. When the agent starts, a plugin with an invalid manifest is logged and skipped. The others still run.
 
-**`regulus plugin check DIR`** runs the checks a hub or an agent makes before it runs a plugin, on a directory, without starting anything and without privileges (#500). It is the way for another repository (regulus-plugins, a plugin of your own) to ask Regulus instead of keeping a copy of the rules: a copy drifts the day the parser accepts a new key.
+**`regulus plugin check DIR`** runs the checks a hub or an agent makes before it runs a plugin, on a directory, without starting anything and without privileges (#500). It checks `kind`, `audience`, `provides` and `needs` too, so a plugin of another repository can be checked without keeping a copy of the rules. It is the way for another repository (regulus-plugins, a plugin of your own) to ask Regulus instead of keeping a copy of the rules: a copy drifts the day the parser accepts a new key.
 
 ```sh
 regulus plugin check plugins/my-plugin            # ok: plugins/my-plugin (my-plugin 0.1.0)
