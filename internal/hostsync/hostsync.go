@@ -90,6 +90,14 @@ var (
 	powerAgentUnits = []string{"regulus-agent-power.path", "regulus-agent-power.service"}
 )
 
+// The root helper of disk health (S.M.A.R.T., #149), for a hub's server and
+// for an agent. Unlike the others it is written and never enabled: reading the
+// disks is a grant the administrator gives (docs/disk-health.md).
+var (
+	smartHubUnits   = []string{"regulus-smart.path", "regulus-smart.service"}
+	smartAgentUnits = []string{"regulus-agent-smart.path", "regulus-agent-smart.service"}
+)
+
 // pluginUnits are the files of the plugin store's helper.
 var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service"}
 
@@ -151,11 +159,13 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 		syncApt(ctx, o, sc, aptHubUnits, note, fail)
 		syncApt(ctx, o, sc, powerHubUnits, note, fail)
 		syncApt(ctx, o, sc, appsHubUnits, note, fail)
+		syncUnits(ctx, o, sc, smartHubUnits, false, note, fail)
 	}
 	if isAgent {
 		syncApt(ctx, o, sc, aptAgentUnits, note, fail)
 		syncApt(ctx, o, sc, powerAgentUnits, note, fail)
 		syncApt(ctx, o, sc, appsAgentUnits, note, fail)
+		syncUnits(ctx, o, sc, smartAgentUnits, false, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }
@@ -167,6 +177,14 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 // enabled: an administrator who disabled the helper keeps it disabled. The
 // directory the agent and the helper share is made by the agent itself.
 func syncApt(ctx context.Context, o Options, sc scope, names []string, note func(string, ...any), fail func(error)) {
+	syncUnits(ctx, o, sc, names, true, note, fail)
+}
+
+// syncUnits writes the units of a root helper that the machine has none of;
+// with enable it also enables the first (the path unit) then. Without it the
+// units are only put there, off, for a helper the administrator turns on
+// (disk health, #149): it never enables one, and never disables one either.
+func syncUnits(ctx context.Context, o Options, sc scope, names []string, enable bool, note func(string, ...any), fail func(error)) {
 	wrote := false
 	for _, name := range names {
 		if unitExists(o.UnitDirs, name) || !sc.has(unitID(name)) {
@@ -189,6 +207,9 @@ func syncApt(ctx context.Context, o Options, sc scope, names []string, note func
 	}
 	if rerr := o.Run(ctx, "systemctl", "daemon-reload"); rerr != nil {
 		fail(rerr)
+	}
+	if !enable {
+		return
 	}
 	if eerr := o.Run(ctx, "systemctl", "enable", "--now", names[0]); eerr != nil {
 		fail(eerr)

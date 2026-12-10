@@ -63,11 +63,13 @@ func repairable(isHub, isAgent bool) []string {
 		names = append(names, aptHubUnits...)
 		names = append(names, powerHubUnits...)
 		names = append(names, appsHubUnits...)
+		names = append(names, smartHubUnits...)
 	}
 	if isAgent {
 		names = append(names, aptAgentUnits...)
 		names = append(names, powerAgentUnits...)
 		names = append(names, appsAgentUnits...)
+		names = append(names, smartAgentUnits...)
 	}
 	return names
 }

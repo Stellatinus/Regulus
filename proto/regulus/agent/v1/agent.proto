@@ -141,6 +141,12 @@ message AgentMessage {
     // Handing over a new SSH access (see SshEnrolled); the hub answers with
     // Command.ssh_enrolled_ack when it stored it.
     SshEnrolled ssh_enrolled = 5;
+    // The health of the physical disks, read by S.M.A.R.T. through a root
+    // helper the administrator turns on (#149, docs/disk-health.md). It has its
+    // own version (SmartReport.smart_version). Added in protocol 1 without a
+    // new version (add-only, docs/versioning.md): an older hub ignores it, and
+    // an older agent never sends it, which the hub shows as "not reported".
+    SmartReport smart = 11;
   }
 }
 
@@ -395,6 +401,79 @@ message PhysicalDisk {
   // The system says the disk is a virtual one (a hypervisor's disk). Such a
   // disk usually has a made-up or missing serial.
   bool virtual = 9;
+}
+
+// SmartReport is what an agent read of the S.M.A.R.T. health of its physical
+// disks (#149). Reading needs root, so it goes through a root helper with one
+// fixed, read-only operation that the administrator turns on (docs/disk-health.md).
+// The agent sends one after every connection and after every read; the values
+// are as the drive reports them, each with the attribute it comes from, and
+// the hub keeps them as a history per disk.
+message SmartReport {
+  // The version of this message: 1 for the fields below. It moves only when a
+  // field changes meaning.
+  uint32 smart_version = 1;
+  // "ok" (the helper read the disks: each one has its own status),
+  // "no_helper" (the helper's units are not on the machine), "not_granted"
+  // (they are, but the administrator has not turned the helper on),
+  // "smartctl_missing" (the helper ran, smartmontools is not installed),
+  // "helper_failed" (the helper ran and failed; message says why),
+  // "disabled" (this agent does not read disk health). A hub shows a value it
+  // does not know as it is.
+  string state = 2;
+  // When the disks were read, by the agent's clock; unset when they were not.
+  google.protobuf.Timestamp read_at = 3;
+  // The disks read; empty unless state is "ok".
+  repeated SmartDisk disks = 4;
+  // A short English text that says more about a state other than "ok".
+  string message = 5;
+}
+
+// SmartDisk is the health of one physical disk.
+message SmartDisk {
+  // What the agent read about the disk without privileges, the same fields
+  // as MetricsReport.physical_disks: the hub decides its identity key from it
+  // (internal/diskid), so its history follows the disk between servers.
+  PhysicalDisk disk = 1;
+  // "ok" (values below), "no_smart" (the disk gives no S.M.A.R.T.: a virtual
+  // disk, a hardware RAID volume, a USB bridge that does not pass it on),
+  // "standby" (the disk was asleep and was not woken to be read), "error"
+  // (what smartctl gave could not be used; message says why).
+  string status = 2;
+  // The protocol smartctl used: "ATA", "NVMe", "SCSI", or empty.
+  string protocol = 3;
+  // The drive's overall self-assessment: "passed", "failed", or empty when
+  // it does not report one.
+  string verdict = 4;
+  repeated SmartValue values = 5;
+  // A short text from smartctl or the agent for a status other than "ok".
+  string message = 6;
+  // The logical block size the drive reports, in bytes; 0 when unknown.
+  uint32 logical_block_size = 7;
+}
+
+// SmartValue is one value as the drive reports it, with where it comes from.
+// Nothing is converted: a counter of NVMe data units stays in data units.
+message SmartValue {
+  // What it measures, for the dashboard: power_on_hours, power_cycles,
+  // temperature_celsius, reallocated_sectors, pending_sectors,
+  // offline_uncorrectable, reported_uncorrectable, crc_errors, lbas_written,
+  // wear_leveling, percentage_used, available_spare,
+  // available_spare_threshold, data_units_written, media_errors,
+  // critical_warning, unsafe_shutdowns, uncorrected_read_errors,
+  // uncorrected_write_errors, uncorrected_verify_errors, gigabytes_written.
+  // A hub shows a name it does not know as it is.
+  string metric = 1;
+  // Where the value comes from, with the drive's own identifier: "ata:5" (an
+  // ATA attribute id), "nvme:media_errors" (a field of the NVMe health log),
+  // "scsi:grown_defect_list" (a SCSI log), or "smartctl:temperature.current"
+  // (a field smartctl derives from the drive's own data).
+  string source = 2;
+  // The raw value as reported.
+  int64 raw = 3;
+  // The normalized value of an ATA attribute (1 to 253, higher is better);
+  // 0 when the source has none.
+  uint32 normalized = 4;
 }
 
 // PluginStatus is the state of one plugin as the agent's supervisor sees it.

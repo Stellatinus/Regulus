@@ -270,6 +270,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.disks = func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time) {
 		h.seen.put("disks/"+agentID, func(ctx context.Context) error { return h.recordDisks(ctx, agentID, disks, at) })
 	}
+	h.agents.smart = func(agentID string, rep *agentv1.SmartReport, at time.Time) {
+		h.seen.put("smart/"+agentID, func(ctx context.Context) error { return h.recordSmart(ctx, agentID, rep, at) })
+	}
 	if cfg.MetricsInterval > 0 {
 		h.agents.metricsInterval = cfg.MetricsInterval
 	}
@@ -485,7 +488,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Smart: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -634,6 +637,7 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			SSHHandoffDir: h.cfg.DataDir,
 			Apt:           h.aptOptions(),
 			Power:         h.powerOptions(),
+			Smart:         h.smartOptions(),
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -738,6 +742,9 @@ type Deps struct {
 	// Backup makes the backup downloaded from the dashboard (#418). May be nil:
 	// the endpoint then answers 404.
 	Backup BackupControl
+	// Smart serves the disks' health (smart.go). May be nil: the routes then
+	// answer 404.
+	Smart SmartSource
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
@@ -768,6 +775,7 @@ func apiRoutes(d Deps) []route {
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
+	sm := smartRoutes{src: d.Smart, audit: smartAudit(d.Auth)}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -798,6 +806,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/shutdown", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerShutdown))))), needsAuth: true},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
+		{pattern: "GET /api/agents/{id}/smart", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.agent))},
+		{pattern: "GET /api/disks/smart/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.history))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
 		{pattern: "GET /api/me/quick-commands", handler: need(auth.PermTerminalOpen, http.HandlerFunc(qc.get))},

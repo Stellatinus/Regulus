@@ -1587,6 +1587,139 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  # Disk health (#149, docs/disk-health.md).
+  /api/agents/{id}/smart:
+    get:
+      tags: [agents]
+      summary: The S.M.A.R.T. health of a server's disks (needs inventory.read; audited)
+      description: |
+        What the server last said about reading its disks (state) and the last
+        reading of each disk it reported, by identity key. The values are as
+        the drive reported them, each with its source attribute. state is
+        not_reported for an agent that never sent a health report (older than
+        #149, or not connected since). Every read is written to the audit log
+        (disk_health_read).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The health of the server's disks.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [agent, state, disks]
+                properties:
+                  agent: { type: string }
+                  state:
+                    type: string
+                    description: ok, no_helper, not_granted, smartctl_missing, helper_failed, disabled or not_reported; a newer value is shown as it is.
+                  smart_version: { type: integer }
+                  message: { type: string }
+                  reported_at: { type: string, format: date-time }
+                  disks:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, device, status, values, read_at, current]
+                      properties:
+                        key: { type: string, description: The identity key of the disk (docs/disks.md). }
+                        device: { type: string }
+                        vendor: { type: string }
+                        model: { type: string }
+                        transport: { type: string }
+                        size_bytes: { type: integer }
+                        status: { type: string, description: "ok, no_smart, standby or error." }
+                        protocol: { type: string }
+                        verdict: { type: string, description: "passed, failed, or empty when the drive reports none." }
+                        message: { type: string }
+                        block_size: { type: integer }
+                        read_at: { type: string, format: date-time }
+                        current: { type: boolean, description: In the server's last report. }
+                        values:
+                          type: array
+                          items:
+                            type: object
+                            required: [metric, source, raw]
+                            properties:
+                              metric: { type: string }
+                              source: { type: string, description: "The attribute it comes from, such as ata:5 or nvme:media_errors." }
+                              raw: { type: integer }
+                              normalized: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/smart/history:
+    get:
+      tags: [agents]
+      summary: The S.M.A.R.T. history of one disk (needs inventory.read; audited)
+      description: |
+        The samples the hub kept of one disk between from and to, oldest
+        first: one every disk_health_interval, one a day after 90 days, for
+        disk_health_retention. When the range holds more than points, evenly
+        spread samples are returned (the first and the last always) and
+        thinned is true. Every read is written to the audit log
+        (disk_health_read), with the server and the device, never the key.
+      parameters:
+        - name: key
+          in: query
+          required: true
+          description: The identity key of the disk, as GET /api/agents/{id}/smart gives it.
+          schema: { type: string, maxLength: 512 }
+        - name: from
+          in: query
+          description: Start (RFC 3339); default the beginning.
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          description: End (RFC 3339); default now.
+          schema: { type: string, format: date-time }
+        - name: points
+          in: query
+          description: The most points returned, from 2 to 5000 (default 500).
+          schema: { type: integer, minimum: 2, maximum: 5000 }
+      responses:
+        "200":
+          description: The history.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, agent, device, from, to, points, sources, total, thinned, interval_seconds, retention_days]
+                properties:
+                  key: { type: string }
+                  agent: { type: string, description: The server that last reported the disk. }
+                  device: { type: string }
+                  from: { type: string, format: date-time }
+                  to: { type: string, format: date-time }
+                  total: { type: integer }
+                  thinned: { type: boolean }
+                  interval_seconds: { type: integer }
+                  retention_days: { type: integer }
+                  sources:
+                    type: object
+                    additionalProperties: { type: string }
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      required: [at, values]
+                      properties:
+                        at: { type: string, format: date-time }
+                        verdict: { type: string }
+                        block_size: { type: integer }
+                        values:
+                          type: object
+                          additionalProperties: { type: integer }
+                        normalized:
+                          type: object
+                          additionalProperties: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/plugins:
     get:
       tags: [plugins]

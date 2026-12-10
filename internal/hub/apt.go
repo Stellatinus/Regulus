@@ -24,6 +24,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/auth"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/power"
+	"github.com/CodexCircle/Regulus/internal/smart"
 )
 
 // Errors of the apt runs. Each has a code the dashboard translates
@@ -241,6 +242,13 @@ func (h *Hub) powerOptions() agent.PowerOptions {
 		o.Dir = power.Dir(h.cfg.DataDir)
 	}
 	return o
+}
+
+// smartOptions are what the built-in agent does about the health of the hub
+// server's disks (#149): through the root helper regulus-smart.path, which the
+// package installs off until an administrator turns it on.
+func (h *Hub) smartOptions() agent.SmartOptions {
+	return agent.SmartOptions{Unit: "regulus-smart.path", Dir: smart.Dir(h.cfg.DataDir)}
 }
 
 func aptTime(ts *timestamppb.Timestamp) *time.Time {

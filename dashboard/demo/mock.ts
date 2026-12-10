@@ -206,6 +206,41 @@ function route(method: string, url: URL, body: unknown): Response {
       })),
     });
   }
+  // Disk health (#149): the first disk of each server is read, a demo history
+  // of 60 daily samples with slowly growing wear and written data.
+  if ((m = p.match(/^\/api\/agents\/([^/]+)\/smart$/))) {
+    const id = decodeURIComponent(m[1]);
+    const n = NODES.find((x) => x.id === id);
+    return json({
+      agent: id, state: "ok", smart_version: 1, reported_at: iso(now()),
+      disks: (n?.disks ?? []).map((d, i) => ({
+        key: `${id}-disk${i}`, device: `/dev/sd${"abc"[i]}`, vendor: "Samsung", model: `Demo disk ${i + 1}`, transport: "sata",
+        size_bytes: d.total, status: "ok", protocol: "ATA", verdict: "passed", block_size: 512, read_at: iso(now()), current: true,
+        values: [
+          { metric: "power_on_hours", source: "ata:9", raw: 21000 + i * 1000 },
+          { metric: "temperature_celsius", source: "smartctl:temperature.current", raw: 34 + i },
+          { metric: "reallocated_sectors", source: "ata:5", raw: 0, normalized: 100 },
+        ],
+      })),
+    });
+  }
+  if (p === "/api/disks/smart/history") {
+    const key = q.get("key") ?? "";
+    const points = [];
+    for (let k = 59; k >= 0; k--) {
+      const used = 60 - k;
+      points.push({
+        at: iso(now() - k * 86_400_000), verdict: "passed", block_size: 512,
+        values: { temperature_celsius: 33 + (k % 5), lbas_written: 9e10 + used * 4e8, reallocated_sectors: 0 },
+        normalized: { wear_leveling: 98 - Math.floor(used / 30) },
+      });
+    }
+    return json({
+      key, agent: key.split("-disk")[0], device: "/dev/sda", from: points[0].at, to: points[points.length - 1].at, points,
+      sources: { temperature_celsius: "smartctl:temperature.current", lbas_written: "ata:241", reallocated_sectors: "ata:5", wear_leveling: "ata:177" },
+      total: points.length, thinned: false, interval_seconds: 3600, retention_days: 3650,
+    });
+  }
   if ((m = p.match(/^\/api\/agents\/([^/]+)$/))) {
     const n = NODES.find((x) => x.id === decodeURIComponent(m![1]));
     return n ? json(agentOf(n)) : json({ error: "not found" }, 404);

@@ -140,6 +140,9 @@ type agentServer struct {
 	// disks, if set, is told the physical disks an agent reported, when they
 	// changed since its last report (#148). Like seen it must not wait.
 	disks func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time)
+	// smart stores a disk health report (smart.go), off the stream. Nil
+	// drops the reports.
+	smart func(agentID string, rep *agentv1.SmartReport, at time.Time)
 	// history, when set, takes every report into the stored history (#405).
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
@@ -228,6 +231,7 @@ type session struct {
 	nextCmd   uint64
 
 	lastReport time.Time // when the last metrics report was accepted (serve goroutine only)
+	lastSmart  time.Time // when the last disk health report was accepted (serve goroutine only)
 	diskSig    string    // the last physical-disk report, to write only a change
 	// diskRecheck makes the next report of the disks be written even when it
 	// did not change (set by another goroutine, see recheckDisks).
@@ -506,6 +510,22 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 			s.events.publish(metricsEvent{Type: "agent.metrics", ID: sess.info.ID, Point: point})
 			s.history.record(sess.info.ID, sample.At, point)
 		}
+	case *agentv1.AgentMessage_Smart:
+		// The health of the disks (#149): kept off the stream, at most one
+		// report a minute per stream.
+		now := time.Now()
+		if sess.info.UpdateOnly || s.smart == nil || p.Smart == nil {
+			return nil
+		}
+		if !sess.lastSmart.IsZero() && now.Sub(sess.lastSmart) < smartMinGap {
+			s.logReportProblem(sess, "an agent sends disk health reports faster than once a minute; extra reports are dropped")
+			return nil
+		}
+		sess.lastSmart = now
+		if sanitizeSmart(p.Smart) {
+			s.logReportProblem(sess, "a disk health report listed too many disks or values; the rest was cut")
+		}
+		s.smart(sess.info.ID, p.Smart, now)
 	case *agentv1.AgentMessage_CommandResult:
 		sess.deliver(p.CommandResult)
 	case *agentv1.AgentMessage_Hello:

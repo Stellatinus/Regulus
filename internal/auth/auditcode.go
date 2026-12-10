@@ -80,6 +80,10 @@ const (
 	CodeNodePowerResult    = "node_power_result"    // action, outcome: accepted, failed or connection_lost
 	CodeNodePowerDenied    = "node_power_denied"    // reason
 
+	// Disk health (#149): a read of a server's disk health or of a disk's
+	// history.
+	CodeDiskHealthRead = "disk_health_read" // what: server or disk, device
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size

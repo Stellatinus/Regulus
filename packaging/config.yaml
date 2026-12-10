@@ -64,6 +64,13 @@ metrics_budget: 256MiB
 metrics_retention_1m: 3d
 metrics_retention_15m: 90d
 
+# The history of each disk's S.M.A.R.T. health (docs/disk-health.md): how often
+# a sample is kept (15m to 24h) and for how long (at least 30d). It is kept
+# long because it is for the lifetime of a disk; samples older than 90 days are
+# thinned to one a day.
+disk_health_interval: 1h
+disk_health_retention: 3650d
+
 # Plugins the hub runs, each as its own process (docs/plugins/runtime.md). Off
 # by default. Whatever is in this directory runs as the regulus user: keep it
 # owned by root and not writable by regulus.

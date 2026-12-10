@@ -1,0 +1,22 @@
+{
+  "json_format_version": [1, 0],
+  "smartctl": {"version": [7, 2], "exit_status": 0},
+  "device": {"name": "/dev/sdd", "info_name": "/dev/sdd [SAT]", "type": "sat", "protocol": "ATA"},
+  "model_name": "Samsung SSD 870 EVO 500GB",
+  "serial_number": "S62ANJ0R123456X",
+  "logical_block_size": 512,
+  "smart_support": {"available": true, "enabled": true},
+  "smart_status": {"passed": false},
+  "ata_smart_attributes": {
+    "revision": 1,
+    "table": [
+      {"id": 5, "name": "Reallocated_Sector_Ct", "value": 99, "worst": 99, "thresh": 10, "raw": {"value": 112, "string": "112"}},
+      {"id": 9, "name": "Power_On_Hours", "value": 95, "worst": 95, "thresh": 0, "raw": {"value": 20431, "string": "20431"}},
+      {"id": 177, "name": "Wear_Leveling_Count", "value": 91, "worst": 91, "thresh": 0, "raw": {"value": 88, "string": "88"}},
+      {"id": 241, "name": "Total_LBAs_Written", "value": 99, "worst": 99, "thresh": 0, "raw": {"value": 38451234567, "string": "38451234567"}}
+    ]
+  },
+  "power_on_time": {"hours": 20431},
+  "power_cycle_count": 77,
+  "temperature": {"current": 29}
+}

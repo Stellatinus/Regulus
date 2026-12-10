@@ -162,6 +162,8 @@ The advanced functions. Run after the standard level passed. Verification of the
 - `regulus console` in a real terminal: Settings, Actions, the log and the reachability check
 - SSH access of a node (node side only; the dashboard's terminal is verified separately): `sudo regulus node-access enable` on a machine with a running `sshd` creates the user `regulus-ssh`, the key file, the sshd drop-in and the sudoers file, and `ssh -i` with the key handed to the hub logs in as `regulus-ssh` while a password login does not; `regulus node-access status` says on; `disable` locks it again; on a machine whose `sshd_config` has an `AllowUsers` that excludes the account, `enable` refuses and changes nothing
 
+- disk health (#149): on a server with a SATA and an NVMe disk, `regulus-agent-smart.path` is installed and off; the server's page says reading is not allowed, with the command; after `apt install smartmontools` and `systemctl enable --now regulus-agent-smart.path` it shows each disk's verdict, hours and temperature within 15 minutes, and a disk's history after some hours; `disk_health_read` is in the audit log
+
 **Backup node and switching (not implemented yet: #103)**
 
 - a redundant hub is added and keeps up with the active hub
@@ -258,6 +260,8 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - the key handoff on a real agent: after `enable` the agent sends the key to the hub within one heartbeat, deletes `ssh-handoff.json` when the hub confirms, and sends it again after a reconnection if the hub never confirmed; the heartbeat reports SSH access off after `disable`
 - the tunnel on a real agent: the hub's `open_tunnel` makes the agent connect to `127.0.0.1` on the port of `sshd` and relay bytes both ways; a fifth concurrent tunnel is refused; with access off the agent answers "ssh access is not enabled on this node"
 - an update from the dashboard on a node where SSH access is on brings the sshd drop-in and the sudoers file up to date (`host-sync`), and creates nothing on a node where it is off
+
+- disk health (#149) on each kind of disk: SATA HDD, SATA SSD, NVMe, SAS, a USB enclosure (no S.M.A.R.T. shown as such) and a virtual disk (likewise); a disk in standby is not woken up; a disk moved to another server keeps its history; the states without `smartctl` (`smartctl_missing`), without the units (`no_helper`, then `host-sync` writes them off) and with an agent of the previous release (`not reported`); on the hub's own server with `regulus-smart.path`; with PostgreSQL; in English and Italian
 
 **HTTP API**
 

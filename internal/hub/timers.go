@@ -37,7 +37,7 @@ func (h *Hub) startTimers() {
 	h.rollout.base = tctx
 	h.rollout.mu.Unlock()
 
-	h.timersWG.Add(5)
+	h.timersWG.Add(6)
 	go func() {
 		defer h.timersWG.Done()
 		tick := time.NewTicker(5 * time.Minute)
@@ -66,6 +66,10 @@ func (h *Hub) startTimers() {
 	go func() {
 		defer h.timersWG.Done()
 		h.notifier.Run(tctx)
+	}()
+	go func() {
+		defer h.timersWG.Done()
+		h.runSmartPrune(tctx)
 	}()
 }
 

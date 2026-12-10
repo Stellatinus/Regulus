@@ -58,6 +58,10 @@ With PostgreSQL the data is in the database, but **the key stays on the hub's di
 
 The table `metric_buckets` (migration 0018, #405) holds the completed buckets of the metrics history in two tiers, 1 minute and 15 minutes (`metrics_retention_1m`, default 3 days; `metrics_retention_15m`, default 90 days; [Configuration](configuration.md)). The hub writes the buckets of all agents in one transaction a minute and deletes the old rows once an hour, 5,000 at a time. A row is about 100 bytes with its index: with the defaults ten servers use about 13 MB and 200 servers about 260 MB (860,000 rows in the 1-minute tier and 1.7 million in the 15-minute tier). The table is the largest one the hub has; the backup of #253 leaves it out by default.
 
+## The disk health history (#149)
+
+Migration 0029 (expand-only, `reader-min` 25) adds `smart_agents` (each server's last state of the S.M.A.R.T. reading), `smart_disks` (each disk's last reading, by identity key) and `smart_samples` (the history: one row per kept sample, primary key identity key and time, the values as JSON, `daily` on the one kept for a day). The hub keeps one sample per disk every `disk_health_interval` (default 1 hour), thins samples older than 90 days to one a day and deletes those older than `disk_health_retention` (default 10 years), once an hour, 5,000 rows at a time. With the defaults a disk has about 2,200 rows for its last 90 days and 365 for each year before. The backup includes the three tables. See [Disk health](disk-health.md).
+
 ## Failure behaviour
 
 - At start the hub waits up to 60 seconds for PostgreSQL to answer, then exits with the reason; the service manager starts it again. A database that comes up a little after the hub (after a reboot) needs nobody.

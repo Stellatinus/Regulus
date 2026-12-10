@@ -155,6 +155,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.node_restart_requested": "riavvio del server richiesto",
   "users.event.node_shutdown_requested": "spegnimento del server richiesto",
   "users.event.node_power_result": "riavvio o spegnimento: esito",
+  "users.event.disk_health_read": "lettura della salute dei dischi",
+  "users.detail.code.disk_health_read": "{device}",
   "users.event.node_power_denied": "riavvio o spegnimento rifiutato",
   "users.detail.code.node_power_requested": "{action}",
   "users.detail.code.node_power_result": "{action}: {outcome}",

@@ -294,7 +294,8 @@ func TestRestoreMigratesForwardAndRefusesANewerSchema(t *testing.T) {
 	var old []storage.ImportTable
 	for _, tb := range tables {
 		switch tb.Name {
-		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels", "node_ssh", "terminal_quick_commands":
+		case "alert_rules", "alerts", "api_tokens", "metric_buckets", "notify_channels", "node_ssh", "terminal_quick_commands",
+			"smart_agents", "smart_disks", "smart_samples": // schema 29 (#149)
 		case "agents":
 			old = append(old, dropColumns(tb, "cert_prev_serial", "cert_prev_until")) // schema 22 (#128)
 		default:
