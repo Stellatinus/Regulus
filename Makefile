@@ -68,7 +68,7 @@ e2e:
 # after the other. Needs the `playwright` package, resolvable through NODE_PATH,
 # and the three browsers:
 #   npm install --global playwright@1.63.0 && playwright install --with-deps chromium firefox webkit
-# REGULUS_BROWSER_ENGINES="chromium" runs one engine only (a shortcut while
+# BROWSER_ENGINES="chromium" runs one engine only (a shortcut while
 # working on a scenario). A failed scenario leaves a screenshot, a trace and its
 # console in browser-test-artifacts/, named after the engine. See
 # docs/development.md.
