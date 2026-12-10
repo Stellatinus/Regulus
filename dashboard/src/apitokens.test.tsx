@@ -81,9 +81,10 @@ describe("Account → API tokens (#417)", () => {
   it("makes a token with the permissions picked, shows the secret once, and can copy it", async () => {
     const calls = mockHub({ "/api/tokens": [] });
     show(owner);
-    await screen.findByText("No tokens.");
+    await screen.findByText("No API tokens yet");
     const user = userEvent.setup();
-    const form = screen.getByRole("form", { name: "Make a token" });
+    await user.click(screen.getAllByRole("button", { name: "+ Make a token" })[0]);
+    const form = screen.getByRole("dialog");
     // Only what the user holds, and never what no token can hold; read-only ticked.
     const boxes = within(form).getAllByRole("checkbox").map((b) => (b.parentElement?.textContent ?? "").trim().split(" ")[0]);
     expect(boxes).toEqual(["servers.read", "servers.manage", "audit.read"]);
@@ -99,6 +100,7 @@ describe("Account → API tokens (#417)", () => {
     await user.click(within(form).getByRole("button", { name: "Make the token" }));
 
     expect(await screen.findByTestId("token-secret")).toHaveTextContent("rgt_SECRETSECRETSECRET");
+    expect(screen.getByTestId("token-curl")).toHaveTextContent(`${window.location.origin}/api/agents`);
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "ci", permissions: ["servers.read", "audit.read", "servers.manage"], expires_in_days: 30 });
     // The list is read again, and the secret goes when the user says so.
     await waitFor(() => expect(calls.filter((c) => c.method === "GET" && c.path === "/api/tokens").length).toBeGreaterThan(1));
@@ -109,8 +111,9 @@ describe("Account → API tokens (#417)", () => {
   it("does not send an empty form", async () => {
     const calls = mockHub({ "/api/tokens": [] });
     show(owner);
-    await screen.findByText("No tokens.");
+    await screen.findByText("No API tokens yet");
     const user = userEvent.setup();
+    await user.click(screen.getAllByRole("button", { name: "+ Make a token" })[0]);
     await user.click(screen.getByRole("button", { name: "Make the token" }));
     expect(screen.getByText("Give the token a name.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Name (what it is for)"), "x");
@@ -145,8 +148,10 @@ describe("Account → API tokens (#417)", () => {
     expect(screen.getByText("Owner")).toBeInTheDocument();
     expect(calls.map((c) => c.path)).toContain("/api/tokens?all=true");
     // A manager may make a token that never expires, and may not hold users.manage-like rights in one.
-    expect(screen.getByLabelText("Never expires")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/roles.manage/)).not.toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "+ Make a token" })[0]);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByLabelText("Never expires")).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText(/roles.manage/)).not.toBeInTheDocument();
   });
 
   it("is not there for someone without a token permission", () => {
@@ -161,7 +166,7 @@ describe("Account → API tokens (#417)", () => {
     show(owner);
     expect(await screen.findByRole("heading", { name: "Token API" })).toBeInTheDocument();
     expect(await screen.findByText("mai usato")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Crea il token" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Crea un token" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Revoca il token backup script" })).toBeInTheDocument();
   });
 });

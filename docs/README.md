@@ -18,6 +18,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | know what alpha, beta and stable and the three parts of a version number mean | [Release levels](release-levels.md) |
 | scrape the hub and its servers with Prometheus | [Metrics for Prometheus](metrics.md) |
 | use the API | [HTTP API](http-api.md) and `internal/hub/openapi.yaml` (also served at `/api/openapi.yaml`) |
+| call the API from a script, a cron job or another tool | [API tokens](api-tokens.md) |
 | learn what the dashboard offers | [Dashboard](dashboard.md) |
 | see the look and the structure the dashboard is built to (notch, dock, nodes, tokens) | [Design system v3](design-system.md), with the reference in `design-system/regulus-console-v4.html` (v4, which contains v3.2) |
 | audit every screen of the dashboard against design v3.2, class by class | [Design audit](design-audit.md) |

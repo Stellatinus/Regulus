@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Tag, Checkbox, Input, Field } from "./components";
+import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Checkbox, Input, Field, Dialog, StatusBadge } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in
@@ -15,9 +15,11 @@ function stateOf(tk: ApiToken, now = Date.now()): "revoked" | "expired" | "activ
   return "active";
 }
 
-// ApiTokens is Account → API tokens (#417): the own tokens (everybody's for
-// whoever has tokens.manage), a form to make one and the secret, shown once.
-// Making a token asks for the proof of the password through the usual dialog.
+const stateTone = { active: "ok", revoked: "crit", expired: "neutral" } as const;
+
+// ApiTokens is Account → API tokens (#417, #776): what a token is for, the
+// list of the own tokens (everybody's for whoever has tokens.manage), a dialog
+// to make one, and the secret, shown once with a curl line against this hub.
 export function ApiTokens() {
   const t = useT();
   const session = useSession();
@@ -29,6 +31,9 @@ export function ApiTokens() {
   const [tokens, reload] = useApiList<ApiToken>(load);
   const [error, setError] = useState("");
   const [secret, setSecret] = useState<{ name: string; token: string } | null>(null);
+  const [making, setMaking] = useState(false);
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const curlLine = secret ? `curl -H "Authorization: Bearer ${secret.token}" ${origin}/api/agents` : "";
 
   const revoke = async (tk: ApiToken) => {
     setError("");
@@ -41,21 +46,45 @@ export function ApiTokens() {
   };
 
   return (
-    <Card as="section" variant="ruled" headingId="tokens-heading" title={t("account.tokens.title")} actions={<Tag variant="redesign" title={t("settings.redesign.note")}>{t("settings.redesign")}</Tag>}>
+    <Card
+      as="section"
+      variant="ruled"
+      headingId="tokens-heading"
+      title={t("account.tokens.title")}
+      actions={
+        own ? (
+          <Button variant="primary" onClick={() => setMaking(true)}>
+            {t("account.tokens.add")}
+          </Button>
+        ) : undefined
+      }
+    >
       <p>{t("account.tokens.desc")}</p>
-      {own && <NewToken onMade={(name, token) => { setSecret({ name, token }); reload(); }} />}
+      <p>{t("account.tokens.introUse")}</p>
+      <Hint>
+        {t("account.tokens.introDocs")}{" "}
+        <a href="/api/openapi.yaml" target="_blank" rel="noreferrer">
+          {t("account.tokens.reference")}
+        </a>
+      </Hint>
       {secret && (
         <div role="alert" className="callout">
           <strong>{t("account.tokens.secretTitle")}</strong>
           <Hint>{t("account.tokens.secretHint")}</Hint>
-          <code className="mono wrap" data-testid="token-secret">{secret.token}</code>
+          <code className="mono wrap" data-testid="token-secret">
+            {secret.token}
+          </code>
           <p>
             <CopyButton text={secret.token} label={t("account.tokens.copy")} copiedLabel={t("account.tokens.copied")} />{" "}
-            <Button onClick={() => setSecret(null)}>
-              {t("account.tokens.done")}
-            </Button>
+            <Button onClick={() => setSecret(null)}>{t("account.tokens.done")}</Button>
           </p>
           <Hint>{t("account.tokens.usage")}</Hint>
+          <code className="mono wrap" data-testid="token-curl">
+            {curlLine}
+          </code>
+          <p>
+            <CopyButton text={curlLine} label={t("account.tokens.copyCurl")} copiedLabel={t("account.tokens.copied")} />
+          </p>
         </div>
       )}
       {manage && own && (
@@ -64,7 +93,17 @@ export function ApiTokens() {
       {tokens.kind === "loading" && <p>{t("account.loading")}</p>}
       {tokens.kind === "error" && <Notice kind="error">{t("account.tokens.loadError", { message: tokens.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {tokens.kind === "ready" && tokens.items.length === 0 && <p>{t("account.tokens.empty")}</p>}
+      {tokens.kind === "ready" && tokens.items.length === 0 && (
+        <div className="empty">
+          <strong>{t("account.tokens.emptyTitle")}</strong>
+          <p>{t("account.tokens.emptyText")}</p>
+          {own && (
+            <Button variant="primary" onClick={() => setMaking(true)}>
+              {t("account.tokens.new")}
+            </Button>
+          )}
+        </div>
+      )}
       {tokens.kind === "ready" && tokens.items.length > 0 && (
         <Table
           rows={tokens.items}
@@ -87,6 +126,7 @@ export function ApiTokens() {
               className: "wrap",
               render: (tk) => tk.permissions.map((p) => permissionText(t, p, p)).join(", "),
             },
+            { key: "created", header: t("account.tokens.created"), render: (tk) => formatAgo(tk.created_at, undefined, t) },
             { key: "expires", header: t("account.tokens.expires"), render: (tk) => (tk.expires_at ? formatAgo(tk.expires_at, undefined, t) : t("account.tokens.noExpiry")) },
             {
               key: "lastUsed",
@@ -98,7 +138,15 @@ export function ApiTokens() {
                 </>
               ),
             },
-            { key: "status", header: t("account.tokens.status"), render: (tk) => t(`account.tokens.${stateOf(tk)}`) },
+            {
+              key: "status",
+              header: t("account.tokens.status"),
+              render: (tk) => (
+                <StatusBadge variant="pill" tone={stateTone[stateOf(tk)]}>
+                  {t(`account.tokens.${stateOf(tk)}`)}
+                </StatusBadge>
+              ),
+            },
             {
               key: "actions",
               header: t("account.sessions.actions"),
@@ -116,6 +164,16 @@ export function ApiTokens() {
           ]}
         />
       )}
+      {making && (
+        <NewToken
+          onClose={() => setMaking(false)}
+          onMade={(name, token) => {
+            setMaking(false);
+            setSecret({ name, token });
+            reload();
+          }}
+        />
+      )}
     </Card>
   );
 }
@@ -123,7 +181,9 @@ export function ApiTokens() {
 // The days a token may live, as the hub bounds them.
 const MAX_DAYS = 3650;
 
-function NewToken({ onMade }: { onMade: (name: string, token: string) => void }) {
+// NewToken is the dialog that makes a token: a name, the permissions, the
+// lifetime (and, for a token manager, a token that never expires).
+function NewToken({ onMade, onClose }: { onMade: (name: string, token: string) => void; onClose: () => void }) {
   const t = useT();
   const session = useSession();
   const user = session?.user;
@@ -148,16 +208,25 @@ function NewToken({ onMade }: { onMade: (name: string, token: string) => void })
     try {
       const made = await createToken({ name: name.trim(), permissions: picked, expiresInDays: n, noExpiry: never });
       onMade(made.name, made.token);
-      setName("");
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <form onSubmit={submit} noValidate aria-label={t("account.tokens.new")}>
+    <Dialog
+      title={t("account.tokens.new")}
+      description={t("account.tokens.newIntro")}
+      onClose={onClose}
+      onSubmit={submit}
+      noValidate
+      busy={busy}
+      error={error || undefined}
+      submitLabel={t("account.tokens.make")}
+      cancelLabel={t("account.tokens.cancel")}
+      submitVariant="primary"
+    >
       <Field label={t("account.tokens.newName")}>
         <Input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
       </Field>
@@ -173,12 +242,6 @@ function NewToken({ onMade }: { onMade: (name: string, token: string) => void })
       {can(user, "tokens.manage") && (
         <Checkbox labelClassName="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} label={t("account.tokens.newNoExpiry")} />
       )}
-      <p>
-        <Button variant="primary" type="submit" disabled={busy}>
-          {t("account.tokens.make")}
-        </Button>
-      </p>
-      {error && <Notice kind="error">{error}</Notice>}
-    </form>
+    </Dialog>
   );
 }
