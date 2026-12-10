@@ -45,6 +45,7 @@ export const nodes = {
     "nodes.window.identity": "Identity, hardware and mTLS security",
   "nodes.part.label": "What to show of the node",
   "nodes.part.general": "General",
+  "nodes.part.inventory": "Inventory",
   "nodes.part.terminal": "SSH terminal",
   "nodes.part.files": "File editor",
   "nodes.tabs.agent": "Agent {version}",

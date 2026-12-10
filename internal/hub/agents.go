@@ -106,6 +106,9 @@ type AgentInfo struct {
 	// it says, which is also what an agent older than the field looks like: the
 	// dashboard shows "not reported", never "ok". units.go.
 	Units *UnitsReport
+	// Inventory is what the agent said about its inventory on this
+	// connection (inventory.go); not Reported from an agent older than #62.
+	Inventory InventoryReport
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -150,6 +153,9 @@ type agentServer struct {
 	// disks, if set, is told the physical disks an agent reported, when they
 	// changed since its last report (#148). Like seen it must not wait.
 	disks func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time)
+	// inventory, if set, is told every inventory snapshot or header (#62).
+	// Like seen it must not wait.
+	inventory func(agentID string, snap *agentv1.InventorySnapshot, at time.Time)
 	// history, when set, takes every report into the stored history (#405).
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
@@ -542,6 +548,8 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 			s.events.publish(metricsEvent{Type: "agent.metrics", ID: sess.info.ID, Point: point})
 			s.history.record(sess.info.ID, sample.At, point)
 		}
+	case *agentv1.AgentMessage_Inventory:
+		s.noteInventory(sess, p.Inventory, time.Now())
 	case *agentv1.AgentMessage_CommandResult:
 		sess.deliver(p.CommandResult)
 	case *agentv1.AgentMessage_Hello:

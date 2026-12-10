@@ -169,6 +169,12 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.node_power_requested": "{action}",
   "users.detail.code.node_power_result": "{action}: {outcome}",
   "users.detail.code.node_power_denied": "{reason}",
+  "users.event.inventory_read": "inventario del server letto",
+  "users.event.inventory_refresh": "aggiornamento dell'inventario del server richiesto",
+  "users.detail.code.inventory_read": "stato: {state}",
+  "users.detail.code.inventory_refresh": "esito: {outcome}",
+  "users.perm.inventory.system":
+    "Vedere l'inventario completo di un server: rete e porte in ascolto, hardware, driver, account e gruppi locali, pacchetti, servizi e impostazioni; e chiederne uno nuovo",
   "users.event.node_ssh_enabled": "accesso SSH attivato su un server",
   "users.event.node_ssh_disabled": "accesso SSH disattivato su un server",
   "users.event.agent_enroll_failed": "iscrizione del server non riuscita",

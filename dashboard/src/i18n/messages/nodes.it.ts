@@ -46,6 +46,7 @@ export const nodesIt: Record<keyof typeof nodes, string> = {
   "nodes.window.identity": "Identità, hardware e sicurezza mTLS",
   "nodes.part.label": "Cosa mostrare del nodo",
   "nodes.part.general": "Generale",
+  "nodes.part.inventory": "Inventario",
   "nodes.part.terminal": "Terminale SSH",
   "nodes.part.files": "Editor di file",
   "nodes.tabs.agent": "Agente {version}",

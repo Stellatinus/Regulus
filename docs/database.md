@@ -70,3 +70,7 @@ The table `metric_buckets` (migration 0018, #405) holds the completed buckets of
 ## Migrations
 
 The two backends have their own migration files (`internal/storage/migrations/sqlite` and `.../postgres`) with the same numbers and names, because the SQL dialects differ (types, defaults, how a table is rebuilt). A test applies both and compares tables, columns, null-ability, primary and foreign keys (with their actions) and indexes. Rules that hold on both: each migration runs in a transaction, and a hub refuses to start on a database that has migrations it does not know (written by a newer Regulus). On PostgreSQL the whole run holds an advisory lock, so two hubs that start together on one database (for example a redundant hub, #103) migrate it once, one after the other.
+
+## The inventory of the servers
+
+The table `agent_inventory` (migration 0028, #62) holds the last inventory of each server, one row per agent: the agent id, `inventory_version`, the `fingerprint` the agent worked out, what made it send (`trigger_kind`: `change` when the agent saw the machine change, `request` when the hub or a person asked), when it was taken and received, its size, and the snapshot itself as JSON (`snapshot_json`, at most 224 KiB). A newer snapshot replaces the row; nothing else is kept. It is written by the same writer as the last-seen times, off the agent's stream. The row of a revoked agent stays, as the agent's own row does (removing it is a follow-up). It holds account names, package lists and listening ports, so a backup of the database holds them too.

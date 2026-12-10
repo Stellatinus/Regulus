@@ -176,6 +176,10 @@ Alphabetical. "Closest other term" says what it is most often confused with.
 - **SSH access** (of a node, 2026-12-02): the dedicated local account `regulus-ssh` on a node, its key pair (private half encrypted in the hub database, public half in `/etc/regulus/ssh/authorized_keys`) and the drop-in that makes `sshd` accept it. Off by default; turned on on the node itself with `regulus node-access enable` or from its console. It is what the dashboard's SSH terminal logs in with. See [node access](node-access.md).
 - **Tunnel** (of a terminal): the agent stream (`AgentService.Tunnel`) the hub asks the agent to open so its SSH client reaches the node's `sshd` on `127.0.0.1:22` without any inbound port.
 - **Quick command / chain** (SSH terminal): a saved command, or an ordered list of commands run one after another, each starting when the previous has finished (it stops at the first failure unless told not to). Kept per user on the hub.
+- **Inventory** (*Inventario*, #62): what an agent reads about its machine without privileges, in five sections (network, hardware, drivers, users and groups, configuration), kept by the hub as the server's last **snapshot** and shown in the Inventory tab. Not the disk identity of [Disks](disks.md), which `inventory.read` covers. See [Server inventory](inventory.md).
+- **`inventory.system`** (#62): the permission for the inventory of a server; `admin` only by default, and a custom role may be given it alone.
+- **Inventory fingerprint** (*impronta dell'inventario*): a hash of the cheap facts of a machine (boot id, interfaces, routes, listeners, modules, a few file times) that the agent sends at connection and works out every 5 minutes; a full snapshot is sent only when it changed.
+- **Not available without a grant** (*non disponibile senza un permesso*): what the inventory says of a fact only root can read (sudo rules, firewall rules, account locks), because no grant to the agent exists yet.
 
 ## Naming plan
 

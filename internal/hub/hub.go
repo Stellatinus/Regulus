@@ -102,6 +102,7 @@ type Hub struct {
 	rollout   *rolloutState
 	apt       *aptState       // refresh and upgrade of the servers' packages (apt.go)
 	power     *powerState     // the stops asked for from the node window (power.go)
+	inv       *inventoryState // the refreshes of the inventory waiting for a snapshot (inventory.go)
 	updateSrc update.Source   // nil: the GitHub releases of ReleaseRepo
 	updateVer update.Verifier // nil: the Sigstore signature of the release workflow
 	agentAddr atomic.Value    // string: where the agent listener is bound, once it is
@@ -293,6 +294,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		}
 	}
 	h.agents.seen = h.seen.seen
+	h.inv = newInventoryState()
+	h.agents.inventory = h.onInventory
 	h.agents.disks = func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time) {
 		h.seen.put("disks/"+agentID, func(ctx context.Context) error { return h.recordDisks(ctx, agentID, disks, at) })
 	}
@@ -538,7 +541,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -701,6 +704,7 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			SSHHandoffDir: h.cfg.DataDir,
 			Apt:           h.aptOptions(),
 			Power:         h.powerOptions(),
+			Inventory:     agent.InventoryOptions{Enabled: true},
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -760,6 +764,9 @@ type Deps struct {
 	// Units repairs the units an agent reported as missing (units.go); nil
 	// answers 404.
 	Units UnitsControl
+	// Inventory serves the inventory of the servers (#62, inventory.system).
+	// May be nil: the endpoints then answer 404.
+	Inventory InventoryControl
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -843,6 +850,7 @@ func apiRoutes(d Deps) []route {
 	pw := powerRoutes{p: d.Power}
 	un := unitsRoutes{u: d.Units}
 	dbc := dbCheckHandlers{check: d.DatabaseCheck}
+	inv := inventoryRoutes{c: d.Inventory}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -873,6 +881,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/shutdown", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerShutdown))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/units/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(un.repair)))), needsAuth: true},
+		{pattern: "GET /api/agents/{id}/inventory", handler: need(auth.PermInventorySystem, http.HandlerFunc(inv.get))},
+		{pattern: "POST /api/agents/{id}/inventory/refresh", handler: need(auth.PermInventorySystem, auth.RequireJSON(http.HandlerFunc(inv.refresh)))},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
