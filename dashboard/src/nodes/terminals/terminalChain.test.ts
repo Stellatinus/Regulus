@@ -5,9 +5,19 @@ import { parseDone, stepLine, validateQuickCommands } from "./terminalChain";
 const cmd = (over: Partial<QuickCommand> = {}): QuickCommand => ({ id: "1", name: "Update", steps: [{ command: "sudo apt update" }], stop_on_error: true, ...over });
 
 describe("the end of a step", () => {
-  it("types the command and then a printf of the exit status as an OSC 777, on one line", () => {
-    expect(stepLine("sudo apt update")).toBe(`sudo apt update; printf '\\033]777;regulus-done;%s\\007' "$?"\r`);
+  it("types the command and then a printf of the exit status as an OSC 777, on a line of its own", () => {
+    expect(stepLine("sudo apt update")).toBe(`sudo apt update\nprintf '\\033]777;regulus-done;%s\\007' "$?"\r`);
     expect(stepLine("ls").split("\r")).toHaveLength(2);
+  });
+
+  it("keeps the report out of a trailing comment or background job", () => {
+    // A `;` after either of these would be part of the comment or a syntax
+    // error, and the report would never be typed: the newline ends both.
+    for (const command of ["echo ok # done", "sleep 1 &"]) {
+      const line = stepLine(command);
+      expect(line.startsWith(`${command}\nprintf `)).toBe(true);
+      expect(line).not.toContain("; printf");
+    }
   });
 
   it("reads the status from the sequence, and ignores any other 777 notification", () => {

@@ -235,6 +235,10 @@ type terminalSession struct {
 	id      uint64
 	userID  int64
 	user    string
+	// session is the login session the ticket was bound to (the token hash,
+	// as auth.SessionID returns it), so a revocation can tell whether this
+	// terminal still has a session and its permission.
+	session string
 	agentID string
 	started time.Time
 
@@ -303,6 +307,29 @@ func (t *terminalService) limitsFor(userID int64, agentID string) (code string, 
 		return codeTerminalLimitHub, false
 	}
 	return "", true
+}
+
+// revoke ends the terminals whose login session ended or whose user may have
+// lost terminal.open (logout, a disabled or deleted account, a changed
+// password, a reset, an edited role). It asks the auth service for each
+// session, because a live terminal outlives the request that opened it. A
+// database error keeps the session open: the 30-second recheck is the
+// backstop. It is called from the auth service, so it must not block.
+func (t *terminalService) revoke(r auth.Revocation) {
+	if t == nil {
+		return
+	}
+	affected := t.matching(func(s *terminalSession) bool { return r.UserID == 0 || s.userID == r.UserID })
+	if len(affected) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	for _, s := range affected {
+		if t.hub == nil || t.hub.auth == nil || !t.hub.auth.SessionAllows(ctx, s.session, auth.PermTerminalOpen) {
+			s.end(closeSessionEnded)
+		}
+	}
 }
 
 // closeAgent ends the sessions on a node.
@@ -487,7 +514,7 @@ func (t *terminalService) Serve(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithCancelCause(context.WithoutCancel(r.Context()))
 	defer cancel(nil)
-	sess := &terminalSession{userID: user.ID, user: user.Username, agentID: agentID, started: time.Now()}
+	sess := &terminalSession{userID: user.ID, user: user.Username, session: sessionID, agentID: agentID, started: time.Now()}
 	var once sync.Once
 	sess.end = func(reason string) { once.Do(func() { cancel(closeReason(reason)) }) }
 	sess.lastInput.Store(time.Now().UnixNano())

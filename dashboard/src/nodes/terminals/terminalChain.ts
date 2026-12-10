@@ -12,8 +12,14 @@ export const DONE_TAG = "regulus-done";
 export const STEP_TIMEOUT_MS = 10 * 60 * 1000;
 
 // stepLine is what is typed for one step: the command, then the report of its
-// status, on the same line, ended by Enter.
-export const stepLine = (command: string): string => `${command}; printf '\\033]777;${DONE_TAG};%s\\007' "$?"\r`;
+// status on the next line, ended by Enter. The report goes on its own line
+// because a step ending in a comment (`#...`) or in `&` would otherwise take
+// the `;` and the printf into the comment or into a syntax error, and the
+// chain would wait forever for a report that never comes. A command that
+// reads from the terminal still gets the report when it ends; while it waits
+// for input the chain stays on that step, and Stop (or the 10-minute limit)
+// ends it as before.
+export const stepLine = (command: string): string => `${command}\nprintf '\\033]777;${DONE_TAG};%s\\007' "$?"\r`;
 
 // parseDone reads the data of an OSC 777 sequence ("regulus-done;<status>"):
 // the exit status, or null when it is some other 777 notification.

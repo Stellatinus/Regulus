@@ -3,23 +3,28 @@ package nodeaccess
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/CodexCircle/Regulus/internal/nodessh/nodesshtest"
 )
 
 // fakeHost is a machine in a temporary directory with a scripted command
 // runner: nothing here touches the real system.
 type fakeHost struct {
-	t       *testing.T
-	root    string
-	euid    int
-	runs    []string
-	users   map[string]bool
-	active  map[string]bool
-	fail    map[string]error // a command that starts with the key fails
-	chowned []string
+	t           *testing.T
+	root        string
+	euid        int
+	runs        []string
+	users       map[string]bool
+	active      map[string]bool
+	fail        map[string]error // a command that starts with the key fails
+	chowned     []string
+	selfTests   []string
+	selfTestErr error
 }
 
 func (f *fakeHost) Path(abs string) string { return filepath.Join(f.root, abs) }
@@ -30,6 +35,11 @@ func (f *fakeHost) LookPath(string) (string, error) {
 func (f *fakeHost) Chown(path, owner string) error {
 	f.chowned = append(f.chowned, owner+":"+filepath.Base(path))
 	return nil
+}
+
+func (f *fakeHost) SelfTest(_ context.Context, addr string, _ []byte, _ string) error {
+	f.selfTests = append(f.selfTests, addr)
+	return f.selfTestErr
 }
 
 func (f *fakeHost) Run(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -104,6 +114,9 @@ func newHost(t *testing.T) *fakeHost {
 	f.write("/usr/sbin/sshd", "#!/bin/sh\n", 0o755)
 	f.write("/etc/ssh/sshd_config", mainConfig, 0o644)
 	f.write("/etc/ssh/ssh_host_ed25519_key.pub", "ssh-ed25519 AAAAhostkey root@node\n", 0o644)
+	if err := os.MkdirAll(f.Path("/run/systemd/system"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(f.Path("/var/lib/regulus-agent"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -597,6 +610,114 @@ func TestAccessEnabled(t *testing.T) {
 	_ = os.WriteFile(p, []byte("x"), 0o644)
 	if !AccessEnabled(p) {
 		t.Error("non-empty file")
+	}
+}
+
+func TestEnableTestsTheLoginWithTheNewKey(t *testing.T) {
+	f := newHost(t)
+	res, err := Enable(context.Background(), f, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.selfTests) != 1 || f.selfTests[0] != "127.0.0.1:2222" {
+		t.Fatalf("self-test calls: %v", f.selfTests)
+	}
+	if !strings.Contains(strings.Join(res.Changes, "; "), "tested a real login") {
+		t.Errorf("changes: %v", res.Changes)
+	}
+}
+
+func TestEnableRollsBackWhenTheTestLoginFails(t *testing.T) {
+	f := newHost(t)
+	f.selfTestErr = errors.New("the key was refused")
+	_, err := Enable(context.Background(), f, opts())
+	if err == nil || !strings.Contains(err.Error(), "test login") {
+		t.Fatalf("error = %v, want the failed test login", err)
+	}
+	if _, ok := f.read(AuthorizedKeysPath); ok {
+		t.Error("the authorized key was left behind")
+	}
+	if _, ok := f.read(DropInPath); ok {
+		t.Error("the sshd drop-in was left behind")
+	}
+	if _, ok := f.read(SudoersPath); ok {
+		t.Error("the sudoers file was left behind")
+	}
+	if f.users[Username] {
+		t.Error("the account was left behind")
+	}
+	if _, ok := f.read(filepath.Join(opts().AgentDataDir, HandoffFile)); ok {
+		t.Error("the handoff file was left behind")
+	}
+	if !f.ran("systemctl reload ssh") {
+		t.Error("the old configuration was not reloaded")
+	}
+}
+
+func TestEnableRefusesMachinesItCannotSetUp(t *testing.T) {
+	cases := []struct {
+		name  string
+		setup func(*fakeHost)
+		want  string
+	}{
+		{"no systemd", func(f *fakeHost) { _ = os.RemoveAll(f.Path("/run/systemd/system")) }, "systemd"},
+		{"SELinux enforcing", func(f *fakeHost) {
+			f.write("/sys/fs/selinux/enforce", "1\n", 0o644)
+		}, "SELinux"},
+		{"AppArmor sshd profile in enforce", func(f *fakeHost) {
+			f.write("/sys/kernel/security/apparmor/profiles", "/usr/sbin/sshd (enforce)\n", 0o644)
+		}, "AppArmor"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := newHost(t)
+			c.setup(f)
+			_, err := Enable(context.Background(), f, opts())
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error = %v, want %q", err, c.want)
+			}
+			if f.ran("useradd") {
+				t.Error("the account was created before the refusal")
+			}
+		})
+	}
+}
+
+func TestEnableWithSocketActivatedSSHD(t *testing.T) {
+	f := newHost(t)
+	delete(f.active, "ssh")
+	f.active["ssh.socket"] = true
+	if _, err := Enable(context.Background(), f, opts()); err != nil {
+		t.Fatal(err)
+	}
+	if f.ran("systemctl reload") {
+		t.Error("a socket-activated sshd has no service to reload")
+	}
+}
+
+func TestSelfTestLogsInWithTheKey(t *testing.T) {
+	hostKey := nodesshtest.NewKeyPair(t)
+	key := nodesshtest.NewKeyPair(t)
+	srv := nodesshtest.New(hostKey.Signer, Username, key.Signer.PublicKey())
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go srv.Serve(ln)
+
+	if err := (realHost{}).SelfTest(context.Background(), ln.Addr().String(), key.PrivatePEM, hostKey.PublicLine); err != nil {
+		t.Fatalf("correct key: %v", err)
+	}
+	if srv.Logins() != 1 {
+		t.Errorf("logins = %d, want 1", srv.Logins())
+	}
+	wrong := nodesshtest.NewKeyPair(t)
+	if err := (realHost{}).SelfTest(context.Background(), ln.Addr().String(), wrong.PrivatePEM, hostKey.PublicLine); err == nil {
+		t.Fatal("a wrong key must fail the test")
+	}
+	if err := (realHost{}).SelfTest(context.Background(), ln.Addr().String(), key.PrivatePEM, wrong.PublicLine); err == nil {
+		t.Fatal("a different host key must fail the test")
 	}
 }
 

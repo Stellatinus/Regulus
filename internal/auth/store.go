@@ -168,6 +168,17 @@ func (s store) deleteSession(ctx context.Context, tokenHash string) error {
 	return err
 }
 
+// sessionOwner returns the account of a login session, or 0 when there is no
+// such session.
+func (s store) sessionOwner(ctx context.Context, tokenHash string) (int64, error) {
+	var id int64
+	err := s.db.QueryRowContext(ctx, `SELECT user_id FROM sessions WHERE token_hash = ?`, tokenHash).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
 func (s store) deleteExpiredSessions(ctx context.Context, now time.Time) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.UTC().Format(timeLayout))
 	return err
