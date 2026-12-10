@@ -25,7 +25,10 @@ const AUDIT_PAGE = 100;
 
 export function Audit() {
   const t = useT();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => {
+    const q = window.location.hash.split("?")[1];
+    return q ? new URLSearchParams(q).get("q") ?? "" : "";
+  });
   const [account, setAccount] = useState("");
   const [group, setGroup] = useState<AuditGroup | "all">("all");
   // The hub searches and filters every entry it keeps (#565); the text is sent

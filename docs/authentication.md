@@ -54,7 +54,7 @@ A script, a cron job or another tool cannot use the HTTP API today without loggi
 - Behind a reverse proxy the address of the caller follows `trusted_proxies`, as for logins.
 - A token is revoked from **Account → API tokens**, from the owner's row in **Users** by an administrator, or by `DELETE /api/tokens/{id}`; revocation takes effect on the next request.
 
-**Documentation.** [HTTP API](http-api.md) will show `curl -H "Authorization: Bearer $TOKEN" https://hub/api/agents`, the permissions a token can have and the refusal of step-up routes.
+**Documentation.** [API tokens](api-tokens.md) shows `curl -H "Authorization: Bearer $TOKEN" https://hub/api/agents`, the permissions a token can have, the refusal of step-up routes and the limit of 20 requests a second. The [HTTP API](http-api.md) lists the routes.
 
 **What exists (#406).** Table `api_tokens` (migration 0019, `internal/auth/apitoken.go`), `GET`/`POST /api/tokens`, `DELETE /api/tokens/{id}`, the bearer branch of `Require`, the intersection with the owner's permissions at every request, the refusal on step-up routes, the rate limits and the audit events below. Choices the design left open:
 
