@@ -22,7 +22,8 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files")
 
 func TestMain(m *testing.M) {
-	lipgloss.SetColorProfile(termenv.Ascii) // no escape codes: the goldens are plain text
+	config.SetTotalMemoryForTesting(func() uint64 { return 0 }) // the tests do not depend on the machine's memory
+	lipgloss.SetColorProfile(termenv.Ascii)                     // no escape codes: the goldens are plain text
 	os.Exit(m.Run())
 }
 
