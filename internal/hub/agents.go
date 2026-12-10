@@ -244,6 +244,17 @@ type session struct {
 	diskRecheck atomic.Bool
 	reportsLogd bool // a dropped or cut report was already logged for this stream
 
+	// Replayed reports (replay.go), serve goroutine only: the minute the
+	// session started (Unix seconds; replays must be older), the agent's
+	// clock offset from its last heartbeat, the limits, and the previous
+	// replayed report for the network rates.
+	liveFrom     int64
+	clockOffset  time.Duration
+	replayCount  int
+	replayTokens float64
+	replayAt     time.Time
+	lastReplay   *MetricsSample
+
 	// The SSH handover and state (nodessh.go). sshLastEnroll and sshOffDone
 	// belong to the serve goroutine; sshBusy is set while a handover is stored.
 	sshLastEnroll time.Time
@@ -340,6 +351,9 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 		AgentId:           id,
 		HeartbeatInterval: durationpb.New(s.heartbeatInterval),
 		MetricsInterval:   durationpb.New(s.metricsInterval),
+	}
+	if w := s.replayWindowFor(); w > 0 && !updateOnly {
+		welcome.ReplayWindow = durationpb.New(w)
 	}
 	if updateOnly {
 		welcome.UpdateOnly = true
@@ -455,6 +469,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		if sess.info.UpdateOnly || !sanitizeApt(apState) {
 			apState = nil
 		}
+		sess.noteClock(p.Heartbeat, now)
 		s.mu.Lock()
 		sess.info.LastHeartbeat = now
 		// The SSH report goes in under the same lock as the heartbeat time:
@@ -486,6 +501,11 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		if sess.info.UpdateOnly {
 			// Its reports are in a format this hub may no longer read right;
 			// an update-only session carries nothing but the update.
+			return nil
+		}
+		if p.Metrics.GetReplayed() {
+			// Not live: the stored history only, with limits of its own.
+			s.handleReplay(sess, p.Metrics)
 			return nil
 		}
 		now := time.Now()
@@ -551,12 +571,14 @@ func (s *agentServer) markLegacy(sess *session) {
 // id is replaced: an agent that reconnects after a network failure must not be
 // blocked by its own stale stream.
 func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint32, compat update.Compat, updateOnly bool) *session {
+	connected := time.Now()
 	sess := &session{
+		liveFrom: connected.Unix() / 60 * 60,
 		info: AgentInfo{
 			ID:              id,
 			Version:         hello.GetAgentVersion(),
 			System:          hello.GetSystem(),
-			ConnectedAt:     time.Now(),
+			ConnectedAt:     connected,
 			ProtocolVersion: negotiated,
 			Compat:          compat,
 			UpdateOnly:      updateOnly,

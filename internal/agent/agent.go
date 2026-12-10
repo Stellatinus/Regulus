@@ -96,6 +96,10 @@ type Options struct {
 	// heartbeats, and the repair the hub can ask for (units.go). The zero value
 	// reports nothing, which the hub shows as "not reported".
 	Units UnitsOptions
+	// ReplayRing is how many reports the agent keeps to send again after the
+	// hub was away (replay.go, #334): 0 is DefaultReplayRing, a negative
+	// number keeps none.
+	ReplayRing int
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -160,6 +164,16 @@ type agent struct {
 	// session's loop only).
 	aptProg         *agentv1.AptProgress
 	aptProgReported *agentv1.AptProgress
+
+	// The replay of reports after an outage (replay.go): the ring, the window
+	// the last hub offered (nanoseconds, 0 for none), whether a session is
+	// up, and the metrics interval the hub last asked for (nanoseconds).
+	replay       replayRing
+	replayWindow atomic.Int64
+	online       atomic.Bool
+	metricsEvery atomic.Int64
+	// offline wakes collectOffline when a session ends.
+	offline chan struct{}
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -201,6 +215,14 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		id:     opts.ID,
 
 		aptChanged: make(chan struct{}, 1),
+		offline:    make(chan struct{}, 1),
+	}
+	a.replay.max = opts.ReplayRing
+	if a.replay.max == 0 {
+		a.replay.max = DefaultReplayRing
+	}
+	if a.replay.max > 0 {
+		go a.collectOffline(ctx)
 	}
 	if opts.Apt.Enabled {
 		go a.watchApt(ctx)
@@ -320,8 +342,39 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	heartbeat := time.NewTicker(intervalOr(welcome.GetHeartbeatInterval().AsDuration(), defaultHeartbeatInterval))
 	defer heartbeat.Stop()
-	metrics := time.NewTicker(intervalOr(welcome.GetMetricsInterval().AsDuration(), defaultMetricsInterval))
+	metricsEvery := intervalOr(welcome.GetMetricsInterval().AsDuration(), defaultMetricsInterval)
+	metrics := time.NewTicker(metricsEvery)
 	defer metrics.Stop()
+
+	// The reports kept while the hub was away go first, oldest first, beside
+	// the live ones (replay.go). A hub that offers no window gets none.
+	a.metricsEvery.Store(int64(metricsEvery))
+	window := welcome.GetReplayWindow().AsDuration()
+	if updateOnly || a.replay.max <= 0 || window <= 0 {
+		window = 0
+		a.replay.clear()
+	}
+	a.replayWindow.Store(int64(window))
+	a.online.Store(true)
+	defer func() {
+		a.online.Store(false)
+		select {
+		case a.offline <- struct{}{}:
+		default:
+		}
+	}()
+	var backlog []*agentv1.MetricsReport
+	if window > 0 {
+		backlog = a.replay.take(window, time.Now())
+	}
+	defer func() { a.replay.putBack(backlog, time.Now()) }()
+	var replayTick <-chan time.Time
+	if len(backlog) > 0 {
+		a.log.Info("sending the reports kept while the hub was away", "reports", len(backlog))
+		t := time.NewTicker(replayGap)
+		defer t.Stop()
+		replayTick = t.C
+	}
 
 	msgs := make(chan *agentv1.HubMessage)
 	recvErr := make(chan error, 1)
@@ -403,6 +456,19 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		case report := <-reports:
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 				return true, sendErr(err)
+			}
+			if window > 0 {
+				a.replay.push(report, true, time.Now())
+			}
+		case <-replayTick:
+			r := backlog[0]
+			backlog = backlog[1:]
+			r.Replayed = true
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: r}}); err != nil {
+				return true, sendErr(err)
+			}
+			if len(backlog) == 0 {
+				replayTick = nil
 			}
 		case msg := <-msgs:
 			cmd := msg.GetCommand()
@@ -588,6 +654,7 @@ func (a *agent) runCommand(cmd *agentv1.Command, heartbeat, metrics *time.Ticker
 		}
 		if m != 0 {
 			metrics.Reset(m)
+			a.metricsEvery.Store(int64(m))
 		}
 		res.Success = true
 	case *agentv1.Command_SshEnrolledAck:
