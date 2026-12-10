@@ -40,7 +40,11 @@ const (
 	CodeDownloaded           = "update_downloaded"      // archive, sha256, verified
 	CodeDownloadFailed       = "update_download_failed" // error: the system's own text, English
 	CodeTwoFactorSettings    = "two_factor_settings"    // the password check of the two-factor settings failed
-	CodeReauthentication     = "reauthentication"       // the password check of a re-authentication failed
+	// Passkeys (#50): a sign-in with the password refused because a passkey is
+	// required, and a sign counter that did not advance (a cloned authenticator).
+	CodePasskeyRequired  = "passkey_required"
+	CodePasskeyClone     = "passkey_clone"
+	CodeReauthentication = "reauthentication" // the password check of a re-authentication failed
 
 	// API tokens (#406).
 	CodeAPIToken        = "api_token"              // name, permissions: ids separated by commas

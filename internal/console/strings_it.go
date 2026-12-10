@@ -122,6 +122,7 @@ var it = strs{
 		"connected": "connesso", "stale": "in ritardo", "offline": "offline", "revoked": "revocato",
 	},
 	SettingInfo: map[string]string{
+		"public_url":            "Indirizzo pubblico della dashboard, per esempio https://hub.example.com; le passkey lo usano come relying party e sono legate a esso. Deve essere HTTPS, oppure HTTP su localhost; vuoto spegne le passkey. Cambiarlo invalida le passkey già registrate",
 		"listen":                "Indirizzo della dashboard e dell'API: host:porta, oppure solo la porta (8080). Il valore predefinito, 127.0.0.1:8080, è raggiungibile solo da questa macchina; la sola porta ascolta su tutte le interfacce",
 		"agent_listen":          "Indirizzo a cui si collegano gli agent remoti (gRPC su TLS); vuoto lascia spenti gli agent remoti",
 		"data_dir":              "Directory in cui l'hub conserva il database e le chiavi",

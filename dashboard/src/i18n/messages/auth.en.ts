@@ -61,4 +61,9 @@ export const auth = {
   "auth.stepUp.codeHint": "The 6-digit code from your authenticator app, or a recovery code.",
   "auth.stepUp.confirm": "Confirm",
   "auth.stepUp.cancel": "Cancel",
+
+  "auth.passkey.signIn": "Sign in with a passkey",
+  "auth.passkey.or": "or use your password",
+  "auth.passkey.unsupported": "This browser cannot use passkeys.",
+  "auth.error.passkeyRequired": "This account must sign in with a passkey.",
 } as const;

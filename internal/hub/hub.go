@@ -228,7 +228,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err != nil {
 		return fail(err)
 	}
-	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies))
+	passkeyOrigin, passkeyRPID, err := config.ParsePublicURL(cfg.PublicURL)
+	if err != nil {
+		return fail(err)
+	}
+	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies), auth.WithPublicURL(passkeyOrigin, passkeyRPID))
 	if err != nil {
 		return fail(err)
 	}

@@ -287,6 +287,83 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/auth/passkey/options:
+    post:
+      tags: [auth]
+      summary: Start signing in with a passkey
+      description: |
+        Answers the options of `navigator.credentials.get()` (a discoverable
+        credential with user verification required) and a one-time `ceremony`
+        to send with the answer. Needs no login: the authenticator names the
+        account. Answers 409 when the hub has no `public_url`, which turns
+        passkeys off. The request needs a JSON body (`{}`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The options and the ceremony.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ceremony, public_key]
+                properties:
+                  ceremony: { type: string }
+                  public_key: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: Passkeys are off (`passkey_unavailable`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/auth/passkey/login:
+    post:
+      tags: [auth]
+      summary: Finish signing in with a passkey
+      description: |
+        Takes the `ceremony` of `/api/auth/passkey/options` and the answer of
+        the authenticator. A good passkey sets the session cookie and counts as
+        a recent proof of the password (no step-up is asked). A counter that
+        went backwards is refused as a cloned authenticator (`passkey_clone`)
+        and audited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ceremony, credential]
+              properties:
+                ceremony: { type: string }
+                credential: { type: object }
+      responses:
+        "200":
+          description: Logged in; the session cookie is set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          description: The ceremony expired or the device did not verify the user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: The passkey could not be verified.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: A cloned passkey (`passkey_clone`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/agents/listener:
     get:
       tags: [agents]
@@ -3039,6 +3116,111 @@ paths:
           description: The session was ended.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/account/passkeys:
+    get:
+      tags: [accounts]
+      summary: The own passkeys and whether they are available
+      description: |
+        `available` is false when the hub has no `public_url` with a secure
+        context; the dashboard then hides the feature with an explanation.
+      responses:
+        "200":
+          description: The state and the passkeys, oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasskeyStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [accounts]
+      summary: Add a passkey (needs a recent proof of the password)
+      description: |
+        Takes the `ceremony` of `/api/account/passkeys/options`, the name the
+        user gives the passkey and the answer of the authenticator. The device
+        must verify the user. Removing the account is impossible from here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ceremony, name, credential]
+              properties:
+                ceremony: { type: string }
+                name: { type: string, maxLength: 64 }
+                credential: { type: object }
+      responses:
+        "201":
+          description: The passkey was added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Passkey" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Passkeys are off, or the account has too many.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/account/passkeys/options:
+    post:
+      tags: [accounts]
+      summary: Start adding a passkey (needs a recent proof of the password)
+      description: >
+        Answers the options of `navigator.credentials.create()` and a one-time
+        `ceremony` to send with the answer. The request needs a JSON body (`{}`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The options and the ceremony.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ceremony, public_key]
+                properties:
+                  ceremony: { type: string }
+                  public_key: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Passkeys are off (`passkey_unavailable`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/account/passkeys/{id}:
+    delete:
+      tags: [accounts]
+      summary: Remove one of the own passkeys (needs a recent proof of the password)
+      description: >
+        The last passkey of an administrator who must sign in with one is
+        refused (`409`, `last_passkey`). The request needs a JSON body (`{}`).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "204": { description: The passkey was removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: It is the last passkey of an administrator who must keep one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/account/two-factor:
     get:
       tags: [accounts]
@@ -3212,7 +3394,7 @@ paths:
   /api/settings/security:
     get:
       tags: [accounts]
-      summary: Who must use two-factor authentication (needs users.manage)
+      summary: Who must use two-factor authentication or a passkey (needs users.manage)
       responses:
         "200":
           description: The policy.
@@ -3223,11 +3405,15 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
     put:
       tags: [accounts]
-      summary: Change who must use two-factor authentication (needs users.manage)
+      summary: Change who must use two-factor authentication or a passkey (needs users.manage)
       description: |
-        `off`, `admins` or `all`. Users it applies to, and who have not set up
-        two-factor, can use only the two-factor endpoints until they do; the
-        other endpoints answer 403 with `code: two_factor_setup_required`.
+        `two_factor_policy` is `off`, `admins` or `all`. Users it applies to,
+        and who have not set up two-factor, can use only the two-factor
+        endpoints until they do; the other endpoints answer 403 with
+        `code: two_factor_setup_required`. `passkey_policy` is `off` or
+        `admins`: an administrator who has a passkey must then sign in with one
+        and the password is refused (`403`, `passkey_required`). Send at least
+        one of the two; the other stays as it is.
       requestBody:
         required: true
         content:
@@ -3235,9 +3421,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [two_factor_policy]
               properties:
                 two_factor_policy: { type: string, enum: [off, admins, all] }
+                passkey_policy: { type: string, enum: [off, admins] }
       responses:
         "200":
           description: The policy now in force.
@@ -4270,10 +4456,35 @@ components:
           items: { type: string }
     SecuritySettings:
       type: object
-      required: [two_factor_policy, two_factor_available]
+      required: [two_factor_policy, two_factor_available, passkey_policy, passkeys_available]
       properties:
         two_factor_policy: { type: string, enum: [off, admins, all] }
         two_factor_available: { type: boolean }
+        passkey_policy: { type: string, enum: [off, admins] }
+        passkeys_available: { type: boolean }
+    Passkey:
+      type: object
+      required: [id, name, created_at, last_used_at, transports, backup_eligible, backup_state]
+      properties:
+        id: { type: string, description: "The credential id, base64url." }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        transports: { type: array, items: { type: string } }
+        backup_eligible: { type: boolean }
+        backup_state: { type: boolean }
+    PasskeyStatus:
+      type: object
+      required: [available, policy, passkeys, requires_passkey]
+      properties:
+        available: { type: boolean }
+        policy: { type: string, enum: [off, admins] }
+        rp_id: { type: string }
+        origin: { type: string }
+        passkeys:
+          type: array
+          items: { $ref: "#/components/schemas/Passkey" }
+        requires_passkey: { type: boolean }
     TerminalHTTPSettings:
       type: object
       required: [terminal_over_http]

@@ -43,6 +43,9 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/auth/login/two-factor", RequireJSON(http.HandlerFunc(s.handleLoginTwoFactor)))
 	mux.Handle("POST /api/auth/logout", RequireJSON(http.HandlerFunc(s.handleLogout)))
 	mux.Handle("POST /api/auth/reset", RequireJSON(http.HandlerFunc(s.handleResetPassword)))
+	// Passkey sign-in needs no login: the authenticator names the account.
+	mux.Handle("POST /api/auth/passkey/options", RequireJSON(http.HandlerFunc(s.handleBeginPasskeyLogin)))
+	mux.Handle("POST /api/auth/passkey/login", RequireJSON(http.HandlerFunc(s.handleFinishPasskeyLogin)))
 }
 
 // Routes are the patterns Register adds to the mux.
@@ -53,6 +56,8 @@ var Routes = []string{
 	"POST /api/auth/login/two-factor",
 	"POST /api/auth/logout",
 	"POST /api/auth/reset",
+	"POST /api/auth/passkey/options",
+	"POST /api/auth/passkey/login",
 }
 
 // Require lets a request through only if it carries a valid session cookie;
@@ -115,7 +120,10 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 		// TwoFactorSetupRequired is true when the hub requires two-factor
 		// authentication from this user, who has not set it up yet.
 		TwoFactorSetupRequired bool `json:"two_factor_setup_required"`
-	}{SetupRequired: s.SetupRequired()}
+		// PasskeysAvailable is true when the hub has a public URL, so that the
+		// sign-in page can offer "Sign in with a passkey".
+		PasskeysAvailable bool `json:"passkeys_available"`
+	}{SetupRequired: s.SetupRequired(), PasskeysAvailable: s.passkeysAvailableFor(r)}
 	if u, err := s.userOf(r); err == nil {
 		resp.User = &u
 		resp.TwoFactorSetupRequired = s.MustEnroll(r.Context(), u)
@@ -207,6 +215,8 @@ func (s *Service) finishLogin(w http.ResponseWriter, r *http.Request, user User,
 		w.Header().Set("Retry-After", "5")
 		writeFail(w, http.StatusServiceUnavailable, err)
 	case errors.Is(err, ErrBadSetupToken):
+		writeFail(w, http.StatusForbidden, err)
+	case errors.Is(err, ErrPasskeyRequired):
 		writeFail(w, http.StatusForbidden, err)
 	case errors.Is(err, ErrSetupDone):
 		writeFail(w, http.StatusConflict, err)
@@ -319,6 +329,14 @@ var errorCodes = []struct {
 	{ErrBadSetupToken, "bad_setup_token"},
 	{ErrSetupDone, "setup_done"},
 	{ErrTokenNotFound, "token_not_found"},
+	{ErrPasskeyUnavailable, "passkey_unavailable"},
+	{ErrPasskeyRequired, "passkey_required"},
+	{ErrLastPasskey, "last_passkey"},
+	{ErrPasskeyNotFound, "passkey_not_found"},
+	{ErrPasskeyCeremony, "passkey_expired"},
+	{ErrPasskeyVerification, "passkey_verification"},
+	{ErrPasskeyClone, "passkey_clone"},
+	{ErrPasskeyFailed, "passkey_failed"},
 }
 
 // Codes of answers that no sentinel error carries (#354).
@@ -357,6 +375,7 @@ var inputCodes = []string{
 	"token_name_invalid", "token_permissions_none", "token_permission_forbidden", "token_permission_not_held",
 	"token_no_expiry_forbidden", "token_expiry_invalid", "token_limit",
 	"profile_name_invalid", "profile_email_invalid", "picture_not_image", "picture_too_large", "picture_dimensions",
+	"passkey_name_invalid", "passkey_limit", "passkey_exists", "passkey_policy_invalid",
 }
 
 // errorCodeOf is the code of err, or "" for an error without one.

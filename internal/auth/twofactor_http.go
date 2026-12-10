@@ -128,24 +128,39 @@ func (s *Service) handleGetSecurity(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"two_factor_policy":    s.Policy(),
 		"two_factor_available": s.box != nil,
+		"passkey_policy":       s.PasskeyPolicy(),
+		"passkeys_available":   s.PasskeysAvailable(),
 	})
 }
 
 func (s *Service) handlePutSecurity(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Policy Policy `json:"two_factor_policy"`
+		Policy        *Policy        `json:"two_factor_policy"`
+		PasskeyPolicy *PasskeyPolicy `json:"passkey_policy"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	by, _ := UserFrom(r.Context())
-	if req.Policy != PolicyOff && s.box == nil {
-		s.fail(w, ErrTwoFactorUnavailable)
+	if req.Policy == nil && req.PasskeyPolicy == nil {
+		s.fail(w, inputErr("policy_invalid", "two_factor_policy or passkey_policy is required"))
 		return
 	}
-	if err := s.SetPolicy(r.Context(), by, req.Policy); err != nil {
-		s.fail(w, err)
-		return
+	by, _ := UserFrom(r.Context())
+	if req.Policy != nil {
+		if *req.Policy != PolicyOff && s.box == nil {
+			s.fail(w, ErrTwoFactorUnavailable)
+			return
+		}
+		if err := s.SetPolicy(r.Context(), by, *req.Policy); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	if req.PasskeyPolicy != nil {
+		if err := s.SetPasskeyPolicy(r.Context(), by, *req.PasskeyPolicy); err != nil {
+			s.fail(w, err)
+			return
+		}
 	}
 	s.handleGetSecurity(w, r)
 }

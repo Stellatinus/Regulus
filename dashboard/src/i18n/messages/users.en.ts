@@ -60,6 +60,11 @@ export const users = {
   "users.security.all": "everyone",
   "users.security.hint":
     "Users it applies to set it up the next time they use Regulus, before anything else.",
+  "users.security.passkeyWho": "Who must sign in with a passkey",
+  "users.security.passkeyNobody": "nobody (the password is enough)",
+  "users.security.passkeyAdmins": "administrators",
+  "users.security.passkeyHint":
+    "An administrator who has a passkey must use it to sign in. Until one is added the password still works, so nobody is locked out.",
 
   "users.add.title": "Add a user",
   "users.add.username": "Username",
@@ -209,6 +214,12 @@ export const users = {
   "users.event.two_factor_disabled": "two-factor turned off",
   "users.event.two_factor_enabled": "two-factor turned on",
   "users.event.two_factor_policy_changed": "two-factor policy changed",
+  "users.event.passkey_registered": "passkey added",
+  "users.event.passkey_removed": "passkey removed",
+  "users.event.passkey_login": "signed in with a passkey",
+  "users.event.passkey_login_failed": "passkey sign-in failed",
+  "users.event.passkey_clone_detected": "cloned passkey refused",
+  "users.event.passkey_policy_changed": "passkey policy changed",
   "users.event.terminal_over_http_changed": "terminal over HTTP changed",
   "users.event.two_factor_reset": "two-factor reset",
   "users.event.update_agent_failed": "server update failed",
@@ -281,6 +292,9 @@ export const users = {
   "users.detail.code.wrong_second_factor": "wrong second factor",
   "users.detail.code.account_disabled": "account disabled",
   "users.detail.code.recovery_code": "recovery code",
+  "users.detail.code.passkey_required": "a passkey is required",
+  "users.detail.code.passkey_clone":
+    "the sign counter did not advance: the authenticator may be cloned",
   "users.detail.code.agents_off": "{servers} remote servers were connected",
   "users.detail.code.port": "port {port}",
   "users.detail.code.apt_refresh_started": "{servers} servers",

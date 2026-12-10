@@ -45,6 +45,7 @@ type Setting struct {
 // Settings returns the settings in the order they are shown.
 func Settings() []Setting {
 	return []Setting{
+		{Key: "public_url", Env: "REGULUS_PUBLIC_URL", Description: "Public address of the dashboard, such as https://hub.example.com; passkeys use it as their relying party and are tied to it. Must be HTTPS, or HTTP on localhost; empty turns passkeys off. Changing it invalidates the passkeys already registered", Restart: true, quote: true},
 		{Key: "listen", Env: "REGULUS_LISTEN", Description: "Address of the dashboard and API: host:port, or only the port (8080). The default, 127.0.0.1:8080, is reachable from this machine only; a port alone listens on every interface", Restart: true, quote: true},
 		{Key: "agent_listen", Env: "REGULUS_AGENT_LISTEN", Description: "Address where remote agents connect (gRPC over TLS); empty keeps remote agents off", Restart: true, quote: true},
 		{Key: "data_dir", Env: "REGULUS_DATA_DIR", Description: "Directory where the hub keeps its database and keys", Restart: true, quote: true},
@@ -96,6 +97,8 @@ func Keys() []string {
 // Get returns the value of a setting in the form Set accepts.
 func (c Config) Get(key string) (string, bool) {
 	switch key {
+	case "public_url":
+		return c.PublicURL, true
 	case "listen":
 		return c.Listen, true
 	case "agent_listen":
@@ -180,6 +183,12 @@ func Normalize(key, raw string) (string, error) {
 func normalize(key, raw string) (string, *SettingError) {
 	v := strings.TrimSpace(raw)
 	switch key {
+	case "public_url":
+		origin, _, err := ParsePublicURL(v)
+		if err != nil {
+			return "", settingErr("", ErrURL)
+		}
+		return origin, nil
 	case "listen":
 		return normalizeAddress(v)
 	case "agent_listen":

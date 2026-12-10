@@ -4,6 +4,7 @@ import { ApiTokens } from "./ApiTokens";
 import { useSession } from "./session";
 import { formatAgo } from "./format";
 import { TwoFactor } from "./TwoFactor";
+import { Passkeys } from "./Passkeys";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
 import { Button, Card, Field, Notice, PageHeader, StatusBadge, Table, Input } from "./components";
@@ -39,6 +40,7 @@ export function AccountSecurity() {
   const user = useSession()?.user;
   return (
     <>
+      <Passkeys />
       <TwoFactor />
       <PasswordForm />
       <Sessions />

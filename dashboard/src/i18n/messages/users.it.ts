@@ -62,6 +62,11 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.security.all": "tutti",
   "users.security.hint":
     "Gli utenti interessati la impostano la prossima volta che usano Regulus, prima di ogni altra cosa.",
+  "users.security.passkeyWho": "Chi deve accedere con una passkey",
+  "users.security.passkeyNobody": "nessuno (la password basta)",
+  "users.security.passkeyAdmins": "amministratori",
+  "users.security.passkeyHint":
+    "Un amministratore che ha una passkey deve usarla per accedere. Finché non ne aggiunge una vale ancora la password, così nessuno resta fuori.",
 
   "users.add.title": "Aggiungi un utente",
   "users.add.username": "Nome utente",
@@ -213,6 +218,12 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.two_factor_disabled": "due fattori disattivati",
   "users.event.two_factor_enabled": "due fattori attivati",
   "users.event.two_factor_policy_changed": "politica dei due fattori cambiata",
+  "users.event.passkey_registered": "passkey aggiunta",
+  "users.event.passkey_removed": "passkey rimossa",
+  "users.event.passkey_login": "accesso con passkey",
+  "users.event.passkey_login_failed": "accesso con passkey non riuscito",
+  "users.event.passkey_clone_detected": "passkey clonata rifiutata",
+  "users.event.passkey_policy_changed": "politica delle passkey cambiata",
   "users.event.terminal_over_http_changed": "terminale via HTTP cambiato",
   "users.event.two_factor_reset": "due fattori reimpostati",
   "users.event.update_agent_failed": "aggiornamento del server non riuscito",
@@ -293,6 +304,9 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.wrong_second_factor": "secondo fattore errato",
   "users.detail.code.account_disabled": "account disattivato",
   "users.detail.code.recovery_code": "codice di recupero",
+  "users.detail.code.passkey_required": "serve una passkey",
+  "users.detail.code.passkey_clone":
+    "il contatore non è avanzato: l'autenticatore potrebbe essere clonato",
   "users.detail.code.agents_off": "{servers} server remoti erano collegati",
   "users.detail.code.port": "porta {port}",
   "users.detail.code.apt_refresh_started": "{servers} server",

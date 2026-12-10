@@ -122,6 +122,11 @@ func (s *Service) ResetPassword(ctx context.Context, remote, token, password str
 	if err := s.store.deleteSessionsOf(ctx, id, ""); err != nil {
 		return err
 	}
+	// A reset must also take away a passkey that another person registered
+	// with a stolen session: otherwise a new password would not lock them out.
+	if _, err := s.store.deletePasskeysOf(ctx, id); err != nil {
+		return err
+	}
 	att.succeeded()
 	s.RecordCode(ctx, user.Username, EventPasswordReset, user.Username, "reset link used, sessions ended", CodeResetLinkUsed)
 	return nil
@@ -137,6 +142,9 @@ type Recovery struct {
 	// TwoFactorCleared is true if the account had two-factor authentication,
 	// which was removed so that the admin can sign in with the new password.
 	TwoFactorCleared bool
+	// PasskeysCleared is the number of passkeys removed so that the admin can
+	// sign in again with the new password.
+	PasskeysCleared int64
 }
 
 // RecoverAdmin gives back access to a hub whose admin cannot log in. It runs
@@ -193,6 +201,13 @@ func RecoverAdmin(ctx context.Context, db *sql.DB, username string, log *slog.Lo
 		rec.TwoFactorCleared = true
 		s.RecordCode(ctx, ConsoleActor, EventTwoFactorReset, target.Username, "reset-admin command", CodeResetAdminCommand)
 	}
+	// A passkey the admin cannot use (a lost device, a policy that requires
+	// one) would keep them out even with a new password.
+	n, err := s.store.deletePasskeysOf(ctx, target.ID)
+	if err != nil {
+		return Recovery{}, err
+	}
+	rec.PasskeysCleared = n
 	rec.Token, rec.Expires, err = s.issueReset(ctx, ConsoleActor, target, "(reset-admin command)")
 	return rec, err
 }
