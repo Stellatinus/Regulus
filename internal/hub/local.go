@@ -8,6 +8,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/localstatus"
 	"github.com/CodexCircle/Regulus/internal/storage"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -119,7 +120,7 @@ func (h *Hub) serveLocal(addr string) (stop func(), problem string) {
 		return without("cannot restrict the socket to the hub's user: " + err.Error())
 	}
 	srv := &http.Server{
-		Handler:           localstatus.Handler(func(ctx context.Context) localstatus.Status { return h.localStatus(ctx, addr) }),
+		Handler:           h.localHandler(addr),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	go func() { _ = srv.Serve(ln) }()
@@ -129,6 +130,21 @@ func (h *Hub) serveLocal(addr string) (stop func(), problem string) {
 		_ = srv.Shutdown(ctx)
 		_ = os.Remove(path)
 	}, ""
+}
+
+// localHandler is the socket's API: the status, and the database move for
+// the console (#124), which acts as auth.ConsoleActor: whoever can open the
+// socket is root or the hub's own user.
+func (h *Hub) localHandler(addr string) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/", localstatus.Handler(func(ctx context.Context) localstatus.Status { return h.localStatus(ctx, addr) }))
+	mg := migrationHandlers{m: h, actor: auth.ConsoleActor}
+	mux.HandleFunc("GET "+localstatus.MigrationPath, mg.status)
+	mux.HandleFunc("POST "+localstatus.MigrationPath+"/check", mg.check)
+	mux.HandleFunc("POST "+localstatus.MigrationPath, mg.start)
+	mux.HandleFunc("POST "+localstatus.MigrationPath+"/cancel", mg.cancel)
+	mux.HandleFunc("POST "+localstatus.MigrationPath+"/switch", mg.prepare)
+	return mux
 }
 
 // writeRunning records that this hub serves, for the update helper (#312).

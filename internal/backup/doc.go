@@ -7,9 +7,13 @@
 // Create writes a backup while the hub runs; Extract decrypts a backup and
 // checks every checksum without touching anything of the installation;
 // Restore puts one into an empty data directory and database, migrating it
-// forward. It does not schedule backups, send them anywhere, serve them over
-// HTTP or ask for a passphrase: the console command (cmd/regulus) and the
-// later dashboard steps do. It does not back up the configuration files (root
+// forward. Keep, List and Prune manage the directory of the hub's own backups
+// (data_dir/backups, #651); Stage and ApplyPending are the two halves of the
+// restore from the dashboard (check while the hub runs, then import into a
+// staging place and swap in the restore mode, undone on failure or after a
+// crash). It does not schedule backups, decide when to restore, send backups
+// anywhere, serve them over HTTP or ask for a passphrase: the hub
+// (internal/hub) and the console command (cmd/regulus) do. It does not back up the configuration files (root
 // owns them) and it does not know SQL: reading and writing the tables is
 // internal/storage.
 package backup

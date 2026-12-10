@@ -80,10 +80,30 @@ const (
 	CodeNodePowerResult    = "node_power_result"    // action, outcome: accepted, failed or connection_lost
 	CodeNodePowerDenied    = "node_power_denied"    // reason
 
+	// The inventory of a server (#62).
+	CodeInventoryRead    = "inventory_read"    // state: reported, not_reported or offline
+	CodeInventoryRefresh = "inventory_refresh" // outcome: ok, offline, update_only, not_supported, timeout, failed, not_found
+	// Disk health (#149): a read of a server's disk health or of a disk's
+	// history.
+	CodeDiskHealthRead = "disk_health_read" // what: server or disk, device
+	// Moving the database (#124).
+	CodeDatabaseMigration         = "database_migration"          // from, to
+	CodeDatabaseMigrationVerified = "database_migration_verified" // from, to, rows, tables
+	CodeDatabaseMigrationFailed   = "database_migration_failed"   // the reason is in the hub's log
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size
 	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
+
+	// Kept, scheduled and pre-update backups and the restore from the
+	// dashboard (#651).
+	CodeBackupKept             = "backup_kept"              // kind, file, tables, size
+	CodeBackupKeptFailed       = "backup_kept_failed"       // kind
+	CodeBackupDeleted          = "backup_deleted"           // file
+	CodeBackupScheduleChanged  = "backup_schedule_changed"  // enabled, time, keep, passphrase: kept, set or removed
+	CodeBackupRestoreRequested = "backup_restore_requested" // file, time, version
+	CodeBackupRestoreFailed    = "backup_restore_failed"    // file, reason
 
 	// Packages of the operating system (#451).
 	CodeAptRefreshStarted = "apt_refresh_started" // servers

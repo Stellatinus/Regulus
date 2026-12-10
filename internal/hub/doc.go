@@ -46,6 +46,12 @@
 //   - certs.go: when the CA, the agent listener and each agent certificate end
 //     (GET /api/certificates, the local status, a daily warning in the log).
 //     It only reports: renewing them (#128) is not done here.
+//   - dbmigrate_api.go: the move of the hub's database to the other backend
+//     (#124), under /api/database/migration and on the local socket: the
+//     maintenance mode (changes refused with 503, agents sent away, timers
+//     and side-effect writes stopped), the copy run by package dbmigrate in
+//     the background, and the prepared switch. The hub never writes
+//     /etc/regulus/regulus.env nor restarts itself: `regulus db switch` does.
 //
 // The hub does not own the details of accounts and sessions (package auth),
 // certificates (pki), the registry of agents (fleet), release download and

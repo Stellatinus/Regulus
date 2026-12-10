@@ -194,6 +194,11 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "maintenance",
+  "migration_unavailable",
+  "migration_busy",
+  "migration_checks_failed",
+  "migration_not_verified",
   "terminal_unavailable",
   "terminal_ssh_off",
   "terminal_ssh_key_missing",
@@ -219,6 +224,12 @@ const HUB_ERROR_CODES = new Set([
   "units_agent_too_old",
   "units_failed",
   "units_no_items",
+  "inventory_unavailable",
+  "inventory_offline",
+  "inventory_update_only",
+  "inventory_not_supported",
+  "inventory_failed",
+  "inventory_timeout",
   "terminal_ticket_invalid",
   "terminal_insecure",
   "terminal_limit_user",
@@ -278,12 +289,22 @@ const HUB_ERROR_CODES = new Set([
   "invalid_range",
   "too_many_points",
   "history_off",
+  "disk_health_unknown",
   "backup_busy",
   "database_check_busy",
   "database_check_unavailable",
   "backup_failed",
   "passphrase_short",
   "backup_unavailable",
+  "backup_not_found",
+  "backup_no_passphrase",
+  "backup_schedule_invalid",
+  "backup_wrong_passphrase",
+  "backup_schema_newer",
+  "backup_invalid",
+  "restore_pending",
+  "restore_not_now",
+  "restore_standby",
   "alert_not_found",
   "alert_not_open",
   "alert_rule_invalid",
@@ -737,7 +758,78 @@ export const fetchMe = (signal?: AbortSignal) =>
 // fetchDatabaseStatus asks whether the hub's database answers. It needs no
 // login and carries one boolean (see /api/database in the OpenAPI file).
 export const fetchDatabaseStatus = (signal?: AbortSignal) =>
-  request<{ ok: boolean }>("GET", "/api/database", undefined, signal);
+  request<{ ok: boolean; maintenance?: boolean }>("GET", "/api/database", undefined, signal);
+
+// Moving the hub's database to the other backend (#124, needs storage.migrate).
+export type DatabaseType = "sqlite" | "postgres";
+
+export interface MigrationTarget {
+  type: DatabaseType;
+  host?: string;
+  port?: number;
+  name?: string;
+  user?: string;
+  // Sent with check and start only; the hub never sends it back.
+  password?: string;
+  sslmode?: string;
+  sslrootcert?: string;
+  schema?: string;
+}
+
+export interface MigrationRequest {
+  target: MigrationTarget;
+  move_aside?: boolean;
+}
+
+export type MigrationCheckID = "backends" | "source_schema" | "target" | "target_empty" | "disk_space" | "busy" | "redundancy";
+
+export interface MigrationCheck {
+  id: MigrationCheckID;
+  state: "ok" | "warn" | "fail" | "skipped";
+  // An English sentence from the hub (the database's own words when it refused).
+  detail: string;
+}
+
+export type MigrationPhase = "idle" | "running" | "verified" | "failed" | "switch_prepared";
+
+export interface MigrationStatus {
+  phase: MigrationPhase;
+  maintenance: boolean;
+  current: string;
+  current_type: DatabaseType;
+  target?: string;
+  actor?: string;
+  started_at?: string;
+  checks?: MigrationCheck[];
+  progress?: { table: string; index: number; tables: number; rows: number };
+  result?: {
+    schema: number;
+    rows: number;
+    seconds: number;
+    moved_aside?: string;
+    tables: { name: string; rows: number; checksum: string }[];
+  };
+  error?: string;
+  switch_command?: string;
+}
+
+export const fetchMigration = (signal?: AbortSignal) =>
+  request<MigrationStatus>("GET", "/api/database/migration", undefined, signal);
+
+export const checkMigration = (req: MigrationRequest) =>
+  request<{ checks: MigrationCheck[] }>("POST", "/api/database/migration/check", req);
+
+// startMigration needs a recent proof of the password (the step-up dialog).
+export const startMigration = (req: MigrationRequest) =>
+  request<MigrationStatus>("POST", "/api/database/migration", req);
+
+export const cancelMigration = () =>
+  request<MigrationStatus>("POST", "/api/database/migration/cancel");
+
+// prepareSwitch needs a recent proof of the password; the switch itself is
+// made by the command it returns, run as root on the hub's machine.
+export const prepareSwitch = () =>
+  request<MigrationStatus>("POST", "/api/database/migration/switch");
 
 // The checks of `regulus db check`, run now by the hub (POST /api/database/check,
 // #884, needs settings.view). A failed check carries a code and never the
@@ -1052,6 +1144,58 @@ export const createBackup = (passphrase: string, signal?: AbortSignal) =>
     signal,
     false,
     true,
+  );
+
+// The hub's own backups (#651): the schedule, the files kept in
+// data_dir/backups, and the result of the last restore from the dashboard.
+export interface KeptBackup {
+  name: string;
+  kind: "scheduled" | "pre-update";
+  size: number;
+  created_at: string;
+}
+
+export interface BackupStatus {
+  schedule: { enabled: boolean; time: string; keep: number };
+  passphrase_set: boolean;
+  postgres: boolean;
+  last?: { at: string; ok: boolean; file?: string; size?: number };
+  next?: string;
+  files: KeptBackup[];
+  restore?: {
+    outcome: "restored" | "failed";
+    reason?: string;
+    file: string;
+    requested_by: string;
+    finished_at: string;
+    backup_created_at: string;
+    backup_version: string;
+    previous_data?: string;
+    previous_schema?: string;
+  };
+  restore_pending: boolean;
+}
+
+export const getBackupStatus = (signal?: AbortSignal) =>
+  request<BackupStatus>("GET", "/api/backup/schedule", undefined, signal);
+
+// setBackupSchedule changes the schedule. passphrase undefined keeps the
+// stored one, "" removes it, anything else replaces it (step-up).
+export const setBackupSchedule = (s: BackupStatus["schedule"], passphrase?: string) =>
+  request<BackupStatus>("PUT", "/api/backup/schedule", passphrase === undefined ? s : { ...s, passphrase });
+
+export const runBackupNow = () => request<KeptBackup>("POST", "/api/backup/run", {});
+
+export const downloadKeptBackup = (name: string) =>
+  request<DownloadedFile>("GET", `/api/backups/${encodeURIComponent(name)}`, undefined, undefined, false, true);
+
+// restoreKeptBackup asks the hub to restore a kept backup (backup.restore,
+// step-up). The hub answers 202 and restarts; every session ends.
+export const restoreKeptBackup = (name: string, passphrase: string) =>
+  request<{ state: string; backup_created_at: string; backup_version: string }>(
+    "POST",
+    `/api/backups/${encodeURIComponent(name)}/restore`,
+    { passphrase },
   );
 
 // One API token (GET /api/tokens): never with its secret, which only the answer
@@ -1747,6 +1891,184 @@ export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
     undefined,
     signal,
   ).then((r) => r.disks);
+
+// The inventory of a server (GET /api/agents/{id}/inventory, needs
+// inventory.system, #62). `snapshot` is the agent's InventorySnapshot in the
+// protobuf JSON form: field names as in proto/regulus/agent/v1/agent.proto,
+// 64-bit numbers as strings, and empty fields left out (so every field is
+// optional here).
+export type Num = number | string;
+export interface InventoryNote {
+  code?: string;
+  subject?: string;
+  detail?: string;
+}
+export interface InventorySection {
+  name?: string;
+  state?: "ok" | "partial" | "unavailable" | (string & {});
+  notes?: InventoryNote[];
+}
+export interface InventoryDevice {
+  slot?: string;
+  vendor_id?: string;
+  device_id?: string;
+  class?: string;
+  class_name?: string;
+  vendor?: string;
+  product?: string;
+  driver?: string;
+  serial?: string;
+}
+export interface InventorySnapshot {
+  inventory_version?: number;
+  collected_at?: string;
+  duration_ms?: number;
+  trigger?: string;
+  truncated?: boolean;
+  sections?: InventorySection[];
+  network?: {
+    hostname?: string;
+    fqdn?: string;
+    interfaces?: { name?: string; state?: string; mac?: string; mtu?: number; speed_mbps?: number; driver?: string; addresses?: string[]; kind?: string }[];
+    routes?: { destination?: string; gateway?: string; interface?: string; metric?: number; family?: string }[];
+    dns_servers?: string[];
+    dns_search?: string[];
+    listeners?: { protocol?: string; address?: string; port?: number; process?: string; pid?: number; user?: string }[];
+  };
+  hardware?: {
+    cpu_model?: string;
+    cpu_vendor?: string;
+    cpu_cores?: number;
+    cpu_threads?: number;
+    cpu_sockets?: number;
+    cpu_flags?: string[];
+    memory_bytes?: Num;
+    swap_bytes?: Num;
+    block_devices?: { name?: string; type?: string; parent?: string; size_bytes?: Num; model?: string; rotational?: boolean; removable?: boolean; filesystem?: string; mountpoint?: string; firmware?: string }[];
+    pci?: InventoryDevice[];
+    usb?: InventoryDevice[];
+    dmi?: Record<string, string>;
+    virtualization?: string;
+    container?: string;
+    cloud?: string;
+    boot_time?: string;
+    kernel?: string;
+    os_name?: string;
+    os_version?: string;
+    arch?: string;
+    timezone?: string;
+    locale?: string;
+  };
+  drivers?: {
+    modules?: { name?: string; size_bytes?: Num; used_by?: number; version?: string; state?: string }[];
+    devices?: { bus?: string; slot?: string; description?: string; driver?: string; driver_version?: string; firmware?: string }[];
+  };
+  users?: {
+    users?: { name?: string; uid?: number; gid?: number; home?: string; shell?: string; system?: boolean; no_login_shell?: boolean; locked?: string; last_login?: string; last_login_from?: string; groups?: string[] }[];
+    groups?: { name?: string; gid?: number; members?: string[]; privilege?: string }[];
+    sudo_rules_state?: string;
+  };
+  config?: {
+    package_manager?: string;
+    packages_total?: number;
+    packages?: { name?: string; version?: string; arch?: string }[];
+    pending_reported?: boolean;
+    pending_updates?: number;
+    pending_security?: number;
+    reboot_required?: boolean;
+    services?: { name?: string; load?: string; active?: string; sub?: string; enabled?: string; description?: string }[];
+    timers?: { name?: string; unit?: string; active?: string; next?: string; last?: string }[];
+    cron?: { source?: string; schedule?: string; user?: string; program?: string }[];
+    firewall?: { tool?: string; state?: string; rules_state?: string };
+    sshd?: Record<string, string>;
+    mounts?: { device?: string; mountpoint?: string; fstype?: string; options?: string }[];
+    sysctl?: Record<string, string>;
+  };
+}
+export interface Inventory {
+  agent: string;
+  connected: boolean;
+  state: "reported" | "not_reported" | "offline";
+  can_refresh: boolean;
+  inventory_version?: number;
+  trigger?: string;
+  collected_at: string | null;
+  received_at: string | null;
+  snapshot: InventorySnapshot | null;
+}
+
+export const fetchInventory = (id: string, signal?: AbortSignal) =>
+  request<Inventory>("GET", `/api/agents/${encodeURIComponent(id)}/inventory`, undefined, signal);
+
+export const refreshInventory = (id: string) =>
+  request<Inventory>("POST", `/api/agents/${encodeURIComponent(id)}/inventory/refresh`);
+// The S.M.A.R.T. health of a server's disks (GET /api/agents/{id}/smart and
+// GET /api/disks/smart/history, #149, docs/disk-health.md). Both need
+// inventory.read and are audited by the hub. Values are as the drive reported
+// them; `source` names the attribute.
+export interface SmartValue {
+  metric: string;
+  source: string;
+  raw: number;
+  normalized?: number;
+}
+
+export interface SmartDisk {
+  key: string;
+  device: string;
+  vendor: string;
+  model: string;
+  transport: string;
+  size_bytes: number;
+  // ok, no_smart, standby or error; a newer value is shown as it is.
+  status: string;
+  protocol: string;
+  verdict: string;
+  message?: string;
+  block_size?: number;
+  values: SmartValue[];
+  read_at: string;
+  current: boolean;
+}
+
+export interface SmartAgent {
+  agent: string;
+  // ok, no_helper, not_granted, smartctl_missing, helper_failed, disabled or
+  // not_reported (an agent older than #149).
+  state: string;
+  smart_version?: number;
+  message?: string;
+  reported_at?: string;
+  disks: SmartDisk[];
+}
+
+export interface SmartPoint {
+  at: string;
+  verdict?: string;
+  block_size?: number;
+  values: Record<string, number>;
+  normalized?: Record<string, number>;
+}
+
+export interface SmartHistory {
+  key: string;
+  agent: string;
+  device: string;
+  from: string;
+  to: string;
+  points: SmartPoint[];
+  sources: Record<string, string>;
+  total: number;
+  thinned: boolean;
+  interval_seconds: number;
+  retention_days: number;
+}
+
+export const fetchAgentSmart = (id: string, signal?: AbortSignal) =>
+  request<SmartAgent>("GET", `/api/agents/${encodeURIComponent(id)}/smart`, undefined, signal);
+
+export const fetchDiskSmartHistory = (key: string, points: number, signal?: AbortSignal) =>
+  request<SmartHistory>("GET", `/api/disks/smart/history?key=${encodeURIComponent(key)}&points=${points}`, undefined, signal);
 
 export const fetchPlugins = (signal?: AbortSignal) =>
   request<PluginsStatus>("GET", "/api/plugins", undefined, signal);

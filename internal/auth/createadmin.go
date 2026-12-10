@@ -20,6 +20,34 @@ const (
 	EventBackupDownloaded = "backup_downloaded"
 	// EventBackupFailed: the file could not be made.
 	EventBackupFailed = "backup_failed"
+	// EventBackupDeleted: retention deleted a kept backup (#651).
+	EventBackupDeleted = "backup_deleted"
+	// EventBackupScheduleChanged: the schedule or its passphrase changed (#651).
+	EventBackupScheduleChanged = "backup_schedule_changed"
+	// EventBackupRestoreRequested: a restore from the dashboard was checked and
+	// staged; the hub restarts to apply it (#651).
+	EventBackupRestoreRequested = "backup_restore_requested"
+	// EventBackupRestoreFailed: the restore mode did not restore it; the hub
+	// runs on its previous data (#651).
+	EventBackupRestoreFailed = "backup_restore_failed"
+)
+
+// The audit events of moving the database to the other backend (#124). None
+// carries the target's password.
+const (
+	// EventDatabaseMigrationStarted: the checks passed and the copy started.
+	EventDatabaseMigrationStarted = "database_migration_started"
+	// EventDatabaseMigrationVerified: the copy is complete and verified.
+	EventDatabaseMigrationVerified = "database_migration_verified"
+	// EventDatabaseMigrationFailed: the copy or its verification failed; the
+	// target is as it was (the reason is in the hub's log).
+	EventDatabaseMigrationFailed = "database_migration_failed"
+	// EventDatabaseMigrationCancelled: the person left the maintenance mode
+	// without switching.
+	EventDatabaseMigrationCancelled = "database_migration_cancelled"
+	// EventDatabaseSwitchPrepared: the switch was confirmed and prepared for
+	// regulus db switch.
+	EventDatabaseSwitchPrepared = "database_switch_prepared"
 )
 
 // RecordRestore writes the audit entry of a restore: when the backup was made

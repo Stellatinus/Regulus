@@ -1,6 +1,7 @@
 package update
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -60,6 +61,39 @@ func TestApplyLeavesARequestForTheHelper(t *testing.T) {
 	*r.clock = r.clock.Add(applyStall + time.Minute)
 	if st := r.status(t); !st.ApplyStalled {
 		t.Errorf("stalled request not reported: %+v", st)
+	}
+}
+
+// The hook before the request (the hub's pre-update backup, #651) runs before
+// the request is written, with the version; its failure does not stop the
+// update (#383), and a refused update does not run it.
+func TestBeforeApplyRunsFirstAndDoesNotBlock(t *testing.T) {
+	var calls []string
+	var dir string
+	r := newApplyRig(t, func(o *Options) {
+		o.BeforeApply = func(_ context.Context, version string) error {
+			if _, ok := ReadRequest(dir); ok {
+				t.Error("the request was written before the hook ran")
+			}
+			calls = append(calls, version)
+			return errors.New("disk full")
+		}
+	})
+	dir = r.m.opts.ApplyDir
+	if _, err := r.m.Apply(t.Context(), "admin", ApplyOptions{}); err != nil {
+		t.Fatalf("a failed hook stopped the update: %v", err)
+	}
+	if len(calls) != 1 || calls[0] != "0.2.0" {
+		t.Errorf("calls = %v", calls)
+	}
+	if _, ok := ReadRequest(dir); !ok {
+		t.Error("no request after the hook failed")
+	}
+	if _, err := r.m.Apply(t.Context(), "admin", ApplyOptions{}); !errors.Is(err, ErrApplying) {
+		t.Fatal(err)
+	}
+	if len(calls) != 1 {
+		t.Errorf("a refused update ran the hook: %v", calls)
 	}
 }
 

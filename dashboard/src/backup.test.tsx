@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { User } from "./api";
-import { BackupSettings } from "./BackupPage";
+import type { BackupStatus, User } from "./api";
+import { BackupSettings, RestoreDialog } from "./BackupPage";
 import { SettingsPage } from "./SettingsPage";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
@@ -16,13 +16,24 @@ interface Call {
   body: unknown;
 }
 
-// mockHub answers POST /api/backup with a file, or with the given refusal.
+const status: BackupStatus = {
+  schedule: { enabled: false, time: "03:30", keep: 7 },
+  passphrase_set: true,
+  postgres: false,
+  files: [{ name: "regulus-backup-pre-update-20260101T000000Z.rgb", kind: "pre-update", size: 2048, created_at: "2026-01-01T00:00:00Z" }],
+  restore_pending: false,
+};
+
+// mockHub answers GET /api/backup/schedule with status, and POST /api/backup with a file, or with the given refusal.
 function mockHub(refusal?: { status: number; data: unknown }) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn((path: string, init?: RequestInit) => {
-      calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (path !== "/api/backup/schedule") calls.push({ path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (path === "/api/backup/schedule" && (!init?.method || init.method === "GET")) {
+        return Promise.resolve({ ok: true, status: 200, headers: new Headers({ "Content-Type": "application/json" }), json: () => Promise.resolve(status) });
+      }
       if (path === "/api/backup" && !refusal) {
         return Promise.resolve({
           ok: true,
@@ -121,5 +132,59 @@ describe("Settings → Backup (#418)", () => {
     );
     expect(screen.queryByRole("link", { name: /Backup/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Hub backup")).not.toBeInTheDocument();
+  });
+});
+
+describe("Settings → Backup: kept backups and the restore (#651)", () => {
+  it("lists the kept backups and checks a new passphrase before saving the schedule", async () => {
+    const calls = mockHub();
+    renderBackup();
+    expect(await screen.findByText("Before an update")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("switch", { name: "Scheduled backups" }));
+    await user.type(screen.getByLabelText(/^New passphrase/), "short");
+    await user.type(screen.getByLabelText("Repeat the passphrase of the hub's backups"), "short");
+    await user.click(screen.getByRole("button", { name: "Save the schedule" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("at least 12 characters");
+    expect(calls).toEqual([]);
+  });
+
+  it("asks for the typed word before a restore, then says the hub restarts", async () => {
+    const restored: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) => {
+        restored.push(path + " " + String(init?.body));
+        return Promise.resolve({
+          ok: true,
+          status: 202,
+          headers: new Headers({ "Content-Type": "application/json" }),
+          json: () => Promise.resolve({ state: "restarting", backup_created_at: "2026-01-01T00:00:00Z", backup_version: "1.0.0" }),
+        });
+      }),
+    );
+    const wait = vi.fn(() => Promise.resolve());
+    render(
+      <SessionContext.Provider value={{ user: admin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+        <RestoreDialog file={status.files[0]} onClose={vi.fn()} wait={wait} />
+      </SessionContext.Provider>,
+    );
+    const user = userEvent.setup();
+    const go = screen.getByRole("button", { name: "Restore and restart the hub" });
+    expect(go).toBeDisabled();
+    await user.type(screen.getByLabelText("Type restore to confirm"), "restore");
+    expect(go).toBeEnabled();
+    await user.click(go);
+    expect(await screen.findByText(/The hub is restarting/)).toBeInTheDocument();
+    expect(restored).toEqual([`/api/backups/${status.files[0].name}/restore {"passphrase":""}`]);
+    expect(wait).toHaveBeenCalledOnce();
+  });
+
+  it("does not offer Restore without backup.restore", async () => {
+    mockHub();
+    const creator: User = { ...admin, permissions: ADMIN_PERMISSIONS.filter((p) => p !== "backup.restore") };
+    renderBackup(creator);
+    expect(await screen.findByRole("button", { name: /^Download regulus-backup-pre-update/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Restore regulus-backup/ })).not.toBeInTheDocument();
   });
 });

@@ -72,6 +72,114 @@ function point(n: DemoNode, t: number, k: number) {
   };
 }
 
+// The inventory of a node (#62), as the hub serves it: a plausible machine
+// with one part partial, so the demo shows the notes too. An offline node
+// shows the last one kept.
+function inventoryOf(n: DemoNode) {
+  const connected = n.status === "connected";
+  const at = iso(now() - 3600_000);
+  return {
+    agent: n.id,
+    connected,
+    state: connected ? "reported" : "offline",
+    can_refresh: connected,
+    inventory_version: 1,
+    trigger: "change",
+    collected_at: at,
+    received_at: at,
+    snapshot: {
+      inventory_version: 1,
+      collected_at: at,
+      duration_ms: 140,
+      trigger: "change",
+      sections: [
+        { name: "network", state: "ok" },
+        { name: "hardware", state: "partial", notes: [{ code: "permission_denied", subject: "/sys/class/dmi/id/product_serial" }] },
+        { name: "drivers", state: "ok" },
+        { name: "users", state: "ok", notes: [{ code: "needs_grant", subject: "sudo rules" }] },
+        { name: "config", state: "ok" },
+      ],
+      network: {
+        hostname: n.hostname,
+        fqdn: `${n.hostname}.lan`,
+        dns_servers: ["192.168.1.1"],
+        dns_search: ["lan"],
+        interfaces: [
+          { name: "lo", kind: "loopback", state: "unknown", mtu: 65536, addresses: ["127.0.0.1/8", "::1/128"] },
+          { name: "eth0", kind: "ether", state: "up", mtu: 1500, mac: "52:54:00:12:34:56", speed_mbps: 1000, driver: "virtio_net", addresses: ["192.168.1.20/24"] },
+        ],
+        routes: [{ destination: "0.0.0.0/0", gateway: "192.168.1.1", interface: "eth0", metric: 100 }],
+        listeners: [
+          { protocol: "tcp", address: "0.0.0.0", port: 22, process: "sshd", pid: 812, user: "root" },
+          { protocol: "tcp", address: "0.0.0.0", port: 8443 },
+        ],
+      },
+      hardware: {
+        cpu_model: "Demo CPU @ 3.0GHz",
+        cpu_sockets: 1,
+        cpu_cores: n.cpus,
+        cpu_threads: n.cpus,
+        memory_bytes: String(n.mem),
+        os_name: `${n.os} ${n.os_version}`,
+        kernel: n.kernel,
+        arch: n.arch,
+        virtualization: "kvm",
+        boot_time: iso(BOOT),
+        timezone: "Europe/Rome",
+        locale: "en_US.UTF-8",
+        dmi: { sys_vendor: "QEMU", product_name: "Standard PC (Q35 + ICH9, 2009)", bios_version: "1.16.2" },
+        block_devices: n.disks.map((d, i) => ({ name: `sd${"abc"[i]}`, type: "disk", model: `Demo disk ${i + 1}`, size_bytes: String(d.total), filesystem: d.fs, mountpoint: d.mount })),
+        pci: [
+          { slot: "0000:00:01.0", class_name: "display", vendor_id: "1234", device_id: "1111", driver: "bochs-drm" },
+          { slot: "0000:00:02.0", class_name: "network", vendor_id: "1af4", device_id: "1000", driver: "virtio-pci" },
+        ],
+        usb: [],
+      },
+      drivers: {
+        devices: [
+          { bus: "pci", slot: "0000:00:02.0", description: "network 1af4:1000", driver: "virtio-pci" },
+          { bus: "pci", slot: "0000:00:03.0", description: "other 1b36:0001" },
+        ],
+        modules: [{ name: "virtio_net", size_bytes: "73728", used_by: 0 }],
+      },
+      users: {
+        sudo_rules_state: "needs_grant",
+        users: [
+          { name: "root", uid: 0, gid: 0, home: "/root", shell: "/bin/bash", system: false, groups: ["root"], locked: "unknown" },
+          { name: "admin", uid: 1000, gid: 1000, home: "/home/admin", shell: "/bin/bash", groups: ["admin", "sudo"], locked: "unknown", last_login: iso(now() - 86400_000), last_login_from: "192.168.1.5" },
+          { name: "regulus", uid: 998, gid: 998, home: "/var/lib/regulus", shell: "/usr/sbin/nologin", system: true, locked: "unknown" },
+        ],
+        groups: [
+          { name: "sudo", gid: 27, members: ["admin"], privilege: "sudo" },
+          { name: "admin", gid: 1000, members: ["admin"] },
+        ],
+      },
+      config: {
+        package_manager: "dpkg",
+        packages_total: 3,
+        packages: [
+          { name: "openssh-server", version: "1:9.6p1-3ubuntu13", arch: "amd64" },
+          { name: "regulus", version: "1.0.0", arch: "amd64" },
+          { name: "systemd", version: "255.4-1ubuntu8", arch: "amd64" },
+        ],
+        pending_reported: true,
+        pending_updates: 4,
+        pending_security: 1,
+        services: [
+          { name: "ssh.service", description: "OpenBSD Secure Shell server", active: "active", sub: "running", enabled: "enabled" },
+          { name: "regulus.service", description: "Regulus", active: "active", sub: "running", enabled: "enabled" },
+        ],
+        timers: [{ name: "apt-daily.timer", unit: "apt-daily.service", active: "active", next: iso(now() + 6 * 3600_000) }],
+        cron: [{ source: "/etc/crontab", user: "root", schedule: "17 * * * *", program: "run-parts" }],
+        firewall: { tool: "ufw", state: "active" },
+        sshd: { permitrootlogin: "no", passwordauthentication: "no", port: "22" },
+        mounts: n.disks.map((d, i) => ({ device: `/dev/sd${"abc"[i]}1`, mountpoint: d.mount, fstype: d.fs, options: "rw,relatime" })),
+        sysctl: { "net.ipv4.ip_forward": "0" },
+      },
+    },
+  };
+}
+
 function seriesOf(n: DemoNode, count: number, stepMs = 1000) {
   const end = now();
   const out = [];
@@ -119,6 +227,7 @@ const PERMISSIONS = [
   ["tokens.create", "Create own API tokens"],
   ["updates.apply", "Install updates"],
   ["inventory.read", "Read the inventory"],
+  ["inventory.system", "See the full inventory of a server"],
   ["settings.manage", "Change the settings"],
 ].map(([id, description]) => ({ id, description }));
 
@@ -208,6 +317,17 @@ function route(method: string, url: URL, body: unknown): Response {
     }
     return json({ agent: n.id, points: seriesOf(n, Math.min(Number(q.get("limit")) || 600, 600)) });
   }
+  if ((m = p.match(/^\/api\/agents\/([^/]+)\/inventory(\/refresh)?$/))) {
+    const n = NODES.find((x) => x.id === decodeURIComponent(m![1]));
+    if (!n) return json({ error: "not found", code: "inventory_unavailable" }, 404);
+    if (m[2] && n.status !== "connected") return json({ error: "The server is offline.", code: "inventory_offline" }, 409);
+    const inv = inventoryOf(n);
+    if (m[2]) {
+      const at = iso(now());
+      return json({ ...inv, trigger: "request", collected_at: at, received_at: at, snapshot: { ...inv.snapshot, collected_at: at, trigger: "request" } });
+    }
+    return json(inv);
+  }
   if ((m = p.match(/^\/api\/agents\/([^/]+)\/disks$/))) {
     const id = decodeURIComponent(m[1]);
     const n = NODES.find((x) => x.id === id);
@@ -218,6 +338,41 @@ function route(method: string, url: URL, body: unknown): Response {
         agent: id, device: `/dev/sd${"abc"[i]}`, vendor: "Samsung", model: `Demo disk ${i + 1}`, serial: `DEMO${i}00${i}`,
         size_bytes: d.total, last_seen: iso(now()),
       })),
+    });
+  }
+  // Disk health (#149): the first disk of each server is read, a demo history
+  // of 60 daily samples with slowly growing wear and written data.
+  if ((m = p.match(/^\/api\/agents\/([^/]+)\/smart$/))) {
+    const id = decodeURIComponent(m[1]);
+    const n = NODES.find((x) => x.id === id);
+    return json({
+      agent: id, state: "ok", smart_version: 1, reported_at: iso(now()),
+      disks: (n?.disks ?? []).map((d, i) => ({
+        key: `${id}-disk${i}`, device: `/dev/sd${"abc"[i]}`, vendor: "Samsung", model: `Demo disk ${i + 1}`, transport: "sata",
+        size_bytes: d.total, status: "ok", protocol: "ATA", verdict: "passed", block_size: 512, read_at: iso(now()), current: true,
+        values: [
+          { metric: "power_on_hours", source: "ata:9", raw: 21000 + i * 1000 },
+          { metric: "temperature_celsius", source: "smartctl:temperature.current", raw: 34 + i },
+          { metric: "reallocated_sectors", source: "ata:5", raw: 0, normalized: 100 },
+        ],
+      })),
+    });
+  }
+  if (p === "/api/disks/smart/history") {
+    const key = q.get("key") ?? "";
+    const points = [];
+    for (let k = 59; k >= 0; k--) {
+      const used = 60 - k;
+      points.push({
+        at: iso(now() - k * 86_400_000), verdict: "passed", block_size: 512,
+        values: { temperature_celsius: 33 + (k % 5), lbas_written: 9e10 + used * 4e8, reallocated_sectors: 0 },
+        normalized: { wear_leveling: 98 - Math.floor(used / 30) },
+      });
+    }
+    return json({
+      key, agent: key.split("-disk")[0], device: "/dev/sda", from: points[0].at, to: points[points.length - 1].at, points,
+      sources: { temperature_celsius: "smartctl:temperature.current", lbas_written: "ata:241", reallocated_sectors: "ata:5", wear_leveling: "ata:177" },
+      total: points.length, thinned: false, interval_seconds: 3600, retention_days: 3650,
     });
   }
   if ((m = p.match(/^\/api\/agents\/([^/]+)$/))) {
