@@ -3785,6 +3785,11 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/tokens/{id}:
     patch:
+      x-regulus-permission:
+        - tokens.create
+        - tokens.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Rename an API token or change its note (the own, or anybody's with tokens.manage)
       security:
@@ -3842,6 +3847,11 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/tokens/{id}/rotate:
     post:
+      x-regulus-permission:
+        - tokens.create
+        - tokens.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Make a new token with the same name, note, permissions and life, and let the old one end after a grace period
       description: Asks for the proof of the password. The old token lives for `grace_hours` (default 24, at most 168). A revoked token cannot be rotated.
@@ -3878,6 +3888,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/users/{username}/tokens/revoke:
     post:
+      x-regulus-permission:
+        - tokens.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Revoke all the tokens of a user (needs tokens.manage)
       security:
