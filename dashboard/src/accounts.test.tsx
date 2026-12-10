@@ -35,6 +35,7 @@ function mockHub(given: Record<string, () => { status?: number; data?: unknown }
     "GET /api/roles": () => ({ data: { roles: builtinRoles, permissions: CATALOGUE } }),
     "GET /api/settings/security": () => ({ data: { two_factor_policy: "off", two_factor_available: true } }),
     "GET /api/account/two-factor": () => ({ data: { enabled: false, mandatory: false, policy: "off", recovery_codes_left: 0 } }),
+    "GET /api/account/passkeys": () => ({ data: { available: false, policy: "off", passkeys: [], requires_passkey: false } }),
     ...given,
   };
   vi.stubGlobal(

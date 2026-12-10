@@ -12,6 +12,13 @@
 # cookies then cross the network in the clear, and the hub warns at start.
 listen: "127.0.0.1:8080"
 
+# Public address people use to reach the dashboard, such as
+# https://hub.example.com. Passkeys (sign-in with a phone, a laptop or a
+# security key) use it as their relying party and only work over HTTPS (or
+# HTTP on localhost). Empty turns passkeys off. Changing it invalidates the
+# passkeys already registered. It is read at start.
+public_url: ""
+
 # Certificate (PEM, with its chain) and private key to serve the dashboard over
 # HTTPS. Both or neither. The key must be readable by the regulus user, for
 # example root:regulus 0640. Renewed files are picked up within a minute.

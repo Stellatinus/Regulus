@@ -91,11 +91,15 @@ func APIRoutes(s *Service) []Route {
 	routes = append(routes, profileRoutes(s)...)
 	routes = append(routes, tokenRoutes(s)...)
 	routes = append(routes, twoFactorRoutes(s)...)
+	routes = append(routes, passkeyRoutes(s)...)
 	return append(routes, hubSecurityRoutes(s)...)
 }
 
 func (s *Service) fail(w http.ResponseWriter, err error) {
 	if s.failTwoFactor(w, err) {
+		return
+	}
+	if s.failPasskey(w, err) {
 		return
 	}
 	switch {

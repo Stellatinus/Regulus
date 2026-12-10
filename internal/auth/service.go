@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 const (
@@ -60,6 +62,14 @@ type Service struct {
 	rolePerms    map[string]cachedPerms // permissions per role, cleared when a role changes
 	tokens       *tokenState            // what the API tokens keep in memory (apitoken.go)
 	revocations  func(Revocation)       // told when a session ends or permissions change
+
+	// passkeys (#50): the relying party, built from public_url, and the
+	// policy that makes a passkey the way administrators sign in. wa is nil
+	// without a public URL, which turns the feature off.
+	wa            *webauthn.WebAuthn
+	publicURL     string
+	passkeyRPID   string
+	passkeyPolicy PasskeyPolicy
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -122,6 +132,10 @@ func New(ctx context.Context, db *sql.DB, log *slog.Logger, opts ...Option) (*Se
 	if err := s.loadTerminalOverHTTP(ctx); err != nil {
 		return nil, err
 	}
+	if err := s.loadPasskeyPolicy(ctx); err != nil {
+		return nil, err
+	}
+	s.wa = newWebAuthn(s.publicURL, s.passkeyRPID, log)
 	n, err := s.store.countUsers(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("count users: %w", err)
@@ -218,6 +232,13 @@ func (s *Service) Login(ctx context.Context, remote, username, password string) 
 			s.audit(ctx, usernameForAudit(username), EventLoginFailed, "", "")
 		}
 		return User{}, "", time.Time{}, ErrInvalidCredentials
+	}
+	// An administrator who holds a passkey, when the policy makes a passkey the
+	// way administrators sign in, cannot use the password.
+	if s.passkeyRequired(ctx, user) && s.hasPasskey(ctx, user.ID) {
+		att.succeeded()
+		s.RecordCode(ctx, user.Username, EventLoginFailed, "", "a passkey is required", CodePasskeyRequired)
+		return User{}, "", time.Time{}, ErrPasskeyRequired
 	}
 	if user.TwoFactor {
 		// The password is right but the login is not done. Failures are not

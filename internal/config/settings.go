@@ -72,6 +72,7 @@ func Settings() []Setting {
 		{Key: "updates.github_token", Env: "REGULUS_UPDATES_GITHUB_TOKEN", Description: "Optional GitHub token that raises the rate limit of the release list; sent only to the GitHub API, plays no part in trust; read only from the environment (/etc/regulus/regulus.env), never shown or written to the configuration file", Restart: true, Secret: true},
 		{Key: "prometheus.enabled", Env: "REGULUS_PROMETHEUS_ENABLED", Description: "Serve GET /metrics in the Prometheus text format (the hub's figures and each server's latest); needs prometheus.token", Choices: []string{"true", "false"}, Restart: true},
 		{Key: "prometheus.token", Env: "REGULUS_PROMETHEUS_TOKEN", Description: "Bearer token a Prometheus scrape sends, at least 32 characters; read only from the environment (/etc/regulus/regulus.env), never shown or written to the configuration file", Restart: true, Secret: true},
+		{Key: "public_url", Env: "REGULUS_PUBLIC_URL", Description: "Public address of the dashboard, such as https://hub.example.com; passkeys use it as their relying party and are tied to it. Must be HTTPS, or HTTP on localhost; empty turns passkeys off. Changing it invalidates the passkeys already registered", Restart: true, quote: true},
 		{Key: "console.tui", Description: "Open the full-screen console when running `regulus` in a terminal", Choices: []string{"true", "false"}},
 	}
 }
@@ -98,6 +99,8 @@ func Keys() []string {
 // Get returns the value of a setting in the form Set accepts.
 func (c Config) Get(key string) (string, bool) {
 	switch key {
+	case "public_url":
+		return c.PublicURL, true
 	case "listen":
 		return c.Listen, true
 	case "agent_listen":
@@ -186,6 +189,12 @@ func Normalize(key, raw string) (string, error) {
 func normalize(key, raw string) (string, *SettingError) {
 	v := strings.TrimSpace(raw)
 	switch key {
+	case "public_url":
+		origin, _, err := ParsePublicURL(v)
+		if err != nil {
+			return "", settingErr("", ErrURL)
+		}
+		return origin, nil
 	case "listen":
 		return normalizeAddress(v)
 	case "agent_listen":

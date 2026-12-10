@@ -12,7 +12,7 @@ const RULES: readonly [AuditGroup, RegExp][] = [
   // Sign-in and access: sessions, passwords, two factors, API tokens, setup, and
   // the backups (a backup holds every key of the hub), and the moves of the
   // hub's database to the other backend (#124, every account and key moves).
-  ["security", /^(login|password_|reauthenticated$|recovery_|session_|setup$|reset_|two_factor_|api_token_|backup_|database_)/],
+  ["security", /^(login|password_|reauthenticated$|recovery_|session_|setup$|reset_|two_factor_|passkey_|api_token_|backup_|database_)/],
   // Accounts and roles.
   ["accounts", /^(user_|role_)/],
   // Servers, their updates and their alerts, the core's updates, and the SSH

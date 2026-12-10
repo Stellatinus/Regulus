@@ -78,6 +78,27 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.invalid_reset": "Questo link di reimpostazione non è valido o è scaduto.",
   "hub.error.invalid_code": "Il codice non è valido.",
   "hub.error.two_factor_on": "L'autenticazione a due fattori è già attiva.",
+  "hub.error.passkey_unavailable":
+    "Le passkey sono spente: l'hub richiede un indirizzo pubblico HTTPS (public_url).",
+  "hub.error.passkey_required":
+    "Questo account deve accedere con una passkey, non con la password.",
+  "hub.error.last_passkey":
+    "Gli amministratori devono conservare una passkey: aggiungine un'altra prima di rimuovere questa.",
+  "hub.error.passkey_not_found": "Questa passkey non c'è più.",
+  "hub.error.passkey_expired":
+    "La richiesta della passkey è scaduta. Riprova.",
+  "hub.error.passkey_verification":
+    "Il dispositivo non ha confermato che sei tu. Riprova e usa il blocco schermo o il PIN.",
+  "hub.error.passkey_clone":
+    "Questa passkey è stata rifiutata: il contatore non è avanzato, quindi potrebbe essere una copia.",
+  "hub.error.passkey_failed": "Non è stato possibile verificare la passkey. Riprova.",
+  "hub.error.passkey_name_invalid":
+    "Dai alla passkey un nome di al massimo {max} caratteri, senza caratteri di controllo.",
+  "hub.error.passkey_limit":
+    "Un account può avere al massimo {max} passkey: rimuovine una prima.",
+  "hub.error.passkey_exists": "Questa passkey è già registrata.",
+  "hub.error.passkey_policy_invalid":
+    "La politica delle passkey deve essere off o amministratori.",
   "hub.error.two_factor_off": "L'autenticazione a due fattori non è attiva.",
   "hub.error.two_factor_not_started": "Avvia prima la configurazione.",
   "hub.error.two_factor_mandatory": "L'hub richiede l'autenticazione a due fattori per il tuo account, quindi non si può disattivare.",

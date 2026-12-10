@@ -122,6 +122,7 @@ var it = strs{
 		"connected": "connesso", "stale": "in ritardo", "offline": "offline", "revoked": "revocato",
 	},
 	SettingInfo: map[string]string{
+		"public_url":            "Indirizzo pubblico della dashboard, per esempio https://hub.example.com; le passkey lo usano come relying party e sono legate a esso. Deve essere HTTPS, oppure HTTP su localhost; vuoto spegne le passkey. Cambiarlo invalida le passkey già registrate",
 		"listen":                "Indirizzo della dashboard e dell'API: host:porta, oppure solo la porta (8080). Il valore predefinito, 127.0.0.1:8080, è raggiungibile solo da questa macchina; la sola porta ascolta su tutte le interfacce",
 		"agent_listen":          "Indirizzo a cui si collegano gli agent remoti (gRPC su TLS); vuoto lascia spenti gli agent remoti",
 		"data_dir":              "Directory in cui l'hub conserva il database e le chiavi",
@@ -330,6 +331,7 @@ var it = strs{
 		"address":          "usa host:porta, come :8080 o 127.0.0.1:8080, oppure solo la porta",
 		"port":             "la porta deve essere un numero da 1 a 65535",
 		"schema":           "usa lettere, cifre e trattino basso, senza iniziare con una cifra",
+		"url":              "usa un indirizzo come https://hub.example.com, senza percorso: le passkey richiedono HTTPS, oppure HTTP su localhost",
 		"password_in_file": "il segreto non viene mai salvato nel file di configurazione: scrivi %s=... in /etc/regulus/regulus.env (permessi 0640, root:regulus) e riavvia il servizio",
 		"bool":             "usa true o false",
 		"duration":         "usa una durata come 10s o 1m",

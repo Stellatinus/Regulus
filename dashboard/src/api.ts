@@ -1,4 +1,5 @@
 import { detectLanguage, translate, type MessageKey } from "./i18n";
+import type { PasskeyCreationOptions, PasskeyRequestOptions } from "./passkeys";
 import { toMetricsPoints } from "./shapes";
 
 // Agent as returned by GET /api/agents (see internal/hub/api.go).
@@ -114,6 +115,8 @@ export const can = (user: User | undefined, permission: string): boolean =>
 export interface Me {
   setup_required: boolean;
   user: User | null;
+  // The hub has a public URL, so the sign-in page can offer a passkey.
+  passkeys_available?: boolean;
   // The hub requires two-factor authentication from this user, who has not set
   // it up: only the two-factor endpoints work until then.
   two_factor_setup_required?: boolean;
@@ -281,6 +284,18 @@ const HUB_ERROR_CODES = new Set([
   "two_factor_not_started",
   "two_factor_mandatory",
   "two_factor_unavailable",
+  "passkey_unavailable",
+  "passkey_required",
+  "last_passkey",
+  "passkey_not_found",
+  "passkey_expired",
+  "passkey_verification",
+  "passkey_clone",
+  "passkey_failed",
+  "passkey_name_invalid",
+  "passkey_limit",
+  "passkey_exists",
+  "passkey_policy_invalid",
   "reauth_required",
   "internal_error",
   "invalid_json",
@@ -882,6 +897,81 @@ export const loginTwoFactor = (pendingToken: string, code: string) =>
     code,
   });
 
+// A passkey and the state of the signed-in user's passkeys (GET
+// /api/account/passkeys, #50).
+export interface Passkey {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  transports: string[];
+  backup_eligible: boolean;
+  backup_state: boolean;
+}
+
+export interface PasskeyStatus {
+  // False when the hub has no public_url with HTTPS: the feature is hidden.
+  available: boolean;
+  policy: PasskeyPolicy;
+  rp_id?: string;
+  origin?: string;
+  passkeys: Passkey[];
+  // The policy makes a passkey the way this user must sign in.
+  requires_passkey: boolean;
+}
+
+// The options of a passkey ceremony and the one-time token that binds them.
+export interface PasskeyCeremony {
+  ceremony: string;
+  public_key: PasskeyCreationOptions;
+}
+
+export interface PasskeyRequestCeremony {
+  ceremony: string;
+  public_key: PasskeyRequestOptions;
+}
+
+export const fetchPasskeys = (signal?: AbortSignal) =>
+  request<PasskeyStatus>(
+    "GET",
+    "/api/account/passkeys",
+    undefined,
+    signal,
+  );
+
+// Adding or removing a passkey needs a recent proof of the password: the
+// dashboard asks for it when the hub answers reauth_required.
+export const beginPasskeyRegistration = () =>
+  request<PasskeyCeremony>("POST", "/api/account/passkeys/options", {});
+
+export const finishPasskeyRegistration = (
+  ceremony: string,
+  name: string,
+  credential: unknown,
+) =>
+  request<Passkey>("POST", "/api/account/passkeys", {
+    ceremony,
+    name,
+    credential,
+  });
+
+export const removePasskey = (id: string) =>
+  request<void>(
+    "DELETE",
+    `/api/account/passkeys/${encodeURIComponent(id)}`,
+    {},
+  );
+
+// Signing in with a passkey needs no login and no username.
+export const beginPasskeyLogin = () =>
+  request<PasskeyRequestCeremony>("POST", "/api/auth/passkey/options", {});
+
+export const finishPasskeyLogin = (ceremony: string, credential: unknown) =>
+  request<LoginResult>("POST", "/api/auth/passkey/login", {
+    ceremony,
+    credential,
+  });
+
 export const setupAdmin = (
   setupToken: string,
   username: string,
@@ -1366,18 +1456,25 @@ export const resetUserTwoFactor = (username: string) =>
     {},
   );
 
+// PasskeyPolicy is who must sign in with a passkey instead of the password.
+export type PasskeyPolicy = "off" | "admins";
+
 export interface SecuritySettings {
   two_factor_policy: TwoFactorPolicy;
   two_factor_available: boolean;
+  passkey_policy: PasskeyPolicy;
+  // False without public_url: the policy cannot require a passkey then.
+  passkeys_available: boolean;
 }
 
 export const fetchSecurity = (signal?: AbortSignal) =>
   request<SecuritySettings>("GET", "/api/settings/security", undefined, signal);
 
-export const saveSecurity = (policy: TwoFactorPolicy) =>
-  request<SecuritySettings>("PUT", "/api/settings/security", {
-    two_factor_policy: policy,
-  });
+// saveSecurity changes both policies; a field that is absent stays as it is.
+export const saveSecurity = (change: {
+  two_factor_policy?: TwoFactorPolicy;
+  passkey_policy?: PasskeyPolicy;
+}) => request<SecuritySettings>("PUT", "/api/settings/security", change);
 
 export interface TerminalHTTPSettings {
   terminal_over_http: boolean;

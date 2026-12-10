@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import {
   ApiError,
   apiErrorText,
+  beginPasskeyLogin,
   fetchMe,
+  finishPasskeyLogin,
   isPending,
   login,
   loginTwoFactor,
@@ -18,28 +20,33 @@ import { SessionContext, type Session } from "./session";
 import { StepUp } from "./StepUp";
 import { TwoFactor } from "./TwoFactor";
 import { Button, Hint, Notice, Field, Input } from "./components";
+import { getPasskey, PasskeyUnsupportedError } from "./passkeys";
 
 type State =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "setup" }
-  | { kind: "login" }
+  // passkeys: the hub has a public URL, so the form can offer a passkey.
+  | { kind: "login"; passkeys: boolean }
   // mustEnroll: the hub requires two-factor authentication and the user has
   // not set it up, so nothing else works yet. recoveryLeft is set when the
   // user signed in with a recovery code.
   | { kind: "ready"; user: User; mustEnroll: boolean; recoveryLeft?: number };
 
-const stateOf = (me: Me): State =>
-  me.user
-    ? { kind: "ready", user: me.user, mustEnroll: me.two_factor_setup_required === true }
-    : { kind: me.setup_required ? "setup" : "login" };
+const stateOf = (me: Me): State => {
+  if (me.user) return { kind: "ready", user: me.user, mustEnroll: me.two_factor_setup_required === true };
+  if (me.setup_required) return { kind: "setup" };
+  return { kind: "login", passkeys: me.passkeys_available === true };
+};
 
 // AuthGate shows the first-run setup or the login page until there is a
 // session, then renders children.
 export function AuthGate({ children }: { children: (session: Session) => ReactNode }) {
   const t = useT();
   const [state, setState] = useState<State>({ kind: "loading" });
-  const expired = useCallback(() => setState({ kind: "login" }), []);
+  // Kept aside so that a session that ends still offers the passkey button.
+  const [passkeysOn, setPasskeysOn] = useState(false);
+  const expired = useCallback(() => setState({ kind: "login", passkeys: passkeysOn }), [passkeysOn]);
 
   // loadMe asks who is signed in, for the start and after a login (to learn
   // whether the user still has to set up two-factor authentication).
@@ -47,6 +54,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
     fetchMe(signal).then(
       (me) => {
         const next = stateOf(me);
+        if (next.kind === "login") setPasskeysOn(next.passkeys);
         setState(next.kind === "ready" && keep ? { ...next, ...keep } : next);
       },
       (err: unknown) => {
@@ -80,7 +88,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
     case "setup":
       return <AuthFrame><SetupForm onDone={signedIn} /></AuthFrame>;
     case "login":
-      return <AuthFrame><LoginForm onDone={signedIn} /></AuthFrame>;
+      return <AuthFrame><LoginForm passkeys={state.passkeys} onDone={signedIn} /></AuthFrame>;
     case "ready": {
       const session: Session = {
         user: state.user,
@@ -88,7 +96,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
           try {
             await logout();
           } finally {
-            setState({ kind: "login" });
+            setState({ kind: "login", passkeys: passkeysOn });
           }
         },
         expired,
@@ -161,6 +169,7 @@ export function authErrorText(t: Translate, form: AuthForm, err: unknown): strin
       return t("auth.error.credentials");
     case 403:
       if (form === "setup") return t("auth.error.setupToken");
+      if (form === "login" && err.code === "passkey_required") return t("auth.error.passkeyRequired");
       break;
     case 409:
       if (form === "setup") return t("auth.error.setupDone");
@@ -218,12 +227,29 @@ function useSubmit<T>(form: AuthForm, action: () => Promise<T>, onDone: (result:
   return { error, busy, submit };
 }
 
-function LoginForm({ onDone }: { onDone: (result: LoginResult) => void }) {
+function LoginForm({ onDone, passkeys }: { onDone: (result: LoginResult) => void; passkeys: boolean }) {
   const t = useT();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   // Set once the password was right and the account asks for a code.
   const [pending, setPending] = useState<string | null>(null);
+  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+
+  // withPasskey signs in with a discoverable credential: no username is typed.
+  const withPasskey = async () => {
+    setPasskeyError(null);
+    setPasskeyBusy(true);
+    try {
+      const { ceremony, public_key } = await beginPasskeyLogin();
+      const credential = await getPasskey(public_key);
+      onDone(await finishPasskeyLogin(ceremony, credential));
+    } catch (err) {
+      setPasskeyError(err instanceof PasskeyUnsupportedError ? t("auth.passkey.unsupported") : apiErrorText(t, err));
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
   const { error, busy, submit } = useSubmit(
     "login",
     () => login(username, password),
@@ -251,9 +277,18 @@ function LoginForm({ onDone }: { onDone: (result: LoginResult) => void }) {
         />
       </Field>
       {error && <Notice kind="error">{error}</Notice>}
+      {passkeyError && <Notice kind="error">{passkeyError}</Notice>}
       <Button type="submit" disabled={busy}>
         {t("auth.login.submit")}
       </Button>
+      {passkeys && (
+        <>
+          <Hint>{t("auth.passkey.or")}</Hint>
+          <Button type="button" busy={passkeyBusy} onClick={() => void withPasskey()}>
+            {t("auth.passkey.signIn")}
+          </Button>
+        </>
+      )}
       <Hint>{t("auth.login.forgot")}</Hint>
     </form>
   );
