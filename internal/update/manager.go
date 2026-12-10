@@ -461,6 +461,13 @@ type Options struct {
 	// authority; this only saves a download and a request that it would
 	// refuse.
 	Policy func() (p Policy, ok bool)
+	// BeforeApply, when set, runs after an update was checked and before the
+	// request for the root helper is written: the hub takes its pre-update
+	// backup there (#651). The request file and the helper do not change (the
+	// frozen update contract, docs/versioning.md). An error is logged and the
+	// update goes on: the hub records its own failure (#383, an update is not
+	// refused for want of a backup).
+	BeforeApply func(ctx context.Context, version string) error
 	// Enabled is false when the hub must not contact the release server.
 	Enabled    bool
 	CheckEvery time.Duration
@@ -1246,6 +1253,11 @@ func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Stat
 	}
 	if err := os.MkdirAll(m.opts.ApplyDir, 0o700); err != nil {
 		return Status{}, err
+	}
+	if m.opts.BeforeApply != nil {
+		if err := m.opts.BeforeApply(ctx, st.Staged.Version); err != nil {
+			m.opts.Log.Warn("the step before the update failed; the update goes on", "version", st.Staged.Version, "err", err)
+		}
 	}
 	req := ApplyRequest{Version: st.Staged.Version, RequestedBy: by, RequestedAt: m.opts.Now().UTC()}
 	if err := WriteRequest(m.opts.ApplyDir, req); err != nil {

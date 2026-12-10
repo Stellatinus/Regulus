@@ -90,6 +90,17 @@ nfpms:
         dst: /usr/lib/systemd/system/regulus-agent-power.path
       - src: packaging/regulus-agent-power.service
         dst: /usr/lib/systemd/system/regulus-agent-power.service
+      # The root helper of disk health (#149): one fixed, read-only operation,
+      # for the hub's server and an agent. Installed off: an administrator
+      # turns it on (docs/disk-health.md); the package never enables it.
+      - src: packaging/regulus-smart.path
+        dst: /usr/lib/systemd/system/regulus-smart.path
+      - src: packaging/regulus-smart.service
+        dst: /usr/lib/systemd/system/regulus-smart.service
+      - src: packaging/regulus-agent-smart.path
+        dst: /usr/lib/systemd/system/regulus-agent-smart.path
+      - src: packaging/regulus-agent-smart.service
+        dst: /usr/lib/systemd/system/regulus-agent-smart.service
       - src: packaging/regulus-agent-update.path
         dst: /usr/lib/systemd/system/regulus-agent-update.path
       - src: packaging/regulus-agent-update.service

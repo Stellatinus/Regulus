@@ -62,6 +62,8 @@ func Settings() []Setting {
 		{Key: "metrics_budget", Env: "REGULUS_METRICS_BUDGET", Description: "Memory for the metrics history of all agents together, such as 256MiB (at least 4MiB); the oldest samples go first when it is full", Restart: true},
 		{Key: "metrics_retention_1m", Env: "REGULUS_METRICS_RETENTION_1M", Description: "How long the stored 1-minute history of the metrics is kept, such as 3d; 0 turns the tier off", Restart: true},
 		{Key: "metrics_retention_15m", Env: "REGULUS_METRICS_RETENTION_15M", Description: "How long the stored 15-minute history of the metrics is kept, such as 90d; 0 turns the tier off", Restart: true},
+		{Key: "disk_health_interval", Env: "REGULUS_DISK_HEALTH_INTERVAL", Description: "How often the hub keeps a sample of each disk's S.M.A.R.T. health, such as 1h (15m to 24h)", Restart: true},
+		{Key: "disk_health_retention", Env: "REGULUS_DISK_HEALTH_RETENTION", Description: "How long the history of each disk's health is kept, such as 3650d (at least 30d); samples older than 90 days are thinned to one a day", Restart: true},
 		{Key: "plugins_dir", Env: "REGULUS_PLUGINS_DIR", Description: "Directory of the plugins the hub runs, each as its own process; empty runs none. Keep it owned by root: whatever is in it runs", Restart: true, quote: true},
 		{Key: "log.level", Env: "REGULUS_LOG_LEVEL", Description: "How much the hub logs", Choices: []string{"debug", "info", "warn", "error"}, Restart: true},
 		{Key: "log.format", Env: "REGULUS_LOG_FORMAT", Description: "Log format", Choices: []string{"text", "json"}, Restart: true},
@@ -134,6 +136,10 @@ func (c Config) Get(key string) (string, bool) {
 		return c.MetricsRetention1m.String(), true
 	case "metrics_retention_15m":
 		return c.MetricsRetention15m.String(), true
+	case "disk_health_interval":
+		return c.DiskHealthInterval.String(), true
+	case "disk_health_retention":
+		return c.DiskHealthRetention.String(), true
 	case "plugins_dir":
 		return c.PluginsDir, true
 	case "log.level":
@@ -248,6 +254,27 @@ func normalize(key, raw string) (string, *SettingError) {
 		r, err := ParseRetention(v)
 		if err != nil {
 			return "", settingErr("", ErrRetention)
+		}
+		return r.String(), nil
+	case "disk_health_interval":
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return "", settingErr("", ErrDuration)
+		}
+		if d < MinDiskHealthInterval {
+			return "", settingErr("", ErrTooShort, MinDiskHealthInterval.String())
+		}
+		if d > MaxDiskHealthInterval {
+			return "", settingErr("", ErrInvalid, "disk_health_interval is at most "+MaxDiskHealthInterval.String())
+		}
+		return d.String(), nil
+	case "disk_health_retention":
+		r, err := ParseRetention(v)
+		if err != nil {
+			return "", settingErr("", ErrRetention)
+		}
+		if r < MinDiskHealthRetention {
+			return "", settingErr("", ErrTooShort, MinDiskHealthRetention.String())
 		}
 		return r.String(), nil
 	case "log.level":

@@ -3,7 +3,9 @@
 // wanted: what the hub is doing, its settings, its logs and health checks. On
 // a server that runs only the agent it shows the agent's own, smaller view
 // (agentview.go). It changes things only when asked: a setting in the
-// configuration file, a restart of the unit, a password reset link.
+// configuration file, a restart of the unit, a password reset link, and the
+// move of the hub's database, which it asks the running hub to make
+// (dbmove.go) and does not copy itself.
 package console
 
 import (
