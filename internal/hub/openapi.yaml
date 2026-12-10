@@ -1411,6 +1411,15 @@ paths:
                       (installed, not running) or `running`. Present only while
                       the server is connected, `state` is not `on` and the
                       agent says it; the terminal needs it.
+                  terminal_insecure:
+                    type: boolean
+                    description: |
+                      Whether a terminal would be refused for this very request
+                      as plain HTTP (#710): not HTTPS (directly or through a
+                      trusted proxy), not from the hub machine, and the
+                      administrator has not turned the rule off in Settings,
+                      Security. Always in the answer, `false` too; the dashboard
+                      shows the terminal off up front with it.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }

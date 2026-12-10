@@ -11,6 +11,7 @@ import { useLanguage, useT, type MessageKey } from "../i18n";
 import { PluginFrame } from "../PluginFrame";
 import { usePluginsVersion } from "../live";
 import { NodeIcon, nodeTypeDef, useNodeTypes } from "../nodeTypes";
+import { serverHref, useServerTab } from "../route";
 import { EditNode } from "./EditNode";
 import { CloseIcon } from "./ServerPage";
 
@@ -44,6 +45,13 @@ function usePluginTabs(): PluginUI[] {
   return plugins;
 }
 
+// goToPart puts the part of the node window in the address, so a part can be
+// linked and Back and Forward move between them.
+function goToPart(agentId: string, tab: string) {
+  const next = serverHref(agentId, tab);
+  if (window.location.hash !== next) window.location.hash = next;
+}
+
 // The Disks plugin replaces the core's Physical disks panel (#497): with it
 // installed the panel is not drawn, so the same disks are not shown twice.
 const hasDisksPlugin = (plugins: PluginUI[]) => plugins.some((p) => p.id === "disks" && p.node_tab?.id === "disks");
@@ -70,18 +78,32 @@ export function NodeWindow({
   // A tab that needs a permission the person lacks is not drawn (#629); the
   // hub refuses its calls anyway.
   const pluginTabs = allTabs.filter((p) => !p.node_tab?.permission || can(session?.user, p.node_tab.permission));
-  const [part, setPart] = useState<Part>("general");
   const [editing, setEditing] = useState(false);
-  const parts: { id: Part; label?: MessageKey; text?: string; icon: React.ReactNode }[] = [
-    { id: "general", label: "nodes.part.general", icon: <><rect x="3" y="3" width="6" height="6" rx="1.3" /><rect x="11" y="3" width="6" height="6" rx="1.3" /><rect x="3" y="11" width="6" height="6" rx="1.3" /><rect x="11" y="11" width="6" height="6" rx="1.3" /></> },
+  // The part is in the address: "#/servers/<id>" is General, and the others are
+  // "#/servers/<id>/terminal", ".../files" and ".../<plugin>". A link to one
+  // opens it, and choosing another changes the address, so Back and Forward
+  // move between the parts.
+  const hashTab = useServerTab(agent.id);
+  const tabOf = (p: PluginUI) => p.node_tab?.id ?? p.id;
+  const parts: { id: Part; tab: string; label?: MessageKey; text?: string; icon: React.ReactNode }[] = [
+    { id: "general", tab: "", label: "nodes.part.general", icon: <><rect x="3" y="3" width="6" height="6" rx="1.3" /><rect x="11" y="3" width="6" height="6" rx="1.3" /><rect x="3" y="11" width="6" height="6" rx="1.3" /><rect x="11" y="11" width="6" height="6" rx="1.3" /></> },
     ...pluginTabs.map((p) => ({
       id: `plugin:${p.id}` as Part,
+      tab: tabOf(p),
       text: (lang === "it" ? p.node_tab?.title.it : p.node_tab?.title.en) ?? p.id,
       icon: <><rect x="3.5" y="4" width="13" height="4.5" rx="1.3" /><rect x="3.5" y="11.5" width="13" height="4.5" rx="1.3" /><circle cx="6.5" cy="6.25" r="0.8" fill="currentColor" /><circle cx="6.5" cy="13.75" r="0.8" fill="currentColor" /></>,
     })),
-    { id: "terminal", label: "nodes.part.terminal", icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> },
-    { id: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
+    { id: "terminal", tab: "terminal", label: "nodes.part.terminal", icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> },
+    { id: "files", tab: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
   ];
+  // An unknown part in the address opens General, not an empty window.
+  const part: Part = (() => {
+    if (hashTab === "") return "general";
+    const plugin = pluginTabs.find((p) => tabOf(p) === hashTab);
+    if (plugin) return `plugin:${plugin.id}` as Part;
+    return hashTab === "terminal" || hashTab === "files" ? hashTab : "general";
+  })();
+
   const certDays = agent.cert_not_after ? daysLeft(agent.cert_not_after) : null;
   return (
     <>
@@ -131,7 +153,7 @@ export function NodeWindow({
           accent
           label={t("nodes.part.label")}
           value={part}
-          onChange={(id) => setPart(id as Part)}
+          onChange={(id) => goToPart(agent.id, parts.find((p) => p.id === id)?.tab ?? "")}
           items={parts.map((p) => ({
             id: p.id,
             icon: (
