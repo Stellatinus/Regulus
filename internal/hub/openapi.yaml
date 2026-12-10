@@ -1301,6 +1301,10 @@ paths:
         "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
   /api/backup/schedule:
     get:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: The schedule of the hub's own backups, the kept files and the last restore (needs backup.create)
       description: |
@@ -1339,6 +1343,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Backups are not available (code backup_unavailable)." }
     put:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Change the schedule and its passphrase (needs backup.create and a recent proof of the password)
       description: |
@@ -1365,6 +1373,10 @@ paths:
         "409": { description: "The schedule cannot be on without a passphrase (code backup_no_passphrase)." }
   /api/backup/run:
     post:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Make a scheduled backup now (needs backup.create and a recent proof of the password)
       requestBody:
@@ -1380,6 +1392,10 @@ paths:
         "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
   /api/backups/{name}:
     get:
+      x-regulus-permission:
+        - backup.create
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Download a backup kept on the hub (needs backup.create and a recent proof of the password)
       parameters:
@@ -1395,6 +1411,10 @@ paths:
         "404": { description: "Not a kept backup (code backup_not_found)." }
   /api/backups/{name}/restore:
     post:
+      x-regulus-permission:
+        - backup.restore
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Restore a kept backup; the hub restarts (needs backup.restore and a recent proof of the password)
       description: |
@@ -1422,6 +1442,10 @@ paths:
         "409": { description: "Code backup_busy, restore_pending, restore_not_now or restore_standby." }
   /api/database/migration:
     get:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: The move of the database to the other backend (needs storage.migrate)
       description: |
@@ -1442,6 +1466,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Not available (code migration_unavailable)." }
     post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Start the move (needs storage.migrate and a recent proof of the password)
       description: |
@@ -1468,6 +1496,10 @@ paths:
         "409": { description: "A move is already in progress (code migration_busy), or a check failed (code migration_checks_failed, with `checks`)." }
   /api/database/migration/check:
     post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Run the checks of a move without starting it (needs storage.migrate)
       description: |
@@ -1494,6 +1526,10 @@ paths:
         "404": { description: "Not available (code migration_unavailable)." }
   /api/database/migration/cancel:
     post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [accounts]
       summary: Stop or give up the move and leave maintenance (needs storage.migrate)
       description: |
@@ -1511,6 +1547,10 @@ paths:
         "404": { description: "Not available (code migration_unavailable)." }
   /api/database/migration/switch:
     post:
+      x-regulus-permission:
+        - storage.migrate
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Prepare the switch to the verified copy (needs storage.migrate and a recent proof of the password)
       description: |
@@ -1780,6 +1820,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/agents/{id}/inventory:
     get:
+      x-regulus-permission:
+        - inventory.system
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The latest inventory of a server (needs inventory.system)
       description: |
@@ -1811,6 +1855,10 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/agents/{id}/inventory/refresh:
     post:
+      x-regulus-permission:
+        - inventory.system
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: Ask the agent for a new inventory now (needs inventory.system)
       description: |
@@ -2215,6 +2263,10 @@ paths:
   # Disk health (#149, docs/disk-health.md).
   /api/agents/{id}/smart:
     get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The S.M.A.R.T. health of a server's disks (needs inventory.read; audited)
       description: |
@@ -2278,6 +2330,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/disks/smart/history:
     get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
       tags: [agents]
       summary: The S.M.A.R.T. history of one disk (needs inventory.read; audited)
       description: |
