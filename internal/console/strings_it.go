@@ -331,6 +331,7 @@ var it = strs{
 		"address":          "usa host:porta, come :8080 o 127.0.0.1:8080, oppure solo la porta",
 		"port":             "la porta deve essere un numero da 1 a 65535",
 		"schema":           "usa lettere, cifre e trattino basso, senza iniziare con una cifra",
+		"url":              "usa un indirizzo come https://hub.example.com, senza percorso: le passkey richiedono HTTPS, oppure HTTP su localhost",
 		"password_in_file": "il segreto non viene mai salvato nel file di configurazione: scrivi %s=... in /etc/regulus/regulus.env (permessi 0640, root:regulus) e riavvia il servizio",
 		"bool":             "usa true o false",
 		"duration":         "usa una durata come 10s o 1m",

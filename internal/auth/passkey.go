@@ -4,6 +4,7 @@
 // counter (a counter that goes backwards is a cloned authenticator). The
 // storage is in store_passkey.go, the routes in passkey_http.go; the WebAuthn
 // protocol itself is github.com/go-webauthn/webauthn. See docs/authentication.md.
+
 package auth
 
 import (

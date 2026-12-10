@@ -318,6 +318,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/auth/passkey/options:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [auth]
       summary: Start signing in with a passkey
       description: |
@@ -351,6 +354,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/auth/passkey/login:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [auth]
       summary: Finish signing in with a passkey
       description: |
@@ -3993,6 +3999,9 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
   /api/account/passkeys:
     get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
       tags: [accounts]
       summary: The own passkeys and whether they are available
       description: |
@@ -4007,6 +4016,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Add a passkey (needs a recent proof of the password)
       description: |
@@ -4041,6 +4053,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/account/passkeys/options:
     post:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Start adding a passkey (needs a recent proof of the password)
       description: >
@@ -4071,6 +4086,9 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
   /api/account/passkeys/{id}:
     delete:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
       tags: [accounts]
       summary: Remove one of the own passkeys (needs a recent proof of the password)
       description: >
