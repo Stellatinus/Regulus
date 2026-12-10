@@ -1,6 +1,6 @@
 # Database
 
-The hub keeps its accounts, sessions, layouts, enrolled agents and update state in one database. Two backends exist: **SQLite**, the default, which needs nothing, and **PostgreSQL**, which you prepare and point the hub at. The administrator chooses between them in the installer ([Installation](installation.md#choosing-the-database), #123); moving existing data from one to the other is #124 (not implemented). The settings below can also be set by hand.
+The hub keeps its accounts, sessions, layouts, enrolled agents and update state in one database. Two backends exist: **SQLite**, the default, which needs nothing, and **PostgreSQL**, which you prepare and point the hub at. The administrator chooses between them in the installer ([Installation](installation.md#choosing-the-database), #123); moving existing data from one to the other is `regulus db migrate` ([below](#moving-to-the-other-database), #124). The settings below can also be set by hand.
 
 Both backends run the same code: the tests of the storage, auth, fleet, hub, update and command packages run on SQLite and on PostgreSQL in CI. The PostgreSQL job runs on versions 14 and 16 (14 is the minimum, 16 is the newest we test), and a separate CI job connects with `sslmode=verify-full` and `sslrootcert` to a PostgreSQL 16 that has TLS on (see below). What has **not** been checked yet is a PostgreSQL install through the installer on a real VM, including `--db-local` with `apt`, and with a database on another host (#81, #141; the checklist there needs a PostgreSQL item).
 
@@ -49,6 +49,32 @@ sudo regulus db check
 ```
 
 It connects with the configured settings and prints the backend, the server version, the schema version and whether the role can create tables and the extension, without changing anything that stays. Exit status `0` is usable, `1` is not (the message says what to fix: wrong password, host unreachable, database missing, missing privilege, schema from a newer Regulus), `2` is a usage error.
+
+## Moving to the other database
+
+`regulus db migrate` copies everything the hub has from SQLite to PostgreSQL or back (#124). Today it runs **with the hub stopped**; the dashboard and console entry points, which would run it inside the hub in a maintenance mode, are not built yet.
+
+```bash
+sudo systemctl stop regulus
+sudo regulus db migrate --to postgres --db-host db.example.lan --db-sslmode verify-full \
+     --db-sslrootcert /etc/regulus/db-ca.pem --check          # the checks only
+sudo regulus db migrate --to postgres --db-host db.example.lan --db-sslmode verify-full \
+     --db-sslrootcert /etc/regulus/db-ca.pem                  # asks the password, copies, verifies
+sudo regulus db switch --no-restart && sudo systemctl start regulus
+```
+
+What it does, in order:
+
+1. **Checks**, all shown before anything starts (`--check` stops there; `--json` for scripts): the two backends differ; the hub's database is at the schema of this release; the target answers, is PostgreSQL 14 or newer and the user can create tables and `citext` (the checks of `regulus db check`); the target is empty; the free space in the data directory is at least twice the size of the data; no other hub uses the database. The command takes the data directory's lock, so it refuses to run beside a hub.
+2. **The copy**, every table including sessions, pending logins, password-reset links and the metrics history, so users stay signed in. It reads a consistent view of the source and writes the target **in one transaction**: on PostgreSQL the schema is created in that same transaction; on SQLite the new file is built as `regulus.db.migrating` and renamed only at the end. Tables go in the order of their foreign keys; on PostgreSQL the id sequences are moved past the copied ids; foreign keys are checked at the end.
+3. **Verification**: before the transaction commits, every table of the target is read back and its row count and checksum (a hash of every row, the same whichever backend gives the values) compared with what was read from the source; any difference rolls everything back. After the commit the source is read again: if it changed meanwhile the migration fails and the copy must not be used.
+4. **The switch is prepared, not made**: the target settings, password included, go into `database-switch.json` in the data directory (mode `0600`). `sudo regulus db switch` checks that the target still holds exactly the verified copy, writes the settings into `/etc/regulus/regulus.env` the way the installer does (the password in double quotes, never in `config.yaml`), removes the file and restarts the service (`--no-restart` prints the command instead). `regulus db migrate --switch` does both at once.
+
+**The source is never changed or deleted**, and `secret.key` and `pki/` stay in the data directory, so two-factor secrets and agent certificates stay valid on the new backend. A SQLite target that already has `regulus.db` is refused unless `--move-aside` is given, which renames it to `regulus.db.before-migration-TIME`; a PostgreSQL target with the hub's tables is always refused (Regulus never empties a database).
+
+**The way back** is the untouched source: `sudo regulus db switch --to sqlite` points the settings at the old `regulus.db` again (only `REGULUS_DATABASE_TYPE` changes; the PostgreSQL lines stay, so `--to postgres` returns). Whatever was written to the other database since the move is not in it; to keep it, migrate again instead.
+
+The password is never a flag: `--password-file FILE` or a prompt without echo. It is not printed, and an error from the database is rewritten without it.
 
 ## What to back up
 
