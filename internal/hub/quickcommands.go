@@ -42,6 +42,11 @@ type QuickCommand struct {
 	Name        string      `json:"name"`
 	Steps       []QuickStep `json:"steps"`
 	StopOnError bool        `json:"stop_on_error"`
+	// ReportResult adds the OSC 777 status report after each step. Off means
+	// the step is typed as written: the dashboard cannot know when it ends or
+	// whether it worked, so it shows no result. A stored command from before
+	// this field, and a PUT that omits it, mean true (#722).
+	ReportResult bool `json:"report_result"`
 }
 
 // QuickCommandStore keeps the quick commands of each user. *Hub implements it.
@@ -58,7 +63,7 @@ type QuickCommandStore interface {
 // defaultQuickCommands is the set a user gets on the first read.
 func defaultQuickCommands() []QuickCommand {
 	one := func(name, command string) QuickCommand {
-		return QuickCommand{Name: name, Steps: []QuickStep{{Command: command}}, StopOnError: true}
+		return QuickCommand{Name: name, Steps: []QuickStep{{Command: command}}, StopOnError: true, ReportResult: true}
 	}
 	return []QuickCommand{
 		one("uname -a", "uname -a"),
@@ -68,7 +73,7 @@ func defaultQuickCommands() []QuickCommand {
 		one("systemctl --failed", "systemctl --failed"),
 		one("ls -la", "ls -la"),
 		one("clear", "clear"),
-		{Name: "Update system", Steps: []QuickStep{{Command: "sudo apt update"}, {Command: "sudo apt upgrade -y"}}, StopOnError: true},
+		{Name: "Update system", Steps: []QuickStep{{Command: "sudo apt update"}, {Command: "sudo apt upgrade -y"}}, StopOnError: true, ReportResult: true},
 	}
 }
 
@@ -188,7 +193,7 @@ type quickQuerier interface {
 // default set was already given (the marker row exists).
 func readQuickCommands(ctx context.Context, q quickQuerier, userID int64) (list []QuickCommand, seeded bool, err error) {
 	rows, err := q.QueryContext(ctx,
-		`SELECT id, name, steps_json, stop_on_error FROM terminal_quick_commands WHERE user_id = ? ORDER BY position, id`, userID)
+		`SELECT id, name, steps_json, stop_on_error, report_result FROM terminal_quick_commands WHERE user_id = ? ORDER BY position, id`, userID)
 	if err != nil {
 		return nil, false, fmt.Errorf("read quick commands: %w", err)
 	}
@@ -197,8 +202,8 @@ func readQuickCommands(ctx context.Context, q quickQuerier, userID int64) (list 
 	for rows.Next() {
 		var c QuickCommand
 		var steps string
-		var stop int64
-		if err := rows.Scan(&c.ID, &c.Name, &steps, &stop); err != nil {
+		var stop, report int64
+		if err := rows.Scan(&c.ID, &c.Name, &steps, &stop, &report); err != nil {
 			return nil, false, fmt.Errorf("read quick commands: %w", err)
 		}
 		if c.ID == quickSeedID {
@@ -209,6 +214,7 @@ func readQuickCommands(ctx context.Context, q quickQuerier, userID int64) (list 
 			return nil, false, fmt.Errorf("read quick commands: steps of %s: %w", c.ID, err)
 		}
 		c.StopOnError = stop != 0
+		c.ReportResult = report != 0
 		list = append(list, c)
 	}
 	if err := rows.Err(); err != nil {
@@ -224,8 +230,8 @@ func replaceQuickCommands(ctx context.Context, tx *sql.Tx, userID int64, command
 		return nil, fmt.Errorf("save quick commands: %w", err)
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	const insert = `INSERT INTO terminal_quick_commands (user_id, id, position, name, steps_json, stop_on_error, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
-	if _, err := tx.ExecContext(ctx, insert, userID, quickSeedID, -1, "", "[]", 1, now); err != nil {
+	const insert = `INSERT INTO terminal_quick_commands (user_id, id, position, name, steps_json, stop_on_error, report_result, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+	if _, err := tx.ExecContext(ctx, insert, userID, quickSeedID, -1, "", "[]", 1, 1, now); err != nil {
 		return nil, fmt.Errorf("save quick commands: %w", err)
 	}
 	out := make([]QuickCommand, len(commands))
@@ -245,7 +251,11 @@ func replaceQuickCommands(ctx context.Context, tx *sql.Tx, userID int64, command
 		if c.StopOnError {
 			stop = 1
 		}
-		if _, err := tx.ExecContext(ctx, insert, userID, c.ID, i, c.Name, string(steps), stop, now); err != nil {
+		report := 0
+		if c.ReportResult {
+			report = 1
+		}
+		if _, err := tx.ExecContext(ctx, insert, userID, c.ID, i, c.Name, string(steps), stop, report, now); err != nil {
 			return nil, fmt.Errorf("save quick commands: %w", err)
 		}
 		out[i] = c
@@ -279,8 +289,9 @@ func (h quickCommandHandlers) get(w http.ResponseWriter, r *http.Request) {
 }
 
 // put replaces the list of the logged-in user. The body is {"commands": [...]}
-// up to 64 KiB; "stop_on_error" defaults to true. It answers with the list as
-// stored, with the ids of the new items.
+// up to 64 KiB; "stop_on_error" and "report_result" default to true (an older
+// dashboard does not send them). It answers with the list as stored, with the
+// ids of the new items.
 func (h quickCommandHandlers) put(w http.ResponseWriter, r *http.Request) {
 	user, ok := auth.UserFrom(r.Context())
 	if !ok || h.store == nil {
@@ -289,10 +300,11 @@ func (h quickCommandHandlers) put(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Commands *[]struct {
-			ID          string      `json:"id"`
-			Name        string      `json:"name"`
-			Steps       []QuickStep `json:"steps"`
-			StopOnError *bool       `json:"stop_on_error"`
+			ID           string      `json:"id"`
+			Name         string      `json:"name"`
+			Steps        []QuickStep `json:"steps"`
+			StopOnError  *bool       `json:"stop_on_error"`
+			ReportResult *bool       `json:"report_result"`
 		} `json:"commands"`
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxQuickBytes))
@@ -312,7 +324,11 @@ func (h quickCommandHandlers) put(w http.ResponseWriter, r *http.Request) {
 	}
 	commands := make([]QuickCommand, len(*body.Commands))
 	for i, c := range *body.Commands {
-		commands[i] = QuickCommand{ID: c.ID, Name: c.Name, Steps: c.Steps, StopOnError: c.StopOnError == nil || *c.StopOnError}
+		commands[i] = QuickCommand{ID: c.ID, Name: c.Name, Steps: c.Steps, StopOnError: c.StopOnError == nil || *c.StopOnError, ReportResult: c.ReportResult == nil || *c.ReportResult}
+		if !commands[i].ReportResult {
+			// Nobody reads the status, so there is nothing to stop on.
+			commands[i].StopOnError = false
+		}
 	}
 	if err := ValidateQuickCommands(commands); err != nil {
 		writeJSONError(w, http.StatusBadRequest, err.Error())

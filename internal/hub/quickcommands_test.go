@@ -102,6 +102,45 @@ func TestQuickCommandsSeededOnceThenEditable(t *testing.T) {
 	}
 }
 
+func TestQuickCommandsReportResult(t *testing.T) {
+	h, alice, _, _ := quickUsers(t)
+	first := alice.list()
+	if !first[0].ReportResult {
+		t.Errorf("a default command must report its result: %+v", first[0])
+	}
+
+	// Off is saved, and Stop on error cannot be on without a report.
+	rec := alice.do("PUT", `{"commands":[{"name":"plain","steps":[{"command":"read x"}],"report_result":false,"stop_on_error":true}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT off: %d %s", rec.Code, rec.Body)
+	}
+	got := alice.list()
+	if len(got) != 1 || got[0].ReportResult || got[0].StopOnError {
+		t.Fatalf("saved = %+v, want report_result false and stop_on_error false", got)
+	}
+
+	// A PUT that does not send the field keeps the behaviour of an older
+	// dashboard: report on, stop on error on.
+	rec = alice.do("PUT", `{"commands":[{"name":"reports","steps":[{"command":"ls"}]}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT default: %d %s", rec.Code, rec.Body)
+	}
+	got = alice.list()
+	if len(got) != 1 || !got[0].ReportResult || !got[0].StopOnError {
+		t.Fatalf("default = %+v, want report_result true and stop_on_error true", got)
+	}
+
+	// A row written without the column (the migration's default) reports.
+	if _, err := h.store.Write.Exec(`INSERT INTO terminal_quick_commands (user_id, id, position, name, steps_json, stop_on_error, updated_at) VALUES (?, 'old', 5, 'old', '[{"command":"ls"}]', 1, '2026-12-10T00:00:00Z')`, alice.userID); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range alice.list() {
+		if c.ID == "old" && !c.ReportResult {
+			t.Errorf("a row from before the column does not report: %+v", c)
+		}
+	}
+}
+
 func TestQuickCommandsReplaceSemantics(t *testing.T) {
 	_, alice, _, _ := quickUsers(t)
 	first := alice.list()

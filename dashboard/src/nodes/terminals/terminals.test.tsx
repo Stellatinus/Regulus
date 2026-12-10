@@ -14,8 +14,8 @@ vi.mock("@xterm/xterm/css/xterm.css", () => ({}));
 
 const agent = { id: "web1", name: "Web", hostname: "web1.lan", status: "connected" } as Agent;
 
-const update: QuickCommand = { id: "q1", name: "Update system", steps: [{ command: "sudo apt update" }, { command: "sudo apt upgrade -y" }], stop_on_error: true };
-const three: QuickCommand = { id: "q2", name: "Three", steps: [{ command: "one" }, { command: "two" }, { command: "three" }], stop_on_error: false };
+const update: QuickCommand = { id: "q1", name: "Update system", steps: [{ command: "sudo apt update" }, { command: "sudo apt upgrade -y" }], stop_on_error: true, report_result: true };
+const three: QuickCommand = { id: "q2", name: "Three", steps: [{ command: "one" }, { command: "two" }, { command: "three" }], stop_on_error: false, report_result: true };
 
 interface Call {
   method: string;
@@ -723,8 +723,8 @@ describe("the quick commands editor", () => {
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.body).toEqual({
       commands: [
-        { id: "q2", name: "Three", steps: [{ command: "one" }, { command: "two" }, { command: "three" }], stop_on_error: true },
-        { id: expect.any(String), name: "Disk", steps: [{ command: "free -h" }, { command: "df -h" }], stop_on_error: true },
+        { id: "q2", name: "Three", steps: [{ command: "one" }, { command: "two" }, { command: "three" }], stop_on_error: true, report_result: true },
+        { id: expect.any(String), name: "Disk", steps: [{ command: "free -h" }, { command: "df -h" }], stop_on_error: false, report_result: false },
       ],
     });
     // The chips follow the saved list.
@@ -773,7 +773,7 @@ describe("the quick commands editor", () => {
   });
 
   it("holds at most 50 commands and 20 steps", async () => {
-    quick = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, steps: Array.from({ length: 20 }, () => ({ command: "x" })), stop_on_error: true }));
+    quick = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, name: `C${i}`, steps: Array.from({ length: 20 }, () => ({ command: "x" })), stop_on_error: true, report_result: true }));
     const { dialog } = await openEditor();
     expect(dialog.getByRole("button", { name: "Add a command" })).toBeDisabled();
     expect(dialog.getAllByRole("button", { name: "Add a step" })[0]).toBeDisabled();

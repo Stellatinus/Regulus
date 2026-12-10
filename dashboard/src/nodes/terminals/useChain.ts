@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { QuickCommand } from "../../api";
-import { STEP_TIMEOUT_MS, stepLine, type ChainState } from "./terminalChain";
+import { STEP_TIMEOUT_MS, plainLines, stepLine, type ChainState } from "./terminalChain";
 import type { ChainListener, SessionState } from "./useTerminalSocket";
 
 // The progress of the quick-command chain of one terminal (terminalChain.ts
@@ -23,6 +23,13 @@ export function useChain(
   const runQuick = useCallback(
     async (command: QuickCommand) => {
       if (run.current || state !== "live") return;
+      if (!command.report_result) {
+        // No report: nothing is waited for and nothing can be shown. The steps
+        // are typed one after another at once, as if they were typed by hand
+        // (#722, option A).
+        sendBytes(plainLines(command));
+        return;
+      }
       let cancel: (why: "stopped" | "timeout") => void = () => {};
       run.current = { cancel: (why) => cancel(why) };
       const total = command.steps.length;

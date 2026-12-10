@@ -99,7 +99,9 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
                     ×
                   </Button>
                 </div>
-                <Checkbox labelClassName="quick-check" checked={c.stop_on_error} onChange={(e) => change(i, (x) => ({ ...x, stop_on_error: e.target.checked }))} label={t("nodes.terminal.quick.stopOnError")} />
+                <Checkbox labelClassName="quick-check" checked={c.report_result} onChange={(e) => change(i, (x) => ({ ...x, report_result: e.target.checked, stop_on_error: e.target.checked ? x.stop_on_error : false }))} label={t("nodes.terminal.quick.reportResult")} />
+                <Checkbox labelClassName="quick-check" checked={c.stop_on_error} disabled={!c.report_result} onChange={(e) => change(i, (x) => ({ ...x, stop_on_error: e.target.checked }))} label={t("nodes.terminal.quick.stopOnError")} />
+                {!c.report_result && <Hint>{t("nodes.terminal.quick.reportOff")}</Hint>}
                 <ol className="quick-steps" aria-label={`${t("nodes.terminal.quick.steps")}: ${name}`}>
                   {c.steps.map((s, j) => (
                     <li key={j}>
@@ -132,7 +134,7 @@ export function QuickCommandsEditor({ commands, onClose, onSaved }: { commands: 
         <Button
           className="quick-add"
           disabled={draft.length >= QUICK_MAX_COMMANDS}
-          onClick={() => setDraft((d) => [...d, { id: newId(), name: t("nodes.terminal.quick.newName"), steps: [{ command: "" }], stop_on_error: true }])}
+          onClick={() => setDraft((d) => [...d, { id: newId(), name: t("nodes.terminal.quick.newName"), steps: [{ command: "" }], stop_on_error: false, report_result: false }])}
         >
           {t("nodes.terminal.quick.add")}
         </Button>
