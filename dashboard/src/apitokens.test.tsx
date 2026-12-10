@@ -13,7 +13,7 @@ const manager = mk({ username: "root", permissions: ["servers.read", "tokens.cre
 const plain = mk({ username: "pat", role: "viewer", permissions: ["servers.read"] });
 
 const token = (over: Partial<ApiToken>): ApiToken => ({
-  id: 1, owner: "ana", name: "backup script", prefix: "rgt_ab12", permissions: ["servers.read"], created_at: now,
+  id: 1, owner: "ana", name: "backup script", note: "", prefix: "rgt_ab12", permissions: ["servers.read"], created_at: now,
   expires_at: later, last_used_at: null, revoked_at: null, ...over,
 });
 
@@ -73,8 +73,8 @@ describe("Account → API tokens (#417)", () => {
     expect(within(rows[3]).getByText("does not expire")).toBeInTheDocument();
     expect(within(rows[3]).getByText(/10\.0\.0\.5/)).toBeInTheDocument();
     expect(within(rows[0]).getByText("never used")).toBeInTheDocument();
-    // Only an active token can be revoked.
-    expect(within(rows[1]).queryByRole("button")).not.toBeInTheDocument();
+    // Only an active token can be revoked; Edit is always there.
+    expect(within(rows[1]).queryByRole("button", { name: /Revoke/ })).not.toBeInTheDocument();
     expect(within(rows[0]).getByRole("button", { name: "Revoke the token backup script" })).toBeInTheDocument();
   });
 
@@ -101,7 +101,7 @@ describe("Account → API tokens (#417)", () => {
 
     expect(await screen.findByTestId("token-secret")).toHaveTextContent("rgt_SECRETSECRETSECRET");
     expect(screen.getByTestId("token-curl")).toHaveTextContent(`${window.location.origin}/api/agents`);
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "ci", permissions: ["servers.read", "audit.read", "servers.manage"], expires_in_days: 30 });
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "ci", note: "", permissions: ["servers.read", "audit.read", "servers.manage"], expires_in_days: 30 });
     // The list is read again, and the secret goes when the user says so.
     await waitFor(() => expect(calls.filter((c) => c.method === "GET" && c.path === "/api/tokens").length).toBeGreaterThan(1));
     await user.click(screen.getByRole("button", { name: "I have copied it" }));

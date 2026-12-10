@@ -86,6 +86,35 @@ The complete list is in `internal/hub/openapi.yaml` (also served at `/api/openap
 - A token has its own rate limit: 20 requests a second with a burst of 100 by default, then `429` with `Retry-After`.
 - The two-factor policy of the owner applies: an owner who must set up two-factor first gets `403` until they do.
 
+## Rename, note and rotate
+
+A token can be renamed and given a note (up to 200 characters) at any time:
+`PATCH /api/tokens/{id}` with `{name, note}`. The change is audited
+(`api_token_changed`, with the fields that changed).
+
+**Rotate** makes a new token with the same name, note, permissions and life,
+shows its secret once, and lets the old one live for a grace period (24 hours
+by default, at most 7 days) before it ends:
+`POST /api/tokens/{id}/rotate` with `{grace_hours}`. The old token's expiry is
+moved to the end of the grace period (never past its original expiry), and the
+audit log records `api_token_rotated` with both prefixes. Use rotation to
+replace a token that is about to expire without a gap.
+
+**Revoke all of an account's tokens** in one call:
+`POST /api/users/{username}/tokens/revoke` (needs `tokens.manage`).
+
+## Activity of one token
+
+Each row links to **Recent activity** filtered by the token's prefix, so the
+entries `api_token_created`, `api_token_used`, `api_token_revoked`,
+`api_token_rotated` and `api_token_changed` of that token are one click away.
+The audit entry of a use carries the method and the path.
+
+## Expiry
+
+The list shows an "expires in N days" badge while a token is within 14 days of
+its end. An alert before expiry (`token_expiring`) is not implemented yet.
+
 ## Good practice
 
 - One token per program, named after it, with the smallest permissions and the shortest life that works.

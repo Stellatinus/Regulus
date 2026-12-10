@@ -1058,6 +1058,7 @@ export interface ApiToken {
   id: number;
   owner: string;
   name: string;
+  note: string;
   prefix: string;
   permissions: string[];
   created_at: string;
@@ -1086,6 +1087,7 @@ export const fetchTokens = (all = false, signal?: AbortSignal) =>
 
 export interface NewToken {
   name: string;
+  note?: string;
   permissions: string[];
   // Days; ignored with noExpiry.
   expiresInDays?: number;
@@ -1097,6 +1099,7 @@ export interface NewToken {
 export const createToken = (t: NewToken) =>
   request<ApiToken & { token: string }>("POST", "/api/tokens", {
     name: t.name,
+    note: t.note ?? "",
     permissions: t.permissions,
     ...(t.noExpiry
       ? { no_expiry: true }
@@ -1105,6 +1108,17 @@ export const createToken = (t: NewToken) =>
 
 export const revokeToken = (id: number) =>
   request<void>("DELETE", `/api/tokens/${id}`, {});
+
+export const updateToken = (id: number, name: string, note: string) =>
+  request<ApiToken>("PATCH", `/api/tokens/${id}`, { name, note });
+
+export const rotateToken = (id: number, graceHours = 24) =>
+  request<ApiToken & { token: string }>("POST", `/api/tokens/${id}/rotate`, {
+    grace_hours: graceHours,
+  });
+
+export const revokeAllTokens = (username: string) =>
+  request<{ revoked: number }>("POST", `/api/users/${encodeURIComponent(username)}/tokens/revoke`, {});
 
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {

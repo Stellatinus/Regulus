@@ -70,6 +70,8 @@ const (
 	EventAPITokenExpired    = "api_token_expired"
 	EventAPITokenAuthFailed = "api_token_auth_failed"
 	EventAPITokenUsed       = "api_token_used"
+	EventAPITokenChanged    = "api_token_changed"
+	EventAPITokenRotated    = "api_token_rotated"
 )
 
 // Permissions of the tokens, in permissions.go: PermTokensCreate and
@@ -89,6 +91,7 @@ type APIToken struct {
 	ID          int64      `json:"id"`
 	Owner       string     `json:"owner"`
 	Name        string     `json:"name"`
+	Note        string     `json:"note"`
 	Prefix      string     `json:"prefix"`
 	Permissions []string   `json:"permissions"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -140,7 +143,7 @@ type tokenRow struct {
 	created  time.Time
 }
 
-const tokenColumns = `t.id, t.user_id, u.username, t.name, t.prefix, t.permissions, t.created_at, t.expires_at, t.last_used_at, t.last_used_ip, t.revoked_at`
+const tokenColumns = `t.id, t.user_id, u.username, t.name, t.note, t.prefix, t.permissions, t.created_at, t.expires_at, t.last_used_at, t.last_used_ip, t.revoked_at`
 
 func scanToken(sc interface{ Scan(...any) error }) (APIToken, int64, error) {
 	var (
@@ -149,7 +152,7 @@ func scanToken(sc interface{ Scan(...any) error }) (APIToken, int64, error) {
 		perms, created             string
 		expires, lastUsed, revoked sql.NullString
 	)
-	if err := sc.Scan(&t.ID, &uid, &t.Owner, &t.Name, &t.Prefix, &perms, &created, &expires, &lastUsed, &t.LastUsedIP, &revoked); err != nil {
+	if err := sc.Scan(&t.ID, &uid, &t.Owner, &t.Name, &t.Note, &t.Prefix, &perms, &created, &expires, &lastUsed, &t.LastUsedIP, &revoked); err != nil {
 		return APIToken{}, 0, err
 	}
 	t.Permissions = splitPerms(perms)
@@ -175,16 +178,16 @@ func splitPerms(s string) []string {
 	return strings.Split(s, ",")
 }
 
-func (s store) createToken(ctx context.Context, userID int64, name, prefix, hash string, perms []string, now time.Time, expires *time.Time) (int64, error) {
+func (s store) createToken(ctx context.Context, userID int64, name, note, prefix, hash string, perms []string, now time.Time, expires *time.Time) (int64, error) {
 	var exp any
 	if expires != nil {
 		exp = expires.UTC().Format(timeLayout)
 	}
 	var id int64
 	err := s.db.QueryRowContext(ctx,
-		`INSERT INTO api_tokens (user_id, name, prefix, token_hash, permissions, created_at, expires_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-		userID, name, prefix, hash, strings.Join(perms, ","), now.UTC().Format(timeLayout), exp).Scan(&id)
+		`INSERT INTO api_tokens (user_id, name, note, prefix, token_hash, permissions, created_at, expires_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		userID, name, note, prefix, hash, strings.Join(perms, ","), now.UTC().Format(timeLayout), exp).Scan(&id)
 	return id, err
 }
 
@@ -274,6 +277,24 @@ func (s store) touchToken(ctx context.Context, id int64, now time.Time, ip strin
 func (s store) revokeToken(ctx context.Context, id int64, now time.Time) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, now.UTC().Format(timeLayout), id)
 	return err
+}
+
+func (s store) updateToken(ctx context.Context, id int64, name, note string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET name = ?, note = ? WHERE id = ?`, name, note, id)
+	return err
+}
+
+func (s store) expireToken(ctx context.Context, id int64, when time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)`, when.UTC().Format(timeLayout), id, when.UTC().Format(timeLayout))
+	return err
+}
+
+func (s store) revokeAllTokens(ctx context.Context, userID int64, now time.Time) (int64, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now.UTC().Format(timeLayout), userID)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // TokenRetention is how long a token that ended (revoked, or past its expiry)
@@ -371,6 +392,8 @@ func generateToken() (secret, hash, prefix string, err error) {
 // TokenRequest is what a user asks for when making a token.
 type TokenRequest struct {
 	Name string `json:"name"`
+	// Note is a short description of what the token is for (#780).
+	Note string `json:"note"`
 	// Permissions the token gets; empty means read only (everything the owner
 	// holds that ends in ".read").
 	Permissions []string `json:"permissions"`
@@ -387,6 +410,10 @@ func (s *Service) CreateToken(ctx context.Context, owner User, req TokenRequest)
 	name := strings.TrimSpace(req.Name)
 	if n := len([]rune(name)); n < 1 || n > maxTokenName {
 		return APIToken{}, "", inputErr("token_name_invalid", fmt.Sprintf("the token name must be 1 to %d characters", maxTokenName), "max", maxTokenName)
+	}
+	note := strings.TrimSpace(req.Note)
+	if len([]rune(note)) > 200 {
+		return APIToken{}, "", inputErr("token_note_invalid", "the note must be at most 200 characters", "max", 200)
 	}
 	perms := slices.Clone(req.Permissions)
 	if len(perms) == 0 {
@@ -437,12 +464,12 @@ func (s *Service) CreateToken(ctx context.Context, owner User, req TokenRequest)
 	if err != nil {
 		return APIToken{}, "", err
 	}
-	id, err := s.store.createToken(ctx, owner.ID, name, prefix, hash, perms, now, expires)
+	id, err := s.store.createToken(ctx, owner.ID, name, note, prefix, hash, perms, now, expires)
 	if err != nil {
 		return APIToken{}, "", err
 	}
-	s.audit(WithCode(ctx, CodeAPIToken, "name", name, "permissions", strings.Join(perms, ",")), owner.Username, EventAPITokenCreated, prefix, name)
-	return APIToken{ID: id, Owner: owner.Username, Name: name, Prefix: prefix, Permissions: perms, CreatedAt: now.UTC(), ExpiresAt: expires}, secret, nil
+	s.audit(WithCode(ctx, CodeAPIToken, "name", name, "note", note, "permissions", strings.Join(perms, ",")), owner.Username, EventAPITokenCreated, prefix, name)
+	return APIToken{ID: id, Owner: owner.Username, Name: name, Note: note, Prefix: prefix, Permissions: perms, CreatedAt: now.UTC(), ExpiresAt: expires}, secret, nil
 }
 
 // ListTokens returns the tokens of the user, or of everybody (all), which needs
@@ -472,6 +499,120 @@ func (s *Service) RevokeToken(ctx context.Context, by User, id int64) error {
 	}
 	s.audit(WithCode(ctx, CodeAPITokenName, "name", t.Name), by.Username, EventAPITokenRevoked, t.Prefix, t.Name)
 	return nil
+}
+
+// UpdateToken renames a token and changes its note (#780). The owner may; a
+// token manager may for anyone's token. A missing or foreign token is
+// "not found".
+func (s *Service) UpdateToken(ctx context.Context, by User, id int64, name, note string) (APIToken, error) {
+	t, uid, err := s.store.tokenByID(ctx, id)
+	if err != nil {
+		return APIToken{}, err
+	}
+	if uid != by.ID && !by.Can(PermTokensManage) {
+		return APIToken{}, ErrTokenNotFound
+	}
+	name = strings.TrimSpace(name)
+	if n := len([]rune(name)); n < 1 || n > maxTokenName {
+		return APIToken{}, inputErr("token_name_invalid", fmt.Sprintf("the token name must be 1 to %d characters", maxTokenName), "max", maxTokenName)
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > 200 {
+		return APIToken{}, inputErr("token_note_invalid", "the note must be at most 200 characters", "max", 200)
+	}
+	if err := s.store.updateToken(ctx, id, name, note); err != nil {
+		return APIToken{}, err
+	}
+	changed := []string{}
+	if t.Name != name {
+		changed = append(changed, "name")
+	}
+	if t.Note != note {
+		changed = append(changed, "note")
+	}
+	s.audit(WithCode(ctx, CodeAPITokenName, "name", name, "note", note, "fields", strings.Join(changed, ",")), by.Username, EventAPITokenChanged, t.Prefix, name)
+	t.Name, t.Note = name, note
+	return t, nil
+}
+
+// RotateToken makes a new token with the same name, note, permissions and life
+// as the old one, shows its secret once, and lets the old one live for the
+// grace period (default 24 hours) before it ends (#780).
+func (s *Service) RotateToken(ctx context.Context, by User, id int64, grace time.Duration) (APIToken, string, error) {
+	old, uid, err := s.store.tokenByID(ctx, id)
+	if err != nil {
+		return APIToken{}, "", err
+	}
+	if uid != by.ID && !by.Can(PermTokensManage) {
+		return APIToken{}, "", ErrTokenNotFound
+	}
+	if old.RevokedAt != nil {
+		return APIToken{}, "", inputErr("token_revoked", "a revoked token cannot be rotated")
+	}
+	if grace <= 0 {
+		grace = 24 * time.Hour
+	}
+	if grace > 7*24*time.Hour {
+		grace = 7 * 24 * time.Hour
+	}
+	owner := User{ID: uid, Username: old.Owner}
+	// Rebuild the owner's permissions from the database so the intersection
+	// stays correct.
+	u, err := s.userByID(ctx, uid)
+	if err == nil {
+		owner = u
+	}
+	req := TokenRequest{Name: old.Name, Note: old.Note, Permissions: slices.Clone(old.Permissions)}
+	if old.ExpiresAt == nil {
+		if !by.Can(PermTokensManage) {
+			return APIToken{}, "", inputErr("token_no_expiry_forbidden", "a token that never expires needs the permission to manage tokens")
+		}
+		req.NoExpiry = true
+	} else {
+		life := old.ExpiresAt.Sub(old.CreatedAt)
+		if life < 24*time.Hour {
+			life = 24 * time.Hour
+		}
+		req.ExpiresInDays = int(life.Hours() / 24)
+		if req.ExpiresInDays < 1 {
+			req.ExpiresInDays = 1
+		}
+		if req.ExpiresInDays > maxTokenDays {
+			req.ExpiresInDays = maxTokenDays
+		}
+	}
+	tok, secret, err := s.CreateToken(ctx, owner, req)
+	if err != nil {
+		return APIToken{}, "", err
+	}
+	// Let the old token live only for the grace period.
+	when := s.now().Add(grace)
+	if old.ExpiresAt != nil && old.ExpiresAt.Before(when) {
+		when = *old.ExpiresAt
+	}
+	if err := s.store.expireToken(ctx, old.ID, when); err != nil {
+		return APIToken{}, "", err
+	}
+	s.audit(WithCode(ctx, CodeAPIToken, "old", old.Prefix, "new", tok.Prefix, "grace_hours", strconv.Itoa(int(grace.Hours()))), by.Username, EventAPITokenRotated, old.Prefix, old.Name)
+	return tok, secret, nil
+}
+
+// RevokeAllTokens ends every token of an account. An administrator (or the
+// account itself) may. Returns how many were revoked.
+func (s *Service) RevokeAllTokens(ctx context.Context, by User, username string) (int, error) {
+	u, err := s.userByName(ctx, username)
+	if err != nil {
+		return 0, ErrTokenNotFound
+	}
+	if u.ID != by.ID && !by.Can(PermTokensManage) {
+		return 0, ErrTokenNotFound
+	}
+	n, err := s.store.revokeAllTokens(ctx, u.ID, s.now())
+	if err != nil {
+		return 0, err
+	}
+	s.audit(WithCode(ctx, CodeAPIToken, "account", username, "count", strconv.Itoa(int(n))), by.Username, EventAPITokenRevoked, "", fmt.Sprintf("revoked %d tokens of %s", n, username))
+	return int(n), nil
 }
 
 // bearerOf returns the token of an Authorization header, and whether the
@@ -612,7 +753,10 @@ func tokenRoutes(s *Service) []Route {
 	return []Route{
 		{"GET /api/tokens", RequireAnyPermission(own, http.HandlerFunc(s.handleListTokens))},
 		{"POST /api/tokens", RequirePermission(PermTokensCreate, s.RequireStepUp(RequireJSON(http.HandlerFunc(s.handleCreateToken))))},
+		{"PATCH /api/tokens/{id}", RequireAnyPermission(own, RequireJSON(http.HandlerFunc(s.handleUpdateToken)))},
+		{"POST /api/tokens/{id}/rotate", RequireAnyPermission(own, s.RequireStepUp(RequireJSON(http.HandlerFunc(s.handleRotateToken))))},
 		{"DELETE /api/tokens/{id}", RequireAnyPermission(own, RequireJSON(http.HandlerFunc(s.handleRevokeToken)))},
+		{"POST /api/users/{username}/tokens/revoke", RequirePermission(PermTokensManage, RequireJSON(http.HandlerFunc(s.handleRevokeAllTokens)))},
 	}
 }
 
@@ -664,4 +808,62 @@ func (s *Service) handleRevokeToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Service) handleUpdateToken(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.fail(w, ErrTokenNotFound)
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+		Note string `json:"note"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	user, _ := UserFrom(r.Context())
+	tok, err := s.UpdateToken(r.Context(), user, id, body.Name, body.Note)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, tok)
+}
+
+func (s *Service) handleRotateToken(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.fail(w, ErrTokenNotFound)
+		return
+	}
+	var body struct {
+		GraceHours int `json:"grace_hours"`
+	}
+	_ = readJSON(w, r, &body)
+	grace := time.Duration(body.GraceHours) * time.Hour
+	user, _ := UserFrom(r.Context())
+	tok, secret, err := s.RotateToken(r.Context(), user, id, grace)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		APIToken
+		Token string `json:"token"`
+	}{tok, secret})
+}
+
+func (s *Service) handleRevokeAllTokens(w http.ResponseWriter, r *http.Request) {
+	username := r.PathValue("username")
+	var body struct{}
+	_ = readJSON(w, r, &body)
+	user, _ := UserFrom(r.Context())
+	n, err := s.RevokeAllTokens(r.Context(), user, username)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]int{"revoked": n})
 }

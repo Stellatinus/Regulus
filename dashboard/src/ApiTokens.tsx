@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from "react";
-import { can, createToken, fetchTokens, revokeToken, TOKEN_FORBIDDEN_PERMISSIONS, type ApiToken } from "./api";
+import { can, createToken, fetchTokens, revokeToken, updateToken, rotateToken, TOKEN_FORBIDDEN_PERMISSIONS, type ApiToken } from "./api";
 import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
@@ -32,6 +32,8 @@ export function ApiTokens() {
   const [error, setError] = useState("");
   const [secret, setSecret] = useState<{ name: string; token: string } | null>(null);
   const [making, setMaking] = useState(false);
+  const [editing, setEditing] = useState<ApiToken | null>(null);
+  const [rotating, setRotating] = useState(false);
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const curlLine = secret ? `curl -H "Authorization: Bearer ${secret.token}" ${origin}/api/agents` : "";
 
@@ -43,6 +45,31 @@ export function ApiTokens() {
       setError(errorMessage(err));
     }
     reload();
+  };
+
+  const saveEdit = async (tk: ApiToken, name: string, note: string) => {
+    setError("");
+    try {
+      await updateToken(tk.id, name, note);
+      setEditing(null);
+      reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const doRotate = async (tk: ApiToken) => {
+    setError("");
+    setRotating(true);
+    try {
+      const made = await rotateToken(tk.id, 24);
+      setSecret({ name: made.name, token: made.token });
+      reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setRotating(false);
+    }
   };
 
   return (
@@ -127,7 +154,18 @@ export function ApiTokens() {
               render: (tk) => tk.permissions.map((p) => permissionText(t, p, p)).join(", "),
             },
             { key: "created", header: t("account.tokens.created"), render: (tk) => formatAgo(tk.created_at, undefined, t) },
-            { key: "expires", header: t("account.tokens.expires"), render: (tk) => (tk.expires_at ? formatAgo(tk.expires_at, undefined, t) : t("account.tokens.noExpiry")) },
+            {
+              key: "expires",
+              header: t("account.tokens.expires"),
+              render: (tk) => {
+                const base = tk.expires_at ? formatAgo(tk.expires_at, undefined, t) : t("account.tokens.noExpiry");
+                if (tk.expires_at && stateOf(tk) === "active") {
+                  const days = Math.ceil((Date.parse(tk.expires_at) - Date.now()) / 86400_000);
+                  if (days <= 14) return <>{base} <StatusBadge variant="pill" tone="warn">{t("account.tokens.expiresIn", { days })}</StatusBadge></>;
+                }
+                return base;
+              },
+            },
             {
               key: "lastUsed",
               header: t("account.tokens.lastUsed"),
@@ -151,15 +189,27 @@ export function ApiTokens() {
           actions={{
             header: t("account.sessions.actions"),
             name: (tk) => tk.name,
-            render: (tk) =>
-              stateOf(tk) === "active" ? (
-                <ConfirmButton
-                  label={t("account.tokens.revokeNamed", { name: tk.name })}
-                  message={t("account.tokens.revokeConfirm", { name: tk.name })}
-                  confirmLabel={t("account.tokens.revokeYes")}
-                  onConfirm={() => void revoke(tk)}
-                />
-              ) : undefined,
+            render: (tk) => (
+              <>
+                <Button variant="action" onClick={() => setEditing(tk)}>
+                  {t("account.tokens.edit")}
+                </Button>
+                {stateOf(tk) === "active" && (
+                  <Button variant="action" disabled={rotating} onClick={() => void doRotate(tk)}>
+                    {t("account.tokens.rotate")}
+                  </Button>
+                )}
+                {stateOf(tk) === "active" && (
+                  <ConfirmButton
+                    label={t("account.tokens.revokeNamed", { name: tk.name })}
+                    message={t("account.tokens.revokeConfirm", { name: tk.name })}
+                    confirmLabel={t("account.tokens.revokeYes")}
+                    onConfirm={() => void revoke(tk)}
+                  />
+                )}
+                <a href={`#/users/activity?q=${encodeURIComponent(tk.prefix)}`}>{t("account.tokens.activity")}</a>
+              </>
+            ),
           }}
         />
       )}
@@ -173,7 +223,37 @@ export function ApiTokens() {
           }}
         />
       )}
+      {editing && (
+        <EditToken token={editing} onClose={() => setEditing(null)} onSave={(name, note) => void saveEdit(editing, name, note)} />
+      )}
     </Card>
+  );
+}
+
+function EditToken({ token, onClose, onSave }: { token: ApiToken; onClose: () => void; onSave: (name: string, note: string) => void }) {
+  const t = useT();
+  const [name, setName] = useState(token.name);
+  const [note, setNote] = useState(token.note);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) return setError(t("account.tokens.newNoName"));
+    if (note.trim().length > 200) return setError(t("account.tokens.noteHint"));
+    setError("");
+    setBusy(true);
+    onSave(name.trim(), note.trim());
+    setBusy(false);
+  };
+  return (
+    <Dialog title={t("account.tokens.editTitle")} onClose={onClose} onSubmit={submit} busy={busy} error={error || undefined} submitLabel={t("account.tokens.save")} cancelLabel={t("account.tokens.cancel")} submitVariant="primary">
+      <Field label={t("account.tokens.newName")}>
+        <Input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label={t("account.tokens.note")} hint={t("account.tokens.noteHint")}>
+        <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+    </Dialog>
   );
 }
 
@@ -190,6 +270,7 @@ function NewToken({ onMade, onClose }: { onMade: (name: string, token: string) =
   // read-only ones are ticked, which is what the hub gives by default.
   const offered = (user?.permissions ?? []).filter((p) => !TOKEN_FORBIDDEN_PERMISSIONS.includes(p));
   const [name, setName] = useState("");
+  const [note, setNote] = useState("");
   const [picked, setPicked] = useState<string[]>(() => offered.filter((p) => p.endsWith(".read")));
   const [days, setDays] = useState("90");
   const [never, setNever] = useState(false);
@@ -205,7 +286,7 @@ function NewToken({ onMade, onClose }: { onMade: (name: string, token: string) =
     setError("");
     setBusy(true);
     try {
-      const made = await createToken({ name: name.trim(), permissions: picked, expiresInDays: n, noExpiry: never });
+      const made = await createToken({ name: name.trim(), note: note.trim(), permissions: picked, expiresInDays: n, noExpiry: never });
       onMade(made.name, made.token);
     } catch (err) {
       setError(errorMessage(err));
@@ -228,6 +309,9 @@ function NewToken({ onMade, onClose }: { onMade: (name: string, token: string) =
     >
       <Field label={t("account.tokens.newName")}>
         <Input value={name} maxLength={64} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label={t("account.tokens.note")} hint={t("account.tokens.noteHint")}>
+        <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <fieldset>
         <legend>{t("account.tokens.newPermissions")}</legend>
