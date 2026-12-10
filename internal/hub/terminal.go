@@ -232,9 +232,9 @@ func (s *ticketStore) redeem(token string, userID int64, agentID, session string
 
 // terminalSession is one live terminal, from the moment it is admitted.
 type terminalSession struct {
-	id      uint64
-	userID  int64
-	user    string
+	id     uint64
+	userID int64
+	user   string
 	// session is the login session the ticket was bound to (the token hash,
 	// as auth.SessionID returns it), so a revocation can tell whether this
 	// terminal still has a session and its permission.

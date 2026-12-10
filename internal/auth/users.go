@@ -105,7 +105,7 @@ func (s *Service) UpdateUser(ctx context.Context, by User, username string, ch U
 		if err := s.store.setDisabled(ctx, target.ID, *ch.Disabled); err != nil {
 			return User{}, err
 		}
-					event := EventUserEnabled
+		event := EventUserEnabled
 		if *ch.Disabled {
 			event = EventUserDisabled
 			if err := s.store.deleteSessionsOf(ctx, target.ID, ""); err != nil {
