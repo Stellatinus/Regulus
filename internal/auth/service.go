@@ -59,6 +59,7 @@ type Service struct {
 	terminalHTTP bool
 	rolePerms    map[string]cachedPerms // permissions per role, cleared when a role changes
 	tokens       *tokenState            // what the API tokens keep in memory (apitoken.go)
+	revocations  func(Revocation)       // told when a session ends or permissions change
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -279,23 +280,32 @@ func (s *Service) SessionCheck(r *http.Request, permission string) func(context.
 		token = c.Value
 	}
 	return func(ctx context.Context) bool {
-		if token == "" {
-			return false
-		}
-		u, _, _, err := s.store.sessionUser(ctx, hashToken(token), s.now())
-		if errors.Is(err, ErrUnauthenticated) {
-			return false
-		}
-		if err != nil {
-			return true
-		}
-		set, _, err := s.permsOfRole(ctx, u.Role)
-		if err != nil {
-			return true
-		}
-		u.Permissions = set.list()
-		return u.Can(permission) && !s.MustEnroll(ctx, u)
+		return s.SessionAllows(ctx, hashToken(token), permission)
 	}
+}
+
+// SessionAllows reports whether a login session (by its token hash, as
+// SessionID returns it) still exists and its user still holds permission. A
+// database error is not a verdict: it says "still allowed", so that a short
+// outage does not cut every live connection. It is what the revocation events
+// use to close a terminal when its session ends or its permission is lost.
+func (s *Service) SessionAllows(ctx context.Context, tokenHash, permission string) bool {
+	if tokenHash == "" {
+		return false
+	}
+	u, _, _, err := s.store.sessionUser(ctx, tokenHash, s.now())
+	if errors.Is(err, ErrUnauthenticated) {
+		return false
+	}
+	if err != nil {
+		return true
+	}
+	set, _, err := s.permsOfRole(ctx, u.Role)
+	if err != nil {
+		return true
+	}
+	u.Permissions = set.list()
+	return u.Can(permission) && !s.MustEnroll(ctx, u)
 }
 
 // Logout ends the session of the token. An unknown token is not an error.
@@ -303,7 +313,17 @@ func (s *Service) Logout(ctx context.Context, token string) error {
 	if token == "" {
 		return nil
 	}
-	return s.store.deleteSession(ctx, hashToken(token))
+	hash := hashToken(token)
+	// The account is read before the row goes, so that its live terminals can
+	// be ended at once; an unknown session has no owner and nothing to end.
+	userID, _ := s.store.sessionOwner(ctx, hash)
+	if err := s.store.deleteSession(ctx, hash); err != nil {
+		return err
+	}
+	if userID != 0 {
+		s.revoke(Revocation{UserID: userID, Reason: "logout"})
+	}
+	return nil
 }
 
 func (s *Service) newSession(ctx context.Context, userID int64, now time.Time) (string, time.Time, error) {

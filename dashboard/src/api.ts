@@ -2350,6 +2350,10 @@ export interface QuickCommand {
   name: string;
   steps: { command: string }[];
   stop_on_error: boolean;
+  // report_result adds the hidden status report after each step, so the chain
+  // can show a result; off types the steps as written, one after another, with
+  // no result (#722).
+  report_result: boolean;
 }
 
 // The limits the hub checks, so the editor can say what is wrong before it asks.
