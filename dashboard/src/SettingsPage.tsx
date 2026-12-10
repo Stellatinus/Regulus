@@ -52,7 +52,7 @@ const svg = (d: ReactNode) => (
 
 const ITEMS: Item[] = [
   { id: "account", label: "settings.cat.account", group: "personal", icon: svg(<><circle cx="10" cy="7" r="3.2" /><path d="M4.2 16.2c1.2-2.6 3.5-3.9 5.8-3.9s4.6 1.3 5.8 3.9" /></>), render: () => <AccountTab /> },
-  { id: "api", label: "account.apiReference.title", group: "personal", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6 8h8M6 11h5" /></>), render: () => <ApiReference /> },
+  { id: "api", label: "account.apiReference.title", group: "personal", permission: "tokens.create", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6 8h8M6 11h5" /></>), render: () => <ApiReference /> },
   { id: "timezone", label: "settings.cat.timezone", group: "personal", icon: svg(<><circle cx="10" cy="10" r="6.5" /><path d="M10 6v4.2l2.8 1.6" /></>), render: () => <TimezoneTab /> },
   { id: "appearance", label: "settings.cat.appearance", group: "personal", icon: svg(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 0 0 13V3.5Z" fill="currentColor" fillOpacity="0.25" /></>), render: () => <AppearanceTab /> },
   { id: "lab", label: "settings.cat.lab", group: "personal", redesign: true, icon: svg(<path d="M8 3.5h4M9 3.5v4.2L4.8 15a1.4 1.4 0 0 0 1.2 2h8a1.4 1.4 0 0 0 1.2-2L11 7.7V3.5M6.8 12h6.4" />), render: () => <LabTab /> },
