@@ -144,6 +144,8 @@ export const users = {
   "users.event.terminal_opened": "terminal opened",
   "users.event.terminal_closed": "terminal closed",
   "users.event.terminal_denied": "terminal refused",
+  "users.perm.storage.migrate":
+    "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch (asks for the password again)",
   "users.perm.apps.manage":
     "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps (asks for the password again)",
   "users.perm.servers.power":
@@ -162,6 +164,11 @@ export const users = {
   "users.event.backup_created": "backup created",
   "users.event.backup_downloaded": "backup downloaded",
   "users.event.backup_failed": "backup failed",
+  "users.event.database_migration_started": "database move started",
+  "users.event.database_migration_verified": "database move verified",
+  "users.event.database_migration_failed": "database move failed",
+  "users.event.database_migration_cancelled": "database move cancelled",
+  "users.event.database_switch_prepared": "database switch prepared",
   "users.event.alert_opened": "alert opened",
   "users.event.alert_resolved": "alert resolved",
   "users.event.alert_acknowledged": "alert acknowledged",
@@ -302,6 +309,9 @@ export const users = {
   "users.detail.code.backup_created": "{tables} tables, {size}",
   "users.detail.code.backup_downloaded": "{size}",
   "users.detail.code.backup_failed": "see the hub log for the reason",
+  "users.detail.code.database_migration": "from {from} to {to}",
+  "users.detail.code.database_migration_verified": "from {from} to {to}: {rows} rows in {tables} tables",
+  "users.detail.code.database_migration_failed": "nothing was changed; see the hub log for the reason",
   "users.detail.code.alert_opened": "{condition} on {server} ({severity})",
   "users.detail.code.alert_resolved": "{condition} on {server}: {reason}",
   "users.detail.code.alert_acknowledged": "{condition} on {server}",

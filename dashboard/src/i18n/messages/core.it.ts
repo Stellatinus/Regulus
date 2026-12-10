@@ -51,6 +51,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "database.down":
     "Il database non risponde. Accesso e gran parte delle pagine non funzioneranno finché non torna disponibile. L'hub resta in funzione e si riconnette da solo.",
   "database.recovered": "Il database risponde di nuovo.",
+  "database.maintenance":
+    "L'hub è in manutenzione: sta spostando il database. Le pagine si possono leggere ma le modifiche sono rifiutate, e i server si ricollegano da soli quando ha finito.",
 
   "request.failed": "L'hub ha risposto {status} a {method} {path}, senza una spiegazione.",
   "request.notJson": "La risposta a {method} {path} non è JSON ({type}); potrebbe esserci di mezzo un proxy o un captive portal.",
@@ -90,6 +92,11 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.invalid_range": "L'intervallo di tempo non è valido.",
   "hub.error.too_many_points": "L'intervallo conterrebbe troppi punti: scegli un intervallo più breve.",
   "hub.error.history_off": "L'hub non conserva uno storico delle metriche: le due fasce sono disattivate nelle sue impostazioni.",
+  "hub.error.maintenance": "L'hub è in manutenzione mentre sposta il database: le modifiche sono rifiutate finché non ha finito.",
+  "hub.error.migration_unavailable": "Lo spostamento del database non è disponibile su questo hub.",
+  "hub.error.migration_busy": "Uno spostamento del database è già in corso.",
+  "hub.error.migration_checks_failed": "Un controllo non è riuscito: non è stato copiato nulla. Esegui i controlli per vedere quale.",
+  "hub.error.migration_not_verified": "Non c'è una copia verificata a cui passare.",
   "hub.error.backup_busy": "Un backup è in corso: riprova tra un momento.",
   "hub.error.backup_failed": "Non è stato possibile fare il backup. Il motivo è nel log dell'hub.",
   "hub.error.passphrase_short": "La passphrase deve avere almeno 12 caratteri.",

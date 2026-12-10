@@ -1121,6 +1121,10 @@ label.choice input {
   border-left: 4px solid var(--crit);
 }
 
+.banner-warn {
+  border-left: 4px solid var(--warn);
+}
+
 .banner-ok {
   border-left: 4px solid var(--ok);
   color: var(--ok);

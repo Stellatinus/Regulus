@@ -162,6 +162,11 @@ type agentServer struct {
 	// for follows it (power.go). It must not block.
 	connChanged func(agentID string, connected bool)
 
+	// maintenance is set while the hub moves its database (#124): new
+	// streams are refused with Unavailable and the open ones were ended, so
+	// no agent writes to the database during the copy.
+	maintenance atomic.Bool
+
 	mu       sync.Mutex
 	sessions map[string]*session
 	rejected map[string]Rejection // by agent id, only for agents with a certificate
@@ -221,7 +226,11 @@ type session struct {
 	replaced chan struct{} // closed when a newer connection takes over the agent id
 	revoked  chan struct{} // closed when the agent is revoked
 	revokeMu sync.Once
-	done     chan struct{} // closed when the stream ends
+	// paused is closed when the hub goes into maintenance (#124): the stream
+	// ends with Unavailable and the agent connects again by itself.
+	paused    chan struct{}
+	pauseOnce sync.Once
+	done      chan struct{} // closed when the stream ends
 
 	pendingMu sync.Mutex
 	pending   map[string]chan *agentv1.CommandResult
@@ -262,6 +271,9 @@ func newAgentServer(log *slog.Logger) *agentServer {
 func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessage, agentv1.HubMessage]) error {
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
+	if s.maintenance.Load() {
+		return status.Error(codes.Unavailable, errMaintenanceAgent)
+	}
 
 	hello, err := s.readHello(ctx, stream)
 	if err != nil {
@@ -429,6 +441,8 @@ func (s *agentServer) serve(ctx context.Context, stream grpc.BidiStreamingServer
 			return status.Error(codes.AlreadyExists, "replaced by a newer connection of the same agent")
 		case <-sess.revoked:
 			return status.Error(codes.PermissionDenied, "this agent was revoked")
+		case <-sess.paused:
+			return status.Error(codes.Unavailable, errMaintenanceAgent)
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -549,6 +563,7 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),
 		revoked:  make(chan struct{}),
+		paused:   make(chan struct{}),
 		done:     make(chan struct{}),
 		pending:  map[string]chan *agentv1.CommandResult{},
 	}
@@ -556,6 +571,9 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 	s.mu.Lock()
 	old := s.sessions[id]
 	s.sessions[id] = sess
+	if s.maintenance.Load() { // went into maintenance during the handshake
+		sess.pauseOnce.Do(func() { close(sess.paused) })
+	}
 	delete(s.rejected, id)
 	s.notifyLocked(connEvent{Info: sess.info, Connected: true})
 	s.mu.Unlock()
@@ -592,6 +610,27 @@ func (s *agentServer) recheckDisks(id string) {
 		sess.diskRecheck.Store(true)
 	}
 }
+
+// errMaintenanceAgent is what an agent is told while the hub moves its
+// database. Unavailable makes it retry with its usual backoff.
+const errMaintenanceAgent = "the hub is in maintenance (moving its database): connect again later"
+
+// pause ends every agent stream and refuses new ones until resume (#124).
+func (s *agentServer) pause() {
+	s.maintenance.Store(true)
+	s.mu.Lock()
+	sessions := make([]*session, 0, len(s.sessions))
+	for _, sess := range s.sessions {
+		sessions = append(sessions, sess)
+	}
+	s.mu.Unlock()
+	for _, sess := range sessions {
+		sess.pauseOnce.Do(func() { close(sess.paused) })
+	}
+}
+
+// resume lets agents connect again.
+func (s *agentServer) resume() { s.maintenance.Store(false) }
 
 // disconnect ends the connection of a revoked agent.
 func (s *agentServer) disconnect(id string) {

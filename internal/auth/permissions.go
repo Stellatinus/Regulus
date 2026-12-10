@@ -67,6 +67,12 @@ const (
 	// it, operator and viewer do not, and a custom role may be given it. Every
 	// change also needs a recent proof of the password.
 	PermAppsManage = "apps.manage"
+	// PermStorageMigrate: move the hub's data to the other database backend
+	// (#124). It puts the hub in maintenance and prepares a change of the
+	// database the whole hub runs on, so it is for administrators: the
+	// built-in admin has it, operator and viewer do not. Starting a move and
+	// preparing the switch also need a recent proof of the password.
+	PermStorageMigrate = "storage.migrate"
 )
 
 var catalogue = []Permission{
@@ -88,6 +94,7 @@ var catalogue = []Permission{
 	{PermTerminalOpen, "Open a terminal on a server from the browser, on the servers that turned SSH access on"},
 	{PermServersPower, "Restart or shut down a server from its node window"},
 	{PermAppsManage, "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps on the hub's machine"},
+	{PermStorageMigrate, "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 }
 

@@ -80,6 +80,11 @@ const (
 	CodeNodePowerResult    = "node_power_result"    // action, outcome: accepted, failed or connection_lost
 	CodeNodePowerDenied    = "node_power_denied"    // reason
 
+	// Moving the database (#124).
+	CodeDatabaseMigration         = "database_migration"          // from, to
+	CodeDatabaseMigrationVerified = "database_migration_verified" // from, to, rows, tables
+	CodeDatabaseMigrationFailed   = "database_migration_failed"   // the reason is in the hub's log
+
 	// Backups made from the dashboard (#418).
 	CodeBackupCreated    = "backup_created"    // size, tables
 	CodeBackupDownloaded = "backup_downloaded" // size

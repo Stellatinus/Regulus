@@ -13,15 +13,15 @@ Regulus v0.3.0  Hub ● in esecuzione
    a  Disattiva gli agent remoti
       Svuota agent_listen nel file e riavvia l'hub: i server remoti si scollegano e restano registr…
       non disponibile: sono stati attivati dalla dashboard, che tiene l'indirizzo nel database dell…
+   d  Sposta il database sull'altro backend
+      Copia tutti i dati dell'hub da SQLite a PostgreSQL o viceversa, li verifica tabella per tabel…
+      non disponibile: l'hub deve essere in esecuzione e la console deve girare come root o come ut…
 
  Aggiungere un server
  Gli agent remoti sono attivi. Sul nuovo server l'installer richiede:
  Indirizzo dell'hub  192.168.1.20:8443
  Impronta della CA   visibile mentre l'hub è in esecuzione
  Token: crealo nella dashboard, Server → Aggiungi un server (mostra il comando completo).
-
-
-
 
 
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DatabaseBanner } from "./DatabaseBanner";
 
 // database makes the fake hub answer /api/database with the given state, or fail.
-let answer: { ok: boolean } | "fail" = { ok: true };
+let answer: { ok: boolean; maintenance?: boolean } | "fail" = { ok: true };
 let asked = 0;
 
 beforeEach(() => {
@@ -54,6 +54,19 @@ describe("DatabaseBanner", () => {
 
     // The good news goes away by itself.
     await tick(15_000);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says the hub is in maintenance while it moves its database, then goes away", async () => {
+    render(<DatabaseBanner />);
+    await tick(0);
+    answer = { ok: true, maintenance: true };
+    await tick(10_000);
+    expect(screen.getByRole("status")).toHaveTextContent("The hub is in maintenance");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    answer = { ok: true };
+    await tick(10_000);
     expect(screen.queryByRole("status")).toBeNull();
   });
 

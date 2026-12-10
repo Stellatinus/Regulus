@@ -2,7 +2,9 @@ import { useState } from "react";
 import { fetchDatabaseStatus } from "../api";
 import { Button, Card, Notice } from "../components";
 import { useT } from "../i18n";
+import { useCan } from "../session";
 import { ConfigTab } from "./ConfigTab";
+import { DatabaseMigration } from "./DatabaseMigration";
 
 type Result = { kind: "ok" | "down" | "unreachable"; at: Date };
 
@@ -13,8 +15,10 @@ type Result = { kind: "ok" | "down" | "unreachable"; at: Date };
 // is not a probe of its own and does not validate the configuration (that is
 // `regulus db check`, #884). The reason it does not answer stays in the hub's
 // log, regulus status and the console, as for the banner (DatabaseBanner).
+// Who holds storage.migrate also sees the move to the other database (#124).
 export function DatabaseTab() {
   const t = useT();
+  const canMigrate = useCan("storage.migrate");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
 
@@ -59,6 +63,7 @@ export function DatabaseTab() {
           </p>
         )}
       </Card>
+      {canMigrate && <DatabaseMigration />}
     </>
   );
 }

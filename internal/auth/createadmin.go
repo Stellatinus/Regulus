@@ -22,6 +22,24 @@ const (
 	EventBackupFailed = "backup_failed"
 )
 
+// The audit events of moving the database to the other backend (#124). None
+// carries the target's password.
+const (
+	// EventDatabaseMigrationStarted: the checks passed and the copy started.
+	EventDatabaseMigrationStarted = "database_migration_started"
+	// EventDatabaseMigrationVerified: the copy is complete and verified.
+	EventDatabaseMigrationVerified = "database_migration_verified"
+	// EventDatabaseMigrationFailed: the copy or its verification failed; the
+	// target is as it was (the reason is in the hub's log).
+	EventDatabaseMigrationFailed = "database_migration_failed"
+	// EventDatabaseMigrationCancelled: the person left the maintenance mode
+	// without switching.
+	EventDatabaseMigrationCancelled = "database_migration_cancelled"
+	// EventDatabaseSwitchPrepared: the switch was confirmed and prepared for
+	// regulus db switch.
+	EventDatabaseSwitchPrepared = "database_switch_prepared"
+)
+
 // RecordRestore writes the audit entry of a restore: when the backup was made
 // (backupTime) and by which release (version). The actor is the console.
 func RecordRestore(ctx context.Context, db *sql.DB, log *slog.Logger, backupTime time.Time, version string) {

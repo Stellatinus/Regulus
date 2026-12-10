@@ -77,6 +77,10 @@ type Hub struct {
 	closeErr  error
 
 	dbState dbHealth
+	// maint is set while the hub moves its database (#124); migration is
+	// that move (dbmigrate_api.go).
+	maint     atomic.Bool
+	migration migrationJob
 	// stats are the counters of GET /metrics (#389).
 	stats *Stats
 	// demoted is set when another hub took the active-hub lock of the
@@ -485,7 +489,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Migration: h, Maintenance: h.InMaintenance}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -526,6 +530,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	// are stopped (SIGTERM, then SIGKILL) before Serve returns.
 	defer h.startPlugins(ctx)()
 
+	h.discardStalePending()
 	stopLocal, socketProblem := h.serveLocal(ln.Addr().String())
 	defer stopLocal()
 	h.updates.SetStatusSocket(socketProblem)
@@ -738,6 +743,12 @@ type Deps struct {
 	// Backup makes the backup downloaded from the dashboard (#418). May be nil:
 	// the endpoint then answers 404.
 	Backup BackupControl
+	// Migration moves the database to the other backend (#124). May be nil:
+	// the routes then answer 404 migration_unavailable.
+	Migration MigrationControl
+	// Maintenance reports whether the hub refuses changes because it moves
+	// its database. Nil means never.
+	Maintenance func() bool
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
@@ -768,6 +779,7 @@ func apiRoutes(d Deps) []route {
 	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
+	mg := migrationHandlers{m: d.Migration}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
 	need := func(permission string, next http.Handler) http.Handler {
@@ -849,6 +861,11 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/updates/apt/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(ap.apply)))), needsAuth: true},
 		{pattern: "POST /api/updates/apt/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.stop))), needsAuth: true},
 		{pattern: "POST /api/backup", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.create)))), needsAuth: true},
+		{pattern: "GET /api/database/migration", handler: need(auth.PermStorageMigrate, http.HandlerFunc(mg.status)), needsAuth: true},
+		{pattern: "POST /api/database/migration/check", handler: need(auth.PermStorageMigrate, auth.RequireJSON(http.HandlerFunc(mg.check))), needsAuth: true},
+		{pattern: "POST /api/database/migration", handler: need(auth.PermStorageMigrate, stepUp(auth.RequireJSON(http.HandlerFunc(mg.start)))), needsAuth: true},
+		{pattern: "POST /api/database/migration/cancel", handler: need(auth.PermStorageMigrate, auth.RequireJSON(http.HandlerFunc(mg.cancel))), needsAuth: true},
+		{pattern: "POST /api/database/migration/switch", handler: need(auth.PermStorageMigrate, stepUp(auth.RequireJSON(http.HandlerFunc(mg.prepare)))), needsAuth: true},
 		{pattern: "GET /api/alerts", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.list)), needsAuth: true},
 		{pattern: "GET /api/alerts/channels", handler: need(auth.PermAlertsManage, http.HandlerFunc(ch.list)), needsAuth: true},
 		{pattern: "POST /api/alerts/channels", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.create)))), needsAuth: true},
@@ -885,11 +902,17 @@ func NewHandler(d Deps) http.Handler {
 	// cannot check a session, so nobody could be told through an endpoint that
 	// needs a login. It carries one boolean and nothing else: the reason, the
 	// address and the user stay in the log, regulus status and the console.
+	// "maintenance" is added only while the hub moves its database (#124), so
+	// the page can say why changes are refused.
 	mux.HandleFunc("GET /api/database", func(w http.ResponseWriter, _ *http.Request) {
 		ok := d.DatabaseProblem == nil || d.DatabaseProblem() == ""
+		body := map[string]bool{"ok": ok}
+		if d.Maintenance != nil && d.Maintenance() {
+			body["maintenance"] = true
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		_ = json.NewEncoder(w).Encode(map[string]bool{"ok": ok})
+		_ = json.NewEncoder(w).Encode(body)
 	})
 
 	// /metrics is not under /api/ and not behind a login: a scraper cannot
@@ -929,7 +952,7 @@ func NewHandler(d Deps) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return withSecurityHeaders(mux)
+	return withSecurityHeaders(maintenanceGuard(d.Maintenance, mux))
 }
 
 // stillAllowed makes the check an open stream repeats (see streamHandler); nil
