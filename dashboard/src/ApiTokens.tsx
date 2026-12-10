@@ -44,7 +44,7 @@ export function ApiTokens() {
     <Card as="section" variant="ruled" headingId="tokens-heading" title={t("account.tokens.title")} actions={<Tag variant="redesign" title={t("settings.redesign.note")}>{t("settings.redesign")}</Tag>}>
       <p>{t("account.tokens.desc")}</p>
       <p>
-        <a href="/api/openapi.yaml" target="_blank" rel="noreferrer">
+        <a href="#/settings/api">
           {t("account.tokens.reference")}
         </a>{" "}
         <span className="hint">{t("account.tokens.referenceHint")}</span>
