@@ -85,6 +85,15 @@ const (
 	CodeBackupDownloaded = "backup_downloaded" // size
 	CodeBackupFailed     = "backup_failed"     // the reason is never a system text: see the log
 
+	// Kept, scheduled and pre-update backups and the restore from the
+	// dashboard (#651).
+	CodeBackupKept             = "backup_kept"              // kind, file, tables, size
+	CodeBackupKeptFailed       = "backup_kept_failed"       // kind
+	CodeBackupDeleted          = "backup_deleted"           // file
+	CodeBackupScheduleChanged  = "backup_schedule_changed"  // enabled, time, keep, passphrase: kept, set or removed
+	CodeBackupRestoreRequested = "backup_restore_requested" // file, time, version
+	CodeBackupRestoreFailed    = "backup_restore_failed"    // file, reason
+
 	// Packages of the operating system (#451).
 	CodeAptRefreshStarted = "apt_refresh_started" // servers
 	CodeAptApplySecurity  = "apt_apply_security"  // servers

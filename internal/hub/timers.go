@@ -37,7 +37,11 @@ func (h *Hub) startTimers() {
 	h.rollout.base = tctx
 	h.rollout.mu.Unlock()
 
-	h.timersWG.Add(5)
+	h.timersWG.Add(6)
+	go func() {
+		defer h.timersWG.Done()
+		h.runBackupSchedule(tctx) // the hub's scheduled backups (#651)
+	}()
 	go func() {
 		defer h.timersWG.Done()
 		tick := time.NewTicker(5 * time.Minute)

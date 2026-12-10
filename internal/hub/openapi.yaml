@@ -1092,6 +1092,127 @@ paths:
         "404": { description: "Backups are not available (code backup_unavailable)." }
         "409": { description: "A backup is being made (code backup_busy)." }
         "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
+  /api/backup/schedule:
+    get:
+      tags: [accounts]
+      summary: The schedule of the hub's own backups, the kept files and the last restore (needs backup.create)
+      description: |
+        #651, docs/backup.md "Scheduled and pre-update backups". Never carries
+        the passphrase, only whether one is stored (sealed with secret.key).
+      responses:
+        "200":
+          description: The status.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  schedule:
+                    type: object
+                    properties:
+                      enabled: { type: boolean }
+                      time: { type: string, example: "03:30" }
+                      keep: { type: integer, minimum: 1, maximum: 90 }
+                  passphrase_set: { type: boolean }
+                  postgres: { type: boolean }
+                  last: { type: object, nullable: true }
+                  next: { type: string, format: date-time, nullable: true }
+                  files:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        kind: { type: string, enum: [scheduled, pre-update] }
+                        size: { type: integer }
+                        created_at: { type: string, format: date-time }
+                  restore: { type: object, nullable: true, description: "The result of the last restore from the dashboard (outcome restored or failed, reason, file, previous_data, previous_schema)." }
+                  restore_pending: { type: boolean }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Backups are not available (code backup_unavailable)." }
+    put:
+      tags: [accounts]
+      summary: Change the schedule and its passphrase (needs backup.create and a recent proof of the password)
+      description: |
+        `passphrase` absent keeps the stored one, an empty string removes it and
+        turns the schedule off, anything else (at least 12 characters) replaces
+        it. Audited as `backup_schedule_changed`, without the passphrase.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, time, keep]
+              properties:
+                enabled: { type: boolean }
+                time: { type: string, example: "03:30" }
+                keep: { type: integer, minimum: 1, maximum: 90 }
+                passphrase: { type: string, maxLength: 1024 }
+      responses:
+        "200": { description: The new status (as GET). }
+        "400": { description: "Code backup_schedule_invalid or passphrase_short." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "The schedule cannot be on without a passphrase (code backup_no_passphrase)." }
+  /api/backup/run:
+    post:
+      tags: [accounts]
+      summary: Make a scheduled backup now (needs backup.create and a recent proof of the password)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200": { description: "The kept file: {name, kind, size, created_at}." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: "Code backup_busy or backup_no_passphrase." }
+        "500": { description: "The backup could not be made (code backup_failed); the reason is in the hub's log." }
+  /api/backups/{name}:
+    get:
+      tags: [accounts]
+      summary: Download a backup kept on the hub (needs backup.create and a recent proof of the password)
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The encrypted file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Not a kept backup (code backup_not_found)." }
+  /api/backups/{name}/restore:
+    post:
+      tags: [accounts]
+      summary: Restore a kept backup; the hub restarts (needs backup.restore and a recent proof of the password)
+      description: |
+        #651, docs/backup.md "Restore from the dashboard: design". The file is
+        decrypted and checked while the hub runs; nothing changes if that fails.
+        Then the hub answers 202, stops, restores in its restore mode (staging,
+        then a swap that keeps the previous data in restore-old-<time>/) and
+        starts again in the same process. Every session ends.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                passphrase: { type: string, maxLength: 1024, description: "Empty for the stored passphrase." }
+      responses:
+        "202": { description: "{state: restarting, backup_created_at, backup_version}." }
+        "400": { description: "Code backup_wrong_passphrase, backup_schema_newer or backup_invalid." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Code backup_not_found." }
+        "409": { description: "Code backup_busy, restore_pending, restore_not_now or restore_standby." }
   /api/certificates:
     get:
       tags: [agents]

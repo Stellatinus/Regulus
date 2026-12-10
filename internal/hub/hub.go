@@ -134,6 +134,18 @@ type Hub struct {
 	// agentServerTune, if set, registers more services on the agent listener
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune func(*grpc.Server)
+
+	// The hub's own backups (#651, backup_schedule.go): backupSem lets one
+	// backup or restore run at a time; restartReq asks Serve to stop for the
+	// restore mode (ErrRestart). backupTick is how often the schedule looks,
+	// restartDelay how long the hub waits before it stops, and
+	// backupWorkFactor the scrypt work factor of kept backups (0: age's
+	// default; tests lower them).
+	backupSem        chan struct{}
+	restartReq       chan struct{}
+	backupTick       time.Duration
+	restartDelay     time.Duration
+	backupWorkFactor int
 }
 
 // tuneStorage, if set, changes the database settings before New opens the
@@ -242,6 +254,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		transport:      inproc.New(),
 		startedAt:      time.Now(),
 		agentKeepalive: defaultAgentKeepalive(),
+		backupSem:      make(chan struct{}, 1),
+		restartReq:     make(chan struct{}, 1),
+		backupTick:     time.Minute,
+		restartDelay:   time.Second,
 	}
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
@@ -337,6 +353,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		GOOS:     runtime.GOOS,
 		GOARCH:   runtime.GOARCH,
 		Enabled:  cfg.Updates.Check,
+		// The pre-update backup (#651): before the request for the helper.
+		BeforeApply: h.preUpdateBackup,
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
@@ -412,6 +430,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			authn.Record(ctx, actor, event, target, detail)
 		},
 	}
+	// The result of a restore mode that ran before this start (#651).
+	h.recordRestoreResult(ctx)
 	if err := h.loadRollout(ctx); err != nil {
 		h.log.Warn("reading the state of the last update of the servers", "err", err)
 	}
@@ -555,11 +575,18 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	h.writeRunning(socketProblem)
 	h.log.Info("hub listening", "addr", ln.Addr().String())
 
+	restart := false
 	select {
 	case err := <-errc:
 		cancel() // before the deferred waits for the background work
 		return err
 	case <-ctx.Done():
+	case <-h.restartReq:
+		// A restore from the dashboard was staged (#651): stop as for a
+		// stop, and tell the caller to run the restore mode and start again.
+		restart = true
+		h.log.Warn("stopping to restore a backup")
+		cancel()
 	}
 
 	h.log.Info("shutting down")
@@ -571,8 +598,15 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	if restart {
+		return ErrRestart
+	}
 	return nil
 }
+
+// ErrRestart is what Serve returns when the hub stopped to restore a backup
+// (#651): close the hub, run RestoreMode and start a new one (RunWithRestore).
+var ErrRestart = errors.New("the hub stopped to restore a backup")
 
 // serveAgents starts the listener for remote agents: gRPC over TLS 1.3 with
 // the hub's own CA. Streams need the client certificate of an enrolled agent;
@@ -849,6 +883,11 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/updates/apt/apply", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(ap.apply)))), needsAuth: true},
 		{pattern: "POST /api/updates/apt/stop", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(ap.stop))), needsAuth: true},
 		{pattern: "POST /api/backup", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.create)))), needsAuth: true},
+		{pattern: "GET /api/backup/schedule", handler: need(auth.PermBackupCreate, http.HandlerFunc(bk.schedule)), needsAuth: true},
+		{pattern: "PUT /api/backup/schedule", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.setSchedule)))), needsAuth: true},
+		{pattern: "POST /api/backup/run", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.run)))), needsAuth: true},
+		{pattern: "GET /api/backups/{name}", handler: need(auth.PermBackupCreate, stepUp(http.HandlerFunc(bk.download))), needsAuth: true},
+		{pattern: "POST /api/backups/{name}/restore", handler: need(auth.PermBackupRestore, stepUp(auth.RequireJSON(http.HandlerFunc(bk.restore)))), needsAuth: true},
 		{pattern: "GET /api/alerts", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.list)), needsAuth: true},
 		{pattern: "GET /api/alerts/channels", handler: need(auth.PermAlertsManage, http.HandlerFunc(ch.list)), needsAuth: true},
 		{pattern: "POST /api/alerts/channels", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.create)))), needsAuth: true},

@@ -119,6 +119,13 @@ The restore replaces the database and the keys the running hub uses, so it canno
 
 **Not in this version:** restoring a file uploaded from the browser (a hub that lost its disk has no dashboard; the console `regulus restore` is for that), and putting the previous data back from the dashboard.
 
+## What exists (#651)
+
+- **Code:** `internal/backup/store.go` (the files of `data_dir/backups/`: names, writing, listing, retention by kind), `internal/backup/staged.go` (`Stage`, `ApplyPending`, `restore-result.json`), `internal/storage/restoreschema.go` (the staging schema and the swap transaction of PostgreSQL), `internal/hub/backup_schedule.go` (settings, the timer, the `pre-update` hook, the request of a restore), `internal/hub/restore_mode.go` (`RestoreMode`, and `RunWithRestore`, the loop `regulus hub` runs), `internal/hub/backup_kept_api.go` (the routes).
+- **Routes:** `GET /api/backup/schedule` (`backup.create`): the schedule, the last result, the next time and the kept files; `PUT /api/backup/schedule` and `POST /api/backup/run` (`backup.create`, step-up); `GET /api/backups/{name}` (`backup.create`, step-up): the file as stored; `POST /api/backups/{name}/restore` (`backup.restore`, step-up), `202`.
+- **Dashboard:** *Settings → Backup*: the schedule form, the kept files with *Download* and *Restore* (the second only with `backup.restore`), the restore dialog (the date of the backup, what is lost, a typed confirmation, the passphrase if the stored one does not open the file), the wait for the hub to come back, and the result of the last restore. English and Italian.
+- **Verified (tests only):** on SQLite and PostgreSQL, a staged restore that replaces the data and keeps the previous; a failed import, a failed swap and an interrupted restore that each leave the live data; retention by kind; the daily schedule (once a day, catch-up, pruning); the `pre-update` backup before the update request and an update that goes on when it fails; the refusals that leave the hub running; and a full restore from the API: the hub restarts in its own process on the backup's data and an agent enrolled before the backup connects again. **Not verified:** a package-installed hub under systemd, a real browser, a large database, a PostgreSQL server on another host, a process killed during the swap on a real machine.
+
 ## Implementation issues
 
 1. Create a backup: the export of both backends, the format, `age` encryption, `regulus backup`, the manifest and its tests (M4).

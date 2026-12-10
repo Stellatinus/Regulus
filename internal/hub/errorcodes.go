@@ -126,6 +126,7 @@ func allErrorCodes() []string {
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 		update.CodeLowerLevel, codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable",
 	}
+	codes = append(codes, backupKeptCodes()...)
 	codes = append(codes, terminalCodes()...)
 	codes = append(codes, powerCodes()...)
 	codes = append(codes, pluginUICodes()...)

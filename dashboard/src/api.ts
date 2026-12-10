@@ -232,6 +232,15 @@ const HUB_ERROR_CODES = new Set([
   "backup_failed",
   "passphrase_short",
   "backup_unavailable",
+  "backup_not_found",
+  "backup_no_passphrase",
+  "backup_schedule_invalid",
+  "backup_wrong_passphrase",
+  "backup_schema_newer",
+  "backup_invalid",
+  "restore_pending",
+  "restore_not_now",
+  "restore_standby",
   "alert_not_found",
   "alert_not_open",
   "alert_rule_invalid",
@@ -965,6 +974,58 @@ export const createBackup = (passphrase: string, signal?: AbortSignal) =>
     signal,
     false,
     true,
+  );
+
+// The hub's own backups (#651): the schedule, the files kept in
+// data_dir/backups, and the result of the last restore from the dashboard.
+export interface KeptBackup {
+  name: string;
+  kind: "scheduled" | "pre-update";
+  size: number;
+  created_at: string;
+}
+
+export interface BackupStatus {
+  schedule: { enabled: boolean; time: string; keep: number };
+  passphrase_set: boolean;
+  postgres: boolean;
+  last?: { at: string; ok: boolean; file?: string; size?: number };
+  next?: string;
+  files: KeptBackup[];
+  restore?: {
+    outcome: "restored" | "failed";
+    reason?: string;
+    file: string;
+    requested_by: string;
+    finished_at: string;
+    backup_created_at: string;
+    backup_version: string;
+    previous_data?: string;
+    previous_schema?: string;
+  };
+  restore_pending: boolean;
+}
+
+export const getBackupStatus = (signal?: AbortSignal) =>
+  request<BackupStatus>("GET", "/api/backup/schedule", undefined, signal);
+
+// setBackupSchedule changes the schedule. passphrase undefined keeps the
+// stored one, "" removes it, anything else replaces it (step-up).
+export const setBackupSchedule = (s: BackupStatus["schedule"], passphrase?: string) =>
+  request<BackupStatus>("PUT", "/api/backup/schedule", passphrase === undefined ? s : { ...s, passphrase });
+
+export const runBackupNow = () => request<KeptBackup>("POST", "/api/backup/run", {});
+
+export const downloadKeptBackup = (name: string) =>
+  request<DownloadedFile>("GET", `/api/backups/${encodeURIComponent(name)}`, undefined, undefined, false, true);
+
+// restoreKeptBackup asks the hub to restore a kept backup (backup.restore,
+// step-up). The hub answers 202 and restarts; every session ends.
+export const restoreKeptBackup = (name: string, passphrase: string) =>
+  request<{ state: string; backup_created_at: string; backup_version: string }>(
+    "POST",
+    `/api/backups/${encodeURIComponent(name)}/restore`,
+    { passphrase },
   );
 
 // One API token (GET /api/tokens): never with its secret, which only the answer

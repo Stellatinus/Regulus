@@ -193,23 +193,16 @@ func runHub(args []string) int {
 	if limit := sysmem.ApplyLimit(os.Getenv, sysmem.Total(), debug.SetMemoryLimit); limit > 0 {
 		log.Info("memory limit set", "bytes", limit)
 	}
-	h, err := hub.New(ctx, cfg, log, webui.FS(), hub.WithVersion(version))
-	if err != nil {
-		log.Error("cannot start hub", "err", err)
-		return 1
-	}
-	defer func() {
-		if err := h.Close(); err != nil {
-			log.Error("closing hub", "err", err)
+	// The restore mode runs before every start, and the hub starts again in
+	// this process after a restore asked for from the dashboard (#651).
+	listen := func() (net.Listener, error) {
+		ln, err := net.Listen("tcp", cfg.Listen)
+		if err != nil {
+			return nil, fmt.Errorf("cannot listen on %s: %w", cfg.Listen, err)
 		}
-	}()
-
-	ln, err := net.Listen("tcp", cfg.Listen)
-	if err != nil {
-		log.Error("cannot listen", "addr", cfg.Listen, "err", err)
-		return 1
+		return ln, nil
 	}
-	if err := h.Serve(ctx, ln); err != nil {
+	if err := hub.RunWithRestore(ctx, cfg, log, webui.FS(), listen, nil, hub.WithVersion(version)); err != nil {
 		log.Error("hub stopped", "err", err)
 		return 1
 	}
