@@ -33,8 +33,6 @@ const (
 	tierMinute  = 1
 	tierQuarter = 15
 
-	// historyBatch is how many rows one DELETE of the pruning removes.
-	historyBatch = 5000
 	// historyPending bounds the completed buckets waiting for the database,
 	// when it cannot be written for a long time: the oldest go first.
 	historyPending = 200_000
@@ -47,6 +45,10 @@ const (
 	// they are what a 15-minute bucket is made of.
 	minuteSource = time.Hour
 )
+
+// historyBatch is how many rows one DELETE of the pruning removes. It is a
+// variable so a test can lower it; the hub never changes it.
+var historyBatch = 5000
 
 // metricsBucket is the average of the reports one agent sent in one minute.
 type metricsBucket struct {
@@ -364,7 +366,7 @@ func (m *metricsHistory) prune(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if n, _ := res.RowsAffected(); n < historyBatch {
+			if n, _ := res.RowsAffected(); n < int64(historyBatch) {
 				break
 			}
 		}

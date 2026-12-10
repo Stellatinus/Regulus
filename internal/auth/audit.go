@@ -14,8 +14,6 @@ import (
 const (
 	// AuditRetention is how long an event is kept, whatever it is.
 	AuditRetention = 90 * 24 * time.Hour
-	// maxUnauthenticatedAuditRows is the budget of the events anyone can cause.
-	maxUnauthenticatedAuditRows = 5000
 	// maxAuditRows is a backstop for all the other events, which need a login
 	// or the machine; reaching it is not expected in 90 days.
 	maxAuditRows = 100000
@@ -24,6 +22,10 @@ const (
 	// of the login and of the enrollment let through.
 	auditPruneEvery = time.Hour
 )
+
+// maxUnauthenticatedAuditRows is the budget of the events anyone can cause. It
+// is a variable so a test can lower it; the hub never changes it.
+var maxUnauthenticatedAuditRows = 5000
 
 // enrollFailedEvent is the audit event of an invalid enrollment token. It is
 // recorded by the fleet package (fleet.EventEnrollFailed), which this package
