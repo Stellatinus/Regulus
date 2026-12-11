@@ -178,4 +178,93 @@ describe("the apps of the Store (#774)", () => {
     renderPage();
     expect(await screen.findByText(/No sources|no source/i)).toBeInTheDocument();
   });
+
+  it("shows remote-server installation status, disables installed targets, and keeps Install active when another ready server lacks the app (#892)", async () => {
+    const partial: StoreApp = {
+      ...ntfy,
+      installed: null,
+      installations: [{ node: "a1", name: "nas", hub: false, version: "0.1.0-alpha.1" }],
+    };
+    const multi: StoreApp = {
+      ...ntfy,
+      id: "multi",
+      title: { en: "Multi", it: "Multi" },
+      installed: { version: "0.1.0-alpha.1" },
+      installations: [
+        { node: "", name: "hub", hub: true, version: "0.1.0-alpha.1" },
+        { node: "a1", name: "nas", hub: false, version: "0.1.0-alpha.1" },
+      ],
+    };
+    mock({
+      "GET /api/store": { body: { ...catalog([partial, multi]), app_nodes: { ready: 2, unknown: [] } } },
+      "GET /api/agents": { body: [hubAgent, { id: "a1", name: "nas", role: "agent", version: "0.7.0", status: "connected" }] },
+      "GET /api/apps": overview(readyRuntime),
+      "GET /api/apps?node=a1": overview(readyRuntime),
+    });
+    renderPage();
+    expect(await screen.findByText(/Installed 0\.1\.0-alpha\.1 on nas/)).toBeInTheDocument();
+    expect(screen.getByText(/Installed on 2 servers: hub \(0\.1\.0-alpha\.1\), nas \(0\.1\.0-alpha\.1\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Install: Multi" })).not.toBeInTheDocument();
+
+    const installBtn = screen.getByRole("button", { name: "Install: ntfy" });
+    expect(installBtn).toBeEnabled();
+    await userEvent.click(installBtn);
+    const dialog = await screen.findByRole("alertdialog");
+    const nas = await within(dialog).findByRole("radio", { name: /nas/ });
+    expect(nas).toBeDisabled();
+    expect(within(dialog).getByText(/Already installed on nas \(0\.1\.0-alpha\.1\)/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /hub/ })).toBeChecked();
+  });
+
+  it("updates an outdated Store app on its server and offers a server picker when multiple are behind (#805)", async () => {
+    const outdatedSingle: StoreApp = {
+      ...ntfy,
+      latest: "0.2.0",
+      versions: [
+        { ...ntfy.versions[0], version: "0.2.0", channel: "stable" },
+        ntfy.versions[0],
+      ],
+      installations: [{ node: "a1", name: "nas", hub: false, version: "0.1.0-alpha.1" }],
+    };
+    const outdatedTwo: StoreApp = {
+      ...outdatedSingle,
+      id: "multiupd",
+      title: { en: "MultiUpd", it: "MultiUpd" },
+      installations: [
+        { node: "", name: "hub", hub: true, version: "0.1.0-alpha.1" },
+        { node: "a1", name: "nas", hub: false, version: "0.1.0-alpha.1" },
+      ],
+    };
+    const fn = mock({
+      "GET /api/store": { body: { ...catalog([outdatedSingle, outdatedTwo]), app_nodes: { ready: 2, unknown: [] } } },
+      "POST /api/store/apps/ntfy/update?node=a1": { body: { op: "app.update", app: "ntfy" } },
+      "POST /api/store/apps/multiupd/update?node=a1": { body: { op: "app.update", app: "multiupd" } },
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Update: ntfy" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Update ntfy to 0.2.0?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/0\.1\.0-alpha\.1 to 0\.2\.0/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Update ntfy" }));
+    expect(await screen.findByText(/ntfy 0\.2\.0 updated\./)).toBeInTheDocument();
+    expect(fn.mock.calls.some(([u]) => String(u) === "/api/store/apps/ntfy/update?node=a1")).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "Update: MultiUpd" }));
+    const picker = await screen.findByRole("alertdialog");
+    await userEvent.click(within(picker).getByRole("radio", { name: /nas/ }));
+    await userEvent.click(within(picker).getByRole("button", { name: "Update MultiUpd" }));
+    expect(await screen.findByText(/MultiUpd 0\.2\.0 updated\./)).toBeInTheDocument();
+    expect(fn.mock.calls.some(([u]) => String(u) === "/api/store/apps/multiupd/update?node=a1")).toBe(true);
+  });
+
+  it("lets an apps.manage-only user view and install Store apps without plugins.manage notices or progress polling (#806)", async () => {
+    const fn = mock({
+      "GET /api/store": { body: { sources: [catalog([ntfy]).sources[1]], plugins: [], apps: [ntfy] } },
+    });
+    renderPage(user(["apps.manage"]));
+    expect(await screen.findByRole("heading", { name: "ntfy" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install: ntfy" })).toBeEnabled();
+    expect(screen.queryByText(/plugins\.manage/)).not.toBeInTheDocument();
+    expect(fn.mock.calls.some(([u]) => String(u) === "/api/store/progress")).toBe(false);
+  });
 });

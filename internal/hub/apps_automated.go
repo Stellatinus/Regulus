@@ -79,6 +79,8 @@ type renderBody struct {
 	Removed  []string          `json:"removed"`
 	Extra    []apps.ExtraEnv   `json:"extra"`
 	Source   string            `json:"source"`
+	WebPort  int               `json:"web_port"`
+	WebPath  string            `json:"web_path"`
 }
 
 // appsRenderHandler serves POST /api/apps/automated/render: the values go into
@@ -101,7 +103,16 @@ func appsRenderHandler(n AppsNodes) http.HandlerFunc {
 			writeAppsError(w, &apps.Error{Code: apps.ErrBadName, Msg: "use 2 to 39 lowercase letters, digits, - or _ for the name of an app"})
 			return
 		}
-		text, err := apps.RenderAutomated(apps.RenderInput{Name: b.Name, Template: b.Template, Values: b.Values, Removed: b.Removed, Extra: b.Extra, Source: b.Source})
+		text, err := apps.RenderAutomated(apps.RenderInput{
+			Name:     b.Name,
+			Template: b.Template,
+			Values:   b.Values,
+			Removed:  b.Removed,
+			Extra:    b.Extra,
+			Source:   b.Source,
+			WebPort:  b.WebPort,
+			WebPath:  b.WebPath,
+		})
 		if err != nil {
 			writeJSONBody(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "code": apps.ErrGitHubBadRender})
 			return

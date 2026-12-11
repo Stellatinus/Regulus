@@ -2994,6 +2994,36 @@ paths:
         "409": { $ref: "#/components/responses/AppsRefused" }
         "502": { $ref: "#/components/responses/AppsRefused" }
         "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/update-policy:
+    put:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Set or reset whether updating a store app requires confirmation (#845)
+      description: |
+        Saves or resets (`confirm: null`) the per-app setting for asking
+        confirmation before updating. Recorded in the audit log
+        (`app_update_policy_changed`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm: { type: ["boolean", "null"] }
+      responses:
+        "200": { description: Policy updated. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}:
     delete:
       x-regulus-permission:
@@ -3027,10 +3057,11 @@ paths:
     get:
       x-regulus-permission:
         - plugins.manage
+        - apps.manage
       x-regulus-step-up: false
       x-regulus-tokens: true
       tags: [plugins]
-      summary: The plugin store - the sources and the plugins they offer (needs plugins.manage)
+      summary: The store - sources, plugins and apps offered (needs plugins.manage or apps.manage)
       description: |
         Reads the signed index of every source (the official one, regulus-plugins,
         and the `plugin_sources` of the configuration) and answers what this hub
@@ -3135,6 +3166,46 @@ paths:
       responses:
         "200":
           description: Installed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOutcome" }
+        "400": { $ref: "#/components/responses/AppsRefused" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/store/apps/{id}/update:
+    post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Update an installed store app (needs apps.manage and a recent proof of the password)
+      description: |
+        Updates an installed store app to a newer signed catalog version
+        with health verification and automatic rollback on failure (#805,
+        #807). Rejects automatic updates with 409 `update_confirm_required`
+        when confirmation is required (#845). Recorded in the audit log
+        (`app_updated` or `app_update_rolled_back`).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: { type: string }
+                automatic: { type: boolean }
+      responses:
+        "200":
+          description: Updated.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AppsOutcome" }

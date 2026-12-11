@@ -26,6 +26,10 @@ type Env struct {
 	// InstalledApps maps an app id to its installed version (apps have no
 	// source of their own recorded).
 	InstalledApps map[string]string
+	// InstalledAppsFleet maps an app id to every server where it is installed
+	// (#892). When non-nil, AppsCatalogue uses it for installations and
+	// installed.
+	InstalledAppsFleet map[string][]InstalledAppNode
 }
 
 // VersionJSON, PluginJSON and the types around them are the contract of

@@ -321,3 +321,90 @@ func TestStoreCatalogueSaysWhetherAnInstallCanWork(t *testing.T) {
 		t.Errorf("an installer without Readiness was reported: %s", rec.Body)
 	}
 }
+
+type fakeMixedStore struct{}
+
+func (fakeMixedStore) Catalogue(context.Context) store.CatalogueJSON {
+	latest := "0.1.0"
+	return store.CatalogueJSON{
+		Sources: []store.SourceJSON{
+			{Name: "regulus-plugins", Type: "plugins", Trust: "official", State: "ok"},
+			{Name: "regulus-apps", Type: "apps", Trust: "official", State: "ok"},
+		},
+		Plugins: []store.PluginJSON{{ID: "disks", Name: "Disks", Source: "regulus-plugins", Audience: "admin", Latest: &latest}},
+		Apps: []store.AppJSON{{
+			ID:     "ntfy",
+			Source: "regulus-apps",
+			Latest: &latest,
+			Title:  store.Text{EN: "ntfy", IT: "ntfy"},
+		}},
+		AppNodes: &store.AppNodesSummaryJSON{Ready: 2, Unknown: []string{}},
+	}
+}
+
+func TestStoreAccessForAppsManageOnlyUser(t *testing.T) {
+	h := startHub(t)
+	ctx := context.Background()
+	admin, _, _, err := h.auth.Setup(ctx, h.auth.SetupToken(), "admin", "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.auth.CreateRole(ctx, admin, "apps-only", "", []string{auth.PermAppsManage}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.auth.CreateRole(ctx, admin, "plugins-only", "", []string{auth.PermPluginsManage}); err != nil {
+		t.Fatal(err)
+	}
+	as := func(username string, role auth.Role) *api {
+		t.Helper()
+		if _, err := h.auth.CreateUser(ctx, admin, username, "correct horse battery", role); err != nil {
+			t.Fatal(err)
+		}
+		_, session, _, err := h.auth.Login(ctx, "1.1.1.1", username, "correct horse battery")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &api{
+			t:       t,
+			handler: NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Log: quiet(), Auth: h.auth, Store: fakeMixedStore{}, StoreInstaller: &readyInstaller{state: store.ReadyOK}}),
+			cookie:  &http.Cookie{Name: auth.CookieName, Value: session},
+		}
+	}
+
+	// Viewer has neither permission -> 403.
+	if rec := as("viewer1", auth.RoleViewer).do("GET", "/api/store", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("viewer = %d, want 403", rec.Code)
+	}
+
+	// apps.manage-only receives only apps sources/apps and no plugins or installer.
+	rec := as("appsuser", "apps-only").do("GET", "/api/store", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("apps-only = %d %s", rec.Code, rec.Body)
+	}
+	var got store.CatalogueJSON
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Sources) != 1 || got.Sources[0].Type != "apps" || len(got.Apps) != 1 || got.AppNodes == nil || got.AppNodes.Ready != 2 {
+		t.Errorf("apps-only store = %+v", got)
+	}
+	if len(got.Plugins) != 0 || got.Installer != nil {
+		t.Errorf("apps-only must not see plugins or installer: %+v", got)
+	}
+
+	// plugins.manage-only receives only plugins and installer, no apps/app_nodes.
+	rec = as("pluginsuser", "plugins-only").do("GET", "/api/store", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("plugins-only = %d %s", rec.Code, rec.Body)
+	}
+	got = store.CatalogueJSON{}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Sources) != 1 || got.Sources[0].Type != "plugins" || len(got.Plugins) != 1 || got.Installer == nil {
+		t.Errorf("plugins-only store = %+v", got)
+	}
+	if len(got.Apps) != 0 || got.AppNodes != nil {
+		t.Errorf("plugins-only must not see apps or app_nodes: %+v", got)
+	}
+}

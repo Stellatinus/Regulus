@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, type Agent, type AppsOverview, type StoreApp, type StoreAppVersion } from "./api";
+import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, updateStoreApp, type Agent, type AppsOverview, type StoreApp, type StoreAppInstallation, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Dialog, StatusBadge, Radio } from "./components";
+import { Button, Dialog, Hint, Radio, StatusBadge } from "./components";
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
-// apps index and lists what this hub can install; Install asks the hub, which
-// downloads the package, checks it against the signed index and has the helper
-// start the app. It shows only what the hub returns, and a refusal is never
-// shown as a success. Updating and removing an app are on the Apps page.
+// apps index and lists what this hub can install; Install and Update ask the hub,
+// which downloads the package, checks it against the signed index and has the
+// helper run it. It shows only what the hub returns, and a refusal is never
+// shown as a success.
 
 export { APPS_PERMISSION as STORE_APPS_PERMISSION };
 
@@ -33,18 +33,27 @@ export function offeredApp(a: StoreApp): StoreAppVersion | undefined {
   return a.versions.find((v) => v.version === a.latest);
 }
 
-export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; canInstall: boolean; onChanged: () => void }) {
+export function installationsOf(a: StoreApp): StoreAppInstallation[] {
+  if (a.installations && a.installations.length > 0) return a.installations;
+  if (a.installed) return [{ node: "", name: "", hub: true, version: a.installed.version }];
+  return [];
+}
+
+export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: StoreApp[]; appNodes?: { ready: number; unknown: string[] }; canInstall: boolean; onChanged: () => void }) {
   const t = useT();
   const { lang } = useLanguage();
   const [confirm, setConfirm] = useState<StoreApp | null>(null);
-  const [working, setWorking] = useState<StoreApp | null>(null);
+  const [updatingApp, setUpdatingApp] = useState<StoreApp | null>(null);
+  const [working, setWorking] = useState<{ app: StoreApp; kind: "install" | "update" } | null>(null);
   const [notice, setNotice] = useState<{ kind: "done" | "error"; text: string } | null>(null);
 
   const title = (a: StoreApp) => a.title[lang] || a.title.en || a.id;
+  const serverLabel = (inst: StoreAppInstallation) => inst.name || (inst.hub ? t("store.apps.hubLabel") : inst.node);
+
   const run = async (a: StoreApp, node: string) => {
     const v = offeredApp(a);
     if (!v) return;
-    setWorking(a);
+    setWorking({ app: a, kind: "install" });
     setNotice(null);
     try {
       await Promise.race([
@@ -60,6 +69,25 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
     }
   };
 
+  const runUpdate = async (a: StoreApp, node: string) => {
+    const v = offeredApp(a);
+    if (!v) return;
+    setWorking({ app: a, kind: "update" });
+    setNotice(null);
+    try {
+      await Promise.race([
+        updateStoreApp(a.id, { version: v.version, node: node || undefined }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), APP_ANSWER_DEADLINE_MS)),
+      ]);
+      setNotice({ kind: "done", text: t("store.apps.updateDone", { name: title(a), version: v.version }) });
+      onChanged();
+    } catch (err) {
+      setNotice({ kind: "error", text: t("store.apps.updateFailed", { message: err instanceof ApiError ? storeAppErrorText(t, err) : t("store.error.noAnswer") }) });
+    } finally {
+      setWorking(null);
+    }
+  };
+
   return (
     <section className="store-apps" aria-label={t("store.apps.title")}>
       <div className="ws-section-head">
@@ -69,7 +97,7 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
       {!canInstall && <p className="store-note">{t("store.apps.noPermission", { permission: APPS_PERMISSION })}</p>}
       {working && (
         <p role="status" aria-busy="true" className="store-note">
-          {t("store.apps.working", { name: title(working) })}
+          {t(working.kind === "update" ? "store.apps.updateWorking" : "store.apps.working", { name: title(working.app) })}
         </p>
       )}
       {!working && notice && (
@@ -83,8 +111,18 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
           const blocked = !v ? a.versions.find((x) => !x.compatible && !x.yanked) : undefined;
           const cat = `store.apps.category.${a.category}` as MessageKey;
           const catText = t(cat);
+          const insts = installationsOf(a);
+          const allInstalled = appNodes ? appNodes.ready > 0 && appNodes.unknown.length === 0 && insts.length >= appNodes.ready : insts.length > 0;
+          const outdated = v ? insts.filter((i) => i.version !== "" && i.version !== v.version) : [];
+          const statusText =
+            insts.length === 0
+              ? t("store.card.notInstalled")
+              : insts.length === 1
+                ? t("store.card.installedOn", { version: insts[0].version, server: serverLabel(insts[0]) })
+                : t("store.card.installedCount", { count: insts.length, summary: insts.map((i) => `${serverLabel(i)} (${i.version})`).join(", ") });
+          const busyHere = working?.app.id === a.id;
           return (
-            <li key={a.id} className="catalog-card" aria-busy={working?.id === a.id ? true : undefined}>
+            <li key={a.id} className="catalog-card" aria-busy={busyHere ? true : undefined}>
               <div>
                 <div className="catalog-head">
                   <div className="catalog-identity">
@@ -110,20 +148,31 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
                 )}
                 <div className="catalog-footer">
                   <span className="catalog-meta-note">
-                    {a.installed ? t("store.card.installed", { version: a.installed.version }) : t("store.card.notInstalled")}
+                    {statusText}
                     {a.category && <> · {catText === cat ? a.category : catText}</>}
                     {a.suggested && <> · {t("store.apps.suggested")}</>}
                   </span>
                   <div className="catalog-actions">
-                    {!a.installed && (
+                    {outdated.length > 0 && v && (
+                      <Button
+                        className="install-btn"
+                        disabled={!canInstall || working !== null}
+                        aria-busy={busyHere && working.kind === "update"}
+                        aria-label={`${t("store.update")}: ${title(a)}`}
+                        onClick={() => setUpdatingApp(a)}
+                      >
+                        {busyHere && working.kind === "update" ? t("store.updating") : t("store.update")}
+                      </Button>
+                    )}
+                    {!allInstalled && (
                       <Button
                         className="install-btn"
                         disabled={!canInstall || !v || working !== null}
-                        aria-busy={working?.id === a.id}
+                        aria-busy={busyHere && working.kind === "install"}
                         aria-label={`${t("store.install")}: ${title(a)}`}
                         onClick={() => setConfirm(a)}
                       >
-                        {working?.id === a.id ? t("store.installing") : t("store.install")}
+                        {busyHere && working.kind === "install" ? t("store.installing") : t("store.install")}
                       </Button>
                     )}
                   </div>
@@ -145,6 +194,19 @@ export function StoreApps({ apps, canInstall, onChanged }: { apps: StoreApp[]; c
           }}
         />
       )}
+      {updatingApp && (
+        <AppUpdateConfirm
+          app={updatingApp}
+          name={title(updatingApp)}
+          serverLabel={serverLabel}
+          onCancel={() => setUpdatingApp(null)}
+          onConfirm={(node) => {
+            const a = updatingApp;
+            setUpdatingApp(null);
+            void runUpdate(a, node);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -158,6 +220,7 @@ interface Target {
   hub: boolean;
   why?: MessageKey;
   missing?: string;
+  installedVersion?: string;
 }
 
 // targetOf says whether a server can run apps, from what its overview says.
@@ -209,10 +272,17 @@ function useTargets(): Target[] | null {
 
 // AppConfirm is what Install asks first: what installing pulls, the
 // permissions the version asks for and on which server it goes. A server
-// without Docker is listed with the reason and cannot be chosen.
+// without Docker or already running the app is listed with the reason and cannot be chosen.
 function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: string; onCancel: () => void; onConfirm: (node: string) => void }) {
   const t = useT();
-  const targets = useTargets();
+  const rawTargets = useTargets();
+  const installedMap = new Map(installationsOf(app).map((i) => [i.hub ? "" : i.node, i.version]));
+  const targets =
+    rawTargets?.map((x) => {
+      const installedVersion = installedMap.get(x.node);
+      if (installedVersion === undefined) return x;
+      return { ...x, why: "store.apps.target.installed" as MessageKey, installedVersion };
+    }) ?? null;
   const [picked, setPicked] = useState<string | null>(null);
   const chosen = targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why);
   const v = offeredApp(app);
@@ -264,7 +334,7 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
               <li key={x.id}>
                 <Radio name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)}
                   label={<>{x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
-                                    {x.why && <span className="muted"> — {t(x.why, { name: x.label })}</span>}</>}
+                                    {x.why && <span className="muted"> — {t(x.why, { name: x.label, version: x.installedVersion ?? "" })}</span>}</>}
                 />
               </li>
             ))}
@@ -272,6 +342,90 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
         )}
         {targets && !chosen && <p role="alert" className="notice error">{t("store.apps.target.none")}</p>}
       </div>
+    </Dialog>
+  );
+}
+
+function AppUpdateConfirm({
+  app,
+  name,
+  serverLabel,
+  onCancel,
+  onConfirm,
+}: {
+  app: StoreApp;
+  name: string;
+  serverLabel: (inst: StoreAppInstallation) => string;
+  onCancel: () => void;
+  onConfirm: (node: string) => void;
+}) {
+  const t = useT();
+  const v = offeredApp(app);
+  const outdated = v ? installationsOf(app).filter((i) => i.version !== "" && i.version !== v.version) : [];
+  const keyOf = (i: StoreAppInstallation) => (i.hub ? "" : i.node);
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = outdated.find((i) => keyOf(i) === picked) ?? outdated[0];
+  if (!v || !chosen) return null;
+  return (
+    <Dialog
+      title={t("store.apps.updateTitle", { name, version: v.version })}
+      className="store-detail"
+      role="alertdialog"
+      onClose={onCancel}
+      cancelLabel={t("store.confirmRemove.no")}
+      submitLabel={t("store.apps.updateYes", { name })}
+      onConfirm={() => onConfirm(keyOf(chosen))}
+    >
+      <Hint>{t("apps.update.dialogBody", { name, from: chosen.version, to: v.version })}</Hint>
+      <div className="prereq-block">
+        <span className="prereq-label">{t("store.apps.confirmImages")}</span>
+        {v.images.length > 0 ? (
+          <ul className="plain">
+            {v.images.map((i) => (
+              <li key={i}>
+                <StatusBadge variant="tag" as="code">{i}</StatusBadge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
+        )}
+      </div>
+      <div className="prereq-block">
+        <span className="prereq-label">{t("store.apps.confirmPermissions")}</span>
+        {v.permissions.length > 0 ? (
+          <div className="prereq-pills">
+            {v.permissions.map((p) => (
+              <StatusBadge key={p} variant="tag">
+                {p}
+              </StatusBadge>
+            ))}
+          </div>
+        ) : (
+          <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
+        )}
+      </div>
+      {outdated.length > 1 && (
+        <div className="prereq-block">
+          <span className="prereq-label" id="store-app-update-target">{t("store.apps.updateTargetLabel")}</span>
+          <ul className="plain" role="radiogroup" aria-labelledby="store-app-update-target">
+            {outdated.map((inst) => {
+              const id = keyOf(inst);
+              return (
+                <li key={id || "hub"}>
+                  <Radio
+                    name="store-app-update-target"
+                    value={id}
+                    checked={keyOf(chosen) === id}
+                    onChange={() => setPicked(id)}
+                    label={`${serverLabel(inst)} (${inst.version})`}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
     </Dialog>
   );
 }

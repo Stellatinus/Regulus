@@ -58,6 +58,7 @@ type AgentInfo struct {
 	ID            string
 	Version       string
 	System        *agentv1.SystemInfo
+	RemoteAddr    string
 	ConnectedAt   time.Time
 	LastHeartbeat time.Time // zero until the first heartbeat
 	LastMetrics   *agentv1.MetricsReport
@@ -362,7 +363,7 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 			return status.Errorf(codes.Internal, "cannot assign an agent id: %v", err)
 		}
 	}
-	sess := s.register(id, hello, negotiated, compat, updateOnly)
+	sess := s.registerWithRemote(id, hello, negotiated, compat, updateOnly, peerHost(ctx))
 	defer s.unregister(sess)
 	if who, ok := identityFrom(ctx); ok && who.Legacy {
 		s.markLegacy(sess)
@@ -613,6 +614,10 @@ func (s *agentServer) markLegacy(sess *session) {
 // id is replaced: an agent that reconnects after a network failure must not be
 // blocked by its own stale stream.
 func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint32, compat update.Compat, updateOnly bool) *session {
+	return s.registerWithRemote(id, hello, negotiated, compat, updateOnly, "")
+}
+
+func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negotiated uint32, compat update.Compat, updateOnly bool, remoteAddr string) *session {
 	connected := time.Now()
 	sess := &session{
 		liveFrom: connected.Unix() / 60 * 60,
@@ -620,6 +625,7 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 			ID:              id,
 			Version:         hello.GetAgentVersion(),
 			System:          hello.GetSystem(),
+			RemoteAddr:      remoteAddr,
 			ConnectedAt:     connected,
 			ProtocolVersion: negotiated,
 			Compat:          compat,

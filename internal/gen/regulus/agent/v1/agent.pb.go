@@ -5494,9 +5494,9 @@ type Command_PowerShutdown struct {
 }
 
 type Command_AppRequest struct {
-	// Install Docker, or install, start, stop, restart or remove an app, through
-	// the root helper of the node's apps (docs/apps.md). One operation of a
-	// closed list; the helper validates the manifest again.
+	// Install Docker, or install, update, start, stop, restart or remove an
+	// app, through the root helper of the node's apps (docs/apps.md). One
+	// operation of a closed list; the helper validates the manifest again.
 	AppRequest *AppRequest `protobuf:"bytes,11,opt,name=app_request,json=appRequest,proto3,oneof"`
 }
 
@@ -5637,22 +5637,34 @@ func (*InventoryRefresh) Descriptor() ([]byte, []int) {
 }
 
 // AppRequest is one operation of the apps helper. op is one of runtime.install,
-// apps.refresh, app.install, app.start, app.stop, app.restart, app.remove;
-// anything else is refused by the agent and again by the helper. The node never
-// takes a package name, path or command line from it.
+// apps.refresh, app.install, app.update, app.start, app.stop, app.restart,
+// app.remove; anything else is refused by the agent and again by the helper. The
+// node never takes a package name, path or command line from it.
 type AppRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Op    string                 `protobuf:"bytes,1,opt,name=op,proto3" json:"op,omitempty"`
 	// The app id (app.install: its name).
 	App string `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`
-	// The Compose text with x-regulus, for app.install only.
+	// The Compose text with x-regulus, for custom apps and backwards
+	// compatibility with older agents on app.install.
 	Manifest string `protobuf:"bytes,3,opt,name=manifest,proto3" json:"manifest,omitempty"`
 	// The administrator's own file (custom mode).
 	Custom bool `protobuf:"varint,4,opt,name=custom,proto3" json:"custom,omitempty"`
 	// app.remove: delete the app's data too.
 	DeleteData bool `protobuf:"varint,5,opt,name=delete_data,json=deleteData,proto3" json:"delete_data,omitempty"`
 	// The account that asked, for the helper's log.
-	RequestedBy   string `protobuf:"bytes,6,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	RequestedBy string `protobuf:"bytes,6,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	// For store apps (custom == false): the store source name, app version,
+	// signed apps index JSON, its Sigstore bundle and the .tar.gz package so the
+	// node's root helper verifies signature, anti-rollback and SHA-256 itself
+	// (#807). Added without a new protocol version: an older agent ignores these
+	// fields and reads manifest on app.install, and answers apps_unknown_op to
+	// app.update.
+	Source        string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
+	Version       string `protobuf:"bytes,8,opt,name=version,proto3" json:"version,omitempty"`
+	IndexJson     []byte `protobuf:"bytes,9,opt,name=index_json,json=indexJson,proto3" json:"index_json,omitempty"`
+	IndexBundle   []byte `protobuf:"bytes,10,opt,name=index_bundle,json=indexBundle,proto3" json:"index_bundle,omitempty"`
+	PackageTgz    []byte `protobuf:"bytes,11,opt,name=package_tgz,json=packageTgz,proto3" json:"package_tgz,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5727,6 +5739,41 @@ func (x *AppRequest) GetRequestedBy() string {
 		return x.RequestedBy
 	}
 	return ""
+}
+
+func (x *AppRequest) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *AppRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *AppRequest) GetIndexJson() []byte {
+	if x != nil {
+		return x.IndexJson
+	}
+	return nil
+}
+
+func (x *AppRequest) GetIndexBundle() []byte {
+	if x != nil {
+		return x.IndexBundle
+	}
+	return nil
+}
+
+func (x *AppRequest) GetPackageTgz() []byte {
+	if x != nil {
+		return x.PackageTgz
+	}
+	return nil
 }
 
 // PowerRestart asks the agent to reboot its machine. The agent answers once the
@@ -6839,7 +6886,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"HostRepair\x12\x14\n" +
 	"\x05items\x18\x01 \x03(\tR\x05items\x12!\n" +
 	"\frequested_by\x18\x02 \x01(\tR\vrequestedBy\"\x12\n" +
-	"\x10InventoryRefresh\"\xa6\x01\n" +
+	"\x10InventoryRefresh\"\xbb\x02\n" +
 	"\n" +
 	"AppRequest\x12\x0e\n" +
 	"\x02op\x18\x01 \x01(\tR\x02op\x12\x10\n" +
@@ -6848,7 +6895,15 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x06custom\x18\x04 \x01(\bR\x06custom\x12\x1f\n" +
 	"\vdelete_data\x18\x05 \x01(\bR\n" +
 	"deleteData\x12!\n" +
-	"\frequested_by\x18\x06 \x01(\tR\vrequestedBy\"\x0e\n" +
+	"\frequested_by\x18\x06 \x01(\tR\vrequestedBy\x12\x16\n" +
+	"\x06source\x18\a \x01(\tR\x06source\x12\x18\n" +
+	"\aversion\x18\b \x01(\tR\aversion\x12\x1d\n" +
+	"\n" +
+	"index_json\x18\t \x01(\fR\tindexJson\x12!\n" +
+	"\findex_bundle\x18\n" +
+	" \x01(\fR\vindexBundle\x12\x1f\n" +
+	"\vpackage_tgz\x18\v \x01(\fR\n" +
+	"packageTgz\"\x0e\n" +
 	"\fPowerRestart\"\x0f\n" +
 	"\rPowerShutdown\")\n" +
 	"\n" +

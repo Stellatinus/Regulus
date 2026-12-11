@@ -19,10 +19,15 @@
 //
 // It also reads the signed index of the sources of apps (apps.go: format 1 with
 // the key apps, the source regulus-apps built in with its own pinned identity),
-// lists their apps in the catalogue, and downloads the package of an app, checks
-// its size and SHA-256 against the signed index and returns its app.yaml
-// (AppPackage). It does not install an app: the hub gives that manifest to
-// internal/apps, which validates it and asks its own helper.
+// lists their apps in the catalogue alongside per-server installation status and
+// ready node counts (`installations`, `app_nodes`, #892), and downloads the
+// package of an app, checks its size and SHA-256 against the signed index and
+// returns both the verified `app.yaml` (`AppPackage`) and the raw staged signed
+// index, Sigstore bundle and `.tar.gz` bytes (`StageApp`, #807) for installing
+// or updating via `internal/apps` (#805). `AppVerifier` (`apps_verify.go`)
+// runs inside `regulus apps-apply` on the hub and remote nodes to re-verify the
+// staged index signature, anti-rollback index timestamp in `StateDir`, and
+// package size/SHA-256 before `docker compose` touches the filesystem.
 //
 // It does, as the root helper (Applier, run by `regulus plugin-apply`): verify
 // the signed index and the package again, refuse an unsafe package, unpack it
@@ -33,8 +38,9 @@
 //
 // It does not: run a plugin (internal/plugin), decide who may ask (the hub does
 // that with a permission and a recent proof of the password), test a plugin after
-// installing it, roll back, pin a
-// version, check the requirements between plugins, update by itself (the
-// automatic mode), or add a source from the dashboard. The helper does not
-// check that an index is not older than the last one the hub verified.
+// installing it, roll back plugins, pin a version, check the requirements between
+// plugins, update plugins or apps automatically (the automatic schedule), or add
+// a source from the dashboard. The plugin helper does not check that an index is
+// not older than the last one the hub verified; `AppVerifier` enforces
+// index freshness locally via `StateDir`.
 package store

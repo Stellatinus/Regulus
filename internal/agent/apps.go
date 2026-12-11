@@ -81,38 +81,50 @@ func (a *agent) appsSent(st *agentv1.AppsState) {
 
 // startApps hands one request to the root helper in the background and delivers
 // the helper's answer. Only one runs at a time on a node.
-func (a *agent) startApps(ctx context.Context, id string, req *agentv1.AppRequest, results chan<- *agentv1.CommandResult) {
-	send := func(res *agentv1.CommandResult) {
+func (a *agent) startApps(ctx context.Context, id string, req *agentv1.AppRequest, results, appsResults chan<- *agentv1.CommandResult) {
+	send := func(ch chan<- *agentv1.CommandResult, res *agentv1.CommandResult) {
 		select {
-		case results <- res:
+		case ch <- res:
 		case <-ctx.Done():
 		}
 	}
 	if !a.appsEnabled() {
-		send(&agentv1.CommandResult{CommandId: id, Error: "this agent is not set up for apps"})
+		send(results, &agentv1.CommandResult{CommandId: id, Error: "this agent is not set up for apps"})
 		return
 	}
 	if !apps.ValidOp(req.GetOp()) {
-		send(&agentv1.CommandResult{CommandId: id, Error: "unknown apps operation", Code: apps.ErrHelperFailed, Args: map[string]string{"helper_code": apps.CodeUnknownOp}})
+		send(results, &agentv1.CommandResult{CommandId: id, Error: "unknown apps operation", Code: apps.ErrHelperFailed, Args: map[string]string{"helper_code": apps.CodeUnknownOp}})
 		return
 	}
 	a.apps.mu.Lock()
 	if a.apps.busy {
 		a.apps.mu.Unlock()
-		send(&agentv1.CommandResult{CommandId: id, Error: "another change of apps is running on this server", Code: apps.ErrBusy})
+		send(results, &agentv1.CommandResult{CommandId: id, Error: "another change of apps is running on this server", Code: apps.ErrBusy})
 		return
 	}
 	a.apps.busy = true
 	a.apps.mu.Unlock()
 	go func() {
+		released := false
 		defer func() {
-			a.apps.mu.Lock()
-			a.apps.busy, a.apps.resend = false, true
-			a.apps.mu.Unlock()
+			if !released {
+				a.apps.mu.Lock()
+				a.apps.busy, a.apps.resend = false, true
+				a.apps.mu.Unlock()
+			}
 		}()
 		res := &agentv1.CommandResult{CommandId: id}
 		_, err := a.opts.Apps.Service.Execute(ctx, "hub:"+req.GetRequestedBy(), apps.Request{
-			Op: req.GetOp(), App: req.GetApp(), Manifest: req.GetManifest(), Custom: req.GetCustom(), DeleteData: req.GetDeleteData(),
+			Op:          req.GetOp(),
+			App:         req.GetApp(),
+			Manifest:    req.GetManifest(),
+			Custom:      req.GetCustom(),
+			DeleteData:  req.GetDeleteData(),
+			Source:      req.GetSource(),
+			Version:     req.GetVersion(),
+			IndexJSON:   req.GetIndexJson(),
+			IndexBundle: req.GetIndexBundle(),
+			PackageTGZ:  req.GetPackageTgz(),
 		})
 		if err != nil {
 			a.log.Warn("apps operation failed", "op", req.GetOp(), "err", err)
@@ -134,6 +146,11 @@ func (a *agent) startApps(ctx context.Context, id string, req *agentv1.AppReques
 		} else {
 			res.Success = true
 		}
-		send(res)
+		// Mark resend before delivering the result so the immediate heartbeat
+		// sent ahead of CommandResult reads the post-operation status (#896).
+		a.apps.mu.Lock()
+		a.apps.busy, a.apps.resend, released = false, true, true
+		a.apps.mu.Unlock()
+		send(appsResults, res)
 	}()
 }

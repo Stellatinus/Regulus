@@ -19,6 +19,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/logging"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/smart"
+	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
 	"github.com/CodexCircle/Regulus/packaging"
 )
@@ -133,7 +134,7 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// Apps (docs/apps.md): the agent reads the state of the container runtime and
 	// of the apps and carries the hub's requests to the root helper of the apps
 	// (regulus-agent-apps.path), which does the work.
-	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path"}}
+	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path", StageApp: store.StageApp}}
 	// The agent checks its own Regulus units (the same list host-sync uses) and
 	// reports what is missing, inactive or different to the hub; a repair the
 	// hub asks for goes to the agent's update helper (#643, #707, #791). It only

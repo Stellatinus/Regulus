@@ -20,6 +20,7 @@ type fakeApps struct {
 	calls []string
 	nodes []string
 	err   error
+	ov    *apps.Overview
 }
 
 // AppsRuntimes makes the fake an AppsNodes too: two nodes, one with Docker.
@@ -40,6 +41,9 @@ func (f *fakeApps) AppsFor(_ context.Context, node string) (AppsManager, error) 
 }
 
 func (f *fakeApps) Overview(context.Context) apps.Overview {
+	if f.ov != nil {
+		return *f.ov
+	}
 	return apps.Overview{Helper: "ready", Runtime: apps.Runtime{Backend: "docker", Missing: []string{"docker"}, Install: apps.InstallPlan{Supported: true, Manager: "apt"}}, Apps: []apps.AppStatus{}}
 }
 func (f *fakeApps) CheckCustom(name, text string) apps.Check {
@@ -61,6 +65,12 @@ func (f *fakeApps) InstallCustom(_ context.Context, by, name, _ string) (apps.Ou
 }
 func (f *fakeApps) InstallCatalog(_ context.Context, by, id, _ string) (apps.Outcome, error) {
 	return f.rec("catalog " + id + " by " + by)
+}
+func (f *fakeApps) InstallCatalogPackage(_ context.Context, by string, pkg apps.CatalogPackage) (apps.Outcome, error) {
+	return f.rec("catalog " + pkg.ID + " by " + by)
+}
+func (f *fakeApps) UpdateCatalog(_ context.Context, by string, pkg apps.CatalogPackage) (apps.Outcome, error) {
+	return f.rec("update " + pkg.ID + " by " + by)
 }
 func (f *fakeApps) Start(_ context.Context, _, id string) (apps.Outcome, error) {
 	return f.rec("start " + id)
@@ -411,5 +421,149 @@ func TestAutomatedRender(t *testing.T) {
 	body["name"] = "A B"
 	if rec := a.do("POST", "/api/apps/automated/render", body); rec.Code != http.StatusBadRequest {
 		t.Errorf("a bad name: %d %s", rec.Code, rec.Body)
+	}
+}
+
+type fakeAppCatalog map[string]store.AppCatalogEntry
+
+func (f fakeAppCatalog) AppCatalogInfo(_ context.Context, id string) (store.AppCatalogEntry, bool) {
+	e, ok := f[id]
+	return e, ok
+}
+
+func TestUpdatingAnAppFromTheStore(t *testing.T) {
+	src := &fakeAppSource{}
+	ov := apps.Overview{
+		Helper: "ready",
+		Runtime: apps.Runtime{
+			Installed: true, Compose: true, Running: true, Ready: true, Missing: []string{},
+		},
+		Apps: []apps.AppStatus{
+			{State: apps.State{ID: "ntfy", Version: "0.0.9", Source: "regulus-apps"}, Status: "running"},
+			{State: apps.State{ID: "whoami", Version: "", Custom: true}, Status: "running"},
+		},
+	}
+	f := &fakeApps{ov: &ov}
+	a := storeAppsAPI(t, auth.RoleAdmin, src, f)
+	proof(t, a)
+
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{"version": "0.1.0"}); rec.Code != http.StatusOK {
+		t.Fatalf("update = %d %s", rec.Code, rec.Body)
+	}
+	if len(f.calls) != 1 || f.calls[0] != "update ntfy by admin" {
+		t.Errorf("calls = %v", f.calls)
+	}
+	// Unknown / uninstalled app -> 404.
+	if rec := a.do("POST", "/api/store/apps/ghost/update", map[string]any{}); rec.Code != http.StatusNotFound {
+		t.Errorf("not installed = %d %s", rec.Code, rec.Body)
+	}
+	// Custom app -> 422.
+	if rec := a.do("POST", "/api/store/apps/whoami/update", map[string]any{}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("custom app = %d %s", rec.Code, rec.Body)
+	}
+	// Same version -> 409 up_to_date.
+	ov.Apps[0].Version = "0.1.0"
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), apps.ErrUpToDate) {
+		t.Errorf("up to date = %d %s", rec.Code, rec.Body)
+	}
+	// Rollback error maps to 502 update_rolled_back.
+	ov.Apps[0].Version = "0.0.9"
+	f.err = &apps.Error{Code: apps.ErrUpdateRolledBack, Msg: "rolled back", Helper: apps.CodeUpdateRolledBack}
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{}); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), apps.ErrUpdateRolledBack) {
+		t.Errorf("rollback = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestUpdatePolicyAndConfirmGate(t *testing.T) {
+	h := startHub(t)
+	a := newAPI(t, h, auth.RoleAdmin)
+	proof(t, a)
+	ov := apps.Overview{
+		Helper: "ready",
+		Runtime: apps.Runtime{
+			Installed: true, Compose: true, Running: true, Ready: true, Missing: []string{},
+		},
+		Apps: []apps.AppStatus{
+			{State: apps.State{ID: "ntfy", Version: "0.0.9", Source: "regulus-apps", Images: []string{"img@sha256:old"}}, Status: "running"},
+			{State: apps.State{ID: "wiki", Version: "1.0.0", Source: "regulus-apps", Images: []string{"wiki@sha256:old"}}, Status: "running"},
+			{State: apps.State{ID: "custom1", Custom: true}, Status: "running"},
+		},
+	}
+	f := &fakeApps{ov: &ov}
+	cat := fakeAppCatalog{
+		"ntfy": {
+			Latest:         "0.1.0",
+			Images:         []string{"img@sha256:new"},
+			Permissions:    []string{"network.lan"},
+			AuthorConfirm:  true,
+			VersionConfirm: map[string]bool{"0.1.0": true},
+		},
+		"wiki": {
+			Latest: "1.0.0",
+			Images: []string{"wiki@sha256:changed"},
+		},
+	}
+	a.handler = NewHandler(Deps{
+		UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth,
+		Apps: f, AppsPolicy: h, StoreApps: &fakeAppSource{}, StoreAppCatalog: cat,
+	})
+
+	// Initial GET /api/apps shows catalog default (confirm=true) for ntfy and digest notice for wiki.
+	rec := a.do("GET", "/api/apps", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/apps = %d %s", rec.Code, rec.Body)
+	}
+	var gotOv apps.Overview
+	if err := json.Unmarshal(rec.Body.Bytes(), &gotOv); err != nil {
+		t.Fatal(err)
+	}
+	if len(gotOv.Apps) != 3 || !gotOv.Apps[0].UpdateConfirm || gotOv.Apps[0].UpdateConfirmSource != "catalog" || gotOv.Apps[0].UpdateAvailable != "0.1.0" {
+		t.Fatalf("ntfy overview = %+v", gotOv.Apps[0])
+	}
+	if !gotOv.Apps[1].UpdateDigestNotice || gotOv.Apps[1].UpdateAvailable != "" {
+		t.Fatalf("wiki overview = %+v", gotOv.Apps[1])
+	}
+
+	// Automatic update is refused while confirm=true.
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{"automatic": true}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), apps.ErrUpdateConfirmRequired) {
+		t.Fatalf("automatic update blocked = %d %s", rec.Code, rec.Body)
+	}
+
+	// Override confirm=false persists and lets automatic update proceed.
+	if rec := a.do("PUT", "/api/apps/ntfy/update-policy", map[string]any{"confirm": false}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"update_confirm_source":"override"`) {
+		t.Fatalf("put policy = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{"automatic": true}); rec.Code != http.StatusOK {
+		t.Fatalf("automatic update after override = %d %s", rec.Code, rec.Body)
+	}
+	// Custom app policy change is refused.
+	if rec := a.do("PUT", "/api/apps/custom1/update-policy", map[string]any{"confirm": true}); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("custom policy = %d %s", rec.Code, rec.Body)
+	}
+	// Removing with delete_data clears override back to catalog default.
+	if rec := a.do("DELETE", "/api/apps/ntfy?delete_data=true&confirm=ntfy", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("delete = %d %s", rec.Code, rec.Body)
+	}
+	if eff, src := resolveUpdateConfirm(context.Background(), h, cat, "", "ntfy", "0.1.0", "0.0.9"); !eff || src != "catalog" {
+		t.Errorf("after delete override = (%v, %q), want (true, catalog)", eff, src)
+	}
+}
+
+func TestAutomatedRenderWebPublish(t *testing.T) {
+	f := &fakeApps{}
+	a := automatedAPI(t, auth.RoleAdmin, f, &fakeAnalyzer{})
+	tpl := "services:\n  web:\n    image: \"{{ field.image.web }}\"\n    ports:\n      - \"{{ field.port.web.0 }}:80\"\n"
+	body := map[string]any{
+		"name": "acme", "template": tpl,
+		"values":   map[string]string{"image.web": "traefik/whoami:v1", "port.web.0": "8080"},
+		"web_port": 80, "web_path": "/app",
+	}
+	rec := a.do("POST", "/api/apps/automated/render", body)
+	var got struct {
+		OK      bool   `json:"ok"`
+		Compose string `json:"compose"`
+	}
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || !got.OK || !strings.Contains(got.Compose, "publish:") || !strings.Contains(got.Compose, "path: /app") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }

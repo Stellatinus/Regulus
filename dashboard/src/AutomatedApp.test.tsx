@@ -185,6 +185,25 @@ describe("the builder of an automated app", () => {
     expect(fn.mock.calls.some((c) => (c[0] as string) === "/api/apps/custom")).toBe(false);
   });
 
+  it("forwards optional web port and initial path to render for x-regulus.publish (#893)", async () => {
+    const fn = mock({
+      "GET /api/apps": { body: overview() },
+      "POST /api/apps/automated/analyze": { body: analysis() },
+      "POST /api/apps/automated/render": { body: okRender },
+      "POST /api/apps/custom": { body: { op: "app.install", app: "web" } },
+    });
+    renderPanel();
+    await openBuilder();
+    await analyzeRepo();
+    await userEvent.type(screen.getByLabelText("Container web port"), "80");
+    await userEvent.type(screen.getByLabelText("Initial path"), "/ui");
+    await userEvent.click(screen.getByRole("button", { name: "Create and install the app" }));
+    await screen.findByText(/web is installed/);
+    const render = bodyOf(fn, "POST /api/apps/automated/render") as { web_port?: number; web_path?: string };
+    expect(render.web_port).toBe(80);
+    expect(render.web_path).toBe("/ui");
+  });
+
   it("shows the generated document, read only", async () => {
     mock({ "GET /api/apps": { body: overview() }, "POST /api/apps/automated/analyze": { body: analysis() }, "POST /api/apps/automated/render": { body: okRender } });
     renderPanel();
