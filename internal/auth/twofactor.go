@@ -13,6 +13,8 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -39,9 +41,13 @@ const (
 	PolicyOff    Policy = "off"
 	PolicyAdmins Policy = "admins"
 	PolicyAll    Policy = "all"
+	PolicyRoles  Policy = "roles"
 )
 
-const policySetting = "two_factor_policy"
+const (
+	policySetting      = "two_factor_policy"
+	policyRolesSetting = "two_factor_roles"
+)
 
 // Audit events of two-factor authentication.
 const (
@@ -86,19 +92,72 @@ func (s *Service) Policy() Policy {
 	return s.policy
 }
 
+// TwoFactorRoles returns the role names that must use two-factor
+// authentication when Policy is PolicyRoles (or an empty slice otherwise).
+func (s *Service) TwoFactorRoles() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.policy != PolicyRoles || len(s.policyRoles) == 0 {
+		return []string{}
+	}
+	return slices.Clone(s.policyRoles)
+}
+
 // SetPolicy changes who must use two-factor authentication. Users it now
 // applies to are asked to set it up at their next request.
 func (s *Service) SetPolicy(ctx context.Context, by User, p Policy) error {
 	if p != PolicyOff && p != PolicyAdmins && p != PolicyAll {
-		return inputErr("policy_invalid", `policy must be "off", "admins" or "all"`)
+		return inputErr("policy_invalid", `policy must be "off", "admins", "all" or "roles"`)
 	}
 	if err := s.store.putSetting(ctx, policySetting, string(p)); err != nil {
 		return err
 	}
+	if err := s.store.putSetting(ctx, policyRolesSetting, ""); err != nil {
+		return err
+	}
 	s.mu.Lock()
 	s.policy = p
+	s.policyRoles = nil
 	s.mu.Unlock()
 	s.audit(ctx, by.Username, EventTwoFactorPolicyChange, "", string(p))
+	return nil
+}
+
+// SetPolicyRoles requires two-factor authentication for accounts whose role is
+// in roles. An empty slice turns the requirement off.
+func (s *Service) SetPolicyRoles(ctx context.Context, by User, roles []string) error {
+	seen := map[string]bool{}
+	var clean []string
+	for _, raw := range roles {
+		name := strings.ToLower(strings.TrimSpace(raw))
+		if name == "" || seen[name] {
+			continue
+		}
+		if _, exists, err := s.permsOfRole(ctx, Role(name)); err != nil {
+			return err
+		} else if !exists {
+			return inputErr("role_unknown", fmt.Sprintf("unknown role %q", raw))
+		}
+		seen[name] = true
+		clean = append(clean, name)
+	}
+	sort.Strings(clean)
+
+	if len(clean) == 0 {
+		return s.SetPolicy(ctx, by, PolicyOff)
+	}
+	if err := s.store.putSetting(ctx, policySetting, string(PolicyRoles)); err != nil {
+		return err
+	}
+	joined := strings.Join(clean, ",")
+	if err := s.store.putSetting(ctx, policyRolesSetting, joined); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.policy = PolicyRoles
+	s.policyRoles = clean
+	s.mu.Unlock()
+	s.audit(ctx, by.Username, EventTwoFactorPolicyChange, "", "roles:"+joined)
 	return nil
 }
 
@@ -108,17 +167,36 @@ func (s *Service) loadPolicy(ctx context.Context) error {
 		return fmt.Errorf("read two-factor policy: %w", err)
 	}
 	s.policy = PolicyOff
+	s.policyRoles = nil
 	if ok {
 		switch p := Policy(v); p {
-		case PolicyAdmins, PolicyAll:
+		case PolicyAdmins, PolicyAll, PolicyRoles:
 			s.policy = p
+		}
+	}
+	if s.policy == PolicyRoles {
+		rv, rok, err := s.store.setting(ctx, policyRolesSetting)
+		if err != nil {
+			return fmt.Errorf("read two-factor roles: %w", err)
+		}
+		if rok {
+			for _, part := range strings.Split(rv, ",") {
+				if name := strings.ToLower(strings.TrimSpace(part)); name != "" {
+					s.policyRoles = append(s.policyRoles, name)
+				}
+			}
+			sort.Strings(s.policyRoles)
+		}
+		if len(s.policyRoles) == 0 {
+			s.policy = PolicyOff
 		}
 	}
 	return nil
 }
 
 // Mandatory reports whether the policy requires the user to have two-factor.
-// "admins" means whoever can manage users or roles.
+// "admins" means whoever can manage users or roles; "roles" matches the
+// configured role names.
 func (s *Service) Mandatory(ctx context.Context, u User) bool {
 	switch s.Policy() {
 	case PolicyAll:
@@ -126,6 +204,9 @@ func (s *Service) Mandatory(ctx context.Context, u User) bool {
 	case PolicyAdmins:
 		p := s.permsOfUser(ctx, u)
 		return p.has(PermUsersManage) || p.has(PermRolesManage)
+	case PolicyRoles:
+		role := strings.ToLower(string(u.Role))
+		return slices.Contains(s.TwoFactorRoles(), role)
 	}
 	return false
 }

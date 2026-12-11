@@ -10,6 +10,7 @@ export function adminTabsOf(user: Session["user"]) {
   const tabs: { id: string; href: string; label: MessageKey; allowed: boolean }[] = [
     { id: "", href: "#/users", label: "users.tab.accounts", allowed: can(user, "users.manage") },
     { id: "roles", href: "#/users/roles", label: "users.tab.roles", allowed: can(user, "roles.manage") },
+    { id: "security", href: "#/users/security", label: "users.tab.security", allowed: can(user, "users.manage") },
     { id: "activity", href: "#/users/activity", label: "users.tab.activity", allowed: can(user, "audit.read") },
   ];
   return tabs.filter((x) => x.allowed);

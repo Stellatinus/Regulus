@@ -12,19 +12,42 @@ import {
   setReauthHandler,
 } from "./api";
 import { useT } from "./i18n";
-import { Button, Hint, Layer, Notice, Field, Input } from "./components";
+import { Button, Hint, Layer, Notice, Field, Input, Select } from "./components";
 
-// StepUp is the dialog of step-up re-authentication (#279). Sensitive actions
-// (users, roles, enrollment tokens, updates...) need a recent proof of the
-// password; when the hub answers reauth_required, the API client calls the
-// handler registered here, which opens the dialog. On success the client
-// repeats the request; Cancel makes it fail with the hub's message. Several
-// requests refused together share one dialog.
-export function StepUp({ twoFactor }: { twoFactor: boolean }) {
+const DURATION_PRESETS = [300, 900, 1800, 3600, 14400, 28800, 43200] as const;
+
+function durationOptions(maxSeconds: number, t: ReturnType<typeof useT>) {
+  const labelFor = (secs: number): string => {
+    if (secs === 0) return t("auth.stepUp.untilLogout");
+    if (secs < 3600) return t("auth.stepUp.minutes", { count: Math.round(secs / 60) });
+    return t("auth.stepUp.hours", { count: Math.round(secs / 3600) });
+  };
+  const values: number[] =
+    maxSeconds === 0
+      ? [...DURATION_PRESETS, 0]
+      : DURATION_PRESETS.filter((v) => v <= maxSeconds);
+  if (maxSeconds > 0 && !values.includes(maxSeconds)) values.push(maxSeconds);
+  return values.map((v) => ({ value: String(v), label: labelFor(v) }));
+}
+
+// StepUp is the dialog of step-up re-authentication (#279, #702). Sensitive
+// actions (users, roles, enrollment tokens, updates, terminals...) need a
+// recent proof of the password; when the hub answers reauth_required, the API
+// client calls the handler registered here, which opens the dialog. On success
+// the client repeats the request; Cancel makes it fail with the hub's message.
+// Several requests refused together share one dialog.
+export function StepUp({
+  twoFactor,
+  stepUpMaxSeconds = 300,
+}: {
+  twoFactor: boolean;
+  stepUpMaxSeconds?: number;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [selectedDuration, setSelectedDuration] = useState<string | null>(null);
   // The code field shows when the user has two-factor on, or once the hub
   // asked for one (two-factor turned on since the page loaded).
   const [refusedWithoutCode, setRefusedWithoutCode] = useState(false);
@@ -38,6 +61,8 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   // The element that had the focus when the dialog opened gets it back.
   const opener = useRef<HTMLElement | null>(null);
+  const showDuration = stepUpMaxSeconds === 0 || stepUpMaxSeconds > 300;
+  const duration = selectedDuration ?? String(stepUpMaxSeconds);
 
   useEffect(() => {
     const remove = setReauthHandler(() => {
@@ -67,6 +92,7 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
     setOpen(false);
     setPassword("");
     setCode("");
+    setSelectedDuration(null);
     setError(null);
     setBusy(false);
     const back = opener.current;
@@ -83,7 +109,7 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
     }
     if (e.key !== "Tab" || !dialog.current) return;
     const items = Array.from(
-      dialog.current.querySelectorAll<HTMLElement>("input, button"),
+      dialog.current.querySelectorAll<HTMLElement>("input, select, button"),
     ).filter((el) => !(el as HTMLInputElement).disabled);
     if (items.length === 0) return;
     const first = items[0];
@@ -101,7 +127,13 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    reauthenticate(password, askCode ? code.trim() : undefined).then(
+    const secs = Number(duration);
+    const opts = showDuration
+      ? secs === 0
+        ? { until_logout: true }
+        : { duration_seconds: secs }
+      : undefined;
+    reauthenticate(password, askCode ? code.trim() : undefined, opts).then(
       () => finish(true),
       (err: unknown) => {
         setBusy(false);
@@ -166,6 +198,15 @@ export function StepUp({ twoFactor }: { twoFactor: boolean }) {
               </Field>
               <Hint>{t("auth.stepUp.codeHint")}</Hint>
             </>
+          )}
+          {showDuration && (
+            <Field label={t("auth.stepUp.duration")}>
+              <Select
+                value={duration}
+                onChange={(e) => setSelectedDuration(e.target.value)}
+                options={durationOptions(stepUpMaxSeconds, t)}
+              />
+            </Field>
           )}
           {error && <Notice kind="error">{error}</Notice>}
           <p className="row-actions">

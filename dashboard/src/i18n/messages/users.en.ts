@@ -3,6 +3,7 @@
 export const users = {
   "users.tab.accounts": "Accounts",
   "users.tab.roles": "Roles and permissions",
+  "users.tab.security": "Security",
   "users.tab.activity": "Recent activity",
   "users.title": "Users",
   "users.notAllowed": "You are not allowed to manage users.",
@@ -54,10 +55,18 @@ export const users = {
   "users.resetLink.done": "Done",
 
   "users.security.title": "Security",
+  "users.security.stepUpLabel": "How long a password and 2FA confirmation lasts",
+  "users.security.stepUpHint":
+    "Maximum time a session stays confirmed for terminals and sensitive actions. Users can pick a shorter duration when confirming.",
+  "users.security.stepUpMinutes": "{count} minutes",
+  "users.security.stepUpHours": "{count} hours",
+  "users.security.stepUpUntilLogout": "Until sign-out",
   "users.security.who": "Who must use two-factor authentication",
   "users.security.nobody": "nobody (optional for everyone)",
   "users.security.admins": "administrators",
   "users.security.all": "everyone",
+  "users.security.selectAll": "Require for all",
+  "users.security.selectNone": "Optional for all",
   "users.security.hint":
     "Users it applies to set it up the next time they use Regulus, before anything else.",
   "users.security.passkeyWho": "Who must sign in with a passkey",
@@ -243,6 +252,7 @@ export const users = {
   "users.event.passkey_login_failed": "passkey sign-in failed",
   "users.event.passkey_clone_detected": "cloned passkey refused",
   "users.event.passkey_policy_changed": "passkey policy changed",
+  "users.event.step_up_window_changed": "confirmation duration changed",
   "users.event.terminal_over_http_changed": "terminal over HTTP changed",
   "users.event.two_factor_reset": "two-factor reset",
   "users.event.update_agent_failed": "server update failed",

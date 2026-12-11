@@ -114,53 +114,67 @@ func (s store) userByName(ctx context.Context, username string) (User, string, e
 	return u, hash, nil
 }
 
-func (s store) createSession(ctx context.Context, tokenHash string, userID int64, now, expires time.Time, c Client) error {
+// sessionRecord holds the timestamps read for a valid session.
+type sessionRecord struct {
+	lastUsed    time.Time
+	expiresAt   time.Time
+	reauthAt    time.Time
+	reauthUntil time.Time
+}
+
+func (s store) createSession(ctx context.Context, tokenHash string, userID int64, now, expires, reauthUntil time.Time, c Client) error {
 	at := now.UTC().Format(timeLayout)
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at, remote_addr, user_agent, last_used_at, reauth_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		tokenHash, userID, at, expires.UTC().Format(timeLayout), c.Remote, c.UserAgent, at, at)
+		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at, remote_addr, user_agent, last_used_at, reauth_at, reauth_until)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		tokenHash, userID, at, expires.UTC().Format(timeLayout), c.Remote, c.UserAgent, at, at, reauthUntil.UTC().Format(timeLayout))
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)
 	}
 	return nil
 }
 
-// sessionUser returns the user of a session that has not expired, and when
-// the session was last used, and when it last proved the password (zero for
-// never; see markReauth).
-func (s store) sessionUser(ctx context.Context, tokenHash string, now time.Time) (User, time.Time, time.Time, error) {
+// sessionUser returns the user of a session that has not expired, and its
+// timestamps (last used, expiry, and when it last proved the password and
+// until when that proof lasts; zero reauthAt means never, zero reauthUntil
+// falls back to reauthAt + StepUpWindow).
+func (s store) sessionUser(ctx context.Context, tokenHash string, now time.Time) (User, sessionRecord, error) {
 	var (
 		u                          User
 		created, expires, lastUsed string
-		reauth                     sql.NullString
+		reauth, reauthUntil        sql.NullString
 	)
 	err := s.read().QueryRowContext(ctx,
-		`SELECT users.id, users.username, users.role, users.created_at, s.expires_at, s.last_used_at, s.reauth_at, `+hasTwoFactor+`
+		`SELECT users.id, users.username, users.role, users.created_at, s.expires_at, s.last_used_at, s.reauth_at, s.reauth_until, `+hasTwoFactor+`
 		 FROM sessions s JOIN users ON users.id = s.user_id WHERE s.token_hash = ? AND users.disabled = 0`, tokenHash).
-		Scan(&u.ID, &u.Username, &u.Role, &created, &expires, &lastUsed, &reauth, &u.TwoFactor)
+		Scan(&u.ID, &u.Username, &u.Role, &created, &expires, &lastUsed, &reauth, &reauthUntil, &u.TwoFactor)
 	if errors.Is(err, sql.ErrNoRows) {
-		return User{}, time.Time{}, time.Time{}, ErrUnauthenticated
+		return User{}, sessionRecord{}, ErrUnauthenticated
 	}
 	if err != nil {
-		return User{}, time.Time{}, time.Time{}, err
+		return User{}, sessionRecord{}, err
 	}
 	exp, err := time.Parse(timeLayout, expires)
 	if err != nil || !now.Before(exp) {
-		return User{}, time.Time{}, time.Time{}, ErrUnauthenticated
+		return User{}, sessionRecord{}, ErrUnauthenticated
 	}
 	u.CreatedAt, _ = time.Parse(timeLayout, created)
-	used, _ := time.Parse(timeLayout, lastUsed)
-	var reauthAt time.Time
+	rec := sessionRecord{expiresAt: exp}
+	rec.lastUsed, _ = time.Parse(timeLayout, lastUsed)
 	if reauth.Valid {
-		reauthAt, _ = time.Parse(timeLayout, reauth.String)
+		rec.reauthAt, _ = time.Parse(timeLayout, reauth.String)
 	}
-	return u, used, reauthAt, nil
+	if reauthUntil.Valid {
+		rec.reauthUntil, _ = time.Parse(timeLayout, reauthUntil.String)
+	}
+	return u, rec, nil
 }
 
-// markReauth records that the user of the session proved the password again.
-func (s store) markReauth(ctx context.Context, tokenHash string, now time.Time) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET reauth_at = ? WHERE token_hash = ?`, now.UTC().Format(timeLayout), tokenHash)
+// markReauth records that the user of the session proved the password again
+// and until when that proof lasts.
+func (s store) markReauth(ctx context.Context, tokenHash string, now, until time.Time) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET reauth_at = ?, reauth_until = ? WHERE token_hash = ?`,
+		now.UTC().Format(timeLayout), until.UTC().Format(timeLayout), tokenHash)
 	if err != nil {
 		return fmt.Errorf("record re-authentication: %w", err)
 	}

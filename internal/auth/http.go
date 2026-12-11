@@ -123,10 +123,15 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 		// PasskeysAvailable is true when the hub has a public URL, so that the
 		// sign-in page can offer "Sign in with a passkey".
 		PasskeysAvailable bool `json:"passkeys_available"`
+		// StepUpMaxSeconds is the administrator-configured maximum step-up
+		// confirmation duration (0 = until sign-out), set for signed-in users.
+		StepUpMaxSeconds *int `json:"step_up_max_seconds,omitempty"`
 	}{SetupRequired: s.SetupRequired(), PasskeysAvailable: s.passkeysAvailableFor(r)}
 	if u, err := s.userOf(r); err == nil {
 		resp.User = &u
 		resp.TwoFactorSetupRequired = s.MustEnroll(r.Context(), u)
+		maxSecs := s.StepUpMaxSeconds()
+		resp.StepUpMaxSeconds = &maxSecs
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -376,6 +381,7 @@ var inputCodes = []string{
 	"token_no_expiry_forbidden", "token_expiry_invalid", "token_limit", "token_note_invalid", "token_revoked",
 	"profile_name_invalid", "profile_email_invalid", "picture_not_image", "picture_too_large", "picture_dimensions",
 	"passkey_name_invalid", "passkey_limit", "passkey_exists", "passkey_policy_invalid",
+	"step_up_window_invalid", "step_up_duration_invalid",
 }
 
 // errorCodeOf is the code of err, or "" for an error without one.

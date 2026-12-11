@@ -306,4 +306,25 @@ describe("step-up above another modal dialog", () => {
       HTMLDialogElement.prototype.showModal = original;
     }
   });
+
+  it("lets the user pick a longer confirmation duration when allowed by the hub", async () => {
+    const calls = mockHub();
+    const user = userEvent.setup();
+    render(<StepUp twoFactor={false} stepUpMaxSeconds={3600} />);
+
+    const pending = createUser("newbie", "a long password", "viewer");
+    await screen.findByRole("dialog", { name: "Confirm it is you" });
+    await user.type(screen.getByLabelText(/^Password/), "right password");
+    const select = screen.getByLabelText("Stay confirmed for");
+    await user.selectOptions(select, "1800");
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await pending;
+
+    const reauth = calls.find((c) => c.path === "/api/account/reauth");
+    expect(reauth?.body).toEqual({
+      password: "right password",
+      duration_seconds: 1800,
+    });
+  });
 });
+

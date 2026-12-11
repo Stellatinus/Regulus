@@ -366,4 +366,65 @@ describe("Two-factor administration", () => {
     renderUsers();
     expect(await screen.findByLabelText("Who must use two-factor authentication")).toBeDisabled();
   });
+
+  it("lets an admin pick required 2FA roles (including custom roles) and step-up duration in the Security tab", async () => {
+    let settings = {
+      two_factor_policy: "off",
+      two_factor_roles: [] as string[],
+      two_factor_available: true,
+      passkey_policy: "off",
+      passkeys_available: false,
+      step_up_max_seconds: 300,
+    };
+    const calls = mockHub({
+      "GET /api/roles": () => ({
+        data: {
+          roles: [
+            { name: "admin", builtin: true, description: "", permissions: ["users.manage", "roles.manage"], users: 1 },
+            { name: "operator", builtin: true, description: "", permissions: ["servers.read"], users: 0 },
+            { name: "viewer", builtin: true, description: "", permissions: ["servers.read"], users: 0 },
+            { name: "deployer", builtin: false, description: "", permissions: ["apps.manage"], users: 0 },
+          ],
+          permissions: [],
+        },
+      }),
+      "GET /api/settings/security": () => ({ data: settings }),
+      "PUT /api/settings/security": (body) => {
+        settings = { ...settings, ...(body as typeof settings) };
+        return { data: settings };
+      },
+    });
+    const user = userEvent.setup();
+    render(
+      <SessionContext.Provider value={{ user: admin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+        <UsersPage part="security" />
+      </SessionContext.Provider>,
+    );
+
+    const operatorCheck = await screen.findByRole("checkbox", { name: "operator" });
+    const deployerCheck = screen.getByRole("checkbox", { name: "deployer" });
+    await user.click(operatorCheck);
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        two_factor_policy: "roles",
+        two_factor_roles: ["operator"],
+      }),
+    );
+    await user.click(deployerCheck);
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({
+        two_factor_policy: "roles",
+        two_factor_roles: ["operator", "deployer"],
+      }),
+    );
+
+    const duration = screen.getByLabelText("How long a password and 2FA confirmation lasts");
+    await user.selectOptions(duration, "3600");
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "PUT")[2]?.body).toEqual({
+        step_up_max_seconds: 3600,
+      }),
+    );
+  });
 });
+
