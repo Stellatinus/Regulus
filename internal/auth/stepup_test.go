@@ -318,4 +318,3 @@ func TestTwoFactorPolicyRoles(t *testing.T) {
 		t.Errorf("after clearing roles: policy=%q mandatory(op)=%v", s.Policy(), s.Mandatory(ctx, op))
 	}
 }
-

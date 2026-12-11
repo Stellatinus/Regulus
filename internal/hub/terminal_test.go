@@ -866,4 +866,3 @@ func TestLiveTerminalReconnectSkipsStepUp(t *testing.T) {
 		t.Fatalf("other user without live terminal: %d %s, want 403", rec.Code, rec.Body)
 	}
 }
-

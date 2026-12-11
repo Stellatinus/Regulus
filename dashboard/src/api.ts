@@ -249,6 +249,8 @@ const HUB_ERROR_CODES = new Set([
   "plugin_bad_params",
   "plugin_op_unavailable",
   "step_up_not_available_to_tokens",
+  "step_up_window_invalid",
+  "step_up_duration_invalid",
   "not_available_to_tokens",
   "invalid_token",
   "token_rate_limited",

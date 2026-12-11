@@ -283,12 +283,12 @@ func (h *Hub) RunBackup(ctx context.Context) (backup.StoredFile, error) {
 		return backup.StoredFile{}, err
 	}
 	f, err := h.keepBackup(ctx, backup.KindScheduled, s.Keep)
-	h.noteLast(ctx, f, err)
+	h.noteLast(ctx, time.Now(), f, err)
 	return f, err
 }
 
-func (h *Hub) noteLast(ctx context.Context, f backup.StoredFile, err error) {
-	l := BackupLast{At: time.Now().UTC(), OK: err == nil, File: f.Name, Size: f.Size}
+func (h *Hub) noteLast(ctx context.Context, at time.Time, f backup.StoredFile, err error) {
+	l := BackupLast{At: at.UTC(), OK: err == nil, File: f.Name, Size: f.Size}
 	b, _ := json.Marshal(l)
 	if perr := h.putSetting(ctx, settingBackupLast, string(b)); perr != nil {
 		h.log.Warn("recording the last backup", "err", perr)
@@ -346,7 +346,7 @@ func (h *Hub) scheduledBackup(ctx context.Context, now time.Time) {
 	}
 	defer unlock()
 	f, err := h.keepBackup(ctx, backup.KindScheduled, s.Keep)
-	h.noteLast(ctx, f, err)
+	h.noteLast(ctx, now, f, err)
 }
 
 // preUpdateBackup is update.Options.BeforeApply: the pre-update backup.
