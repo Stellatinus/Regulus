@@ -461,3 +461,225 @@ describe("AppsPanel install state", () => {
     expect(screen.queryByText(/are ready/)).not.toBeInTheDocument();
   });
 });
+
+describe("AppsPanel R1 fixes (#895, #894, #893, #845, #805)", () => {
+  it("shows a non-empty confirmation after Stop and Remove, and removes the app from the list (#895, #896)", async () => {
+    let apps = [app({ id: "whoami", status: "running" })];
+    mock({
+      "GET /api/apps": () => ({ body: overview({ runtime: ready(), apps }) }),
+      "POST /api/apps/whoami/stop": () => {
+        apps = [app({ id: "whoami", status: "stopped" })];
+        return { body: { op: "app.stop" } };
+      },
+      "DELETE /api/apps/whoami": () => {
+        apps = [];
+        return { body: { op: "app.remove" } };
+      },
+    });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Stop: whoami" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("whoami stopped.");
+    await userEvent.click(screen.getByRole("button", { name: "Remove: whoami" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("whoami removed; its data was kept.");
+    expect(screen.queryByRole("button", { name: "Remove: whoami" })).not.toBeInTheDocument();
+  });
+
+  it("lists concrete containers, volumes, app directory, and unused vs shared images in RemoveDialog (#894)", async () => {
+    const a1 = app({
+      id: "whoami",
+      images: ["repo/whoami@sha256:111", "repo/shared@sha256:222"],
+      volumes: [{ service: "whoami", kind: "named", source: "whoami_data", target: "/data" }],
+    });
+    const a2 = app({ id: "peer", images: ["repo/shared@sha256:222"] });
+    const fn = mock({
+      "GET /api/apps": { body: overview({ runtime: ready(), apps: [a1, a2] }) },
+      "DELETE /api/apps/whoami?delete_data=true&confirm=whoami": { body: { op: "app.remove" } },
+    });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: whoami" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/regulus-whoami/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Kept: app files, secrets, images, and volumes \(whoami_data\)\./)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Delete the data too/ }));
+    expect(within(dialog).getByText(/\/var\/lib\/regulus-apps\/whoami, secrets, and volumes \(whoami_data\)/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Unused images deleted.*repo\/whoami@sha256:111/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Shared images kept.*repo\/shared@sha256:222/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText(/Type whoami/), "whoami");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("whoami and its data were deleted.");
+    expect(calls(fn)).toContain("DELETE /api/apps/whoami?delete_data=true&confirm=whoami");
+  });
+
+  it("draws an Open button on apps with publish and disables it with a reason when unreachable (#893)", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    try {
+      const localApp = app({
+        id: "okapp",
+        title: "Ok App",
+        status: "running",
+        ports: [{ service: "web", host: "18080", container: "80", protocol: "tcp", bind_address: "0.0.0.0" }],
+        publish: { host: "0.0.0.0", port: 80, path: "/ui" },
+      });
+      const stoppedApp = app({
+        id: "stoppedapp",
+        title: "Stopped App",
+        status: "stopped",
+        ports: [{ service: "web", host: "18081", container: "80", protocol: "tcp" }],
+        publish: { host: "0.0.0.0", port: 80 },
+      });
+      const noPortApp = app({
+        id: "noportapp",
+        title: "No Port App",
+        status: "running",
+        ports: [],
+        publish: { host: "0.0.0.0", port: 9090 },
+      });
+      const remoteLoopback = app({
+        id: "loopapp",
+        title: "Loop App",
+        status: "running",
+        ports: [{ service: "web", host: "18082", container: "80", protocol: "tcp", bind_address: "127.0.0.1" }],
+        publish: { host: "127.0.0.1", port: 80 },
+      });
+      const remoteNoAddr = app({
+        id: "noaddr",
+        title: "No Addr",
+        status: "running",
+        ports: [{ service: "web", host: "18083", container: "80", protocol: "tcp", bind_address: "0.0.0.0" }],
+        publish: { host: "0.0.0.0", port: 80 },
+      });
+      const agent = (id: string, name: string, role = "agent") => ({ id, name, hostname: name, role, update_only: false });
+      const remoteOk = app({
+        id: "remok",
+        title: "Remote Ok",
+        status: "running",
+        ports: [{ service: "web", host: "18084", container: "80", protocol: "tcp", bind_address: "0.0.0.0" }],
+        publish: { host: "0.0.0.0", port: 80, path: "/dash" },
+      });
+      mock({
+        "GET /api/agents": { body: [agent("local", "Hub", "hub"), agent("n2", "Node two"), agent("n3", "Node three")] },
+        "GET /api/apps": { body: overview({ runtime: ready(), apps: [localApp, stoppedApp, noPortApp] }) },
+        "GET /api/apps?node=n2": { body: overview({ runtime: ready(), apps: [remoteLoopback, remoteNoAddr] }) },
+        "GET /api/apps?node=n3": { body: overview({ runtime: ready(), address: "203.0.113.5", apps: [remoteOk] } as Partial<AppsOverview>) },
+      });
+      renderPanel();
+      const openBtn = await screen.findByRole("button", { name: "Open: Ok App" });
+      expect(openBtn).toBeEnabled();
+      await userEvent.click(openBtn);
+      expect(openSpy).toHaveBeenCalledWith("http://localhost:18080/ui", "_blank", "noopener,noreferrer");
+
+      const stoppedBtn = screen.getByRole("button", { name: "Open: Stopped App" });
+      expect(stoppedBtn).toBeDisabled();
+      expect(stoppedBtn).toHaveAttribute("title", "Start the app before opening it.");
+
+      const noPortBtn = screen.getByRole("button", { name: "Open: No Port App" });
+      expect(noPortBtn).toBeDisabled();
+      expect(noPortBtn).toHaveAttribute("title", "No published host port matches the web port.");
+
+      await userEvent.selectOptions(screen.getByRole("combobox"), "Node two");
+      const loopBtn = await screen.findByRole("button", { name: "Open: Loop App" });
+      expect(loopBtn).toBeDisabled();
+      expect(loopBtn).toHaveAttribute("title", "Bound to localhost only on that server.");
+
+      const noAddrBtn = screen.getByRole("button", { name: "Open: No Addr" });
+      expect(noAddrBtn).toBeDisabled();
+      expect(noAddrBtn).toHaveAttribute("title", "The server's address is not known.");
+
+      await userEvent.selectOptions(screen.getByRole("combobox"), "Node three");
+      const remOpenBtn = await screen.findByRole("button", { name: "Open: Remote Ok" });
+      expect(remOpenBtn).toBeEnabled();
+      await userEvent.click(remOpenBtn);
+      expect(openSpy).toHaveBeenCalledWith("http://203.0.113.5:18084/dash", "_blank", "noopener,noreferrer");
+    } finally {
+      openSpy.mockRestore();
+    }
+  });
+
+  it("toggles the per-app update confirmation policy only on Store apps (#845)", async () => {
+    let confirm = true;
+    let source: "catalog" | "override" = "catalog";
+    const fn = mock({
+      "GET /api/apps": () => ({
+        body: overview({
+          runtime: ready(),
+          apps: [
+            app({ id: "whoami", custom: true }),
+            app({
+              id: "ntfy",
+              title: "ntfy",
+              custom: false,
+              version: "0.1.0",
+              update_available: "0.2.0",
+              update_confirm: confirm,
+              update_confirm_source: source,
+            }),
+          ],
+        }),
+      }),
+      "PUT /api/apps/ntfy/update-policy": () => {
+        confirm = false;
+        source = "override";
+        return { body: { id: "ntfy", node: "", update_confirm: false, update_confirm_source: "override" } };
+      },
+    });
+    renderPanel();
+    const sw = await screen.findByRole("switch", { name: "Ask confirmation before updating ntfy" });
+    expect(sw).toBeChecked();
+    expect(screen.getByText("Confirmation required")).toBeInTheDocument();
+    expect(screen.getByText(/From the Store catalog default/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /whoami/ })).not.toBeInTheDocument();
+
+    await userEvent.click(sw);
+    await waitFor(() => expect(calls(fn)).toContain("PUT /api/apps/ntfy/update-policy"));
+    expect(await screen.findByRole("switch", { name: "Ask confirmation before updating ntfy" })).not.toBeChecked();
+    expect(screen.getByText(/Saved for this app/)).toBeInTheDocument();
+  });
+
+  it("updates a Store app from AppsPanel with confirmation dialog and shows digest notices (#805)", async () => {
+    let ver = "0.1.0";
+    let avail: string | undefined = "0.2.0";
+    const fn = mock({
+      "GET /api/apps": () => ({
+        body: overview({
+          runtime: ready(),
+          apps: [
+            app({
+              id: "ntfy",
+              title: "ntfy",
+              custom: false,
+              version: ver,
+              update_available: avail,
+              update_images: ["binwiederhier/ntfy@sha256:newdigest"],
+              update_permissions: ["network.lan"],
+            }),
+            app({
+              id: "digestapp",
+              title: "Digest App",
+              custom: false,
+              version: "1.0.0",
+              update_digest_notice: true,
+            }),
+          ],
+        }),
+      }),
+      "POST /api/store/apps/ntfy/update": () => {
+        ver = "0.2.0";
+        avail = undefined;
+        return { body: { op: "app.update", app: "ntfy" } };
+      },
+    });
+    renderPanel();
+    expect(await screen.findByText("A newer image digest is offered for 1.0.0.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Update: ntfy" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Update ntfy?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/0\.1\.0 to 0\.2\.0/)).toBeInTheDocument();
+    expect(within(dialog).getByText("binwiederhier/ntfy@sha256:newdigest")).toBeInTheDocument();
+    expect(within(dialog).getByText("network.lan")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Update" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("ntfy updated to 0.2.0.");
+    const post = fn.mock.calls.find(([u]) => String(u) === "/api/store/apps/ntfy/update");
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ version: "0.2.0" });
+  });
+});

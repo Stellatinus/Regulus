@@ -515,3 +515,197 @@ func TestProbeClientAndPlan(t *testing.T) {
 }
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+func TestRemoveDeletesUnusedImagesAndKeepsSharedOrForeignImages(t *testing.T) {
+	e := newEnv(t, "")
+	app1 := "services:\n  web:\n    image: ghcr.io/acme/shared:v1\n  worker:\n    image: ghcr.io/acme/only1:v1\n"
+	app2 := "services:\n  web:\n    image: ghcr.io/acme/shared:v1\n"
+	app3 := "services:\n  web:\n    image: ghcr.io/acme/foreign:v1\n  sidecar:\n    image: ghcr.io/acme/only3:v1\n"
+	for id, m := range map[string]string{"app1": app1, "app2": app2, "app3": app3} {
+		if _, err := e.do(t, Request{Op: OpInstall, App: id, Manifest: m, Custom: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.f.reply = func(call string) ([]byte, error) {
+		if strings.Contains(call, "ps -a --filter ancestor=ghcr.io/acme/foreign:v1") {
+			return []byte("deadbeef1234\n"), nil
+		}
+		if strings.Contains(call, "ps -a --filter") {
+			return nil, nil
+		}
+		return dockerUp(call)
+	}
+	// Keep-data removal keeps images too.
+	e.f.calls = nil
+	if _, err := e.do(t, Request{Op: OpRemove, App: "app3", DeleteData: false}); err != nil {
+		t.Fatal(err)
+	}
+	if e.f.called("docker image rm") {
+		t.Fatalf("keep-data remove must not delete images: %v", e.f.calls)
+	}
+	// Delete-data removal deletes only images unused by other apps/containers, without -f.
+	e.f.calls = nil
+	if _, err := e.do(t, Request{Op: OpRemove, App: "app1", DeleteData: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !e.f.called("docker image rm ghcr.io/acme/only1:v1") {
+		t.Errorf("expected unused image removal, calls: %v", e.f.calls)
+	}
+	if e.f.called("docker image rm ghcr.io/acme/shared:v1") {
+		t.Errorf("shared image must be kept, calls: %v", e.f.calls)
+	}
+	if e.f.called("image rm -f") {
+		t.Errorf("must never force-remove images: %v", e.f.calls)
+	}
+	// Foreign container protects foreign image on delete_data=true.
+	if _, err := e.do(t, Request{Op: OpInstall, App: "app3", Manifest: app3, Custom: true}); err != nil {
+		t.Fatal(err)
+	}
+	e.f.calls = nil
+	if _, err := e.do(t, Request{Op: OpRemove, App: "app3", DeleteData: true}); err != nil {
+		t.Fatal(err)
+	}
+	if e.f.called("docker image rm ghcr.io/acme/foreign:v1") {
+		t.Errorf("foreign image must be kept, calls: %v", e.f.calls)
+	}
+	if !e.f.called("docker image rm ghcr.io/acme/only3:v1") {
+		t.Errorf("expected only3 removal, calls: %v", e.f.calls)
+	}
+}
+
+func TestVerifyStoreReverifiesStoreApps(t *testing.T) {
+	raw, err := os.ReadFile("testdata/ntfy-app.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ntfyText := string(raw)
+
+	e := newEnv(t, "")
+	e.h.VerifyStore = func(_ context.Context, source, id, version string) (string, string, error) {
+		if source == "bad" {
+			return "", "checksum", errors.New("bad sha256")
+		}
+		if source != "regulus-apps" || id != "ntfy" {
+			return "", "not_verified", errors.New("wrong signature")
+		}
+		return ntfyText, "", nil
+	}
+
+	// Missing source/version refuses store app.
+	if res, err := e.do(t, Request{Op: OpInstall, App: "ntfy", Manifest: ntfyText}); err == nil || res.Code != CodeNotVerified {
+		t.Fatalf("missing source: res=%+v err=%v", res, err)
+	}
+	// Checksum failure propagates CodeChecksum.
+	if res, err := e.do(t, Request{Op: OpInstall, App: "ntfy", Source: "bad", Version: "0.1.0-alpha.1"}); err == nil || res.Code != CodeChecksum {
+		t.Fatalf("bad checksum: res=%+v err=%v", res, err)
+	}
+	// Verified package installs and records source and publish in state.json.
+	withPublish := ntfyText + "  publish:\n    host: ntfy\n    port: 80\n"
+	e.h.VerifyStore = func(_ context.Context, _, _, _ string) (string, string, error) {
+		return withPublish, "", nil
+	}
+	if _, err := e.do(t, Request{Op: OpInstall, App: "ntfy", Source: "regulus-apps", Version: "0.1.0-alpha.1"}); err != nil {
+		t.Fatal(err)
+	}
+	st, ok := ReadStatus(e.ad)
+	if !ok || len(st.Apps) != 1 || st.Apps[0].Source != "regulus-apps" || st.Apps[0].Publish == nil || st.Apps[0].Publish.Port != 80 {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestUpdateAndRollback(t *testing.T) {
+	raw, err := os.ReadFile("testdata/ntfy-app.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := string(raw)
+	v2 := strings.Replace(v1, "version: 0.1.0-alpha.1", "version: 0.2.0", 1)
+
+	setup := func(t *testing.T) *env {
+		t.Helper()
+		e := newEnv(t, "")
+		e.h.HealthWait = 60 * time.Millisecond
+		e.h.HealthPoll = 5 * time.Millisecond
+		e.h.VerifyStore = func(_ context.Context, _, _, ver string) (string, string, error) {
+			if ver == "0.2.0" {
+				return v2, "", nil
+			}
+			return v1, "", nil
+		}
+		if _, err := e.do(t, Request{Op: OpInstall, App: "ntfy", Source: "regulus-apps", Version: "0.1.0-alpha.1"}); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+
+	t.Run("healthy update succeeds and preserves state", func(t *testing.T) {
+		e := setup(t)
+		var before State
+		beforeBytes, err := os.ReadFile(filepath.Join(e.ad, "ntfy", "state.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = json.Unmarshal(beforeBytes, &before)
+
+		if _, err := e.do(t, Request{Op: OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0"}); err != nil {
+			t.Fatal(err)
+		}
+		st, _ := ReadStatus(e.ad)
+		if len(st.Apps) != 1 || st.Apps[0].Version != "0.2.0" || st.Apps[0].PreviousVersion != "0.1.0-alpha.1" || st.Apps[0].UpdatedAt == nil {
+			t.Fatalf("updated state = %+v", st.Apps)
+		}
+		if st.Apps[0].UID != before.UID {
+			t.Errorf("UID changed across update: %d != %d", st.Apps[0].UID, before.UID)
+		}
+		if _, err := os.Stat(filepath.Join(e.ad, "ntfy", "app.yaml.prev")); err != nil {
+			t.Errorf("app.yaml.prev missing: %v", err)
+		}
+	})
+
+	t.Run("unhealthy container triggers rollback to v1", func(t *testing.T) {
+		e := setup(t)
+		origManifest, _ := os.ReadFile(filepath.Join(e.ad, "ntfy", "app.yaml"))
+		e.f.reply = func(call string) ([]byte, error) {
+			if strings.Contains(call, " ps ") {
+				return []byte(`{"State":"running","Health":"unhealthy"}` + "\n"), nil
+			}
+			return dockerUp(call)
+		}
+		res, err := e.do(t, Request{Op: OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0"})
+		if err == nil || res.Code != CodeUpdateRolledBack {
+			t.Fatalf("got res=%+v err=%v, want %s", res, err, CodeUpdateRolledBack)
+		}
+		if res.Args["from"] != "0.1.0-alpha.1" || res.Args["to"] != "0.2.0" || res.Args["reason"] != "unhealthy" {
+			t.Errorf("args = %+v", res.Args)
+		}
+		restored, _ := os.ReadFile(filepath.Join(e.ad, "ntfy", "app.yaml"))
+		if string(restored) != string(origManifest) {
+			t.Error("app.yaml was not restored on rollback")
+		}
+		st, _ := ReadStatus(e.ad)
+		if st.Apps[0].Version != "0.1.0-alpha.1" {
+			t.Errorf("version = %q, want 0.1.0-alpha.1", st.Apps[0].Version)
+		}
+	})
+
+	t.Run("compose up failure triggers rollback", func(t *testing.T) {
+		e := setup(t)
+		upCalls := 0
+		e.f.reply = func(call string) ([]byte, error) {
+			if strings.Contains(call, " up -d") {
+				upCalls++
+				if upCalls == 1 {
+					return []byte("pull failed"), errors.New("exit 1")
+				}
+			}
+			return dockerUp(call)
+		}
+		res, err := e.do(t, Request{Op: OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0"})
+		if err == nil || res.Code != CodeUpdateRolledBack || res.Args["reason"] != "compose_up_failed" {
+			t.Fatalf("got res=%+v err=%v", res, err)
+		}
+		if upCalls < 2 {
+			t.Errorf("expected rollback compose up call, upCalls=%d", upCalls)
+		}
+	})
+}

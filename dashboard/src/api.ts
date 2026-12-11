@@ -2250,6 +2250,15 @@ export interface StoreAppVersion {
   images: string[];
   permissions: string[];
   yanked: boolean;
+  update?: { confirm?: boolean };
+}
+
+export interface StoreAppInstallation {
+  node: string;
+  name: string;
+  hub?: boolean;
+  version: string;
+  confirm_update?: boolean;
 }
 
 export interface StoreApp {
@@ -2262,6 +2271,7 @@ export interface StoreApp {
   homepage?: string;
   source: string;
   installed: { version: string } | null;
+  installations?: StoreAppInstallation[];
   latest: string | null;
   versions: StoreAppVersion[];
 }
@@ -2271,6 +2281,8 @@ export interface StoreCatalog {
   plugins: StorePlugin[];
   // Absent on a hub older than the store of apps.
   apps?: StoreApp[];
+  // Fleet readiness summary for app installations (#892).
+  app_nodes?: { ready: number; unknown: string[] };
   // Whether an install can work on this hub (#524); absent on a hub older than that.
   installer?: { state: "ready" | "plugins_off" | "helper_missing" };
 }
@@ -2384,6 +2396,13 @@ export const repairStorePlugin = (id: string) =>
 // (an image can be pulled). Needs apps.manage and a recent proof of the password.
 export const installStoreApp = (id: string, version?: string, node?: string) =>
   request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/install${appsNode(node)}`, version ? { version } : {});
+
+export const updateStoreApp = (id: string, opts?: { version?: string; node?: string; automatic?: boolean }) => {
+  const body: { version?: string; automatic?: boolean } = {};
+  if (opts?.version) body.version = opts.version;
+  if (opts?.automatic) body.automatic = true;
+  return request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/update${appsNode(opts?.node)}`, body);
+};
 
 // PLUGINS_CHANGED_EVENT is sent on the window when an install, update or removal
 // worked, so what draws plugins (the tabs of the node window) reads them again
@@ -2557,10 +2576,21 @@ export interface AppsApp {
   title?: string;
   version?: string;
   custom?: boolean;
+  source?: string;
   installed_at: string;
+  updated_at?: string;
+  previous_version?: string;
   images?: string[];
   ports?: AppsPort[];
+  volumes?: AppsVolumeUse[];
+  publish?: { host: string; port: number; path?: string };
   status: AppsState;
+  update_confirm?: boolean;
+  update_confirm_source?: "override" | "catalog";
+  update_available?: string;
+  update_images?: string[];
+  update_permissions?: string[];
+  update_digest_notice?: boolean;
 }
 
 // An install of the container runtime on a machine, as the hub keeps it (#796):
@@ -2583,6 +2613,7 @@ export interface AppsOverview {
   helper: "ready" | "helper_missing" | "node_offline" | "agent_too_old";
   runtime: AppsRuntime;
   apps: AppsApp[];
+  address?: string;
   checked_at?: string;
   runtime_op?: AppsRuntimeOp;
 }
@@ -2749,6 +2780,8 @@ export const renderAutomatedApp = (
     removed: string[];
     extra: AutomatedExtraEnv[];
     source: string;
+    web_port?: number;
+    web_path?: string;
   },
   node?: string,
   signal?: AbortSignal,
@@ -2769,6 +2802,13 @@ export const controlApp = (
     "POST",
     `/api/apps/${encodeURIComponent(id)}/${action}${appsNode(node)}`,
     {},
+  );
+
+export const setAppUpdatePolicy = (id: string, confirm: boolean | null, node?: string) =>
+  request<{ id: string; node: string; update_confirm: boolean; update_confirm_source: "override" | "catalog" }>(
+    "PUT",
+    `/api/apps/${encodeURIComponent(id)}/update-policy${appsNode(node)}`,
+    { confirm },
   );
 
 // Removing keeps the data unless deleteData; deleting it sends the typed name

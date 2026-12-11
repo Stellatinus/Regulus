@@ -69,19 +69,49 @@ type IndexApp struct {
 	Versions    []IndexAppVersion `json:"versions"`
 }
 
+// AppUpdatePolicy is the author's update confirmation policy for an app version
+// (Regulus-Apps#30, #845).
+type AppUpdatePolicy struct {
+	Confirm bool `json:"confirm"`
+}
+
+// InstalledAppNode is one server where an app is installed (#892).
+type InstalledAppNode struct {
+	Node          string `json:"node"`
+	Name          string `json:"name"`
+	Hub           bool   `json:"hub,omitempty"`
+	Version       string `json:"version"`
+	ConfirmUpdate bool   `json:"confirm_update,omitempty"`
+}
+
+// AppInstallSummary is where apps are installed across the hub and its
+// connected servers, plus servers whose state could not be read (#892).
+type AppInstallSummary struct {
+	ByApp        map[string][]InstalledAppNode
+	ReadyNodes   int
+	UnknownNodes []string
+}
+
+// AppNodesSummaryJSON is the server-readiness summary in GET /api/store.
+type AppNodesSummaryJSON struct {
+	Ready   int      `json:"ready"`
+	Unknown []string `json:"unknown"`
+}
+
 // IndexAppVersion is one release of an app. There is one package for every
 // architecture: a manifest is text and the program is the image, pulled by
 // digest.
 type IndexAppVersion struct {
-	Version     string      `json:"version"`
-	Channel     string      `json:"channel"`
-	ReleasedAt  string      `json:"released_at"`
-	Regulus     string      `json:"regulus"`
-	Images      []string    `json:"images"`
-	Permissions []string    `json:"permissions"`
-	Artifact    AppArtifact `json:"artifact"`
-	Yanked      bool        `json:"yanked"`
-	YankReason  string      `json:"yank_reason,omitempty"`
+	Version     string           `json:"version"`
+	Channel     string           `json:"channel"`
+	ReleasedAt  string           `json:"released_at"`
+	Regulus     string           `json:"regulus"`
+	Images      []string         `json:"images"`
+	Permissions []string         `json:"permissions"`
+	Artifact    AppArtifact      `json:"artifact"`
+	Yanked      bool             `json:"yanked"`
+	YankReason  string           `json:"yank_reason,omitempty"`
+	Update      *AppUpdatePolicy `json:"update,omitempty"`
 }
 
 // AppArtifact is the package of an app version.
@@ -135,29 +165,31 @@ func ParseAppsIndex(data []byte, now time.Time) (AppsIndex, error) {
 // AppVersionJSON, AppJSON and the types around them are the apps half of
 // GET /api/store.
 type AppVersionJSON struct {
-	Version            string   `json:"version"`
-	Channel            string   `json:"channel"`
-	ReleasedAt         string   `json:"released_at"`
-	Compatible         bool     `json:"compatible"`
-	IncompatibleReason string   `json:"incompatible_reason,omitempty"`
-	Images             []string `json:"images"`
-	Permissions        []string `json:"permissions"`
-	Yanked             bool     `json:"yanked"`
+	Version            string           `json:"version"`
+	Channel            string           `json:"channel"`
+	ReleasedAt         string           `json:"released_at"`
+	Compatible         bool             `json:"compatible"`
+	IncompatibleReason string           `json:"incompatible_reason,omitempty"`
+	Images             []string         `json:"images"`
+	Permissions        []string         `json:"permissions"`
+	Yanked             bool             `json:"yanked"`
+	Update             *AppUpdatePolicy `json:"update,omitempty"`
 }
 
 // AppJSON is an app as the store page shows it.
 type AppJSON struct {
-	ID          string           `json:"id"`
-	Title       Text             `json:"title"`
-	Description Text             `json:"description"`
-	Category    string           `json:"category"`
-	Suggested   bool             `json:"suggested"`
-	Upstream    string           `json:"upstream,omitempty"`
-	Homepage    string           `json:"homepage,omitempty"`
-	Source      string           `json:"source"`
-	Installed   *InstalledJSON   `json:"installed"`
-	Latest      *string          `json:"latest"`
-	Versions    []AppVersionJSON `json:"versions"`
+	ID            string             `json:"id"`
+	Title         Text               `json:"title"`
+	Description   Text               `json:"description"`
+	Category      string             `json:"category"`
+	Suggested     bool               `json:"suggested"`
+	Upstream      string             `json:"upstream,omitempty"`
+	Homepage      string             `json:"homepage,omitempty"`
+	Source        string             `json:"source"`
+	Installed     *InstalledJSON     `json:"installed"`
+	Installations []InstalledAppNode `json:"installations"`
+	Latest        *string            `json:"latest"`
+	Versions      []AppVersionJSON   `json:"versions"`
 }
 
 // CheckAppVersion says whether this hub can run a version of an app, and why
@@ -209,7 +241,7 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 			dto := AppVersionJSON{
 				Version: v.Version, Channel: string(pv.Channel()), ReleasedAt: v.ReleasedAt,
 				Compatible: ok && !v.Yanked, IncompatibleReason: why, Yanked: v.Yanked,
-				Images: nonNilS(v.Images), Permissions: nonNilS(v.Permissions),
+				Images: nonNilS(v.Images), Permissions: nonNilS(v.Permissions), Update: v.Update,
 			}
 			if v.Yanked && why == "" {
 				dto.IncompatibleReason = "this version was withdrawn (yanked)"
@@ -222,7 +254,8 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 		sort.SliceStable(items, func(i, j int) bool { return items[i].v.Compare(items[j].v) > 0 })
 		aj := AppJSON{
 			ID: a.ID, Title: a.Title, Description: a.Description, Category: a.Category, Suggested: a.Suggested,
-			Upstream: a.Upstream, Homepage: a.Homepage, Source: source, Versions: []AppVersionJSON{},
+			Upstream: a.Upstream, Homepage: a.Homepage, Source: source,
+			Installations: []InstalledAppNode{}, Versions: []AppVersionJSON{},
 		}
 		for _, it := range items {
 			aj.Versions = append(aj.Versions, it.dto)
@@ -231,7 +264,19 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 				aj.Latest = &l
 			}
 		}
-		if v, ok := env.InstalledApps[a.ID]; ok {
+		if env.InstalledAppsFleet != nil {
+			if inst := env.InstalledAppsFleet[a.ID]; len(inst) > 0 {
+				aj.Installations = append([]InstalledAppNode(nil), inst...)
+				ver := inst[0].Version
+				for _, node := range inst {
+					if node.Hub {
+						ver = node.Version
+						break
+					}
+				}
+				aj.Installed = &InstalledJSON{Version: ver}
+			}
+		} else if v, ok := env.InstalledApps[a.ID]; ok {
 			aj.Installed = &InstalledJSON{Version: v}
 		}
 		out = append(out, aj)
@@ -240,22 +285,92 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 	return out
 }
 
-// AppPackage is a downloaded and checked package of an app.
+// AppCatalogEntry summarizes what the signed store catalog offers for one app.
+type AppCatalogEntry struct {
+	Latest         string
+	Images         []string
+	Permissions    []string
+	AuthorConfirm  bool
+	VersionImages  map[string][]string
+	VersionConfirm map[string]bool
+}
+
+// AppCatalogInfo returns the latest compatible offered version and catalog
+// metadata for app id from the verified app sources.
+func (s *Service) AppCatalogInfo(ctx context.Context, id string) (AppCatalogEntry, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.o.Now()
+	hub := s.o.HubChannel(ctx)
+	env := s.o.Env()
+	for _, src := range s.o.AppSources {
+		st := s.appState(ctx, src, now)
+		if !st.have || !now.Before(st.expires) {
+			continue
+		}
+		ch := hub
+		if src.Channel != "" {
+			ch = update.Channel(src.Channel)
+		}
+		for _, a := range st.apps.Apps {
+			if a.ID != id {
+				continue
+			}
+			byImg := map[string][]string{}
+			byConf := map[string]bool{}
+			for _, v := range a.Versions {
+				byImg[v.Version] = nonNilS(v.Images)
+				if v.Update != nil && v.Update.Confirm {
+					byConf[v.Version] = true
+				}
+			}
+			list := AppsCatalogue(AppsIndex{Apps: []IndexApp{a}}, src.Name, ch, env)
+			if len(list) == 0 {
+				return AppCatalogEntry{}, false
+			}
+			aj := list[0]
+			out := AppCatalogEntry{VersionImages: byImg, VersionConfirm: byConf}
+			if aj.Latest != nil {
+				out.Latest = *aj.Latest
+				for _, v := range aj.Versions {
+					if v.Version == out.Latest {
+						out.Images = v.Images
+						out.Permissions = v.Permissions
+						if v.Update != nil && v.Update.Confirm {
+							out.AuthorConfirm = true
+						}
+						break
+					}
+				}
+			} else if len(aj.Versions) > 0 && aj.Versions[0].Update != nil && aj.Versions[0].Update.Confirm {
+				out.AuthorConfirm = true
+			}
+			return out, true
+		}
+	}
+	return AppCatalogEntry{}, false
+}
+
+// AppPackage is a downloaded and checked package of an app, together with the
+// signed index and bundle so the root helper verifies them again (#807).
 type AppPackage struct {
 	ID      string
 	Version string
 	Source  string
 	// Manifest is the text of the package's app.yaml, whose bytes were
 	// checked against the SHA-256 of the signed index.
-	Manifest string
+	Manifest    string
+	IndexJSON   []byte
+	IndexBundle []byte
+	PackageTGZ  []byte
 }
 
 // AppPackage picks a version of an app (version, or the latest compatible one
 // when empty), downloads its package, checks its size and SHA-256 against the
-// signed index and returns its app.yaml. It installs nothing: the caller hands
-// the manifest to the apps service, which validates it as an official one.
+// signed index and returns its app.yaml together with the signed index, bundle
+// and package bytes for root-helper re-verification (#807).
 func (s *Service) AppPackage(ctx context.Context, id, version string) (AppPackage, error) {
-	art, source, version, err := s.pickApp(ctx, id, version)
+	art, source, version, indexJSON, bundle, err := s.pickApp(ctx, id, version)
 	if err != nil {
 		return AppPackage{}, err
 	}
@@ -274,12 +389,20 @@ func (s *Service) AppPackage(ctx context.Context, id, version string) (AppPackag
 	if err != nil {
 		return AppPackage{}, &Error{CodeStr: ErrCodeDownload, Msg: fmt.Sprintf("the package of %s %s: %v", id, version, err)}
 	}
-	return AppPackage{ID: id, Version: version, Source: source, Manifest: text}, nil
+	return AppPackage{
+		ID:          id,
+		Version:     version,
+		Source:      source,
+		Manifest:    text,
+		IndexJSON:   indexJSON,
+		IndexBundle: bundle,
+		PackageTGZ:  append([]byte(nil), data...),
+	}, nil
 }
 
 // pickApp finds the artifact of an app version in the apps sources that are
 // readable and not expired.
-func (s *Service) pickApp(ctx context.Context, id, version string) (AppArtifact, string, string, error) {
+func (s *Service) pickApp(ctx context.Context, id, version string) (AppArtifact, string, string, []byte, []byte, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.o.Now()
@@ -316,9 +439,9 @@ func (s *Service) pickApp(ctx context.Context, id, version string) (AppArtifact,
 						if v.Yanked {
 							why = "it was withdrawn (yanked)"
 						}
-						return AppArtifact{}, "", "", &Error{CodeStr: ErrCodeNoCompatible, Msg: fmt.Sprintf("%s %s cannot be installed: %s", id, version, why)}
+						return AppArtifact{}, "", "", nil, nil, &Error{CodeStr: ErrCodeNoCompatible, Msg: fmt.Sprintf("%s %s cannot be installed: %s", id, version, why)}
 					}
-					return v.Artifact, src.Name, v.Version, nil
+					return v.Artifact, src.Name, v.Version, append([]byte(nil), st.raw...), append([]byte(nil), st.bundle...), nil
 				}
 				if ok, _ := CheckAppVersion(v, env); !ok || v.Yanked {
 					continue
@@ -328,17 +451,17 @@ func (s *Service) pickApp(ctx context.Context, id, version string) (AppArtifact,
 				}
 			}
 			if version != "" {
-				return AppArtifact{}, "", "", &Error{CodeStr: ErrCodeVersionNotOffer, Msg: fmt.Sprintf("%s %s is not offered on this hub's channel", id, version)}
+				return AppArtifact{}, "", "", nil, nil, &Error{CodeStr: ErrCodeVersionNotOffer, Msg: fmt.Sprintf("%s %s is not offered on this hub's channel", id, version)}
 			}
 			if best != nil {
-				return best.Artifact, src.Name, best.Version, nil
+				return best.Artifact, src.Name, best.Version, append([]byte(nil), st.raw...), append([]byte(nil), st.bundle...), nil
 			}
 		}
 	}
 	if known {
-		return AppArtifact{}, "", "", &Error{CodeStr: ErrCodeNoCompatible, Msg: fmt.Sprintf("no version of %s can be installed on this hub", id)}
+		return AppArtifact{}, "", "", nil, nil, &Error{CodeStr: ErrCodeNoCompatible, Msg: fmt.Sprintf("no version of %s can be installed on this hub", id)}
 	}
-	return AppArtifact{}, "", "", &Error{CodeStr: ErrCodeAppNotFound, Msg: fmt.Sprintf("no source offers an app called %s", id)}
+	return AppArtifact{}, "", "", nil, nil, &Error{CodeStr: ErrCodeAppNotFound, Msg: fmt.Sprintf("no source offers an app called %s", id)}
 }
 
 // manifestOf reads <id>/app.yaml out of a package (a gzip-compressed tar). It

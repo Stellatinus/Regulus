@@ -415,6 +415,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	// Results of commands that take a while and run beside the loop.
 	results := make(chan *agentv1.CommandResult, 4)
+	appsResults := make(chan *agentv1.CommandResult, 4)
 
 	// When the hub has already ended the stream, a send fails with a bare EOF
 	// and the reason (a revocation, a newer connection with this identity) is
@@ -546,7 +547,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, nil, results)
 				continue
 			case *agentv1.Command_AppRequest:
-				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
+				a.startApps(ctx, cmd.GetId(), k.AppRequest, results, appsResults)
 				continue
 			case *agentv1.Command_InventoryRefresh:
 				if inventoryOn {
@@ -578,6 +579,13 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 				continue
 			}
 			res := a.runCommand(cmd, heartbeat, metrics)
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
+				return true, sendErr(err)
+			}
+		case res := <-appsResults:
+			if err := a.sendHeartbeat(stream, &reported); err != nil {
+				return true, sendErr(err)
+			}
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
 				return true, sendErr(err)
 			}

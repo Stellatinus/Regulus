@@ -978,9 +978,9 @@ message Command {
     // carries an argument: what runs is fixed on the machine.
     PowerRestart power_restart = 9;
     PowerShutdown power_shutdown = 10;
-    // Install Docker, or install, start, stop, restart or remove an app, through
-    // the root helper of the node's apps (docs/apps.md). One operation of a
-    // closed list; the helper validates the manifest again.
+    // Install Docker, or install, update, start, stop, restart or remove an
+    // app, through the root helper of the node's apps (docs/apps.md). One
+    // operation of a closed list; the helper validates the manifest again.
     AppRequest app_request = 11;
     // Repair units this agent lacks, through its own update helper (#791). The
     // number is not the next one on purpose: another change of this file adds a
@@ -1010,14 +1010,15 @@ message HostRepair {
 message InventoryRefresh {}
 
 // AppRequest is one operation of the apps helper. op is one of runtime.install,
-// apps.refresh, app.install, app.start, app.stop, app.restart, app.remove;
-// anything else is refused by the agent and again by the helper. The node never
-// takes a package name, path or command line from it.
+// apps.refresh, app.install, app.update, app.start, app.stop, app.restart,
+// app.remove; anything else is refused by the agent and again by the helper. The
+// node never takes a package name, path or command line from it.
 message AppRequest {
   string op = 1;
   // The app id (app.install: its name).
   string app = 2;
-  // The Compose text with x-regulus, for app.install only.
+  // The Compose text with x-regulus, for custom apps and backwards
+  // compatibility with older agents on app.install.
   string manifest = 3;
   // The administrator's own file (custom mode).
   bool custom = 4;
@@ -1025,6 +1026,17 @@ message AppRequest {
   bool delete_data = 5;
   // The account that asked, for the helper's log.
   string requested_by = 6;
+  // For store apps (custom == false): the store source name, app version,
+  // signed apps index JSON, its Sigstore bundle and the .tar.gz package so the
+  // node's root helper verifies signature, anti-rollback and SHA-256 itself
+  // (#807). Added without a new protocol version: an older agent ignores these
+  // fields and reads manifest on app.install, and answers apps_unknown_op to
+  // app.update.
+  string source = 7;
+  string version = 8;
+  bytes index_json = 9;
+  bytes index_bundle = 10;
+  bytes package_tgz = 11;
 }
 
 // PowerRestart asks the agent to reboot its machine. The agent answers once the

@@ -212,6 +212,9 @@ type CatalogueJSON struct {
 	Plugins []PluginJSON `json:"plugins"`
 	// Apps are the apps of the sources of apps (#774).
 	Apps []AppJSON `json:"apps"`
+	// AppNodes summarizes server readiness for app installations across the
+	// fleet (#892). Absent when not reported.
+	AppNodes *AppNodesSummaryJSON `json:"app_nodes,omitempty"`
 	// Installer says whether an install can work on this hub at all, so the
 	// page does not offer a button that cannot (#524). Absent when the hub has
 	// no installer.
@@ -236,6 +239,9 @@ type Options struct {
 	// InstalledApps returns the apps installed on this machine by id, with
 	// their version.
 	InstalledApps func() map[string]string
+	// InstalledAppsFleet returns where each app is installed across the hub
+	// and connected servers (#892). When set, it supersedes InstalledApps.
+	InstalledAppsFleet func(ctx context.Context) AppInstallSummary
 	// TTL is how long a read index is reused; default 15 minutes.
 	TTL time.Duration
 }
@@ -370,11 +376,22 @@ func sourceJSON(src Source, kind string, st *sourceState, now time.Time) SourceJ
 // its last read is older than the TTL. A source that cannot be read is shown
 // with its error; its last good index is still used while it has not expired.
 func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
+	var fleetSummary *AppInstallSummary
+	if s.o.InstalledAppsFleet != nil {
+		sum := s.o.InstalledAppsFleet(ctx)
+		if sum.ByApp == nil {
+			sum.ByApp = map[string][]InstalledAppNode{}
+		}
+		fleetSummary = &sum
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.o.Now()
 	hub := s.o.HubChannel(ctx)
 	out := CatalogueJSON{Sources: []SourceJSON{}, Plugins: []PluginJSON{}, Apps: []AppJSON{}}
+	if fleetSummary != nil {
+		out.AppNodes = &AppNodesSummaryJSON{Ready: fleetSummary.ReadyNodes, Unknown: nonNilS(fleetSummary.UnknownNodes)}
+	}
 	installed := map[string]string{}
 	from := map[string]string{}
 	if s.o.Installed != nil {
@@ -408,7 +425,7 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 		}
 	}
 	var installedApps map[string]string
-	if s.o.InstalledApps != nil {
+	if fleetSummary == nil && s.o.InstalledApps != nil {
 		installedApps = s.o.InstalledApps()
 	}
 	seenApp := map[string]bool{}
@@ -425,9 +442,13 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 		}
 		env := s.o.Env()
 		env.InstalledApps = installedApps
+		if fleetSummary != nil {
+			env.InstalledAppsFleet = fleetSummary.ByApp
+		}
 		for _, a := range AppsCatalogue(st.apps, src.Name, ch, env) {
 			if seenApp[a.ID] {
 				a.Installed = nil
+				a.Installations = []InstalledAppNode{}
 			}
 			seenApp[a.ID] = true
 			out.Apps = append(out.Apps, a)
