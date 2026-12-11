@@ -127,26 +127,47 @@ func (s *Service) handleResetTwoFactor(w http.ResponseWriter, r *http.Request) {
 func (s *Service) handleGetSecurity(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"two_factor_policy":    s.Policy(),
+		"two_factor_roles":     s.TwoFactorRoles(),
 		"two_factor_available": s.box != nil,
 		"passkey_policy":       s.PasskeyPolicy(),
 		"passkeys_available":   s.PasskeysAvailable(),
+		"step_up_max_seconds":  s.StepUpMaxSeconds(),
 	})
 }
 
 func (s *Service) handlePutSecurity(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Policy        *Policy        `json:"two_factor_policy"`
-		PasskeyPolicy *PasskeyPolicy `json:"passkey_policy"`
+		Policy           *Policy        `json:"two_factor_policy"`
+		Roles            *[]string      `json:"two_factor_roles"`
+		PasskeyPolicy    *PasskeyPolicy `json:"passkey_policy"`
+		StepUpMaxSeconds *int           `json:"step_up_max_seconds"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if req.Policy == nil && req.PasskeyPolicy == nil {
-		s.fail(w, inputErr("policy_invalid", "two_factor_policy or passkey_policy is required"))
+	if req.Policy == nil && req.Roles == nil && req.PasskeyPolicy == nil && req.StepUpMaxSeconds == nil {
+		s.fail(w, inputErr("policy_invalid", "at least one security setting is required"))
 		return
 	}
 	by, _ := UserFrom(r.Context())
-	if req.Policy != nil {
+	if req.Roles != nil {
+		if req.Policy != nil && *req.Policy != PolicyRoles && *req.Policy != PolicyOff {
+			s.fail(w, inputErr("policy_invalid", `two_factor_roles can only be set with two_factor_policy "roles" or omitted`))
+			return
+		}
+		if len(*req.Roles) > 0 && s.box == nil {
+			s.fail(w, ErrTwoFactorUnavailable)
+			return
+		}
+		if err := s.SetPolicyRoles(r.Context(), by, *req.Roles); err != nil {
+			s.fail(w, err)
+			return
+		}
+	} else if req.Policy != nil {
+		if *req.Policy == PolicyRoles {
+			s.fail(w, inputErr("policy_invalid", `two_factor_policy "roles" requires two_factor_roles`))
+			return
+		}
 		if *req.Policy != PolicyOff && s.box == nil {
 			s.fail(w, ErrTwoFactorUnavailable)
 			return
@@ -158,6 +179,12 @@ func (s *Service) handlePutSecurity(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.PasskeyPolicy != nil {
 		if err := s.SetPasskeyPolicy(r.Context(), by, *req.PasskeyPolicy); err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	if req.StepUpMaxSeconds != nil {
+		if err := s.SetStepUpMaxSeconds(r.Context(), by, *req.StepUpMaxSeconds); err != nil {
 			s.fail(w, err)
 			return
 		}

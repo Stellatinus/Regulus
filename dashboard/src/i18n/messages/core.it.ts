@@ -99,6 +99,10 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.passkey_exists": "Questa passkey è già registrata.",
   "hub.error.passkey_policy_invalid":
     "La politica delle passkey deve essere off o amministratori.",
+  "hub.error.step_up_window_invalid":
+    "La durata della conferma deve essere tra 1 minuto e 12 ore, oppure fino alla disconnessione.",
+  "hub.error.step_up_duration_invalid":
+    "La durata della conferma non può essere negativa.",
   "hub.error.two_factor_off": "L'autenticazione a due fattori non è attiva.",
   "hub.error.two_factor_not_started": "Avvia prima la configurazione.",
   "hub.error.two_factor_mandatory": "L'hub richiede l'autenticazione a due fattori per il tuo account, quindi non si può disattivare.",

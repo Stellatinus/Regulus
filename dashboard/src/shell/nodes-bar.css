@@ -136,6 +136,54 @@ button.icon-btn {
   color: var(--ink);
 }
 
+/* Row action icon buttons (delete account, remove server, row menu) are 1:1 squares. */
+.actions-end button.icon-btn,
+.actions-end button.row-menu-trigger {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  aspect-ratio: 1 / 1;
+  border-radius: 8px;
+}
+
+.actions-end button.icon-btn svg,
+.actions-end button.row-menu-trigger svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+button.icon-btn.danger {
+  color: var(--crit);
+  border-color: color-mix(in srgb, var(--crit) 55%, var(--line-2));
+}
+
+button.icon-btn.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--crit) 12%, var(--surface));
+  border-color: var(--crit);
+  color: var(--crit);
+}
+
+.security-roles {
+  margin: 1rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.security-roles legend {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.security-roles-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 0.65rem;
+}
+
 .filter-badge {
   position: absolute;
   top: -6px;

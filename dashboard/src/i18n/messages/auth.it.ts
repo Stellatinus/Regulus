@@ -62,6 +62,10 @@ export const authIt: Record<keyof typeof auth, string> = {
   "auth.stepUp.password": "Password",
   "auth.stepUp.code": "Codice di autenticazione",
   "auth.stepUp.codeHint": "Il codice di 6 cifre dell'app di autenticazione, oppure un codice di recupero.",
+  "auth.stepUp.duration": "Resta confermato per",
+  "auth.stepUp.minutes": "{count} minuti",
+  "auth.stepUp.hours": "{count} ore",
+  "auth.stepUp.untilLogout": "Fino alla disconnessione",
   "auth.stepUp.confirm": "Conferma",
   "auth.stepUp.cancel": "Annulla",
 
