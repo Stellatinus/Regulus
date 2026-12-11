@@ -4012,6 +4012,13 @@ paths:
               properties:
                 password: { type: string }
                 code: { type: string, description: Needed when two-factor is on. }
+                duration_seconds:
+                  type: integer
+                  minimum: 0
+                  description: How long to stay confirmed, in seconds (capped by the administrator's step-up maximum). 0 uses the default window.
+                until_logout:
+                  type: boolean
+                  description: Stay confirmed until sign-out (capped by the administrator's step-up maximum when finite).
       responses:
         "200":
           description: The proof is recorded on the session.
@@ -4398,13 +4405,15 @@ paths:
       tags: [accounts]
       summary: Change who must use two-factor authentication or a passkey (needs users.manage)
       description: |
-        `two_factor_policy` is `off`, `admins` or `all`. Users it applies to,
-        and who have not set up two-factor, can use only the two-factor
-        endpoints until they do; the other endpoints answer 403 with
-        `code: two_factor_setup_required`. `passkey_policy` is `off` or
+        `two_factor_policy` is `off`, `admins`, `all` or `roles`. When `roles`
+        is used (or `two_factor_roles` is sent), accounts whose role is listed
+        must set up two-factor before anything else; the other endpoints answer
+        403 with `code: two_factor_setup_required`. `passkey_policy` is `off` or
         `admins`: an administrator who has a passkey must then sign in with one
-        and the password is refused (`403`, `passkey_required`). Send at least
-        one of the two; the other stays as it is.
+        and the password is refused (`403`, `passkey_required`).
+        `step_up_max_seconds` is the maximum duration a step-up confirmation may
+        last (`60`..`43200`, or `0` for until sign-out). Send at least one
+        field; the others stay as they are.
       requestBody:
         required: true
         content:
@@ -4413,8 +4422,12 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                two_factor_policy: { type: string, enum: [off, admins, all] }
+                two_factor_policy: { type: string, enum: [off, admins, all, roles] }
+                two_factor_roles:
+                  type: array
+                  items: { type: string }
                 passkey_policy: { type: string, enum: [off, admins] }
+                step_up_max_seconds: { type: integer, minimum: 0 }
       responses:
         "200":
           description: The policy now in force.
@@ -5675,12 +5688,16 @@ components:
           items: { type: string }
     SecuritySettings:
       type: object
-      required: [two_factor_policy, two_factor_available, passkey_policy, passkeys_available]
+      required: [two_factor_policy, two_factor_roles, two_factor_available, passkey_policy, passkeys_available, step_up_max_seconds]
       properties:
-        two_factor_policy: { type: string, enum: [off, admins, all] }
+        two_factor_policy: { type: string, enum: [off, admins, all, roles] }
+        two_factor_roles:
+          type: array
+          items: { type: string }
         two_factor_available: { type: boolean }
         passkey_policy: { type: string, enum: [off, admins] }
         passkeys_available: { type: boolean }
+        step_up_max_seconds: { type: integer, minimum: 0 }
     Passkey:
       type: object
       required: [id, name, created_at, last_used_at, transports, backup_eligible, backup_state]
@@ -5861,6 +5878,13 @@ components:
         two_factor_setup_required:
           type: boolean
           description: The hub requires two-factor from this user, who has not set it up; only the two-factor endpoints work until then.
+        passkeys_available:
+          type: boolean
+          description: True when the hub has a public URL so passkeys can be used.
+        step_up_max_seconds:
+          type: integer
+          minimum: 0
+          description: Maximum step-up confirmation duration in seconds (0 = until sign-out), present when signed in.
         user:
           oneOf:
             - $ref: "#/components/schemas/User"

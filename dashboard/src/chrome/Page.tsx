@@ -29,7 +29,19 @@ export function Page({ route, user }: { route: Route; user: Session["user"] }) {
     case "/automations":
       return <AutomationsPage />;
     case "/users":
-      return <UsersPage part={tab === "roles" ? "roles" : tab === "activity" ? "activity" : "accounts"} />;
+      return (
+        <UsersPage
+          part={
+            tab === "roles"
+              ? "roles"
+              : tab === "security"
+                ? "security"
+                : tab === "activity"
+                  ? "activity"
+                  : "accounts"
+          }
+        />
+      );
     case "/updates":
       // The mesh updates are a category of Settings.
       return <SettingsPage category="updates" />;

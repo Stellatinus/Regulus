@@ -98,6 +98,10 @@ export const core = {
   "hub.error.passkey_exists": "This passkey is already registered.",
   "hub.error.passkey_policy_invalid":
     "The passkey policy must be off or administrators.",
+  "hub.error.step_up_window_invalid":
+    "The confirmation duration must be between 1 minute and 12 hours, or until sign-out.",
+  "hub.error.step_up_duration_invalid":
+    "The confirmation duration cannot be negative.",
   "hub.error.two_factor_off": "Two-factor authentication is not on.",
   "hub.error.two_factor_not_started": "Start the setup first.",
   "hub.error.two_factor_mandatory": "The hub requires two-factor authentication for your account, so it cannot be turned off.",

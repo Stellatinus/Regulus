@@ -4,6 +4,7 @@ import type { users } from "./users.en";
 export const usersIt: Record<keyof typeof users, string> = {
   "users.tab.accounts": "Account",
   "users.tab.roles": "Ruoli e permessi",
+  "users.tab.security": "Sicurezza",
   "users.tab.activity": "Attività recente",
   "users.title": "Utenti",
   "users.notAllowed": "Non hai il permesso di gestire gli utenti.",
@@ -56,10 +57,18 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.resetLink.done": "Fatto",
 
   "users.security.title": "Sicurezza",
+  "users.security.stepUpLabel": "Durata della conferma con password e 2FA",
+  "users.security.stepUpHint":
+    "Tempo massimo in cui una sessione resta confermata per terminali e azioni sensibili. Gli utenti possono scegliere una durata inferiore al momento della conferma.",
+  "users.security.stepUpMinutes": "{count} minuti",
+  "users.security.stepUpHours": "{count} ore",
+  "users.security.stepUpUntilLogout": "Fino alla disconnessione",
   "users.security.who": "Chi deve usare l'autenticazione a due fattori",
   "users.security.nobody": "nessuno (facoltativa per tutti)",
   "users.security.admins": "gli amministratori",
   "users.security.all": "tutti",
+  "users.security.selectAll": "Obbligatoria per tutti",
+  "users.security.selectNone": "Facoltativa per tutti",
   "users.security.hint":
     "Gli utenti interessati la impostano la prossima volta che usano Regulus, prima di ogni altra cosa.",
   "users.security.passkeyWho": "Chi deve accedere con una passkey",
@@ -250,6 +259,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.passkey_login_failed": "accesso con passkey non riuscito",
   "users.event.passkey_clone_detected": "passkey clonata rifiutata",
   "users.event.passkey_policy_changed": "politica delle passkey cambiata",
+  "users.event.step_up_window_changed": "durata della conferma cambiata",
   "users.event.terminal_over_http_changed": "terminale via HTTP cambiato",
   "users.event.two_factor_reset": "due fattori reimpostati",
   "users.event.update_agent_failed": "aggiornamento del server non riuscito",

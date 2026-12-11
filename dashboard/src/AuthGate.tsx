@@ -31,10 +31,17 @@ type State =
   // mustEnroll: the hub requires two-factor authentication and the user has
   // not set it up, so nothing else works yet. recoveryLeft is set when the
   // user signed in with a recovery code.
-  | { kind: "ready"; user: User; mustEnroll: boolean; recoveryLeft?: number };
+  | { kind: "ready"; user: User; mustEnroll: boolean; stepUpMaxSeconds: number; recoveryLeft?: number };
 
 const stateOf = (me: Me): State => {
-  if (me.user) return { kind: "ready", user: me.user, mustEnroll: me.two_factor_setup_required === true };
+  if (me.user) {
+    return {
+      kind: "ready",
+      user: me.user,
+      mustEnroll: me.two_factor_setup_required === true,
+      stepUpMaxSeconds: me.step_up_max_seconds ?? 300,
+    };
+  }
   if (me.setup_required) return { kind: "setup" };
   return { kind: "login", passkeys: me.passkeys_available === true };
 };
@@ -122,11 +129,21 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
           {state.recoveryLeft !== undefined && (
             <RecoveryNotice
               left={state.recoveryLeft}
-              onClose={() => setState({ kind: "ready", user: state.user, mustEnroll: false })}
+              onClose={() =>
+                setState({
+                  kind: "ready",
+                  user: state.user,
+                  mustEnroll: false,
+                  stepUpMaxSeconds: state.stepUpMaxSeconds,
+                })
+              }
             />
           )}
           {children(session)}
-          <StepUp twoFactor={state.user.two_factor} />
+          <StepUp
+            twoFactor={state.user.two_factor}
+            stepUpMaxSeconds={state.stepUpMaxSeconds}
+          />
         </SessionContext>
       );
     }

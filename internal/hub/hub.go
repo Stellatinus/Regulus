@@ -935,7 +935,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}/metrics", handler: need(auth.PermServersRead, metricsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/disks", handler: need(auth.PermInventoryRead, agentDisksHandler(d.Disks))},
 		{pattern: "GET /api/agents/{id}/ssh", handler: need(auth.PermServersRead, sshHandler(d.Terminal))},
-		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, stepUp(auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
+		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, term.stepUpUnlessLive(stepUp, auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/terminal", handler: need(auth.PermTerminalOpen, auth.RefuseTokens(http.HandlerFunc(term.serve))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/power", handler: need(auth.PermServersRead, http.HandlerFunc(pw.status))},
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},

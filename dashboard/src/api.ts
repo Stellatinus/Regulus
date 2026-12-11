@@ -120,6 +120,8 @@ export interface Me {
   // The hub requires two-factor authentication from this user, who has not set
   // it up: only the two-factor endpoints work until then.
   two_factor_setup_required?: boolean;
+  // Maximum step-up confirmation duration in seconds (0 = until sign-out).
+  step_up_max_seconds?: number;
 }
 
 // ApiError is thrown for any non-2xx answer, for a 2xx answer that is not JSON
@@ -247,6 +249,8 @@ const HUB_ERROR_CODES = new Set([
   "plugin_bad_params",
   "plugin_op_unavailable",
   "step_up_not_available_to_tokens",
+  "step_up_window_invalid",
+  "step_up_duration_invalid",
   "not_available_to_tokens",
   "invalid_token",
   "token_rate_limited",
@@ -1363,13 +1367,25 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
   });
 
 // reauthenticate proves the password (and the code, with two-factor on) again
-// for this session; sensitive actions then work for a few minutes.
-export const reauthenticate = (password: string, code?: string) =>
-  request<{ reauth_until: string }>(
-    "POST",
-    "/api/account/reauth",
-    code ? { password, code } : { password },
-  );
+// for this session; sensitive actions then work for the chosen duration
+// (capped by the administrator's step-up maximum).
+export const reauthenticate = (
+  password: string,
+  code?: string,
+  opts?: { duration_seconds?: number; until_logout?: boolean },
+) => {
+  const body: {
+    password: string;
+    code?: string;
+    duration_seconds?: number;
+    until_logout?: boolean;
+  } = { password };
+  if (code) body.code = code;
+  if (opts?.until_logout) body.until_logout = true;
+  else if (opts?.duration_seconds && opts.duration_seconds > 0)
+    body.duration_seconds = opts.duration_seconds;
+  return request<{ reauth_until: string }>("POST", "/api/account/reauth", body);
+};
 
 export const fetchSessions = (signal?: AbortSignal) =>
   request<SessionInfo[]>("GET", "/api/account/sessions", undefined, signal);
@@ -1411,7 +1427,7 @@ export interface TwoFactorStatus {
   recovery_codes_left: number;
 }
 
-export type TwoFactorPolicy = "off" | "admins" | "all";
+export type TwoFactorPolicy = "off" | "admins" | "all" | "roles";
 
 export interface TwoFactorSetup {
   secret: string;
@@ -1461,19 +1477,24 @@ export type PasskeyPolicy = "off" | "admins";
 
 export interface SecuritySettings {
   two_factor_policy: TwoFactorPolicy;
+  two_factor_roles?: string[];
   two_factor_available: boolean;
   passkey_policy: PasskeyPolicy;
   // False without public_url: the policy cannot require a passkey then.
   passkeys_available: boolean;
+  // Maximum step-up confirmation duration in seconds (0 = until sign-out).
+  step_up_max_seconds?: number;
 }
 
 export const fetchSecurity = (signal?: AbortSignal) =>
   request<SecuritySettings>("GET", "/api/settings/security", undefined, signal);
 
-// saveSecurity changes both policies; a field that is absent stays as it is.
+// saveSecurity changes security settings; a field that is absent stays as it is.
 export const saveSecurity = (change: {
   two_factor_policy?: TwoFactorPolicy;
+  two_factor_roles?: string[];
   passkey_policy?: PasskeyPolicy;
+  step_up_max_seconds?: number;
 }) => request<SecuritySettings>("PUT", "/api/settings/security", change);
 
 export interface TerminalHTTPSettings {
