@@ -561,7 +561,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, Smart: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, Smart: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -761,8 +761,9 @@ type Deps struct {
 	Agents AgentSource
 	// Disks serves the physical disks and their moves (inventory.read). May be
 	// nil in tests; the endpoints then answer 404.
-	Disks   DiskSource
-	Layouts LayoutStore
+	Disks      DiskSource
+	DiskLayers DiskLayerSource
+	Layouts    LayoutStore
 	// QuickCommands keeps each user's terminal quick commands; nil answers 404.
 	QuickCommands QuickCommandStore
 	Log           *slog.Logger
@@ -881,7 +882,7 @@ func apiRoutes(d Deps) []route {
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
 	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
-	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
+	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, diskLayers: d.DiskLayers, auth: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
 	un := unitsRoutes{u: d.Units}
@@ -934,6 +935,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/metrics", handler: need(auth.PermServersRead, metricsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/disks", handler: need(auth.PermInventoryRead, agentDisksHandler(d.Disks))},
+		{pattern: "GET /api/agents/{id}/disk-layers", handler: need(auth.PermInventoryRead, agentDiskLayersHandler(d.DiskLayers))},
 		{pattern: "GET /api/agents/{id}/ssh", handler: need(auth.PermServersRead, sshHandler(d.Terminal))},
 		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, term.stepUpUnlessLive(stepUp, auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/terminal", handler: need(auth.PermTerminalOpen, auth.RefuseTokens(http.HandlerFunc(term.serve))), needsAuth: true},

@@ -1859,6 +1859,25 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "Both stored tiers are turned off (code history_off)." }
+  /api/agents/{id}/disk-layers:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Storage layers of a server's disks (partitions, RAID, dm/LVM, mounts, free space)
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The latest block layers reported by the agent.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/agents/{id}/disks:
     get:
       x-regulus-permission:
@@ -2646,7 +2665,7 @@ paths:
               type: object
               required: [op]
               properties:
-                op: { type: string, enum: [inventory.disks, inventory.disk_moves] }
+                op: { type: string, enum: [inventory.disks, inventory.disk_moves, inventory.disk_layers] }
                 params: { type: object }
       responses:
         "200":

@@ -21,6 +21,7 @@ type Op struct {
 var Ops = []Op{
 	{Name: "inventory.disks", Permission: "read", Core: "inventory.read"},
 	{Name: "inventory.disk_moves", Permission: "read", Core: "inventory.read"},
+	{Name: "inventory.disk_layers", Permission: "read", Core: "inventory.read"},
 }
 
 // LookupOp finds an operation by name.
