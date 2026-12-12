@@ -53,10 +53,11 @@ type InstalledJSON struct {
 
 // PluginJSON is a plugin as the store page shows it.
 type PluginJSON struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Source      string         `json:"source"`
+	ID              string         `json:"id"`
+	Name            string         `json:"name"`
+	Description     string         `json:"description"`
+	DescriptionI18n *Text          `json:"description_i18n,omitempty"`
+	Source          string         `json:"source"`
 	Homepage    string         `json:"homepage"`
 	Kind        string         `json:"kind,omitempty"`
 	Audience    string         `json:"audience"`
@@ -120,7 +121,7 @@ func Catalogue(ix Index, source string, channel update.Channel, env Env) []Plugi
 		}
 		sort.SliceStable(items, func(i, j int) bool { return items[i].v.Compare(items[j].v) > 0 })
 		pj := PluginJSON{
-			ID: p.ID, Name: p.Name, Description: p.Description, Source: source, Homepage: p.Homepage,
+			ID: p.ID, Name: p.Name, Description: p.Description, DescriptionI18n: p.DescriptionI18n, Source: source, Homepage: p.Homepage,
 			Kind: p.Kind, Audience: p.Audience, Versions: []VersionJSON{},
 		}
 		if pj.Audience == "" {

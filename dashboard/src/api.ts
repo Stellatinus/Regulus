@@ -2207,6 +2207,7 @@ export interface StoreSource {
 export interface StorePermission {
   id: string;
   description: string;
+  description_i18n?: { en: string; it?: string };
 }
 
 export interface StoreVersion {
@@ -2225,6 +2226,7 @@ export interface StorePlugin {
   id: string;
   name: string;
   description?: string;
+  description_i18n?: { en: string; it?: string };
   source: string;
   homepage?: string;
   kind?: string;

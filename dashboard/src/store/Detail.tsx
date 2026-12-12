@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { diagnoseStorePlugin, type StoreDiagnosis, type StoreProgress, type StorePlugin } from "../api";
-import { useT, type MessageKey } from "../i18n";
+import { useLanguage, useT, type MessageKey } from "../i18n";
 import { Button, Modal, StatusBadge } from "../components";
 import { PermissionsAndNeeds } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
@@ -28,6 +28,7 @@ export function Detail({
   onClose: () => void;
 }) {
   const t = useT();
+  const { lang } = useLanguage();
   const [confirmRemove, setConfirmRemove] = useState(false);
   // Repair (#573) first says what is wrong, and changes nothing until asked.
   const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(
@@ -67,7 +68,10 @@ export function Detail({
         </div>
         {v && <Channel channel={v.channel} />}
       </div>
-      {p.description && <p className="catalog-desc">{p.description}</p>}
+      {(() => {
+        const desc = lang === "it" && p.description_i18n?.it ? p.description_i18n.it : p.description_i18n?.en || p.description;
+        return desc ? <p className="catalog-desc">{desc}</p> : null;
+      })()}
       {p.homepage && (
         <p className="store-note-inline" style={{ marginTop: 8 }}>
           <a href={p.homepage} target="_blank" rel="noreferrer noopener">
