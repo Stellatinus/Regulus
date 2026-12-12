@@ -104,8 +104,9 @@ type Supervisor struct {
 	// hub pushes it on its live stream). It must not block.
 	OnChange func()
 
-	mu     sync.Mutex
-	status map[string]*Status
+	mu      sync.Mutex
+	status  map[string]*Status
+	sockets map[string]string
 }
 
 func (s *Supervisor) defaults() {
@@ -321,8 +322,44 @@ func (s *Supervisor) once(ctx context.Context, f Found, prog *Program, log *slog
 		return err
 	}
 	s.set(m, func(st *Status) { st.State, st.LastError = StateRunning, "" })
+	s.setSocket(m.ID, socket)
+	defer s.setSocket(m.ID, "")
 	log.Info("plugin running", "pid", cmd.Process.Pid)
 	return s.watch(ctx, client, proc)
+}
+
+func (s *Supervisor) setSocket(id, socket string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sockets == nil {
+		s.sockets = map[string]string{}
+	}
+	if socket == "" {
+		delete(s.sockets, id)
+	} else {
+		s.sockets[id] = socket
+	}
+}
+
+// Call invokes PluginCallService.Call on a running plugin's Unix socket.
+func (s *Supervisor) Call(ctx context.Context, id, op string, params []byte) (data []byte, errCode, errMsg string, err error) {
+	s.mu.Lock()
+	socket := s.sockets[id]
+	s.mu.Unlock()
+	if socket == "" {
+		return nil, "plugin_op_unavailable", "the plugin is not running", nil
+	}
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer func() { _ = conn.Close() }()
+	client := pluginv1.NewPluginCallServiceClient(conn)
+	resp, err := client.Call(ctx, &pluginv1.CallRequest{Op: op, ParamsJson: params})
+	if err != nil {
+		return nil, "", "", err
+	}
+	return resp.GetDataJson(), resp.GetErrorCode(), resp.GetErrorMessage(), nil
 }
 
 // connect waits for the plugin's socket and dials it.
