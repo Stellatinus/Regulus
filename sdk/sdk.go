@@ -7,6 +7,7 @@ package sdk
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -28,6 +29,14 @@ const (
 	EnvDataDir     = "REGULUS_PLUGIN_DATA_DIR"
 )
 
+// CallError is an error with a machine-readable code returned by a plugin Call handler.
+type CallError struct {
+	Code    string
+	Message string
+}
+
+func (e CallError) Error() string { return e.Message }
+
 // Plugin is what the plugin tells the host about itself; it must match its
 // plugin.yaml.
 type Plugin struct {
@@ -37,6 +46,9 @@ type Plugin struct {
 	// Health is asked periodically; nil means always serving. A non-nil error
 	// is reported as not serving, with the error as the message.
 	Health func(ctx context.Context) error
+	// Call, if set, serves operations requested by the plugin's UI module
+	// through the hub bridge (PluginCallService).
+	Call func(ctx context.Context, op string, params json.RawMessage) (any, error)
 }
 
 // Serve serves the contract on the socket named by REGULUS_PLUGIN_SOCKET
@@ -54,6 +66,9 @@ func Serve(ctx context.Context, p Plugin, register func(*grpc.Server)) error {
 	}
 	srv := grpc.NewServer()
 	pluginv1.RegisterPluginServiceServer(srv, &service{p: p})
+	if p.Call != nil {
+		pluginv1.RegisterPluginCallServiceServer(srv, &callService{fn: p.Call})
+	}
 	if register != nil {
 		register(srv)
 	}
@@ -85,4 +100,25 @@ func (s *service) Health(ctx context.Context, _ *pluginv1.HealthRequest) (*plugi
 		}
 	}
 	return &pluginv1.HealthResponse{Status: pluginv1.HealthResponse_STATUS_SERVING}, nil
+}
+
+type callService struct {
+	pluginv1.UnimplementedPluginCallServiceServer
+	fn func(ctx context.Context, op string, params json.RawMessage) (any, error)
+}
+
+func (c *callService) Call(ctx context.Context, req *pluginv1.CallRequest) (*pluginv1.CallResponse, error) {
+	res, err := c.fn(ctx, req.GetOp(), json.RawMessage(req.GetParamsJson()))
+	if err != nil {
+		var ce CallError
+		if errors.As(err, &ce) {
+			return &pluginv1.CallResponse{ErrorCode: ce.Code, ErrorMessage: ce.Message}, nil
+		}
+		return &pluginv1.CallResponse{ErrorCode: "plugin_call_failed", ErrorMessage: err.Error()}, nil
+	}
+	b, err := json.Marshal(res)
+	if err != nil {
+		return &pluginv1.CallResponse{ErrorCode: "plugin_call_failed", ErrorMessage: err.Error()}, nil
+	}
+	return &pluginv1.CallResponse{DataJson: b}, nil
 }

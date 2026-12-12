@@ -40,6 +40,19 @@ type pluginRunner struct {
 	problem string
 }
 
+// CallPlugin forwards a UI bridge operation to a running hub-side plugin.
+func (h *Hub) CallPlugin(ctx context.Context, id, op string, params []byte) (data []byte, errCode, errMsg string, err error) {
+	v := h.plugins.Load()
+	if v == nil {
+		return nil, codePluginOpUnavailable, "plugins are not running", nil
+	}
+	pr, ok := v.(*pluginRunner)
+	if !ok || pr == nil || pr.sup == nil {
+		return nil, codePluginOpUnavailable, "plugins are not running", nil
+	}
+	return pr.sup.Call(ctx, id, op, params)
+}
+
 // WithPluginSupervisor lets a test change the supervisor of the hub's plugins
 // (shorter pauses and checks, a short socket directory) before it starts.
 func WithPluginSupervisor(fn func(*plugin.Supervisor)) Option {
