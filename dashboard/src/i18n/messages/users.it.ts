@@ -151,6 +151,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Vedere e revocare i token API di chiunque, e creare token che non scadono mai",
   "users.perm.inventory.read":
     "Vedere l'inventario hardware: i dischi dei server con i loro numeri di serie e dove si è spostato un disco",
+  "users.perm.inventory.manage":
+    "Modificare stato del ciclo di vita dei dischi (ritirato, guasto), data di acquisto, prezzo, garanzia e note",
   "users.perm.core.update":
     "Vedere gli aggiornamenti di Regulus, cercarli, scaricarli e scegliere modalità e canale di aggiornamento",
   "users.perm.backup.create":
@@ -182,6 +184,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.node_shutdown_requested": "spegnimento del server richiesto",
   "users.event.node_power_result": "riavvio o spegnimento: esito",
   "users.event.disk_health_read": "lettura della salute dei dischi",
+  "users.event.disk_lifecycle_edit": "ciclo di vita disco aggiornato",
   "users.detail.code.disk_health_read": "{device}",
   "users.event.node_power_denied": "riavvio o spegnimento rifiutato",
   "users.detail.code.node_power_requested": "{action}",

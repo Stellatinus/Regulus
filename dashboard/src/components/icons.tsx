@@ -24,6 +24,14 @@ export const icons = {
       <circle cx="6.2" cy="14" r="0.85" fill="currentColor" />
     </>,
   ),
+  disks: icon(
+    <>
+      <rect x="4" y="3" width="12" height="14" rx="2" />
+      <circle cx="10" cy="9" r="3" />
+      <circle cx="10" cy="9" r="0.8" fill="currentColor" />
+      <path d="M7 14.5h6" />
+    </>,
+  ),
   services: icon(
     <>
       <path d="M10 3L16.5 6.75V13.25L10 17L3.5 13.25V6.75L10 3Z" />
