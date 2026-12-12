@@ -223,6 +223,11 @@ func TestTheBridgeNeedsThePluginAndThePersonToAllow(t *testing.T) {
 		t.Errorf("moves: %d %s", code, body)
 	}
 
+	code, body = call(admin, "disks", map[string]any{"op": "inventory.disk_health", "params": map[string]string{"node": "a"}})
+	if code != http.StatusOK || !strings.Contains(body, `"agent":"a"`) {
+		t.Errorf("disk_health: %d %s", code, body)
+	}
+
 	cases := []struct {
 		name   string
 		a      *api
@@ -235,8 +240,11 @@ func TestTheBridgeNeedsThePluginAndThePersonToAllow(t *testing.T) {
 		{"unknown op", admin, "disks", map[string]any{"op": "servers.delete"}, 404, codePluginOpUnknown},
 		{"permission not requested", admin, "quiet", map[string]any{"op": "inventory.disks", "params": map[string]string{"node": "a"}}, 403, codePluginNotRequested},
 		{"no node", admin, "disks", map[string]any{"op": "inventory.disks"}, 400, codePluginBadParams},
+		{"no node health", admin, "disks", map[string]any{"op": "inventory.disk_health"}, 400, codePluginBadParams},
+		{"no key health history", admin, "disks", map[string]any{"op": "inventory.disk_health_history"}, 400, codePluginBadParams},
 		{"unknown param", admin, "disks", map[string]any{"op": "inventory.disks", "params": map[string]any{"node": "a", "x": 1}}, 400, codePluginBadParams},
 		{"limit out of range", admin, "disks", map[string]any{"op": "inventory.disk_moves", "params": map[string]int{"limit": 5000}}, 400, codePluginBadParams},
+		{"points out of range", admin, "disks", map[string]any{"op": "inventory.disk_health_history", "params": map[string]any{"key": "wwn:1", "points": 1}}, 400, codePluginBadParams},
 	}
 	for _, c := range cases {
 		code, body := call(c.a, c.id, c.body)
@@ -265,7 +273,9 @@ func TestEveryBridgeOperationNamesARealPermissionAndIsRun(t *testing.T) {
 		if !real[op.Core] {
 			t.Errorf("%s needs %q, which is not a permission of the core", op.Name, op.Core)
 		}
-		if op.Name != "inventory.disks" && op.Name != "inventory.disk_moves" {
+		switch op.Name {
+		case "inventory.disks", "inventory.disk_moves", "inventory.disk_health", "inventory.disk_health_history":
+		default:
 			t.Errorf("%s is in the allowlist but the bridge does not run it", op.Name)
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/plugin"
@@ -31,8 +32,10 @@ func pluginUICodes() []string {
 // pluginUI serves what the dashboard needs from the plugins that have a ui
 // component: the list, the page of each, and the bridge.
 type pluginUI struct {
-	dir   string
-	disks DiskSource
+	dir        string
+	disks      DiskSource
+	smart      SmartSource
+	smartAudit func(r *http.Request, target, detail string, kv ...string)
 	// auth is nil in tests that exercise the handlers alone: there is then no
 	// logged-in person to check.
 	auth *auth.Service
@@ -183,12 +186,12 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if p.disks == nil {
-		writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
-		return
-	}
 	switch op.Name {
 	case "inventory.disks":
+		if p.disks == nil {
+			writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
+			return
+		}
 		var params struct {
 			Node string `json:"node"`
 		}
@@ -206,6 +209,10 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSONBody(w, http.StatusOK, body)
 	case "inventory.disk_moves":
+		if p.disks == nil {
+			writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
+			return
+		}
 		var params struct {
 			Limit int `json:"limit"`
 		}
@@ -225,6 +232,86 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 			writeInternal(w)
 			return
 		}
+		writeJSONBody(w, http.StatusOK, body)
+	case "inventory.disk_health":
+		if p.smart == nil {
+			writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
+			return
+		}
+		var params struct {
+			Node string `json:"node"`
+		}
+		if !decodeParams(w, req.Params, &params) {
+			return
+		}
+		if params.Node == "" {
+			badParams(w)
+			return
+		}
+		body, err := p.smart.AgentSmart(r.Context(), params.Node)
+		if err != nil {
+			writeInternal(w)
+			return
+		}
+		smartRoutes{src: p.smart, audit: p.smartAudit}.record(r, params.Node, "server", "")
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSONBody(w, http.StatusOK, body)
+	case "inventory.disk_health_history":
+		if p.smart == nil {
+			writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
+			return
+		}
+		var params struct {
+			Key    string `json:"key"`
+			From   string `json:"from"`
+			To     string `json:"to"`
+			Points int    `json:"points"`
+		}
+		if !decodeParams(w, req.Params, &params) {
+			return
+		}
+		if params.Key == "" || len(params.Key) > 512 {
+			badParams(w)
+			return
+		}
+		to := time.Now().UTC()
+		from := time.Unix(0, 0).UTC()
+		var err error
+		if params.From != "" {
+			if from, err = time.Parse(time.RFC3339, params.From); err != nil {
+				badParams(w)
+				return
+			}
+		}
+		if params.To != "" {
+			if to, err = time.Parse(time.RFC3339, params.To); err != nil {
+				badParams(w)
+				return
+			}
+		}
+		if !from.Before(to) {
+			badParams(w)
+			return
+		}
+		points := params.Points
+		if points == 0 {
+			points = defaultSmartPoints
+		}
+		if points < 2 || points > maxSmartPoints {
+			badParams(w)
+			return
+		}
+		body, found, err := p.smart.DiskSmartHistory(r.Context(), params.Key, from, to, points)
+		if err != nil {
+			writeInternal(w)
+			return
+		}
+		if !found {
+			writeJSONErrorCode(w, http.StatusNotFound, errSmartUnknownDisk.Error(), codeDiskHealthUnknown)
+			return
+		}
+		smartRoutes{src: p.smart, audit: p.smartAudit}.record(r, body.Agent, "disk", body.Device)
+		w.Header().Set("Cache-Control", "no-store")
 		writeJSONBody(w, http.StatusOK, body)
 	default:
 		// An operation in plugin.Ops that this switch does not run is a bug:
