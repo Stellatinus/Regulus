@@ -66,7 +66,7 @@ func uiAPI(t *testing.T, h *Hub, role auth.Role, dir string) *api {
 // dashboard's plugin pages from dir (a hub allows one setup, so one person).
 func withPluginsDir(a *api, h *Hub, dir string) *api {
 	c := *a
-	c.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, Disks: h, PluginsDir: dir, Version: h.version, Certificates: h})
+	c.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, Disks: h, Smart: h, PluginsDir: dir, Version: h.version, Certificates: h})
 	return &c
 }
 
