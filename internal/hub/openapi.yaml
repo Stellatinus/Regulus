@@ -2300,6 +2300,65 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "The server's SSH access is not on, or it is not connected (codes terminal_ssh_off, terminal_ssh_key_missing, terminal_ssh_unsupported, terminal_node_offline).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/disks:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Hub-wide list of every disk ever seen with lifecycle metadata and estimate reports
+      responses:
+        "200":
+          description: Disks and reports.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/{key}/events:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Lifecycle timeline events for one disk
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Events list.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/{key}:
+    patch:
+      x-regulus-permission:
+        - inventory.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Update disk lifecycle status, purchase date, price, warranty, and notes
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/disks/moves:
     get:
       x-regulus-permission:

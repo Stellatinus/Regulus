@@ -13,6 +13,7 @@ export const core = {
   "app.crashed.details": "Technical details",
 
   "nav.nodes": "Nodes",
+  "nav.disks": "Disks",
   "nav.services": "Services",
   "nav.automations": "Automations",
   "nav.admin": "Admin",

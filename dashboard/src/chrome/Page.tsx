@@ -10,6 +10,7 @@ import { adminTabsOf } from "./AdminTabs";
 // The pages a first visit does not open are loaded when they are needed, so the
 // first paint carries the shell and the dashboard only (#602).
 const AutomationsPage = lazy(() => import("../AutomationsPage").then((m) => ({ default: m.AutomationsPage })));
+const DisksPage = lazy(() => import("../DisksPage").then((m) => ({ default: m.DisksPage })));
 const ServersPage = lazy(() => import("../nodes").then((m) => ({ default: m.ServersPage })));
 const SettingsPage = lazy(() => import("../SettingsPage").then((m) => ({ default: m.SettingsPage })));
 const UsersPage = lazy(() => import("../users").then((m) => ({ default: m.UsersPage })));
@@ -17,6 +18,7 @@ const ServicesPage = lazy(() => import("../ServicesPage").then((m) => ({ default
 
 export function Page({ route, user }: { route: Route; user: Session["user"] }) {
   const tab = useTab();
+  if (route === "/disks" && !can(user, "inventory.read")) route = "/";
   if (route === "/plugins" && !can(user, "plugins.manage") && !can(user, "apps.manage")) route = "/";
   if (route === "/automations" && !can(user, "settings.view")) route = "/";
   if (route === "/users" && adminTabsOf(user).length === 0) route = "/";
@@ -24,6 +26,8 @@ export function Page({ route, user }: { route: Route; user: Session["user"] }) {
     case "/servers":
     case "/server":
       return <ServersPage />;
+    case "/disks":
+      return <DisksPage user={user} />;
     case "/plugins":
       return <ServicesPage />;
     case "/automations":
