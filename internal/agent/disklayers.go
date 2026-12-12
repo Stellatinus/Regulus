@@ -235,7 +235,7 @@ func parseMdstat(path string) map[string]mdstatEntry {
 	if err != nil {
 		return out
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var cur string
 	sc := bufio.NewScanner(f)
@@ -300,7 +300,7 @@ func parseMountinfo(path string, statfs layerStatfsFunc) []mountEntry {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var out []mountEntry
 	sc := bufio.NewScanner(f)
