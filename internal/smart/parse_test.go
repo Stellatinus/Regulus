@@ -75,6 +75,7 @@ func TestParseASATASSDReportsWearAndAFailedVerdict(t *testing.T) {
 	if !ok || v.Source != "ata:177" || v.Normalized != 91 || v.Raw != 88 {
 		t.Fatalf("wear = %+v", v)
 	}
+	wantValue(t, d, "percentage_used", "ata:devstat.percentage_used", 9)
 	if _, ok := valueOf(d, "pending_sectors"); ok {
 		t.Fatal("an attribute the drive does not report must not be invented")
 	}

@@ -18,5 +18,16 @@
   },
   "power_on_time": {"hours": 20431},
   "power_cycle_count": 77,
-  "temperature": {"current": 29}
+  "temperature": {"current": 29},
+  "ata_device_statistics": {
+    "pages": [
+      {
+        "number": 7,
+        "name": "Solid State Device Statistics",
+        "table": [
+          {"offset": 8, "name": "Percentage Used Endurance Indicator", "value": 9}
+        ]
+      }
+    ]
+  }
 }
