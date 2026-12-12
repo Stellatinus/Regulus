@@ -65,7 +65,7 @@ func TestNodeTabPermissionAndWhatTheBridgeNeeds(t *testing.T) {
 	if need := m.BridgeNeeds(); need != "" {
 		t.Errorf("need = %q without a requested permission", need)
 	}
-	m.Permissions = []Permission{{ID: "disks.read", Description: "x"}}
+	m.Permissions = []Permission{{ID: "disks.read", Description: Text{EN: "x"}}}
 	if need := m.BridgeNeeds(); need != "inventory.read" {
 		t.Errorf("need = %q", need)
 	}

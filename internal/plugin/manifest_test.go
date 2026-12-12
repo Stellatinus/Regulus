@@ -188,3 +188,45 @@ func TestATestOnlyPluginMustSayItInItsName(t *testing.T) {
 		t.Errorf("%v %+v", err, m)
 	}
 }
+
+func TestDescriptionStringOrBilingualMap(t *testing.T) {
+	y := `id: disks
+version: 0.1.0
+name: Disks
+description:
+  en: Physical disks
+  it: Dischi fisici
+api: 1
+components:
+  ui:
+    module: ui/disks.js
+permissions:
+  - id: disks.read
+    description:
+      en: See disks
+      it: Vedi i dischi
+  - id: disks.other
+    description: Other
+`
+	m, err := ParseManifest(strings.NewReader(y))
+	if err != nil {
+		t.Fatalf("ParseManifest: %v", err)
+	}
+	if m.Description.For("en") != "Physical disks" || m.Description.For("it") != "Dischi fisici" {
+		t.Fatalf("description = %+v", m.Description)
+	}
+	if m.Permissions[0].Description.For("it") != "Vedi i dischi" || m.Permissions[1].Description.For("it") != "Other" {
+		t.Fatalf("permissions = %+v", m.Permissions)
+	}
+	// Unknown language key is rejected.
+	badLang := strings.Replace(y, "it: Dischi fisici", "fr: Disques", 1)
+	if _, err := ParseManifest(strings.NewReader(badLang)); err == nil || !strings.Contains(err.Error(), "unknown language") {
+		t.Errorf("unknown language accepted: %v", err)
+	}
+	// Missing English permission description is rejected.
+	noEN := strings.Replace(y, "en: See disks\n", "", 1)
+	if _, err := ParseManifest(strings.NewReader(noEN)); err == nil || !strings.Contains(err.Error(), "English description") {
+		t.Errorf("missing English description accepted: %v", err)
+	}
+}
+
