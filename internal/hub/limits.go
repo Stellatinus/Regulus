@@ -122,6 +122,20 @@ func sanitizeReport(r *agentv1.MetricsReport) (cut bool) {
 		d.Device, d.Vendor, d.Model, d.Serial = cleanText(d.GetDevice()), cleanText(d.GetVendor()), cleanText(d.GetModel()), cleanText(d.GetSerial())
 		d.Wwn, d.WwnKind, d.Transport = cleanText(d.GetWwn()), cleanText(d.GetWwnKind()), cleanText(d.GetTransport())
 	}
+	if len(r.DiskLayers) > maxListEntries {
+		r.DiskLayers, cut = r.DiskLayers[:maxListEntries], true
+	}
+	for _, b := range r.DiskLayers {
+		b.Name, b.Kind, b.Parent, b.DmName = cleanText(b.GetName()), cleanText(b.GetKind()), cleanText(b.GetParent()), cleanText(b.GetDmName())
+		b.RaidLevel, b.RaidState = cleanText(b.GetRaidLevel()), cleanText(b.GetRaidState())
+		b.FsType, b.MountPoint = cleanText(b.GetFsType()), cleanText(b.GetMountPoint())
+		for i, s := range b.Slaves {
+			b.Slaves[i] = cleanText(s)
+		}
+		for i, h := range b.Holders {
+			b.Holders[i] = cleanText(h)
+		}
+	}
 	r.Collector = cleanText(r.GetCollector())
 	for i, u := range r.Unavailable {
 		r.Unavailable[i] = cleanText(u)

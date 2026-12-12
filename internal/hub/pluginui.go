@@ -31,8 +31,9 @@ func pluginUICodes() []string {
 // pluginUI serves what the dashboard needs from the plugins that have a ui
 // component: the list, the page of each, and the bridge.
 type pluginUI struct {
-	dir   string
-	disks DiskSource
+	dir        string
+	disks      DiskSource
+	diskLayers DiskLayerSource
 	// auth is nil in tests that exercise the handlers alone: there is then no
 	// logged-in person to check.
 	auth *auth.Service
@@ -221,6 +222,27 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body, err := diskMovesBody(r.Context(), p.disks, limit)
+		if err != nil {
+			writeInternal(w)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, body)
+	case "inventory.disk_layers":
+		if p.diskLayers == nil {
+			writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
+			return
+		}
+		var params struct {
+			Node string `json:"node"`
+		}
+		if !decodeParams(w, req.Params, &params) {
+			return
+		}
+		if params.Node == "" {
+			badParams(w)
+			return
+		}
+		body, err := p.diskLayers.AgentDiskLayers(r.Context(), params.Node)
 		if err != nil {
 			writeInternal(w)
 			return

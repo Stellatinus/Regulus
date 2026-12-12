@@ -159,7 +159,8 @@ type agentServer struct {
 	inventory func(agentID string, snap *agentv1.InventorySnapshot, at time.Time)
 	// smart stores a disk health report (smart.go), off the stream. Nil
 	// drops the reports.
-	smart func(agentID string, rep *agentv1.SmartReport, at time.Time)
+	smart  func(agentID string, rep *agentv1.SmartReport, at time.Time)
+	layers diskLayersStore
 	// history, when set, takes every report into the stored history (#405).
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
@@ -553,6 +554,11 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		// the metrics history.
 		physical := p.Metrics.GetPhysicalDisks()
 		p.Metrics.PhysicalDisks, p.Metrics.DiskIdentityVersion = nil, 0
+		layers := p.Metrics.GetDiskLayers()
+		p.Metrics.DiskLayers, p.Metrics.DiskLayersVersion = nil, 0
+		if len(layers) > 0 {
+			s.layers.set(sess.info.ID, layers)
+		}
 		if s.disks != nil && len(physical) > 0 {
 			if sig := disksSignature(physical); sig != sess.diskSig || sess.diskRecheck.Swap(false) {
 				sess.diskSig = sig
