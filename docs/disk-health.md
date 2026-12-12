@@ -10,7 +10,7 @@ Most drives answer S.M.A.R.T. only to root (an ioctl on the device node), and th
 - a systemd path unit starts `regulus smart-read` as root, which lists the disks itself from `/sys/block` (only names like `sda`, `vda`, `xvda`, `hda`, `nvme0n1`; at most 64; no partition, loop, RAM or device-mapper device), runs `smartctl --json=c --all --nocheck=standby /dev/<name>` for each, from a fixed path (`/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl`, `/usr/local/sbin/smartctl`), with a fixed `PATH`, `LC_ALL=C`, 30 seconds a disk, at most 512 KiB of output a disk and 8 MiB in all, and writes the raw output to `result.json`;
 - the agent, unprivileged again, **parses** the output (`internal/smart`): root never parses anything a drive sent.
 
-The request names no device, no option and no path; the helper refuses any other operation. Its unit is sandboxed (`ProtectSystem=strict`, `PrivateNetwork`, `PrivateTmp`, `ProtectHome`, `NoNewPrivileges`, writes only to its own directory).
+The request names no device, no option and no path; the helper refuses any other operation. Its unit is sandboxed (`ProtectSystem=strict`, `PrivateNetwork`, `PrivateTmp`, `ProtectHome`, `NoNewPrivileges`, `CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_OVERRIDE`, `DevicePolicy=closed` with `DeviceAllow` for disk devices only, `MemoryDenyWriteExecute`, `SystemCallFilter=@system-service`, writes only to its own directory).
 
 **The units are installed, and are off.** The package, `install.sh` and `regulus host-sync` put them on the machine but do not enable them. To allow the reading on a server:
 
