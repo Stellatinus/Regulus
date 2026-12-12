@@ -72,8 +72,7 @@ Under **Physical disks** on the page of a server, **Disk health (S.M.A.R.T.)**: 
 
 ## Limits, and what is not verified
 
-- **Not verified on a real disk.** The parser is tested against fake `smartctl` JSON for a SATA HDD, a SATA SSD, NVMe, SAS, a USB bridge without S.M.A.R.T., a virtual disk, a disk in standby and hostile or oversized output; the helper against a fake `/sys/block` and a fake `smartctl`; the hub on SQLite only. The units' sandbox has not run under systemd. A `[Test]` issue is needed.
+- **Not verified on a real disk.** The parser is tested against fake `smartctl` JSON for a SATA HDD, a SATA SSD (with ATA device statistics), NVMe, SAS, a USB bridge without S.M.A.R.T., a virtual disk, a disk in standby and hostile or oversized output; the helper against a fake `/sys/block` and a fake `smartctl`; the hub on SQLite only. The units' sandbox has not run under systemd. A `[Test]` issue is needed.
 - The agent reads every 15 minutes whatever the hub's interval; the hub's setting decides what is **stored**.
 - The Disks plugin's tab still has no health (a read operation of the plugin's door is not added).
-- ATA device statistics (`smartctl -x`, the percentage used of a SATA SSD) are not read.
 - No alert on a value; no self-test can be started.

@@ -161,10 +161,11 @@ type Runner interface {
 type ExecRunner struct{}
 
 // Run implements Runner. The arguments are fixed: JSON, everything smartctl
-// reads with --all (identity, health, attributes, logs), and not a disk that
-// sleeps. --all reads only; it starts no test and changes no setting.
+// reads with --xall (identity, health, attributes, logs, ATA device statistics),
+// and not a disk that sleeps. --xall reads only; it starts no test and changes
+// no setting.
 func (ExecRunner) Run(ctx context.Context, smartctl, device string, limit int) ([]byte, bool, int, error) {
-	cmd := exec.CommandContext(ctx, smartctl, "--json=c", "--all", "--nocheck=standby", "/dev/"+device)
+	cmd := exec.CommandContext(ctx, smartctl, "--json=c", "--xall", "--nocheck=standby", "/dev/"+device)
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}
 	var out limitedBuffer
 	out.limit = limit
