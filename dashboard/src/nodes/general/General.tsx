@@ -1,11 +1,10 @@
 import { NodeUpdates } from "../../NodeUpdates";
 import type { Agent } from "../../api";
-import { DisksPanel } from "../../DisksPanel";
 import { useT } from "../../i18n";
 import { useLiveAgent } from "../../live";
 import { useTelemetryPref } from "../../nodePrefs";
 import { useState } from "react";
-import { Button, PanelBoundary, SegmentedTabs } from "../../components";
+import { Button, SegmentedTabs } from "../../components";
 import { metricCards, visibleCards } from "../../telemetry";
 import { ConnectionNotice } from "./ConnectionNotice";
 import { Specs, type SpecSection } from "./Specs";
@@ -17,7 +16,7 @@ import { TelemetryCard } from "./TelemetryCard";
 // security and the services on the right. What the hub does not know yet is
 // left out or drawn empty, never invented (docs/design-system.md, "What the
 // data does not give yet").
-export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boolean }) {
+export function General({ agent }: { agent: Agent }) {
   const t = useT();
   // An agent connected only to be updated sends no metrics, and a stale one
   // sends none now: its cards are dimmed.
@@ -94,13 +93,6 @@ export function General({ agent, canSeeDisks }: { agent: Agent; canSeeDisks: boo
             <div className="service-row">{t("nodes.general.servicesNone")}</div>
           </div>
         </div>
-        {canSeeDisks && (
-          <PanelBoundary name="disks">
-            <div className="node-disks-panel">
-              <DisksPanel serverId={agent.id} />
-            </div>
-          </PanelBoundary>
-        )}
       </div>
     </div>
   );

@@ -249,8 +249,7 @@ describe("General, as design v3.2 draws it", () => {
     expect(screen.getByText("Regulus Mesh")).toBeInTheDocument();
     expect(screen.getByText(/The node is offline: remote updates are paused/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
-    // What the hub last knew stays: the disks panel and the terminal.
-    expect(document.querySelector(".node-disks-panel")).not.toBeNull();
+    // What the hub last knew stays: the terminal tab.
     expect(screen.getByRole("tab", { name: "SSH terminal" })).toBeInTheDocument();
   });
 
