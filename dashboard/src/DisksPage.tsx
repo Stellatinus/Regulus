@@ -60,9 +60,20 @@ export function DisksPage({ user }: { user: Session["user"] }) {
 
   useEffect(() => {
     const c = new AbortController();
-    void load(c.signal);
+    fetchAllDisks(c.signal)
+      .then((res) => {
+        setDisks(res.disks);
+        setReports(res.reports);
+        setError(null);
+      })
+      .catch((e) => {
+        if ((e as Error).name !== "AbortError") {
+          setError((e as Error).message || "Failed to load disks");
+        }
+      })
+      .finally(() => setLoading(false));
     return () => c.abort();
-  }, [load]);
+  }, []);
 
   const q = query.trim().toLowerCase();
   const shown = disks.filter((d) => {
