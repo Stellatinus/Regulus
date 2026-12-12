@@ -90,7 +90,6 @@ export function ServerPage({
             <NodeWindow
               agent={state.agent}
               canManage={can(session?.user, "servers.manage")}
-              canSeeDisks={can(session?.user, "inventory.read")}
               onChanged={reload}
               onClose={close}
             />
