@@ -9,7 +9,7 @@ import {
   type DiskLifecycleStatus,
   type DiskReports,
 } from "./api";
-import { Button, Modal, Notice, PageHeader, StatusBadge, Table } from "./components";
+import { Button, Field, Input, Modal, Notice, PageHeader, Select, StatusBadge, Table, Textarea } from "./components";
 import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import type { Session } from "./session";
@@ -122,9 +122,9 @@ export function DisksPage({ user }: { user: Session["user"] }) {
 
       <section className="panel">
         <div className="toolbar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-          <input
+          <Input
             type="search"
-            className="input"
+            width="auto"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("servers.disksPage.search")}
@@ -264,36 +264,33 @@ function DiskDetailModal({
       {canManage && (
         <form onSubmit={handleSave} style={{ display: "grid", gap: 10, marginTop: 12, marginBottom: 16 }}>
           <h4>{t("servers.disksPage.editTitle")}</h4>
-          <label>
-            {t("servers.disksPage.field.status")}
-            <select className="input" value={status} onChange={(e) => setStatus(e.target.value as DiskLifecycleStatus)}>
-              {(["active", "not_seen", "retired", "failed"] as const).map((s) => (
-                <option key={s} value={s}>{t(`servers.disksPage.status.${s}`)}</option>
-              ))}
-            </select>
-          </label>
+          <Field label={t("servers.disksPage.field.status")}>
+            <Select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as DiskLifecycleStatus)}
+              options={(["active", "not_seen", "retired", "failed"] as const).map((s) => ({
+                value: s,
+                label: t(`servers.disksPage.status.${s}`),
+              }))}
+            />
+          </Field>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            <label>
-              {t("servers.disksPage.field.purchaseDate")}
-              <input className="input" type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
-            </label>
-            <label>
-              {t("servers.disksPage.field.warrantyEnd")}
-              <input className="input" type="date" value={warrantyEnd} onChange={(e) => setWarrantyEnd(e.target.value)} />
-            </label>
-            <label>
-              {t("servers.disksPage.field.price")}
-              <input className="input" type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} />
-            </label>
-            <label>
-              {t("servers.disksPage.field.currency")}
-              <input className="input" value={currency} maxLength={8} onChange={(e) => setCurrency(e.target.value)} />
-            </label>
+            <Field label={t("servers.disksPage.field.purchaseDate")}>
+              <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
+            </Field>
+            <Field label={t("servers.disksPage.field.warrantyEnd")}>
+              <Input type="date" value={warrantyEnd} onChange={(e) => setWarrantyEnd(e.target.value)} />
+            </Field>
+            <Field label={t("servers.disksPage.field.price")}>
+              <Input type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </Field>
+            <Field label={t("servers.disksPage.field.currency")}>
+              <Input value={currency} maxLength={8} onChange={(e) => setCurrency(e.target.value)} />
+            </Field>
           </div>
-          <label>
-            {t("servers.disksPage.field.notes")}
-            <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </label>
+          <Field label={t("servers.disksPage.field.notes")}>
+            <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Field>
           <div style={{ display: "flex", gap: 8 }}>
             <Button type="submit" variant="primary" disabled={saving}>{t("servers.disksPage.save")}</Button>
             <Button type="button" variant="default" onClick={onClose}>{t("servers.disksPage.close")}</Button>

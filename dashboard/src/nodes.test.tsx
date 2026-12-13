@@ -299,7 +299,7 @@ describe("the shell", () => {
     act(() => FakeSocket.last.open());
     expect(await screen.findByText("2/3 Online")).toBeInTheDocument();
     const dock = screen.getByRole("navigation", { name: "Main" });
-    expect(within(dock).getAllByRole("link").map((l) => l.textContent)).toEqual(["Dashboard", "Nodes", "Services", "Admin"]);
+    expect(within(dock).getAllByRole("link").map((l) => l.textContent)).toEqual(["Dashboard", "Nodes", "Disks", "Services", "Admin"]);
     expect(within(dock).getByRole("link", { name: "Nodes" })).toHaveAttribute("aria-current", "page");
   });
 

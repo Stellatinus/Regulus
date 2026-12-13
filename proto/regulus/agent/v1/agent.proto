@@ -803,6 +803,12 @@ message MetricsReport {
   // protocol 1 without a new version: an older hub ignores both.
   uint32 disk_identity_version = 11;
   repeated PhysicalDisk physical_disks = 12;
+  // Block topology and storage layers of the machine (#672): partitions,
+  // software RAID, device-mapper/LVM, filesystems, mounts and free space.
+  // disk_layers_version is 1 for BlockDevice below; 0 from an older agent.
+  // Added in protocol 1 without a new version: an older hub ignores both.
+  uint32 disk_layers_version = 13;
+  repeated BlockDevice disk_layers = 14;
   // The report was collected while the agent had no session (or was sent just
   // before a session was lost) and is sent again after the agent reconnected
   // (#334). The hub stores it in the persistent history under collected_at
@@ -835,6 +841,32 @@ message PhysicalDisk {
   // The system says the disk is a virtual one (a hypervisor's disk). Such a
   // disk usually has a made-up or missing serial.
   bool virtual = 9;
+}
+
+// BlockDevice is one block device or partition in the storage stack (#672).
+// Read without privileges from /sys/block, /proc/mdstat and /proc/self/mountinfo.
+message BlockDevice {
+  string name = 1;
+  // "disk", "part", "raid", "dm", or "other".
+  string kind = 2;
+  uint64 size_bytes = 3;
+  // Kernel name of the parent disk when kind is "part".
+  string parent = 4;
+  repeated string slaves = 5;
+  repeated string holders = 6;
+  string raid_level = 7;
+  string raid_state = 8;
+  bool raid_degraded = 9;
+  // 0..100 during rebuild/resync/check; -1 otherwise.
+  int32 raid_rebuild_pct = 10;
+  string fs_type = 11;
+  string mount_point = 12;
+  uint64 fs_size_bytes = 13;
+  uint64 fs_free_bytes = 14;
+  uint64 fs_total_inodes = 15;
+  uint64 fs_free_inodes = 16;
+  // Device-mapper name when kind is "dm" (e.g. "vg0-root").
+  string dm_name = 17;
 }
 
 

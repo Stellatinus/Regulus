@@ -27,4 +27,4 @@ CREATE TABLE disk_events (
     note         TEXT NOT NULL DEFAULT ''
 ) STRICT;
 
-CREATE INDEX disk_events_by_key ON disk_events (identity_key, id);
+CREATE INDEX disk_events_by_identity ON disk_events (identity_key, id);

@@ -140,7 +140,7 @@ export function StorePage() {
     return plugins
       .filter(
         (p) =>
-          (q === "" || `${p.name} ${p.id} ${p.description ?? ""}`.toLowerCase().includes(q)) &&
+          (q === "" || `${p.name} ${p.id} ${p.description ?? ""} ${p.description_i18n?.it ?? ""}`.toLowerCase().includes(q)) &&
           (kind === "all" || kindOf(p) === kind) &&
           (!downloaded || !!p.installed),
       )

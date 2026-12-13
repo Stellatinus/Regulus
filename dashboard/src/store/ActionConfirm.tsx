@@ -1,5 +1,5 @@
 import { type StorePlugin, type StoreVersion } from "../api";
-import { useT } from "../i18n";
+import { useLanguage, useT } from "../i18n";
 import { Dialog, StatusBadge } from "../components";
 import { Action, needsOf, offered } from "./logic";
 
@@ -33,6 +33,7 @@ export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plug
 // prerequisite block.
 export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersion | undefined; needs: ReturnType<typeof needsOf> }) {
   const t = useT();
+  const { lang } = useLanguage();
   return (
     <>
       <div className="prereq-block">
@@ -42,7 +43,8 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
           <ul className="plain">
             {v.permissions.map((perm) => (
               <li key={perm.id}>
-                <StatusBadge variant="tag" as="code">{perm.id}</StatusBadge> {perm.description}
+                <StatusBadge variant="tag" as="code">{perm.id}</StatusBadge>{" "}
+                {lang === "it" && perm.description_i18n?.it ? perm.description_i18n.it : perm.description_i18n?.en || perm.description}
               </li>
             ))}
           </ul>
