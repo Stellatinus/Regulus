@@ -39,13 +39,14 @@ type Index struct {
 
 // IndexPlugin is one plugin of an index.
 type IndexPlugin struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
-	Kind        string         `json:"kind"`
-	Audience    string         `json:"audience"`
-	Homepage    string         `json:"homepage"`
-	Versions    []IndexVersion `json:"versions"`
+	ID              string         `json:"id"`
+	Name            string         `json:"name"`
+	Description     string         `json:"description"`
+	DescriptionI18n *Text          `json:"description_i18n,omitempty"`
+	Kind            string         `json:"kind"`
+	Audience        string         `json:"audience"`
+	Homepage        string         `json:"homepage"`
+	Versions        []IndexVersion `json:"versions"`
 }
 
 // IndexVersion is one release of a plugin.
@@ -71,8 +72,9 @@ type Need struct {
 
 // Permission is what a plugin asks to be allowed.
 type Permission struct {
-	ID          string `json:"id"`
-	Description string `json:"description"`
+	ID              string `json:"id"`
+	Description     string `json:"description"`
+	DescriptionI18n *Text  `json:"description_i18n,omitempty"`
 }
 
 // Artifact is a package for one machine.
