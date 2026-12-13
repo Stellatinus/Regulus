@@ -882,7 +882,7 @@ func apiRoutes(d Deps) []route {
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
 	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
-	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, caller: d.PluginCaller, auth: d.Auth}
+	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, smart: d.Smart, smartAudit: smartAudit(d.Auth), caller: d.PluginCaller, auth: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
 	un := unitsRoutes{u: d.Units}

@@ -2624,9 +2624,12 @@ paths:
       summary: The read door of a plugin's page (the plugin must request the permission and the person must hold the core one)
       description: |
         Runs one operation of a fixed list in the core, read-only: `inventory.disks`
-        (`{"node": "<agent id>"}`, answers like `GET /api/agents/{id}/disks`) and
+        (`{"node": "<agent id>"}`, answers like `GET /api/agents/{id}/disks`),
         `inventory.disk_moves` (`{"limit": 1..1000}`, optional, answers like
-        `GET /api/disks/moves`). The checks, in order: the plugin is installed
+        `GET /api/disks/moves`), `inventory.disk_health` (`{"node": "<agent id>"}`,
+        answers like `GET /api/agents/{id}/smart`), and
+        `inventory.disk_health_history` (`{"key": "...", "from": "...", "to": "...", "points": 2..5000}`,
+        answers like `GET /api/disks/smart/history`). The checks, in order: the plugin is installed
         and has a ui (404 `plugin_not_found`); the operation is in the list (404
         `plugin_op_unknown`); the plugin's manifest requests `<id>.read` (403
         `plugin_permission_not_requested`); the logged-in person holds the core
@@ -2646,7 +2649,7 @@ paths:
               type: object
               required: [op]
               properties:
-                op: { type: string, enum: [inventory.disks, inventory.disk_moves] }
+                op: { type: string, enum: [inventory.disks, inventory.disk_moves, inventory.disk_health, inventory.disk_health_history] }
                 params: { type: object }
       responses:
         "200":
