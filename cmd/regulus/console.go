@@ -330,6 +330,9 @@ func agentCommand(c commonFlags, e env, interactive bool) int {
 				Restart:    func(ctx context.Context) error { return restartUnit(ctx, console.AgentUnit) },
 				SSHState:   sshStateHook,
 				SSHSwitch:  sshSwitchHook,
+				IsRoot:     func() bool { return os.Geteuid() == 0 },
+				ChangeHub:  func(ctx context.Context, addr string) error { return agentChangeHubHook(ctx, e.getenv, file, addr) },
+				ResetNode:  func(ctx context.Context) error { return agentResetNodeHook(ctx, e.getenv, file) },
 			})
 			if err != nil {
 				_, _ = fmt.Fprintf(e.stderr, "regulus: the console failed: %v\n", err)
@@ -430,7 +433,16 @@ func restartService(ctx context.Context) error { return restartUnit(ctx, console
 
 // restartUnit restarts a systemd unit the same way.
 func restartUnit(ctx context.Context, unit string) error {
-	args := []string{"systemctl", "restart", unit}
+	return systemctlUnit(ctx, "restart", unit)
+}
+
+// stopUnit stops a systemd unit the same way.
+func stopUnit(ctx context.Context, unit string) error {
+	return systemctlUnit(ctx, "stop", unit)
+}
+
+func systemctlUnit(ctx context.Context, action, unit string) error {
+	args := []string{"systemctl", action, unit}
 	if os.Geteuid() != 0 {
 		if sudo, err := exec.LookPath("sudo"); err == nil {
 			args = append([]string{sudo, "-n"}, args...)

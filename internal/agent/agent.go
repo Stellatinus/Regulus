@@ -20,6 +20,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/inventory"
+	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -272,6 +273,14 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 			// updated, and nobody should have to restart the service.
 			backoff = opts.MaxBackoff
 			a.log.Error("the hub refuses this agent because of the versions involved; it will keep trying", "err", err, "retry_in", backoff)
+		} else if pki.IsHubMismatch(err) {
+			// The endpoint answered TLS, but with a different CA than the one
+			// this agent is pinned to: wrong hub or tampering. Never accept it,
+			// log a distinct error so the console shows "mismatch", and wait
+			// the longest backoff so the logs do not flood while an operator
+			// changes the hub address or resets the node (#974).
+			backoff = opts.MaxBackoff
+			a.log.Error("hub CA mismatch: the endpoint answered with a different CA than the pinned hub; refusing to connect", "err", err, "retry_in", backoff)
 		} else {
 			a.log.Warn("connection to the hub lost", "err", err, "retry_in", backoff)
 		}
