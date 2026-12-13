@@ -229,4 +229,3 @@ permissions:
 		t.Errorf("missing English description accepted: %v", err)
 	}
 }
-

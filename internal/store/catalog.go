@@ -58,12 +58,12 @@ type PluginJSON struct {
 	Description     string         `json:"description"`
 	DescriptionI18n *Text          `json:"description_i18n,omitempty"`
 	Source          string         `json:"source"`
-	Homepage    string         `json:"homepage"`
-	Kind        string         `json:"kind,omitempty"`
-	Audience    string         `json:"audience"`
-	Installed   *InstalledJSON `json:"installed"`
-	Latest      *string        `json:"latest"`
-	Versions    []VersionJSON  `json:"versions"`
+	Homepage        string         `json:"homepage"`
+	Kind            string         `json:"kind,omitempty"`
+	Audience        string         `json:"audience"`
+	Installed       *InstalledJSON `json:"installed"`
+	Latest          *string        `json:"latest"`
+	Versions        []VersionJSON  `json:"versions"`
 }
 
 // CheckVersion says whether this hub can run a version, and why not.
