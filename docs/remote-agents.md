@@ -95,7 +95,7 @@ sudo regulus agent set-hub HOST:PORT
 
 It checks that the address answers with the CA this agent was enrolled with (a TLS handshake only; nothing else is sent), writes `hub:` in the configuration file, keeping its comments, and restarts `regulus-agent.service`. If the address does not answer as the hub, **nothing is changed**. `--no-check` writes it anyway (for a hub that is switched off now), `--no-restart` leaves the restart to you, `--config FILE` and `--data-dir DIR` name another file or data directory.
 
-Use a **name** instead of an IP address when you can (a name of the router's DHCP, `host.local` with Avahi, or a DNS name): the agent resolves it again on every reconnection, so a change of the hub's IP address needs no action at all. Not done yet: the hub telling its agents all its addresses, and an agent finding its hub on the local network when the saved address stops answering; both are in #455 and need their own design (see also #109 and #162).
+Using a DNS name instead of an IP address lets the agent resolve it again on every reconnection, though relying on router-managed DHCP/DNS names introduces a dependency on the router itself (replacing or compromising the router affects nodes). Planned follow-ups split from #455: agent TUI parity with explicit CA-mismatch detection and confirmed standard node reset (#974), internal encryption of agent state and `agent.yaml` (#975), manual and automatic LAN discovery with a hub planned-update maintenance notice (#976), guided hub migration for address or primary-to-backup switches (#977, extending #109), and a future hard reset disk wipe in Backlog (#978).
 
 ## How an agent reconnects
 
