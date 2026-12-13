@@ -274,7 +274,7 @@ func TestEveryBridgeOperationNamesARealPermissionAndIsRun(t *testing.T) {
 			t.Errorf("%s needs %q, which is not a permission of the core", op.Name, op.Core)
 		}
 		switch op.Name {
-		case "inventory.disks", "inventory.disk_moves", "inventory.disk_health", "inventory.disk_health_history":
+		case "inventory.disks", "inventory.disk_moves", "inventory.disk_layers", "inventory.disk_health", "inventory.disk_health_history":
 		default:
 			t.Errorf("%s is in the allowlist but the bridge does not run it", op.Name)
 		}

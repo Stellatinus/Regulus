@@ -41,6 +41,7 @@ type PluginCaller interface {
 type pluginUI struct {
 	dir        string
 	disks      DiskSource
+	diskLayers DiskLayerSource
 	smart      SmartSource
 	smartAudit func(r *http.Request, target, detail string, kv ...string)
 	caller     PluginCaller
@@ -240,6 +241,27 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body, err := diskMovesBody(r.Context(), p.disks, limit)
+		if err != nil {
+			writeInternal(w)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, body)
+	case "inventory.disk_layers":
+		if p.diskLayers == nil {
+			writeJSONErrorCode(w, http.StatusNotFound, "this data is not available", codePluginOpUnavailable)
+			return
+		}
+		var params struct {
+			Node string `json:"node"`
+		}
+		if !decodeParams(w, req.Params, &params) {
+			return
+		}
+		if params.Node == "" {
+			badParams(w)
+			return
+		}
+		body, err := p.diskLayers.AgentDiskLayers(r.Context(), params.Node)
 		if err != nil {
 			writeInternal(w)
 			return

@@ -111,6 +111,7 @@ func (s *agentServer) handleReplay(sess *session, r *agentv1.MetricsReport) {
 		s.logReportProblem(sess, "an agent report listed too many disks or interfaces; the rest was cut")
 	}
 	r.PhysicalDisks, r.DiskIdentityVersion = nil, 0
+	r.DiskLayers, r.DiskLayersVersion = nil, 0
 	sample := MetricsSample{At: at, Report: r}
 	point := toPoint(sample, sess.lastReplay)
 	sess.lastReplay = &sample
