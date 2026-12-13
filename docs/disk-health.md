@@ -10,7 +10,7 @@ Most drives answer S.M.A.R.T. only to root (an ioctl on the device node), and th
 - a systemd path unit starts `regulus smart-read` as root, which lists the disks itself from `/sys/block` (only names like `sda`, `vda`, `xvda`, `hda`, `nvme0n1`; at most 64; no partition, loop, RAM or device-mapper device), runs `smartctl --json=c --all --nocheck=standby /dev/<name>` for each, from a fixed path (`/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl`, `/usr/local/sbin/smartctl`), with a fixed `PATH`, `LC_ALL=C`, 30 seconds a disk, at most 512 KiB of output a disk and 8 MiB in all, and writes the raw output to `result.json`;
 - the agent, unprivileged again, **parses** the output (`internal/smart`): root never parses anything a drive sent.
 
-The request names no device, no option and no path; the helper refuses any other operation. Its unit is sandboxed (`ProtectSystem=strict`, `PrivateNetwork`, `PrivateTmp`, `ProtectHome`, `NoNewPrivileges`, writes only to its own directory).
+The request names no device, no option and no path; the helper refuses any other operation. Its unit is sandboxed (`ProtectSystem=strict`, `PrivateNetwork`, `PrivateTmp`, `ProtectHome`, `NoNewPrivileges`, `CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_OVERRIDE`, `DevicePolicy=closed` with `DeviceAllow` for disk devices only, `MemoryDenyWriteExecute`, `SystemCallFilter=@system-service`, writes only to its own directory).
 
 **The units are installed, and are off.** The package, `install.sh` and `regulus host-sync` put them on the machine but do not enable them. To allow the reading on a server:
 
@@ -72,8 +72,7 @@ Under **Physical disks** on the page of a server, **Disk health (S.M.A.R.T.)**: 
 
 ## Limits, and what is not verified
 
-- **Not verified on a real disk.** The parser is tested against fake `smartctl` JSON for a SATA HDD, a SATA SSD, NVMe, SAS, a USB bridge without S.M.A.R.T., a virtual disk, a disk in standby and hostile or oversized output; the helper against a fake `/sys/block` and a fake `smartctl`; the hub on SQLite only. The units' sandbox has not run under systemd. A `[Test]` issue is needed.
+- **Not verified on a real disk.** The parser is tested against fake `smartctl` JSON for a SATA HDD, a SATA SSD (with ATA device statistics), NVMe, SAS, a USB bridge without S.M.A.R.T., a virtual disk, a disk in standby and hostile or oversized output; the helper against a fake `/sys/block` and a fake `smartctl`; the hub on SQLite only. The units' sandbox has not run under systemd. A `[Test]` issue is needed.
 - The agent reads every 15 minutes whatever the hub's interval; the hub's setting decides what is **stored**.
 - The Disks plugin's tab still has no health (a read operation of the plugin's door is not added).
-- ATA device statistics (`smartctl -x`, the percentage used of a SATA SSD) are not read.
 - No alert on a value; no self-test can be started.

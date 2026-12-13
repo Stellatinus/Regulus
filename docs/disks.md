@@ -35,9 +35,9 @@ When a server reports a disk that the hub has from another server **that is conn
 
 The flag is shown only while both servers are connected; a leftover of a server that has gone is not shown. A conflict inside one report (two disks that give the same identifier) is a different thing: both are `duplicate` and not identifiable.
 
-## In the dashboard (#382)
+## In the dashboard (#382, #497)
 
-The page of each server (**Servers**, then the server) has a **Physical disks** panel for roles with `inventory.read` (the panel is not drawn, and the API is not asked, for anyone else): for each disk only the device, the name of the disk (vendor and model), the size and a state (present, or not reported now). English and Italian. The panel shows the disks of a server that is off too (what it last reported). It is deliberately small (2026-11-29, #497): **the identity key, the serial number, the conflicts between servers and the moves of disks are not in the core's dashboard**; they are the **Disks** plugin's, in its own tab, and the core asks for no moves at all. The panel is not drawn while the plugin's tab is installed, and is back when the plugin is removed.
+The core node window (**General**) no longer includes a **Physical disks** panel (#497). Physical disks, their identity keys, serial numbers, conflicts, S.M.A.R.T. health, and moves between servers are shown exclusively by the **Disks** plugin (`Stellatinus/Regulus-Plugins`, `plugins/disks`) in its own **Disks** (**Dischi**) tab when installed.
 
 ## Limits, and what is not done
 
