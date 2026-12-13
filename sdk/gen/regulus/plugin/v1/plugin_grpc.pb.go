@@ -177,3 +177,111 @@ var PluginService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "regulus/plugin/v1/plugin.proto",
 }
+
+const (
+	PluginCallService_Call_FullMethodName = "/regulus.plugin.v1.PluginCallService/Call"
+)
+
+// PluginCallServiceClient is the client API for PluginCallService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// PluginCallService lets a hub-side plugin serve operations requested by its
+// UI module through the hub bridge (POST /api/plugins/{id}/call).
+type PluginCallServiceClient interface {
+	Call(ctx context.Context, in *CallRequest, opts ...grpc.CallOption) (*CallResponse, error)
+}
+
+type pluginCallServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewPluginCallServiceClient(cc grpc.ClientConnInterface) PluginCallServiceClient {
+	return &pluginCallServiceClient{cc}
+}
+
+func (c *pluginCallServiceClient) Call(ctx context.Context, in *CallRequest, opts ...grpc.CallOption) (*CallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CallResponse)
+	err := c.cc.Invoke(ctx, PluginCallService_Call_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PluginCallServiceServer is the server API for PluginCallService service.
+// All implementations must embed UnimplementedPluginCallServiceServer
+// for forward compatibility.
+//
+// PluginCallService lets a hub-side plugin serve operations requested by its
+// UI module through the hub bridge (POST /api/plugins/{id}/call).
+type PluginCallServiceServer interface {
+	Call(context.Context, *CallRequest) (*CallResponse, error)
+	mustEmbedUnimplementedPluginCallServiceServer()
+}
+
+// UnimplementedPluginCallServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedPluginCallServiceServer struct{}
+
+func (UnimplementedPluginCallServiceServer) Call(context.Context, *CallRequest) (*CallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Call not implemented")
+}
+func (UnimplementedPluginCallServiceServer) mustEmbedUnimplementedPluginCallServiceServer() {}
+func (UnimplementedPluginCallServiceServer) testEmbeddedByValue()                           {}
+
+// UnsafePluginCallServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to PluginCallServiceServer will
+// result in compilation errors.
+type UnsafePluginCallServiceServer interface {
+	mustEmbedUnimplementedPluginCallServiceServer()
+}
+
+func RegisterPluginCallServiceServer(s grpc.ServiceRegistrar, srv PluginCallServiceServer) {
+	// If the following call panics, it indicates UnimplementedPluginCallServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&PluginCallService_ServiceDesc, srv)
+}
+
+func _PluginCallService_Call_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PluginCallServiceServer).Call(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PluginCallService_Call_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PluginCallServiceServer).Call(ctx, req.(*CallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// PluginCallService_ServiceDesc is the grpc.ServiceDesc for PluginCallService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var PluginCallService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "regulus.plugin.v1.PluginCallService",
+	HandlerType: (*PluginCallServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Call",
+			Handler:    _PluginCallService_Call_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "regulus/plugin/v1/plugin.proto",
+}

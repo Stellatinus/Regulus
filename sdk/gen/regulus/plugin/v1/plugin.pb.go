@@ -297,6 +297,118 @@ func (x *HealthResponse) GetMessage() string {
 	return ""
 }
 
+type CallRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Op            string                 `protobuf:"bytes,1,opt,name=op,proto3" json:"op,omitempty"`
+	ParamsJson    []byte                 `protobuf:"bytes,2,opt,name=params_json,json=paramsJson,proto3" json:"params_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallRequest) Reset() {
+	*x = CallRequest{}
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallRequest) ProtoMessage() {}
+
+func (x *CallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallRequest.ProtoReflect.Descriptor instead.
+func (*CallRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_plugin_v1_plugin_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CallRequest) GetOp() string {
+	if x != nil {
+		return x.Op
+	}
+	return ""
+}
+
+func (x *CallRequest) GetParamsJson() []byte {
+	if x != nil {
+		return x.ParamsJson
+	}
+	return nil
+}
+
+type CallResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DataJson      []byte                 `protobuf:"bytes,1,opt,name=data_json,json=dataJson,proto3" json:"data_json,omitempty"`
+	ErrorCode     string                 `protobuf:"bytes,2,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorMessage  string                 `protobuf:"bytes,3,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallResponse) Reset() {
+	*x = CallResponse{}
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallResponse) ProtoMessage() {}
+
+func (x *CallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallResponse.ProtoReflect.Descriptor instead.
+func (*CallResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_plugin_v1_plugin_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CallResponse) GetDataJson() []byte {
+	if x != nil {
+		return x.DataJson
+	}
+	return nil
+}
+
+func (x *CallResponse) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *CallResponse) GetErrorMessage() string {
+	if x != nil {
+		return x.ErrorMessage
+	}
+	return ""
+}
+
 var File_regulus_plugin_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
@@ -318,10 +430,21 @@ const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
 	"\x06Status\x12\x16\n" +
 	"\x12STATUS_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eSTATUS_SERVING\x10\x01\x12\x16\n" +
-	"\x12STATUS_NOT_SERVING\x10\x022\xb3\x01\n" +
+	"\x12STATUS_NOT_SERVING\x10\x02\">\n" +
+	"\vCallRequest\x12\x0e\n" +
+	"\x02op\x18\x01 \x01(\tR\x02op\x12\x1f\n" +
+	"\vparams_json\x18\x02 \x01(\fR\n" +
+	"paramsJson\"o\n" +
+	"\fCallResponse\x12\x1b\n" +
+	"\tdata_json\x18\x01 \x01(\fR\bdataJson\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x02 \x01(\tR\terrorCode\x12#\n" +
+	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage2\xb3\x01\n" +
 	"\rPluginService\x12S\n" +
 	"\bDescribe\x12\".regulus.plugin.v1.DescribeRequest\x1a#.regulus.plugin.v1.DescribeResponse\x12M\n" +
-	"\x06Health\x12 .regulus.plugin.v1.HealthRequest\x1a!.regulus.plugin.v1.HealthResponseB\xcd\x01\n" +
+	"\x06Health\x12 .regulus.plugin.v1.HealthRequest\x1a!.regulus.plugin.v1.HealthResponse2\\\n" +
+	"\x11PluginCallService\x12G\n" +
+	"\x04Call\x12\x1e.regulus.plugin.v1.CallRequest\x1a\x1f.regulus.plugin.v1.CallResponseB\xcd\x01\n" +
 	"\x15com.regulus.plugin.v1B\vPluginProtoP\x01ZAgithub.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1;pluginv1\xa2\x02\x03RPX\xaa\x02\x11Regulus.Plugin.V1\xca\x02\x11Regulus\\Plugin\\V1\xe2\x02\x1dRegulus\\Plugin\\V1\\GPBMetadata\xea\x02\x13Regulus::Plugin::V1b\x06proto3"
 
 var (
@@ -337,22 +460,26 @@ func file_regulus_plugin_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_regulus_plugin_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_regulus_plugin_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_regulus_plugin_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_regulus_plugin_v1_plugin_proto_goTypes = []any{
 	(HealthResponse_Status)(0), // 0: regulus.plugin.v1.HealthResponse.Status
 	(*DescribeRequest)(nil),    // 1: regulus.plugin.v1.DescribeRequest
 	(*DescribeResponse)(nil),   // 2: regulus.plugin.v1.DescribeResponse
 	(*HealthRequest)(nil),      // 3: regulus.plugin.v1.HealthRequest
 	(*HealthResponse)(nil),     // 4: regulus.plugin.v1.HealthResponse
+	(*CallRequest)(nil),        // 5: regulus.plugin.v1.CallRequest
+	(*CallResponse)(nil),       // 6: regulus.plugin.v1.CallResponse
 }
 var file_regulus_plugin_v1_plugin_proto_depIdxs = []int32{
 	0, // 0: regulus.plugin.v1.HealthResponse.status:type_name -> regulus.plugin.v1.HealthResponse.Status
 	1, // 1: regulus.plugin.v1.PluginService.Describe:input_type -> regulus.plugin.v1.DescribeRequest
 	3, // 2: regulus.plugin.v1.PluginService.Health:input_type -> regulus.plugin.v1.HealthRequest
-	2, // 3: regulus.plugin.v1.PluginService.Describe:output_type -> regulus.plugin.v1.DescribeResponse
-	4, // 4: regulus.plugin.v1.PluginService.Health:output_type -> regulus.plugin.v1.HealthResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	5, // 3: regulus.plugin.v1.PluginCallService.Call:input_type -> regulus.plugin.v1.CallRequest
+	2, // 4: regulus.plugin.v1.PluginService.Describe:output_type -> regulus.plugin.v1.DescribeResponse
+	4, // 5: regulus.plugin.v1.PluginService.Health:output_type -> regulus.plugin.v1.HealthResponse
+	6, // 6: regulus.plugin.v1.PluginCallService.Call:output_type -> regulus.plugin.v1.CallResponse
+	4, // [4:7] is the sub-list for method output_type
+	1, // [1:4] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -369,9 +496,9 @@ func file_regulus_plugin_v1_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_plugin_v1_plugin_proto_rawDesc), len(file_regulus_plugin_v1_plugin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_regulus_plugin_v1_plugin_proto_goTypes,
 		DependencyIndexes: file_regulus_plugin_v1_plugin_proto_depIdxs,
