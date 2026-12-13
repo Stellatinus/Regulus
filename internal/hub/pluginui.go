@@ -2,10 +2,12 @@ package hub
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/plugin"
@@ -28,11 +30,17 @@ func pluginUICodes() []string {
 	return []string{codePluginNotFound, codePluginNoUI, codePluginUnsafeModule, codePluginOpUnknown, codePluginNotRequested, codePluginForbidden, codePluginBadParams, codePluginOpUnavailable}
 }
 
+// PluginCaller forwards plugin.* bridge operations to a running hub plugin.
+type PluginCaller interface {
+	CallPlugin(ctx context.Context, id, op string, params []byte) (data []byte, errCode, errMsg string, err error)
+}
+
 // pluginUI serves what the dashboard needs from the plugins that have a ui
 // component: the list, the page of each, and the bridge.
 type pluginUI struct {
-	dir   string
-	disks DiskSource
+	dir    string
+	disks  DiskSource
+	caller PluginCaller
 	// auth is nil in tests that exercise the handlers alone: there is then no
 	// logged-in person to check.
 	auth *auth.Service
@@ -168,6 +176,10 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 		writeJSONErrorCode(w, http.StatusBadRequest, "the request is not valid JSON", codeInvalidJSON)
 		return
 	}
+	if strings.HasPrefix(req.Op, "plugin.") && u.Manifest.Components.Hub != nil {
+		p.callPlugin(w, r, u.Manifest, req)
+		return
+	}
 	op, ok := plugin.LookupOp(req.Op)
 	if !ok {
 		writeJSONErrorCode(w, http.StatusNotFound, "unknown operation", codePluginOpUnknown)
@@ -250,4 +262,48 @@ func decodeParams(w http.ResponseWriter, raw json.RawMessage, v any) bool {
 
 func badParams(w http.ResponseWriter) {
 	writeJSONErrorCode(w, http.StatusBadRequest, "the parameters of the operation are not valid", codePluginBadParams)
+}
+
+func (p pluginUI) callPlugin(w http.ResponseWriter, r *http.Request, m plugin.Manifest, req callRequest) {
+	suffix := "read"
+	corePerm := auth.PermServersRead
+	if req.Op == "plugin.run" {
+		suffix = "run"
+		corePerm = auth.PermPluginsManage
+	}
+	perm := m.ID + "." + suffix
+	if !m.Requests(perm) {
+		writeJSONErrorCode(w, http.StatusForbidden, "the plugin does not request the permission "+perm, codePluginNotRequested)
+		return
+	}
+	if p.auth != nil {
+		if user, ok := auth.UserFrom(r.Context()); !ok || !user.Can(corePerm) {
+			writeJSONErrorCode(w, http.StatusForbidden, "you do not have the permission "+corePerm, codePluginForbidden)
+			return
+		}
+	}
+	if p.caller == nil {
+		writeJSONErrorCode(w, http.StatusNotFound, "this plugin is not running", codePluginOpUnavailable)
+		return
+	}
+	data, errCode, errMsg, err := p.caller.CallPlugin(r.Context(), m.ID, req.Op, req.Params)
+	if err != nil {
+		writeInternal(w)
+		return
+	}
+	if errCode != "" {
+		status := http.StatusBadRequest
+		if errCode == codePluginOpUnavailable {
+			status = http.StatusNotFound
+		}
+		writeJSONErrorCode(w, status, errMsg, errCode)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	if len(data) == 0 {
+		_, _ = w.Write([]byte("{}"))
+		return
+	}
+	_, _ = w.Write(data)
 }
