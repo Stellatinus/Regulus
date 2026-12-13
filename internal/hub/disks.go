@@ -121,14 +121,31 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 	if _, err := tx.ExecContext(ctx, `UPDATE disks SET contested_by = '' WHERE contested_by = ?`, agentID); err != nil {
 		return err
 	}
+	// Remember which identifiable disks of this server were present before so
+	// we can record not_seen for any that disappear in this report (#150).
+	wasPresent := map[string]bool{}
+	if prevRows, err := tx.QueryContext(ctx, `SELECT identity_key FROM disks WHERE agent_id = ? AND identifiable = 1 AND present = 1`, agentID); err == nil {
+		for prevRows.Next() {
+			var k string
+			if prevRows.Scan(&k) == nil {
+				wasPresent[k] = true
+			}
+		}
+		_ = prevRows.Close()
+	}
+
 	if _, err := tx.ExecContext(ctx, `UPDATE disks SET present = 0 WHERE agent_id = ?`, agentID); err != nil {
 		return err
 	}
+	nowPresent := map[string]bool{}
 	for i, d := range reported {
 		id := ids[i]
 		key := id.Key
 		if key == "" {
 			key = "slot:" + agentID + ":" + d.GetDevice()
+		}
+		if id.Identifiable() {
+			nowPresent[key] = true
 		}
 		var prevAgent string
 		var prevPresent int
@@ -151,6 +168,11 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 				stamp, key, prevAgent, agentID); err != nil {
 				return err
 			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO disk_events (at, identity_key, event, agent_id, from_agent, to_agent) VALUES (?, ?, 'moved', ?, ?, ?)`,
+				stamp, key, agentID, prevAgent, agentID); err != nil {
+				return err
+			}
 		}
 		size := d.GetSizeBytes()
 		if size > 1<<62 {
@@ -168,6 +190,40 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 			key, string(id.Kind), b2i(id.Identifiable()), b2i(id.Conflict), id.Reason, agentID,
 			d.GetDevice(), d.GetVendor(), d.GetModel(), d.GetSerial(), d.GetWwn(), d.GetTransport(), int64(size), b2i(d.GetVirtual()), stamp, stamp)
 		if err != nil {
+			return err
+		}
+		if id.Identifiable() {
+			if !known {
+				if _, err := tx.ExecContext(ctx,
+					`INSERT INTO disk_metadata (identity_key, status) VALUES (?, 'active') ON CONFLICT (identity_key) DO NOTHING`, key); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx,
+					`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'first_seen', ?)`, stamp, key, agentID); err != nil {
+					return err
+				}
+			} else if prevPresent == 0 && prevAgent == agentID {
+				if _, err := tx.ExecContext(ctx,
+					`UPDATE disk_metadata SET status = 'active' WHERE identity_key = ? AND status = 'not_seen'`, key); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx,
+					`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'seen', ?)`, stamp, key, agentID); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for k := range wasPresent {
+		if nowPresent[k] {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO disk_metadata (identity_key, status) VALUES (?, 'not_seen') ON CONFLICT (identity_key) DO UPDATE SET status = CASE WHEN disk_metadata.status = 'active' THEN 'not_seen' ELSE disk_metadata.status END`, k); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'not_seen', ?)`, stamp, k, agentID); err != nil {
 			return err
 		}
 	}

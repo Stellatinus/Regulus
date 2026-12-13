@@ -147,6 +147,8 @@ export const users = {
     "List and revoke anybody's API tokens, and make tokens that never expire",
   "users.perm.inventory.read":
     "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved",
+  "users.perm.inventory.manage":
+    "Edit disk lifecycle status (retired, failed), purchase date, price, warranty and notes",
   "users.perm.core.update":
     "See the updates of Regulus, check for them, download them and choose the update mode and channel",
   "users.perm.backup.create":
@@ -178,6 +180,7 @@ export const users = {
   "users.event.node_shutdown_requested": "server shut down requested",
   "users.event.node_power_result": "restart or shut down: result",
   "users.event.disk_health_read": "disk health read",
+  "users.event.disk_lifecycle_edit": "disk lifecycle updated",
   "users.detail.code.disk_health_read": "{device}",
   "users.event.node_power_denied": "restart or shut down refused",
   "users.detail.code.node_power_requested": "{action}",

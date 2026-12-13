@@ -2010,6 +2010,80 @@ export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
     signal,
   ).then((r) => r.disks);
 
+export type DiskLifecycleStatus = "active" | "not_seen" | "retired" | "failed";
+
+export interface DiskLifecycleRecord extends Disk {
+  status: DiskLifecycleStatus;
+  purchase_date?: string;
+  price_cents?: number;
+  currency?: string;
+  warranty_end?: string;
+  notes?: string;
+  retired_at?: string;
+  updated_at?: string;
+  updated_by?: string;
+  power_on_hours?: number;
+  age_days: number;
+}
+
+export interface DiskEvent {
+  id: number;
+  at: string;
+  key: string;
+  event: string;
+  agent_id?: string;
+  from_agent?: string;
+  to_agent?: string;
+  actor?: string;
+  note?: string;
+}
+
+export interface DiskReports {
+  total_disks: number;
+  active_disks: number;
+  not_seen_disks: number;
+  retired_disks: number;
+  failed_disks: number;
+  avg_lifetime_days: number;
+  replacement_rate_per_year: number;
+  projected_replacements_next_year: number;
+  total_spent_cents: number;
+  priced_disks: number;
+  avg_price_cents: number;
+  projected_cost_next_year_cents: number;
+  currency: string;
+  is_estimate: boolean;
+}
+
+export interface DisksLifecycleResponse {
+  disks: DiskLifecycleRecord[];
+  reports: DiskReports;
+}
+
+export const fetchAllDisks = (signal?: AbortSignal) =>
+  request<DisksLifecycleResponse>("GET", "/api/disks", undefined, signal);
+
+export const fetchDiskEvents = (key: string, signal?: AbortSignal) =>
+  request<{ key: string; events: DiskEvent[] }>(
+    "GET",
+    `/api/disks/${encodeURIComponent(key)}/events`,
+    undefined,
+    signal,
+  ).then((r) => r.events);
+
+export const updateDiskLifecycle = (
+  key: string,
+  body: {
+    status?: DiskLifecycleStatus;
+    purchase_date?: string;
+    price_cents?: number;
+    currency?: string;
+    warranty_end?: string;
+    notes?: string;
+    note?: string;
+  },
+) => request<{ ok: boolean }>("PATCH", `/api/disks/${encodeURIComponent(key)}`, body);
+
 // The inventory of a server (GET /api/agents/{id}/inventory, needs
 // inventory.system, #62). `snapshot` is the agent's InventorySnapshot in the
 // protobuf JSON form: field names as in proto/regulus/agent/v1/agent.proto,

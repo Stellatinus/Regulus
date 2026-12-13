@@ -14,6 +14,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "app.crashed.details": "Dettagli tecnici",
 
   "nav.nodes": "Nodi",
+  "nav.disks": "Dischi",
   "nav.services": "Servizi",
   "nav.automations": "Automazioni",
   "nav.admin": "Admin",
