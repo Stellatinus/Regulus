@@ -1,5 +1,5 @@
 import { type StoreProgress, type StorePlugin } from "../api";
-import { useT, type MessageKey } from "../i18n";
+import { useLanguage, useT, type MessageKey } from "../i18n";
 import { Button } from "../components";
 import { StepBar } from "./ActionStatus";
 import { Action, Working, hasUpdate, kindOf, offered } from "./logic";
@@ -46,6 +46,8 @@ export function PluginCard({
   const busy = working !== null;
   const mine = working?.id === p.id ? working.action : null;
   const blocked = !v ? p.versions.find((x) => !x.compatible && !x.yanked) : undefined;
+  const { lang } = useLanguage();
+  const desc = lang === "it" && p.description_i18n?.it ? p.description_i18n.it : p.description_i18n?.en || p.description;
   return (
     <li className="catalog-card" aria-busy={mine ? true : undefined}>
       {/* The whole card opens the description (#618): one real button, empty and stretched over the card by CSS, so the keyboard and screen readers get a control named after the item, and the i of before is gone. The actions sit above it. */}
@@ -61,7 +63,7 @@ export function PluginCard({
           </div>
           {v && <Channel channel={v.channel} />}
         </div>
-        {p.description && <p className="catalog-desc">{p.description}</p>}
+        {desc && <p className="catalog-desc">{desc}</p>}
       </div>
       <div>
         {blocked && (
