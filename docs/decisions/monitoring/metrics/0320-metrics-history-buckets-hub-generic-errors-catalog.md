@@ -1,9 +1,10 @@
 # Metrics history: buckets on the hub, generic errors in the catalog (#320)
 
-- **Status:** decided
+- **Status:** partly superseded
+- **Superseded by:** [The API and the chart ranges of the stored metrics history](../../data/metrics-history/0416-api-chart-ranges-stored-metrics-history.md), for "the hub keeps one hour, so that is the longest range": the charts now also offer 24 hours, 7 days and 90 days from the stored history (#405, #416; `CHART_RANGES` in `dashboard/src/history.ts`); `step` and the buckets of memory are unchanged
 - **Issues:** #320
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #1000
+- **Principles:** UX-1, UX-2, UPD-4
 - **Moved from:** `docs/decisions.md`, "Metrics history: buckets on the hub, generic errors in the catalog (#320)" (#990)
 
 `GET /api/agents/{id}/metrics` takes `step`, a Go duration from `1s` to `1h`, and averages the reports into buckets of that length (`internal/hub/downsample.go`), so a chart of a long window downloads one point per bucket instead of every report. A duration was chosen over `points=N` because buckets aligned to multiples of `step` since the Unix epoch do not move between requests: a client that polls with `since` gets the same buckets, with the newest one possibly still filling. A bucket's point is stamped with its newest report's time (so `since` keeps working), averages CPU, load, memory and swap in use and the network rates (null rates left out), and keeps the newest report's totals, uptime, disks and counters. The order is since, step, limit. The dashboard uses it since #330: each CPU, Memory and Network chart has a range choice, 10 minutes (the live stream, one point per report) or 1 hour (`?step=8s`, about 450 buckets, `dashboard/src/history.ts`). The two are never mixed: a live report is one sample and a bucket is a mean, so the one-hour chart is loaded again once per bucket (at most every 10 s) and ignores the stream. The hub keeps one hour, so that is the longest range.
