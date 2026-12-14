@@ -3,7 +3,8 @@
 - **Status:** decided
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-03
-- **Principles:** to be filled in by #998
+- **Principles:** SEC-7, SEC-4, UX-7, UPD-1, UPD-2
+- **Contradicts:** SEC-3, in the words "the switch in Settings, Security stays for a trusted network": there are no trusted networks; the switch is an explicit, typed acceptance of one risk (SEC-7), wherever the hub is (the wording is covered by #1022)
 - **Moved from:** `docs/decisions.md`, "Terminal over plain HTTP: an administrator's switch in Settings, Security (2026-12-03)" (#990)
 
 The terminal refuses a browser that is not on HTTPS and not on the hub machine ([node access](../../../node-access.md)). A hub installed with the defaults has no certificate, so that refusal left most administrators with a terminal they could not open (#710). The maintainer decided to let an administrator accept the risk.
