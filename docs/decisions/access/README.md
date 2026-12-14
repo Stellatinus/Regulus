@@ -6,4 +6,5 @@ Each subcategory is a folder with one file per decision. A decision here names t
 
 | Subcategory | What it holds |
 |---|---|
+| [design](design/) | The maintainer's decisions on the design issues of Regulus Access (#152) and Regulus Desktop (#265), one file per issue. |
 | [direction](direction/) | The direction of Regulus Access. |
