@@ -103,11 +103,47 @@ func TestCheckHubPinsTheCA(t *testing.T) {
 	}
 	if err := c.CheckHub(t.Context(), tlsHubAt(t, other)); err == nil {
 		t.Error("a hub with another CA was accepted")
+	} else if !pki.IsHubMismatch(err) {
+		t.Errorf("wrong CA error was not classified as hub mismatch: %v", err)
 	}
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	closed := ln.Addr().String()
 	_ = ln.Close()
 	if err := c.CheckHub(t.Context(), closed); err == nil {
 		t.Error("a closed port was accepted")
+	} else if pki.IsHubMismatch(err) {
+		t.Errorf("unreachable port was misclassified as hub mismatch: %v", err)
+	}
+}
+
+func TestResetDataDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "agent-data")
+	if err := os.MkdirAll(filepath.Join(dir, "tuf"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"agent.key", "agent.crt", "ca.crt", "tuf/root.json"} {
+		if err := os.WriteFile(filepath.Join(dir, rel), []byte("data"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := ResetDataDir(dir); err != nil {
+		t.Fatalf("ResetDataDir: %v", err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("data_dir must remain intact: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Errorf("expected empty data_dir after reset, got %d entries", len(entries))
+	}
+	// Missing directory is a no-op.
+	if err := ResetDataDir(filepath.Join(t.TempDir(), "does-not-exist")); err != nil {
+		t.Errorf("missing dir should be a no-op: %v", err)
+	}
+	// Unsafe paths are refused.
+	for _, bad := range []string{"", "/", "."} {
+		if err := ResetDataDir(bad); err == nil {
+			t.Errorf("unsafe path %q was accepted", bad)
+		}
 	}
 }

@@ -151,14 +151,14 @@ func TestHubAndRemoteAgentOverMTLS(t *testing.T) {
 	api.waitMetrics(t, id, 1)
 
 	// Pinning on every connection: the agent's credentials pointed at another
-	// hub (another CA) do not connect.
+	// hub (another CA) do not connect and report an explicit CA mismatch (#974).
 	other := startHub(t, bin, filepath.Join(dir, "hub-other.log"),
 		"hub", "--listen", "127.0.0.1:0", "--agent-listen", "127.0.0.1:0",
 		"--data-dir", filepath.Join(dir, "hub-other"), "--builtin-agent=false")
 	impostorDir := filepath.Join(dir, "agent-to-other-hub")
 	copyDir(t, agentDir, impostorDir)
 	lost := start(t, bin, filepath.Join(dir, "agent-to-other-hub.log"), "agent", "--hub", other.agentAddr, "--data-dir", impostorDir)
-	lost.waitLog(t, "connection to the hub lost", 20*time.Second)
+	lost.waitLog(t, "hub CA mismatch", 20*time.Second)
 	if strings.Contains(other.log(), "agent connected") {
 		t.Fatal("an agent of another hub connected: the CA is not pinned")
 	}

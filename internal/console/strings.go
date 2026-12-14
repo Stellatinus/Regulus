@@ -114,6 +114,14 @@ type strs struct {
 	AgentHintRejected, AgentHintNotEnrolled, AgentHintLog           string
 	AgentHelp, AgentRestartAsk                                      string
 	AgentMsgRestarting, AgentMsgRestarted, AgentMsgFailed           string
+	// Hub mismatch detection, change hub and standard node reset (#974).
+	AgentLinkMismatch, AgentHintMismatch                   string
+	AgentNeedRoot, AgentHubNotEnrolled                     string
+	AgentHubPrompt, AgentHubBadAddr, AgentHubChecking      string
+	AgentHubSaved, AgentHubErrMismatch, AgentHubErrUnreach string
+	AgentResetAsk, AgentResetWorking, AgentResetDone       string
+	AgentResetFailed                                       string
+	HelpChangeHub, HelpResetNode, HelpHubEdit              string
 
 	// SSH access of this node for the dashboard's terminal (docs/node-access.md):
 	// the action, its confirmations, the state line and the results. SSHAsk
@@ -359,6 +367,23 @@ var en = strs{
 	AgentMsgRestarting:   "Restarting the agent…",
 	AgentMsgRestarted:    "The agent service was restarted.",
 	AgentMsgFailed:       "Could not restart: %s. Run: sudo systemctl restart regulus-agent",
+	AgentLinkMismatch:    "wrong hub (CA mismatch — possible misconfiguration or tampering)",
+	AgentHintMismatch:    "Warning: the configured address answered with a different hub CA. Nothing was changed automatically. Press 'h' to try another hub address or 'x' to reset this node.",
+	AgentNeedRoot:        "Root privileges are required to change the hub or reset this node. Run: sudo regulus",
+	AgentHubNotEnrolled:  "This agent is not enrolled yet: enroll it with a token from the hub first.",
+	AgentHubPrompt:       "New hub address (HOST:PORT):",
+	AgentHubBadAddr:      "Enter an address as host:port, such as hub.example:8443.",
+	AgentHubChecking:     "Testing hub CA pin…",
+	AgentHubSaved:        "Hub address saved (%s) and regulus-agent restarted.",
+	AgentHubErrMismatch:  "%s answered with a different hub CA (kept previous address). Try another address or press Esc.",
+	AgentHubErrUnreach:   "%s is unreachable: %s (kept previous address). Try another address or press Esc.",
+	AgentResetAsk:        "Standard reset: stop regulus-agent, delete credentials in data_dir and clear hub: (keeps package installed). Continue?",
+	AgentResetWorking:    "Resetting node…",
+	AgentResetDone:       "Node reset: service stopped, credentials removed and hub cleared. Ready to enroll again.",
+	AgentResetFailed:     "Could not reset node: %s",
+	HelpChangeHub:        "h change hub",
+	HelpResetNode:        "x reset node",
+	HelpHubEdit:          "enter test & save  esc cancel",
 
 	ActSSH:        "Turn on SSH access for the dashboard terminal",
 	ActSSHInfo:    "Creates the user regulus-ssh (key login only, sudo without a password) and sends its private key to the hub, so an administrator can open a terminal on this server from the dashboard. Off until you do this here. Needs root or sudo without a password.",
