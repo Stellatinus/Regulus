@@ -1,0 +1,9 @@
+# Dashboard live data: a store with keys per agent (audit issue #224)
+
+- **Status:** decided
+- **Issues:** #224
+- **Date:** 2026-11-28 (first in git history)
+- **Principles:** to be filled in by #1002
+- **Moved from:** `docs/decisions.md`, "Dashboard live data: a store with keys per agent (audit issue #224)" (#990)
+
+The live data of the widgets used to be one React context `{state, connection, now}` rebuilt at every stream message, and each report copied the whole series (up to 3600 points) of its agent; every widget of every agent was drawn again. Now `LiveProvider` fills a `LiveStore` (`dashboard/src/live/store.ts`) kept outside React. Components read it with `useSyncExternalStore` and subscribe to keys: the list of agents (which changes only when agents come, go or are renamed), one agent, and the status (connection, readiness, the clock). A report of agent A therefore wakes only the widgets that show A. Each agent's reports are in a ring buffer (`PointRing`): appending is constant time, and the 10-minute window a chart draws is cut with a binary search and cached until the next report, so the work per message does not grow with the length of the series; widgets memoise what they derive from that window (`derive` in `BaseWidgets.tsx`). The history is loaded only for agents a widget shows (`useLiveAgent` calls `store.watch`), and only the newest 600 reports (`?limit=`, added to `GET /api/agents/{id}/metrics` for this): enough for 10 minutes at the shortest metrics interval. An agent nobody shows still gets its reports from the stream; after a reconnection its series has a gap, so it is loaded in full when a widget shows it again. Checked by tests (50 agents × 3600 points: a report of one agent draws one widget again, and a timing test compares the cost per message with 36 and 3600 points); not measured in a real browser.

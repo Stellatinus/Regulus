@@ -21,7 +21,8 @@ import (
 	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
-// The renewal of the agent's client certificate (#128, docs/decisions.md). The
+// The renewal of the agent's client certificate (#128,
+// docs/decisions/security/pki/0128-agent-certificate-renewal-design-implementation.md). The
 // certificate lasts five years; in the last year the agent asks the hub, over
 // the connection it already has, for a new one for the same key, saves it next
 // to the old one and presents it at the next connection. No token and no new

@@ -26,7 +26,8 @@ const (
 
 // The disk health history (#149, docs/disk-health.md): how often a sample of a
 // disk is kept and how long. It is kept long because its use is the lifetime
-// of a disk; the decision is in docs/decisions.md.
+// of a disk; the decision is in
+// docs/decisions/node-ops/disks/0149-disk-health-s-m-r-t-through-opt.md.
 const (
 	DefaultDiskHealthInterval = time.Hour
 	MinDiskHealthInterval     = 15 * time.Minute

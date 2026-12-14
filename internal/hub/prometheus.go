@@ -2,7 +2,8 @@ package hub
 
 // GET /metrics: the hub's own figures and the latest figures of each server in
 // the Prometheus text format (#389), written by hand (no client library: the
-// format is a few lines of text, see docs/metrics.md and docs/decisions.md).
+// format is a few lines of text, see docs/metrics.md and
+// docs/decisions/monitoring/metrics/0389-metrics-prometheus.md).
 // It is off unless prometheus.enabled is set, and it is not behind a login:
 // a scraper cannot sign in, so it carries a bearer token (prometheus.token).
 

@@ -89,7 +89,8 @@ func hasKindMark(c *x509.Certificate) bool { return len(kindMarks(c)) > 0 }
 // certificate without one cannot be of a newer kind. This exception lasts as
 // long as such certificates do (at most ClientValidity after the last
 // enrollment on an older hub) and is to be removed once renewal (#128) has
-// re-issued them; see docs/decisions.md.
+// re-issued them; see
+// docs/decisions/security/pki/0316-certificate-kinds-every-certificate-hub-ca-says-what.md.
 func kindOf(c *x509.Certificate) (kind Kind, legacy, ok bool) {
 	marks := kindMarks(c)
 	switch len(marks) {

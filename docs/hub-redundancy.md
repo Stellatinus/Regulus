@@ -76,7 +76,7 @@ sequenceDiagram
 
 Maintainer decisions (#103): everything the hub needs to act as the hub is replicated; Regulus-internal secrets and tokens are generated again for the redundant hub and tested periodically (copied only if regeneration is impossible); externally issued tokens are copied; **containers are replicated as definitions, never as data**.
 
-Open in #106: the inventory table (copied, regenerated, never copied), RPO and RTO, downtime of a planned switch, behaviour when the two hubs run different release series, encryption, verification of lag and consistency, initial sync and resync, resource limits. The choice between mechanisms depends on the database in use; **SQLite is the default and PostgreSQL can be selected by configuration** (#122); moving data between them is #124 (`regulus db migrate` with the hub stopped, or Settings → Database and the console in a maintenance mode of the running hub; see [decisions](decisions.md), "Moving between SQLite and PostgreSQL (#124)": a migration is refused while another hub uses the database, and a redundant hub, once it exists, must be detached before a migration and re-synchronised from the new backend after it). Replication has been checked on neither.
+Open in #106: the inventory table (copied, regenerated, never copied), RPO and RTO, downtime of a planned switch, behaviour when the two hubs run different release series, encryption, verification of lag and consistency, initial sync and resync, resource limits. The choice between mechanisms depends on the database in use; **SQLite is the default and PostgreSQL can be selected by configuration** (#122); moving data between them is #124 (`regulus db migrate` with the hub stopped, or Settings → Database and the console in a maintenance mode of the running hub; see [decisions](decisions/data/database/0124-moving-between-sqlite-postgresql.md), "Moving between SQLite and PostgreSQL (#124)": a migration is refused while another hub uses the database, and a redundant hub, once it exists, must be detached before a migration and re-synchronised from the new backend after it). Replication has been checked on neither.
 
 | Item | Copied / regenerated / never copied | Source |
 |---|---|---|
@@ -88,7 +88,7 @@ Open in #106: the inventory table (copied, regenerated, never copied), RPO and R
 
 What exists today and the new design builds on ([architecture.md](architecture.md), section 3): a CA created by the hub, agents pinning its fingerprint, 5-year client certificates, no certificate renewal (#128). Open in #107: the trust model options, what agents pin when the hub changes, the hub-to-redundant channel (the existing gRPC with mutual TLS is the baseline), signed hub-change announcements with replay protection, promotion token security, certificate lifecycle and revocation of a retired hub, and the threat model. Raspberry Pi class hardware must be supported.
 
-Already decided (#316, [decisions.md](decisions.md#certificate-kinds-every-certificate-of-the-hub-ca-says-what-it-is-for-audit-issue-316)): any new certificate issued from this CA or from one it delegates to (options A and B of #107) carries a **kind** (`regulus:<kind>:<id>`), a new kind is added to `internal/pki/kind.go`, and each service accepts only its own kind. A certificate for the hub-to-redundant channel, for example, must not pass the agent listener as an agent.
+Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-kinds-every-certificate-hub-ca-says-what.md)): any new certificate issued from this CA or from one it delegates to (options A and B of #107) carries a **kind** (`regulus:<kind>:<id>`), a new kind is added to `internal/pki/kind.go`, and each service accepts only its own kind. A certificate for the hub-to-redundant channel, for example, must not pass the agent listener as an agent.
 
 ## 6. Failure detection, terms and split-brain prevention ([#108](https://github.com/Stellatinus/Regulus/issues/108))
 
@@ -133,7 +133,7 @@ sequenceDiagram
     Admin->>Old: choose role: become backup hub OR demote to standard agent
 ```
 
-*Proposed design from #977 extending "Part 2" of #109; full decision summary in [decisions.md](decisions.md#guided-hub-migration-addressip-migration-and-primary-to-backup-switch-977-design). Measured downtime will be written here after implementation.*
+*Proposed design from #977 extending "Part 2" of #109; full decision summary in [decisions.md](decisions/redundancy/migration/0977-guided-hub-migration-address-ip-migration-primary-backup.md). Measured downtime will be written here after implementation.*
 
 ## 8. The old hub returns ([#110](https://github.com/Stellatinus/Regulus/issues/110))
 

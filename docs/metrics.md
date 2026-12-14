@@ -74,4 +74,4 @@ Every label combination is a series. To keep a server with many mounts or virtua
 - Plugin metrics are not exported.
 - There is no per-user or per-token scrape permission: one shared token. A scoped API token could replace it later (decision open in #394).
 
-See also [Configuration](configuration.md), [HTTP API](http-api.md) and the choices in [Design decisions](decisions.md#metrics-for-prometheus-389).
+See also [Configuration](configuration.md), [HTTP API](http-api.md) and the choices in [Design decisions](decisions/monitoring/metrics/0389-metrics-prometheus.md).

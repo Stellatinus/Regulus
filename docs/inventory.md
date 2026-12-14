@@ -4,7 +4,7 @@ The **Inventory** tab of a server's window shows what the server's agent read ab
 
 ## Who sees it
 
-The tab, and the two API routes behind it, need the permission **`inventory.system`**. The built-in `admin` has it; `operator` and `viewer` do not. A custom role may be given it alone: such a role sees the inventory of a server and nothing else (not even the list of servers through `/api/agents`). `inventory.read` is unchanged and still covers only the disks and their serial numbers ([Disks](disks.md)); the reason for a second permission is in [decisions](decisions.md), "Server inventory".
+The tab, and the two API routes behind it, need the permission **`inventory.system`**. The built-in `admin` has it; `operator` and `viewer` do not. A custom role may be given it alone: such a role sees the inventory of a server and nothing else (not even the list of servers through `/api/agents`). `inventory.read` is unchanged and still covers only the disks and their serial numbers ([Disks](disks.md)); the reason for a second permission is in [decisions](decisions/node-ops/inventory/0062-server-inventory-new-permission-fingerprint-hub-keeps-last.md), "Server inventory".
 
 Every read and every refresh is written to the audit log (`inventory_read` with the state it served, `inventory_refresh` with its outcome), in the **Nodes** group.
 

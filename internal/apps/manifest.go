@@ -148,7 +148,7 @@ type Regulus struct {
 	Permissions []string                 `yaml:"permissions" json:"permissions,omitempty"`
 	// Regulus is the range of Regulus releases the app works with, for example
 	// ">=0.4.0". Empty means any. It is in the manifest and not only in the
-	// catalog (docs/decisions.md, "Apps: the validator accepts the requests of
+	// catalog (docs/decisions/ecosystem/apps/0760-apps-validator-accepts-requests-design.md, "Apps: the validator accepts the requests of
 	// the design (#760)").
 	Regulus string `yaml:"regulus" json:"regulus,omitempty"`
 	// Publish is the address the app asks the reverse proxy for: shown to the
