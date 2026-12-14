@@ -4,7 +4,7 @@
 - **Issues:** #265
 - **Date:** 2026-12-14
 - **Principles:** SEC-3, SEC-4, ARCH-6
-- **Contradicts:** ARCH-1, which says plugins are the only separately shipped programs, while Regulus Desktop is shipped on its own (no issue yet)
+- **Contradicts:** ARCH-1, which says plugins are the only separately shipped programs, while Regulus Desktop is shipped on its own (#1058)
 - **Recorded from:** the maintainer's decision in a comment on #265 (2026-12-14), "approved with modifications". Nothing is implemented.
 
 - **Stack:** .NET MAUI with a WebView, to keep the React dashboard interface, plus a local backend. The proposal was a light wrapper with Tauri; the maintainer changed it to .NET MAUI.

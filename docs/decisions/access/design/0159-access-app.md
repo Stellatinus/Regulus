@@ -4,7 +4,7 @@
 - **Issues:** #159, #152
 - **Date:** 2026-12-14
 - **Principles:** SEC-8, UPD-9, ECO-1
-- **Contradicts:** ARCH-1, which says plugins are the only separately shipped programs, while the Access app is shipped on its own (no issue yet)
+- **Contradicts:** ARCH-1, which says plugins are the only separately shipped programs, while the Access app is shipped on its own (#1058)
 - **Recorded from:** the maintainer's decision in a comment on #159 (2026-12-14). Nothing is implemented.
 
 The proposal of #159 was approved.
