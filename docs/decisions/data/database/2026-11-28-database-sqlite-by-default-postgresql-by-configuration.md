@@ -4,7 +4,7 @@
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** ARCH-1, ENG-7, SEC-6, UPD-5, ENG-1, UX-1
-- **Contradicts:** SEC-7, the default `sslmode` `prefer` falls back to an unencrypted connection without saying so (no issue yet)
+- **Contradicts:** SEC-7, the default `sslmode` `prefer` falls back to an unencrypted connection without saying so (#1042)
 - **Moved from:** `docs/decisions.md`, "Database: SQLite by default, PostgreSQL by configuration" (#990)
 
 Done in #122. Choices, so they are not rediscovered:
