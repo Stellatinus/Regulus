@@ -4,7 +4,7 @@
 - **Issues:** #231
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** SEC-8, UPD-9, ARCH-7, UPD-3, ENG-1
-- **Contradicts:** UPD-3: a server on `v0.1.0-alpha.1` or `v0.2.0-alpha.1` trusts the old signing identity and comes back only by `install.sh`, not by update (no issue yet; the maintainer chose on 2026-11-25 not to build a way for these two releases, below)
+- **Contradicts:** UPD-3: a server on `v0.1.0-alpha.1` or `v0.2.0-alpha.1` trusts the old signing identity and comes back only by `install.sh`, not by update (#1051; the maintainer chose on 2026-11-25 not to build a way for these two releases, below)
 - **Moved from:** `docs/decisions.md`, "The repository moved (audit issue #231)" (#990)
 
 The repository moved from `CodexCircle/Regulus` to `Stellatinus/Regulus`. Releases are signed with the identity of the release workflow of the repository that ran it, and the hub, the agents and the root helper accept only `update.Repository` (`internal/update/signature.go`), so the move needed a change in code, not only in links:

@@ -4,7 +4,7 @@
 - **Issues:** #208
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** SEC-8, SEC-7, UPD-4, ENG-1
-- **Contradicts:** SEC-8, for the check without cosign only: the package verifies itself, so the bytes being checked also bring the checker (no issue yet)
+- **Contradicts:** SEC-8, for the check without cosign only: the package verifies itself, so the bytes being checked also bring the checker (#1050)
 - **Moved from:** `docs/decisions.md`, "install.sh requires a valid signature, with the exact tag identity (#208)" (#990)
 
 - **Required by default.** `install.sh` downloads `checksums.txt.sigstore.json` and stops when it is missing or invalid. The old behaviour (a warning and success when cosign was absent, which is the normal case on a fresh Ubuntu) made the signature optional exactly where it matters: `checksums.txt` and the `.deb` come from the same origin, so the checksum alone proves nothing about who built them. The opt-out is explicit: `--allow-unsigned` or `REGULUS_ALLOW_UNSIGNED=1`, which says so loudly (SEC-7). `--require-signature` stays accepted and does nothing, so old commands keep working (UPD-4).
