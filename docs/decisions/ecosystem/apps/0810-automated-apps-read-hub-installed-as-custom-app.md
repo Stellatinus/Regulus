@@ -4,7 +4,7 @@
 - **Issues:** #810, #818
 - **Date:** 2026-12-07
 - **Principles:** ECO-4, SEC-13, ARCH-6, ENG-1
-- **Contradicts:** ARCH-9: field descriptions and flags are kept in the browser, not in the hub database (no issue in the contradictions list; #818 moves them to the hub); ARCH-6: two readers of a Compose file, the hub and `appctl import` (no issue in the contradictions list; tracked in #820)
+- **Contradicts:** ARCH-9: field descriptions and flags are kept in the browser, not in the hub database (#1054; #818 moves them to the hub); ARCH-6: two readers of a Compose file, the hub and `appctl import` (#1056; tracked in #820)
 - **Moved from:** `docs/decisions.md`, "Automated apps: read in the hub, installed as a custom app, Store request by hand (#810 to #818, 2026-12-07)" (#990)
 
 - **The hub reads the repository** (`internal/apps/github.go`), not the dashboard: the dashboard's CSP blocks outside hosts (SEC-13). It uses GitHub's anonymous API and `raw.githubusercontent.com` (60 requests an hour); a private repository looks like "not found", so the page says only public ones work.

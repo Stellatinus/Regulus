@@ -5,7 +5,7 @@
 - **Issues:** #19
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** ECO-2, SEC-6, SEC-1
-- **Contradicts:** ECO-2: plugins are not each in a sandboxed process (they run as the hub's user, `docs/plugins/runtime.md`, "Security"; no issue yet, #267 is the open isolation issue), and permissions are not checked on every call (being rewritten in #1019)
+- **Contradicts:** ECO-2: plugins are not each in a sandboxed process (they run as the hub's user, `docs/plugins/runtime.md`, "Security"; #1055, #267 is the open isolation issue), and permissions are not checked on every call (being rewritten in #1019)
 - **Moved from:** `docs/decisions.md`, "Plugins: manifest and runtime (#19)" (#990)
 
 Choices made while writing the runtime, so they are not rediscovered:

@@ -4,7 +4,7 @@
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-11-26
 - **Principles:** ECO-2, ECO-3, ECO-8, ENG-3
-- **Contradicts:** ECO-3: the option "Portainer as an app" would give a workload the runtime socket (no issue yet; the choice is #503)
+- **Contradicts:** ECO-3: the option "Portainer as an app" would give a workload the runtime socket (#1057; the choice is #503)
 - **Moved from:** `docs/decisions.md`, "Direction of 2026-11-26: dashboard, first plugin, apps, widgets, Docker (proposed, not designed)" (#990)
 
 Recorded from the maintainer; each point has its design issue and **none is built** ([ui-and-apps-direction.md](../../../ui-and-apps-direction.md)).
