@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #219
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #995
+- **Principles:** ENG-2, ENG-4
 - **Moved from:** `docs/decisions.md`, "SQLite: one writer and a read pool, and no audit write under a lock (audit issue #219)" (#990)
 
 The hub used one SQLite connection for everything although the database is in WAL mode, which lets readers run beside a writer; every authenticated request checked its session on that connection, behind any write or slow read. Choices:
