@@ -16,7 +16,7 @@ import (
 var textFile = regexp.MustCompile(`\.(go|sh|md|ya?ml|tsx?|json|service|path|timer)$|^(Makefile|LICENSE)$`)
 
 // goModule is the Go module path. It is kept on purpose (see
-// docs/decisions.md): it is an import path, not an address anyone downloads
+// docs/decisions/supply-chain/signing/0231-repository-moved-audit-issue.md): it is an import path, not an address anyone downloads
 // from.
 const goModule = "github.com/CodexCircle/Regulus"
 
@@ -25,7 +25,10 @@ func TestNoStaleRepositoryName(t *testing.T) {
 	skip := map[string]bool{
 		filepath.Join("internal", "update", "signature_test.go"):  true, // checks the old identity is refused
 		filepath.Join("internal", "update", "repository_test.go"): true,
-		filepath.Join("docs", "decisions.md"):                     true, // tells the story of the move
+		// The decisions that tell the story of the move (#231, #392, #463).
+		filepath.Join("docs", "decisions", "supply-chain", "signing", "0231-repository-moved-audit-issue.md"):     true,
+		filepath.Join("docs", "decisions", "supply-chain", "signing", "0392-signing-identity-across-move.md"):     true,
+		filepath.Join("docs", "decisions", "ecosystem", "plugins", "0463-plugin-sdk-module-own-with-own-path.md"): true,
 	}
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {

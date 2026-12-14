@@ -25,7 +25,7 @@ import (
 // that the target still holds exactly the verified copy, writes the settings
 // into the environment file the way the installer does, removes the file and
 // restarts the service. The console, which runs as root, does the same
-// through that code. docs/decisions.md, "Moving between SQLite and
+// through that code. docs/decisions/data/database/0124-moving-between-sqlite-postgresql.md, "Moving between SQLite and
 // PostgreSQL (#124)".
 
 // PendingFile is the prepared switch inside the data directory.

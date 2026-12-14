@@ -171,7 +171,8 @@ func dialTCP(ctx context.Context, addr string) error {
 // ErrNoJournal is what Logs and Follow return when journalctl is not on this
 // machine (a container, OpenRC or runit, a hub started by hand). The hub has no
 // log file: it writes its log to standard error and leaves it to whatever
-// started it, so the Logs tab says where to look instead (#375, decisions.md).
+// started it, so the Logs tab says where to look instead (#375,
+// docs/decisions/node-ops/console/0375-hub-has-no-log-file-logs-tab-says.md).
 var ErrNoJournal = errors.New("journalctl not found")
 
 // journalFollow runs `journalctl -f` and sends its lines on the channel,

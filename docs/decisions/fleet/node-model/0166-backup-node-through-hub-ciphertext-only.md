@@ -1,0 +1,9 @@
+# Backup node: through the hub, ciphertext only (#166)
+
+- **Status:** decided
+- **Issues:** #166
+- **Date:** 2026-11-28 (first in git history)
+- **Principles:** to be filled in by #996
+- **Moved from:** `docs/decisions.md`, "GUI translations: dashboard mechanism (#125, proposal in progress)" (#990)
+
+- **Backup node: through the hub, ciphertext only (#166).** It connects to the hub only and cannot contact other nodes. The first version pushes the hub's `age` archive over the node's agent connection; server data with restic is relayed by the hub later. Keys stay with the hub, so a stolen backup node reveals nothing; the node enforces a quota and the hub keeps the file and retries when it is offline or full, with alerts. A restore is level 3, never starts a second active hub, and is never available from the phone. Capability `backup-storage` under the two-key rule. See `docs/node-types.md`.

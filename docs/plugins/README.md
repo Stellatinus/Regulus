@@ -78,7 +78,7 @@ A module served from the hub's own origin passes the Content-Security-Policy and
 
 ## A plugin item in the dock (design, **proposed, waiting for agreement**, #560)
 
-**No code until this is agreed.** Design v3.2 ([design-system.md](../design-system.md)) draws a **slot in the dock** where an installed plugin (the AI Assistant) adds its own item. Design v3 decided the opposite: *plugins live inside Services, not as new items of the dock* ([decisions.md](../decisions.md), "Web UI: design system v3"). Today a plugin can add **a tab to the node window** (`components.ui.node_tab`) and nothing else; the dock has no plugin slot, and the dashboard draws none.
+**No code until this is agreed.** Design v3.2 ([design-system.md](../design-system.md)) draws a **slot in the dock** where an installed plugin (the AI Assistant) adds its own item. Design v3 decided the opposite: *plugins live inside Services, not as new items of the dock* ([decisions.md](../decisions/dashboard/design-system/2026-11-25-web-ui-design-system-v3.md), "Web UI: design system v3"). Today a plugin can add **a tab to the node window** (`components.ui.node_tab`) and nothing else; the dock has no plugin slot, and the dashboard draws none.
 
 **Recommendation: keep it as it is until AI Support (#63) is designed, and reserve the shape below.** The only plugin that wants a dock item is the AI Assistant, which is not designed and may not be a plugin page at all (it may be a panel inside the console, or a chat opened from a node). Building a general slot for one unknown user is the mistake the first-party-only list would repeat (below).
 
