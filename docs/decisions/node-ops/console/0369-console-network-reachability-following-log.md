@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #369
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #999
+- **Principles:** UX-2
 - **Moved from:** `docs/decisions.md`, "Console: network reachability and following the log (#369)" (#990)
 
 - **Reachability is checked as far as the hub's machine can.** A program on the server cannot prove that another host gets through a firewall or a router. The *Network access* check therefore tests what is local (the hub listens on more than loopback and answers on each LAN address of the machine) and says plainly that the firewall is not checked, with the URL to open from another host. A check from another host would need a second machine and stays a manual step.

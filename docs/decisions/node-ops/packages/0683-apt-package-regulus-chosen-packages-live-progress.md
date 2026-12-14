@@ -3,7 +3,8 @@
 - **Status:** decided
 - **Issues:** #683, #711, #871
 - **Date:** 2026-12-09 (first in git history)
-- **Principles:** to be filled in by #999
+- **Principles:** ARCH-4, ARCH-3, UPD-8, UPD-2, SEC-12, ENG-5
+- **Contradicts:** ARCH-3 and SEC-2, the apt helper (being rewritten in #1007); ARCH-4, `apt.upgrade_selected` carries package names (no issue yet)
 - **Moved from:** `docs/decisions.md`, "Apt: the package `regulus`, chosen packages and live progress (#683, #711, #871)" (#990)
 
 Decided 2026-12-09, one change for three issues because they all touch the apt helper.

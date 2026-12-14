@@ -1,9 +1,11 @@
 # Web terminal and file browser (#236, #237, proposed; the terminal part superseded above)
 
 - **Status:** partly superseded
+- **Superseded by:** [SSH terminal: SSH with a key on the hub, one account per node, turned on at the node](2026-12-02-ssh-terminal-ssh-with-key-hub-one-account.md), for the terminal (SSH instead of PAM, 2026-12-02); the file browser (#237) is still proposed as written here
 - **Issues:** #236, #237
 - **Date:** 2026-12-02 (first in git history)
-- **Principles:** to be filled in by #999
+- **Principles:** SEC-2, ARCH-3, SEC-4, SEC-12, SEC-7, ARCH-1
+- **Contradicts:** ARCH-3, the file browser's session helper is a root unit of its own (no issue yet)
 - **Moved from:** `docs/decisions.md`, "Web terminal and file browser (#236, #237, proposed; the terminal part superseded above)" (#990)
 
 Proposed on 2026-11-19, **waiting for the maintainer's agreement**; nothing is implemented. The full design, with the threat model, is [node-access.md](../../../node-access.md); the prototype is `design-drafts/node-access-v2.html`.

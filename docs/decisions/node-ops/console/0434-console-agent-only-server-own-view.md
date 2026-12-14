@@ -3,7 +3,8 @@
 - **Status:** decided
 - **Issues:** #434
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #999
+- **Principles:** NODE-3, UX-2, ARCH-2, ENG-1
+- **Contradicts:** NODE-3, the role read from `/etc/regulus/role` (being rewritten in #1015)
 - **Moved from:** `docs/decisions.md`, "Console on an agent-only server: its own view (#434)" (#990)
 
 - **The role decides the view.** `/etc/regulus/role` (`agent`, written by `install.sh --role agent`) makes `regulus`, `regulus console` and `regulus status` show an agent view; without the file, or with another word, the hub view is unchanged. Before this the console asked `systemctl is-active regulus` on a server where only `regulus-agent.service` runs, and showed the hub's screens.

@@ -3,10 +3,11 @@
 - **Status:** decided
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-02
-- **Principles:** to be filled in by #999
+- **Principles:** ARCH-3, ARCH-4, SEC-2, SEC-4, SEC-6, SEC-3, NODE-6
+- **Contradicts:** ARCH-3 and ARCH-4, `NOPASSWD` sudo for `regulus-ssh` and root-equivalent keys on the hub (being rewritten in #1006)
 - **Moved from:** `docs/decisions.md`, "SSH terminal: SSH with a key on the hub, one account per node, turned on at the node (2026-12-02)" (#990)
 
-Decided by the maintainer, replacing the PAM design of the next section **for the terminal**. The file browser (#237) is still a proposal. Full text, protocol and handoff: [node-access.md](../../../node-access.md), "Revision of 2026-12-02".
+Decided by the maintainer, replacing the PAM design of [Web terminal and file browser](0236-web-terminal-file-browser.md) **for the terminal**. The file browser (#237) is still a proposal. Full text, protocol and handoff: [node-access.md](../../../node-access.md), "Revision of 2026-12-02".
 
 - **SSH, not PAM.** The hub is an SSH client; the node's `sshd` the server; the bytes go through a tunnel on the agent's mTLS connection to `127.0.0.1:22`. **Why:** the maintainer judged a key kept on the hub easier and safer than relaying passwords through the hub (a compromised hub would capture every typed password; a key is never shown and is per node). **Rejected:** PAM session helper (more moving parts, a root helper per connection); an SSH key shared by all nodes (one leak opens everything).
 - **Dedicated account `regulus-ssh`**, password locked, key only, `NOPASSWD` sudo by default (the maintainer wants the account to be able to do everything an administrator does; `--no-sudo` for less). **Accepted risk:** the hub holds keys that are root-equivalent on every node that opted in.

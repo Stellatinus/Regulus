@@ -3,7 +3,7 @@
 - **Status:** proposed
 - **Issues:** #282, #283
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #999
+- **Principles:** SEC-13, SEC-2, ARCH-3, ARCH-4, UPD-2, ENG-6, SEC-4
 - **Moved from:** `docs/decisions.md`, "Network visibility: open ports and the traffic map (#282, #283, proposed)" (#990)
 
 **Proposed**, awaiting the maintainer's agreement; nothing is implemented and the kernel behaviour it relies on has not been checked on a real machine. The full page is [network-visibility.md](../../../network-visibility.md); the prototype is `design-drafts/network-v2.html`.

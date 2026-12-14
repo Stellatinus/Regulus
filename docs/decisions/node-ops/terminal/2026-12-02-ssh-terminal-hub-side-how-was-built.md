@@ -3,10 +3,11 @@
 - **Status:** decided
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-02
-- **Principles:** to be filled in by #999
+- **Principles:** SEC-6, ARCH-3, SEC-3, SEC-12, ENG-6, NODE-6, ENG-1
+- **Contradicts:** ARCH-3, the sudoers drop-in of `regulus-ssh` (being rewritten in #1006)
 - **Moved from:** `docs/decisions.md`, "SSH terminal, hub side: how it was built (2026-12-02)" (#990)
 
-What the hub side of the section above decided where the agreed text left room. Tested with a fake agent and an in-process `sshd`; **not verified on a real machine** (#81).
+What the hub side of [SSH terminal: SSH with a key on the hub](2026-12-02-ssh-terminal-ssh-with-key-hub-one-account.md) decided where the agreed text left room. Tested with a fake agent and an in-process `sshd`; **not verified on a real machine** (#81).
 
 - **The key is sealed like the two-factor secrets, under a purpose of its own.** `auth.SecretBox` (AES-256-GCM, key derived from `secret.key` with the HKDF info `regulus node ssh keys v1`), tied to the agent id. **Why:** the same mechanism as asked, but a value sealed for the two-factor secrets or the notification channels never opens here, and a row copied to another node does not. Table `node_ssh` has no foreign key: the built-in agent (`local`) has no row in `agents`.
 - **The handover is trusted only for the agent in the connection**, rate limited to one per connection every 10 seconds and validated (`nodessh.Check`) before anything is stored. **A node that reports SSH off loses its key on the hub**, and so does a revoked node; the hub deletes on the first report of "off" and again only after a report of "on".
