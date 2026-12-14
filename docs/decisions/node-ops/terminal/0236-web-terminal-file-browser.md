@@ -5,7 +5,7 @@
 - **Issues:** #236, #237
 - **Date:** 2026-12-02 (first in git history)
 - **Principles:** SEC-2, ARCH-3, SEC-4, SEC-12, SEC-7, ARCH-1
-- **Contradicts:** ARCH-3, the file browser's session helper is a root unit of its own (no issue yet)
+- **Contradicts:** ARCH-3, the file browser's session helper is a root unit of its own (#1046)
 - **Moved from:** `docs/decisions.md`, "Web terminal and file browser (#236, #237, proposed; the terminal part superseded above)" (#990)
 
 Proposed on 2026-11-19, **waiting for the maintainer's agreement**; nothing is implemented. The full design, with the threat model, is [node-access.md](../../../node-access.md); the prototype is `design-drafts/node-access-v2.html`.
