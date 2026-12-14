@@ -1,9 +1,11 @@
 # Plugins: manifest and runtime (#19)
 
-- **Status:** decided
+- **Status:** partly superseded
+- **Superseded by:** [Plugins are on the hubs only: the agent-side runtime is removed (#566)](0566-plugins-hubs-only-agent-side-runtime-removed.md), for the agent side: "Agent first" and the restart rule's "until the agent restarts" (the supervisor runs on hubs only, ECO-2); [The store backend, install, update and remove (2026-11-26)](../store/2026-11-26-store-backend-install-update-remove.md), for signatures and installation, which this list leaves out
 - **Issues:** #19
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #1001
+- **Principles:** ECO-2, SEC-6, SEC-1
+- **Contradicts:** ECO-2: plugins are not each in a sandboxed process (they run as the hub's user, `docs/plugins/runtime.md`, "Security"; no issue yet, #267 is the open isolation issue), and permissions are not checked on every call (being rewritten in #1019)
 - **Moved from:** `docs/decisions.md`, "Plugins: manifest and runtime (#19)" (#990)
 
 Choices made while writing the runtime, so they are not rediscovered:

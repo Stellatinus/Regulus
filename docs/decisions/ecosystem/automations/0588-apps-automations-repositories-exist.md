@@ -3,7 +3,8 @@
 - **Status:** partly done
 - **Issues:** #588
 - **Date:** 2026-11-30
-- **Principles:** to be filled in by #1001
+- **Principles:** ECO-1, UPD-8, ECO-4, UPD-6, ENG-1
+- **Contradicts:** ECO-1: the only validator of an automation is `tools/autoctl` in Regulus-Automations; Regulus has none (no issue yet; the format is #476)
 - **Moved from:** `docs/decisions.md`, "The apps and automations repositories exist (2026-11-30, #588)" (#990)
 
 **What happened.** Stellatinus/Regulus-Apps and Stellatinus/Regulus-Automations were created on 2026-11-29 with the structure of Regulus-Plugins (a directory per item, a tag per release, a signed index on GitHub Pages, `main` as the only long-lived branch). Nothing in them has run on GitHub, nothing is released and no hub reads either index. The pages that called them "proposed" were brought up to date: [Glossary](../../../glossary.md), [Apps](../../../apps.md), [Direction of 2026-11-26](../../../ui-and-apps-direction.md), [Dashboard](../../../dashboard.md) and [The plugin store](../../../plugins/store.md).
@@ -14,7 +15,7 @@
 
 **Still only proposed (Regulus-Apps#7, not agreed):** that the automation's parameters are the only record of "this app updates automatically" (so the per-app `automatic` mode of [Apps](../../../apps.md#updates) is not a second list); that the warning is asked once and turning off the last app does not remove the automation; that the engine, not the manifest, forbids a new digest of an unchanged version, a less stable channel and an update that asks for a new permission or resource; one window or one per app; custom apps excluded; an app that declares it must never update itself; replication on a redundant hub (#103).
 
-**The format of an automation is provisional, and lives in Regulus-Automations.** Its `tools/autoctl` checks the smallest structure the first automation needs (`id`, `version`, bilingual `title` and `description`, a `regulus` range, typed `parameters`, one `trigger`, an optional `condition`, `actions`, `permissions` with texts in both languages, and one template, `{{ param.<name> }}`) and does **not** check names of triggers, events, actions or permissions, because those lists are Regulus' to define (#476). **Why:** the repository needed something to check; Regulus has designed nothing. **Consequence:** every automation there is a draft, the format will change, and no hub can run any of them. If the two disagree, Regulus' design wins and one of them is a bug.
+**The format of an automation is provisional, and lives in Regulus-Automations.** Its `tools/autoctl` checks the smallest structure the first automation needs (`id`, `version`, bilingual `title` and `description`, a `regulus` range, typed `parameters`, one `trigger`, an optional `condition`, `actions`, `permissions` with texts in both languages, and one template, `{{ param.<name> }}`) and does **not** check names of triggers, events, actions or permissions, because those lists are Regulus' to define (#476). **Why:** the repository needed something to check; Regulus has designed nothing. **Consequence:** every automation there is a draft, the format will change, and no hub can run any of them. If the two disagree, one of them is a bug (ECO-1).
 
 **What the first apps raised for Regulus to answer** (none decided; the table is in [Apps](../../../apps.md#what-the-first-apps-raised-and-only-regulus-can-answer)): an optional `prompt` secret, a template for the published address, a volume that is not backed up, several directories for one resource, an app with no volume, an optional GPU. They belong to the app lifecycle (#288).
 
