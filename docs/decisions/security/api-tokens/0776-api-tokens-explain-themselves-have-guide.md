@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #776, #778
 - **Date:** 2026-12-10
-- **Principles:** to be filled in by #998
+- **Principles:** SEC-5, SEC-6, ENG-1
 - **Moved from:** `docs/decisions.md`, "API tokens explain themselves, and have a guide (#776, #778, 2026-12-10)" (#990)
 
 - **The card starts from the use, not the form.** The page opens with what a token is for (a script, a cron job, a monitoring system), the rule that it never replaces the password for the sensitive actions, and a link to the API reference. A user with no tokens gets an empty state and a **+ Make a token** button, and the form is a dialog instead of an always-open form, so the page is readable before the first token exists.

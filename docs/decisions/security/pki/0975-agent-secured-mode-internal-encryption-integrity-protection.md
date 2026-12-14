@@ -3,7 +3,7 @@
 - **Status:** proposed
 - **Issues:** #975
 - **Date:** 2026-12-13 (first in git history)
-- **Principles:** to be filled in by #998
+- **Principles:** SEC-3, SEC-7, UPD-1, UPD-6, UPD-2, SEC-8
 - **Moved from:** `docs/decisions.md`, "Agent secured mode: internal encryption and integrity protection (#975, design)" (#990)
 
 *Status: proposed design (no code yet).* Mandatory mTLS with CA pinning (`pki.PinnedClientTLS`) already ensures an agent never connects to a different hub. Secured mode adds node-local authenticated encryption and integrity verification for `/etc/regulus/agent.yaml` and the agent's `data_dir` state so out-of-band edits or tampering are detected and rejected.

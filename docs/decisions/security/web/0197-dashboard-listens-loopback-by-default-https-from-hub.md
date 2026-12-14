@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #197
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #998
+- **Principles:** SEC-1, SEC-7, UPD-6, ENG-1
 - **Moved from:** `docs/decisions.md`, "The dashboard listens on loopback by default; HTTPS from the hub (audit issue #197)" (#990)
 
 `listen` defaults to `127.0.0.1:8080` (built in and in the packaged `config.yaml`); it was `:8080`, every interface, over plain HTTP, so a fresh install exposed the login, the first-admin setup and the enrollment token (with the CA fingerprint) in cleartext to the whole network. We chose loopback over "require an explicit `listen`" because the installer must give a working hub with no question asked (`--yes`, `curl | sh`), and an SSH tunnel is enough for the first admin; the installer and the package print the tunnel command. The hub can now serve HTTPS itself (`tls_cert`, `tls_key`): one pair of PEM files, TLS 1.2 or later, HTTP/1.1 only (the live view is a WebSocket, which browsers open over HTTP/1.1, so HTTP/2 would bring nothing and a second code path), files read again at most once a minute so a renewed certificate needs no restart, a half pair or a key that does not match stops the hub at start. With TLS on, `isHTTPS` is true from the connection itself, so the cookie is `Secure` and HSTS is sent without a proxy. Not done: generating a self-signed certificate (a browser warning on every visit trains people to click through; the tunnel is the better default), ACME, client certificates. The two paths are not in the console settings table (a pair, like `trusted_proxies`).
