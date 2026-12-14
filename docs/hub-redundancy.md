@@ -96,30 +96,44 @@ Already decided (#316, [decisions.md](decisions.md#certificate-kinds-every-certi
 
 Maintainer rules (#103): terms (epochs) are accepted; keep a single active hub; **partition-tolerant operation is not supported** (it is in the backlog, [#113](https://github.com/Stellatinus/Regulus/issues/113)); the rule must prefer temporary unavailability over two active hubs. Open in #108: term semantics, which signals count as failure, the activation rule, how agents find the standby, fencing of a hub that learns of a higher term, flapping control, observability, and an end-to-end test plan. Defaults will be listed here when decided.
 
-## 7. Changing the active hub ([#109](https://github.com/Stellatinus/Regulus/issues/109))
+## 7. Changing the active hub ([#109](https://github.com/Stellatinus/Regulus/issues/109), [#977](https://github.com/Stellatinus/Regulus/issues/977))
 
-*Status: not designed.*
+*Status: proposed design in #977 (extends #109; no code yet).*
 
-Two parts in the issue: how every node learns of the change (options compared: push over the existing connection, a pre-distributed address list, peer query, LAN broadcast as a hint only, MQTT), and a planned switch with minimal downtime (pre-sync, short quiesce, final delta, switch with a higher term, old hub becomes redundant or an agent, rollback). Measured downtime will be written here when it can be measured.
+Two parts in #109, refined by #977 into an explicit **two-type guided migration model** (the hub never pushes a new address ad hoc):
+
+1. **Address / IP / Hostname migration:** the same hub changes address and instructs connected agents sequentially via an add-only proto command (`MigrateHubRequest`). Every agent verifies the new address against its pinned CA (`Credentials.CheckHub`, mandatory mTLS CA pin) before atomically saving `hub:` and reconnecting; failures keep the previous address untouched.
+2. **Hub node migration (primary-to-backup switch):** planned switch promoting a redundant hub to become the new primary:
+   - **Mutual approval:** explicit administrator approval (step-up auth) on **both** the primary hub and the backup hub (single-use token, 15-minute expiry).
+   - **Controlled quiesce & subordinate sequential handoff:** after pre-sync checks, the primary quiesces agent streams one by one (draining in-flight metrics/commands with no data loss) and transfers each agent to the backup hub. The backup remains **subordinate** to the primary throughout the transfer so authority is unambiguous until all reachable agents are moved and verified.
+   - **Final delta & term bump:** final state delta and checksum verification, then `term` is raised (`term + 1`) and the new primary takes authority.
+   - **Rollback:** aborting at any point before the final term bump returns already-moved agents to the primary; after the term bump, the old primary is fenced from writes.
+   - **Role finalization (administrator choice):** once verified, the old primary either becomes the **backup/redundant hub** or wipes its hub state and demotes to a **standard agent**.
+   - **Guided UX:** available in both the **Web GUI** (primary) and the **TUI**, in English and Italian; older agents without the add-only migration proto are flagged in pre-flight for manual `sudo regulus` (`h`) / `set-hub`.
 
 Related follow-ups split from #455: [#977](https://github.com/Stellatinus/Regulus/issues/977) refines planned switches into two guided migration types (address/IP migration and primary-to-backup hub switch with mutual approval, sequential per-agent handoff under primary authority, and Web GUI + TUI wizard), and [#976](https://github.com/Stellatinus/Regulus/issues/976) covers LAN auto-discovery (untrusted hint verified by mTLS CA pinning) and its interaction with a redundant hub taking over while the primary is unreachable.
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Old as Old active hub
-    participant New as New hub (candidate)
-    participant N as Other nodes
-    New->>Old: pre-sync: snapshot, then incremental changes
-    Note over Old: stays fully live
-    Old->>Old: quiesce: reject writes for a short window
-    Old->>New: final delta, checksum compared
-    New->>New: term raised, starts serving
-    New->>N: signed announcement (term, address, identity)
-    Note over Old: becomes redundant or agent, data kept until confirmed
+    actor Admin
+    participant Old as Primary hub (authoritative)
+    participant New as Backup hub (subordinate)
+    participant A as Agents (one by one)
+    Admin->>Old: initiate guided migration & approve
+    Admin->>New: mutual approval (single-use token)
+    New->>Old: pre-sync & readiness checks
+    loop For each connected agent
+        Old->>A: quiesce stream & MigrateHubRequest (new address, term)
+        A->>New: verify pinned CA (mTLS CheckHub) & reconnect
+        New-->>Old: report agent verified (subordinate)
+    end
+    Old->>New: final delta & checksum check
+    New->>New: raise term (term + 1), become active primary
+    Admin->>Old: choose role: become backup hub OR demote to standard agent
 ```
 
-*Draft from "Part 2" of #109. Not decided.*
+*Proposed design from #977 extending "Part 2" of #109; full decision summary in [decisions.md](decisions.md#guided-hub-migration-addressip-migration-and-primary-to-backup-switch-977-design). Measured downtime will be written here after implementation.*
 
 ## 8. The old hub returns ([#110](https://github.com/Stellatinus/Regulus/issues/110))
 
