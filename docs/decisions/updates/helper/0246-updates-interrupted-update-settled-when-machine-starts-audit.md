@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #246
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #994
+- **Principles:** UPD-5, UPD-8, ENG-5, UPD-4, ARCH-3, ENG-1
 - **Moved from:** `docs/decisions.md`, "Updates: an interrupted update is settled when the machine starts (audit issue #246)" (#990)
 
 A power cut between the swap and the confirmation left a new version that nobody had watched; if it did not work, systemd restarted it for ever and the previous version came back only at the next update request. Choices:
@@ -14,5 +14,5 @@ A power cut between the swap and the confirmation left a new version that nobody
 - **A new version gets two starts of the machine, within an hour.** Without a limit, a version that takes the machine down would do so for ever. Without the hour, a marker left for days by a confirm step that never ran (masked, or broken on a system we did not test) would make the third reboot restore a database that is weeks old. Counting only close starts keeps the first protection without the second risk. A clock that went backwards counts as close.
 - **A lock** in the state directory serialises the helpers, now that one can be started at boot while a request arrives.
 - **Both new units run as root without the sandbox** of `regulus-update.service`, like its `ExecStopPost`: they exist to repair, and a sandbox mistake that cannot be seen without a real systemd (#81) would disable the repair exactly when it is needed.
-- **`pending.json` is a contract between versions:** written by the version that was installed, possibly read by the one that replaced it. Fields are only added and a reader ignores what it does not know (the rule is written in `internal/update/pending.go`, with a test).
+- **`pending.json` is a contract between versions** (UPD-4): written by the version that was installed, possibly read by the one that replaced it. The rule is written in `internal/update/pending.go`, with a test.
 - **Not verified on a real machine:** unit ordering, the condition, and a real hard power-off (#240).
