@@ -3,10 +3,10 @@
 - **Status:** decided
 - **Issues:** #848, #852
 - **Date:** 2026-12-09
-- **Principles:** to be filled in by #1002
+- **Principles:** UX-4, UX-5, UX-6, ENG-1
 - **Moved from:** `docs/decisions.md`, "Web UI: one set of form, badge, table, tab and dialog components (2026-12-09, #848 to #852)" (#990)
 
-Epic #825 went on with the pieces that every page repeated. What was decided while doing it:
+Epic #825 went on with the pieces that every page repeated (UX-4). What was decided while doing it:
 
 - **Forms** (#848): `Field` ties a label to its control by id (not by wrapping it), and carries `hint`, `error`, `required` and a layout; `Input`, `Select` (options as data or as children), `Textarea`, `Checkbox`, `Radio` and `FormGrid` take their width as a prop (`auto`, `narrow`) so no control has an inline style. The V4 form classes are the one look of every form and live in `styles/base.css`. Every form of the dashboard was migrated; `guard.test.ts` fails on a hand-written `<label>`, `<input>`, `<select>` or `<textarea>` in a page. Consequence: forms now have the V4 look (small uppercase labels, taller controls) everywhere, and a required field shows an asterisk. A label that wrapped more than a control (the Store request rows) became a `div`, so a click on its text no longer toggles the box.
 - **Badges** (#849): `StatusBadge` has four variants (`status`, `pill`, `tag`, `role`) and tones; `.status-pill`, `.upd-pill`, `.pkg-tag`, `.badge-role`, `.role-pill` and the chips are gone. `Tag` (soon, redesign, role, lock) stays apart: it says what state a piece of the interface is in, not a value. The notch's `MeshPill` stays its own piece: it is a live link with a count.
