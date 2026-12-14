@@ -3,7 +3,8 @@
 - **Status:** decided
 - **Issues:** #317
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #996
+- **Principles:** SEC-2, SEC-1, NODE-3
+- **Contradicts:** SEC-2, the consent set is `relay`, `notifications`, `authentication` (and `inbound-listener`) in `internal/capability` instead of the approved two-key set (being rewritten in #1018)
 - **Moved from:** `docs/decisions.md`, "Capabilities: consent is part of the model (audit issue #317)" (#990)
 
 The draft `internal/capability` turned `relay` and `inbound-listener` on in the gateway preset, while [node-types.md](../../../node-types.md) called them opt-in, and `Has(Relay)` was true without the node's agreement: code written later against it could open a public listener on a node that never agreed. Choices (the package is still a draft that nothing calls):
