@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #463
 - **Date:** 2026-12-04
-- **Principles:** to be filled in by #1001
+- **Principles:** ARCH-2, ENG-7, ECO-1, UPD-1
 - **Moved from:** `docs/decisions.md`, "The plugin SDK is a module of its own, with its own path (#463, 2026-12-04)" (#990)
 
 A plugin in another repository could not be built: the SDK was `internal/plugin/sdk` and the generated contract `internal/gen/regulus/plugin/v1`, and Go refuses an `internal` import from another module. The SDK and the contract are now the public module **`github.com/Stellatinus/Regulus/sdk`**, in the directory `sdk/` of this repository.
