@@ -119,3 +119,9 @@ An agent's client certificate lasts **five years**. In its **last year** the age
 
 **Dashboard:** the page of a revoked server and the dialog where a server is revoked say that revoking does not uninstall, and show the command to run on the machine, with a copy button, in English and Italian.
 
+## Secured mode (design, #975)
+
+*Design only — not implemented yet.* See [Design decisions](decisions.md#agent-secured-mode-internal-encryption-and-integrity-protection-975-design) for the full specification.
+
+In **secured mode** (opt-in via `--secured` at install/enrollment or `sudo regulus agent secure enable` on an existing node), `/etc/regulus/agent.yaml` and the agent's credentials/state in `data_dir` are stored in authenticated `regulus-sealed-v1` AEAD envelopes bound to a node-local key (sealed with TPM2 via `systemd-creds` when available, with a root-managed `0600` keyfile fallback). Configuration changes go exclusively through `sudo regulus` (TUI) or privileged `regulus agent` commands. Out-of-band edits or tampering cause the agent to exit with status `4` (stopped by `RestartPreventExitStatus=2 3 4`, brought to existing installs by `regulus host-sync`) and display a `tampered` recovery state in the TUI offering only explicit operator action (change hub against the pinned CA or confirmed standard node reset). Existing plaintext installations stay in `standard` mode on upgrade until opted in.
+
