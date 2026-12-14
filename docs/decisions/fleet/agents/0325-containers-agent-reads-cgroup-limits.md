@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #325
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #996
+- **Principles:** UX-2, ENG-1
 - **Moved from:** `docs/decisions.md`, "Containers: the agent reads its cgroup limits (#325)" (#990)
 
 In a container the agent reported the host's memory and CPU count. It now reads the limits of its own cgroup, but only when it detects a container (`internal/agent/cgroup.go`):

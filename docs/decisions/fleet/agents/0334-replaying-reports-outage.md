@@ -3,7 +3,8 @@
 - **Status:** decided
 - **Issues:** #334
 - **Date:** 2026-12-10 (first in git history)
-- **Principles:** to be filled in by #996
+- **Principles:** UPD-2, ENG-6, UPD-1, ENG-4, ENG-1
+- **Contradicts:** ENG-6, a full ring drops its oldest reports, so the incumbent is evicted (no issue yet)
 - **Moved from:** `docs/decisions.md`, "Replaying the reports of an outage (#334)" (#990)
 
 Left over from #222: with the history in the database (#405), the gaps of a hub outage are worth filling. Choices:
