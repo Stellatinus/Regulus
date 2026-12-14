@@ -5,7 +5,7 @@
 - **Issues:** #516
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** UX-5, UX-4, UX-6, ENG-3, SEC-11
-- **Contradicts:** ARCH-9, the choice is kept in the browser, not in the hub database (no issue yet; #474 is the design of settings kept on the hub)
+- **Contradicts:** ARCH-9, the choice is kept in the browser, not in the hub database (#1054; #474 is the design of settings kept on the hub)
 - **Moved from:** `docs/decisions.md`, "Colour themes (design, **proposed, waiting for the maintainer's agreement**, #516)" (#990)
 
 Written as a design, with **no code until it was agreed** (ENG-3); it was built in #866 (see the file linked above), under the name *style* where this design says *palette*. It is the design of #516, now written against design v3.2 ([design-system.md](../../../design-system.md)), which draws the first three cards.

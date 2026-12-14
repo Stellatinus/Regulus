@@ -4,7 +4,7 @@
 - **Issues:** #494, #571, #577, #578, #595, #596, #611, #614, #615, #617, #618, #619
 - **Date:** 2026-11-30 (first in git history)
 - **Principles:** UX-6, UX-2, UX-4, UX-7, UX-1, ENG-1
-- **Contradicts:** NODE-3, the node type shown in the Nodes list is kept in the browser (being rewritten in #1014); ARCH-9, the node telemetry defaults of Settings are kept in the browser (no issue yet; #474 is the design of settings kept on the hub)
+- **Contradicts:** NODE-3, the node type shown in the Nodes list is kept in the browser (being rewritten in #1014); ARCH-9, the node telemetry defaults of Settings are kept in the browser (#1054; #474 is the design of settings kept on the hub)
 - **Moved from:** `docs/decisions.md`, "Dashboard front-end batch: twelve small issues in one pull request (#494, #571, #577, #578, #595, #596, #611, #614, #615, #617, #618, #619)" (#990)
 
 Decisions made while closing them (what each change does is in [Dashboard](../../../dashboard.md) and [Design system v3](../../../design-system.md)):

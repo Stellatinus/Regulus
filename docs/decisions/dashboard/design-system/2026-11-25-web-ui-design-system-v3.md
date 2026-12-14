@@ -5,7 +5,7 @@
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-11-25
 - **Principles:** UX-5, UX-2, SEC-13, SEC-11, ENG-1
-- **Contradicts:** NODE-3, the node type is kept in the browser (being rewritten in #1014); NODE-5, the seven logos include a development type (being rewritten in #1016); UX-3, the Automations section is not drawn at all while its switch is off, also for an administrator (being rewritten in #1020); ARCH-9, the Automations switch is kept in the browser (no issue yet; #474 is the design of settings kept on the hub)
+- **Contradicts:** NODE-3, the node type is kept in the browser (being rewritten in #1014); NODE-5, the seven logos include a development type (being rewritten in #1016); UX-3, the Automations section is not drawn at all while its switch is off, also for an administrator (being rewritten in #1020); ARCH-9, the Automations switch is kept in the browser (#1054; #474 is the design of settings kept on the hub)
 - **Moved from:** `docs/decisions.md`, "Web UI: design system v3 (2026-11-25)" (#990)
 
 The maintainer drew a new console and handed it over as `docs/design-system/regulus-console-v3.html`. It is **the reference, not an inspiration** (UX-5, which now names V4); the dashboard is rebuilt to it, and [design-system.md](../../../design-system.md) lists every place where it differs and why. It supersedes the machine-room direction (#91) for the shell and the nodes; the pages that are not redrawn yet (Users, Updates, Account, Services, the widgets) keep their content and take the new tokens.

@@ -5,7 +5,7 @@
 - **Issues:** #91
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** UX-4, SEC-13, SEC-11, UX-6, UX-7
-- **Contradicts:** ARCH-9, the theme and the language are kept in the browser, not in the hub database (no issue yet; #474 is the design of settings kept on the hub)
+- **Contradicts:** ARCH-9, the theme and the language are kept in the browser, not in the hub database (#1054; #474 is the design of settings kept on the hub)
 - **Moved from:** `docs/decisions.md`, "Web UI: the machine room direction (#91)" (#990)
 
 The maintainer chose the "machine room" drafts on 2026-11-19 (only `design-drafts/machine-room-v2.html` counts). This pull request rebuilds the existing pages in that look; it adds no page.

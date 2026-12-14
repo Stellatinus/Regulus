@@ -4,7 +4,7 @@
 - **Issues:** #866, #516, #863
 - **Date:** 2026-12-09
 - **Principles:** UX-5, UX-6, UX-4
-- **Contradicts:** ARCH-9, the style and the density are kept in the browser, not in the hub database (no issue yet; #474 is the design of settings kept on the hub)
+- **Contradicts:** ARCH-9, the style and the density are kept in the browser, not in the hub database (#1054; #474 is the design of settings kept on the hub)
 - **Split from:** [Colour themes: the design (#516)](0516-colour-themes-design-proposed-waiting-maintainer-s-agreement.md) (#1002)
 
 **One word, one meaning.** The design of #516 calls the second axis the *palette* (`regulus.palette`, `data-palette`); the build names it the **style** (`regulus.style`, `data-style`), and only the style exists in the code (`dashboard/src/theme.tsx`). The *mode* stays dark, light or system (`regulus.theme`).
