@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #990, #980
 - **Date:** 2026-12-14
-- **Principles:** GOV-1, GOV-3, ENG-5, ENG-7
+- **Principles:** GOV-3, ARCH-7, ENG-7
 
 `docs/decisions.md` had grown to 1,569 lines, and every pull request that recorded a decision appended to the same file, so parallel pull requests conflicted. The maintainer approved splitting it (#980, 2026-12-14), and asked for a hierarchy of categories and subcategories.
 
@@ -21,7 +21,7 @@
 - Links and citations by name in the documents, the code comments, AGENTS.md and the sibling repositories now point to the decision files themselves.
 - The bodies of the open issues that cited a section are updated after this merges.
 
-**No list to keep.** Neither the index nor a category README lists files, so adding a decision touches no shared file.
+**No list to keep** (ARCH-7: the folders are the list). Neither the index nor a category README lists files, so adding a decision touches no shared file.
 - A category's README lists its subcategories.
 - A new subcategory adds one line there.
 
