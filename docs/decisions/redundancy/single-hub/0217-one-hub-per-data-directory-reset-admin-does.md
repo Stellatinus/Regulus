@@ -4,7 +4,7 @@
 - **Issues:** #217
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** NODE-2, UPD-5, ENG-5
-- **Contradicts:** NODE-2, in part: a second hub that finds the PostgreSQL lock held by another keeps serving the API on the same database (only its update checks and automatic rollouts stop), and it takes the lock and starts them again by itself, without the administrator, when the other one stops; NODE-2 prefers temporary unavailability to two active hubs (no issue yet)
+- **Contradicts:** NODE-2, in part: a second hub that finds the PostgreSQL lock held by another keeps serving the API on the same database (only its update checks and automatic rollouts stop), and it takes the lock and starts them again by itself, without the administrator, when the other one stops; NODE-2 prefers temporary unavailability to two active hubs (#1043)
 - **Moved from:** `docs/decisions.md`, "One hub per data directory, and reset-admin does not migrate (audit issue #217)" (#990)
 
 Nothing stopped a second hub on the same data directory: it removed the first one's status socket, raced it on the SQLite migrations (the migration lock existed only on PostgreSQL) and on the creation of `secret.key`, and ran a second set of timers (automatic rollout, update checks). Choices:

@@ -4,7 +4,7 @@
 - **Issues:** #976
 - **Date:** 2026-12-13 (first in git history)
 - **Principles:** SEC-3, NODE-2, UPD-2, NODE-8
-- **Contradicts:** SEC-1, in part: the hub advertises over mDNS whenever its agent listener is on, with no switch of its own, so a new exposure is on by default (no issue yet)
+- **Contradicts:** SEC-1, in part: the hub advertises over mDNS whenever its agent listener is on, with no switch of its own, so a new exposure is on by default (#1044)
 - **Moved from:** `docs/decisions.md`, "Agent LAN auto-discovery and hub planned-update notice (#976, design)" (#990)
 
 *Status: proposed design (no code yet).* Words: a *backup hub* or *passive standby* here is the redundant hub (role `hub-redundant`, NODE-1), not a backup node; the *primary* is the active hub. When a hub's IP address changes on a local network, agents on the same LAN should recover without manual IP lookup, while staying protected against spoofing and avoiding false alarms during routine hub updates or redundancy failovers (#103, #108, #110).
