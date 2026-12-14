@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #389
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #1000
+- **Principles:** SEC-1, SEC-6, ENG-6, ENG-7, ENG-1
 - **Moved from:** `docs/decisions.md`, "Metrics for Prometheus (#389)" (#990)
 
 `GET /metrics` serves the hub's figures and the latest figures of each connected server in the Prometheus text format ([Metrics for Prometheus](../../../metrics.md)). Choices:

@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #340
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** to be filled in by #1000
+- **Principles:** UX-2, UPD-2, ARCH-2
 - **Moved from:** `docs/decisions.md`, "CPU unknown is null, not 0 (#340)" (#990)
 
 An agent that cannot read `/proc/stat` sent a CPU share of 0 and looked idle. The signal was already in the report: such an agent lists `cpu` in `MetricsReport.unavailable` (#230). Choices:
