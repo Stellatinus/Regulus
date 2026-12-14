@@ -685,11 +685,8 @@ func editYAML(text, key, value string) (string, error) {
 	return strings.Join(lines, "\n") + "\n", nil
 }
 
-// SetAgentHub sets hub in the agent's configuration file (agent.yaml): the
-// address the agent connects to. The comments and the order of the file are
-// kept and the file is replaced in one step, like SetFile does for the hub's
-// configuration. The address must be host:port.
-func SetAgentHub(path, hub string) error {
+// ValidateAgentHub checks that hub is a valid host:port address for agent.yaml.
+func ValidateAgentHub(hub string) error {
 	host, port, err := net.SplitHostPort(hub)
 	if err != nil || host == "" {
 		return &SettingError{Code: ErrInvalid, Args: []string{fmt.Sprintf("hub %q must be host:port, such as hub.example:8443", hub)}, Err: fmt.Errorf("hub %q must be host:port", hub)}
@@ -697,12 +694,41 @@ func SetAgentHub(path, hub string) error {
 	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
 		return &SettingError{Code: ErrInvalid, Args: []string{fmt.Sprintf("the port of hub %q must be a number from 1 to 65535", hub)}, Err: fmt.Errorf("hub %q has an invalid port", hub)}
 	}
+	return nil
+}
+
+// SetAgentHub sets hub in the agent's configuration file (agent.yaml): the
+// address the agent connects to. The comments and the order of the file are
+// kept and the file is replaced in one step, like SetFile does for the hub's
+// configuration. The address must be host:port.
+func SetAgentHub(path, hub string) error {
+	if err := ValidateAgentHub(hub); err != nil {
+		return err
+	}
+	return writeAgentHub(path, hub)
+}
+
+// ResetAgentHub clears hub in the agent's configuration file (agent.yaml) to
+// "" as part of a standard node reset (#974). Comments and order are kept and
+// the file is replaced atomically. A missing file is a no-op.
+func ResetAgentHub(path string) error {
+	if path == "" {
+		return nil
+	}
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return writeAgentHub(path, "")
+}
+
+func writeAgentHub(path, hub string) error {
 	defer lockDir(filepath.Dir(path))()
 	old, err := os.ReadFile(path)
 	if err != nil {
 		return &SettingError{Code: ErrReadFile, Args: []string{err.Error()}, Err: err}
 	}
-	// Quoted: an IPv6 address such as [::1]:8443 starts like a YAML list.
+	// Quoted: an IPv6 address such as [::1]:8443 starts like a YAML list, and
+	// "" stays an explicit empty string.
 	updated, err := editYAML(string(old), "hub", strconv.Quote(hub))
 	if err != nil {
 		return err

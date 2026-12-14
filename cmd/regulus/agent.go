@@ -32,8 +32,13 @@ const exitRejected = 3
 // hub. The first run enrolls it with the token; later runs only need the hub
 // address and the saved credentials.
 func runAgent(args []string) int {
-	if len(args) > 0 && args[0] == "set-hub" {
-		return runAgentSetHub(args[1:])
+	if len(args) > 0 {
+		switch args[0] {
+		case "set-hub":
+			return runAgentSetHub(args[1:])
+		case "reset":
+			return runAgentReset(args[1:])
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

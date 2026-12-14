@@ -571,6 +571,21 @@ func (c Agent) Validate() error {
 // LoadAgent builds the agent configuration like Load does for the hub: defaults,
 // then the file, then the REGULUS_AGENT_* variables, then the flags.
 func LoadAgent(args []string, getenv func(string) string, output io.Writer) (Agent, error) {
+	cfg, err := LoadAgentRaw(args, getenv, output)
+	if err != nil {
+		return Agent{}, err
+	}
+	if err := cfg.Validate(); err != nil {
+		return Agent{}, fmt.Errorf("invalid configuration: %w", err)
+	}
+	return cfg, nil
+}
+
+// LoadAgentRaw reads the agent configuration from defaults, file, environment
+// and flags without running Validate. The console and `regulus agent reset` use
+// it so an agent whose hub: was cleared by a standard node reset still exposes
+// its data_dir and other settings.
+func LoadAgentRaw(args []string, getenv func(string) string, output io.Writer) (Agent, error) {
 	cfg := DefaultAgent()
 
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
@@ -641,9 +656,6 @@ func LoadAgent(args []string, getenv func(string) string, output io.Writer) (Age
 
 	cfg.Log.Level = strings.ToLower(cfg.Log.Level)
 	cfg.Log.Format = strings.ToLower(cfg.Log.Format)
-	if err := cfg.Validate(); err != nil {
-		return Agent{}, fmt.Errorf("invalid configuration: %w", err)
-	}
 	return cfg, nil
 }
 

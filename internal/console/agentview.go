@@ -25,12 +25,14 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/CodexCircle/Regulus/internal/agent"
 	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
 // Where the packages and the installer put the role and the agent's files.
@@ -54,6 +56,7 @@ const (
 const (
 	LinkConnected = "connected"
 	LinkRetrying  = "retrying"
+	LinkMismatch  = "mismatch"
 	LinkRejected  = "rejected"
 	LinkUnknown   = "unknown"
 	LinkStopped   = "stopped"
@@ -125,7 +128,7 @@ func CollectAgent(ctx context.Context, sys AgentSystem, configFile, version stri
 	if configFile != "" {
 		args = []string{"--config", configFile}
 	}
-	cfg, err := config.LoadAgent(args, sys.Getenv, io.Discard)
+	cfg, err := config.LoadAgentRaw(args, sys.Getenv, io.Discard)
 	if err != nil {
 		snap.Problem = err.Error()
 		cfg = config.DefaultAgent()
@@ -145,6 +148,14 @@ func CollectAgent(ctx context.Context, sys AgentSystem, configFile, version stri
 	default:
 		if snap.Problem == "" {
 			snap.Problem = err.Error()
+		}
+	}
+	// An unenrolled node (for example after a standard reset) may have hub: ""
+	// on purpose; only report a missing hub as a problem when enrolled, and
+	// still report any other validation error.
+	if snap.Problem == "" {
+		if verr := cfg.Validate(); verr != nil && (snap.Enrolled || cfg.Hub != "") {
+			snap.Problem = fmt.Sprintf("invalid configuration: %v", verr)
 		}
 	}
 
@@ -167,6 +178,10 @@ func linkFromLog(lines []string) string {
 		switch {
 		case strings.Contains(l, "the hub does not accept this agent"):
 			return LinkRejected
+		case strings.Contains(l, "hub CA mismatch"),
+			strings.Contains(l, pki.ErrHubCAMismatch.Error()),
+			strings.Contains(l, pki.ErrNotHubCert.Error()):
+			return LinkMismatch
 		case strings.Contains(l, "connected to the hub"):
 			return LinkConnected
 		case strings.Contains(l, "connection to the hub lost"),
@@ -183,6 +198,8 @@ func linkWord(link string) string {
 		return T.AgentLinkConnected
 	case LinkRetrying:
 		return T.AgentLinkRetrying
+	case LinkMismatch:
+		return T.AgentLinkMismatch
 	case LinkRejected:
 		return T.AgentLinkRejected
 	case LinkStopped:
@@ -196,6 +213,8 @@ func agentHint(snap AgentSnapshot) string {
 	switch {
 	case !snap.Enrolled:
 		return T.AgentHintNotEnrolled
+	case snap.Link == LinkMismatch:
+		return T.AgentHintMismatch
 	case snap.Link == LinkRejected:
 		return T.AgentHintRejected
 	}
@@ -324,6 +343,16 @@ type AgentOptions struct {
 	// terminal on this server (see Hooks); both nil hides it.
 	SSHState  func(ctx context.Context) SSHState
 	SSHSwitch func(ctx context.Context, on bool) (string, error)
+	// IsRoot reports whether the console runs with root privileges, needed to
+	// write agent.yaml, restart/stop the service and reset the node (#974).
+	// Nil treats actions as permitted (used in unit tests).
+	IsRoot func() bool
+	// ChangeHub tests newAddr against the pinned CA, writes hub: to agent.yaml
+	// and restarts the agent service. Nil hides the action.
+	ChangeHub func(ctx context.Context, newAddr string) error
+	// ResetNode stops regulus-agent.service, deletes credentials and enrollment
+	// state in data_dir, and clears hub: in agent.yaml. Nil hides the action.
+	ResetNode func(ctx context.Context) error
 }
 
 // RunAgent opens the full-screen agent console.
@@ -341,7 +370,12 @@ type AgentModel struct {
 	loaded        bool
 	logsTab       bool
 	confirm       bool
+	resetConfirm  bool
 	sshConfirm    string // "ssh-on", "ssh-off" or ""
+	hubEdit       bool
+	hubTesting    bool
+	hubInput      textinput.Model
+	hubErr        string
 	ssh           SSHState
 	sshLoaded     bool
 	notice        string
@@ -350,7 +384,13 @@ type AgentModel struct {
 }
 
 // NewAgent returns the agent console model.
-func NewAgent(opt AgentOptions) AgentModel { return AgentModel{opt: opt} }
+func NewAgent(opt AgentOptions) AgentModel {
+	in := textinput.New()
+	in.Prompt = "> "
+	in.Placeholder = "hub.example:8443"
+	in.CharLimit = 255
+	return AgentModel{opt: opt, hubInput: in}
+}
 
 type (
 	agentSnapMsg struct {
@@ -358,8 +398,13 @@ type (
 		logs []string
 		err  error
 	}
-	agentTickMsg  time.Time
-	agentRestartM struct{ err error }
+	agentTickMsg    time.Time
+	agentRestartM   struct{ err error }
+	agentChangeHubM struct {
+		addr string
+		err  error
+	}
+	agentResetM struct{ err error }
 )
 
 // Init loads the first snapshot.
@@ -368,6 +413,13 @@ func (m AgentModel) Init() tea.Cmd {
 }
 
 func (m AgentModel) sshOffered() bool { return m.opt.SSHState != nil && m.opt.SSHSwitch != nil }
+
+func (m AgentModel) isRoot() bool {
+	if m.opt.IsRoot == nil {
+		return true
+	}
+	return m.opt.IsRoot()
+}
 
 func (m AgentModel) tick() tea.Cmd {
 	if m.opt.Refresh <= 0 {
@@ -412,6 +464,30 @@ func (m AgentModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.notice, m.noticeIsErr = T.AgentMsgRestarted, false
 		}
 		return m, m.collect()
+	case agentChangeHubM:
+		m.hubTesting = false
+		if msg.err != nil {
+			// Keep the edit prompt open so the operator can retry as many
+			// times as needed; the previous address in agent.yaml was untouched.
+			if pki.IsHubMismatch(msg.err) {
+				m.hubErr = fmt.Sprintf(T.AgentHubErrMismatch, msg.addr)
+			} else {
+				m.hubErr = fmt.Sprintf(T.AgentHubErrUnreach, msg.addr, msg.err.Error())
+			}
+			return m, nil
+		}
+		m.hubEdit = false
+		m.hubErr = ""
+		m.hubInput.Blur()
+		m.notice, m.noticeIsErr = fmt.Sprintf(T.AgentHubSaved, msg.addr), false
+		return m, m.collect()
+	case agentResetM:
+		if msg.err != nil {
+			m.notice, m.noticeIsErr = fmt.Sprintf(T.AgentResetFailed, msg.err), true
+		} else {
+			m.notice, m.noticeIsErr = T.AgentResetDone, false
+		}
+		return m, m.collect()
 	case tea.KeyMsg:
 		return m.key(msg)
 	}
@@ -419,6 +495,22 @@ func (m AgentModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.hubEdit {
+		return m.keyHubEdit(k)
+	}
+	if m.resetConfirm {
+		m.resetConfirm = false
+		if k.String() == "y" && m.opt.ResetNode != nil {
+			m.notice, m.noticeIsErr = T.AgentResetWorking, false
+			reset := m.opt.ResetNode
+			return m, func() tea.Msg {
+				ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+				defer cancel()
+				return agentResetM{reset(ctx)}
+			}
+		}
+		return m, nil
+	}
 	if m.sshConfirm != "" {
 		what := m.sshConfirm
 		m.sshConfirm = ""
@@ -457,6 +549,35 @@ func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if m.opt.Restart != nil {
 			m.confirm = true
 		}
+	case "h":
+		if m.opt.ChangeHub == nil {
+			return m, nil
+		}
+		if !m.isRoot() {
+			m.notice, m.noticeIsErr = T.AgentNeedRoot, true
+			return m, nil
+		}
+		if !m.snap.Enrolled {
+			m.notice, m.noticeIsErr = T.AgentHubNotEnrolled, true
+			return m, nil
+		}
+		m.logsTab = false
+		m.hubEdit = true
+		m.hubTesting = false
+		m.hubErr = ""
+		m.notice = ""
+		m.hubInput.SetValue(m.snap.Hub)
+		m.hubInput.CursorEnd()
+		m.hubInput.Focus()
+	case "x":
+		if m.opt.ResetNode == nil {
+			return m, nil
+		}
+		if !m.isRoot() {
+			m.notice, m.noticeIsErr = T.AgentNeedRoot, true
+			return m, nil
+		}
+		m.resetConfirm = true
 	case "s":
 		switch {
 		case !m.sshOffered():
@@ -469,6 +590,42 @@ func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+func (m AgentModel) keyHubEdit(k tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.hubTesting {
+		if k.String() == "ctrl+c" {
+			return m, tea.Quit
+		}
+		return m, nil
+	}
+	switch k.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.hubEdit = false
+		m.hubErr = ""
+		m.hubInput.Blur()
+		return m, nil
+	case "enter":
+		addr := strings.TrimSpace(m.hubInput.Value())
+		if err := config.ValidateAgentHub(addr); err != nil {
+			m.hubErr = T.AgentHubBadAddr
+			return m, nil
+		}
+		m.hubTesting = true
+		m.hubErr = ""
+		changeHub := m.opt.ChangeHub
+		return m, func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			return agentChangeHubM{addr: addr, err: changeHub(ctx, addr)}
+		}
+	}
+	var cmd tea.Cmd
+	m.hubInput, cmd = m.hubInput.Update(k)
+	m.hubErr = ""
+	return m, cmd
 }
 
 func (m AgentModel) sym(unicode, ascii string) string {
@@ -496,6 +653,8 @@ func (m AgentModel) View() string {
 		switch {
 		case m.snap.Link == LinkConnected:
 			style = goodStyle
+		case m.snap.Link == LinkMismatch || m.snap.Link == LinkRejected:
+			style = badStyle
 		case m.snap.Running:
 			style = warnStyle
 		}
@@ -528,6 +687,12 @@ func (m AgentModel) View() string {
 
 	status := ""
 	switch {
+	case m.hubTesting:
+		status = warnStyle.Render(T.AgentHubChecking)
+	case m.hubEdit && m.hubErr != "":
+		status = badStyle.Render(m.hubErr)
+	case m.resetConfirm:
+		status = badStyle.Render(T.AgentResetAsk + " " + T.HelpConfirm)
 	case m.confirm:
 		status = warnStyle.Render(T.AgentRestartAsk + " " + T.HelpConfirm)
 	case m.sshConfirm == "ssh-on":
@@ -545,10 +710,19 @@ func (m AgentModel) View() string {
 	if m.opt.Restart == nil {
 		help = T.HelpQuit
 	}
+	if m.opt.ChangeHub != nil {
+		help += "  " + T.HelpChangeHub
+	}
+	if m.opt.ResetNode != nil {
+		help += "  " + T.HelpResetNode
+	}
 	if m.sshOffered() {
 		help += "  " + T.HelpSSH
 	}
-	if m.confirm || m.sshConfirm != "" {
+	switch {
+	case m.hubEdit:
+		help = T.HelpHubEdit
+	case m.confirm || m.resetConfirm || m.sshConfirm != "":
 		help = T.HelpConfirm
 	}
 	if !m.opt.Unicode {
@@ -572,7 +746,14 @@ func (m AgentModel) statusBody() []string {
 		out = append(out, fmt.Sprintf(" %-*s  %s", width, r[0], r[1]))
 	}
 	if h := agentHint(m.snap); h != "" {
-		out = append(out, "", " "+warnStyle.Render(h))
+		style := warnStyle
+		if m.snap.Link == LinkMismatch {
+			style = badStyle
+		}
+		out = append(out, "", " "+style.Render(h))
+	}
+	if m.hubEdit {
+		out = append(out, "", " "+headStyle.Render(T.AgentHubPrompt), " "+m.hubInput.View())
 	}
 	if m.sshOffered() && m.sshLoaded {
 		out = append(out, "", " "+headStyle.Render(T.SSHLabel), " "+sshNow(m.ssh))
