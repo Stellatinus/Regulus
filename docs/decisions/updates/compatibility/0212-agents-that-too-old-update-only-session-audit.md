@@ -4,7 +4,7 @@
 - **Issues:** #212
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** UPD-3, UPD-7, NODE-8, UPD-2, SEC-8, ENG-1
-- **Contradicts:** UPD-3 for an agent that trusts the old repository identity or has no update helper: it comes back only by `install.sh` (no issue yet)
+- **Contradicts:** UPD-3 for an agent that trusts the old repository identity or has no update helper: it comes back only by `install.sh` (#1051)
 - **Moved from:** `docs/decisions.md`, "Agents that are too old: an update-only session (audit issue #212)" (#990)
 
 Before, an agent more than one release series behind (or speaking a protocol the hub dropped) was refused, and updates travel over that same connection: a server that was off for a few months could only be brought back with a terminal and a new enrollment token. Options weighed, and why:

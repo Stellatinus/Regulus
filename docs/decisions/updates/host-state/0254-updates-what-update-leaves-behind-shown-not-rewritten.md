@@ -4,7 +4,7 @@
 - **Issues:** #254
 - **Date:** 2026-11-30 (first in git history)
 - **Principles:** UPD-1, UPD-6, UPD-4, ARCH-7, ENG-1
-- **Contradicts:** UPD-1: a unit that a release changes still needs `install.sh` from a terminal (no issue yet; (2) below asks for one)
+- **Contradicts:** UPD-1: a unit that a release changes still needs `install.sh` from a terminal (#1052; (2) below asks for one)
 - **Moved from:** `docs/decisions.md`, "Updates: what an update leaves behind is shown, not rewritten (#254)" (#990)
 
 **The gap.** The update helper replaces only `/usr/bin/regulus`. #526 made `host-sync` bring what a version **adds** (the plugin store's units, a directory, a setting). Three cases were left: a release that **changes** a unit that already exists, a release that adds a unit other than the plugin store's, and a release that needs a new key in `config.yaml` or `agent.yaml`. Also `dpkg --verify regulus` reports the replaced executable as changed (not addressed here: it is a property of any update that does not go through the package).
