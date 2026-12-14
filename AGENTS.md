@@ -1,7 +1,19 @@
 # Notes for AI coding agents
 
+## Principles come first
+
+[docs/principles.md](docs/principles.md) is the binding handbook of the whole Regulus ecosystem: this repository, Regulus-Apps, Regulus-Automations and Regulus-Plugins. Read it before anything else, then the files below.
+
+- **Nothing may contradict it**: no decision, design, issue, pull request or line of code, in any of the four repositories. Check your work against it before you push, and cite the principles you apply by id (for example `SEC-4`) in the decision and the pull request.
+- **If a task cannot be done without contradicting a principle, stop and ask the maintainer.** Do not work around it, do not pick the least bad option, do not add a local exception. The principles guide how a feature is built, not whether it exists: when an existing feature contradicts one, the fix is to rewrite how it works (#980).
+- **Never edit `docs/principles.md`** (to add, remove, reword or except a principle) unless the maintainer explicitly approved that exact change in an issue. A pull request that touches it, `.github/CODEOWNERS` or the guard's files needs the label `principles-approved`, which only the maintainer puts on; the CI check "Principles guard" fails without it.
+- Decisions record the choices made inside the principles. A choice that would need a new or different principle is a question for the maintainer, not a decision.
+
+## Everything else
+
 Everything an agent needs to work on Regulus is in this repository. Read these before starting:
 
+- [docs/principles.md](docs/principles.md): the binding principles (above).
 - [README.md](README.md): what Regulus is. The [documentation index](docs/README.md) lists every other page (installation, configuration, updates, console, authentication, remote agents, API, dashboard).
 - [CONTRIBUTING.md](CONTRIBUTING.md): setup, commands, branches, commits, language.
 - [docs/architecture.md](docs/architecture.md): how hub, agents, trust, data and updates fit together, with diagrams.
