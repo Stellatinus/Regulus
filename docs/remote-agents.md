@@ -83,19 +83,27 @@ With one report per interval and one hour of history, a single agent keeps at mo
 
 A network or storage mount whose server is gone can block `statfs` for as long as it stays that way, and no signal ends the call. The agent therefore asks every mount at the same time, waits up to **2 seconds** in total, and sends the report **without the mounts that did not answer** (one warning in the log per mount); a mount that is still stuck is not asked again (a new call per report would only pile up stuck threads) and comes back in the reports as soon as it answers. The whole collection also runs beside the loop that sends the heartbeats: while one is still running the next is skipped, so a collector that never returns costs reports, never the connection (the hub drops an agent that stops sending heartbeats). To try it on a real machine see the `[Test]` issue for hung mounts.
 
-## When the hub's address changes (#455)
+## When the hub's address changes (#455, #974)
 
 Only the agent connects, and it connects to the address in `hub:` of `/etc/regulus/agent.yaml`. A new address **of the agent's own machine** changes nothing: it connects again by itself. A new address **of the hub** does: an agent that was given an IP address keeps trying the old one. The agent trusts its hub by the fingerprint of the hub's CA, not by the address, so it only has to be pointed at the new one; it is not enrolled again.
 
-On the agent server, as root (or with `sudo`):
+If the configured address answers TLS with a **different CA** (wrong hub or tampering), the agent refuses to connect, logs a distinct `hub CA mismatch` error, and the agent console (`sudo regulus`) displays the `mismatch` warning state instead of generic `retrying`. The agent never acts automatically: the operator chooses whether to point it at another hub address or reset the node.
+
+**From the agent console (primary path):** run `sudo regulus` on the agent server:
+
+- Press **`h`** (**Change hub**): enter `HOST:PORT` and press `Enter`. The console runs `Credentials.CheckHub` (mTLS handshake against the pinned CA) before writing anything. If it succeeds, it saves `hub:` in `agent.yaml` (preserving comments, atomic write) and restarts `regulus-agent.service`. If it fails, the previous address is untouched, the console reports whether the target was unreachable or answered with a different CA, and you can retry as many times as needed (or press `Esc`).
+- Press **`x`** (**Standard node reset**): after an explicit confirmation, stops `regulus-agent.service`, removes the agent's credentials and enrollment state in `data_dir`, and clears `hub:` in `agent.yaml`. The `regulus` package stays installed so the node is deactivated and ready to enroll again with a new token.
+
+**CLI fallbacks (as root / `sudo`):**
 
 ```bash
 sudo regulus agent set-hub HOST:PORT
+sudo regulus agent reset --yes
 ```
 
-It checks that the address answers with the CA this agent was enrolled with (a TLS handshake only; nothing else is sent), writes `hub:` in the configuration file, keeping its comments, and restarts `regulus-agent.service`. If the address does not answer as the hub, **nothing is changed**. `--no-check` writes it anyway (for a hub that is switched off now), `--no-restart` leaves the restart to you, `--config FILE` and `--data-dir DIR` name another file or data directory.
+`set-hub` checks that the address answers with the CA this agent was enrolled with (a TLS handshake only; nothing else is sent), writes `hub:` in the configuration file, keeping its comments, and restarts `regulus-agent.service`. If the address does not answer as the hub, **nothing is changed**. `--no-check` writes it anyway (for a hub that is switched off now), `--no-restart` leaves the restart to you, `--config FILE` and `--data-dir DIR` name another file or data directory. `agent reset --yes` performs the same standard node reset as `x` in the TUI (`--no-stop` skips stopping the unit).
 
-Use a **name** instead of an IP address when you can (a name of the router's DHCP, `host.local` with Avahi, or a DNS name): the agent resolves it again on every reconnection, so a change of the hub's IP address needs no action at all. Not done yet: the hub telling its agents all its addresses, and an agent finding its hub on the local network when the saved address stops answering; both are in #455 and need their own design (see also #109 and #162).
+Using a DNS name instead of an IP address lets the agent resolve it again on every reconnection, though relying on router-managed DHCP/DNS names introduces a dependency on the router itself (replacing or compromising the router can affect nodes). Mandatory mTLS CA pinning plus TUI recovery (#974) is the primary, security-first path. Remaining planned follow-ups split from #455: internal encryption of agent state and `agent.yaml` (#975), manual and automatic LAN discovery with a hub planned-update maintenance notice (#976), guided hub migration for address or primary-to-backup switches (#977, extending #109), and a future hard reset disk wipe in Backlog (#978).
 
 ## How an agent reconnects
 
@@ -118,4 +126,10 @@ An agent's client certificate lasts **five years**. In its **last year** the age
 **On the hub, "remove" means: keep the record.** A revoked server stays in the list (`GET /api/agents?all=true`, status `revoked`) with its history: its name, when it last connected, the identity history of its disks (#148) and its audit entries (`agent_enrolled`, `agent_revoked`). Nothing is deleted after a delay: the record costs a row, the history answers "what happened to that server", and a disk that moved to another machine is explained by it. Forgetting a revoked server for good is a separate decision (see the open issue linked from #391 in `docs/decisions.md`).
 
 **Dashboard:** the page of a revoked server and the dialog where a server is revoked say that revoking does not uninstall, and show the command to run on the machine, with a copy button, in English and Italian.
+
+## Secured mode (design, #975)
+
+*Design only — not implemented yet.* See [Design decisions](decisions.md#agent-secured-mode-internal-encryption-and-integrity-protection-975-design) for the full specification.
+
+In **secured mode** (opt-in via `--secured` at install/enrollment or `sudo regulus agent secure enable` on an existing node), `/etc/regulus/agent.yaml` and the agent's credentials/state in `data_dir` are stored in authenticated `regulus-sealed-v1` AEAD envelopes bound to a node-local key (sealed with TPM2 via `systemd-creds` when available, with a root-managed `0600` keyfile fallback). Configuration changes go exclusively through `sudo regulus` (TUI) or privileged `regulus agent` commands. Out-of-band edits or tampering cause the agent to exit with status `4` (stopped by `RestartPreventExitStatus=2 3 4`, brought to existing installs by `regulus host-sync`) and display a `tampered` recovery state in the TUI offering only explicit operator action (change hub against the pinned CA or confirmed standard node reset). Existing plaintext installations stay in `standard` mode on upgrade until opted in.
 

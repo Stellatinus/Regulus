@@ -53,3 +53,28 @@ func TestSetAgentHubRefusesABadAddress(t *testing.T) {
 		t.Error("a missing file was accepted")
 	}
 }
+
+func TestResetAgentHub(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent.yaml")
+	if err := os.WriteFile(path, []byte(agentYAML), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := ResetAgentHub(path); err != nil {
+		t.Fatalf("ResetAgentHub: %v", err)
+	}
+	cfg, err := LoadAgentRaw([]string{"--config", path}, func(string) string { return "" }, os.Stderr)
+	if err != nil {
+		t.Fatalf("LoadAgentRaw: %v", err)
+	}
+	if cfg.Hub != "" || cfg.DataDir != "/var/lib/regulus-agent" || !cfg.Updates {
+		t.Errorf("unexpected config after reset: %+v", cfg)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.HasPrefix(string(data), "# Regulus agent\n") || !strings.Contains(string(data), `hub: ""`) {
+		t.Errorf("file after reset:\n%s", data)
+	}
+	// Missing file is a no-op.
+	if err := ResetAgentHub(filepath.Join(t.TempDir(), "missing.yaml")); err != nil {
+		t.Errorf("missing file should be a no-op: %v", err)
+	}
+}

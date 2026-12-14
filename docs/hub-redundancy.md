@@ -111,6 +111,8 @@ Two parts in #109, refined by #977 into an explicit **two-type guided migration 
    - **Role finalization (administrator choice):** once verified, the old primary either becomes the **backup/redundant hub** or wipes its hub state and demotes to a **standard agent**.
    - **Guided UX:** available in both the **Web GUI** (primary) and the **TUI**, in English and Italian; older agents without the add-only migration proto are flagged in pre-flight for manual `sudo regulus` (`h`) / `set-hub`.
 
+Related follow-ups split from #455: [#977](https://github.com/Stellatinus/Regulus/issues/977) refines planned switches into two guided migration types (address/IP migration and primary-to-backup hub switch with mutual approval, sequential per-agent handoff under primary authority, and Web GUI + TUI wizard), and [#976](https://github.com/Stellatinus/Regulus/issues/976) covers LAN auto-discovery (untrusted hint verified by mTLS CA pinning) and its interaction with a redundant hub taking over while the primary is unreachable.
+
 ```mermaid
 sequenceDiagram
     autonumber

@@ -18,6 +18,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
 // enrolledDir writes the credentials of an enrolled agent the way Enroll
@@ -132,6 +134,9 @@ func TestLinkFromLog(t *testing.T) {
 		{"connected", connectedLog, LinkConnected},
 		{"lost after connected", with(`level=WARN msg="connection to the hub lost" err="eof"`), LinkRetrying},
 		{"connected again after a loss", append([]string{`level=WARN msg="connection to the hub lost"`}, connectedLog...), LinkConnected},
+		{"hub CA mismatch", with(`level=ERROR msg="hub CA mismatch: the endpoint answered with a different CA than the pinned hub; refusing to connect"`), LinkMismatch},
+		{"raw CA mismatch error", with(`level=WARN msg="connection to the hub lost" err="` + pki.ErrHubCAMismatch.Error() + `"`), LinkMismatch},
+		{"connected after mismatch", append([]string{`level=ERROR msg="hub CA mismatch"`}, connectedLog...), LinkConnected},
 		{"cloned identity", with(`level=WARN msg="the hub has another connection with this agent's identity (a cloned machine?); waiting"`), LinkRetrying},
 		{"rejected", with(`level=ERROR msg="the hub does not accept this agent: it was revoked"`), LinkRejected},
 		{"nothing to say", []string{`level=INFO msg="starting agent"`}, LinkUnknown},
@@ -277,4 +282,213 @@ func settleAgent(t *testing.T, m AgentModel, cmd tea.Cmd) AgentModel {
 	}
 	next, cmd := m.Update(msg)
 	return settleAgent(t, next.(AgentModel), cmd)
+}
+
+func typeKeys(t *testing.T, m AgentModel, s string) AgentModel {
+	t.Helper()
+	for _, r := range s {
+		next, _ := m.Update(rune1(r))
+		m = next.(AgentModel)
+	}
+	return m
+}
+
+func clearInput(t *testing.T, m AgentModel, n int) AgentModel {
+	t.Helper()
+	for range n {
+		next, _ := m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		m = next.(AgentModel)
+	}
+	return m
+}
+
+func TestAgentMismatchView(t *testing.T) {
+	cfg := agentConfig(t, enrolledDir(t))
+	mismatchLog := []string{`level=ERROR msg="hub CA mismatch: the endpoint answered with a different CA"`}
+	m := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("active", mismatchLog),
+		ConfigFile: cfg,
+		Version:    "v0.3.0",
+		ChangeHub:  func(context.Context, string) error { return nil },
+		ResetNode:  func(context.Context) error { return nil },
+	})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	m = settleAgent(t, next.(AgentModel), next.(AgentModel).collect())
+	if m.snap.Link != LinkMismatch {
+		t.Fatalf("link = %q, want %q", m.snap.Link, LinkMismatch)
+	}
+	view := m.View()
+	if !strings.Contains(view, T.AgentLinkMismatch) || !strings.Contains(view, T.HelpChangeHub) || !strings.Contains(view, T.HelpResetNode) {
+		t.Errorf("mismatch view missing expected text:\n%s", view)
+	}
+}
+
+func TestAgentChangeHubFlow(t *testing.T) {
+	cfg := agentConfig(t, enrolledDir(t))
+
+	// Non-root is refused immediately without entering edit mode.
+	nonRoot := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("active", connectedLog),
+		ConfigFile: cfg,
+		Version:    "v0.3.0",
+		IsRoot:     func() bool { return false },
+		ChangeHub:  func(context.Context, string) error { t.Fatal("must not call ChangeHub without root"); return nil },
+	})
+	nonRoot = settleAgent(t, nonRoot, nonRoot.collect())
+	next, cmd := nonRoot.Update(rune1('h'))
+	nonRoot = settleAgent(t, next.(AgentModel), cmd)
+	if nonRoot.hubEdit || nonRoot.notice != T.AgentNeedRoot || !nonRoot.noticeIsErr {
+		t.Fatalf("non-root: hubEdit=%v notice=%q isErr=%v", nonRoot.hubEdit, nonRoot.notice, nonRoot.noticeIsErr)
+	}
+
+	// Unenrolled agent cannot change hub.
+	unenrolledCfg := agentConfig(t, t.TempDir())
+	unenrolled := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("inactive", nil),
+		ConfigFile: unenrolledCfg,
+		Version:    "v0.3.0",
+		IsRoot:     func() bool { return true },
+		ChangeHub:  func(context.Context, string) error { t.Fatal("must not call ChangeHub when not enrolled"); return nil },
+	})
+	unenrolled = settleAgent(t, unenrolled, unenrolled.collect())
+	next, cmd = unenrolled.Update(rune1('h'))
+	unenrolled = settleAgent(t, next.(AgentModel), cmd)
+	if unenrolled.hubEdit || unenrolled.notice != T.AgentHubNotEnrolled {
+		t.Fatalf("unenrolled: hubEdit=%v notice=%q", unenrolled.hubEdit, unenrolled.notice)
+	}
+
+	// Root + enrolled: test invalid addr, unreachable, wrong CA, then success on retry.
+	var tried []string
+	m := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("active", connectedLog),
+		ConfigFile: cfg,
+		Version:    "v0.3.0",
+		IsRoot:     func() bool { return true },
+		ChangeHub: func(_ context.Context, addr string) error {
+			tried = append(tried, addr)
+			switch addr {
+			case "down.lan:8443":
+				return errors.New("dial tcp: connection refused")
+			case "wrong.lan:8443":
+				return pki.ErrHubCAMismatch
+			case "good.lan:8443":
+				return nil
+			default:
+				return errors.New("unexpected")
+			}
+		},
+	})
+	m = settleAgent(t, m, m.collect())
+
+	// Press 'h' -> opens edit pre-filled with current hub.
+	next, cmd = m.Update(rune1('h'))
+	m = settleAgent(t, next.(AgentModel), cmd)
+	if !m.hubEdit || m.hubInput.Value() != "hub.example:8443" {
+		t.Fatalf("after h: hubEdit=%v val=%q", m.hubEdit, m.hubInput.Value())
+	}
+
+	// 1. Invalid address -> rejected locally without calling ChangeHub.
+	m = clearInput(t, m, len(m.hubInput.Value()))
+	m = typeKeys(t, m, "bad-no-port")
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settleAgent(t, next.(AgentModel), cmd)
+	if !m.hubEdit || m.hubErr != T.AgentHubBadAddr || len(tried) != 0 {
+		t.Fatalf("bad addr: hubEdit=%v hubErr=%q tried=%v", m.hubEdit, m.hubErr, tried)
+	}
+
+	// 2. Unreachable -> stays in edit mode with unreachable error.
+	m = clearInput(t, m, len(m.hubInput.Value()))
+	m = typeKeys(t, m, "down.lan:8443")
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settleAgent(t, next.(AgentModel), cmd)
+	if !m.hubEdit || !strings.Contains(m.hubErr, "down.lan:8443") || !strings.Contains(m.hubErr, "connection refused") {
+		t.Fatalf("unreachable: hubEdit=%v hubErr=%q", m.hubEdit, m.hubErr)
+	}
+
+	// 3. Wrong CA -> stays in edit mode with CA mismatch error.
+	m = clearInput(t, m, len(m.hubInput.Value()))
+	m = typeKeys(t, m, "wrong.lan:8443")
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settleAgent(t, next.(AgentModel), cmd)
+	if !m.hubEdit || m.hubErr != "wrong.lan:8443 answered with a different hub CA (kept previous address). Try another address or press Esc." {
+		t.Fatalf("wrong CA: hubEdit=%v hubErr=%q", m.hubEdit, m.hubErr)
+	}
+
+	// 4. Retry with good hub -> closes edit mode and reports success.
+	m = clearInput(t, m, len(m.hubInput.Value()))
+	m = typeKeys(t, m, "good.lan:8443")
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m = settleAgent(t, next.(AgentModel), cmd)
+	if m.hubEdit || m.noticeIsErr || !strings.Contains(m.notice, "good.lan:8443") {
+		t.Fatalf("success: hubEdit=%v notice=%q isErr=%v", m.hubEdit, m.notice, m.noticeIsErr)
+	}
+	if len(tried) != 3 {
+		t.Errorf("tried = %v, want 3 attempts", tried)
+	}
+
+	// Esc cancels edit cleanly.
+	next, cmd = m.Update(rune1('h'))
+	m = settleAgent(t, next.(AgentModel), cmd)
+	next, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m = settleAgent(t, next.(AgentModel), cmd)
+	if m.hubEdit {
+		t.Error("esc must close hub edit")
+	}
+}
+
+func TestAgentStandardResetFlow(t *testing.T) {
+	dir := enrolledDir(t)
+	cfg := agentConfig(t, dir)
+
+	// Non-root is refused.
+	nonRoot := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("active", connectedLog),
+		ConfigFile: cfg,
+		Version:    "v0.3.0",
+		IsRoot:     func() bool { return false },
+		ResetNode:  func(context.Context) error { t.Fatal("must not reset without root"); return nil },
+	})
+	nonRoot = settleAgent(t, nonRoot, nonRoot.collect())
+	next, cmd := nonRoot.Update(rune1('x'))
+	nonRoot = settleAgent(t, next.(AgentModel), cmd)
+	if nonRoot.resetConfirm || nonRoot.notice != T.AgentNeedRoot {
+		t.Fatalf("non-root reset: confirm=%v notice=%q", nonRoot.resetConfirm, nonRoot.notice)
+	}
+
+	// Root: 'x' then 'n' cancels; 'x' then 'y' runs ResetNode.
+	resets := 0
+	m := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("active", connectedLog),
+		ConfigFile: cfg,
+		Version:    "v0.3.0",
+		IsRoot:     func() bool { return true },
+		ResetNode:  func(context.Context) error { resets++; return nil },
+	})
+	m = settleAgent(t, m, m.collect())
+	for _, k := range []tea.KeyMsg{rune1('x'), rune1('n')} {
+		next, cmd = m.Update(k)
+		m = settleAgent(t, next.(AgentModel), cmd)
+	}
+	if resets != 0 {
+		t.Fatal("n must not reset the node")
+	}
+	for _, k := range []tea.KeyMsg{rune1('x'), rune1('y')} {
+		next, cmd = m.Update(k)
+		m = settleAgent(t, next.(AgentModel), cmd)
+	}
+	if resets != 1 || m.notice != T.AgentResetDone || m.noticeIsErr {
+		t.Fatalf("confirmed reset: resets=%d notice=%q isErr=%v", resets, m.notice, m.noticeIsErr)
+	}
+
+	// After reset (empty hub: and empty data_dir), CollectAgent reports not
+	// enrolled and no configuration problem.
+	emptyDir := t.TempDir()
+	resetCfg := filepath.Join(t.TempDir(), "agent.yaml")
+	if err := os.WriteFile(resetCfg, []byte("hub: \"\"\ndata_dir: "+emptyDir+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snap := CollectAgent(t.Context(), fakeAgentSystem("inactive", nil), resetCfg, "v0.3.0")
+	if snap.Enrolled || snap.Problem != "" || snap.Hub != "" || snap.Link != LinkStopped {
+		t.Errorf("post-reset snapshot: %+v", snap)
+	}
 }
