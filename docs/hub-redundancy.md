@@ -102,6 +102,8 @@ Maintainer rules (#103): terms (epochs) are accepted; keep a single active hub; 
 
 Two parts in the issue: how every node learns of the change (options compared: push over the existing connection, a pre-distributed address list, peer query, LAN broadcast as a hint only, MQTT), and a planned switch with minimal downtime (pre-sync, short quiesce, final delta, switch with a higher term, old hub becomes redundant or an agent, rollback). Measured downtime will be written here when it can be measured.
 
+Related follow-ups split from #455: [#977](https://github.com/Stellatinus/Regulus/issues/977) refines planned switches into two guided migration types (address/IP migration and primary-to-backup hub switch with mutual approval, sequential per-agent handoff under primary authority, and Web GUI + TUI wizard), and [#976](https://github.com/Stellatinus/Regulus/issues/976) covers LAN auto-discovery (untrusted hint verified by mTLS CA pinning) and its interaction with a redundant hub taking over while the primary is unreachable.
+
 ```mermaid
 sequenceDiagram
     autonumber

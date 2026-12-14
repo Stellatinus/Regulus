@@ -103,7 +103,7 @@ sudo regulus agent reset --yes
 
 `set-hub` checks that the address answers with the CA this agent was enrolled with (a TLS handshake only; nothing else is sent), writes `hub:` in the configuration file, keeping its comments, and restarts `regulus-agent.service`. If the address does not answer as the hub, **nothing is changed**. `--no-check` writes it anyway (for a hub that is switched off now), `--no-restart` leaves the restart to you, `--config FILE` and `--data-dir DIR` name another file or data directory. `agent reset --yes` performs the same standard node reset as `x` in the TUI (`--no-stop` skips stopping the unit).
 
-Note on router-managed hostnames/DNS: relying on router DHCP/DNS names introduces a dependency on the router itself (replacing or compromising the router can affect nodes). Mandatory mTLS CA pinning plus TUI recovery (and planned LAN auto-discovery in #976 / guided hub migration in #977) is the primary, security-first path.
+Using a DNS name instead of an IP address lets the agent resolve it again on every reconnection, though relying on router-managed DHCP/DNS names introduces a dependency on the router itself (replacing or compromising the router can affect nodes). Mandatory mTLS CA pinning plus TUI recovery (#974) is the primary, security-first path. Remaining planned follow-ups split from #455: internal encryption of agent state and `agent.yaml` (#975), manual and automatic LAN discovery with a hub planned-update maintenance notice (#976), guided hub migration for address or primary-to-backup switches (#977, extending #109), and a future hard reset disk wipe in Backlog (#978).
 
 ## How an agent reconnects
 
@@ -126,4 +126,10 @@ An agent's client certificate lasts **five years**. In its **last year** the age
 **On the hub, "remove" means: keep the record.** A revoked server stays in the list (`GET /api/agents?all=true`, status `revoked`) with its history: its name, when it last connected, the identity history of its disks (#148) and its audit entries (`agent_enrolled`, `agent_revoked`). Nothing is deleted after a delay: the record costs a row, the history answers "what happened to that server", and a disk that moved to another machine is explained by it. Forgetting a revoked server for good is a separate decision (see the open issue linked from #391 in `docs/decisions.md`).
 
 **Dashboard:** the page of a revoked server and the dialog where a server is revoked say that revoking does not uninstall, and show the command to run on the machine, with a copy button, in English and Italian.
+
+## Secured mode (design, #975)
+
+*Design only — not implemented yet.* See [Design decisions](decisions.md#agent-secured-mode-internal-encryption-and-integrity-protection-975-design) for the full specification.
+
+In **secured mode** (opt-in via `--secured` at install/enrollment or `sudo regulus agent secure enable` on an existing node), `/etc/regulus/agent.yaml` and the agent's credentials/state in `data_dir` are stored in authenticated `regulus-sealed-v1` AEAD envelopes bound to a node-local key (sealed with TPM2 via `systemd-creds` when available, with a root-managed `0600` keyfile fallback). Configuration changes go exclusively through `sudo regulus` (TUI) or privileged `regulus agent` commands. Out-of-band edits or tampering cause the agent to exit with status `4` (stopped by `RestartPreventExitStatus=2 3 4`, brought to existing installs by `regulus host-sync`) and display a `tampered` recovery state in the TUI offering only explicit operator action (change hub against the pinned CA or confirmed standard node reset). Existing plaintext installations stay in `standard` mode on upgrade until opted in.
 
