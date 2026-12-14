@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-08
-- **Principles:** to be filled in by #999
+- **Principles:** ARCH-6, UX-2, UPD-8
 - **Moved from:** `docs/decisions.md`, "The node window updates one node: the same hub calls, apt marked at the end, Update all in an order (2026-12-08)" (#990)
 
 - **No new backend.** The Updates hub of the node window uses `GET /api/updates/apt`, `POST /api/updates/apt/{refresh,apply,stop}` and the rollout of one agent (`POST /api/updates/rollout` with `agents`), the calls the Settings page already used for several servers. The permission stays `core.update`.

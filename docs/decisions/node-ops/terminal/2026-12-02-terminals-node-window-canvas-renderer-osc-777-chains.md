@@ -3,7 +3,8 @@
 - **Status:** decided
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-02
-- **Principles:** to be filled in by #999
+- **Principles:** SEC-11, UX-3, SEC-6, ENG-7
+- **Contradicts:** UX-3, a role without `terminal.open` sees a note instead of nothing (being rewritten in #1020)
 - **Moved from:** `docs/decisions.md`, "The terminals of the node window: canvas renderer, OSC 777 chains and sessions that are never remounted (2026-12-02)" (#990)
 
 Choices made while building the dashboard side of the web terminal ([node-access.md](../../../node-access.md), #236), open to correction:

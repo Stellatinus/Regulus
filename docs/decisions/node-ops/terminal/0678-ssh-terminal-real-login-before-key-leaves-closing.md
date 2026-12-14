@@ -3,7 +3,7 @@
 - **Status:** decided
 - **Issues:** #678, #679, #680, #684
 - **Date:** 2026-12-10
-- **Principles:** to be filled in by #999
+- **Principles:** ENG-6, ENG-5, SEC-4, UPD-4, UPD-1, ENG-1
 - **Moved from:** `docs/decisions.md`, "SSH terminal: a real login before the key leaves, closing on the event, and 2.5 MiB per session (#678, #679, #680, #684, 2026-12-10)" (#990)
 
 - **The buffer number is the built one: about 2.5 MiB per session.** The design said 1 MiB. `golang.org/x/crypto/ssh` keeps a 2 MiB flow-control window per channel and cannot lower it, and the hub's tunnel queues hold 256 KiB per direction, so the real bound is about 2.5 MiB. A Regulus-side buffer cannot go below the library's window, so the number in [node-access.md](../../../node-access.md) and the issue changed; the alternative (a client that reads the channel in a way that bounds it) would not lower the library's window either.
