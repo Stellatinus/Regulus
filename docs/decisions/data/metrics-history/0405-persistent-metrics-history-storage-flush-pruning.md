@@ -4,7 +4,7 @@
 - **Issues:** #405
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** ENG-6, UX-2, ENG-5
-- **Contradicts:** ENG-6, a failed write keeps at most 200,000 buckets and drops the oldest, so the incumbent is evicted (no issue yet)
+- **Contradicts:** ENG-6, a failed write keeps at most 200,000 buckets and drops the oldest, so the incumbent is evicted (#1041)
 - **Moved from:** `docs/decisions.md`, "Persistent metrics history: storage, flush and pruning (#405)" (#990)
 
 The design of #387 (docs/architecture.md) is implemented up to the database: table `metric_buckets` on both backends, one batch write a minute, hourly batched pruning and the settings `metrics_retention_1m` and `metrics_retention_15m`. Choices the design left open:
