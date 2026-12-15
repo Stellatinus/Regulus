@@ -118,7 +118,11 @@ export function NodeWindow({
                 {displayName(agent)}
               </h2>
               <StatusBadge variant="role" role={type}>{t(nodeTypeDef(type).label)}</StatusBadge>
-              <StatusBadge variant="pill" state={agent.status}>
+              <StatusBadge
+                variant="pill"
+                state={agent.status}
+                title={agent.power_state === "restart_timeout" ? t("nodes.power.timeoutReason") : undefined}
+              >
                 {statusLabel(agent, t)}
               </StatusBadge>
             </div>
