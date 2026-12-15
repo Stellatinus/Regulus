@@ -1,6 +1,7 @@
 # Regulus Access: the app, its repository and its distribution (#159)
 
-- **Status:** decided
+- **Status:** partly superseded
+- **Superseded by:** [the Companion repository decision](2026-12-15-companion-repository-and-client-apps.md), for the repository and the platforms (2026-12-15)
 - **Issues:** #159, #152
 - **Date:** 2026-12-14
 - **Principles:** SEC-8, UPD-9, ECO-1

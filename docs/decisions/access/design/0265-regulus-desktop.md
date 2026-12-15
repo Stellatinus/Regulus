@@ -1,6 +1,7 @@
 # Regulus Desktop: a privileged desktop client (#265)
 
-- **Status:** decided
+- **Status:** partly superseded
+- **Superseded by:** [the Companion repository decision](2026-12-15-companion-repository-and-client-apps.md), for the repository (2026-12-15)
 - **Issues:** #265
 - **Date:** 2026-12-14
 - **Principles:** SEC-3, SEC-4, ARCH-6
