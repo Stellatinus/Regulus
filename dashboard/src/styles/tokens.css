@@ -43,6 +43,9 @@
   --notch-bg-2: #13161e;
   --glass: rgba(22, 25, 32, 0.92);
   --hover: rgba(255, 255, 255, 0.07);
+  /* the dotted board of the automation designer (V4 .flow-preview-canvas: #101319 and its 1px dots) */
+  --canvas: #101319;
+  --canvas-dot: rgba(255, 255, 255, 0.08);
   --scrim: rgba(6, 8, 12, 0.72);
   /* what a window or modal does to the page behind it, on top of the scrim (#595, #611) */
   --modal-blur: 12px;
@@ -92,6 +95,8 @@
     --notch-bg-2: #ffffff;
     --glass: rgba(255, 255, 255, 0.92);
     --hover: rgba(20, 23, 31, 0.06);
+    --canvas: #e4e7ee;
+    --canvas-dot: rgba(20, 23, 31, 0.14);
     --scrim: rgba(20, 23, 31, 0.4);
     --shadow-card: 0 6px 18px -10px rgba(20, 23, 31, 0.25);
     --shadow-pop: 0 18px 40px -12px rgba(20, 23, 31, 0.35);
@@ -133,6 +138,8 @@
   --notch-bg-2: #ffffff;
   --glass: rgba(255, 255, 255, 0.92);
   --hover: rgba(20, 23, 31, 0.06);
+  --canvas: #e4e7ee;
+  --canvas-dot: rgba(20, 23, 31, 0.14);
   --scrim: rgba(20, 23, 31, 0.4);
   --shadow-card: 0 6px 18px -10px rgba(20, 23, 31, 0.25);
   --shadow-pop: 0 18px 40px -12px rgba(20, 23, 31, 0.35);
@@ -151,6 +158,7 @@
   --notch-bg: #0a0c10;
   --notch-bg-2: #08090c;
   --glass: rgba(13, 15, 20, 0.94);
+  --canvas: #07080b;
   --scrim: rgba(0, 0, 0, 0.8);
   --signal-ink: #050608;
   --accent-mesh: #06b6d4;
@@ -167,6 +175,7 @@
   --notch-bg: #1c212c;
   --notch-bg-2: #191e28;
   --glass: rgba(31, 37, 49, 0.92);
+  --canvas: #1a1f2a;
   --signal-ink: #161b24;
   --accent-mesh: #10b981;
 }

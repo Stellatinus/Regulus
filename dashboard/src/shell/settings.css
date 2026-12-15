@@ -153,88 +153,6 @@
   border: 1px solid var(--line);
 }
 
-.auto-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.auto-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  padding: 18px 20px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-}
-
-.auto-name {
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.auto-flow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.flow-pill-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--faint);
-}
-
-.flow-pill {
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  border: 1px solid var(--line-2);
-}
-
-.flow-pill.trigger {
-  color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
-  border-color: color-mix(in srgb, var(--warn) 28%, transparent);
-}
-
-.flow-pill.action {
-  color: var(--info);
-  background: rgba(139, 92, 246, 0.12);
-  border-color: rgba(139, 92, 246, 0.28);
-}
-
-.auto-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.auto-editor {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 44rem;
-}
-
-.auto-action-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
-  gap: 10px;
-  align-items: end;
-  margin-bottom: 8px;
-}
-
-.auto-action-row button {
-  margin-bottom: 0.9rem;
-}
-
 @media (max-width: 960px) {
   .settings-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -242,10 +160,6 @@
 
   .settings-sidebar {
     position: static;
-  }
-
-  .auto-action-row {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

@@ -1,262 +1,137 @@
 import { useState } from "react";
-import { useSharedAgents } from "./agents";
-import { displayName } from "./AgentList";
-import { useT, type MessageKey } from "./i18n";
-import { Button, Card, ConfirmButton, DialogActions, PageHeader, Field, Input, Select, Switch } from "./components";
+import { AutomationEditor } from "./automations/AutomationEditor";
+import { DryRunReport } from "./automations/DryRunReport";
+import { ACTIONS, ALERT_CONDITIONS, JOBS, TRIGGERS, actionOption, blankAutomation, dryRun, loadAutomations, saveAutomations, type Automation } from "./automations/model";
+import { useNodes } from "./automations/useNodes";
+import { useT } from "./i18n";
+import { Button, ConfirmButton, Dialog, EmptyState, FlowArrow, FlowCard, FlowChip, FlowList, FlowStrip, Notice, PageHeader, StatusBadge, Switch, Tag, icons } from "./components";
 
-// The automation designer (design system v3): a list of automations and an
-// editor with a trigger, the nodes it watches, a condition and a list of
-// actions. Automations are a plugin that does not exist yet (#476), so what
-// is saved here is a draft kept in this browser: it does not run, and the page
-// says so.
+export { loadAutomations };
 
-const TRIGGERS: { id: string; label: MessageKey }[] = [
-  { id: "node_offline", label: "automations.trigger.nodeOffline" },
-  { id: "updates_available", label: "automations.trigger.updates" },
-  { id: "cpu_high", label: "automations.trigger.cpuHigh" },
-  { id: "schedule_nightly", label: "automations.trigger.nightly" },
-  { id: "webhook", label: "automations.trigger.webhook" },
-];
-
-const CONDITIONS: { id: string; label: MessageKey }[] = [
-  { id: "always", label: "automations.condition.always" },
-  { id: "hubs_only", label: "automations.condition.hubs" },
-  { id: "only_online", label: "automations.condition.online" },
-  { id: "work_hours", label: "automations.condition.hours" },
-];
-
-const ACTIONS: { id: string; label: MessageKey }[] = [
-  { id: "notify_dashboard", label: "automations.action.dashboard" },
-  { id: "notify_email", label: "automations.action.email" },
-  { id: "notify_chat", label: "automations.action.chat" },
-  { id: "node_updates", label: "automations.action.updates" },
-  { id: "node_restart", label: "automations.action.restart" },
-];
-
-interface Action {
-  target: string;
-  detail: string;
-}
-
-export interface Automation {
-  id: string;
-  name: string;
-  enabled: boolean;
-  trigger: string;
-  node: string;
-  condition: string;
-  actions: Action[];
-}
-
-const KEY = "regulus.automations";
-
-export function loadAutomations(): Automation[] {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(parsed) ? (parsed as Automation[]).filter((a) => a && typeof a.id === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveAutomations(list: Automation[]) {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(list));
-  } catch {
-    // not saved
-  }
-}
-
-const blank = (): Automation => ({
-  id: `auto-${Date.now().toString(36)}`,
-  name: "",
-  enabled: false,
-  trigger: "node_offline",
-  node: "all",
-  condition: "always",
-  actions: [{ target: "notify_dashboard", detail: "" }],
-});
+// The automation designer (design system V4, "Automazioni Mesh"): a list of automations and a
+// visual editor. Automations are a plugin that does not exist yet (#476): what is saved here is a
+// draft kept in this browser, it cannot be enabled and it does not run, and the page says so.
+// The model it writes, the v1 trigger families and the dry run are in docs/automations-designer.md.
 
 export function AutomationsPage() {
   const t = useT();
+  const { agents, nodeName, words } = useNodes();
   const [list, setList] = useState<Automation[]>(loadAutomations);
   // The draft being edited, and whether it is a new one.
   const [editing, setEditing] = useState<{ draft: Automation; isNew: boolean } | null>(null);
+  // The automation a dry run is shown for.
+  const [dry, setDry] = useState<Automation | null>(null);
 
   const commit = (next: Automation[]) => {
     setList(next);
     saveAutomations(next);
   };
-  const label = (items: { id: string; label: MessageKey }[], id: string) => {
-    const found = items.find((i) => i.id === id);
-    return found ? t(found.label) : id;
-  };
 
   if (editing) {
     return (
-      <Editor
+      <AutomationEditor
         draft={editing.draft}
         isNew={editing.isNew}
         onCancel={() => setEditing(null)}
         onSave={(a) => {
-          commit(editing.isNew ? [...list, a] : list.map((x) => (x.id === a.id ? a : x)));
+          commit(editing.isNew ? [a, ...list] : list.map((x) => (x.id === a.id ? a : x)));
           setEditing(null);
         }}
       />
     );
   }
 
+  const triggerLabel = (a: Automation) => {
+    const label = t(TRIGGERS.find((x) => x.id === a.trigger.kind)!.label);
+    if (a.trigger.kind === "alert.opened" || a.trigger.kind === "alert.resolved") return `${label} · ${t(ALERT_CONDITIONS.find((c) => c.id === a.trigger.param)?.label ?? "automations.alertCondition.any")}`;
+    if (a.trigger.kind === "event.job_finished") return `${label} · ${t(JOBS.find((j) => j.id === a.trigger.param)?.label ?? "automations.job.any")}`;
+    return a.trigger.kind === "schedule.cron" || a.trigger.kind === "schedule.daily" ? `${label} · ${a.trigger.param}` : label;
+  };
+
   return (
     <section aria-labelledby="automations-heading">
       <PageHeader
+        look="v4"
         id="automations-heading"
-        title={t("automations.title")}
+        title={
+          <>
+            {t("automations.title")}{" "}
+            <Tag variant="soon" title={t("automations.alphaHover")}>
+              {t("automations.alpha")}
+            </Tag>
+          </>
+        }
         subtitle={t("automations.subtitle")}
         actions={
-          <Button variant="primary" onClick={() => setEditing({ draft: blank(), isNew: true })}>
+          <Button variant="cta" onClick={() => setEditing({ draft: blankAutomation(t("automations.editor.defaultName")), isNew: true })}>
             + {t("automations.new")}
           </Button>
         }
       />
-      <p className="notice warn" role="note">
+      <Notice kind="warn" box>
         {t("automations.draftNotice")}
-      </p>
+      </Notice>
       {list.length === 0 ? (
-        <div className="placeholder-pane">
-          <h3>{t("automations.empty.title")}</h3>
-          <p>{t("automations.empty.body")}</p>
-        </div>
+        <EmptyState icon={icons.automations} title={t("automations.empty.title")}>
+          {t("automations.empty.body")}
+        </EmptyState>
       ) : (
-        <div className="auto-list">
-          {list.map((a) => (
-            <article key={a.id} className="auto-card" aria-label={a.name}>
-              <div>
-                <h3 className="auto-name">{a.name || t("automations.untitled")}</h3>
-                <div className="auto-flow">
-                  <span className="flow-pill trigger">⚡ {label(TRIGGERS, a.trigger)}</span>
-                  {a.actions.map((x, i) => (
-                    <span key={i} className="flow-pill-wrap">
-                      <span aria-hidden="true">→</span>
-                      <span className="flow-pill action">{label(ACTIONS, x.target)}</span>
-                    </span>
+        <FlowList>
+          {list.map((a) => {
+            const name = a.name || t("automations.untitled");
+            return (
+              <FlowCard
+                key={a.id}
+                label={name}
+                title={name}
+                badge={<StatusBadge variant="soft">{t("automations.source.draft")}</StatusBadge>}
+                meta={t("automations.lastRun")}
+                actions={
+                  <>
+                    <Button variant="action" aria-label={t("automations.dryRunName", { name })} onClick={() => setDry(a)}>
+                      {t("automations.dryRun")}
+                    </Button>
+                    <Button variant="action" aria-label={t("automations.editName", { name })} onClick={() => setEditing({ draft: structuredClone(a), isNew: false })}>
+                      {t("automations.edit")}
+                    </Button>
+                    <ConfirmButton
+                      danger={false}
+                      className="action-btn rose"
+                      label={t("automations.deleteName", { name })}
+                      icon={t("automations.delete")}
+                      message={t("automations.deleteConfirm", { name })}
+                      confirmLabel={t("automations.deleteYes")}
+                      onConfirm={() => commit(list.filter((x) => x.id !== a.id))}
+                    />
+                    <Switch tone="ok" id={`automation-enabled-${a.id}`} label={t("automations.enable", { name })} checked={false} disabled title={t("automations.enableLocked")} onChange={() => undefined} />
+                  </>
+                }
+              >
+                <FlowStrip>
+                  <FlowChip variant="trigger">⚡ {triggerLabel(a)}</FlowChip>
+                  <FlowArrow />
+                  {a.requires.map((q, i) => (
+                    <FlowChip key={`r${i}`} variant="requires">
+                      {t(`automations.requireKind.${q.kind}`)} · {q.name} · {nodeName(q.node)}
+                    </FlowChip>
                   ))}
-                </div>
-              </div>
-              <div className="auto-actions">
-                <Button onClick={() => setEditing({ draft: structuredClone(a), isNew: false })}>
-                  {t("automations.edit")}
-                </Button>
-                <ConfirmButton
-                  label={t("automations.delete", { name: a.name })}
-                  message={t("automations.deleteConfirm", { name: a.name })}
-                  confirmLabel={t("automations.deleteYes")}
-                  onConfirm={() => commit(list.filter((x) => x.id !== a.id))}
-                />
-                <Switch
-                  id={`automation-enabled-${a.id}`}
-                  label={t("automations.enable", { name: a.name })}
-                  checked={a.enabled}
-                  onChange={(on) => commit(list.map((x) => (x.id === a.id ? { ...x, enabled: on } : x)))}
-                />
-              </div>
-            </article>
-          ))}
-        </div>
+                  {a.actions.map((x, i) => (
+                    <FlowChip key={`a${i}`} variant="action">
+                      {t(ACTIONS.find((o) => o.id === x.kind)!.label)}
+                      {actionOption(x.kind).needsName && x.name ? ` · ${x.name}` : ""}
+                    </FlowChip>
+                  ))}
+                </FlowStrip>
+              </FlowCard>
+            );
+          })}
+        </FlowList>
       )}
-    </section>
-  );
-}
-
-function Editor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation; isNew: boolean; onSave: (a: Automation) => void; onCancel: () => void }) {
-  const t = useT();
-  const shared = useSharedAgents();
-  const agents = shared?.state.kind === "ready" ? shared.state.agents : [];
-  const [d, setD] = useState<Automation>(initial);
-  const setAction = (i: number, patch: Partial<Action>) => setD({ ...d, actions: d.actions.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
-  const valid = d.name.trim() !== "" && d.actions.length > 0;
-
-  return (
-    <section aria-labelledby="automation-editor-heading">
-      <PageHeader
-        id="automation-editor-heading"
-        title={isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}
-        subtitle={t("automations.editor.subtitle")}
-        actions={<Button onClick={onCancel}>
-          ← {t("automations.editor.back")}
-        </Button>}
-      />
-      <form
-        className="auto-editor"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valid) onSave({ ...d, name: d.name.trim() });
-        }}
-      >
-        <Card>
-          <Field label={t("automations.editor.name")}>
-            <Input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} maxLength={80} autoComplete="off" />
-          </Field>
-        </Card>
-        <Card title={<>1 · {t("automations.editor.when")}</>}>
-          <Field label={t("automations.editor.trigger")}>
-            <Select value={d.trigger} onChange={(e) => setD({ ...d, trigger: e.target.value })}
-              options={[
-                ...TRIGGERS.map((x) => ({ value: x.id, label: t(x.label) })),
-              ]}
-            />
-          </Field>
-          <Field label={t("automations.editor.node")}>
-            <Select value={d.node} onChange={(e) => setD({ ...d, node: e.target.value })}
-              options={[
-                { value: "all", label: t("automations.editor.allNodes") },
-                ...agents.map((a) => ({ value: a.id, label: displayName(a) })),
-              ]}
-            />
-          </Field>
-        </Card>
-        <Card title={<>2 · {t("automations.editor.if")}</>}>
-          <Field label={t("automations.editor.condition")}>
-            <Select value={d.condition} onChange={(e) => setD({ ...d, condition: e.target.value })}
-              options={[
-                ...CONDITIONS.map((x) => ({ value: x.id, label: t(x.label) })),
-              ]}
-            />
-          </Field>
-        </Card>
-        <Card title={<>3 · {t("automations.editor.then")}</>}>
-          {d.actions.map((x, i) => (
-            <div key={i} className="auto-action-row">
-              <Field label={t("automations.editor.action", { n: i + 1 })}>
-                <Select value={x.target} onChange={(e) => setAction(i, { target: e.target.value })}
-                  options={[
-                    ...ACTIONS.map((a) => ({ value: a.id, label: t(a.label) })),
-                  ]}
-                />
-              </Field>
-              <Field label={t("automations.editor.detail")}>
-                <Input value={x.detail} onChange={(e) => setAction(i, { detail: e.target.value })} maxLength={200} autoComplete="off" />
-              </Field>
-              <Button variant="danger" disabled={d.actions.length === 1} aria-label={t("automations.editor.removeAction", { n: i + 1 })} onClick={() => setD({ ...d, actions: d.actions.filter((_, j) => j !== i) })}>
-                ×
-              </Button>
-            </div>
-          ))}
-          <Button onClick={() => setD({ ...d, actions: [...d.actions, { target: "notify_dashboard", detail: "" }] })}>
-            + {t("automations.editor.addAction")}
-          </Button>
-        </Card>
-        <p className="notice warn" role="note">
-          {t("automations.draftNotice")}
-        </p>
-        <DialogActions>
-          <Button onClick={onCancel}>
-            {t("ui.cancel")}
-          </Button>
-          <Button type="submit" disabled={!valid}>
-            {t("automations.editor.save")}
-          </Button>
-        </DialogActions>
-      </form>
+      {dry && (
+        <Dialog title={t("automations.dryRunName", { name: dry.name || t("automations.untitled") })} description={t("automations.dry.note")} onClose={() => setDry(null)} footer={<Button onClick={() => setDry(null)}>{t("ui.close")}</Button>}>
+          <DryRunReport run={dryRun(dry, agents, words)} />
+        </Dialog>
+      )}
     </section>
   );
 }
