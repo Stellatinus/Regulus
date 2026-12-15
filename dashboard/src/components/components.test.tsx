@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { BulkBar, Button, Card, EmptyState, FactList, Field, Input, Notice, PageHeader, ProgressBar, SelectBox, SettingRow, StatusBadge, Switch } from ".";
+import { BulkBar, Button, Card, EditorPanel, EditorShell, EmptyState, FactList, Field, FlowArrow, FlowCanvas, FlowCard, FlowChip, FlowNode, FlowStrip, Input, Notice, PageHeader, ProgressBar, SelectBox, SettingRow, StatusBadge, StepCard, Switch } from ".";
 
 describe("Button", () => {
   it("is type=button unless it says it submits, and a variant is a class", () => {
@@ -113,3 +113,81 @@ describe("ProgressBar", () => {
   });
 });
 
+
+describe("the automation designer pieces (V4 Automazioni)", () => {
+  it("FlowCard is one article with a name, a badge, a meta line, a strip and actions; paused dims it", () => {
+    render(
+      <FlowCard title="Nightly" label="Nightly" badge={<StatusBadge variant="soft">Draft</StatusBadge>} meta="Last run: none" actions={<Button variant="action">Edit</Button>} paused>
+        <FlowStrip>
+          <FlowChip variant="trigger">go</FlowChip>
+          <FlowArrow />
+          <FlowChip variant="action">act</FlowChip>
+          <FlowChip variant="requires">needs</FlowChip>
+          <FlowChip>plain</FlowChip>
+        </FlowStrip>
+      </FlowCard>,
+    );
+    const card = screen.getByRole("article", { name: "Nightly" });
+    expect(card).toHaveClass("auto-card", "paused");
+    expect(screen.getByText("Draft")).toHaveClass("badge", "soft");
+    expect(screen.getByText("Last run: none")).toHaveClass("mono");
+    expect(screen.getByText("go")).toHaveClass("flow-chip", "trigger");
+    expect(screen.getByText("act")).toHaveClass("flow-chip", "action");
+    expect(screen.getByText("needs")).toHaveClass("flow-chip", "requires");
+    expect(screen.getByText("plain")).toHaveClass("flow-chip");
+    // the arrow is only a drawing
+    expect(screen.getByText("→")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveClass("action-btn");
+  });
+
+  it("FlowCanvas holds nodes of three variants, and a joined node has a connector above it", () => {
+    const { container } = render(
+      <FlowCanvas label="Flow">
+        <FlowNode variant="trigger" kind="Trigger" title="Alert opens" detail="Target: ALL" mono />
+        <FlowNode joined variant="requires" kind="Needs" title="app indexer" />
+        <FlowNode joined variant="action" kind="Action" title="Send" detail="text" />
+      </FlowCanvas>,
+    );
+    expect(screen.getByRole("group", { name: "Flow" })).toHaveClass("flow-preview-canvas");
+    expect(container.querySelectorAll(".flow-node-box.trigger, .flow-node-box.requires, .flow-node-box.action")).toHaveLength(3);
+    expect(container.querySelectorAll(".flow-connector")).toHaveLength(2);
+    expect(container.querySelector(".flow-connector")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Target: ALL")).toHaveClass("mono");
+  });
+
+  it("EditorShell is a form with an id when it has onSubmit; a StepCard has a numbered label and a remove button", async () => {
+    const onSubmit = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    const onRemove = vi.fn();
+    const { container } = render(
+      <EditorShell id="f" onSubmit={onSubmit}>
+        <EditorPanel>
+          <StepCard label="STEP #1" remove={<Button variant="action-danger" onClick={onRemove}>Remove</Button>}>
+            <Input aria-label="detail" />
+          </StepCard>
+          <Button type="submit">go</Button>
+        </EditorPanel>
+      </EditorShell>,
+    );
+    expect(container.querySelector("form#f")).toHaveClass("editor-shell");
+    expect(screen.getByRole("group", { name: "STEP #1" })).toHaveClass("editor-step-card");
+    expect(screen.getByRole("button", { name: "Remove" })).toHaveClass("action-btn", "rose");
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onRemove).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "go" }));
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  it("Switch tone ok is the green switch of a list row; PageHeader look v4 and EmptyState title are variants, not new components", () => {
+    render(
+      <>
+        <Switch id="s" tone="ok" label="on" checked onChange={() => undefined} />
+        <PageHeader look="v4" title="Automations" subtitle="line" />
+        <EmptyState title="Nothing yet">Make one</EmptyState>
+      </>,
+    );
+    expect(screen.getByRole("switch", { name: "on" })).toHaveClass("switch", "tone-ok");
+    expect(screen.getByRole("heading", { name: "Automations" }).closest(".section-header")).toHaveClass("v4");
+    expect(screen.getByText("Nothing yet")).toHaveClass("empty-title");
+    expect(screen.getByText("Make one")).toHaveClass("empty-sub");
+  });
+});

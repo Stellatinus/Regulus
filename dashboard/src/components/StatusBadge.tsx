@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 //   tag               neutral and monospace: a package, a permission, an image;
 //                     `tone="warn"` marks a security package
 //   role              the colour of a node type (`role` is its id: compute, ...)
+//   soft              a quiet neutral label in the text font: a source, a kind (V4 .upd-pill.ok)
 //
 // State colours (status, and pill with `state`):
 //   ok, online, active, on, connected      green
@@ -33,7 +34,8 @@ type Props =
   | (Base & { variant?: "status"; state: StatusState })
   | (Base & { variant: "pill"; tone?: BadgeTone; state?: StatusState; dot?: boolean })
   | (Base & { variant: "tag"; tone?: "neutral" | "warn"; as?: "span" | "code"; onClick?: () => void; disabled?: boolean; role?: string })
-  | (Base & { variant: "role"; role: string });
+  | (Base & { variant: "role"; role: string })
+  | (Base & { variant: "soft" });
 
 export function StatusBadge(props: Props) {
   const { title, children } = props;
@@ -42,6 +44,13 @@ export function StatusBadge(props: Props) {
     const dot = props.state && props.dot !== false ? ` dot${props.state === "connected" ? " live" : ""}` : "";
     return (
       <span className={`badge pill ${tone}${dot}`} title={title}>
+        {children}
+      </span>
+    );
+  }
+  if (props.variant === "soft") {
+    return (
+      <span className="badge soft" title={title}>
         {children}
       </span>
     );

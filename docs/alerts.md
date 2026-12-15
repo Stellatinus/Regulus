@@ -46,6 +46,10 @@ CPU and memory are off by default because a busy server is not a broken one; an 
 - When the hub starts it does not announce again the alerts that were open before it stopped; their state is in the database. An alert is not resolved only because the hub restarted: after a restart every condition needs a fresh evaluation window of one report before it can resolve.
 - A server that is revoked or removed resolves its alerts with the reason `subject_gone`.
 
+## Alerts and automations
+
+An alert is a **trigger** of an automation: `alert.opened` and `alert.resolved` fire once per change of state, never per sample, and an acknowledged alert starts nothing more. The channels do not change; an automation's own message goes through channels that take the new event kind `automations`. See [Automation designer](automations-designer.md).
+
 ## Where messages go
 
 - **The dashboard** always shows the list of open and acknowledged alerts (a badge in the header, a page **Alerts**). This needs no setup.
