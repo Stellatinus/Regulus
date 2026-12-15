@@ -28,6 +28,6 @@ Two programs read a project's Compose file and map the same elements (images, po
 - Whether the command is `regulus app map` or a flag of another command; whether the digest resolution moves into Regulus too (it needs a registry reader on the hub for [#815](0815-automated-apps-release-image-by-digest-never-a-build.md) anyway, so one reader of registries is the same question again).
 - The order of the work: the shared test first (cheap, catches drift now), the command after Regulus-Apps#21's `regulus app check` exists.
 
-If the maintainer prefers a shared description both test against, with no new command, points 1 and 4 stand and point 2 is dropped. Follow-up issues: the shared fixtures and the `regulus app map` command.
+If the maintainer prefers a shared description both test against, with no new command, points 1 and 4 stand and point 2 is dropped. Follow-up issue: [#1184](https://github.com/Stellatinus/Regulus/issues/1184) (the shared fixtures and the `regulus app map` command).
 
 Related: #810, #811, Stellatinus/Regulus-Apps#19, Stellatinus/Regulus-Apps#21.

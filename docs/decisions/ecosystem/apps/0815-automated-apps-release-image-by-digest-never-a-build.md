@@ -18,7 +18,7 @@ The question of #815 was how an automated app ([#810](0810-automated-apps-read-h
 
 ## What this changes in the code and in the documents
 
-Nothing in the code changes now: today an automated app of a service that only builds already gets a required image field, and an image without a digest is a warning. What is still to do is a separate issue: **resolve the image of an automated app to a digest** (the registry reader, the display, the refusal of an image that cannot be resolved), filed as the follow-up of this decision. [`docs/apps.md`](../../../apps.md#automated-apps-810) is updated to say that builds are refused and why.
+Nothing in the code changes now: today an automated app of a service that only builds already gets a required image field, and an image without a digest is a warning. What is still to do is a separate issue: **resolve the image of an automated app to a digest** (the registry reader, the display, the refusal of an image that cannot be resolved), filed as [#1183](https://github.com/Stellatinus/Regulus/issues/1183), the follow-up of this decision. [`docs/apps.md`](../../../apps.md#automated-apps-810) is updated to say that builds are refused and why.
 
 ## Rejected
 
