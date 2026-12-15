@@ -84,7 +84,7 @@ A node that holds a **newer term than the hub it talks to** refuses it and, if i
 
 ## 8. Test plan
 
-A harness that runs **real hubs and agents** (ENG-4) with a network layer that cuts, delays, reorders and duplicates traffic between any two parties, in CI ([#1090](https://github.com/Stellatinus/Regulus/issues/1090)). Scenarios, each asserting that **two hubs never accept writes in the same term** and that every node ends with the same hub and term: the active hub killed; **isolated but alive**; the redundant hub isolated; agents partitioned each way; a tie; messages delayed or reordered; both hubs restarted at once; repeated flapping; a stale statement replayed; and the scenarios of the old hub returning, which belong to 0110.
+A harness that runs **real hubs and agents** (ENG-4) with a network layer that cuts, delays, reorders and duplicates traffic between any two parties, in CI ([#1090](https://github.com/Stellatinus/Regulus/issues/1090)). Scenarios, each asserting that **two hubs never accept writes in the same term** and that every node ends with the same hub and term: the active hub killed; **isolated but alive**; the redundant hub isolated; agents partitioned each way; a tie; messages delayed or reordered; both hubs restarted at once; repeated flapping; a stale statement replayed; and the scenarios of the old hub returning, **listed in [0110, section 7](0110-failback-and-the-return-of-the-old-hub.md#7-scenarios-for-the-harness)**: after a clean outage, after a crash, after a restore from a backup, after being isolated while alive, with no way to learn the term, and a failback that fails at each phase.
 
 ## Implementation issues
 

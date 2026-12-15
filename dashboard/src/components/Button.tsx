@@ -9,7 +9,8 @@ import type { ComponentProps } from "react";
 //   link     text only
 //   action   a small tool button of a toolbar or header (V4 .action-btn)
 //   cta      the violet call to action of a screen (V4 .primary-cta-btn)
-export type ButtonVariant = "default" | "primary" | "danger" | "danger-solid" | "link" | "action" | "cta";
+//   action-danger  an `action` button for a destructive step, its word in the rose of the theme
+export type ButtonVariant = "default" | "primary" | "danger" | "danger-solid" | "link" | "action" | "action-danger" | "cta";
 
 const CLASS: Record<ButtonVariant, string | undefined> = {
   default: undefined,
@@ -18,6 +19,7 @@ const CLASS: Record<ButtonVariant, string | undefined> = {
   "danger-solid": "danger solid",
   link: "link",
   action: "action-btn",
+  "action-danger": "action-btn rose",
   cta: "primary-cta-btn",
 };
 

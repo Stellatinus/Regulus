@@ -329,7 +329,7 @@ describe("the shell", () => {
     expect(window.localStorage.getItem("regulus.feature.automations")).toBe("on");
 
     await user.click(within(dock).getByRole("link", { name: "Automations" }));
-    expect(await screen.findByRole("heading", { name: "Automations" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Mesh automations/ })).toBeInTheDocument();
 
     window.location.hash = "#/settings/features";
     await user.click(await screen.findByRole("switch", { name: "Automations" }));

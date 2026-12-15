@@ -58,6 +58,15 @@
   color: var(--warn);
 }
 
+.badge.soft {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-weight: 500;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
 button.badge.more {
   min-height: 0;
   color: var(--muted);

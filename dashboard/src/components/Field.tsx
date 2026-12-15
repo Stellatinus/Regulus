@@ -99,7 +99,8 @@ export function SettingRow({ id, label, hint, children }: { id: string; label: R
 //
 // `disabled` makes it unavailable and `title` says why on hover. A disabled
 // input shows no title in every browser, so a title goes on a wrapper. `label`
-// names a switch that has no SettingRow label next to it.
+// names a switch that has no SettingRow label next to it. `tone` "ok" draws it green when
+// on (V4 .switch-toggle, the on/off of a list row); the default is the mesh colour of Settings.
 export function Switch({
   id,
   checked,
@@ -107,6 +108,7 @@ export function Switch({
   disabled,
   title,
   label,
+  tone,
 }: {
   id: string;
   checked: boolean;
@@ -114,8 +116,9 @@ export function Switch({
   disabled?: boolean;
   title?: string;
   label?: string;
+  tone?: "ok";
 }) {
-  const input = <input id={id} type="checkbox" role="switch" className="switch" checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
+  const input = <input id={id} type="checkbox" role="switch" className={tone ? `switch tone-${tone}` : "switch"} checked={checked} disabled={disabled} aria-label={label} onChange={(e) => onChange(e.target.checked)} />;
   return title ? (
     <span className="switch-wrap" title={title}>
       {input}
