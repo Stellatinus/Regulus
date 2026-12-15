@@ -78,7 +78,7 @@ Capabilities on by default (✓ on, – off; `consent` = assigned by the type, b
 | `self-update` | ✓ | ✓ | ✓ | ✓ |
 | `inventory` (read-only machine information, #62) | ✓ | ✓ | ✓ | ✓ |
 | `workloads` (#113) | ✓ | – | – | limited (open in #168) |
-| `privileged-actions` (#60) | ✓ | – | – | – |
+| `privileged-actions` (#60; restart and shut down, #481) | consent | – | – | – |
 | `plugin-runtime` (#19) | ✓ | – | – | – |
 | `backup-storage` | – | ✓ | – | – |
 | `relay` | – | – | consent | – |
@@ -95,6 +95,8 @@ Node permissions by default (all denied unless shown):
 | `inbound-listener` | – | – | consent (only while `relay`, `notifications` or `authentication` is on) | – |
 | `receive-backups` | – | ✓ | – | – |
 | `privileged-actions` | ✓ | – | – | – |
+
+`privileged-actions` is a `consent` capability from the decision of #481 (approved 2026-12-13): the node must add it to its `allow` list locally, so the hub cannot restart or shut down a node without the node's agreement (SEC-2, [node-commands.md](node-commands.md)).
 
 The hub and the redundant hub are *roles*, not presets of the agent (#104), so they are not in these tables.
 
