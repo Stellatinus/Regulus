@@ -192,6 +192,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 
 - the inventory of an agent running as the unprivileged `regulus` user: listening ports with their process where visible, packages and services, the sections that need root marked as such, and a changed machine (a new user, a new package) sent again within 5 minutes without a refresh; an operator does not see the tab, a custom role with only `inventory.system` does
 - disk health (#149): on a server with a SATA and an NVMe disk, `regulus-agent-smart.path` is installed and off; the server's page says reading is not allowed, with the command; after `apt install smartmontools` and `systemctl enable --now regulus-agent-smart.path` it shows each disk's verdict, hours and temperature within 15 minutes, and a disk's history after some hours; `disk_health_read` is in the audit log
+- disk usage by service (#151): on the Disks page, bytes written over time (SMART where available, otherwise kernel counters across a reboot), per-service I/O ranking on a server with cgroup v2 `io.stat` enabled, a clear notice when cgroup I/O accounting is off, and approximate space for services declaring their directories; `disk_usage_read` is in the audit log
 
 **Backup node and switching (not implemented yet: #103)**
 
@@ -316,6 +317,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - the inventory: every section on Debian or Ubuntu and on a system with rpm; an agent older than the inventory shows "does not report one"; an offline server shows the last snapshot; the audit log has `inventory_read` and `inventory_refresh`; no password hash, key, history or environment appears in the snapshot JSON; in English and Italian
 - disk health (#149) on each kind of disk: SATA HDD, SATA SSD, NVMe, SAS, a USB enclosure (no S.M.A.R.T. shown as such) and a virtual disk (likewise); a disk in standby is not woken up; a disk moved to another server keeps its history; the states without `smartctl` (`smartctl_missing`), without the units (`no_helper`, then `host-sync` writes them off) and with an agent of the previous release (`not reported`); on the hub's own server with `regulus-smart.path`; with PostgreSQL; in English and Italian
+- disk usage by service (#151): per-disk kernel I/O counters survive a reboot and a disk move; per-service cgroup v2 `io.stat` ranking over `1h`, `24h`, `7d`, `30d` when enabled, and `not_enabled` / `unavailable` / `not_reported` notices otherwise; declared service directory space (`ok`, `partial`, `permission_denied`, `not_found`); with PostgreSQL; in English and Italian
 - configurable step-up confirmation window and role-based two-factor policy (#702): **Admin → Security** (`#/users/security`) sets the maximum confirmation duration (5m default on upgrades) and per-role 2FA requirement (including custom roles); the confirmation dialog lets users pick a duration up to the ceiling; live terminal reconnects do not re-prompt; in English and Italian
 
 **HTTP API**

@@ -90,6 +90,8 @@ const (
 	// Disk health (#149): a read of a server's disk health or of a disk's
 	// history.
 	CodeDiskHealthRead = "disk_health_read" // what: server or disk, device
+	// Disk usage (#151): a read of per-disk I/O, per-service I/O or space.
+	CodeDiskUsageRead = "disk_usage_read" // what: server, disk or ranking
 	// Moving the database (#124).
 	CodeDatabaseMigration         = "database_migration"          // from, to
 	CodeDatabaseMigrationVerified = "database_migration_verified" // from, to, rows, tables

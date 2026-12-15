@@ -317,6 +317,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.smart = func(agentID string, rep *agentv1.SmartReport, at time.Time) {
 		h.seen.put("smart/"+agentID, func(ctx context.Context) error { return h.recordSmart(ctx, agentID, rep, at) })
 	}
+	h.agents.diskUsage = func(agentID string, rep *agentv1.DiskUsageReport, at time.Time) {
+		h.seen.put("diskusage/"+agentID, func(ctx context.Context) error { return h.recordDiskUsage(ctx, agentID, rep, at) })
+	}
 	if cfg.MetricsInterval > 0 {
 		h.agents.metricsInterval = cfg.MetricsInterval
 	}
@@ -561,7 +564,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -727,6 +730,7 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			Power:         h.powerOptions(),
 			Inventory:     agent.InventoryOptions{Enabled: true},
 			Smart:         h.smartOptions(),
+			DiskUsage:     agent.DiskUsageOptions{Enabled: true},
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -847,7 +851,8 @@ type Deps struct {
 	Backup BackupControl
 	// Smart serves the disks' health (smart.go). May be nil: the routes then
 	// answer 404.
-	Smart SmartSource
+	Smart     SmartSource
+	DiskUsage DiskUsageSource
 	// Migration moves the database to the other backend (#124). May be nil:
 	// the routes then answer 404 migration_unavailable.
 	Migration MigrationControl
@@ -892,6 +897,7 @@ func apiRoutes(d Deps) []route {
 	dbc := dbCheckHandlers{check: d.DatabaseCheck}
 	inv := inventoryRoutes{c: d.Inventory}
 	sm := smartRoutes{src: d.Smart, audit: smartAudit(d.Auth)}
+	du := diskUsageRoutes{src: d.DiskUsage, audit: diskUsageAudit(d.Auth)}
 	mg := migrationHandlers{m: d.Migration}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
@@ -954,6 +960,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/agents/{id}/smart", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.agent))},
 		{pattern: "GET /api/disks/smart/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.history))},
+		{pattern: "GET /api/agents/{id}/disk-usage", handler: need(auth.PermInventoryRead, http.HandlerFunc(du.agent))},
+		{pattern: "GET /api/disks/io/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(du.history))},
+		{pattern: "GET /api/disks/usage/ranking", handler: need(auth.PermInventoryRead, http.HandlerFunc(du.ranking))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
 		{pattern: "GET /api/me/quick-commands", handler: need(auth.PermTerminalOpen, http.HandlerFunc(qc.get))},

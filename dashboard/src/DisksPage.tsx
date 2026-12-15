@@ -3,12 +3,17 @@ import {
   can,
   fetchAllDisks,
   fetchDiskEvents,
+  fetchDiskIOHistory,
+  fetchDiskUsageRanking,
   updateDiskLifecycle,
   type DiskEvent,
+  type DiskIOHistoryResponse,
   type DiskLifecycleRecord,
   type DiskLifecycleStatus,
   type DiskReports,
+  type DiskUsageRankingResponse,
 } from "./api";
+import { Chart } from "./Chart";
 import { Button, Field, Input, Modal, Notice, PageHeader, Select, StatusBadge, Table, Textarea } from "./components";
 import { formatBytes } from "./format";
 import { useT } from "./i18n";
@@ -41,6 +46,9 @@ export function DisksPage({ user }: { user: Session["user"] }) {
   const [filter, setFilter] = useState<"all" | DiskLifecycleStatus>("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<DiskLifecycleRecord | null>(null);
+  const [period, setPeriod] = useState<"1h" | "24h" | "7d" | "30d">("24h");
+  const [agentFilter, setAgentFilter] = useState("");
+  const [ranking, setRanking] = useState<DiskUsageRankingResponse | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -74,6 +82,14 @@ export function DisksPage({ user }: { user: Session["user"] }) {
       .finally(() => setLoading(false));
     return () => c.abort();
   }, []);
+
+  useEffect(() => {
+    const c = new AbortController();
+    fetchDiskUsageRanking({ period, agent: agentFilter || undefined }, c.signal)
+      .then(setRanking)
+      .catch(() => setRanking(null));
+    return () => c.abort();
+  }, [period, agentFilter]);
 
   const q = query.trim().toLowerCase();
   const shown = disks.filter((d) => {
@@ -188,6 +204,93 @@ export function DisksPage({ user }: { user: Session["user"] }) {
         )}
       </section>
 
+      {ranking && (
+        <section className="panel" style={{ marginTop: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+            <div>
+              <h3>{t("servers.disksPage.usage.title")}</h3>
+              <p className="muted small">{t("servers.disksPage.usage.subtitle")}</p>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              {(["1h", "24h", "7d", "30d"] as const).map((p) => (
+                <Button key={p} variant={period === p ? "primary" : "default"} onClick={() => setPeriod(p)}>
+                  {p}
+                </Button>
+              ))}
+              <Select
+                aria-label={t("servers.disksPage.usage.serverFilter")}
+                value={agentFilter}
+                onChange={(e) => setAgentFilter(e.target.value)}
+                options={[
+                  { value: "", label: t("servers.disksPage.usage.allServers") },
+                  ...(ranking.agents ?? []).map((a) => ({ value: a.agent, label: a.agent })),
+                ]}
+              />
+            </div>
+          </div>
+
+          {(() => {
+            const agentsList = ranking.agents ?? [];
+            const noCgroup = agentsList.filter((a) => a.cgroup_io_state === "not_enabled" || a.cgroup_io_state === "unavailable").map((a) => a.agent);
+            const notReported = agentsList.filter((a) => a.cgroup_io_state === "not_reported").map((a) => a.agent);
+            return (
+              <>
+                {noCgroup.length > 0 && (
+                  <Notice kind="info">{t("servers.disksPage.usage.cgroupUnavailable", { servers: noCgroup.join(", ") })}</Notice>
+                )}
+                {notReported.length > 0 && (
+                  <Notice kind="info">{t("servers.disksPage.usage.notReported", { servers: notReported.join(", ") })}</Notice>
+                )}
+              </>
+            );
+          })()}
+
+          <h4 style={{ marginTop: 12 }}>{t("servers.disksPage.usage.rankingTitle")}</h4>
+          {(ranking.ranking ?? []).length === 0 ? (
+            <p className="muted">{t("servers.disksPage.usage.rankingEmpty")}</p>
+          ) : (
+            <Table
+              rows={ranking.ranking ?? []}
+              rowKey={(r) => `${r.agent}:${r.unit}:${r.disk_key}`}
+              columns={[
+                { key: "unit", header: t("servers.disksPage.usage.col.service"), className: "mono", render: (r) => r.unit },
+                { key: "agent", header: t("servers.disksPage.usage.col.server"), className: "mono", render: (r) => r.agent },
+                { key: "disk", header: t("servers.disksPage.usage.col.disk"), className: "mono", render: (r) => r.device || r.disk_key },
+                { key: "written", header: t("servers.disksPage.usage.col.written"), render: (r) => formatBytes(r.write_bytes) },
+                { key: "read", header: t("servers.disksPage.usage.col.read"), render: (r) => formatBytes(r.read_bytes) },
+              ]}
+            />
+          )}
+
+          <h4 style={{ marginTop: 16 }}>{t("servers.disksPage.usage.spaceTitle")}</h4>
+          <p className="muted small">{t("servers.disksPage.usage.spaceNote")}</p>
+          {(ranking.services_space ?? []).length === 0 ? (
+            <p className="muted">{t("servers.disksPage.usage.spaceEmpty")}</p>
+          ) : (
+            <Table
+              rows={ranking.services_space ?? []}
+              rowKey={(s) => `${s.agent}:${s.unit}:${s.path}`}
+              columns={[
+                { key: "unit", header: t("servers.disksPage.usage.col.service"), className: "mono", render: (s) => s.unit },
+                { key: "agent", header: t("servers.disksPage.usage.col.server"), className: "mono", render: (s) => s.agent },
+                { key: "path", header: t("servers.disksPage.usage.col.path"), className: "mono", render: (s) => s.path },
+                { key: "mount", header: t("servers.disksPage.usage.col.mount"), className: "mono", render: (s) => s.mount_point ? `${s.mount_point} (${s.fs_type})` : "-" },
+                { key: "size", header: t("servers.disksPage.usage.col.size"), render: (s) => (s.status === "permission_denied" || s.status === "not_found" ? "-" : formatBytes(s.bytes)) },
+                {
+                  key: "state",
+                  header: t("servers.disksPage.usage.col.state"),
+                  render: (s) => (
+                    <StatusBadge state={s.status === "ok" ? "ok" : s.status === "partial" ? "warn" : "off"}>
+                      {t(`servers.disksPage.usage.status.${s.status}` as Parameters<typeof t>[0])}
+                    </StatusBadge>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </section>
+      )}
+
       {selected && (
         <DiskDetailModal
           disk={selected}
@@ -216,6 +319,7 @@ function DiskDetailModal({
 }) {
   const t = useT();
   const [events, setEvents] = useState<DiskEvent[] | null>(null);
+  const [ioHistory, setIoHistory] = useState<DiskIOHistoryResponse | null>(null);
   const [status, setStatus] = useState<DiskLifecycleStatus>(disk.status);
   const [purchaseDate, setPurchaseDate] = useState(disk.purchase_date ?? "");
   const [price, setPrice] = useState(disk.price_cents ? String(disk.price_cents / 100) : "");
@@ -230,6 +334,9 @@ function DiskDetailModal({
     fetchDiskEvents(disk.key, c.signal)
       .then(setEvents)
       .catch(() => setEvents([]));
+    fetchDiskIOHistory(disk.key, undefined, c.signal)
+      .then(setIoHistory)
+      .catch(() => setIoHistory(null));
     return () => c.abort();
   }, [disk.key]);
 
@@ -296,6 +403,28 @@ function DiskDetailModal({
             <Button type="button" variant="default" onClick={onClose}>{t("servers.disksPage.close")}</Button>
           </div>
         </form>
+      )}
+
+      <h4>{t("servers.disksPage.ioHistory")}</h4>
+      {!ioHistory || ioHistory.points.length === 0 ? (
+        <p className="muted">{t("servers.disksPage.ioHistoryEmpty")}</p>
+      ) : (
+        <div style={{ marginBottom: 16 }}>
+          <p className="muted small">
+            {ioHistory.source === "smart" ? t("servers.disksPage.ioSource.smart") : t("servers.disksPage.ioSource.kernel")}
+          </p>
+          <Chart
+            title={t("servers.disksPage.ioHistory")}
+            times={ioHistory.points.map((p) => new Date(p.at).getTime())}
+            series={[
+              { label: t("servers.disksPage.ioWritten"), values: ioHistory.points.map((p) => p.write_bytes) },
+              ...(ioHistory.source === "kernel"
+                ? [{ label: t("servers.disksPage.ioRead"), values: ioHistory.points.map((p) => p.read_bytes) }]
+                : []),
+            ]}
+            formatValue={formatBytes}
+          />
+        </div>
       )}
 
       <h4>{t("servers.disksPage.timeline")}</h4>
