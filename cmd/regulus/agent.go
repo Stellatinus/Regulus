@@ -136,6 +136,7 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// regulus-agent-smart.path, which the package installs off; the agent
 	// reports "not_granted" until an administrator turns it on.
 	opts.Smart = agent.SmartOptions{Unit: "regulus-agent-smart.path", Dir: smart.Dir(cfg.DataDir)}
+	opts.DiskUsage = agent.DiskUsageOptions{Enabled: true}
 	// Apps (docs/apps.md): the agent reads the state of the container runtime and
 	// of the apps and carries the hub's requests to the root helper of the apps
 	// (regulus-agent-apps.path), which does the work.

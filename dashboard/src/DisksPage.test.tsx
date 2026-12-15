@@ -73,4 +73,72 @@ describe("DisksPage", () => {
     expect(screen.getByText("151 d · 3600 h")).toBeInTheDocument();
     expect(screen.getAllByText("120.00 EUR").length).toBeGreaterThanOrEqual(1);
   });
+
+  it("renders service I/O ranking, cgroup notice, and directory space", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes("/api/disks/usage/ranking")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            period: "24h0m0s",
+            from: "2025-05-31T00:00:00Z",
+            to: "2025-06-01T00:00:00Z",
+            agents: [
+              { agent: "web1", cgroup_io_state: "ok" },
+              { agent: "db2", cgroup_io_state: "not_enabled" },
+            ],
+            ranking: [
+              { agent: "web1", unit: "nginx.service", disk_key: "wwn:1234", device: "sda", read_bytes: 1024, write_bytes: 8192 },
+            ],
+            services_space: [
+              {
+                agent: "web1",
+                unit: "nginx.service",
+                path: "/var/log/nginx",
+                kind: "logs",
+                mount_point: "/var/log",
+                fs_type: "ext4",
+                device: "sda",
+                bytes: 4096,
+                status: "ok",
+                collected_at: "2025-06-01T00:00:00Z",
+              },
+            ],
+          }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          disks: [],
+          reports: {
+            total_disks: 0,
+            active_disks: 0,
+            not_seen_disks: 0,
+            retired_disks: 0,
+            failed_disks: 0,
+            avg_lifetime_days: 0,
+            replacement_rate_per_year: 0,
+            projected_replacements_next_year: 0,
+            total_spent_cents: 0,
+            priced_disks: 0,
+            avg_price_cents: 0,
+            projected_cost_next_year_cents: 0,
+            currency: "EUR",
+            is_estimate: true,
+          },
+        }),
+      } as Response;
+    });
+
+    render(<DisksPage user={admin} />);
+
+    await waitFor(() => expect(screen.getByText("Usage by service")).toBeInTheDocument());
+    expect(screen.getAllByText("nginx.service").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("/var/log/nginx")).toBeInTheDocument();
+    expect(screen.getByText(/Cgroup v2 I\/O accounting is not enabled on: db2/)).toBeInTheDocument();
+  });
 });

@@ -2562,6 +2562,86 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/disk-usage:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Disk I/O counters, per-service cgroup v2 I/O, and service directory space for a server (needs inventory.read; audited)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Disk usage for the server (cgroup_io_state is not_reported for older agents).
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/io/history:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Bytes written (and read for kernel counters) over time for one disk (needs inventory.read; audited)
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string, maxLength: 512 }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: points
+          in: query
+          schema: { type: integer, minimum: 2, maximum: 5000 }
+      responses:
+        "200":
+          description: Time-series of bytes written (SMART where available, otherwise reset-safe kernel counters).
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/disks/usage/ranking:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Per-service I/O ranking over a period and approximate service directory space (needs inventory.read; audited)
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, enum: ["1h", "24h", "7d", "30d"] }
+        - name: agent
+          in: query
+          schema: { type: string }
+        - name: disk
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Service I/O ranking, per-server cgroup accounting state, and service directory space.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/plugins:
     get:
       x-regulus-permission:

@@ -7,3 +7,6 @@ const EventDiskHealthRead = "disk_health_read"
 
 // The audit event of disk lifecycle and metadata edits (#150).
 const EventDiskLifecycleEdit = "disk_lifecycle_edit"
+
+// The audit event of disk usage and per-service I/O reads (#151).
+const EventDiskUsageRead = "disk_usage_read"

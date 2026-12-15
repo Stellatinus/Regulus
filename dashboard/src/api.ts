@@ -2085,6 +2085,112 @@ export const updateDiskLifecycle = (
   },
 ) => request<{ ok: boolean }>("PATCH", `/api/disks/${encodeURIComponent(key)}`, body);
 
+export interface DiskIOTotal {
+  key: string;
+  agent: string;
+  device: string;
+  read_bytes: number;
+  write_bytes: number;
+  read_ios: number;
+  write_ios: number;
+  updated_at: string;
+}
+
+export interface ServiceIO {
+  agent: string;
+  unit: string;
+  disk_key: string;
+  device: string;
+  read_bytes: number;
+  write_bytes: number;
+}
+
+export interface ServiceSpace {
+  agent: string;
+  unit: string;
+  path: string;
+  kind: string;
+  mount_point: string;
+  fs_type: string;
+  device: string;
+  disk_key?: string;
+  bytes: number;
+  status: string;
+  collected_at: string;
+}
+
+export interface AgentDiskUsageResponse {
+  agent: string;
+  cgroup_io_state: string;
+  usage_version?: number;
+  reported_at?: string;
+  space_collected_at?: string;
+  services_io_truncated?: boolean;
+  services_space_truncated?: boolean;
+  disks: DiskIOTotal[];
+  services_io: ServiceIO[];
+  services_space: ServiceSpace[];
+}
+
+export interface DiskIOPoint {
+  at: string;
+  read_bytes: number;
+  write_bytes: number;
+  read_ios?: number;
+  write_ios?: number;
+}
+
+export interface DiskIOHistoryResponse {
+  key: string;
+  agent: string;
+  device: string;
+  source: "smart" | "kernel" | string;
+  points: DiskIOPoint[];
+}
+
+export interface AgentCgroupState {
+  agent: string;
+  cgroup_io_state: string;
+  reported_at?: string;
+  space_collected_at?: string;
+}
+
+export interface DiskUsageRankingResponse {
+  period: string;
+  from: string;
+  to: string;
+  agents: AgentCgroupState[];
+  ranking: ServiceIO[];
+  services_space: ServiceSpace[];
+}
+
+export const fetchAgentDiskUsage = (id: string, signal?: AbortSignal) =>
+  request<AgentDiskUsageResponse>("GET", `/api/agents/${encodeURIComponent(id)}/disk-usage`, undefined, signal);
+
+export const fetchDiskIOHistory = (
+  key: string,
+  params?: { from?: string; to?: string; points?: number },
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams({ key });
+  if (params?.from) q.set("from", params.from);
+  if (params?.to) q.set("to", params.to);
+  if (params?.points) q.set("points", String(params.points));
+  return request<DiskIOHistoryResponse>("GET", `/api/disks/io/history?${q.toString()}`, undefined, signal);
+};
+
+export const fetchDiskUsageRanking = (
+  params?: { period?: "1h" | "24h" | "7d" | "30d"; agent?: string; disk?: string },
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams();
+  if (params?.period) q.set("period", params.period);
+  if (params?.agent) q.set("agent", params.agent);
+  if (params?.disk) q.set("disk", params.disk);
+  const qs = q.toString();
+  return request<DiskUsageRankingResponse>("GET", `/api/disks/usage/ranking${qs ? `?${qs}` : ""}`, undefined, signal);
+};
+
 // The inventory of a server (GET /api/agents/{id}/inventory, needs
 // inventory.system, #62). `snapshot` is the agent's InventorySnapshot in the
 // protobuf JSON form: field names as in proto/regulus/agent/v1/agent.proto,
