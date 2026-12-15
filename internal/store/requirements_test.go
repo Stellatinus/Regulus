@@ -216,14 +216,6 @@ func (e *reqEnv) do(fn func() (Outcome, error)) (Outcome, error) {
 	return out, err
 }
 
-func reqCode(err error) string {
-	var e *Error
-	if errors.As(err, &e) {
-		return e.Code()
-	}
-	return "?" + err.Error()
-}
-
 func TestTheStoreEnforcesTheNeedsOfHelloGuest(t *testing.T) {
 	ctx := context.Background()
 	e := newReqEnv(t,
