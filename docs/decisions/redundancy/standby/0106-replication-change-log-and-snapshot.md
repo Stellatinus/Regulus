@@ -1,8 +1,8 @@
 # Replication to the redundant hub: change log plus snapshot (#106)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #106
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** NODE-6, SEC-6, SEC-12, ARCH-6, ARCH-7, ARCH-8, ENG-2, ENG-5, ENG-6, UPD-2, UPD-5, UPD-7, UX-2
 - **Answers:** question 2 ("State") of #101
 
