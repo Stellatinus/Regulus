@@ -177,7 +177,7 @@ sequenceDiagram
 
 ## 8. The old hub returns ([#110](https://github.com/Stellatinus/Regulus/issues/110))
 
-*Status: designed; decision proposed in [0110](decisions/redundancy/failover/0110-failback-and-the-return-of-the-old-hub.md). Not implemented ([#1097](https://github.com/Stellatinus/Regulus/issues/1097) to [#1100](https://github.com/Stellatinus/Regulus/issues/1100)); nothing has run. The issue was labelled `heretic` for its first text (a gradual, node-by-node return); the maintainer's decision of 2026-12-14 removed the conflict with NODE-2, so the label can go.*
+*Status: designed and approved by the maintainer (2026-12-14); decision in [0110](decisions/redundancy/failover/0110-failback-and-the-return-of-the-old-hub.md). Not implemented ([#1097](https://github.com/Stellatinus/Regulus/issues/1097) to [#1100](https://github.com/Stellatinus/Regulus/issues/1100)); nothing has run, and the harness scenarios of this section do not exist yet ([#1090](https://github.com/Stellatinus/Regulus/issues/1090)). The issue was labelled `heretic` for its first text (a gradual, node-by-node return); the maintainer's decision removed the conflict with NODE-2, and removing the label is the maintainer's. Two points are still a question for the maintainer, at the end of this section.*
 
 **Chosen by the maintainer:** failback is **always on the administrator's confirmation**, and keeping the new hub is a normal result; the method is the **atomic switch once caught up**, as in section 7 with the roles swapped; what the old hub did that never reached the new one is **excluded and saved to an inspectable export**; the administrator is **notified when the hubs are in sync**.
 
@@ -204,6 +204,12 @@ sequenceDiagram
 ```
 
 *A hub that never returns is removed by the administrator, with step-up, and another node is promoted. If it held the root key, nothing Regulus holds can revoke it: a question for the maintainer in the decision.*
+
+**Rejected:** a gradual, node-by-node return (two hubs managing different nodes: NODE-2; it belongs to the partition-tolerant operation of the backlog), an automatic failback after a hold-down (NODE-2), discarding the unreplicated tail with no trace, and applying or merging it automatically.
+
+**Scenarios for the failover harness** ([#1090](https://github.com/Stellatinus/Regulus/issues/1090)): the old hub returns after a clean outage, after a crash, after a restore from a backup and after being isolated while alive, with no way to learn the term, and a failback that fails at each phase; each asserts that the old hub never accepts a write after it learned of a higher term ([0110, section 7](decisions/redundancy/failover/0110-failback-and-the-return-of-the-old-hub.md#7-scenarios-for-the-harness)).
+
+**Open for the maintainer** (both in the decision): whether the old hub may realign by itself, as the issue's hypothesis says, or only after the administrator accepts it, as proposed here because a returning hub is not trusted by itself (SEC-4); and which way the root key goes when the removed hub held it (restore from the backup, a new CA, or moving the key at the failover).
 
 ## 9. Agents without a hub, and workloads on hubs ([#111](https://github.com/Stellatinus/Regulus/issues/111))
 
