@@ -542,3 +542,35 @@ func TestDefaultMetricsBudgetFollowsTheMemoryOfTheMachine(t *testing.T) {
 		t.Errorf("explicit budget: %v, %v", cfg.MetricsBudget, err)
 	}
 }
+
+// updates.check_every is empty unless the file or the environment fixes it (the
+// dashboard chooses then), is bounded, and is a whole number of minutes (#686).
+func TestLoadUpdatesCheckEvery(t *testing.T) {
+	cfg, err := Load(nil, env(nil), io.Discard)
+	if err != nil || cfg.Updates.CheckEvery != 0 {
+		t.Fatalf("by default the dashboard chooses: %v, %v", cfg.Updates.CheckEvery, err)
+	}
+	file := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(file, []byte("updates:\n  check_every: 90m\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = Load([]string{"--config", file}, env(nil), io.Discard)
+	if err != nil || cfg.Updates.CheckEvery != 90*time.Minute {
+		t.Fatalf("from the file: %v, %v", cfg.Updates.CheckEvery, err)
+	}
+	cfg, err = Load([]string{"--config", file}, env(map[string]string{"REGULUS_UPDATES_CHECK_EVERY": "12h"}), io.Discard)
+	if err != nil || cfg.Updates.CheckEvery != 12*time.Hour {
+		t.Fatalf("the environment beats the file: %v, %v", cfg.Updates.CheckEvery, err)
+	}
+	for _, bad := range []string{"30m", "169h", "90s", "1h0m30s", "soon"} {
+		if _, err := Load(nil, env(map[string]string{"REGULUS_UPDATES_CHECK_EVERY": bad}), io.Discard); err == nil {
+			t.Errorf("REGULUS_UPDATES_CHECK_EVERY=%s was accepted", bad)
+		}
+		if _, err := Normalize("updates.check_every", bad); err == nil {
+			t.Errorf("Normalize accepted %s", bad)
+		}
+	}
+	if v, err := Normalize("updates.check_every", "24h"); err != nil || v != "24h0m0s" {
+		t.Errorf("Normalize(24h) = %q, %v", v, err)
+	}
+}

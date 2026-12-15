@@ -363,6 +363,8 @@ const HUB_ERROR_CODES = new Set([
   "update_mode_invalid",
   "update_window_required",
   "update_channel_invalid",
+  "update_interval_invalid",
+  "update_interval_locked",
   "update_upstream",
   "rollout_running",
   "rollout_nothing_to_roll",
@@ -1475,8 +1477,11 @@ export interface UpdateStatus {
   release_build: boolean;
   // false when updates.check is off: the hub never asks the release server.
   checks_enabled: boolean;
-  // How often the hub asks the release server, and when it asks next (#686).
-  check_every?: string;
+  // How often the hub asks the release server, in minutes; true when the
+  // configuration file fixes it; and when it asks next (#686). An older hub
+  // sends none of them.
+  check_every_minutes?: number;
+  check_every_locked?: boolean;
   next_check?: string | null;
   mode: UpdateMode;
   channel: UpdateChannel;
@@ -1581,14 +1586,14 @@ export const saveUpdateSettings = (
   mode: UpdateMode,
   channel: UpdateChannel,
   window?: { start: string; end: string },
-  checkEvery?: string,
+  checkEveryMinutes?: number,
 ) =>
   request<UpdateStatus>(
     "PUT",
     "/api/updates/settings",
     mode === "automatic" && window
-      ? { mode, channel, window_start: window.start, window_end: window.end, check_every: checkEvery }
-      : { mode, channel, check_every: checkEvery },
+      ? { mode, channel, window_start: window.start, window_end: window.end, check_every_minutes: checkEveryMinutes }
+      : { mode, channel, check_every_minutes: checkEveryMinutes },
   );
 
 export const checkForUpdates = () =>

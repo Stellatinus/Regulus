@@ -146,10 +146,15 @@ func (c Config) Storage() storage.Config {
 // Bounds of updates.check_every (#686): below an hour the anonymous limit of
 // the GitHub API starts to matter, and a week is the longest useful silence.
 const (
-	DefaultUpdatesCheckEvery = 6 * time.Hour
-	MinUpdatesCheckEvery     = time.Hour
-	MaxUpdatesCheckEvery     = 7 * 24 * time.Hour
+	MinUpdatesCheckEvery = time.Hour
+	MaxUpdatesCheckEvery = 7 * 24 * time.Hour
 )
+
+// validUpdatesCheckEvery says whether d is a whole number of minutes inside the
+// bounds (ENG-6).
+func validUpdatesCheckEvery(d time.Duration) bool {
+	return d >= MinUpdatesCheckEvery && d <= MaxUpdatesCheckEvery && d%time.Minute == 0
+}
 
 // Updates configures how the hub looks for new releases. What happens when one
 // is found (the mode and the channel) is chosen in the dashboard.
@@ -157,8 +162,9 @@ type Updates struct {
 	// Check lets the hub ask GitHub for new releases every few hours. Turn it
 	// off on a hub that must not contact the internet.
 	Check bool `yaml:"check"`
-	// CheckEvery is how often the hub asks when the dashboard has not chosen
-	// another interval (#686).
+	// CheckEvery fixes how often the hub asks, in whole minutes (#686). Zero,
+	// the default, leaves the choice to the dashboard (six hours until then);
+	// a value here wins over the dashboard (ARCH-9).
 	CheckEvery time.Duration `yaml:"check_every"`
 	// Apply lets the hub ask for a downloaded release to be installed, by the
 	// root-owned helper that systemd starts (regulus-update.path). The
@@ -212,7 +218,7 @@ func Default() Config {
 		Database:            Database{Type: storage.TypeSQLite, Port: 5432, Name: "regulus", User: "regulus", SSLMode: "prefer"},
 		Log:                 Log{Level: "info", Format: "text"},
 		Console:             Console{TUI: true},
-		Updates:             Updates{Check: true, CheckEvery: DefaultUpdatesCheckEvery},
+		Updates:             Updates{Check: true},
 	}
 }
 
@@ -282,8 +288,8 @@ func (c Config) Validate() error {
 	if c.DiskHealthInterval < MinDiskHealthInterval || c.DiskHealthInterval > MaxDiskHealthInterval {
 		return fmt.Errorf("disk_health_interval must be between %v and %v", MinDiskHealthInterval, MaxDiskHealthInterval)
 	}
-	if c.Updates.CheckEvery < MinUpdatesCheckEvery || c.Updates.CheckEvery > MaxUpdatesCheckEvery {
-		return fmt.Errorf("updates.check_every must be between %v and %v", MinUpdatesCheckEvery, MaxUpdatesCheckEvery)
+	if e := c.Updates.CheckEvery; e != 0 && !validUpdatesCheckEvery(e) {
+		return fmt.Errorf("updates.check_every must be a whole number of minutes between %v and %v", MinUpdatesCheckEvery, MaxUpdatesCheckEvery)
 	}
 	if c.DiskHealthRetention < MinDiskHealthRetention || c.DiskHealthRetention > MaxRetention {
 		return fmt.Errorf("disk_health_retention must be between %v and %v", MinDiskHealthRetention, MaxRetention)
@@ -420,8 +426,8 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 	}
 	if v := getenv("REGULUS_UPDATES_CHECK_EVERY"); v != "" {
 		d, err := time.ParseDuration(v)
-		if err != nil || d < MinUpdatesCheckEvery || d > MaxUpdatesCheckEvery {
-			return Config{}, fmt.Errorf("invalid configuration: REGULUS_UPDATES_CHECK_EVERY %q is not a duration between %v and %v", v, MinUpdatesCheckEvery, MaxUpdatesCheckEvery)
+		if err != nil || !validUpdatesCheckEvery(d) {
+			return Config{}, fmt.Errorf("invalid configuration: REGULUS_UPDATES_CHECK_EVERY %q is not a whole number of minutes between %v and %v", v, MinUpdatesCheckEvery, MaxUpdatesCheckEvery)
 		}
 		cfg.Updates.CheckEvery = d
 	}

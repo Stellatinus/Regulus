@@ -188,6 +188,8 @@ export const core = {
   "hub.error.update_mode_invalid": "The update mode must be manual, download or automatic.",
   "hub.error.update_window_required": "The automatic mode needs a maintenance window: two different times such as 03:00 and 05:00.",
   "hub.error.update_channel_invalid": "The channel must be stable, beta or alpha.",
+  "hub.error.update_interval_invalid": "The interval must be between 1 hour and 7 days.",
+  "hub.error.update_interval_locked": "The interval is fixed by updates.check_every in the configuration file and cannot be changed here.",
   "hub.error.update_upstream": "The release server could not be reached or gave an unusable answer. Reason (from the hub): {detail}",
   "hub.error.rollout_running": "An update of the servers is already running.",
   "hub.error.rollout_nothing_to_roll": "No connected server runs an older version than this hub.",

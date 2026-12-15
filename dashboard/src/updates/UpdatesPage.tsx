@@ -128,8 +128,8 @@ export function UpdatesPage() {
             status={status}
             busy={busy}
             onCheck={() => void run(checkForUpdates)}
-            onSave={(mode, channel, window, every) =>
-              run(() => saveUpdateSettings(mode, channel, window, every))
+            onSave={(mode, channel, window, everyMinutes) =>
+              run(() => saveUpdateSettings(mode, channel, window, everyMinutes))
             }
           />
           <AutoUpdateCard kind="apt" />
