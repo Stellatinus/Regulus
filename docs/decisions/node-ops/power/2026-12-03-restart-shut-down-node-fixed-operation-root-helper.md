@@ -6,6 +6,7 @@
 - **Principles:** ARCH-3, SEC-2, SEC-4, UX-7, NODE-8, UPD-8, UPD-1, ENG-1
 - **Contradicts:** ARCH-3 and SEC-2, a path-unit helper of its own and no local opt-in (being rewritten in #1008)
 - **Moved from:** `docs/decisions.md`, "Restart and shut down a node: a fixed-operation root helper, a planned stop kept in memory (2026-12-03)" (#990)
+- **See also:** [Restart a server from its page (#452)](0452-restart-from-server-page.md), which adds the update window, one server at a time, the hub last, the restart reason and the apps list.
 
 Choices made for #705 ([node-power.md](../../../node-power.md)), open to correction:
 

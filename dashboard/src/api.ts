@@ -711,6 +711,17 @@ export interface NodePower {
   by?: string;
   at?: string;
   is_hub?: boolean;
+  // A system update asks for a restart (#452).
+  reboot_required?: boolean;
+  // The maintenance window of the update settings, when one is set.
+  window?: { start: string; end: string; open: boolean };
+  // The apps that stop with the server; apps_reported is false when the node
+  // has not reported them (an older agent, or no report yet).
+  apps?: { id: string; title?: string; status?: string }[];
+  apps_reported?: boolean;
+  // Why Restart is disabled while Shut down is not: another_restart (one
+  // server at a time) or hub_last (the hub's own server is restarted last).
+  restart_blocked?: "another_restart" | "hub_last";
 }
 
 export const fetchNodePower = (id: string, signal?: AbortSignal) =>

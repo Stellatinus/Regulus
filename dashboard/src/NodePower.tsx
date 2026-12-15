@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Button, Dialog, Field, Input, Checkbox } from "./components";
+import { Button, Dialog, Field, Input, Checkbox, StatusBadge } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";
@@ -27,13 +27,20 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
   if (!connected) return null;
   const available = power?.available === true;
   const why = !available && power?.reason ? t(`nodes.power.reason.${power.reason}` as never) : "";
+  const restartBlocked = power?.restart_blocked;
+  const restartWhy = restartBlocked ? t(`nodes.power.reason.${restartBlocked}` as never) : why;
   return (
     <>
+      {power?.reboot_required && (
+        <StatusBadge variant="pill" tone="warn" title={t("nodes.power.rebootRequiredHint")}>
+          {t("nodes.power.rebootRequired")}
+        </StatusBadge>
+      )}
       <Button
         className="node-power node-power-restart"
         aria-label={t("nodes.power.restart")}
-        title={why || t("nodes.power.restart")}
-        disabled={!available}
+        title={restartWhy || t("nodes.power.restart")}
+        disabled={!available || !!restartBlocked}
         onClick={() => setAsking("restart")}
       >
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -55,6 +62,7 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         <PowerDialog
           agent={agent}
           action={asking}
+          power={power}
           isHub={power?.is_hub === true || agent.id === "local"}
           onClose={() => setAsking(null)}
           onDone={() => {
@@ -71,7 +79,7 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
 // typed; the hub's own server needs a second confirmation, because the
 // dashboard goes away with it. The password is asked by the step-up dialog
 // when the hub answers reauth_required.
-function PowerDialog({ agent, action, isHub, onClose, onDone }: { agent: Agent; action: Action; isHub: boolean; onClose: () => void; onDone: () => void }) {
+function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: Agent; action: Action; power: NodePower | null; isHub: boolean; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const name = displayName(agent);
   const [typed, setTyped] = useState("");
@@ -112,6 +120,33 @@ function PowerDialog({ agent, action, isHub, onClose, onDone }: { agent: Agent; 
       submitLabel={t(shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
       submitDisabled={!ready}
     >
+          {power?.reboot_required && (
+            <p role="status" className="note warn">
+              {t("nodes.power.rebootRequiredBody")}
+            </p>
+          )}
+          {power?.window && !power.window.open && (
+            <p role="status" className="note warn">
+              {t("nodes.power.outsideWindow", { start: power.window.start, end: power.window.end })}
+            </p>
+          )}
+          {power?.apps_reported ? (
+            (power.apps?.length ?? 0) > 0 ? (
+              <div>
+                <p>{t("nodes.power.appsStop")}</p>
+                <ul className="node-power-apps">
+                  {(power.apps ?? []).map((a) => (
+                    <li key={a.id}>{a.title || a.id}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="muted">{t("nodes.power.noApps")}</p>
+            )
+          ) : (
+            <p className="muted">{t("nodes.power.appsNotReported")}</p>
+          )}
+          {isHub && <p className="muted">{t("nodes.power.hubLast")}</p>}
           {shutdown && (
             <Field label={t("nodes.power.typeName", { name })}>
               <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />

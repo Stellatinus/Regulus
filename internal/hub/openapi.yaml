@@ -2060,16 +2060,24 @@ paths:
       summary: Whether a server can be restarted or shut down, and any stop in progress (needs servers.read)
       description: |
         What the node window needs to draw the **Restart** and **Shut down**
-        buttons (#705, docs/node-power.md). `available` says whether both work;
-        when not, `reason` says why: `offline` (not connected), `update_only`,
-        `agent_too_old` (the agent does not know the commands), `no_helper` (the
-        root helper is not installed on the server: `regulus host-sync` brings
-        it), `disabled`, `busy` or `stopping` (a stop is already in progress), or
-        `update_running` (the hub's own server, while an update runs). `state` is
-        a stop that was asked for from Regulus and has not ended: `restarting`,
-        `shutting_down`, `off` (shut down from Regulus, until it connects again)
-        or `restart_timeout` (it did not come back within 10 minutes); `by` and
-        `at` say who and when. `is_hub` is true for the hub's own server.
+        buttons (#705, #452, docs/node-power.md). `available` says whether both
+        work; when not, `reason` says why: `offline` (not connected),
+        `update_only`, `agent_too_old` (the agent does not know the commands),
+        `no_helper` (the root helper is not installed on the server: `regulus
+        host-sync` brings it), `disabled`, `busy` or `stopping` (a stop is
+        already in progress), or `update_running` (the hub's own server, while an
+        update runs). `restart_blocked` disables only **Restart**:
+        `another_restart` (one server is restarted at a time) or `hub_last` (the
+        hub's own server is restarted last). `state` is a stop that was asked
+        for from Regulus and has not ended: `restarting`, `shutting_down`, `off`
+        (shut down from Regulus, until it connects again) or `restart_timeout`
+        (it did not come back within 10 minutes); `by` and `at` say who and
+        when. `is_hub` is true for the hub's own server. `reboot_required` is
+        what the system packages report; `window` is the maintenance window of
+        the update settings, when one is set, and only advises; `apps` are the
+        apps that stop with the server, and `apps_reported` is false when the
+        node has not reported them (never an empty list that looks like "no
+        apps").
       parameters:
         - $ref: "#/components/parameters/AgentID"
       responses:
@@ -2087,6 +2095,24 @@ paths:
                   by: { type: string }
                   at: { type: string, format: date-time }
                   is_hub: { type: boolean }
+                  restart_blocked: { type: string, enum: [another_restart, hub_last] }
+                  reboot_required: { type: boolean }
+                  window:
+                    type: object
+                    properties:
+                      start: { type: string }
+                      end: { type: string }
+                      open: { type: boolean }
+                  apps:
+                    type: array
+                    items:
+                      type: object
+                      required: [id]
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        status: { type: string }
+                  apps_reported: { type: boolean }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2106,11 +2132,14 @@ paths:
         `step_up_not_available_to_tokens`), then the server: `404`, and `409`
         with `power_offline`, `power_update_only`, `power_agent_too_old`,
         `power_no_helper`, `power_disabled`, `power_busy` (one command at a time
-        per server) or `power_update_running`. The hub's own server also needs
-        `confirm_hub: true` (`400` `power_hub_confirm_required`), because the
-        dashboard goes away with it. Answers `202` once the root helper took the
-        request. Audited as `node_restart_requested`, `node_power_result` and,
-        for a refusal, `node_power_denied` with the reason. Send `{}` as the body.
+        per server, and one server at a time: another server that is restarting
+        gives `power_busy` too) or `power_update_running`. The hub's own server
+        also needs `confirm_hub: true` (`400` `power_hub_confirm_required`),
+        because the dashboard goes away with it, and is restarted last: while
+        another server is restarting it is refused with `power_busy`. Answers
+        `202` once the root helper took the request. Audited as
+        `node_restart_requested`, `node_power_result` and, for a refusal,
+        `node_power_denied` with the reason. Send `{}` as the body.
       parameters:
         - $ref: "#/components/parameters/AgentID"
       requestBody:
