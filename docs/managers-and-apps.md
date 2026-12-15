@@ -58,7 +58,7 @@ The first column of each row is the manager; the backends are the tools Regulus 
 | **UPS** | NUT | Clean shutdown, power-return wake-up. | #297 |
 | **System updates** | apt, dnf | The operating system's packages. **Not** Regulus's own updates ([updates](updates.md)). | #298 |
 | **Scheduled jobs** | systemd timers, cron | One list of what runs on a schedule on a server. | #299 |
-| **Virtual machines** | libvirt (KVM) | For what containers cannot do. A decision "build or not" first. | #300 |
+| **Virtual machines** | libvirt (KVM) | For what containers cannot do. A VM is a resource of the host's agent, not a node; console only in v1. | #300, #632 |
 
 The design of the model itself (what a manager is in code, how a backend is detected and chosen, built in or plugin, privileged actions, guards for dangerous operations) is #287.
 
@@ -285,15 +285,14 @@ This resolves the first item of #113: the container runtime is a backend chosen 
 
 **Implementation issues.** (1) Observation of timers and the cron listing (backlog). (2) The list in the dashboard and the console, English and Italian (backlog). (3) Regulus-owned jobs for managers: the unit writer (backlog, with #295). (4) `job_failed` and `job_missed` conditions (with alerts). (5) Hub-side jobs shown in the same list (backlog).
 
-### Virtual machines (#300)
+### Virtual machines (#300, #632)
 
-**Decision: do not build, for now.** The question was whether virtual machines (libvirt with KVM) are needed, or whether containers and a separate node are enough. They are enough for what the project is for today:
+**Decision: build them, after the first stable release (#632, 2026-12-14).** The earlier decision of #300 was "do not build, for now"; the maintainer has now decided that VMs are wanted, in the **Backlog**. The full design is [Virtual machines](virtual-machines.md); this section keeps the place of the manager in the list.
 
-- A **container** covers the software the apps list needs (Plex, Radarr, Sonarr, TriliumNext, Jellyfin, Pi-hole…). What a container cannot do is another **operating system**, a Windows guest or a **router appliance**; those are rare for a home or small-office server and have a good answer in a **separate small machine** that Regulus manages as a node, like any other.
-- A virtual machine is a **large surface**: disks (the storage manager), networks and bridges (the firewall manager), backups of VM disks (the backup manager), live resources, hardware passthrough, and an image catalog. Each of those is already a manager that is not built yet; adding VMs first would multiply the work of all of them.
-- Nothing in the design **assumes containers are the only workload**: the container record of #113 says "machine or container", the managers are one list, and VM support can be added later as one more manager with libvirt as its backend and the same model (observe first, level 2 and 3 guards).
-
-**Revisit when:** someone needs a guest that no container or machine can replace, **and** the storage manager (#293), the firewall manager (#290) and the backup manager (#295) exist, because a VM is built on all three. There is **no implementation issue** and no milestone. A server without virtualization support (no `/dev/kvm`) would show it, if the manager is ever built.
+- **A VM is not a node.** The host's agent creates and controls it; no agent is installed inside the guest. The hub reaches it through the host, like a container.
+- **Backend: libvirt with KVM.** Observe first, then start/stop/delete and the console, then create from a signed image. The console (VNC or serial) is the only way to see and type inside the guest in v1; there is no guest agent.
+- **No hardware passthrough** in the initial scope. Disks and networks use the libvirt defaults in v1; the storage manager (#293), the firewall manager (#290) and the backup manager (#295) own the rest later, and the redundancy of #113 covers copies.
+- **Backlog, after `1.0.0`.** The implementation issues are listed in [Virtual machines](virtual-machines.md#order-of-the-work-and-the-implementation-issues); none has a milestone yet. A server without `/dev/kvm` shows the manager as unavailable, with the reason.
 
 
 ## What exists and what does not
@@ -305,7 +304,8 @@ This resolves the first item of #113: the container runtime is a backend chosen 
 | Apps: manifest, catalog, lifecycle | #288 | design agreed ([Apps](apps.md)), not implemented |
 | Container manager (Docker, Podman) | #289 | scope agreed, not implemented |
 | Firewall, VPN, wake | #290, #291, #292 | scope agreed, not implemented |
-| Storage, shares, backup, reverse proxy, UPS, system updates, scheduled jobs, virtual machines | #293 to #300 | scope agreed (#300: not built), backlog (no milestone) |
+| Storage, shares, backup, reverse proxy, UPS, system updates, scheduled jobs | #293 to #299 | scope agreed, backlog (no milestone) |
+| Virtual machines (libvirt/KVM) | #300, #632 | design agreed (#632), not built, backlog (no milestone) |
 | First apps | #301 | backlog |
 
 Milestones: the model, the apps, the container manager and the three managers named by the maintainer (firewall, VPN, wake) are in **M6**, because they define how plugins are used and need #261 (what a plugin can do) first. The other managers have no milestone yet.

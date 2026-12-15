@@ -1,8 +1,8 @@
 # Agent behaviour without a hub, and workloads on hubs (#111)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #111
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** NODE-1, NODE-2, NODE-3, NODE-8, SEC-10, ECO-2, ECO-3, ECO-4, UPD-1, UPD-7, UPD-8, UX-1, UX-2, UX-3, ENG-2, ENG-6
 
 The maintainer approved three answers on 2026-12-14 (comment on #111): the agent buffers metrics in a **bounded ring** while the hub is away; a module is allowed on a pure hub by a **`pure_hub_allowed` declaration in its manifest**, with resource limits and replication of its configuration; the `pure_hub` attribute **may change on an installed hub, but never to pure while workloads are still there**, and the administrator is told which ones to move (#986). This file records them, adds the inventory and the reconnection rules, and says what is not yet known. The inventory is proposed; each row says where it comes from. Guide: [hub-redundancy.md, section 9](../../../hub-redundancy.md#9-agents-without-a-hub-and-workloads-on-hubs-111).

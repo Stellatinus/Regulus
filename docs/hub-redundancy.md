@@ -120,7 +120,7 @@ Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-ki
 
 ## 6. Failure detection, terms and split-brain prevention ([#108](https://github.com/Stellatinus/Regulus/issues/108))
 
-*Status: designed; decision proposed in [0108](decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md). Not implemented ([#1088](https://github.com/Stellatinus/Regulus/issues/1088) to [#1091](https://github.com/Stellatinus/Regulus/issues/1091)); **no timing was measured**, on no network and on no Raspberry Pi.*
+*Status: designed and approved by the maintainer (2026-12-14); decision in [0108](decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md). Not implemented ([#1088](https://github.com/Stellatinus/Regulus/issues/1088) to [#1091](https://github.com/Stellatinus/Regulus/issues/1091)); **no timing was measured**, on no network and on no Raspberry Pi.*
 
 **Chosen by the maintainer (2026-12-14):** **policy B**: the redundant hub activates automatically **only when a majority of nodes report the active hub unreachable**; on a tie it stays standby and notifies the administrator; timings are configurable with conservative defaults; a hub that learns of a **higher term fences itself** (read-only) until reconciled. Partition-tolerant operation is not supported (NODE-2, [#113](https://github.com/Stellatinus/Regulus/issues/113)).
 
@@ -134,7 +134,7 @@ Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-ki
 
 ## 7. Changing the active hub ([#109](https://github.com/Stellatinus/Regulus/issues/109), [#977](https://github.com/Stellatinus/Regulus/issues/977))
 
-*Status: designed; the announcement, the convergence of offline nodes, the dashboard address and the clean start are proposed in [0109](decisions/redundancy/failover/0109-announcing-and-switching-the-active-hub.md); the planned switch is in #977. Not implemented ([#1092](https://github.com/Stellatinus/Regulus/issues/1092) to [#1096](https://github.com/Stellatinus/Regulus/issues/1096)); **the peer query is blocked on a decision** (how one node reaches another without a hub). No downtime was measured.*
+*Status: designed and approved by the maintainer (2026-12-14); the announcement, the convergence of offline nodes, the dashboard address and the clean start are decided in [0109](decisions/redundancy/failover/0109-announcing-and-switching-the-active-hub.md); the planned switch is in #977. Not implemented ([#1092](https://github.com/Stellatinus/Regulus/issues/1092) to [#1096](https://github.com/Stellatinus/Regulus/issues/1096)); **the peer query is blocked on a decision** (how one node reaches another without a hub). No downtime was measured.*
 
 **Chosen by the maintainer (2026-12-14), announcement:** a **signed push** over the stream the agent already has, the **ordered list of hub addresses** held by every agent, and a **signed peer query**; LAN broadcast is a hint only, always verified. **Dashboard address:** an **HTTP redirect from the old hub** when it is reachable, plus a **DNS name or floating-IP guide**; Regulus guarantees the redirect, not the address. **Clean replacement:** a new CA and a guided re-enrolment with an explicit warning. A node converges to the highest term it can verify; a node on an old protocol does not follow and is flagged. Rejected: MQTT.
 
@@ -207,7 +207,7 @@ sequenceDiagram
 
 ## 9. Agents without a hub, and workloads on hubs ([#111](https://github.com/Stellatinus/Regulus/issues/111))
 
-*Status: designed; decision proposed in [0111](decisions/redundancy/degraded/0111-agent-without-hub-and-workloads-on-hubs.md). Not implemented ([#1076](https://github.com/Stellatinus/Regulus/issues/1076) to [#1078](https://github.com/Stellatinus/Regulus/issues/1078)); the supported minimum of a pure hub is **not measured** ([#1080](https://github.com/Stellatinus/Regulus/issues/1080)).*
+*Status: designed and approved by the maintainer (2026-12-14); decision in [0111](decisions/redundancy/degraded/0111-agent-without-hub-and-workloads-on-hubs.md). Not implemented ([#1076](https://github.com/Stellatinus/Regulus/issues/1076) to [#1078](https://github.com/Stellatinus/Regulus/issues/1078)); the supported minimum of a pure hub is **not measured** ([#1080](https://github.com/Stellatinus/Regulus/issues/1080)).*
 
 **What an agent keeps and loses.** It keeps running everything on its node (containers and services), the local console and `regulus status`. It loses what needs a hub: the dashboard and the API, new enrollments and certificate renewals, updates (an agent **never** updates itself, UPD-7 and UPD-8), commands such as privileged actions, the terminal and power, plugins (they run on hubs only), alerts. Metrics are kept in a bounded ring (360 reports, 512 KiB, as in #334) and sent again when a hub is back. The decision has the whole inventory with the source of each row.
 

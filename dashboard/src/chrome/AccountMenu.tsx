@@ -1,12 +1,30 @@
 import { useEffect, useRef, useState } from "react";
+import { displayName, fetchProfile, pictureUrl, PROFILE_CHANGED_EVENT, type Profile } from "../api";
 import { useT } from "../i18n";
 import type { Session } from "../session";
-import { Button, icons, StatusBadge } from "../components";
+import { Avatar, Button, icons, StatusBadge } from "../components";
 
 export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
+  // The name and the picture of the account (#900). Without them, or while
+  // they load, the menu shows the username and its first letters, as before.
+  const [profile, setProfile] = useState<Profile | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const load = () =>
+      fetchProfile(controller.signal).then(
+        (p) => setProfile(p),
+        () => undefined,
+      );
+    void load();
+    window.addEventListener(PROFILE_CHANGED_EVENT, load);
+    return () => {
+      controller.abort();
+      window.removeEventListener(PROFILE_CHANGED_EVENT, load);
+    };
+  }, [user.username]);
 
   useEffect(() => {
     if (!open) return;
@@ -24,15 +42,15 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
     };
   }, [open]);
 
-  const initials = user.username.slice(0, 2);
+  const name = displayName(profile, user.username);
+  const initials = (profile?.first_name || profile?.last_name ? [profile.first_name, profile.last_name].filter(Boolean).map((n) => n.charAt(0)).join("").slice(0, 2) : user.username.slice(0, 2));
+  const picture = profile?.has_picture ? pictureUrl(profile.picture_version) : undefined;
   return (
     <div className="account-wrapper" ref={wrapper}>
-      <Button className="account-btn" aria-haspopup="true" aria-expanded={open} aria-label={t("nav.accountOf", { name: user.username, role: user.role })} onClick={() => setOpen((v) => !v)}>
-        <span className="account-avatar" aria-hidden="true">
-          {initials}
-        </span>
+      <Button className="account-btn" aria-haspopup="true" aria-expanded={open} aria-label={t("nav.accountOf", { name, role: user.role })} onClick={() => setOpen((v) => !v)}>
+        <Avatar size="sm" initials={initials} src={picture} />
         <span className="account-meta">
-          <span className="account-name">{user.username}</span>
+          <span className="account-name">{name}</span>
           <span className="account-role">{user.role}</span>
         </span>
         <span className="account-chevron">{icons.chevron}</span>
@@ -40,10 +58,11 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
       <div className={`floating-menu account-dropdown${open ? " open" : ""}`} role="menu" aria-hidden={!open}>
         <div className="account-card">
           <div className="account-card-top">
-            <span className="account-avatar" aria-hidden="true">
-              {initials}
-            </span>
-            <div className="account-card-title">{user.username}</div>
+            <Avatar size="sm" initials={initials} src={picture} />
+            <div className="account-card-title">
+              {name}
+              {name !== user.username && <div className="account-card-handle mono muted">@{user.username}</div>}
+            </div>
           </div>
           <div className="account-card-badge-row">
             <span>{t("shell.accessLevel")}</span>

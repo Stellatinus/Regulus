@@ -376,6 +376,49 @@ describe("UsersPage", () => {
     expect(within(dialog).getByText("eve@example.com")).toBeInTheDocument();
   });
 
+  it("shows the name, the picture and the email of each account, and edits another account's profile (#900)", async () => {
+    let gina: User = { ...viewer, username: "gina", first_name: "Gina", last_name: "Rossi", email: "gina@example.org", has_picture: true, picture_version: 7 };
+    const calls = mockHub({
+      "GET /api/users": () => ({ data: [admin, gina] }),
+      "GET /api/audit?limit=100": () => ({ data: [] }),
+      "PATCH /api/users/gina/profile": () => {
+        gina = { ...gina, first_name: "Gina", last_name: "Bianchi" };
+        return { data: { first_name: "Gina", last_name: "Bianchi", email: "gina@example.org", has_picture: true } };
+      },
+      "DELETE /api/users/gina/picture": () => {
+        gina = { ...gina, has_picture: false };
+        return { status: 204, data: undefined };
+      },
+    });
+    renderAs(admin, <UsersPage />);
+    // The name with the username as the handle, the email column and the picture.
+    await screen.findByText("Gina Rossi");
+    const row = screen.getByText("Gina Rossi").closest("tr")!;
+    expect(within(row).getByText("@gina")).toBeInTheDocument();
+    expect(within(row).getByText("gina@example.org")).toBeInTheDocument();
+    expect(row.querySelector("img")).toHaveAttribute("src", "/api/users/gina/picture?v=7");
+    // An account with no names shows its username, and no handle next to it.
+    const adminRow = screen.getByText("admin (you)").closest("tr")!;
+    expect(within(adminRow).queryByText("@admin")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(within(row).getByRole("button", { name: "Actions for gina" }));
+    await user.click(within(row).getByRole("button", { name: "Edit profile" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit the profile of gina" });
+    const last = within(dialog).getByLabelText("Last name");
+    await user.clear(last);
+    await user.type(last, "Bianchi");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH" && c.path === "/api/users/gina/profile")?.body).toEqual({ first_name: "Gina", last_name: "Bianchi", email: "gina@example.org" }));
+    await screen.findByText("Gina Bianchi");
+
+    // Remove picture, from the same dialog.
+    await user.click(within(screen.getByText("Gina Bianchi").closest("tr")!).getByRole("button", { name: "Actions for gina" }));
+    await user.click(screen.getByRole("button", { name: "Edit profile" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Remove the picture of gina" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.path === "/api/users/gina/picture")).toBe(true));
+  });
+
   it("creates a user and reloads the list", async () => {
     let users = [admin];
     const calls = mockHub({

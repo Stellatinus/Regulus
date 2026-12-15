@@ -100,3 +100,10 @@ details.row-menu[open] > .row-actions {
   align-items: stretch;
   margin-top: 6px;
 }
+
+/* The account cell of the Accounts table: the small picture and the name (#900). */
+.user-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

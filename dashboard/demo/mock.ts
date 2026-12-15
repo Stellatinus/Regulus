@@ -249,7 +249,7 @@ const ME = {
 };
 const USERS = [
   ME,
-  { username: "giulia", role: "operator", created_at: iso(BOOT + 86400_000), disabled: false, two_factor: true },
+  { username: "giulia", role: "operator", created_at: iso(BOOT + 86400_000), disabled: false, two_factor: true, first_name: "Giulia", last_name: "Conti", email: "giulia@example.org", has_picture: false },
   { username: "marco", role: "viewer", created_at: iso(BOOT + 3 * 86400_000), disabled: false, two_factor: false },
   { username: "old-intern", role: "viewer", created_at: iso(BOOT + 4 * 86400_000), disabled: true, two_factor: false },
 ];
@@ -379,7 +379,8 @@ function route(method: string, url: URL, body: unknown): Response {
     const n = NODES.find((x) => x.id === decodeURIComponent(m![1]));
     return n ? json(agentOf(n)) : json({ error: "not found" }, 404);
   }
-  if (p === "/api/users") return json(USERS);
+  if (p === "/api/users") return json(USERS.map((u) => (u.username === "admin" ? { ...u, first_name: "Giacomo", last_name: "Moretti", email: "giacomo@example.org", has_picture: false } : u)));
+  if (p === "/api/account/profile") return json({ first_name: "Giacomo", last_name: "Moretti", email: "giacomo@example.org", has_picture: false });
   if (p === "/api/roles")
     return json({
       permissions: PERMISSIONS,
@@ -403,7 +404,11 @@ function route(method: string, url: URL, body: unknown): Response {
   if (p === "/api/agents/listener") return json({ address: "0.0.0.0:8443", enabled: true });
   if (p === "/api/certificates")
     return json({ ca: { not_after: iso(now() + 3000 * 86400_000), days_left: 3000 }, ends: [], agents_unknown: 0, warn_days: 30, warnings: [] });
-  if (p === "/api/plugins") return json({ hub: { enabled: true, plugins: [] } });
+  if (p === "/api/plugins") return json({ hub: { enabled: true, plugins: [
+    { id: "disks", version: "0.4.1", state: "loaded", restarts: 0, since: new Date(Date.now() - 3 * 86400_000).toISOString() },
+    { id: "example-hello", version: "0.1.0", state: "running", restarts: 0, since: new Date(Date.now() - 3600_000).toISOString() },
+    { id: "uptime-monitor", version: "1.2.0", state: "failed", restarts: 5, last_error: "exit status 1", since: new Date(Date.now() - 600_000).toISOString() },
+  ] } });
   if (p === "/api/plugins/ui") return json([]);
   if (p === "/api/store") return json({ sources: [], plugins: [], apps: [] });
   if (p === "/api/store/progress") return json({ active: [] });
