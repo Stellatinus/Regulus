@@ -288,7 +288,9 @@ func TestAgentRestartedDuringAnOutageReplaysWhatItCollected(t *testing.T) {
 		}
 	}
 	stop()
-	<-done
+	if err := <-done; err != nil {
+		t.Fatalf("Run after cancel = %v, want nil", err)
+	}
 	if loadReplayWindow(dir) != time.Hour {
 		t.Fatal("the window offered by the hub was not kept")
 	}
