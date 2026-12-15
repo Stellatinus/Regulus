@@ -21,6 +21,7 @@ export const updates = {
   "updates.version.availableVersion": "Version {version}",
   "updates.version.isAvailable": "is available.",
   "updates.version.releasePage": "Release page",
+  "updates.version.notesEnglish": "The release notes are written in English.",
   "updates.version.upToDate":
     "Regulus is up to date: the newest {channel} release is {version}.",
   "updates.version.noRelease": "The release server lists no {channel} release.",

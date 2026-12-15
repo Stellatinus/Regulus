@@ -64,7 +64,12 @@ export function Version({
                   </>
                 )}
               </p>
-              {latest.notes && <pre className="notes">{latest.notes}</pre>}
+              {latest.notes && (
+                <>
+                  <pre className="notes">{latest.notes}</pre>
+                  <p className="muted">{t("updates.version.notesEnglish")}</p>
+                </>
+              )}
             </div>
           ) : (
             status.release_build &&
