@@ -2418,6 +2418,8 @@ export interface StoreVersion {
   permissions?: StorePermission[];
   provides?: string[];
   needs?: Array<string | { capability: string; optional?: boolean }>;
+  // Non-optional needs no installed plugin provides (#518); absent on an older hub.
+  unmet_needs?: string[];
   yanked: boolean;
 }
 
@@ -2430,7 +2432,7 @@ export interface StorePlugin {
   homepage?: string;
   kind?: string;
   audience?: string;
-  installed: { version: string } | null;
+  installed: { version: string; previous?: string; pinned?: boolean } | null;
   latest: string | null;
   versions: StoreVersion[];
 }
@@ -2491,21 +2493,23 @@ export interface StoreCatalog {
 export const fetchStore = (signal?: AbortSignal) =>
   request<StoreCatalog>("GET", "/api/store", undefined, signal);
 
-// Where the install, update or removal in progress is, or how the last one
-// ended (GET /api/store/progress, kept by the hub for a minute): the same for
-// every administrator and after a reload of the page (#530). `step` is one of
-// downloading, verifying, installing, removing (testing and rolling_back are
-// reserved and not reported yet); `percent` is 0 to 100 only while the size is
-// known and -1 otherwise. A failed one has the codes of the install answers.
+// Where the install, update, removal or rollback in progress is, or how the
+// last one ended (GET /api/store/progress, kept by the hub for a minute): the
+// same for every administrator and after a reload of the page (#530). `step`
+// is one of downloading, verifying, installing, removing, testing or
+// rolling_back; `percent` is 0 to 100 only while the size is known and -1
+// otherwise. A failed one has the codes of the install answers, with `args`
+// for the parameters of the code (#518).
 export interface StoreProgress {
   plugin: string;
-  action: "install" | "update" | "remove";
+  action: "install" | "update" | "remove" | "rollback";
   version?: string;
   state: "running" | "done" | "failed";
   step?: string;
   percent: number;
   code?: string;
   helper_code?: string;
+  args?: Record<string, string>;
   message?: string;
   started_at: string;
   at: string;
@@ -2519,10 +2523,11 @@ export const fetchStoreProgress = (signal?: AbortSignal) =>
     signal,
   );
 
-// What the hub answers when a store action worked (install, update, remove).
+// What the hub answers when a store action worked (install, update, remove,
+// rollback, pin, unpin, repair).
 export interface StoreActionResult {
   plugin: string;
-  action: "install" | "update" | "remove" | "repair";
+  action: "install" | "update" | "remove" | "rollback" | "pin" | "unpin" | "repair";
   version?: string;
   from?: string;
   source?: string;
@@ -2575,6 +2580,31 @@ export const removeStorePlugin = (id: string) =>
   request<StoreActionResult>(
     "DELETE",
     `/api/store/plugins/${encodeURIComponent(id)}`,
+    {},
+  );
+
+// Switches a plugin back to the version kept on disk (#517). Needs
+// plugins.manage and a recent proof of the password.
+export const rollbackStorePlugin = (id: string) =>
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/rollback`,
+    {},
+  );
+
+// Pins the installed version so updates and rollbacks leave it alone, or
+// unpins it (#517). Needs plugins.manage; no proof of the password.
+export const pinStorePlugin = (id: string) =>
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/pin`,
+    {},
+  );
+
+export const unpinStorePlugin = (id: string) =>
+  request<StoreActionResult>(
+    "DELETE",
+    `/api/store/plugins/${encodeURIComponent(id)}/pin`,
     {},
   );
 

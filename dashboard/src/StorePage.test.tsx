@@ -656,6 +656,113 @@ describe("step-up", () => {
     expect(await screen.findByRole("alert", { hidden: true })).toHaveTextContent(/Not removed:/);
     remove();
   });
+
+  it("shows an unmet need, names the plugins that offer it and keeps Install off (#518)", async () => {
+    const data: StoreCatalog = {
+      ...catalog,
+      plugins: [
+        {
+          ...catalog.plugins[0]!,
+          id: "hello-guest",
+          name: "Hello guest",
+          installed: null,
+          latest: "0.1.0",
+          versions: [{ version: "0.1.0", channel: "stable", compatible: true, yanked: false, needs: [{ capability: "hello.greet@1" }], unmet_needs: ["hello.greet@1"] }],
+        },
+        {
+          ...catalog.plugins[1]!,
+          installed: null,
+          latest: "0.1.0",
+          versions: [{ version: "0.1.0", channel: "stable", compatible: true, yanked: false, provides: ["hello.greet@1"] }],
+        },
+      ],
+    };
+    mock({ "GET /api/store": { body: data } });
+    renderPage();
+    expect(await screen.findByText("Missing requirements")).toBeInTheDocument();
+    expect(screen.getByText(/Offered by: Hello world/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install: Hello guest" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Install: Hello world" })).toBeEnabled();
+  });
+
+  it("rolls a plugin back to the previous version after a confirmation (#517)", async () => {
+    const u = userEvent.setup();
+    const data: StoreCatalog = {
+      ...catalog,
+      plugins: [
+        {
+          ...catalog.plugins[1]!,
+          installed: { version: "0.2.0", previous: "0.1.0" },
+          latest: "0.2.0",
+          versions: [{ version: "0.2.0", channel: "stable", compatible: true, yanked: false }],
+        },
+      ],
+    };
+    const fetch = mock({
+      "GET /api/store": { body: data },
+      "POST /api/store/plugins/hello-world/rollback": { body: { plugin: "hello-world", action: "rollback", version: "0.1.0", from: "0.2.0" } },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Information about Hello world" }));
+    await u.click(screen.getByRole("button", { name: "Roll back to 0.1.0", hidden: true }));
+    expect(screen.getByRole("alertdialog", { name: "Roll Hello world back to version 0.1.0?" })).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Roll back Hello world", hidden: true }));
+    expect(await screen.findByText("Hello world was rolled back to version 0.1.0.")).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url, init]) => url === "/api/store/plugins/hello-world/rollback" && init?.method === "POST")).toBe(true);
+  });
+
+  it("pins and unpins the installed version from the description (#517)", async () => {
+    const u = userEvent.setup();
+    const data: StoreCatalog = {
+      ...catalog,
+      plugins: [
+        {
+          ...catalog.plugins[1]!,
+          installed: { version: "0.2.0", previous: "0.1.0" },
+          latest: "0.3.0",
+          versions: [
+            { version: "0.3.0", channel: "stable", compatible: true, yanked: false },
+            { version: "0.2.0", channel: "stable", compatible: true, yanked: false },
+          ],
+        },
+      ],
+    };
+    const fetch = mock({
+      "GET /api/store": { body: data },
+      "POST /api/store/plugins/hello-world/pin": { body: { plugin: "hello-world", action: "pin", version: "0.2.0" } },
+      "DELETE /api/store/plugins/hello-world/pin": { body: { plugin: "hello-world", action: "unpin", version: "0.2.0" } },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Information about Hello world" }));
+    await u.click(screen.getByRole("button", { name: "Pin version", hidden: true }));
+    expect(await screen.findByText("Hello world is pinned to version 0.2.0.")).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([url, init]) => url === "/api/store/plugins/hello-world/pin" && init?.method === "POST")).toBe(true);
+  });
+
+  it("shows a pinned plugin, with Update and Roll back off (#517)", async () => {
+    const data: StoreCatalog = {
+      ...catalog,
+      plugins: [
+        {
+          ...catalog.plugins[1]!,
+          installed: { version: "0.2.0", previous: "0.1.0", pinned: true },
+          latest: "0.3.0",
+          versions: [
+            { version: "0.3.0", channel: "stable", compatible: true, yanked: false },
+            { version: "0.2.0", channel: "stable", compatible: true, yanked: false },
+          ],
+        },
+      ],
+    };
+    mock({ "GET /api/store": { body: data } });
+    renderPage();
+    expect(await screen.findByText(/pinned/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Information about Hello world" }));
+    expect(screen.getByText("Pinned to version 0.2.0. Update and rollback are off until it is unpinned.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update to 0.3.0", hidden: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Roll back to 0.1.0", hidden: true })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Unpin", hidden: true })).toBeEnabled();
+  });
 });
 
 describe("storeErrorText", () => {
@@ -663,10 +770,26 @@ describe("storeErrorText", () => {
   it("maps every code and helper code to a text of the catalog", () => {
     const codes = ["plugin_not_found", "not_installed", "source_unknown", "already_installed", "up_to_date", "source_ambiguous", "no_source", "plugins_off", "busy", "no_compatible_version", "version_not_offered", "source_unavailable", "download_failed", "helper_timeout"];
     for (const c of codes) expect(storeErrorText(t as never, new ApiError(409, "x", c))).toBe(`store.error.${c}`);
-    const helper = ["not_verified", "checksum", "incompatible", "yanked", "unsafe_package", "bad_manifest", "already_installed", "not_installed", "source_mismatch", "hand_installed", "plugins_dir", "internal"];
+    const helper = ["not_verified", "checksum", "incompatible", "yanked", "unsafe_package", "bad_manifest", "already_installed", "not_installed", "source_mismatch", "hand_installed", "plugins_dir", "needs_unmet", "required_by", "dependency_cycle", "no_previous_version", "internal"];
     for (const h of helper) expect(storeErrorText(t as never, new ApiError(422, "x", "helper_failed", undefined, undefined, { helper_code: h }))).toBe(`store.error.helper.${h}`);
     expect(storeErrorText(t as never, new ApiError(422, "x", "helper_failed", undefined, undefined, { helper_code: "new" }))).toContain("store.error.helper_failed");
     expect(storeErrorText(t as never, new ApiError(500, "the hub's text", "other"))).toBe("the hub's text");
+    // The codes of the requirements and of a rollback carry their arguments (#517, #518).
+    expect(storeErrorText(t as never, new ApiError(409, "x", "needs_unmet", undefined, undefined, { plugin: "hello-guest", missing: "hello.greet@1" }))).toBe(
+      'store.error.needs_unmet{"plugin":"hello-guest","missing":"hello.greet@1"}',
+    );
+    expect(storeErrorText(t as never, new ApiError(409, "x", "required_by", undefined, undefined, { plugin: "hello-world", dependents: "hello-guest", capabilities: "hello.greet@1" }))).toBe(
+      'store.error.required_by{"plugin":"hello-world","dependents":"hello-guest","capabilities":"hello.greet@1"}',
+    );
+    expect(storeErrorText(t as never, new ApiError(409, "x", "plugin_pinned", undefined, undefined, { plugin: "hello-world", version: "0.2.0" }))).toBe(
+      'store.error.plugin_pinned{"plugin":"hello-world","version":"0.2.0"}',
+    );
+    expect(storeErrorText(t as never, new ApiError(422, "x", "rollback_unhealthy", undefined, undefined, { version: "0.1.0", reason: "boom", restored: "0.2.0" }))).toBe(
+      'store.error.rollback_unhealthy{"version":"0.1.0","reason":"boom","restored":"0.2.0"}',
+    );
+    expect(storeErrorText(t as never, new ApiError(422, "x", "rollback_unhealthy", undefined, undefined, { version: "0.1.0", reason: "boom" }))).toBe(
+      'store.error.rollback_unhealthy_unrestored{"version":"0.1.0","reason":"boom"}',
+    );
   });
 });
 

@@ -56,6 +56,10 @@ const (
 	// Version is empty and LastError says why. It is never started, and it is
 	// listed by every role, since its manifest cannot say which it is for.
 	StateInvalid = "invalid"
+	// StateUnmet: a plugin whose non-optional needs are not provided by an
+	// installed plugin (#518). It is never started and LastError names the
+	// missing capability.
+	StateUnmet = "unmet"
 )
 
 // Status is the state of one plugin.
@@ -155,6 +159,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	if err := os.MkdirAll(s.RunDir, 0o700); err != nil {
 		return err
 	}
+	allReqs := make([]Requirement, 0, len(found))
+	for _, f := range found {
+		allReqs = append(allReqs, RequirementOf(f.Manifest))
+	}
 	var wg sync.WaitGroup
 	for _, f := range found {
 		prog := f.Manifest.Program(s.Role)
@@ -164,6 +172,12 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		if err := f.Manifest.Compatible(s.CoreVersion); err != nil {
 			s.set(f.Manifest, func(st *Status) { st.State, st.LastError = StateIncompatible, err.Error() })
 			s.Log.Warn("a plugin cannot run on this Regulus", "plugin", f.Manifest.ID, "version", f.Manifest.Version, "err", err)
+			continue
+		}
+		if missing := MissingNeeds(RequirementOf(f.Manifest), allReqs); len(missing) > 0 {
+			msg := "needs " + strings.Join(missing, ", ") + ", which no installed plugin provides"
+			s.set(f.Manifest, func(st *Status) { st.State, st.LastError = StateUnmet, msg })
+			s.Log.Warn("a plugin needs a capability that is not installed", "plugin", f.Manifest.ID, "version", f.Manifest.Version, "missing", strings.Join(missing, ", "))
 			continue
 		}
 		if prog == nil {

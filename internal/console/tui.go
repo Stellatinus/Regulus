@@ -893,7 +893,7 @@ func (m Model) pluginsBody() []string {
 		switch p.State {
 		case plugin.StateRunning, plugin.StateLoaded:
 			style = goodStyle
-		case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid:
+		case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid, plugin.StateUnmet:
 			style = badStyle
 		}
 		line := fmt.Sprintf("   %-20s %-10s %s  %s %d", p.ID, p.Version, style.Render(fmt.Sprintf("%-14s", pluginState(p.State))), T.PluginRestarts, p.Restarts)

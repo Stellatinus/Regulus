@@ -413,7 +413,7 @@ func healthChecks(snap Snapshot, cfg config.Config, fetchErr error) []Check {
 		var bad []Plugin
 		for _, p := range snap.Plugins {
 			switch p.State {
-			case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid:
+			case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid, plugin.StateUnmet:
 				bad = append(bad, p)
 			}
 		}

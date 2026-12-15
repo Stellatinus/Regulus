@@ -149,6 +149,7 @@ type strs struct {
 	Plugins, NoPlugins, PluginRestarts                            string
 	PluginStarting, PluginRunning, PluginRestarting               string
 	PluginFailed, PluginIncompatible, PluginStopped, PluginLoaded string
+	PluginUnmet                                                   string
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab and the invalid state (#319). PlgOK
@@ -434,6 +435,7 @@ var en = strs{
 	PluginRestarting:   "restarting",
 	PluginFailed:       "failed",
 	PluginIncompatible: "incompatible",
+	PluginUnmet:        "unmet",
 	PluginStopped:      "stopped",
 	PluginLoaded:       "installed",
 	// --- end of the plugins block.
@@ -455,7 +457,7 @@ var en = strs{
 	LANFail:      "the hub does not answer on %s: check the listen setting and that the service runs",
 	// --- end of the network reachability block.
 	ChkPlugins: "Plugins",
-	PlgOK:      "%d plugins of the hub, none failed or invalid",
+	PlgOK:      "%d plugins of the hub, none failed, incompatible, invalid or unmet",
 	PlgProblem: "no plugin runs: %s",
 	PlgBad:     "need a look (see the Status tab): %s",
 	// --- end of the plugin health block.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, can, fetchStore, fetchStoreProgress, installStorePlugin, notifyPluginsChanged, removeStorePlugin, repairStorePlugin, updateStorePlugin, type StoreProgress, type StorePlugin } from "../api";
+import { ApiError, can, fetchStore, fetchStoreProgress, installStorePlugin, notifyPluginsChanged, pinStorePlugin, removeStorePlugin, repairStorePlugin, rollbackStorePlugin, unpinStorePlugin, updateStorePlugin, type StoreActionResult, type StoreProgress, type StorePlugin } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
 import { StoreApps, STORE_APPS_PERMISSION, offeredApp } from "../StoreApps";
@@ -46,14 +46,14 @@ export function StorePage() {
       setNotice(null);
       setRemote(null);
       try {
-        const call =
-          action === "install"
-            ? installStorePlugin(p.id, { version, source: p.source })
-            : action === "update"
-              ? updateStorePlugin(p.id, version)
-              : action === "repair"
-                ? repairStorePlugin(p.id)
-                : removeStorePlugin(p.id);
+        let call: Promise<StoreActionResult>;
+        if (action === "install") call = installStorePlugin(p.id, { version, source: p.source });
+        else if (action === "update") call = updateStorePlugin(p.id, version);
+        else if (action === "repair") call = repairStorePlugin(p.id);
+        else if (action === "rollback") call = rollbackStorePlugin(p.id);
+        else if (action === "pin") call = pinStorePlugin(p.id);
+        else if (action === "unpin") call = unpinStorePlugin(p.id);
+        else call = removeStorePlugin(p.id);
         // The hub waits two minutes for its helper and answers; if no answer
         // comes at all the dialog must still end (#524).
         const r = await withDeadline(call, ANSWER_DEADLINE_MS);
@@ -63,7 +63,15 @@ export function StorePage() {
         notifyPluginsChanged();
         setReload((n) => n + 1);
       } catch (err) {
-        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed", repair: "store.repairFailed" };
+        const failed: Record<Action, MessageKey> = {
+          install: "store.installFailed",
+          update: "store.updateFailed",
+          remove: "store.removeFailed",
+          repair: "store.repairFailed",
+          rollback: "store.rollbackFailed",
+          pin: "store.pinFailed",
+          unpin: "store.unpinFailed",
+        };
         const message = err instanceof NoAnswer ? t("store.error.noAnswer") : storeErrorText(t, err);
         setNotice({ kind: "error", text: t(failed[action], { message }) });
       } finally {
@@ -254,6 +262,7 @@ export function StorePage() {
                     <PluginCard
                       key={p.id}
                       plugin={p}
+                      plugins={plugins}
                       canInstall={canInstall}
                       working={current}
                       progress={!detail && current?.id === p.id ? shownProgress : undefined}
@@ -292,7 +301,7 @@ export function StorePage() {
         />
       )}
       {detail && (
-        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
+        <Detail plugin={detail} plugins={plugins} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
       )}
     </div>
   );

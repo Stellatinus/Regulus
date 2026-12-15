@@ -33,6 +33,8 @@ scrape_configs:
 | `regulus_stream_clients` | gauge | dashboard streams (WebSockets) open now |
 | `regulus_reports_received_total` | counter | reports accepted from agents (use `rate()` for the report rate) |
 | `regulus_reports_rejected_total` | counter | reports dropped because the agent sent them faster than the interval |
+| `regulus_reports_replayed_total` | counter | replayed reports accepted into the stored history |
+| `regulus_reports_replay_dropped_total` | counter | replayed reports dropped (this hub offers no replay, the report is outside the window or its minute has live reports, or the session replay limits were reached) |
 | `regulus_database_up` | gauge | 1 while the database answers |
 | `regulus_database_read_seconds` | gauge | duration of the last database check (a ping, every 15 s); absent until measured |
 | `regulus_database_write_seconds` | gauge | duration of the last write of agent presence (about once a minute per connected agent); absent until a write happened |
@@ -43,7 +45,7 @@ scrape_configs:
 | `regulus_certificate_agents_unknown` | gauge | agents whose certificate end the hub does not know yet |
 | `regulus_certificate_legacy_agents` | gauge | connected agents on a certificate without a kind (#322) |
 
-Replayed reports (an agent sending again what it collected while the hub was away, #334) are counted in neither `regulus_reports_received_total` nor `regulus_reports_rejected_total`: they go to the stored history only.
+Replayed reports (an agent sending again what it collected while the hub was away, #334) are counted in neither `regulus_reports_received_total` nor `regulus_reports_rejected_total`: they go to the stored history only, and `regulus_reports_replayed_total` counts the ones accepted while `regulus_reports_replay_dropped_total` counts the ones dropped (#935).
 
 The counters live as long as the hub process: they start from 0 at every restart, which Prometheus handles as a counter reset.
 

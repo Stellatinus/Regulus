@@ -3425,9 +3425,11 @@ paths:
         signature of the index and the package again, unpacks it under
         `plugins_dir/<id>/<version>/` and switches `plugins_dir/<id>/current`.
         The request waits for the helper (up to two minutes) and answers when it
-        is done. A refusal has a stable `code`, see `StoreError`. Plugins must be
-        on (`plugins_dir`) and the helper unit enabled. Recorded in the audit log.
-        See docs/plugins/store.md.
+        is done. A refusal has a stable `code`, see `StoreError`: every
+        non-optional `needs` must be provided by an installed plugin at the same
+        major (`409` `needs_unmet`), and a requirement cycle is refused (`409`
+        `dependency_cycle`, #518). Plugins must be on (`plugins_dir`) and the
+        helper unit enabled. Recorded in the audit log. See docs/plugins/store.md.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -3461,7 +3463,11 @@ paths:
         Installs a newer version of an installed plugin, from the source it was
         installed from and no other (`409` `no_source` for a plugin put in the
         plugins directory by hand). The newest offered version is used unless
-        `version` is given; `409` `up_to_date` when there is nothing newer. The
+        `version` is given; `409` `up_to_date` when there is nothing newer; `409`
+        `plugin_pinned` when the plugin is pinned (#517). An update that stops
+        providing a capability another installed plugin needs is `409`
+        `required_by`, and one that would leave another plugin without a need or
+        create a cycle is `409` `needs_unmet` or `dependency_cycle` (#518). The
         previous version stays on disk. Same steps and answers as install.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -3498,8 +3504,10 @@ paths:
         state. `404` `not_installed` when there is nothing at the plugin's
         place on disk; a half-installed plugin, which the store cannot use, is
         removed all the same. Like every DELETE, POST and PUT it needs
-        `Content-Type: application/json`, so a body is required: send `{}` (#573). Nothing checks yet whether
-        another plugin needs it (requirements are not built).
+        `Content-Type: application/json`, so a body is required: send `{}` (#573).
+        `409` `required_by` when another installed plugin needs a capability
+        this plugin is the only provider of (#518). Removing a pinned plugin
+        clears its pin.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -3585,6 +3593,102 @@ paths:
         "422": { $ref: "#/components/responses/StoreRefused" }
         "502": { $ref: "#/components/responses/StoreRefused" }
         "504": { $ref: "#/components/responses/StoreRefused" }
+  /api/store/plugins/{id}/rollback:
+    post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [plugins]
+      summary: Roll a plugin back to the previous version (needs plugins.manage and a recent proof of the password)
+      description: |
+        Switches the plugin to the version kept on disk before the current one
+        (#517), through the root helper, and tests it like an update. Refused
+        with `409` `plugin_pinned` when the plugin is pinned, `409`
+        `no_previous_version` when nothing usable is kept, and `409`
+        `required_by`, `409` `needs_unmet` or `409` `dependency_cycle` when the
+        previous version would break the requirements of other plugins (#518).
+        A rollback that does not become healthy is undone (the current version
+        is put back) and answers `422` `rollback_unhealthy` with `args.version`,
+        `args.reason` and (when the restore worked) `args.restored`. Recorded
+        in the audit log (`plugin_rolled_back`, or `plugin_change_failed`).
+        Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Rolled back.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
+        "422": { $ref: "#/components/responses/StoreRefused" }
+        "502": { $ref: "#/components/responses/StoreRefused" }
+        "504": { $ref: "#/components/responses/StoreRefused" }
+  /api/store/plugins/{id}/pin:
+    post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [plugins]
+      summary: Pin the installed version of a plugin (needs plugins.manage)
+      description: |
+        Pins the installed version (#517): updates and rollbacks are refused
+        with `409` `plugin_pinned` until it is unpinned. Recorded in the audit
+        log (`plugin_pinned`) when the pin changes. Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Pinned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
+    delete:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [plugins]
+      summary: Unpin a plugin (needs plugins.manage)
+      description: |
+        Lets the plugin be updated or rolled back again (#517). Recorded in the
+        audit log (`plugin_unpinned`) when a pin was there. Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Unpinned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
   /api/stream:
     get:
       x-regulus-permission:
@@ -6138,7 +6242,10 @@ components:
               audience: { type: string, description: "admin (the default) or everyone: a hint for the dashboard, not a security boundary" }
               installed:
                 type: [object, "null"]
-                properties: { version: { type: string } }
+                properties:
+                  version: { type: string }
+                  previous: { type: string, description: "The version kept on disk to roll back to (#517)" }
+                  pinned: { type: boolean, description: "True when the plugin is pinned to its installed version (#517)" }
               latest: { type: [string, "null"] }
               versions:
                 type: array
@@ -6165,6 +6272,10 @@ components:
                         type: object
                         required: [capability]
                         properties: { capability: { type: string }, optional: { type: boolean } }
+                    unmet_needs:
+                      type: array
+                      items: { type: string }
+                      description: "Non-optional needs no installed plugin provides (#518)"
                     yanked: { type: boolean }
         apps:
           type: array
@@ -6216,7 +6327,7 @@ components:
         state:
           type: string
           description: One of these; an agent of a newer release may report another, shown as it is.
-          examples: [starting, running, restarting, failed, incompatible, stopped, loaded, invalid]
+          examples: [starting, running, restarting, failed, incompatible, stopped, loaded, invalid, unmet]
         restarts: { type: integer, description: "Times it was started again since the hub or agent started" }
         last_error:
           type: string

@@ -36,6 +36,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
 		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
+		{"POST", "/api/store/plugins/disks/rollback", map[string]any{}},
 		{"POST", "/api/backup", map[string]string{"passphrase": "a long enough passphrase"}},
 		{"POST", "/api/apps/runtime/install", map[string]any{}},
 		{"POST", "/api/apps/custom", map[string]string{"name": "x", "compose": "services: {}"}},

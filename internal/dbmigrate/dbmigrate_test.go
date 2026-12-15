@@ -172,13 +172,25 @@ func TestRunAndSwitchBothWays(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(src.DataDir, PendingFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Error("the prepared switch is still there")
 	}
+	if rec, ok := ReadMoveRecord(src.DataDir); !ok || rec.From == "" || rec.To != pg.Describe() || rec.Action != "switch" {
+		t.Errorf("move record after the switch = %+v (%v)", rec, ok)
+	}
 	// The way back: the untouched SQLite file.
-	if _, err := UseBackend(ctx, env, Target{Type: storage.TypeSQLite}, src.DataDir); err != nil {
+	if _, err := UseBackend(ctx, env, pg.Describe(), Target{Type: storage.TypeSQLite}, src.DataDir); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(env)
 	if !strings.Contains(string(b), "REGULUS_DATABASE_TYPE=sqlite") {
 		t.Errorf("env after the way back:\n%s", b)
+	}
+	if rec, ok := ReadMoveRecord(src.DataDir); !ok || rec.From != pg.Describe() || !strings.Contains(rec.To, "SQLite") {
+		t.Errorf("move record after the way back = %+v (%v)", rec, ok)
+	}
+	if err := RemoveMoveRecord(src.DataDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := ReadMoveRecord(src.DataDir); ok {
+		t.Error("move record still there after removal")
 	}
 
 	// A prepared switch whose target changed afterwards is refused.

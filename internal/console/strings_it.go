@@ -275,6 +275,7 @@ var it = strs{
 	PluginRestarting:   "in riavvio",
 	PluginFailed:       "fallito",
 	PluginIncompatible: "incompatibile",
+	PluginUnmet:        "requisiti mancanti",
 	PluginStopped:      "fermato",
 	PluginLoaded:       "installato",
 	// --- end of the plugins block.
@@ -296,7 +297,7 @@ var it = strs{
 	LANFail:      "l'hub non risponde su %s: controlla l'impostazione listen e che il servizio sia in esecuzione",
 	// --- fine del blocco sulla rete.
 	ChkPlugins: "Plugin",
-	PlgOK:      "%d plugin dell'hub, nessuno fallito o non valido",
+	PlgOK:      "%d plugin dell'hub, nessuno fallito, incompatibile, non valido o con requisiti mancanti",
 	PlgProblem: "nessun plugin è in esecuzione: %s",
 	PlgBad:     "da controllare (vedi la scheda Stato): %s",
 	// --- end of the plugin health block.

@@ -36,12 +36,14 @@ const STATE_LABEL: Record<string, MessageKey> = {
   stopped: "plugins.state.stopped",
   loaded: "plugins.state.loaded",
   invalid: "plugins.state.invalid",
+  unmet: "plugins.state.unmet",
 };
 
 const STATE_HINT: Record<string, MessageKey> = {
   failed: "plugins.state.failedHint",
   incompatible: "plugins.state.incompatibleHint",
   invalid: "plugins.state.invalidHint",
+  unmet: "plugins.state.unmetHint",
 };
 
 // The badge colour of a state (styles.css .status.*).
@@ -54,6 +56,7 @@ const STATE_CLASS: Record<string, StatusState> = {
   stopped: "off",
   loaded: "ok",
   invalid: "failed",
+  unmet: "incompatible",
 };
 
 // PluginsPage shows the state of the plugins of the hub (#262; plugins live on

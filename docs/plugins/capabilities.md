@@ -33,4 +33,4 @@ The names of the platform's own plugins are registered in this page, so that two
 
 `hello-guest` needs `hello.greet@1` and is the test of the requirement path; both fixtures are deleted once the first real plugin is released.
 
-Nothing of `needs` is checked by the hub yet: the manifest is validated (`regulus plugin check`, the store's helper) and the store refuses to install a plugin whose needs are not met (#518), which is the check this page feeds.
+The manifest is validated (`regulus plugin check`, the store's helper), and since #518 the store refuses an install or update whose needs are not met, a removal or change that would leave another plugin without a capability, and a cycle; the supervisor does not start a plugin with an unmet need. This page feeds those checks.

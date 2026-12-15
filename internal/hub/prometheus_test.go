@@ -102,6 +102,8 @@ func TestMetricsEndpointFormatAndFigures(t *testing.T) {
 	stats.reportReceived()
 	stats.reportReceived()
 	stats.reportRejected()
+	stats.reportReplayed()
+	stats.reportReplayDropped()
 	stats.streamOpened()
 	stats.dbRead(2 * time.Millisecond)
 	stats.dbWrite(5 * time.Millisecond)
@@ -137,6 +139,8 @@ func TestMetricsEndpointFormatAndFigures(t *testing.T) {
 		`regulus_stream_clients 1`,
 		`regulus_reports_received_total 2`,
 		`regulus_reports_rejected_total 1`,
+		`regulus_reports_replayed_total 1`,
+		`regulus_reports_replay_dropped_total 1`,
 		`regulus_database_up 1`,
 		`regulus_database_read_seconds 0.002`,
 		`regulus_database_write_seconds 0.005`,
