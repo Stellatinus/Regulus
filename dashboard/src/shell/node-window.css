@@ -115,6 +115,7 @@ button.node-close,
   grid-template-columns: minmax(0, 1fr);
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 18px;
 }
 

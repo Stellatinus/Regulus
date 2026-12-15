@@ -257,6 +257,15 @@ var it = strs{
 	CertRenewAgent: "I certificati degli agent non si rinnovano ancora da soli (#128): revoca il server e registralo di nuovo con un nuovo token.",
 	CertRenewCA:    "La CA non si rinnova ancora da sola (#128): una nuova CA vuol dire registrare di nuovo ogni agent.",
 
+	// Backup pianificati (#939).
+	Backup:         "Backup",
+	BackupOff:      "pianificazione spenta",
+	BackupOn:       "ogni giorno alle %s",
+	BackupLastOK:   "ultimo riuscito %s",
+	BackupLastFail: "ultimo fallito %s",
+	BackupNever:    "mai eseguito",
+	BackupNext:     "prossimo %s",
+
 	// --- Plugin dell'hub (#262).
 	Plugins:            "Plugin dell'hub",
 	NoPlugins:          "La directory dei plugin non contiene plugin per l'hub.",

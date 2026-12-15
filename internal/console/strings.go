@@ -139,6 +139,11 @@ type strs struct {
 	CertEnds, CertEnded             string
 	CertRenewAgent, CertRenewCA     string
 
+	// Scheduled backups (#939).
+	Backup, BackupOff, BackupOn  string
+	BackupLastOK, BackupLastFail string
+	BackupNever, BackupNext      string
+
 	// --- Plugins of the hub, on the Status tab (#262). Kept together so
 	// that other changes to this table do not touch these lines.
 	Plugins, NoPlugins, PluginRestarts                            string
@@ -410,6 +415,15 @@ var en = strs{
 	CertEnded:      "%s: ended on %s",
 	CertRenewAgent: "Agent certificates are not renewed automatically yet (#128): revoke the server and enroll it again with a new token.",
 	CertRenewCA:    "The CA is not renewed automatically yet (#128): a new CA means every agent must enroll again.",
+
+	// Scheduled backups (#939).
+	Backup:         "Backups",
+	BackupOff:      "scheduled off",
+	BackupOn:       "every day at %s",
+	BackupLastOK:   "last OK %s",
+	BackupLastFail: "last failed %s",
+	BackupNever:    "never run",
+	BackupNext:     "next %s",
 
 	// --- Plugins of the hub (#262).
 	Plugins:            "Plugins of the hub",

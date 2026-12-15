@@ -142,10 +142,14 @@ type Database struct {
 
 // Storage returns the settings in the form the storage package opens.
 func (c Config) Storage() storage.Config {
+	ssl := c.Database.SSLMode
+	if ssl == "" {
+		ssl = storage.DefaultSSLMode(c.Database.Host)
+	}
 	return storage.Config{
 		Type: c.Database.Type, DataDir: c.DataDir,
 		Host: c.Database.Host, Port: c.Database.Port, Name: c.Database.Name, User: c.Database.User,
-		Password: c.Database.Password, SSLMode: c.Database.SSLMode, SSLRootCert: c.Database.SSLRootCert,
+		Password: c.Database.Password, SSLMode: ssl, SSLRootCert: c.Database.SSLRootCert,
 		Schema: c.Database.Schema,
 	}
 }
@@ -341,6 +345,9 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 	if file == "" {
 		file = getenv("REGULUS_CONFIG")
 	}
+	// Distinguish an explicit sslmode in the file or environment from an
+	// omitted one, so Load() can default remote hosts to verify-full (#1042).
+	cfg.Database.SSLMode = ""
 	if file != "" {
 		if err := loadFile(file, &cfg); err != nil {
 			return Config{}, err
@@ -478,6 +485,9 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 		}
 	})
 
+	if cfg.Database.SSLMode == "" {
+		cfg.Database.SSLMode = storage.DefaultSSLMode(cfg.Database.Host)
+	}
 	cfg.Log.Level = strings.ToLower(cfg.Log.Level)
 	cfg.Log.Format = strings.ToLower(cfg.Log.Format)
 	if err := cfg.Validate(); err != nil {

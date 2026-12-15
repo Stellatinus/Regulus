@@ -68,6 +68,17 @@ type Status struct {
 	// does not send them.
 	UpdateLowerFrom string `json:"update_lower_from,omitempty"`
 	UpdateLowerTo   string `json:"update_lower_to,omitempty"`
+	// Backup is the hub's scheduled backup state (#939), or nil from an older hub.
+	Backup *BackupSummary `json:"backup,omitempty"`
+}
+
+// BackupSummary is the hub's scheduled backup state (#939).
+type BackupSummary struct {
+	Enabled bool       `json:"enabled"`
+	Time    string     `json:"time,omitempty"`
+	Next    *time.Time `json:"next,omitempty"`
+	LastAt  *time.Time `json:"last_at,omitempty"`
+	LastOK  bool       `json:"last_ok,omitempty"`
 }
 
 // Plugin is one plugin of the hub (docs/plugins/runtime.md).

@@ -1,10 +1,9 @@
 # Database: SQLite by default, PostgreSQL by configuration
 
 - **Status:** decided
-- **Issues:** none named in the heading (see the text)
+- **Issues:** #122, #1042
 - **Date:** 2026-11-28 (first in git history)
-- **Principles:** ARCH-1, ENG-7, SEC-6, UPD-5, ENG-1, UX-1
-- **Contradicts:** SEC-7, the default `sslmode` `prefer` falls back to an unencrypted connection without saying so (#1042)
+- **Principles:** ARCH-1, ENG-7, SEC-6, SEC-7, UPD-5, UPD-6, ENG-1, UX-1
 - **Moved from:** `docs/decisions.md`, "Database: SQLite by default, PostgreSQL by configuration" (#990)
 
 Done in #122. Choices, so they are not rediscovered:
@@ -17,7 +16,7 @@ Done in #122. Choices, so they are not rediscovered:
 - **Migrations on PostgreSQL:** transactional DDL; the same "refuse a newer schema" rule; a session **advisory lock** around the whole run. The `-- regulus:no-foreign-keys` mechanism is **not** needed there (the constraint is dropped in place), so it is ignored on PostgreSQL.
 - **Connections:** SQLite writes on one connection and the hub reads on a separate pool of 4 (#219, below). PostgreSQL uses a pool (10 open, 4 idle, 30 min lifetime, 5 min idle) and waits up to 60 s for the server at start. A running hub does not exit when the database goes away; it logs the change of state once and reports it in `regulus status` and the console and in the dashboard (#140): a banner fed by `GET /api/database`, a public endpoint with one boolean, because sessions live in the database and an endpoint that needs a login cannot report that the database is down. `/healthz` is deliberately unchanged (the installer, the smoke test and the update helper wait for `ok`). The banner texts were first in English and Italian in one file, waiting for the translation mechanism of #125; they are now catalog texts (`database.down`, `database.recovered`, `database.maintenance` in `dashboard/src/DatabaseBanner.tsx`, UX-1).
 - **Password:** environment only (`REGULUS_DATABASE_PASSWORD`, normally `/etc/regulus/regulus.env`, `0640 root:regulus`). It is deliberately **not** a YAML key (SEC-6), so `config.yaml` (which `regulus config set` rewrites and which may be copied around) can never hold it and the strict YAML parser rejects it. Shown as `********` when set.
-- **Open questions of the issue, answered:** minimum PostgreSQL **14** (Ubuntu 22.04; tests run on 14 and 16); default `sslmode` is **`prefer`** (works for a local server; `verify-full` plus `database.sslrootcert` for a remote one); schema is **`public` by default**, configurable with `database.schema` (which must exist).
+- **Open questions of the issue, answered:** minimum PostgreSQL **14** (Ubuntu 22.04; tests run on 14 and 16); default `sslmode` is **`verify-full`** for a remote host (SEC-7, #1042) and **`prefer`** only for loopback (`127.0.0.1`, `localhost`, `::1`) or when explicitly configured (existing installations keep what `regulus.env` sets, UPD-6); schema is **`public` by default**, configurable with `database.schema` (which must exist).
 - **Check command:** `regulus db check` (name confirmed here), see [Database](../../../database.md).
 - **CI:** a PostgreSQL service job runs the whole suite with `REGULUS_TEST_DATABASE_URL`; each test gets its own schema (`storagetest`).
 - **CI coverage (#141, partly):** the PostgreSQL job is a matrix over **14 and 16** (check names carry the version, for example `Go tests on PostgreSQL (14)`; a branch protection rule that requires the old name `Go tests on PostgreSQL` must be updated). A second job, `Go tests on PostgreSQL with TLS (verify-full)`, generates a CA and a certificate for `localhost` with openssl, starts `postgres:16` with `ssl=on` (key `0600`, uid 999) and runs `TestPostgresVerifyFull*` through `storage.Check` and `storage.Open`: the right CA connects over TLS; a wrong host name (127.0.0.1), a root that is not the issuer and a missing root file are refused; the password is not in any message. **Still not verified:** an install on a real VM, `apt` upgrading an existing PostgreSQL, a database on another host (real network, real certificate chain), `verify-ca`, and PostgreSQL versions other than 14 and 16. #141 stays open for those.

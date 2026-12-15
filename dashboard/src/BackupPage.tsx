@@ -212,6 +212,7 @@ function KeptBackups() {
           {t("settings.backupKept.protects")}
         </p>
         {status.postgres && !status.passphrase_set && <Notice kind="warn">{t("settings.backupKept.postgresNoPassphrase")}</Notice>}
+        {!status.postgres && status.updates_enabled === true && !status.passphrase_set && <Notice kind="warn">{t("settings.backupKept.updatesNoPassphrase")}</Notice>}
         <SettingRow id="backup-enabled" label={t("settings.backupKept.enabled")} hint={t("settings.backupKept.enabledHint")}>
           <Switch id="backup-enabled" checked={enabled} onChange={setEnabled} />
         </SettingRow>

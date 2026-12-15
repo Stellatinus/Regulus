@@ -1253,6 +1253,7 @@ export interface BackupStatus {
   schedule: { enabled: boolean; time: string; keep: number };
   passphrase_set: boolean;
   postgres: boolean;
+  updates_enabled?: boolean;
   last?: { at: string; ok: boolean; file?: string; size?: number };
   next?: string;
   files: KeptBackup[];

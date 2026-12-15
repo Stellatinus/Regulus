@@ -63,13 +63,14 @@ type BackupLast struct {
 
 // BackupStatus is what Settings → Backup shows.
 type BackupStatus struct {
-	Schedule      BackupSchedule        `json:"schedule"`
-	PassphraseSet bool                  `json:"passphrase_set"`
-	Postgres      bool                  `json:"postgres"`
-	Last          *BackupLast           `json:"last,omitempty"`
-	Next          *time.Time            `json:"next,omitempty"`
-	Files         []backup.StoredFile   `json:"files"`
-	Restore       *backup.RestoreResult `json:"restore,omitempty"`
+	Schedule       BackupSchedule        `json:"schedule"`
+	PassphraseSet  bool                  `json:"passphrase_set"`
+	Postgres       bool                  `json:"postgres"`
+	UpdatesEnabled bool                  `json:"updates_enabled"`
+	Last           *BackupLast           `json:"last,omitempty"`
+	Next           *time.Time            `json:"next,omitempty"`
+	Files          []backup.StoredFile   `json:"files"`
+	Restore        *backup.RestoreResult `json:"restore,omitempty"`
 	// RestorePending is set between the request of a restore and the restart.
 	RestorePending bool `json:"restore_pending"`
 }
@@ -149,7 +150,7 @@ func (h *Hub) BackupStatus(ctx context.Context) (BackupStatus, error) {
 	if err != nil {
 		return BackupStatus{}, err
 	}
-	st := BackupStatus{Schedule: s, Postgres: h.cfg.Storage().IsPostgres(), RestorePending: backup.Pending(h.cfg.DataDir)}
+	st := BackupStatus{Schedule: s, Postgres: h.cfg.Storage().IsPostgres(), UpdatesEnabled: h.updates != nil, RestorePending: backup.Pending(h.cfg.DataDir)}
 	v, ok, err := h.setting(ctx, settingBackupPassphrase)
 	if err != nil {
 		return BackupStatus{}, err

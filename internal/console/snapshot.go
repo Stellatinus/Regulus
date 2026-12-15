@@ -102,9 +102,10 @@ type Snapshot struct {
 	UpdateLowerTo   string `json:"update_lower_to,omitempty"`
 	// PluginsEnabled is true when the running hub has a plugins directory;
 	// Plugins is the state of its plugins and PluginsProblem why none runs.
-	PluginsEnabled bool     `json:"plugins_enabled,omitempty"`
-	PluginsProblem string   `json:"plugins_problem,omitempty"`
-	Plugins        []Plugin `json:"plugins,omitempty"`
+	PluginsEnabled bool                       `json:"plugins_enabled,omitempty"`
+	PluginsProblem string                     `json:"plugins_problem,omitempty"`
+	Plugins        []Plugin                   `json:"plugins,omitempty"`
+	Backup         *localstatus.BackupSummary `json:"backup,omitempty"`
 
 	Settings []config.Entry `json:"-"`
 	Health   []Check        `json:"health"`
@@ -303,6 +304,7 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 		snap.CertSoonest, snap.CertWarnings = live.CertSoonest, live.CertWarnings
 		snap.UpdateAvailable = live.UpdateAvailable
 		snap.UpdateLowerFrom, snap.UpdateLowerTo = live.UpdateLowerFrom, live.UpdateLowerTo
+		snap.Backup = live.Backup
 	}
 	snap.Health = healthChecks(snap, cfg, fetchErr)
 	if c, ok := certCheck(snap, sys.Now()); ok {

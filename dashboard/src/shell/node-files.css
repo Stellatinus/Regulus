@@ -4,6 +4,7 @@
   grid-template-columns: 360px minmax(0, 1fr);
   gap: 18px;
   min-height: 480px;
+  width: 100%;
   flex: 1;
 }
 

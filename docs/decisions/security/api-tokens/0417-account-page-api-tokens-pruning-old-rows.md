@@ -1,10 +1,9 @@
 # The Account page of the API tokens and the pruning of old rows (#417)
 
 - **Status:** decided
-- **Issues:** #417
+- **Issues:** #417, #1053
 - **Date:** 2026-11-30 (first in git history)
 - **Principles:** SEC-6, SEC-5, ARCH-6, SEC-10, ENG-1
-- **Contradicts:** ARCH-6, for `TOKEN_FORBIDDEN_PERMISSIONS` in `dashboard/src/api.ts`: it is a copy of `tokenForbidden` and no test fails when the two differ (#1053)
-- **Moved from:** `docs/decisions.md`, "The core's disk panel is reduced; page-only plugins are listed (0.4.1-beta.3, 2026-11-29)" (#990)
+- **Moved from:** `docs/decisions.md`, a bullet under "The core's disk panel is reduced; page-only plugins are listed (0.4.1-beta.3, 2026-11-29)" (#990)
 
 - **#417, the Account page of the API tokens and the pruning of old rows.** *Where:* in **Account and security** (a panel after the sessions), shown to `tokens.create` and `tokens.manage`; the issue says "Account → API tokens", and Account is that tab of Settings (`#/account` opens it). *The secret:* kept in component state only, shown in a box until the user dismisses it, never in the list, the address or `localStorage`; a reload loses it, as the hub designed ("shown once"). *The form offers what the hub accepts:* the user's own permissions minus `users.manage`, `roles.manage`, `tokens.manage`, `tokens.create` (the list is `TOKEN_FORBIDDEN_PERMISSIONS`, a copy of `tokenForbidden`; the hub still checks), with the read-only ones ticked (the hub's default). *Everybody's tokens:* a checkbox for `tokens.manage` (the API already has `?all=true`); a user with `tokens.manage` and no `tokens.create` sees only that list, since they cannot make one. *Pruning:* **30 days after a token ended** (`TokenRetention`; not at the moment it ends, because the owner and an administrator want to see "revoked" and "expired" for a while, and the audit log, kept 90 days, still has the events); an ended token is deleted by `Service.Run`, one `DELETE` an hour with the audit pruning, no batching (at most 50 usable tokens per user, and ended ones go within 30 days). The same token presented after its row is gone is an unknown token, not an expired one: the single `api_token_expired` event is therefore only for the first use within the 30 days. Tested with SQLite and PostgreSQL (`TestOldTokenRowsArePruned`); the page is tested against a mocked hub. **Not verified in a browser.**
