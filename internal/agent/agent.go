@@ -102,6 +102,11 @@ type Options struct {
 	// hub was away (replay.go, #334): 0 is DefaultReplayRing, a negative
 	// number keeps none.
 	ReplayRing int
+	// StateDir is the agent's data directory, where the replay window the last
+	// hub offered is kept (replay.go, #934), so that an agent restarted while
+	// its hub is away still collects reports to send again. Empty (the
+	// built-in agent, which is never apart from its hub) keeps nothing.
+	StateDir string
 	// Inventory turns on the inventory of the machine (inventory.go, #62).
 	// The zero value sends none and refuses InventoryRefresh.
 	Inventory InventoryOptions
@@ -181,6 +186,8 @@ type agent struct {
 	// up, and the metrics interval the hub last asked for (nanoseconds).
 	replay       replayRing
 	replayWindow atomic.Int64
+	// keptWindow is the window in StateDir (the session loop only).
+	keptWindow   time.Duration
 	online       atomic.Bool
 	metricsEvery atomic.Int64
 	// offline wakes collectOffline when a session ends.
@@ -248,6 +255,12 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		a.replay.max = DefaultReplayRing
 	}
 	if a.replay.max > 0 {
+		// What the last hub offered, before the first session: the agent may
+		// start while that hub is away (#934).
+		if w := loadReplayWindow(opts.StateDir); w > 0 {
+			a.replayWindow.Store(int64(w))
+			a.keptWindow = w
+		}
 		go a.collectOffline(ctx)
 	}
 	if opts.Apt.Enabled {
@@ -396,6 +409,14 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		a.replay.clear()
 	}
 	a.replayWindow.Store(int64(window))
+	if !updateOnly && a.replay.max > 0 && window != a.keptWindow {
+		// An update-only session says nothing about what the hub offers.
+		if err := saveReplayWindow(a.opts.StateDir, window); err != nil {
+			a.log.Warn("the replay window could not be kept; an agent restarted while the hub is away will not collect reports until it meets the hub again", "err", err)
+		} else {
+			a.keptWindow = window
+		}
+	}
 	a.online.Store(true)
 	defer func() {
 		a.online.Store(false)

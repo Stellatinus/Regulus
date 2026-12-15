@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -222,5 +224,176 @@ func TestAgentDoesNotReplayToAHubWithoutAWindow(t *testing.T) {
 	// pause, a few live in the second.
 	if n := c.n.Load(); n > 20 {
 		t.Errorf("%d collections: the agent collected while the hub was away", n)
+	}
+}
+
+func TestReplayWindowFileRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	if got := loadReplayWindow(dir); got != 0 {
+		t.Fatalf("empty directory: window = %v", got)
+	}
+	if err := saveReplayWindow(dir, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadReplayWindow(dir); got != time.Hour {
+		t.Fatalf("window = %v, want 1h", got)
+	}
+	// An offer of none removes it; removing what is not there is not an error.
+	if err := saveReplayWindow(dir, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadReplayWindow(dir); got != 0 {
+		t.Fatalf("after 0: window = %v", got)
+	}
+	if err := saveReplayWindow(dir, 0); err != nil {
+		t.Fatalf("removing a missing file: %v", err)
+	}
+	// No directory, nothing kept and nothing read.
+	if err := saveReplayWindow("", time.Hour); err != nil || loadReplayWindow("") != 0 {
+		t.Fatal("an empty directory must keep nothing")
+	}
+}
+
+// A damaged or foreign file never gives a window (UPD-4).
+func TestReplayWindowFileIgnoresWhatItCannotUse(t *testing.T) {
+	for _, body := range []string{"", "soon\n", "-5m\n", "0s\n", "1000000h\n", "\x00\x01"} {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, replayWindowFile), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadReplayWindow(dir); got != 0 {
+			t.Errorf("%q: window = %v, want none", body, got)
+		}
+	}
+}
+
+// An agent restarted while its hub is away (it never met the hub since it
+// started) keeps collecting, because it remembers the window the hub offered,
+// and replays what it collected when the hub is back (#934).
+func TestAgentRestartedDuringAnOutageReplaysWhatItCollected(t *testing.T) {
+	dir := t.TempDir()
+
+	// First life: meets a hub that offers a window, then stops.
+	got := make(chan *agentv1.MetricsReport, 1000)
+	conn := replayHub(t, time.Hour, 50*time.Millisecond, got)
+	o := opts()
+	o.Collector = &countingCollector{}
+	o.StateDir = dir
+	stop, done := runAgent(t, conn, o)
+	for range 3 {
+		select {
+		case <-got:
+		case <-time.After(10 * time.Second):
+			t.Fatal("no report in the first life")
+		}
+	}
+	stop()
+	<-done
+	if loadReplayWindow(dir) != time.Hour {
+		t.Fatal("the window offered by the hub was not kept")
+	}
+
+	// Second life: the hub is away for a while (its Welcome is late), and
+	// the agent has not met it since it started.
+	got2 := make(chan *agentv1.MetricsReport, 1000)
+	conn2 := newFakeHub(t, func(n int, s stream) error {
+		if _, err := s.Recv(); err != nil {
+			return err
+		}
+		if n == 1 {
+			time.Sleep(1500 * time.Millisecond) // the agent looks every second
+		}
+		w := welcome("a", time.Hour, 10*time.Millisecond)
+		w.GetWelcome().ReplayWindow = durationpb.New(time.Hour)
+		if err := s.Send(w); err != nil {
+			return err
+		}
+		for {
+			msg, err := s.Recv()
+			if err != nil {
+				return err
+			}
+			if m := msg.GetMetrics(); m != nil {
+				select {
+				case got2 <- m:
+				case <-s.Context().Done():
+					return nil
+				}
+			}
+		}
+	})
+	c2 := &countingCollector{}
+	o2 := opts()
+	o2.Collector = c2
+	o2.StateDir = dir
+	runAgent(t, conn2, o2)
+
+	// The interval of the hub is not known to a new process, so the agent
+	// collects at the default one: the 1.5 s of the outage give at least one
+	// report, which must come flagged as replayed.
+	deadline := time.After(10 * time.Second)
+	for {
+		select {
+		case m := <-got2:
+			if m.GetReplayed() {
+				if c2.n.Load() == 0 {
+					t.Fatal("a replayed report without a collection")
+				}
+				return
+			}
+		case <-deadline:
+			t.Fatal("no replayed report after a restart during an outage: the kept window was not used")
+		}
+	}
+}
+
+// Without a kept window the agent restarted during an outage collects nothing
+// (the behaviour before #934), and a hub that offers none removes the file.
+func TestAgentWithoutAKeptWindowCollectsNothingAndAHubWithoutOneClearsIt(t *testing.T) {
+	dir := t.TempDir()
+	c := &countingCollector{}
+	conn := newFakeHub(t, func(n int, s stream) error {
+		if _, err := s.Recv(); err != nil {
+			return err
+		}
+		time.Sleep(300 * time.Millisecond) // the hub is away
+		if err := s.Send(welcome("a", time.Hour, 10*time.Millisecond)); err != nil {
+			return err
+		}
+		<-s.Context().Done()
+		return nil
+	})
+	o := opts()
+	o.Collector = c
+	o.StateDir = dir
+	runAgent(t, conn, o)
+	time.Sleep(200 * time.Millisecond)
+	if n := c.n.Load(); n != 0 {
+		t.Fatalf("%d collections while the hub was away with no window kept", n)
+	}
+
+	// A file left by an earlier hub is removed when this one offers no window.
+	if err := saveReplayWindow(dir, time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	conn2 := newFakeHub(t, func(n int, s stream) error {
+		if _, err := s.Recv(); err != nil {
+			return err
+		}
+		if err := s.Send(welcome("a", time.Hour, 10*time.Millisecond)); err != nil {
+			return err
+		}
+		<-s.Context().Done()
+		return nil
+	})
+	o2 := opts()
+	o2.StateDir = dir
+	runAgent(t, conn2, o2)
+	deadline := time.Now().Add(10 * time.Second)
+	for loadReplayWindow(dir) != 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the kept window stayed after a hub offered none")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
