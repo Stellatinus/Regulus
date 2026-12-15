@@ -1,8 +1,8 @@
 # Announcing a change of the active hub, and the switch with data (#109)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #109, #977
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** NODE-2, NODE-7, NODE-8, SEC-3, SEC-4, SEC-12, ARCH-5, UPD-2, UPD-7, ENG-1, ENG-2, ENG-5, ENG-6, UX-1, UX-7
 - **Answers:** part of question 3 ("Who is in charge") of #101
 

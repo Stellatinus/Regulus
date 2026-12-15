@@ -1,8 +1,8 @@
 # Failure detection, terms and split-brain prevention (#108)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #108
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** NODE-2, NODE-1, NODE-6, SEC-3, SEC-4, SEC-12, ARCH-5, UPD-2, ENG-2, ENG-4, ENG-5, ENG-6, UX-2
 - **Answers:** questions 3 ("Who is in charge") and 4 ("How agents find the standby") of #101
 
