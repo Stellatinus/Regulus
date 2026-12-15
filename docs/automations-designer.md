@@ -134,7 +134,7 @@ What differs from the file, and why:
 
 ## Not verified
 
-- The look was compared with the file in a browser (Chromium, headless) at 1440 px and 390 px in the four dark and light looks, and the computed measures (size, padding, radius, colour) of the matching elements were compared by script (the report is in the pull request). **No person has looked at it, no real device or screen reader has been used**: see the `[Test]` issue.
+- The look was compared with the file in a browser (Chromium, headless) at 1440 px and 390 px in the four dark and light looks, and the computed measures (size, padding, radius, colour) of the matching elements were compared by script (the report is in the pull request). **No person has looked at it, no real device or screen reader has been used**: a standalone `[Test]` issue is opened after the development issue is closed, never together with it. What it will ask: look at the page beside `docs/design-system/regulus-console-v4.html` at 1440 px and 390 px in the four looks; make, edit, simulate and delete a draft; use it by keyboard, with a screen reader and with reduced motion; switch to Italian.
 - Nothing here ran against a hub with the runtime, because there is none. The model, the audit events, the history and the hub dry run are design.
 
 ## Implementation issues
