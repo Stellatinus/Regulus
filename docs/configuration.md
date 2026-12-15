@@ -2,6 +2,8 @@
 
 The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REGULUS_CONFIG`), environment variables, flags.
 
+**Design agreed in #483, not built yet:** some settings can be changed from the dashboard and are then kept in the hub's database. The order becomes defaults < database (dashboard) < configuration file < environment variables < flags: a value in the file still wins, and the keys that can lock an administrator out (`listen`, TLS certificates, `trusted_proxies`, `data_dir`, the database connection, `plugins_dir`) stay file or console only. See [Hub settings from the dashboard](hub-settings.md).
+
 | Setting (YAML) | Flag | Environment | Default |
 |---|---|---|---|
 | `listen` | `--listen` | `REGULUS_LISTEN` | `127.0.0.1:8080` (this machine only; see below) |

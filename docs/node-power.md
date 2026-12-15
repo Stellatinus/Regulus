@@ -4,6 +4,8 @@ From the node window an administrator can **restart** or **shut down** the serve
 
 #452 adds the rules of the system updates to the restart: the reason a restart is needed, the maintenance window, the apps that stop, one server at a time, and the hub's own server last.
 
+**Design of the command model (#481, agreed 2026-12-13, not built yet):** the power actions move onto the generic asynchronous command envelope and gain the node's local consent for `privileged-actions` (two keys), the typed node name for every restart, the warning "The dashboard will go offline during the reboot." for the hub's own server, and a pending request stored in the shared database with the outcome recorded after a reconnect. See [node-commands.md](node-commands.md) for the differences from the flow described on this page.
+
 ## What a person sees
 
 - **Restart** asks for confirmation. **Shut down** asks for confirmation and for the node's name typed exactly.
