@@ -128,7 +128,7 @@ func (s *Service) fail(w http.ResponseWriter, err error) {
 }
 
 func (s *Service) handleListUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := s.Users(r.Context())
+	users, err := s.UsersWithProfiles(r.Context())
 	if err != nil {
 		s.fail(w, err)
 		return

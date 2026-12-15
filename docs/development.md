@@ -86,6 +86,17 @@ A failed scenario leaves `browser-test-artifacts/<engine>-<scenario>.png` (full-
 
 **What stays manual** (the `[Test]` issues name only these now): a real Safari on macOS or iOS, where the CSP and the live stream are checked (#281); a real phone, with its keyboard, touch and the browser's own chrome (#309); a real reverse proxy and a real network, including the limits behind `trusted_proxies` (#281, #248); a screen reader (#309); the Italian wording, which only a person who reads Italian can judge (#274); plain HTTP on a LAN address (#309); charts over an hour of real data, and the long-`data_dir` note (#353); the hub busy under real load (#329). The scenarios above do not look at layout beyond horizontal scroll, and do not compare screenshots.
 
+## Design audit screenshots (#901)
+
+`scripts/design-audit/capture.mjs` photographs each screen of the dashboard next to design V4 (`docs/design-system/regulus-console-v4.html`) at 1440 px and 390 px, dark theme (V4 draws no light theme), and writes one image per screen and width to `docs/design-audit/`: the file at the left, the dashboard at the right, and a `report.json` with the screens it could not reach. The dashboard is the one-file build with a **fake hub** inside (`scripts/export-dashboard-html.sh`), run in Italian because the file is in Italian: the numbers differ from the file's by design, so only the layout is compared, and a **real hub is not involved**. Needs the same Playwright as `browser-test`.
+
+```bash
+scripts/export-dashboard-html.sh dist/regulus-dashboard.html
+NODE_PATH="$(npm root -g)" node scripts/design-audit/capture.mjs --dashboard dist/regulus-dashboard.html
+```
+
+Add `--only nodes-cards,admin-accounts` for some screens. A new screen is a line in `SCREENS` of the script. The table is [design-audit.md](design-audit.md).
+
 ## Visual comparison (before and after, #847)
 
 `make visual-compare REV=<git revision>` (or `node scripts/browser-test/compare.mjs --rev <rev>`, which is what an agent calls) shows what a change did to the look of the dashboard. It was done by hand for #838 and #846 and found three differences (a title size, a text size, a card spacing) that 856 unit tests did not. A pull request that changes the dashboard attaches the report (CONTRIBUTING.md). It is **not a CI job**: it needs two builds and a full run takes about ten minutes. Same prerequisites as the browser tests (Playwright with a Chromium, found through `NODE_PATH`), plus `npm ci` in `scripts/browser-test/` (the make target does it; `pngjs` is the only dependency there, and the script compares images in Node, not with Pillow).
