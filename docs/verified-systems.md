@@ -201,6 +201,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - a redundant hub is added and keeps up with the active hub
 - switching from the active hub to the backup node, and back, with the agents following
 - a network split leaves one active hub at most
+- the out-of-band channel (#112): a failover message arrives by email and by Telegram with no secret in it; a command from a linked Telegram account with the current TOTP and the right term is accepted once, and the same message, a stale term, an unlinked sender and a reused code are refused; only one hub polls the bot across a failover
 
 ## Complete
 
