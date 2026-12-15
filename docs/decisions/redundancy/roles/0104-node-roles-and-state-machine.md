@@ -1,11 +1,11 @@
 # Node roles and the role state machine (#104)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #104
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (the model approved by the maintainer 2026-12-13)
 - **Principles:** NODE-1, NODE-2, NODE-3, NODE-6, ARCH-7, ENG-5, UPD-2, UPD-4, UX-2
 
-The maintainer approved the model on 2026-12-13 (comment on #104) and put its invariants into the principles on 2026-12-14 (NODE-1, NODE-2). This file records the model, the table of transitions, the persistence and the visibility. The table of transitions is new text, drafted from the transitions the issue lists; it is proposed for the maintainer to validate. Nothing here exists in the code: today the role is the subcommand (`regulus hub`, `regulus agent`) and a file (`/etc/regulus/role`) that only says how the machine was installed. Guide: [hub-redundancy.md, section 2](../../../hub-redundancy.md#2-roles-and-transitions-104).
+The maintainer approved the model on 2026-12-13 (comment on #104) and put its invariants into the principles on 2026-12-14 (NODE-1, NODE-2). This file records the model, the table of transitions, the persistence and the visibility. The table of transitions is new text, drafted from the transitions the issue lists; **it is this file's draft and the maintainer has not validated it line by line** (the model, the roles and the invariants are the maintainer's). Nothing here exists in the code: today the role is the subcommand (`regulus hub`, `regulus agent`) and a file (`/etc/regulus/role`) that only says how the machine was installed. Guide: [hub-redundancy.md, section 2](../../../hub-redundancy.md#2-roles-and-transitions-104).
 
 ## The model
 

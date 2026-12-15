@@ -1,8 +1,8 @@
 # The cluster trust root and the hub-to-redundant channel (#107)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #107
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** SEC-1, SEC-3, SEC-4, SEC-6, SEC-7, SEC-8, SEC-12, ARCH-5, NODE-2, NODE-7, UPD-2, ENG-1, ENG-6, ENG-7
 - **Answers:** question 1 ("Trust") of #101
 

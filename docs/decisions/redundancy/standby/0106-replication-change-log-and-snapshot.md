@@ -1,8 +1,8 @@
 # Replication to the redundant hub: change log plus snapshot (#106)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #106
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** NODE-6, SEC-6, SEC-12, ARCH-6, ARCH-7, ARCH-8, ENG-2, ENG-5, ENG-6, UPD-2, UPD-5, UPD-7, UX-2
 - **Answers:** question 2 ("State") of #101
 
@@ -28,7 +28,7 @@ One class per table, in one place in the code (ARCH-7). A table with no class is
 | **Made by the target** | `schema_migrations` | Each hub's own migrations make it (as in #124) |
 | **Not in the database** | the files `pki/ca.key` and `pki/ca.crt`, `secret.key` | The root key is **not copied** (it stays on the active hub; the redundant hub gets a delegation, [0107](../trust/0107-cluster-trust-root-and-hub-channel.md)); `secret.key` is **made again** (section 2) |
 
-Plugin configuration and the server inventory (the two items the maintainer asked about) are rows of `settings`/`agent_inventory` today; a plugin's own files stay with the plugin and are installed again from the store by the redundant hub (ECO-2), never copied as data. **The container records** are the open item of [0113](0113-backlog-and-dependencies.md): the log carries typed rows, so a new table is a new class, not a new mechanism.
+Plugin configuration and the server inventory (the two items the maintainer asked about) are rows of `settings`/`agent_inventory` today; a plugin's own files stay with the plugin and are installed again from the store by the redundant hub (ECO-2), never copied as data. **The container records**: the runtime is decided (ECO-3) and a definition is replicated, never its data ([0113](0113-backlog-and-dependencies.md), row 1); the log carries typed rows, so a new table is a new class, not a new mechanism. **How a definition that lives as files under `/var/lib/regulus-apps/` reaches the redundant hub is not designed here**: [#1163](https://github.com/Stellatinus/Regulus/issues/1163).
 
 ## 2. Secrets
 
