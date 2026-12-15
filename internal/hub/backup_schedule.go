@@ -63,13 +63,14 @@ type BackupLast struct {
 
 // BackupStatus is what Settings → Backup shows.
 type BackupStatus struct {
-	Schedule      BackupSchedule        `json:"schedule"`
-	PassphraseSet bool                  `json:"passphrase_set"`
-	Postgres      bool                  `json:"postgres"`
-	Last          *BackupLast           `json:"last,omitempty"`
-	Next          *time.Time            `json:"next,omitempty"`
-	Files         []backup.StoredFile   `json:"files"`
-	Restore       *backup.RestoreResult `json:"restore,omitempty"`
+	Schedule       BackupSchedule        `json:"schedule"`
+	PassphraseSet  bool                  `json:"passphrase_set"`
+	Postgres       bool                  `json:"postgres"`
+	UpdatesEnabled bool                  `json:"updates_enabled"`
+	Last           *BackupLast           `json:"last,omitempty"`
+	Next           *time.Time            `json:"next,omitempty"`
+	Files          []backup.StoredFile   `json:"files"`
+	Restore        *backup.RestoreResult `json:"restore,omitempty"`
 	// RestorePending is set between the request of a restore and the restart.
 	RestorePending bool `json:"restore_pending"`
 }
@@ -149,7 +150,7 @@ func (h *Hub) BackupStatus(ctx context.Context) (BackupStatus, error) {
 	if err != nil {
 		return BackupStatus{}, err
 	}
-	st := BackupStatus{Schedule: s, Postgres: h.cfg.Storage().IsPostgres(), RestorePending: backup.Pending(h.cfg.DataDir)}
+	st := BackupStatus{Schedule: s, Postgres: h.cfg.Storage().IsPostgres(), UpdatesEnabled: h.updates != nil, RestorePending: backup.Pending(h.cfg.DataDir)}
 	v, ok, err := h.setting(ctx, settingBackupPassphrase)
 	if err != nil {
 		return BackupStatus{}, err
@@ -283,12 +284,12 @@ func (h *Hub) RunBackup(ctx context.Context) (backup.StoredFile, error) {
 		return backup.StoredFile{}, err
 	}
 	f, err := h.keepBackup(ctx, backup.KindScheduled, s.Keep)
-	h.noteLast(ctx, f, err)
+	h.noteLast(ctx, time.Now(), f, err)
 	return f, err
 }
 
-func (h *Hub) noteLast(ctx context.Context, f backup.StoredFile, err error) {
-	l := BackupLast{At: time.Now().UTC(), OK: err == nil, File: f.Name, Size: f.Size}
+func (h *Hub) noteLast(ctx context.Context, at time.Time, f backup.StoredFile, err error) {
+	l := BackupLast{At: at.UTC(), OK: err == nil, File: f.Name, Size: f.Size}
 	b, _ := json.Marshal(l)
 	if perr := h.putSetting(ctx, settingBackupLast, string(b)); perr != nil {
 		h.log.Warn("recording the last backup", "err", perr)
@@ -346,7 +347,7 @@ func (h *Hub) scheduledBackup(ctx context.Context, now time.Time) {
 	}
 	defer unlock()
 	f, err := h.keepBackup(ctx, backup.KindScheduled, s.Keep)
-	h.noteLast(ctx, f, err)
+	h.noteLast(ctx, now, f, err)
 }
 
 // preUpdateBackup is update.Options.BeforeApply: the pre-update backup.

@@ -327,6 +327,26 @@ func (h *Hub) recordDB(actor, event, detail, code string, kv ...string) {
 	h.auth.RecordCode(context.Background(), actor, event, "database", detail, code, kv...)
 }
 
+// recordDatabaseMove writes the switch made while the hub was stopped into the
+// audit log, once (#944).
+func (h *Hub) recordDatabaseMove(ctx context.Context) {
+	r, ok := dbmigrate.ReadMoveRecord(h.cfg.DataDir)
+	if !ok {
+		return
+	}
+	detail := "from " + r.From + " to " + r.To
+	if r.By != "" {
+		detail += " (" + r.By + ")"
+	}
+	if h.auth != nil {
+		h.auth.RecordCode(ctx, auth.SystemActor, auth.EventDatabaseMoved, "database", detail,
+			auth.CodeDatabaseMigration, "from", r.From, "to", r.To)
+	}
+	if err := dbmigrate.RemoveMoveRecord(h.cfg.DataDir); err != nil {
+		h.log.Warn("removing the database move record", "err", err)
+	}
+}
+
 // migrationHandlers serve /api/database/migration and the console's socket.
 type migrationHandlers struct {
 	m MigrationControl

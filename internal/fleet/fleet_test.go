@@ -362,6 +362,30 @@ func enrolledAt(t *testing.T, s *Service, when time.Time) (id, serial string, ce
 	return out.AgentID, cert.SerialNumber.Text(16), cert
 }
 
+// A certificate with no kind is renewed whatever it has left, and the new one
+// carries the kind (#322).
+func TestALegacyCertificateIsRenewedAtOnce(t *testing.T) {
+	s, _ := newService(t)
+	ctx := context.Background()
+	now := time.Now()
+	id, serial, cert := enrolledAt(t, s, now)
+	s.now = func() time.Time { return now }
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, false, csr(t)); !errors.Is(err, ErrNotDue) {
+		t.Fatalf("a certificate with a kind and years left: %v", err)
+	}
+	res, err := s.Renew(ctx, id, serial, cert.NotAfter, true, csr(t))
+	if err != nil {
+		t.Fatalf("a legacy certificate with years left: %v", err)
+	}
+	renewed, err := x509.ParseCertificate(res.CertificateDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(renewed.URIs) != 1 || renewed.URIs[0].String() != "regulus:agent:"+id {
+		t.Errorf("the new certificate does not carry the agent kind: %v", renewed.URIs)
+	}
+}
+
 // The certificate of an agent is renewed in its last year, the new serial
 // replaces the old one, and the old one keeps working for a while (#128).
 func TestACertificateIsRenewedInItsLastYear(t *testing.T) {
@@ -375,12 +399,12 @@ func TestACertificateIsRenewedInItsLastYear(t *testing.T) {
 	// Too early: a hub does not renew a certificate with years left.
 	early, early2, ecert := enrolledAt(t, s, now)
 	_ = early2
-	if _, err := s.Renew(ctx, early, early2, ecert.NotAfter, csr(t)); !errors.Is(err, ErrNotDue) {
+	if _, err := s.Renew(ctx, early, early2, ecert.NotAfter, false, csr(t)); !errors.Is(err, ErrNotDue) {
 		t.Fatalf("renewing at once: %v", err)
 	}
 	s.now = func() time.Time { return now }
 
-	res, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t))
+	res, err := s.Renew(ctx, id, serial, cert.NotAfter, false, csr(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -433,11 +457,11 @@ func TestALostAnswerDoesNotLockTheAgentOut(t *testing.T) {
 	now := time.Now()
 	s.now = func() time.Time { return now }
 
-	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)); err != nil { // the answer is lost
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, false, csr(t)); err != nil { // the answer is lost
 		t.Fatal(err)
 	}
 	now = now.Add(24 * time.Hour)
-	res, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)) // the agent asks again with the old one
+	res, err := s.Renew(ctx, id, serial, cert.NotAfter, false, csr(t)) // the agent asks again with the old one
 	if err != nil {
 		t.Fatalf("asking again with the certificate it still has: %v", err)
 	}
@@ -453,7 +477,7 @@ func TestALostAnswerDoesNotLockTheAgentOut(t *testing.T) {
 	if err := s.Authorize(ctx, id, serial); !errors.Is(err, ErrRevoked) {
 		t.Errorf("the old serial after the overlap: %v", err)
 	}
-	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)); !errors.Is(err, ErrRevoked) {
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, false, csr(t)); !errors.Is(err, ErrRevoked) {
 		t.Errorf("renewing with a certificate replaced long ago: %v", err)
 	}
 }
@@ -467,7 +491,7 @@ func TestARevokedAgentCannotRenew(t *testing.T) {
 	if err := s.Revoke(ctx, "admin", id); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, csr(t)); !errors.Is(err, ErrRevoked) {
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, false, csr(t)); !errors.Is(err, ErrRevoked) {
 		t.Errorf("a revoked agent renewed: %v", err)
 	}
 	if err := s.Authorize(ctx, id, serial); !errors.Is(err, ErrRevoked) {
@@ -477,7 +501,7 @@ func TestARevokedAgentCannotRenew(t *testing.T) {
 	s2, _ := newService(t)
 	id2, serial2, cert2 := enrolledAt(t, s2, t0)
 	s2.now = time.Now
-	res, err := s2.Renew(ctx, id2, serial2, cert2.NotAfter, csr(t))
+	res, err := s2.Renew(ctx, id2, serial2, cert2.NotAfter, false, csr(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +521,7 @@ func TestARenewalWithABadRequestChangesNothing(t *testing.T) {
 	id, serial, cert := enrolledAt(t, s, t0)
 	s.now = time.Now
 	var reqErr *RequestError
-	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, []byte("not a request")); !errors.As(err, &reqErr) {
+	if _, err := s.Renew(ctx, id, serial, cert.NotAfter, false, []byte("not a request")); !errors.As(err, &reqErr) {
 		t.Fatalf("a bad request: %v", err)
 	}
 	if err := s.Authorize(ctx, id, serial); err != nil {

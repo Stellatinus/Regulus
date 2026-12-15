@@ -179,3 +179,136 @@ func TestRemoteAppsOverviewSaysWhyThereIsNone(t *testing.T) {
 		}
 	}
 }
+
+type dockerReady struct{}
+
+func (dockerReady) Run(_ context.Context, name string, args ...string) ([]byte, error) {
+	if name == "docker" && len(args) > 0 {
+		switch args[0] {
+		case "--version":
+			return []byte("Docker version 27.3.1, build ce12230\n"), nil
+		case "compose":
+			return []byte("2.29.7\n"), nil
+		}
+	}
+	return nil, os.ErrNotExist
+}
+
+func TestRemoteAppsImmediateStateAddressAndUpdate(t *testing.T) {
+	h := startRemoteHub(t)
+	creds := enrollNew(t, h, "node-b")
+
+	data, appsDir, units := t.TempDir(), t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(units, "regulus-agent-apps.path"), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	osr := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osr, []byte("ID=ubuntu\nPRETTY_NAME=\"Ubuntu 24.04\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := update.WriteControl(filepath.Join(appsDir, "status.json"), apps.Status{
+		Runtime: apps.Runtime{Installed: true, Compose: true, Running: true, Ready: true, Version: "27.0.0"},
+		Apps:    []apps.AppStatus{{State: apps.State{ID: "ntfy", Version: "0.1.0", Source: "regulus-apps"}, Status: "running"}},
+		At:      time.Now().UTC(),
+	}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var staged []string
+	var stagedMu sync.Mutex
+	svc := &apps.Service{
+		DataDir: data, AppsDir: appsDir, Runner: dockerReady{}, OSRelease: osr,
+		UnitDirs: []string{units}, Unit: "regulus-agent-apps.path", Poll: 5 * time.Millisecond,
+		StageApp: func(_ string, id, ver string, _, _, _ []byte) error {
+			stagedMu.Lock()
+			defer stagedMu.Unlock()
+			staged = append(staged, id+"@"+ver)
+			return nil
+		},
+	}
+	helper := &fakeNodeHelper{}
+	helper.serve(t, apps.Dir(data), func(r apps.Request) apps.Result {
+		switch r.Op {
+		case apps.OpRemove:
+			_ = update.WriteControl(filepath.Join(appsDir, "status.json"), apps.Status{
+				Runtime: apps.Runtime{Installed: true, Compose: true, Running: true, Ready: true},
+				Apps:    []apps.AppStatus{}, At: time.Now().UTC(),
+			}, 0o644)
+			return apps.Result{Outcome: apps.OutcomeDone}
+		case apps.OpUpdate:
+			return apps.Result{Outcome: apps.OutcomeDone}
+		}
+		return apps.Result{Outcome: apps.OutcomeDone}
+	})
+	conn, err := creds.Dial(h.AgentAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		// Deliberately long Every so any state update MUST come from immediate heartbeat (#896).
+		_ = agent.Run(ctx, conn, agent.Options{
+			Version: "9.9.9", ID: creds.AgentID, Log: quiet(),
+			Apps:       agent.AppsOptions{Service: svc, Every: time.Hour},
+			MinBackoff: 20 * time.Millisecond, MaxBackoff: 50 * time.Millisecond,
+		})
+		_ = conn.Close()
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+
+	a := newAPI(t, h, auth.RoleAdmin)
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Apps: h, AppsPolicy: h})
+	node := "?node=" + creds.AgentID
+
+	var ov apps.Overview
+	waitFor(t, "initial node-b apps report", func() bool {
+		rec := a.do("GET", "/api/apps"+node, nil)
+		ov = apps.Overview{}
+		_ = json.Unmarshal(rec.Body.Bytes(), &ov)
+		return rec.Code == http.StatusOK && len(ov.Apps) == 1
+	})
+	if ov.Address == "" {
+		t.Errorf("expected non-empty remote Address (#893), got %+v", ov)
+	}
+	// Fleet summary shows ntfy installed on node-b (#892).
+	sum := h.AppsInstallSummary(context.Background())
+	if inst := sum.ByApp["ntfy"]; len(inst) != 1 || inst[0].Node != creds.AgentID || inst[0].Version != "0.1.0" {
+		t.Fatalf("AppsInstallSummary = %+v", sum)
+	}
+
+	// Send UpdateCatalog remotely and confirm helper receives staged package (#807, #805).
+	raw, err := os.ReadFile(filepath.Join("..", "apps", "testdata", "ntfy-app.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2 := strings.Replace(string(raw), "version: 0.1.0-alpha.1", "version: 0.2.0", 1)
+	rm, err := h.AppsFor(context.Background(), creds.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rm.UpdateCatalog(context.Background(), "admin", apps.CatalogPackage{
+		ID: "ntfy", Source: "regulus-apps", Version: "0.2.0", Manifest: v2,
+		IndexJSON: []byte("{}"), IndexBundle: []byte("{}"), PackageTGZ: []byte("tgz"),
+	}); err != nil {
+		t.Fatalf("remote UpdateCatalog: %v", err)
+	}
+	stagedMu.Lock()
+	gotStaged := append([]string(nil), staged...)
+	stagedMu.Unlock()
+	if len(gotStaged) != 1 || gotStaged[0] != "ntfy@0.2.0" {
+		t.Errorf("remote staged = %v, want [ntfy@0.2.0]", gotStaged)
+	}
+
+	// Remove app and check GET immediately without waiting (#896).
+	proof(t, a)
+	if rec := a.do("DELETE", "/api/apps/ntfy"+node, struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("remote delete = %d %s", rec.Code, rec.Body)
+	}
+	rec := a.do("GET", "/api/apps"+node, nil)
+	ov = apps.Overview{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &ov)
+	if len(ov.Apps) != 0 {
+		t.Fatalf("stale apps after remote remove (#896): %+v", ov.Apps)
+	}
+}

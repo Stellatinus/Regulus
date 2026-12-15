@@ -78,7 +78,7 @@ Capabilities on by default (✓ on, – off; `consent` = assigned by the type, b
 | `self-update` | ✓ | ✓ | ✓ | ✓ |
 | `inventory` (read-only machine information, #62) | ✓ | ✓ | ✓ | ✓ |
 | `workloads` (#113) | ✓ | – | – | limited (open in #168) |
-| `privileged-actions` (#60) | ✓ | – | – | – |
+| `privileged-actions` (#60; restart and shut down, #481) | consent | – | – | – |
 | `plugin-runtime` (#19) | ✓ | – | – | – |
 | `backup-storage` | – | ✓ | – | – |
 | `relay` | – | – | consent | – |
@@ -95,6 +95,8 @@ Node permissions by default (all denied unless shown):
 | `inbound-listener` | – | – | consent (only while `relay`, `notifications` or `authentication` is on) | – |
 | `receive-backups` | – | ✓ | – | – |
 | `privileged-actions` | ✓ | – | – | – |
+
+`privileged-actions` is a `consent` capability from the decision of #481 (approved 2026-12-13): the node must add it to its `allow` list locally, so the hub cannot restart or shut down a node without the node's agreement (SEC-2, [node-commands.md](node-commands.md)).
 
 The hub and the redundant hub are *roles*, not presets of the agent (#104), so they are not in these tables.
 
@@ -136,7 +138,7 @@ The hub and the redundant hub are *roles*, not presets of the agent (#104), so t
 
 ## Changing a type and migrating ([#171](https://github.com/Stellatinus/Regulus/issues/171))
 
-Turning a capability on or off moves no data. Some changes do need a **migration**, the backup node first: the general method is always "enroll a new node, give it the type, move the data and the assignments, switch over, retire the old one", with checks and a way back. Not designed yet.
+*Status: decided (maintainer, 2026-12-13); not built.* Turning a **stateless** capability on or off happens **in place** and moves no data. A node that holds **persistent or critical data** (a backup node, a node with app volumes; a hub is a role, #105 and #109) changes by **migration by replacement**: enroll a new node, copy the data into a staging directory through the hub, verify the checksums, switch the assignments over in one step, and keep the old node as **`retired/standby`** (read-only, a rollback is possible at once) until the administrator confirms the final revocation. The source is never written and the target is never emptied; an interrupted migration before the switchover is undone, not retried. **Removing `backup-storage` from a node that still holds backups is blocked** (`holds_backups`): migrate them first, or give the explicit *delete data* confirmation with step-up. The states, what each type holds and what is moved, rebuilt or dropped, and the audit events are in [the decision](decisions/fleet/node-model/0171-changing-a-node-s-type-migration-by-replacement.md).
 
 ## Direct links between nodes (later)
 

@@ -77,6 +77,12 @@ func Discover(dir string) ([]Found, []Problem, error) {
 	return found, problems, nil
 }
 
+// ReadManifestDir reads and parses the plugin.yaml of dir, without checking
+// the files it names (Check does that).
+func ReadManifestDir(dir string) (Manifest, error) {
+	return readManifest(filepath.Join(dir, ManifestName))
+}
+
 func readManifest(p string) (Manifest, error) {
 	info, err := os.Lstat(p)
 	if err != nil {

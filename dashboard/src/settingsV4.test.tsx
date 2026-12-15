@@ -206,10 +206,10 @@ describe("Settings of design V4", () => {
     expect(container.querySelector(".avatar-xl img")).toBeNull();
   });
 
-  it("flags the API tokens as to redesign, because design V4 has no screen for them", async () => {
+  it("does not flag the API tokens as to redesign any more (#776)", async () => {
     renderAt("#/settings/account");
     const tokens = await screen.findByRole("heading", { name: /API tokens/i });
-    expect(within(tokens.closest("section")!).getByText("To redesign")).toBeInTheDocument();
+    expect(within(tokens.closest("section")!).queryByText("To redesign")).not.toBeInTheDocument();
   });
 
   it("flags a category that V4 does not have", () => {

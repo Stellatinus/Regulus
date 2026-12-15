@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -20,6 +21,30 @@ import (
 	"github.com/CodexCircle/Regulus/internal/storage"
 	"github.com/CodexCircle/Regulus/internal/storage/storagetest"
 )
+
+// A switch made by the command line while the hub was stopped is written to
+// the audit log at the next start, once (#944).
+func TestDatabaseMoveByTheCommandIsRecordedAtTheNextStart(t *testing.T) {
+	dir := t.TempDir()
+	rec := dbmigrate.MoveRecord{From: "SQLite (regulus.db in /old)", To: "PostgreSQL (regulus@db:5432/regulus)",
+		Action: "switch", By: "regulus db migrate"}
+	if err := dbmigrate.WriteMoveRecord(dir, rec); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.DataDir = dir
+	cfg.BuiltinAgent = false
+	h := startHubIn(t, cfg)
+	if !auditWith(t, h, auth.EventDatabaseMoved, auth.SystemActor) {
+		t.Error("database_moved was not recorded with the system as actor")
+	}
+	if _, ok := dbmigrate.ReadMoveRecord(dir); ok {
+		t.Error("the move record is still there after it was recorded")
+	}
+	if _, err := os.Stat(filepath.Join(dir, dbmigrate.MoveRecordFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the move record file is still there: %v", err)
+	}
+}
 
 func TestMaintenanceGuardRefusesChangesOnly(t *testing.T) {
 	on := true

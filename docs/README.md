@@ -18,6 +18,10 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | know what alpha, beta and stable and the three parts of a version number mean | [Release levels](release-levels.md) |
 | scrape the hub and its servers with Prometheus | [Metrics for Prometheus](metrics.md) |
 | use the API | [HTTP API](http-api.md) and `internal/hub/openapi.yaml` (also served at `/api/openapi.yaml`) |
+| measure the link quality between a node and the hub (design agreed, not built yet) | [Link quality](link-quality.md) |
+| read how commands reach a node and the two keys for restart and shut down (design agreed, not built yet) | [Commands from the hub to a node](node-commands.md) |
+| change hub settings from the dashboard, with a restart banner and rollback (design agreed, not built yet) | [Hub settings from the dashboard](hub-settings.md) |
+| call the API from a script, a cron job or another tool | [API tokens](api-tokens.md) |
 | learn what the dashboard offers | [Dashboard](dashboard.md) |
 | see the look and the structure the dashboard is built to (notch, dock, nodes, tokens) | [Design system v3](design-system.md), with the reference in `design-system/regulus-console-v4.html` (v4, which contains v3.2) |
 | audit every screen of the dashboard against design v3.2, class by class | [Design audit](design-audit.md) |
@@ -30,14 +34,17 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | read the guide to hub promotion, redundancy and failover (skeleton, not implemented) | [Hub redundancy](hub-redundancy.md) |
 | see the kinds of machine in a group (hub, redundant hub, backup node, access gateway…) | [Node types](node-types.md) (design draft) |
 | read the design of the Android access app and the access gateway (skeleton, not implemented) | [Regulus Access](regulus-access.md) |
+| know the rules every change must respect | [Principles](principles.md) |
 | understand why a choice was made | [Design decisions](decisions.md) |
 | see the maintainer's direction for the dashboard, the first plugin, apps, widgets and Docker, and the issue of each point | [Direction of 2026-11-26](ui-and-apps-direction.md) |
 | understand plugins: the manifest, how they run, how to write one | [Plugins](plugins/README.md), [Manifest](plugins/manifest.md), [Runtime](plugins/runtime.md), [Writing a plugin](plugins/writing-a-plugin.md), [the plugin store](plugins/store.md) |
 | understand managers, backends and apps (RAID, firewall, containers, VPN, Plex and the like; design only) | [Managers, backends and apps](managers-and-apps.md) |
+| read the design of virtual machines (libvirt/KVM, console only in v1; design only, after 1.0) | [Virtual machines](virtual-machines.md) |
 | read the proposed design for changing a node's type and the guided installation (not implemented) | [Node type changes](node-type-changes.md) |
 | read the proposed design of the web terminal and the file browser of a node (not implemented) | [Web terminal and file browser](node-access.md) |
 | restart or shut down a server from its window | [Restart and shut down a node](node-power.md) |
 | see open ports and the traffic map of the group (design only) | [Network visibility](network-visibility.md) |
+| read the design of the automation designer: the model, the triggers, the dry run, the history and the audit (the editor is built and locked; no runtime yet) | [Automation designer](automations-designer.md) |
 | know how alerts will tell an administrator that a server is offline or a disk is full (design only) | [Alerts](alerts.md) |
 | read the proposed design of the bell and the notification panel (design only, waiting for agreement) | [Notification panel](notifications.md) |
 | know how a hub will be backed up and restored (design only) | [Hub backup and restore](backup.md) |

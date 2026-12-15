@@ -26,8 +26,9 @@ Defaults are **quiet**: a condition fires only after it has held for a while, an
 | `certificate_ending` | the CA, the listener or an agent certificate ends within the period | 30 days; 7 days is critical | warning, critical | the dates of #245 |
 | `update_failed` | a rollout failed for a server, or an update was rolled back | at once | warning | rollout state and helper result |
 | `hub_lock_lost` | this hub lost the active-hub lock to another | at once | critical | the PostgreSQL lock (#217) |
+| `node_link_degraded` | the network path between a node and this hub is bad (loss ≥ 5 %, or RTT ≥ 150 ms, or jitter ≥ 50 ms) | off by default; opens after 3 consecutive bad *scheduled* probes, resolves after 2 good ones | warning | the stored link quality probes ([link-quality.md](link-quality.md), #478; agreed, not built) |
 
-CPU and memory are off by default because a busy server is not a broken one; an administrator who wants them turns them on with a threshold and a period (for example 95% for 30 minutes). A server that is offline raises only `agent_offline`: the other conditions of a server that is not reporting are not evaluated, so one outage is one alert.
+CPU and memory are off by default because a busy server is not a broken one; an administrator who wants them turns them on with a threshold and a period (for example 95% for 30 minutes). A server that is offline raises only `agent_offline`: the other conditions of a server that is not reporting are not evaluated, so one outage is one alert. `node_link_degraded` is part of the design agreed in #478 and not built: it is about the node-to-hub path only (not the internet), and a probe requested by hand never opens or resolves it.
 
 ## State and no repeat storm
 
@@ -45,6 +46,10 @@ CPU and memory are off by default because a busy server is not a broken one; an 
 - An optional **reminder** (off by default; hours) repeats a message for an alert that is open and not acknowledged.
 - When the hub starts it does not announce again the alerts that were open before it stopped; their state is in the database. An alert is not resolved only because the hub restarted: after a restart every condition needs a fresh evaluation window of one report before it can resolve.
 - A server that is revoked or removed resolves its alerts with the reason `subject_gone`.
+
+## Alerts and automations
+
+An alert is a **trigger** of an automation: `alert.opened` and `alert.resolved` fire once per change of state, never per sample, and an acknowledged alert starts nothing more. The channels do not change; an automation's own message goes through channels that take the new event kind `automations`. See [Automation designer](automations-designer.md).
 
 ## Where messages go
 

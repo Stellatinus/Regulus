@@ -56,6 +56,10 @@ const (
 	// Version is empty and LastError says why. It is never started, and it is
 	// listed by every role, since its manifest cannot say which it is for.
 	StateInvalid = "invalid"
+	// StateUnmet: a plugin whose non-optional needs are not provided by an
+	// installed plugin (#518). It is never started and LastError names the
+	// missing capability.
+	StateUnmet = "unmet"
 )
 
 // Status is the state of one plugin.
@@ -104,8 +108,9 @@ type Supervisor struct {
 	// hub pushes it on its live stream). It must not block.
 	OnChange func()
 
-	mu     sync.Mutex
-	status map[string]*Status
+	mu      sync.Mutex
+	status  map[string]*Status
+	sockets map[string]string
 }
 
 func (s *Supervisor) defaults() {
@@ -154,6 +159,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	if err := os.MkdirAll(s.RunDir, 0o700); err != nil {
 		return err
 	}
+	allReqs := make([]Requirement, 0, len(found))
+	for _, f := range found {
+		allReqs = append(allReqs, RequirementOf(f.Manifest))
+	}
 	var wg sync.WaitGroup
 	for _, f := range found {
 		prog := f.Manifest.Program(s.Role)
@@ -163,6 +172,12 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		if err := f.Manifest.Compatible(s.CoreVersion); err != nil {
 			s.set(f.Manifest, func(st *Status) { st.State, st.LastError = StateIncompatible, err.Error() })
 			s.Log.Warn("a plugin cannot run on this Regulus", "plugin", f.Manifest.ID, "version", f.Manifest.Version, "err", err)
+			continue
+		}
+		if missing := MissingNeeds(RequirementOf(f.Manifest), allReqs); len(missing) > 0 {
+			msg := "needs " + strings.Join(missing, ", ") + ", which no installed plugin provides"
+			s.set(f.Manifest, func(st *Status) { st.State, st.LastError = StateUnmet, msg })
+			s.Log.Warn("a plugin needs a capability that is not installed", "plugin", f.Manifest.ID, "version", f.Manifest.Version, "missing", strings.Join(missing, ", "))
 			continue
 		}
 		if prog == nil {
@@ -321,8 +336,44 @@ func (s *Supervisor) once(ctx context.Context, f Found, prog *Program, log *slog
 		return err
 	}
 	s.set(m, func(st *Status) { st.State, st.LastError = StateRunning, "" })
+	s.setSocket(m.ID, socket)
+	defer s.setSocket(m.ID, "")
 	log.Info("plugin running", "pid", cmd.Process.Pid)
 	return s.watch(ctx, client, proc)
+}
+
+func (s *Supervisor) setSocket(id, socket string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sockets == nil {
+		s.sockets = map[string]string{}
+	}
+	if socket == "" {
+		delete(s.sockets, id)
+	} else {
+		s.sockets[id] = socket
+	}
+}
+
+// Call invokes PluginCallService.Call on a running plugin's Unix socket.
+func (s *Supervisor) Call(ctx context.Context, id, op string, params []byte) (data []byte, errCode, errMsg string, err error) {
+	s.mu.Lock()
+	socket := s.sockets[id]
+	s.mu.Unlock()
+	if socket == "" {
+		return nil, "plugin_op_unavailable", "the plugin is not running", nil
+	}
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return nil, "", "", err
+	}
+	defer func() { _ = conn.Close() }()
+	client := pluginv1.NewPluginCallServiceClient(conn)
+	resp, err := client.Call(ctx, &pluginv1.CallRequest{Op: op, ParamsJson: params})
+	if err != nil {
+		return nil, "", "", err
+	}
+	return resp.GetDataJson(), resp.GetErrorCode(), resp.GetErrorMessage(), nil
 }
 
 // connect waits for the plugin's socket and dials it.

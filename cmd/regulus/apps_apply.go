@@ -7,19 +7,22 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/apps"
+	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
-// runAppsApply is the root-owned half of the apps (#737, #738, #739): systemd
-// starts it (regulus-apps.service) when the hub leaves a request. The request
-// names one of seven fixed operations (runtime.install, apps.refresh,
-// app.install, app.start, app.stop, app.restart, app.remove); the helper checks
-// the name, validates the manifest again, runs what belongs to the operation
-// and writes a result and the status the hub reads.
+// runAppsApply is the root-owned half of the apps (#737, #738, #739, #807):
+// systemd starts it (regulus-apps.service) when the hub leaves a request. The
+// request names one of eight fixed operations (runtime.install, apps.refresh,
+// app.install, app.update, app.start, app.stop, app.restart, app.remove); the
+// helper checks the name, re-verifies store packages against their signed
+// index, validates the manifest again, runs what belongs to the operation and
+// writes a result and the status the hub reads.
 func runAppsApply(args []string) int {
 	fs := flag.NewFlagSet("apps-apply", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
@@ -53,7 +56,17 @@ func runAppsApply(args []string) int {
 	}
 	defer unlock()
 
-	res, err := apps.Helper{Dir: apps.Dir(*dataDir), AppsDir: *appsDir}.Apply(ctx)
+	av := &store.AppVerifier{
+		DataDir:  *dataDir,
+		StateDir: *stateDir,
+		Verifier: store.SigstoreVerifier{Trust: update.PublicTrust(filepath.Join(*stateDir, "tuf"))},
+		Version:  version,
+	}
+	res, err := apps.Helper{
+		Dir:         apps.Dir(*dataDir),
+		AppsDir:     *appsDir,
+		VerifyStore: av.VerifyStagedApp,
+	}.Apply(ctx)
 	switch {
 	case errors.Is(err, apps.ErrNoRequest):
 		fmt.Fprintln(os.Stderr, "regulus: there is no apps request")

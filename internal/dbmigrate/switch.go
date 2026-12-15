@@ -25,7 +25,7 @@ import (
 // that the target still holds exactly the verified copy, writes the settings
 // into the environment file the way the installer does, removes the file and
 // restarts the service. The console, which runs as root, does the same
-// through that code. docs/decisions.md, "Moving between SQLite and
+// through that code. docs/decisions/data/database/0124-moving-between-sqlite-postgresql.md, "Moving between SQLite and
 // PostgreSQL (#124)".
 
 // PendingFile is the prepared switch inside the data directory.
@@ -104,6 +104,9 @@ func ApplyPending(ctx context.Context, dataDir, envFile string) (Pending, error)
 	if err := WriteEnv(envFile, p.Target, dataDir); err != nil {
 		return p, err
 	}
+	// The next hub start records the move in its audit log (#944). A failure
+	// to write this note must not stop a switch whose settings are written.
+	_ = WriteMoveRecord(dataDir, MoveRecord{From: p.Source, To: cfg.Describe(), Action: "switch", By: p.PreparedBy, At: time.Now().UTC()})
 	return p, RemovePending(dataDir)
 }
 
@@ -111,7 +114,7 @@ func ApplyPending(ctx context.Context, dataDir, envFile string) (Pending, error)
 // other kind that the hub used before (or at the one named), without copying
 // anything. That database must already hold the hub's tables; whatever was
 // written to the current one since the move is not in it.
-func UseBackend(ctx context.Context, envFile string, t Target, dataDir string) (storage.Report, error) {
+func UseBackend(ctx context.Context, envFile, from string, t Target, dataDir string) (storage.Report, error) {
 	cfg := t.Config(dataDir)
 	rep, err := storage.Check(ctx, cfg)
 	if err != nil {
@@ -120,12 +123,18 @@ func UseBackend(ctx context.Context, envFile string, t Target, dataDir string) (
 	if rep.Schema == 0 {
 		return rep, fmt.Errorf("%s holds no hub data: there is nothing to go back to", cfg.Describe())
 	}
+	var werr error
 	if t.Type == storage.TypeSQLite {
 		// Only the type changes: the PostgreSQL lines stay, unused, so the
 		// way back to PostgreSQL is a switch again.
-		return rep, setEnv(envFile, dataDir, map[string]string{"REGULUS_DATABASE_TYPE": storage.TypeSQLite})
+		werr = setEnv(envFile, dataDir, map[string]string{"REGULUS_DATABASE_TYPE": storage.TypeSQLite})
+	} else {
+		werr = WriteEnv(envFile, t, dataDir)
 	}
-	return rep, WriteEnv(envFile, t, dataDir)
+	if werr == nil {
+		_ = WriteMoveRecord(dataDir, MoveRecord{From: from, To: cfg.Describe(), Action: "switch", By: "regulus db switch", At: time.Now().UTC()})
+	}
+	return rep, werr
 }
 
 // WriteEnv writes the database settings of t into the environment file of the

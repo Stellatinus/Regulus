@@ -19,6 +19,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/logging"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/smart"
+	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
 	"github.com/CodexCircle/Regulus/packaging"
 )
@@ -31,8 +32,13 @@ const exitRejected = 3
 // hub. The first run enrolls it with the token; later runs only need the hub
 // address and the saved credentials.
 func runAgent(args []string) int {
-	if len(args) > 0 && args[0] == "set-hub" {
-		return runAgentSetHub(args[1:])
+	if len(args) > 0 {
+		switch args[0] {
+		case "set-hub":
+			return runAgentSetHub(args[1:])
+		case "reset":
+			return runAgentReset(args[1:])
+		}
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -130,10 +136,11 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// regulus-agent-smart.path, which the package installs off; the agent
 	// reports "not_granted" until an administrator turns it on.
 	opts.Smart = agent.SmartOptions{Unit: "regulus-agent-smart.path", Dir: smart.Dir(cfg.DataDir)}
+	opts.DiskUsage = agent.DiskUsageOptions{Enabled: true}
 	// Apps (docs/apps.md): the agent reads the state of the container runtime and
 	// of the apps and carries the hub's requests to the root helper of the apps
 	// (regulus-agent-apps.path), which does the work.
-	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path"}}
+	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path", StageApp: store.StageApp}}
 	// The agent checks its own Regulus units (the same list host-sync uses) and
 	// reports what is missing, inactive or different to the hub; a repair the
 	// hub asks for goes to the agent's update helper (#643, #707, #791). It only

@@ -187,5 +187,13 @@ describe("the Regulus Mesh card", () => {
       render(mesh(row({ version: "0.6.0-alpha.1" }), done("0.5.0-alpha.1"), hubNew));
       expect(screen.getByRole("status", { name: "Progress of the Regulus update of this server" })).toHaveTextContent("updated");
     });
+
+    it("hides the 100% progress bar once the rollout finished more than 30 seconds ago (#958)", () => {
+      const stale = new Date(Date.now() - 60 * 1000).toISOString();
+      const oldDone: RolloutStatus = { ...done("0.5.0-alpha.1"), started_at: stale, finished_at: stale };
+      render(mesh(row({ version: "0.6.0-alpha.1" }), oldDone, hubNew));
+      expect(screen.queryByRole("status", { name: "Progress of the Regulus update of this server" })).not.toBeInTheDocument();
+    });
   });
 });
+

@@ -14,7 +14,7 @@
 // It does not touch the database, the protocol, the HTTP API or any running
 // code: nothing calls it yet, and it reads no allow list itself (the caller
 // passes the one the machine reported). Only the consent rule is recorded in
-// docs/decisions.md (#317). These are not the user permissions of internal/auth (what a
+// docs/decisions/fleet/node-model/0317-capabilities-consent-part-model-audit-issue.md (#317). These are not the user permissions of internal/auth (what a
 // person may do on the hub). Names are provisional.
 package capability
 

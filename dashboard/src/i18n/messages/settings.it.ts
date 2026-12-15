@@ -91,6 +91,7 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.backupKept.scheduleTitle": "Backup conservati sull'hub",
   "settings.backupKept.protects": "L'hub conserva i propri backup nella sua cartella dei dati, cifrati con la passphrase qui sotto, che conserva sigillata con la sua chiave segreta. Questo protegge da un database perso o danneggiato, e una copia di un file fatta altrove è sicura quanto la passphrase. Non protegge da chi può leggere tutta la cartella dei dati dell'hub (ha anche la chiave che apre la passphrase), e i file si perdono con il disco se non li copi fuori da questa macchina.",
   "settings.backupKept.postgresNoPassphrase": "Questo hub usa PostgreSQL: senza una passphrase qui non fa un backup prima di un aggiornamento, e un aggiornamento annullato non può rimettere a posto il database.",
+  "settings.backupKept.updatesNoPassphrase": "Gli aggiornamenti sono attivi, ma non è salvata alcuna passphrase di backup: i backup automatici prima dell'aggiornamento verranno saltati finché non ne imposti una qui.",
   "settings.backupKept.enabled": "Backup pianificati",
   "settings.backupKept.enabledHint": "Una volta al giorno, all'orario qui sotto. Serve una passphrase.",
   "settings.backupKept.time": "Orario",

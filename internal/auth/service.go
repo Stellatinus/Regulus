@@ -19,6 +19,8 @@ import (
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"github.com/go-webauthn/webauthn/webauthn"
 )
 
 const (
@@ -51,15 +53,25 @@ type Service struct {
 	// (see clientIP); empty trusts none.
 	proxies []netip.Prefix
 
-	mu         sync.Mutex
-	setupToken string // empty once the first admin exists
-	failures   map[string]*failure
-	policy     Policy
+	mu               sync.Mutex
+	setupToken       string // empty once the first admin exists
+	failures         map[string]*failure
+	policy           Policy
+	policyRoles      []string
+	stepUpMaxSeconds int
 	// terminalHTTP: the terminal may be opened over plain HTTP (terminal_http.go).
 	terminalHTTP bool
 	rolePerms    map[string]cachedPerms // permissions per role, cleared when a role changes
 	tokens       *tokenState            // what the API tokens keep in memory (apitoken.go)
 	revocations  func(Revocation)       // told when a session ends or permissions change
+
+	// passkeys (#50): the relying party, built from public_url, and the
+	// policy that makes a passkey the way administrators sign in. wa is nil
+	// without a public URL, which turns the feature off.
+	wa            *webauthn.WebAuthn
+	publicURL     string
+	passkeyRPID   string
+	passkeyPolicy PasskeyPolicy
 
 	dummyOnce sync.Once
 	dummyHash string
@@ -112,16 +124,23 @@ func (s *Service) Freeze(on bool) {
 // generates a one-time setup token and logs it: whoever can read the hub log
 // can create the first admin, and nobody else.
 func New(ctx context.Context, db *sql.DB, log *slog.Logger, opts ...Option) (*Service, error) {
-	s := &Service{store: store{db: db, frozen: new(atomic.Bool)}, log: log, now: time.Now, failures: map[string]*failure{}, rolePerms: map[string]cachedPerms{}}
+	s := &Service{store: store{db: db, frozen: new(atomic.Bool)}, log: log, now: time.Now, failures: map[string]*failure{}, rolePerms: map[string]cachedPerms{}, stepUpMaxSeconds: int(StepUpWindow.Seconds())}
 	for _, opt := range opts {
 		opt(s)
 	}
 	if err := s.loadPolicy(ctx); err != nil {
 		return nil, err
 	}
+	if err := s.loadStepUpMax(ctx); err != nil {
+		return nil, err
+	}
 	if err := s.loadTerminalOverHTTP(ctx); err != nil {
 		return nil, err
 	}
+	if err := s.loadPasskeyPolicy(ctx); err != nil {
+		return nil, err
+	}
+	s.wa = newWebAuthn(s.publicURL, s.passkeyRPID, log)
 	n, err := s.store.countUsers(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("count users: %w", err)
@@ -219,6 +238,13 @@ func (s *Service) Login(ctx context.Context, remote, username, password string) 
 		}
 		return User{}, "", time.Time{}, ErrInvalidCredentials
 	}
+	// An administrator who holds a passkey, when the policy makes a passkey the
+	// way administrators sign in, cannot use the password.
+	if s.passkeyRequired(ctx, user) && s.hasPasskey(ctx, user.ID) {
+		att.succeeded()
+		s.RecordCode(ctx, user.Username, EventLoginFailed, "", "a passkey is required", CodePasskeyRequired)
+		return User{}, "", time.Time{}, ErrPasskeyRequired
+	}
 	if user.TwoFactor {
 		// The password is right but the login is not done. Failures are not
 		// cleared yet: a wrong code must keep counting.
@@ -253,18 +279,23 @@ func (s *Service) authenticate(ctx context.Context, token string) (User, session
 	}
 	hash := hashToken(token)
 	now := s.now()
-	user, lastUsed, reauthAt, err := s.store.sessionUser(ctx, hash, now)
+	user, rec, err := s.store.sessionUser(ctx, hash, now)
 	if err != nil {
 		return User{}, session{}, err
 	}
 	// A write, so only when it changes something (once a minute per
 	// session): checking a session otherwise only reads, and does not
 	// queue behind the writer.
-	if now.Sub(lastUsed) >= sessionTouchEvery {
+	if now.Sub(rec.lastUsed) >= sessionTouchEvery {
 		s.store.touchSession(ctx, hash, now)
 	}
 	user.Permissions = s.permsOfUser(ctx, user).list()
-	return user, session{tokenHash: hash, reauthAt: reauthAt}, nil
+	return user, session{
+		tokenHash:   hash,
+		expiresAt:   rec.expiresAt,
+		reauthAt:    rec.reauthAt,
+		reauthUntil: rec.reauthUntil,
+	}, nil
 }
 
 // SessionCheck returns a function that tells, at any later time, whether the
@@ -293,7 +324,7 @@ func (s *Service) SessionAllows(ctx context.Context, tokenHash, permission strin
 	if tokenHash == "" {
 		return false
 	}
-	u, _, _, err := s.store.sessionUser(ctx, tokenHash, s.now())
+	u, _, err := s.store.sessionUser(ctx, tokenHash, s.now())
 	if errors.Is(err, ErrUnauthenticated) {
 		return false
 	}
@@ -332,7 +363,8 @@ func (s *Service) newSession(ctx context.Context, userID int64, now time.Time) (
 		return "", time.Time{}, err
 	}
 	expires := now.Add(SessionTTL)
-	if err := s.store.createSession(ctx, hashToken(token), userID, now, expires, clientFrom(ctx)); err != nil {
+	reauthUntil := s.initialReauthUntil(now, expires)
+	if err := s.store.createSession(ctx, hashToken(token), userID, now, expires, reauthUntil, clientFrom(ctx)); err != nil {
 		return "", time.Time{}, err
 	}
 	return token, expires, nil

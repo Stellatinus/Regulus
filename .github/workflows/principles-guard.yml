@@ -1,0 +1,44 @@
+name: Principles guard
+
+# docs/principles.md binds the four Regulus repositories and changes only with
+# the maintainer's explicit approval (#980, GOV-2). A pull request that changes
+# it, or a file that protects it, needs the label principles-approved put on by
+# a user with the admin or maintain role (scripts/principles-guard.sh).
+#
+# No `paths` filter: the job runs on every pull request, so it can be a required
+# check (a required check that is skipped would block every other pull request).
+# The script is taken from the base commit, never from the pull request, so a
+# pull request cannot weaken the check that judges it. Branch protection (the
+# required check, Code Owner review) is the maintainer's setting (#1005).
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  guard:
+    name: Principles guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Protected files need the maintainer's approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f scripts/principles-guard.sh ]; then
+            # Only the pull request that adds the guard (#989) meets a base
+            # without it: there is nothing on the base to protect yet.
+            echo "::notice::The base branch has no principles guard yet; nothing to check."
+            exit 0
+          fi
+          sh scripts/principles-guard.sh

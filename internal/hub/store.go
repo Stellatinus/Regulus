@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/store"
 )
@@ -31,6 +32,19 @@ type StoreInstaller interface {
 type storeRepairer interface {
 	Diagnose(id string) (store.Diagnosis, error)
 	Repair(ctx context.Context, by, id string) (store.Outcome, error)
+}
+
+// storeRollbacker is what an installer that can roll a plugin back adds to
+// StoreInstaller (*store.Installer does, #517).
+type storeRollbacker interface {
+	Rollback(ctx context.Context, by, id string) (store.Outcome, error)
+}
+
+// storePinner is what an installer that can pin a plugin version adds to
+// StoreInstaller (*store.Installer does, #517).
+type storePinner interface {
+	Pin(ctx context.Context, by, id string) (store.Outcome, error)
+	Unpin(ctx context.Context, by, id string) (store.Outcome, error)
 }
 
 // storeProgressSource is what an installer that reports progress adds to
@@ -59,19 +73,53 @@ func storeProgressHandler(in StoreInstaller) http.HandlerFunc {
 }
 
 // storeHandler serves GET /api/store: the sources with their state and the
-// plugins they offer, each version marked compatible or not with the reason.
-//
-// It also says whether an install can work on this hub (installer.state: ready,
-// plugins_off or helper_missing), when the installer can tell (#524).
+// plugins or apps they offer, filtered by the caller's permissions (#806).
 func storeHandler(src StoreSource, in StoreInstaller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		out := store.CatalogueJSON{Sources: []store.SourceJSON{}, Plugins: []store.PluginJSON{}}
+		out := store.CatalogueJSON{Sources: []store.SourceJSON{}, Plugins: []store.PluginJSON{}, Apps: []store.AppJSON{}}
 		if src != nil {
 			out = src.Catalogue(r.Context())
 		}
-		if rd, ok := in.(storeReadiness); ok && in != nil {
-			ready := rd.Readiness()
-			out.Installer = &ready
+		if out.Sources == nil {
+			out.Sources = []store.SourceJSON{}
+		}
+		if out.Plugins == nil {
+			out.Plugins = []store.PluginJSON{}
+		}
+		if out.Apps == nil {
+			out.Apps = []store.AppJSON{}
+		}
+		canPlugins, canApps := true, true
+		if u, ok := auth.UserFrom(r.Context()); ok {
+			canPlugins = u.Can(auth.PermPluginsManage)
+			canApps = u.Can(auth.PermAppsManage)
+		}
+		if !canPlugins {
+			kept := make([]store.SourceJSON, 0, len(out.Sources))
+			for _, s := range out.Sources {
+				if s.Type == "apps" {
+					kept = append(kept, s)
+				}
+			}
+			out.Sources = kept
+			out.Plugins = []store.PluginJSON{}
+		}
+		if !canApps {
+			kept := make([]store.SourceJSON, 0, len(out.Sources))
+			for _, s := range out.Sources {
+				if s.Type != "apps" {
+					kept = append(kept, s)
+				}
+			}
+			out.Sources = kept
+			out.Apps = []store.AppJSON{}
+			out.AppNodes = nil
+		}
+		if canPlugins {
+			if rd, ok := in.(storeReadiness); ok && in != nil {
+				ready := rd.Readiness()
+				out.Installer = &ready
+			}
 		}
 		writeJSONBody(w, http.StatusOK, out)
 	}
@@ -109,7 +157,88 @@ func storeAppInstallHandler(src StoreAppSource, n AppsNodes) http.HandlerFunc {
 			writeStoreError(w, err)
 			return
 		}
-		out, err := m.InstallCatalog(r.Context(), storeActor(r), pkg.ID, pkg.Manifest)
+		out, err := m.InstallCatalogPackage(r.Context(), storeActor(r), apps.CatalogPackage{
+			ID:          pkg.ID,
+			Version:     pkg.Version,
+			Source:      pkg.Source,
+			Manifest:    pkg.Manifest,
+			IndexJSON:   pkg.IndexJSON,
+			IndexBundle: pkg.IndexBundle,
+			PackageTGZ:  pkg.PackageTGZ,
+		})
+		if err != nil {
+			writeAppsError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storeAppUpdateHandler serves POST /api/store/apps/{id}/update: updates an
+// installed store app to a newer verified catalog version with health-check
+// rollback (#805, #807) and checks update confirmation when automatic (#845).
+func storeAppUpdateHandler(src StoreAppSource, n AppsNodes, policy AppsPolicyStore, cat StoreAppCatalog) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if src == nil {
+			noApps(w)
+			return
+		}
+		m, ok := appsManager(w, r, n)
+		if !ok {
+			return
+		}
+		b, ok := readStoreBody(w, r)
+		if !ok {
+			return
+		}
+		id := r.PathValue("id")
+		if !apps.ValidID(id) {
+			writeAppsError(w, &apps.Error{Code: apps.ErrNotFound, Msg: "no such app"})
+			return
+		}
+		ov := m.Overview(r.Context())
+		var cur *apps.AppStatus
+		for i := range ov.Apps {
+			if ov.Apps[i].ID == id {
+				cur = &ov.Apps[i]
+				break
+			}
+		}
+		if cur == nil {
+			writeAppsError(w, &apps.Error{Code: apps.ErrNotFound, Msg: id + " is not installed"})
+			return
+		}
+		if cur.Custom {
+			writeAppsError(w, &apps.Error{
+				Code: apps.ErrHelperFailed, Helper: apps.CodeCustomApp,
+				Msg: "custom apps cannot be updated from the store", Args: map[string]string{"app": id},
+			})
+			return
+		}
+		pkg, err := src.AppPackage(r.Context(), id, b.Version)
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		if cur.Version != "" && pkg.Version != "" && cur.Version == pkg.Version {
+			writeAppsError(w, &apps.Error{Code: apps.ErrUpToDate, Msg: id + " is already on version " + pkg.Version})
+			return
+		}
+		if b.Automatic {
+			if confirm, _ := resolveUpdateConfirm(r.Context(), policy, cat, appsNode(r), id, pkg.Version, cur.Version); confirm {
+				writeAppsError(w, &apps.Error{Code: apps.ErrUpdateConfirmRequired, Msg: id + " asks for confirmation before updating"})
+				return
+			}
+		}
+		out, err := m.UpdateCatalog(r.Context(), storeActor(r), apps.CatalogPackage{
+			ID:          pkg.ID,
+			Version:     pkg.Version,
+			Source:      pkg.Source,
+			Manifest:    pkg.Manifest,
+			IndexJSON:   pkg.IndexJSON,
+			IndexBundle: pkg.IndexBundle,
+			PackageTGZ:  pkg.PackageTGZ,
+		})
 		if err != nil {
 			writeAppsError(w, err)
 			return
@@ -125,8 +254,9 @@ type storeReadiness interface {
 }
 
 type storeBody struct {
-	Version string `json:"version"`
-	Source  string `json:"source"`
+	Version   string `json:"version"`
+	Source    string `json:"source"`
+	Automatic bool   `json:"automatic"`
 }
 
 // readStoreBody reads the optional JSON body of a store request. An empty body
@@ -154,9 +284,10 @@ func storeStatus(err error) int {
 	case store.ErrCodeSourceUnknown:
 		return http.StatusBadRequest
 	case store.ErrCodeAlreadyInstalled, store.ErrCodeBusy, store.ErrCodeUpToDate, store.ErrCodeSourceAmbiguous,
-		store.ErrCodeNoSource, store.ErrCodePluginsOff:
+		store.ErrCodeNoSource, store.ErrCodePluginsOff, store.ErrCodeNeedsUnmet, store.ErrCodeRequiredBy,
+		store.ErrCodeDependencyCycle, store.ErrCodePinned, store.ErrCodeNoPrevious:
 		return http.StatusConflict
-	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer, store.ErrCodeUnhealthy:
+	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer, store.ErrCodeUnhealthy, store.ErrCodeRollbackUnhealthy:
 		return http.StatusUnprocessableEntity
 	case store.ErrCodeSourceUnavail, store.ErrCodeDownload:
 		return http.StatusBadGateway
@@ -167,7 +298,8 @@ func storeStatus(err error) int {
 		case store.CodeNotVerified, store.CodeIncompatible, store.CodeYanked, store.CodeChecksum, store.CodeUnsafePackage,
 			store.CodeBadManifest, store.CodeBadRequest, store.CodeUnknownSource, store.CodeTestOnly:
 			return http.StatusUnprocessableEntity
-		case store.CodeAlreadyInstalled, store.CodeNotInstalled, store.CodeSourceMismatch, store.CodeHandInstalled:
+		case store.CodeAlreadyInstalled, store.CodeNotInstalled, store.CodeSourceMismatch, store.CodeHandInstalled,
+			store.ErrCodeNeedsUnmet, store.ErrCodeRequiredBy, store.ErrCodeDependencyCycle, store.ErrCodeNoPrevious:
 			return http.StatusConflict
 		}
 	}
@@ -276,6 +408,66 @@ func storeDiagnosisHandler(in StoreInstaller) http.HandlerFunc {
 			return
 		}
 		writeJSONBody(w, http.StatusOK, d)
+	}
+}
+
+// storeRollbackHandler serves POST /api/store/plugins/{id}/rollback: switches
+// the plugin to the previous version kept on disk (#517). A rollback that does
+// not become healthy is undone by the installer.
+func storeRollbackHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rb, ok := in.(storeRollbacker)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		if _, ok := readStoreBody(w, r); !ok {
+			return
+		}
+		out, err := rb.Rollback(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storePinHandler serves POST /api/store/plugins/{id}/pin: pins the installed
+// version so updates and rollbacks leave it alone (#517).
+func storePinHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, ok := in.(storePinner)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		if _, ok := readStoreBody(w, r); !ok {
+			return
+		}
+		out, err := p.Pin(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storeUnpinHandler serves DELETE /api/store/plugins/{id}/pin.
+func storeUnpinHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, ok := in.(storePinner)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		out, err := p.Unpin(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
 	}
 }
 

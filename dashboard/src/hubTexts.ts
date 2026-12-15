@@ -53,7 +53,7 @@ export function eventsWithText(t: Translate, typed: string): string[] {
 // recognise (the permission list of a role, the explanation of an update that
 // failed, a form added by a newer hub) is shown as the hub wrote it. This is a
 // stopgap: the proper fix is to store a code and arguments with the entry; see
-// docs/decisions.md ("GUI translations").
+// docs/decisions/dashboard/i18n/0125-gui-translations-dashboard-mechanism.md.
 const DETAIL_FORMS: {
   event?: string;
   re: RegExp;

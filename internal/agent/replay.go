@@ -66,6 +66,7 @@ func (q *replayRing) push(r *agentv1.MetricsReport, sent bool, now time.Time) {
 	// The hub keeps no physical disks from a replay; they are the biggest
 	// part of a report.
 	r.PhysicalDisks, r.DiskIdentityVersion = nil, 0
+	r.DiskLayers, r.DiskLayersVersion = nil, 0
 	at := now
 	if r.GetCollectedAt().IsValid() {
 		at = r.GetCollectedAt().AsTime()

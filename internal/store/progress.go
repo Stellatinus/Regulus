@@ -9,18 +9,18 @@ import (
 // Steps of an install, update or removal, in the order the administrator sees
 // them (#530). The dashboard has a text for each, in English and Italian.
 //
-// StepTesting and StepRollingBack are in the vocabulary so the dashboard has
-// their texts, but nothing reports them yet: the hub does not test a plugin
-// after installing it and there is no rollback (#517). A step is reported only
-// when the code really is in it.
+// StepTesting is reported after an install, update or rollback while the hub
+// waits for the supervisor to say the plugin is healthy (#567); StepRollingBack
+// is reported during a rollback (#517). A step is reported only when the code
+// really is in it.
 const (
 	StepDownloading = "downloading"  // the hub fetches the package; Percent is real
 	StepVerifying   = "verifying"    // the root helper checks the signed index and the package
 	StepInstalling  = "installing"   // the helper unpacks and puts the version in place
 	StepRemoving    = "removing"     // the helper deletes the plugin
 	StepRepairing   = "repairing"    // the helper makes a plugin directory consistent again (#573)
-	StepTesting     = "testing"      // not reported yet
-	StepRollingBack = "rolling_back" // not reported yet (#517)
+	StepTesting     = "testing"      // the hub waits for the plugin to become healthy
+	StepRollingBack = "rolling_back" // the helper switches back to the previous version (#517)
 )
 
 // States of a Progress.
@@ -53,12 +53,14 @@ type Progress struct {
 	// it is not: the dashboard then shows an indeterminate bar.
 	Percent int `json:"percent"`
 	// Code and Helper say why it failed (the codes of the answer, never text
-	// to show); Message is English for the log and for people.
-	Code    string    `json:"code,omitempty"`
-	Helper  string    `json:"helper_code,omitempty"`
-	Message string    `json:"message,omitempty"`
-	Started time.Time `json:"started_at"`
-	At      time.Time `json:"at"`
+	// to show); Args are the arguments of that code (for example the missing
+	// capability of needs_unmet); Message is English for the log and for people.
+	Code    string            `json:"code,omitempty"`
+	Helper  string            `json:"helper_code,omitempty"`
+	Args    map[string]string `json:"args,omitempty"`
+	Message string            `json:"message,omitempty"`
+	Started time.Time         `json:"started_at"`
+	At      time.Time         `json:"at"`
 }
 
 // writeProgress is the helper's: readable by the hub's user.
@@ -122,6 +124,14 @@ func (t *tracker) finish(err error) {
 	t.cur.Code = ErrCodeHelperFailed
 	if e, ok := err.(*Error); ok {
 		t.cur.Code, t.cur.Helper = e.CodeStr, e.Helper
+		for k, v := range e.Extra {
+			if s, ok := v.(string); ok {
+				if t.cur.Args == nil {
+					t.cur.Args = map[string]string{}
+				}
+				t.cur.Args[k] = s
+			}
+		}
 	}
 }
 

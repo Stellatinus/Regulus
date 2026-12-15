@@ -116,6 +116,24 @@ type TerminalControl interface {
 	// Denied records a refusal that happened before the handler ran (the
 	// permission, the proof of the password) in the audit log.
 	Denied(r *http.Request, reason string)
+	// HasLiveSession reports whether this login session already has a live
+	// terminal on agentID (or had one that disconnected briefly), so a
+	// reconnect inside a live session does not ask for step-up again (#702).
+	HasLiveSession(sessionID, agentID string) bool
+}
+
+// terminalReconnectGrace is how long a login session may reconnect a dropped
+// terminal on the same node without repeating step-up (#702).
+const terminalReconnectGrace = 2 * time.Minute
+
+type recentTerminalKey struct {
+	session string
+	agentID string
+}
+
+type recentTerminalEntry struct {
+	userID int64
+	until  time.Time
 }
 
 // terminalService is the terminal of one hub.
@@ -123,14 +141,21 @@ type terminalService struct {
 	hub     *Hub
 	tickets *ticketStore
 
-	mu       sync.Mutex
-	lim      terminalLimits
-	nextID   uint64
-	sessions map[uint64]*terminalSession
+	mu         sync.Mutex
+	lim        terminalLimits
+	nextID     uint64
+	sessions   map[uint64]*terminalSession
+	recentLive map[recentTerminalKey]recentTerminalEntry
 }
 
 func newTerminalService(h *Hub) *terminalService {
-	return &terminalService{hub: h, tickets: newTicketStore(), lim: defaultTerminalLimits(), sessions: map[uint64]*terminalSession{}}
+	return &terminalService{
+		hub:        h,
+		tickets:    newTicketStore(),
+		lim:        defaultTerminalLimits(),
+		sessions:   map[uint64]*terminalSession{},
+		recentLive: map[recentTerminalKey]recentTerminalEntry{},
+	}
 }
 
 // limits returns the limits in force.
@@ -281,7 +306,43 @@ func (t *terminalService) admit(s *terminalSession) (code string, ok bool) {
 func (t *terminalService) remove(s *terminalSession) {
 	t.mu.Lock()
 	delete(t.sessions, s.id)
+	if s.session != "" && s.agentID != "" {
+		now := t.tickets.now()
+		for k, v := range t.recentLive {
+			if now.After(v.until) {
+				delete(t.recentLive, k)
+			}
+		}
+		t.recentLive[recentTerminalKey{session: s.session, agentID: s.agentID}] = recentTerminalEntry{
+			userID: s.userID,
+			until:  now.Add(terminalReconnectGrace),
+		}
+	}
 	t.mu.Unlock()
+}
+
+// HasLiveSession implements TerminalControl: reports whether sessionID
+// currently holds a live terminal on agentID or disconnected from one within
+// terminalReconnectGrace (#702).
+func (t *terminalService) HasLiveSession(sessionID, agentID string) bool {
+	if t == nil || sessionID == "" || agentID == "" {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, s := range t.sessions {
+		if s.session == sessionID && s.agentID == agentID {
+			return true
+		}
+	}
+	key := recentTerminalKey{session: sessionID, agentID: agentID}
+	if entry, ok := t.recentLive[key]; ok {
+		if !t.tickets.now().After(entry.until) {
+			return true
+		}
+		delete(t.recentLive, key)
+	}
+	return false
 }
 
 // limitsFor reports the limit a new session of the user on the node would be
@@ -319,6 +380,13 @@ func (t *terminalService) revoke(r auth.Revocation) {
 	if t == nil {
 		return
 	}
+	t.mu.Lock()
+	for k, v := range t.recentLive {
+		if r.UserID == 0 || v.userID == r.UserID {
+			delete(t.recentLive, k)
+		}
+	}
+	t.mu.Unlock()
 	affected := t.matching(func(s *terminalSession) bool { return r.UserID == 0 || s.userID == r.UserID })
 	if len(affected) == 0 {
 		return

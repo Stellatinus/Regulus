@@ -19,6 +19,12 @@ const STORE_CODES = new Set([
   "download_failed",
   "helper_timeout",
   "plugin_unhealthy",
+  "needs_unmet",
+  "required_by",
+  "dependency_cycle",
+  "plugin_pinned",
+  "no_previous_version",
+  "rollback_unhealthy",
 ]);
 
 const HELPER_CODES = new Set([
@@ -34,6 +40,10 @@ const HELPER_CODES = new Set([
   "hand_installed",
   "plugins_dir",
   "test_only",
+  "needs_unmet",
+  "required_by",
+  "dependency_cycle",
+  "no_previous_version",
   "internal",
 ]);
 
@@ -44,7 +54,7 @@ const HELPER_CODES = new Set([
 // falls back to the usual text of the error.
 export function storeErrorText(t: ReturnType<typeof useT>, err: unknown): string {
   if (err instanceof ApiError && err.code) {
-    const text = storeCodeText(t, err.code, String(err.args?.helper_code ?? ""));
+    const text = storeCodeText(t, err.code, err.args);
     // The supervisor's reason for an unhealthy plugin (its own words, in English).
     const reason = err.code === "plugin_unhealthy" ? String(err.args?.reason ?? "") : "";
     if (text) return reason ? `${text} (${reason})` : text;
@@ -55,10 +65,37 @@ export function storeErrorText(t: ReturnType<typeof useT>, err: unknown): string
 // storeCodeText is the text of a store code (and of the helper's own code), or
 // "" when the code is not one of the store's. A failed operation that another
 // administrator started (GET /api/store/progress) carries the same codes.
-function storeCodeText(t: ReturnType<typeof useT>, code: string, helper: string): string {
+function storeCodeText(t: ReturnType<typeof useT>, code: string, args?: Record<string, string | number>): string {
+  const helper = String(args?.helper_code ?? "");
   if (code === "helper_failed")
     return HELPER_CODES.has(helper) ? t(`store.error.helper.${helper}` as MessageKey) : t("store.error.helper_failed", { code: helper || "?" });
-  return STORE_CODES.has(code) ? t(`store.error.${code}` as MessageKey) : "";
+  if (!STORE_CODES.has(code)) return "";
+  const key = `store.error.${code}` as MessageKey;
+  switch (code) {
+    case "needs_unmet":
+      return t(key, { plugin: String(args?.plugin ?? ""), missing: String(args?.missing ?? "") });
+    case "required_by":
+      return t(key, {
+        plugin: String(args?.plugin ?? ""),
+        dependents: String(args?.dependents ?? ""),
+        capabilities: String(args?.capabilities ?? ""),
+      });
+    case "dependency_cycle":
+      return t(key, { cycle: String(args?.cycle ?? "") });
+    case "plugin_pinned":
+      return t(key, { plugin: String(args?.plugin ?? ""), version: String(args?.version ?? "") });
+    case "no_previous_version":
+      return t(key, { plugin: String(args?.plugin ?? "") });
+    case "rollback_unhealthy": {
+      const restored = String(args?.restored ?? "");
+      const params = { version: String(args?.version ?? ""), reason: String(args?.reason ?? "") };
+      return restored
+        ? t(key, { ...params, restored })
+        : t("store.error.rollback_unhealthy_unrestored" as MessageKey, params);
+    }
+    default:
+      return t(key);
+  }
 }
 
 // How long the page waits for the answer of an install, update, removal or
@@ -94,8 +131,11 @@ const STEPS = ["downloading", "verifying", "installing", "removing", "repairing"
 
 // stepText is the text of the current step, in the language of the page.
 export function stepText(t: ReturnType<typeof useT>, p: StoreProgress | null): string {
-  if (p?.state === "failed")
-    return t("store.step.failed", { reason: storeCodeText(t, p.code ?? "", p.helper_code ?? "") || p.message || t("store.step.unknown") });
+  if (p?.state === "failed") {
+    const args: Record<string, string | number> = { ...(p.args ?? {}) };
+    if (p.helper_code) args.helper_code = p.helper_code;
+    return t("store.step.failed", { reason: storeCodeText(t, p.code ?? "", args) || p.message || t("store.step.unknown") });
+  }
   if (!p || !p.step || !STEPS.includes(p.step)) return t("store.step.starting");
   if (p.step === "downloading" && p.percent >= 0) return t("store.step.downloadingPercent", { percent: p.percent });
   return t(`store.step.${p.step}` as MessageKey);

@@ -25,6 +25,9 @@ const (
 	PermCoreUpdate    = "core.update"
 	// PermInventoryRead: what identifies hardware (serial numbers, WWNs).
 	PermInventoryRead = "inventory.read"
+	// PermInventoryManage: edit disk lifecycle status (retired, failed),
+	// purchase date, price, warranty and notes (#150).
+	PermInventoryManage = "inventory.manage"
 	// PermInventorySystem: the full inventory of a server (#62): its network
 	// with the listening ports, hardware and serial numbers, drivers, local
 	// accounts and groups, packages, services and settings. It shows the
@@ -98,6 +101,7 @@ var catalogue = []Permission{
 	{PermRolesManage, "Create, change and delete roles"},
 	{PermAuditRead, "Read the audit log"},
 	{PermInventoryRead, "See the hardware inventory: the disks of the servers with their serial numbers, and where a disk moved"},
+	{PermInventoryManage, "Edit disk lifecycle status (retired, failed), purchase date, price, warranty and notes"},
 	{PermInventorySystem, "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one"},
 	{PermTokensCreate, "Make, list and revoke their own API tokens"},
 	{PermTokensManage, "List and revoke anybody's API tokens, and make tokens that never expire"},

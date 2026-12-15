@@ -11,6 +11,7 @@ import {
   REAUTH_REQUIRED,
   removePicture,
   saveProfile,
+  notifyProfileChanged,
   uploadPicture,
   type Profile,
 } from "../api";
@@ -73,6 +74,7 @@ export function AccountTab() {
 
   const saved = (p: Profile) => {
     setProfile(p);
+    notifyProfileChanged();
     setForm({ first_name: p.first_name, last_name: p.last_name, email: p.email });
     setNotice({ kind: "success", text: t("settings.profile.saved") });
     setPassword("");
@@ -142,6 +144,7 @@ export function AccountTab() {
     setBusy(true);
     try {
       setProfile(await uploadPicture(bytesToBase64(new Uint8Array(await f.arrayBuffer()))));
+      notifyProfileChanged();
       setNotice({ kind: "success", text: t("settings.profile.photoSaved") });
     } catch (err) {
       setNotice({ kind: "error", text: apiErrorText(t, err) });
@@ -156,6 +159,7 @@ export function AccountTab() {
     setNotice(null);
     try {
       await removePicture();
+      notifyProfileChanged();
       setProfile((p) => (p ? { ...p, has_picture: false } : p));
       setNotice({ kind: "success", text: t("settings.profile.photoRemoved") });
     } catch (err) {

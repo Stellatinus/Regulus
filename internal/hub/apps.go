@@ -24,6 +24,8 @@ type AppsManager interface {
 	InstallRuntime(ctx context.Context, by string) (apps.Outcome, error)
 	InstallCustom(ctx context.Context, by, name, text string) (apps.Outcome, error)
 	InstallCatalog(ctx context.Context, by, id, text string) (apps.Outcome, error)
+	InstallCatalogPackage(ctx context.Context, by string, pkg apps.CatalogPackage) (apps.Outcome, error)
+	UpdateCatalog(ctx context.Context, by string, pkg apps.CatalogPackage) (apps.Outcome, error)
 	Start(ctx context.Context, by, id string) (apps.Outcome, error)
 	Stop(ctx context.Context, by, id string) (apps.Outcome, error)
 	Restart(ctx context.Context, by, id string) (apps.Outcome, error)
@@ -61,13 +63,14 @@ func noApps(w http.ResponseWriter) {
 const maxCustomBody = apps.MaxManifest + 4<<10
 
 // appsHandler serves GET /api/apps.
-func appsHandler(n AppsNodes) http.HandlerFunc {
+func appsHandler(n AppsNodes, policy AppsPolicyStore, cat StoreAppCatalog) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		m, ok := appsManager(w, r, n)
 		if !ok {
 			return
 		}
-		writeJSONBody(w, http.StatusOK, m.Overview(r.Context()))
+		ov := enrichAppsOverview(r.Context(), appsNode(r), m.Overview(r.Context()), policy, cat)
+		writeJSONBody(w, http.StatusOK, ov)
 	}
 }
 
@@ -97,13 +100,16 @@ func appsStatus(err error) int {
 		return http.StatusBadRequest
 	case apps.ErrManifestRefused:
 		return http.StatusUnprocessableEntity
-	case apps.ErrAlreadyInstalled, apps.ErrBusy, apps.ErrHelperMissing, apps.ErrRuntimeMissing, apps.ErrNodeOffline, apps.ErrNodeTooOld:
+	case apps.ErrAlreadyInstalled, apps.ErrBusy, apps.ErrHelperMissing, apps.ErrRuntimeMissing, apps.ErrNodeOffline, apps.ErrNodeTooOld,
+		apps.ErrUpToDate, apps.ErrUpdateConfirmRequired:
 		return http.StatusConflict
+	case apps.ErrUpdateRolledBack:
+		return http.StatusBadGateway
 	case apps.ErrHelperTimeout:
 		return http.StatusGatewayTimeout
 	case apps.ErrHelperFailed:
 		switch e.Helper {
-		case apps.CodeManifest, apps.CodeNotSupported, apps.CodeBadID:
+		case apps.CodeManifest, apps.CodeNotSupported, apps.CodeBadID, apps.CodeCustomApp, apps.CodeNotVerified, apps.CodeChecksum:
 			return http.StatusUnprocessableEntity
 		case apps.CodeAlreadyInstalled:
 			return http.StatusConflict
@@ -156,7 +162,7 @@ func writeAppsError(w http.ResponseWriter, err error) {
 
 // appsRefreshHandler serves POST /api/apps/refresh: the helper looks at the
 // daemon and the apps again, and the answer is the new overview.
-func appsRefreshHandler(n AppsNodes) http.HandlerFunc {
+func appsRefreshHandler(n AppsNodes, policy AppsPolicyStore, cat StoreAppCatalog) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		m, ok := appsManager(w, r, n)
 		if !ok {
@@ -166,7 +172,8 @@ func appsRefreshHandler(n AppsNodes) http.HandlerFunc {
 			writeAppsError(w, err)
 			return
 		}
-		writeJSONBody(w, http.StatusOK, m.Overview(r.Context()))
+		ov := enrichAppsOverview(r.Context(), appsNode(r), m.Overview(r.Context()), policy, cat)
+		writeJSONBody(w, http.StatusOK, ov)
 	}
 }
 
@@ -274,7 +281,7 @@ func appsControlHandler(n AppsNodes, op string) http.HandlerFunc {
 // delete_data=true, and deleting it needs confirm=<the app's id>, the typed
 // name the dashboard asks for (docs/apps.md): a script cannot delete data by
 // accident.
-func appsRemoveHandler(n AppsNodes) http.HandlerFunc {
+func appsRemoveHandler(n AppsNodes, policy AppsPolicyStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		m, ok := appsManager(w, r, n)
 		if !ok {
@@ -298,6 +305,9 @@ func appsRemoveHandler(n AppsNodes) http.HandlerFunc {
 		if err != nil {
 			writeAppsError(w, err)
 			return
+		}
+		if del && policy != nil {
+			_ = policy.SetUpdateConfirm(r.Context(), appsNode(r), id, nil)
 		}
 		writeJSONBody(w, http.StatusOK, out)
 	}

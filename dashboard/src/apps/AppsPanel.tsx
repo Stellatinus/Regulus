@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, can, controlApp, fetchAgents, fetchApps, fetchAppsRuntimes, installAppsRuntime, refreshApps, removeApp, type Agent, type AppsApp, type AppsNodeRuntime, type AppsOverview } from "../api";
-import { useT } from "../i18n";
+import { ApiError, can, controlApp, fetchAgents, fetchApps, fetchAppsRuntimes, installAppsRuntime, refreshApps, removeApp, setAppUpdatePolicy, updateStoreApp, type Agent, type AppsApp, type AppsNodeRuntime, type AppsOverview } from "../api";
+import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
-import { Button, DialogActions, Notice, PageHeader, Select, Field } from "../components";
+import { Button, Dialog, DialogActions, Notice, PageHeader, Select, Field, StatusBadge } from "../components";
 import { useConnection } from "../live";
 import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
@@ -40,6 +40,7 @@ export function AppsPanel() {
   const [confirmRuntime, setConfirmRuntime] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AppsApp | null>(null);
+  const [updating, setUpdating] = useState<AppsApp | null>(null);
   // The builder of an automated app takes the place of the panel (#812); the Store
   // request is a dialog over the list (#813).
   const [building, setBuilding] = useState(false);
@@ -159,7 +160,7 @@ export function AppsPanel() {
     setNotice(null);
     try {
       await withDeadline(job(), APPS_ANSWER_DEADLINE_MS);
-      setNotice({ kind: "done", text: done });
+      if (done) setNotice({ kind: "done", text: done });
     } catch (err) {
       if (err instanceof NoAnswer) setNotice({ kind: "error", text: t("apps.noAnswer") });
       else {
@@ -174,6 +175,20 @@ export function AppsPanel() {
     }
     void loadNodes();
     setBusy(null);
+  };
+
+  const toggleConfirm = async (a: AppsApp, confirm: boolean) => {
+    setBusy(`policy:${a.id}`);
+    setNotice(null);
+    try {
+      await setAppUpdatePolicy(a.id, confirm, node || undefined);
+      apply(await fetchApps(undefined, node));
+    } catch (err) {
+      const e = appsErrorText(t, err);
+      setNotice({ kind: "error", text: e.text, output: e.output });
+    } finally {
+      setBusy(null);
+    }
   };
 
   if (!allowed) return null;
@@ -253,7 +268,7 @@ export function AppsPanel() {
               onRefresh={() => void refresh()}
             />
           )}
-          {working && busy !== "refresh" && <p role="status" aria-busy="true" className="muted">{t("apps.working")}</p>}
+          {working && busy !== "refresh" && !busy?.startsWith("policy:") && <p role="status" aria-busy="true" className="muted">{t("apps.working")}</p>}
           {notice && (
             <div role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "notice error" : "notice"}>
               <p>{notice.text}</p>
@@ -271,10 +286,13 @@ export function AppsPanel() {
             <AppCards
               apps={data.apps}
               disabled={working || data.helper !== "ready"}
-              onControl={(a, action) => void run(`${action}:${a.id}`, () => controlApp(a.id, action, node), "")}
+              onControl={(a, action) => void run(`${action}:${a.id}`, () => controlApp(a.id, action, node), t(`apps.done.${action}` as MessageKey, { name: a.title || a.id }))}
               onRemove={setRemoving}
               node={node}
+              address={data.address}
               onRequest={setRequesting}
+              onUpdate={setUpdating}
+              onToggleUpdateConfirm={(a, confirm) => void toggleConfirm(a, confirm)}
             />
           )}
         </>
@@ -304,17 +322,70 @@ export function AppsPanel() {
       {removing && (
         <RemoveDialog
           app={removing}
+          otherApps={data?.apps}
           onClose={() => setRemoving(null)}
           onYes={(del) => {
             const a = removing;
             setRemoving(null);
-            void run(`remove:${a.id}`, async () => {
-              const r = await removeApp(a.id, del, node);
-              forgetAutomatedMeta(node, a.id);
-              return r;
-            }, "");
+            void run(
+              `remove:${a.id}`,
+              async () => {
+                const r = await removeApp(a.id, del, node);
+                forgetAutomatedMeta(node, a.id);
+                return r;
+              },
+              t(del ? "apps.done.removeWithData" : "apps.done.remove", { name: a.title || a.id }),
+            );
           }}
         />
+      )}
+      {updating && updating.update_available && (
+        <Dialog
+          title={t("apps.update.dialogTitle", { name: updating.title || updating.id })}
+          description={t("apps.update.dialogBody", {
+            name: updating.title || updating.id,
+            from: updating.version || "—",
+            to: updating.update_available,
+          })}
+          onClose={() => setUpdating(null)}
+          cancelLabel={t("apps.update.dialogCancel")}
+          submitLabel={t("apps.update.dialogYes")}
+          onConfirm={() => {
+            const a = updating;
+            const to = a.update_available!;
+            setUpdating(null);
+            void run(
+              `update:${a.id}`,
+              () => updateStoreApp(a.id, { version: to, node: node || undefined }),
+              t("apps.done.update", { name: a.title || a.id, version: to }),
+            );
+          }}
+        >
+          {updating.update_images && updating.update_images.length > 0 && (
+            <div className="prereq-block">
+              <span className="prereq-label">{t("store.apps.confirmImages")}</span>
+              <ul className="plain">
+                {updating.update_images.map((i) => (
+                  <li key={i}>
+                    <StatusBadge variant="tag" as="code">{i}</StatusBadge>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {updating.update_permissions && updating.update_permissions.length > 0 && (
+            <div className="prereq-block">
+              <span className="prereq-label">{t("store.apps.confirmPermissions")}</span>
+              <div className="prereq-pills">
+                {updating.update_permissions.map((p) => (
+                  <StatusBadge key={p} variant="tag">
+                    {p}
+                  </StatusBadge>
+                ))}
+              </div>
+            </div>
+          )}
+        </Dialog>
       )}
     </section>
   );

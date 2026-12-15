@@ -63,6 +63,47 @@ func failErr(code string, err error, format string, args ...any) *applyError {
 	return &applyError{code: code, msg: fmt.Sprintf(format, args...), err: err}
 }
 
+// applyErrorFrom turns a refusal of a requirement check into the helper's code.
+func applyErrorFrom(e *Error) *applyError {
+	return &applyError{code: e.CodeStr, msg: e.Msg}
+}
+
+func sameStringSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	m := make(map[string]bool, len(a))
+	for _, s := range a {
+		m[s] = true
+	}
+	if len(m) != len(b) {
+		return false
+	}
+	for _, s := range b {
+		if !m[s] {
+			return false
+		}
+	}
+	return true
+}
+
+func sameNeedSet(a []plugin.Need, b []Need) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	m := make(map[string]bool, len(b))
+	for _, n := range b {
+		m[n.Capability] = n.Optional
+	}
+	for _, n := range a {
+		opt, ok := m[n.Capability]
+		if !ok || opt != n.Optional {
+			return false
+		}
+	}
+	return true
+}
+
 // Applier is the helper that runs as root (`regulus plugin-apply`). The
 // request only says which plugin, version and source; everything else is
 // checked again here: the Sigstore signature of the index, the compatibility
@@ -136,6 +177,8 @@ func (a *Applier) Apply(ctx context.Context) (Result, error) {
 		res.From, aerr = a.remove(req)
 	case ActionRepair:
 		res.Actions, aerr = a.repair(req)
+	case ActionRollback:
+		res.From, res.Version, aerr = a.rollback(req)
 	default:
 		aerr = fail(CodeBadRequest, "unknown action %q", req.Action)
 	}
@@ -328,8 +371,24 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 	if err := unpack(pf, unpacked, req.Plugin, a.Chown); err != nil {
 		return from, failErr(CodeUnsafePackage, err, "the package is refused")
 	}
-	if err := checkUnpacked(unpacked, req.Plugin, req.Version); err != nil {
-		return from, err
+	m, aerr := checkUnpacked(unpacked, req.Plugin, req.Version)
+	if aerr != nil {
+		return from, aerr
+	}
+	if !sameStringSet(m.Provides, iv.Provides) || !sameNeedSet(m.Needs, iv.Needs) {
+		return from, fail(CodeBadManifest, "plugin.yaml's provides or needs differ from the signed index")
+	}
+	// The requirements between plugins (#518), checked again here without
+	// trusting the hub: the target's needs, what an update stops providing and
+	// cycles. The installed plugins are read as root from the directory.
+	byID, allReqs := installedRequirements(a.PluginsDir)
+	others := requirementsExcept(allReqs, req.Plugin)
+	var oldReq *plugin.Requirement
+	if old, ok := byID[req.Plugin]; ok {
+		oldReq = &old
+	}
+	if e := checkChange(plugin.RequirementOf(m), oldReq, others); e != nil {
+		return from, applyErrorFrom(e)
 	}
 
 	// Put it in place: <id>/<version>, then the link, then the record.
@@ -413,21 +472,21 @@ func (a *Applier) copyPackage(src, dst string, wantSize int64) (string, error) {
 // checkUnpacked reads the manifest of what was unpacked and checks it says
 // what the index said, and that every file it names is there. A manifest with
 // only a ui component is accepted: it has no program.
-func checkUnpacked(dir, id, version string) *applyError {
+func checkUnpacked(dir, id, version string) (plugin.Manifest, *applyError) {
 	f, err := openRegular(filepath.Join(dir, plugin.ManifestName))
 	if err != nil {
-		return failErr(CodeBadManifest, err, "plugin.yaml cannot be read")
+		return plugin.Manifest{}, failErr(CodeBadManifest, err, "plugin.yaml cannot be read")
 	}
 	defer func() { _ = f.Close() }()
 	m, err := plugin.ParseManifest(f)
 	if err != nil {
-		return failErr(CodeBadManifest, err, "plugin.yaml is not valid")
+		return plugin.Manifest{}, failErr(CodeBadManifest, err, "plugin.yaml is not valid")
 	}
 	if m.TestOnly {
-		return fail(CodeTestOnly, "%s is a test fixture (test_only): it is installed from a directory on a development hub, never from the store", m.ID)
+		return plugin.Manifest{}, fail(CodeTestOnly, "%s is a test fixture (test_only): it is installed from a directory on a development hub, never from the store", m.ID)
 	}
 	if m.ID != id || m.Version != version {
-		return fail(CodeBadManifest, "plugin.yaml says %s %s, the index %s %s", m.ID, m.Version, id, version)
+		return plugin.Manifest{}, fail(CodeBadManifest, "plugin.yaml says %s %s, the index %s %s", m.ID, m.Version, id, version)
 	}
 	for _, c := range []struct {
 		what, rel string
@@ -443,13 +502,13 @@ func checkUnpacked(dir, id, version string) *applyError {
 		p := filepath.Join(dir, filepath.FromSlash(c.rel))
 		info, err := os.Lstat(p)
 		if err != nil || !info.Mode().IsRegular() {
-			return fail(CodeBadManifest, "%s %s is not in the package", c.what, c.rel)
+			return plugin.Manifest{}, fail(CodeBadManifest, "%s %s is not in the package", c.what, c.rel)
 		}
 		if c.exe && info.Mode().Perm()&0o111 == 0 {
-			return fail(CodeBadManifest, "%s %s is not executable", c.what, c.rel)
+			return plugin.Manifest{}, fail(CodeBadManifest, "%s %s is not executable", c.what, c.rel)
 		}
 	}
-	return nil
+	return m, nil
 }
 
 func progCommand(p *plugin.Program) string {
@@ -522,10 +581,91 @@ func (a *Applier) remove(req Request) (from string, aerr *applyError) {
 	if rec, ok := plugin.ReadSourceRecord(pdir); ok {
 		from = rec.Version
 	}
+	// Removing the only provider of a capability another plugin needs is
+	// refused (#518). A plugin whose manifest cannot be read provides nothing
+	// that can be checked: it is removed all the same (#573).
+	byID, allReqs := installedRequirements(a.PluginsDir)
+	if target, ok := byID[req.Plugin]; ok {
+		if e := checkRemoval(target, requirementsExcept(allReqs, req.Plugin)); e != nil {
+			return from, applyErrorFrom(e)
+		}
+	}
 	if err := os.RemoveAll(pdir); err != nil {
 		return from, failErr(CodeInternal, err, "cannot remove %s", pdir)
 	}
 	return from, nil
+}
+
+// rollback switches a plugin directory to the version recorded in source.json
+// as previous, keeping the version that was current as the new previous, so a
+// second rollback can undo it (#517). It checks the requirements again.
+func (a *Applier) rollback(req Request) (from, to string, aerr *applyError) {
+	if !idRE.MatchString(req.Plugin) || len(req.Plugin) < 2 || len(req.Plugin) > 40 {
+		return "", "", fail(CodeBadRequest, "%q is not a plugin id", req.Plugin)
+	}
+	if aerr := a.checkPluginsDir(); aerr != nil {
+		return "", "", aerr
+	}
+	a.step(req.Plugin, req.Action, "", StepRollingBack)
+	pdir := filepath.Join(a.PluginsDir, req.Plugin)
+	info, err := os.Lstat(pdir)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", "", fail(CodeNotInstalled, "%s is not installed", req.Plugin)
+	}
+	if err != nil {
+		return "", "", failErr(CodeInternal, err, "cannot read %s", pdir)
+	}
+	if !info.IsDir() {
+		return "", "", fail(CodeHandInstalled, "%s is not a directory", pdir)
+	}
+	rec, ok := plugin.ReadSourceRecord(pdir)
+	if !ok || rec.Version == "" || rec.Previous == "" {
+		return "", "", fail(ErrCodeNoPrevious, "%s has no previous version kept on disk to roll back to", req.Plugin)
+	}
+	if _, verr := update.ParseVersion(rec.Previous); verr != nil || rec.Previous == rec.Version || strings.HasPrefix(rec.Previous, "v") {
+		return "", "", fail(ErrCodeNoPrevious, "the record of %s does not name a usable previous version", req.Plugin)
+	}
+	prevDir := filepath.Join(pdir, rec.Previous)
+	pinfo, err := os.Lstat(prevDir)
+	if err != nil || !pinfo.IsDir() {
+		return "", "", fail(ErrCodeNoPrevious, "the previous version %s of %s is not on disk", rec.Previous, req.Plugin)
+	}
+	pm, err := plugin.ReadManifestDir(prevDir)
+	if err != nil {
+		return "", "", failErr(ErrCodeNoPrevious, err, "the previous version %s of %s cannot be read", rec.Previous, req.Plugin)
+	}
+	if pm.ID != req.Plugin || pm.Version != rec.Previous {
+		return "", "", fail(ErrCodeNoPrevious, "the previous version %s of %s is not a valid package of it", rec.Previous, req.Plugin)
+	}
+	curDir, versioned, err := plugin.ResolveCurrent(pdir)
+	if err != nil || !versioned {
+		return "", "", failErr(CodeInternal, err, "the current version of %s cannot be read", req.Plugin)
+	}
+	cm, err := plugin.ReadManifestDir(curDir)
+	if err != nil {
+		return "", "", failErr(CodeBadManifest, err, "the current plugin.yaml of %s cannot be read", req.Plugin)
+	}
+	if cm.ID != req.Plugin || cm.Version != rec.Version {
+		return "", "", fail(CodeSourceMismatch, "source.json of %s says %s, its current version is %s", req.Plugin, rec.Version, cm.Version)
+	}
+	oldReq, newReq := plugin.RequirementOf(cm), plugin.RequirementOf(pm)
+	_, allReqs := installedRequirements(a.PluginsDir)
+	if e := checkChange(newReq, &oldReq, requirementsExcept(allReqs, req.Plugin)); e != nil {
+		return "", "", applyErrorFrom(e)
+	}
+	if err := switchCurrent(pdir, rec.Previous); err != nil {
+		return "", "", failErr(CodeInternal, err, "cannot switch %s to %s", req.Plugin, rec.Previous)
+	}
+	next := plugin.SourceRecord{Source: rec.Source, Version: rec.Previous, Previous: rec.Version, InstalledAt: a.now().UTC()}
+	if err := plugin.WriteSourceRecord(pdir, next); err != nil {
+		_ = switchCurrent(pdir, rec.Version)
+		return "", "", failErr(CodeInternal, err, "cannot record the source of %s", req.Plugin)
+	}
+	if err := a.mark(filepath.Join(pdir, plugin.SourceFileName)); err != nil {
+		return "", "", failErr(CodeInternal, err, "cannot set the owner of the record")
+	}
+	pruneVersions(pdir, rec.Previous, rec.Version)
+	return rec.Version, rec.Previous, nil
 }
 
 // lastIssuedFile is where the helper keeps, in StateDir, the issue time of the

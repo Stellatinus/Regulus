@@ -32,6 +32,7 @@ const (
 	OpRuntimeInstall = "runtime.install"
 	OpRefresh        = "apps.refresh"
 	OpInstall        = "app.install"
+	OpUpdate         = "app.update"
 	OpStart          = "app.start"
 	OpStop           = "app.stop"
 	OpRestart        = "app.restart"
@@ -41,7 +42,7 @@ const (
 // ValidOp reports whether op is one of the fixed operations.
 func ValidOp(op string) bool {
 	switch op {
-	case OpRuntimeInstall, OpRefresh, OpInstall, OpStart, OpStop, OpRestart, OpRemove:
+	case OpRuntimeInstall, OpRefresh, OpInstall, OpUpdate, OpStart, OpStop, OpRestart, OpRemove:
 		return true
 	}
 	return false
@@ -56,30 +57,39 @@ const (
 
 // Codes of a Result's message (`apps.msg.<code>` in the dashboard).
 const (
-	CodeFailed           = "apps_failed"            // op, detail
-	CodeInvalidRequest   = "apps_invalid_request"   //
-	CodeUnknownOp        = "apps_unknown_op"        // op
-	CodeNotSupported     = "apps_not_supported"     // distro
-	CodeRuntimeNotReady  = "apps_runtime_not_ready" // missing
-	CodeComposeMissing   = "apps_compose_missing"   //
-	CodeDaemonDown       = "apps_daemon_down"       //
-	CodeManifest         = "apps_manifest"          // code, detail
-	CodeAlreadyInstalled = "apps_already_installed" // app
-	CodeNotInstalled     = "apps_not_installed"     // app
-	CodeBadID            = "apps_bad_id"            // app
-	CodeUnsafeDir        = "apps_unsafe_dir"        // app
-	CodeTimeout          = "apps_timeout"           // op
+	CodeFailed           = "apps_failed"             // op, detail
+	CodeInvalidRequest   = "apps_invalid_request"    //
+	CodeUnknownOp        = "apps_unknown_op"         // op
+	CodeNotSupported     = "apps_not_supported"      // distro
+	CodeRuntimeNotReady  = "apps_runtime_not_ready"  // missing
+	CodeComposeMissing   = "apps_compose_missing"    //
+	CodeDaemonDown       = "apps_daemon_down"        //
+	CodeManifest         = "apps_manifest"           // code, detail
+	CodeAlreadyInstalled = "apps_already_installed"  // app
+	CodeNotInstalled     = "apps_not_installed"      // app
+	CodeBadID            = "apps_bad_id"             // app
+	CodeUnsafeDir        = "apps_unsafe_dir"         // app
+	CodeTimeout          = "apps_timeout"            // op
+	CodeNotVerified      = "apps_not_verified"       // detail
+	CodeChecksum         = "apps_checksum"           // detail
+	CodeUpdateRolledBack = "apps_update_rolled_back" // app, from, to, reason
+	CodeCustomApp        = "apps_custom_app"         // app
 )
 
 const (
-	requestName = "request.json"
-	resultName  = "result.json"
-	statusName  = "status.json"
-	stateName   = "state.json"
-	manifest    = "app.yaml"
-	secretsName = "secrets.json"
-	outputTail  = 4 << 10
-	firstUID    = 20000
+	requestName  = "request.json"
+	resultName   = "result.json"
+	statusName   = "status.json"
+	stateName    = "state.json"
+	prevState    = "state.json.prev"
+	manifest     = "app.yaml"
+	prevManifest = "app.yaml.prev"
+	secretsName  = "secrets.json"
+	outputTail   = 4 << 10
+	firstUID     = 20000
+
+	defaultHealthWait = 3 * time.Minute
+	defaultHealthPoll = 2 * time.Second
 )
 
 // Request asks the helper to run one fixed operation.
@@ -89,14 +99,25 @@ type Request struct {
 	// App is the app id of app.* operations. For app.install it is the name of
 	// the app.
 	App string `json:"app,omitempty"`
-	// Manifest is the text of app.install, validated again by the helper.
+	// Manifest is the text of app.install (custom apps and backwards
+	// compatibility).
 	Manifest string `json:"manifest,omitempty"`
 	// Custom marks the administrator's own file (Custom mode).
 	Custom bool `json:"custom,omitempty"`
+	// Source and Version identify a staged store app package for helper
+	// re-verification (#807).
+	Source  string `json:"source,omitempty"`
+	Version string `json:"version,omitempty"`
 	// DeleteData is app.remove's choice: delete the app's data too.
 	DeleteData  bool      `json:"delete_data,omitempty"`
 	RequestedBy string    `json:"requested_by,omitempty"`
 	RequestedAt time.Time `json:"requested_at"`
+
+	// In-memory store artifacts sent to a remote agent (#807); never written
+	// into request.json.
+	IndexJSON   []byte `json:"-"`
+	IndexBundle []byte `json:"-"`
+	PackageTGZ  []byte `json:"-"`
 }
 
 // Result is what the helper reports.
@@ -117,14 +138,19 @@ type Result struct {
 // State is the record of an installed app (<apps dir>/<id>/state.json). It
 // holds nothing secret: the hub reads it.
 type State struct {
-	ID          string    `json:"id"`
-	Title       string    `json:"title,omitempty"`
-	Version     string    `json:"version,omitempty"`
-	Custom      bool      `json:"custom,omitempty"`
-	UID         int       `json:"uid"`
-	InstalledAt time.Time `json:"installed_at"`
-	Images      []string  `json:"images,omitempty"`
-	Ports       []Port    `json:"ports,omitempty"`
+	ID              string          `json:"id"`
+	Title           string          `json:"title,omitempty"`
+	Version         string          `json:"version,omitempty"`
+	Custom          bool            `json:"custom,omitempty"`
+	Source          string          `json:"source,omitempty"`
+	UID             int             `json:"uid"`
+	InstalledAt     time.Time       `json:"installed_at"`
+	UpdatedAt       *time.Time      `json:"updated_at,omitempty"`
+	PreviousVersion string          `json:"previous_version,omitempty"`
+	Images          []string        `json:"images,omitempty"`
+	Ports           []Port          `json:"ports,omitempty"`
+	Volumes         []VolumeUse     `json:"volumes,omitempty"`
+	Publish         *RegulusPublish `json:"publish,omitempty"`
 }
 
 // AppStatus is one app in the status the helper writes.
@@ -132,6 +158,14 @@ type AppStatus struct {
 	State
 	// Status is running, stopped, unhealthy, partial or missing.
 	Status string `json:"status"`
+	// Hub-enriched fields for the Apps page (#845, #805). Never written by the
+	// helper or sent in agent heartbeats.
+	UpdateConfirm       bool     `json:"update_confirm,omitempty"`
+	UpdateConfirmSource string   `json:"update_confirm_source,omitempty"`
+	UpdateAvailable     string   `json:"update_available,omitempty"`
+	UpdateImages        []string `json:"update_images,omitempty"`
+	UpdatePermissions   []string `json:"update_permissions,omitempty"`
+	UpdateDigestNotice  bool     `json:"update_digest_notice,omitempty"`
 }
 
 // Status is <apps dir>/status.json, written by the helper (apps.refresh and
@@ -204,6 +238,15 @@ type Helper struct {
 	Run Runner
 	// OSRelease is the path of os-release; empty means /etc/os-release.
 	OSRelease string
+	// VerifyStore re-verifies a staged store app package (signed index,
+	// anti-rollback, SHA-256 and package contents) before installing or
+	// updating (#807).
+	VerifyStore func(ctx context.Context, source, id, version string) (manifest, code string, err error)
+	// HealthWait is how long app.update waits for containers to become healthy
+	// before restoring the previous definition (default 3 minutes). HealthPoll
+	// is the interval between checks (default 2 seconds).
+	HealthWait time.Duration
+	HealthPoll time.Duration
 	// Now defaults to time.Now.
 	Now func() time.Time
 	// Sleep replaces the one-second wait for a daemon that was just started; the
@@ -304,12 +347,14 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 		// Nothing to do but look.
 	case OpInstall:
 		oe = h.install(ctx, req)
+	case OpUpdate:
+		oe = h.update(ctx, req)
 	case OpStart, OpStop, OpRestart:
 		oe = h.control(ctx, req)
 	case OpRemove:
 		oe = h.remove(ctx, req)
 	}
-	if ctx.Err() != nil && oe != nil {
+	if ctx.Err() != nil && oe != nil && oe.code != CodeUpdateRolledBack {
 		oe = failf(CodeTimeout, "the operation took too long and was stopped", "op", req.Op)
 	}
 	// Whatever happened, say how things stand now.
@@ -444,15 +489,53 @@ func (h Helper) appDir(id string) (string, *opError) {
 	return filepath.Join(h.AppsDir, id), nil
 }
 
-func (h Helper) install(ctx context.Context, req Request) *opError {
-	mode := Official
+// resolveManifest obtains and validates the manifest for install or update.
+// Store apps are re-verified from their staged signed index and package when
+// VerifyStore is set (#807).
+func (h Helper) resolveManifest(ctx context.Context, req Request) (Check, string, *opError) {
 	if req.Custom {
-		mode = Custom
+		pr := Parse([]byte(req.Manifest), Custom, req.App)
+		if !pr.OK() {
+			f := pr.Errors()[0]
+			return Check{}, "", failf(CodeManifest, f.Message, "code", f.Code, "detail", f.Message)
+		}
+		return pr, req.Manifest, nil
 	}
-	pr := Parse([]byte(req.Manifest), mode, req.App)
+	text := req.Manifest
+	if h.VerifyStore != nil {
+		if req.Source == "" || req.Version == "" {
+			return Check{}, "", failf(CodeNotVerified, "a store app requires source and version for helper verification", "detail", "missing source or version")
+		}
+		verified, code, err := h.VerifyStore(ctx, req.Source, req.App, req.Version)
+		if err != nil {
+			helperCode := CodeNotVerified
+			if code == "checksum" {
+				helperCode = CodeChecksum
+			}
+			return Check{}, "", failf(helperCode, err.Error(), "detail", err.Error())
+		}
+		text = verified
+	} else if req.Source != "" {
+		return Check{}, "", failf(CodeNotVerified, "no store signature verifier is configured", "detail", "no verifier")
+	}
+	pr := Parse([]byte(text), Official, req.App)
 	if !pr.OK() {
 		f := pr.Errors()[0]
-		return failf(CodeManifest, f.Message, "code", f.Code, "detail", f.Message)
+		return Check{}, "", failf(CodeManifest, f.Message, "code", f.Code, "detail", f.Message)
+	}
+	if req.App != "" && pr.ID != req.App {
+		return Check{}, "", failf(CodeManifest, fmt.Sprintf("manifest id %q does not match app %q", pr.ID, req.App), "code", CodeNameMismatch, "detail", pr.ID)
+	}
+	if req.Version != "" && pr.Manifest.Regulus.Version != req.Version {
+		return Check{}, "", failf(CodeManifest, fmt.Sprintf("manifest version %q does not match requested %q", pr.Manifest.Regulus.Version, req.Version), "code", CodeRegulusInvalid, "detail", pr.Manifest.Regulus.Version)
+	}
+	return pr, text, nil
+}
+
+func (h Helper) install(ctx context.Context, req Request) *opError {
+	pr, rawText, oe := h.resolveManifest(ctx, req)
+	if oe != nil {
+		return oe
 	}
 	id := pr.ID
 	dir, oe := h.appDir(id)
@@ -510,7 +593,7 @@ func (h Helper) install(ctx context.Context, req Request) *opError {
 	for k, v := range secrets {
 		vars["secret."+k] = v
 	}
-	text, err := Render(req.Manifest, vars)
+	text, err := Render(rawText, vars)
 	if err != nil {
 		undo()
 		return failf(CodeManifest, err.Error(), "code", CodeTemplateUnknown, "detail", err.Error())
@@ -526,12 +609,156 @@ func (h Helper) install(ctx context.Context, req Request) *opError {
 		return &opError{code: CodeFailed, msg: "docker compose up failed: " + err.Error(), output: string(out),
 			kv: []string{"op", OpInstall, "detail", lastLine(string(out))}}
 	}
-	st := State{ID: id, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: req.Custom, UID: uid,
-		InstalledAt: h.now(), Images: pr.Summary.Images, Ports: pr.Summary.Ports}
+	st := State{
+		ID: id, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: req.Custom, Source: req.Source,
+		UID: uid, InstalledAt: h.now(), Images: pr.Summary.Images, Ports: pr.Summary.Ports,
+		Volumes: pr.Summary.Volumes, Publish: m.Regulus.Publish,
+	}
 	if err := update.WriteControl(filepath.Join(dir, stateName), st, 0o644); err != nil {
 		return failf(CodeFailed, err.Error(), "op", OpInstall)
 	}
 	return nil
+}
+
+// update upgrades a store-installed app to a new verified manifest version
+// (#805), keeping the previous definition and automatically rolling back if
+// the updated containers fail to become healthy within HealthWait.
+func (h Helper) update(ctx context.Context, req Request) *opError {
+	if req.Custom {
+		return failf(CodeCustomApp, "custom apps cannot be updated from the store", "app", clean(req.App, 40))
+	}
+	pr, rawText, oe := h.resolveManifest(ctx, req)
+	if oe != nil {
+		return oe
+	}
+	id := pr.ID
+	dir, oe := h.installedDir(id)
+	if oe != nil {
+		return oe
+	}
+	var oldState State
+	if !update.ReadControl(filepath.Join(dir, stateName), &oldState) {
+		return failf(CodeNotInstalled, "the installed state of this app cannot be read", "app", id)
+	}
+	if oldState.Custom {
+		return failf(CodeCustomApp, "custom apps cannot be updated from the store", "app", id)
+	}
+	oldManifest, err := os.ReadFile(filepath.Join(dir, manifest))
+	if err != nil {
+		return failf(CodeFailed, "cannot read the current manifest: "+err.Error(), "op", OpUpdate)
+	}
+	if oe := h.ready(ctx); oe != nil {
+		return oe
+	}
+	// Keep the old definition on disk for rollback before changing anything.
+	if err := os.WriteFile(filepath.Join(dir, prevManifest), oldManifest, 0o600); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+	if err := update.WriteControl(filepath.Join(dir, prevState), oldState, 0o644); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+
+	uid := oldState.UID
+	vars := map[string]string{"app.uid": strconv.Itoa(uid), "app.gid": strconv.Itoa(uid)}
+	m := pr.Manifest
+	for _, vn := range sortedKeys(m.Regulus.Volumes) {
+		vd := filepath.Join(dir, vn)
+		if err := os.MkdirAll(vd, 0o700); err != nil {
+			return failf(CodeFailed, err.Error(), "op", OpUpdate)
+		}
+		_ = os.Chmod(vd, 0o700)
+		if err := h.chown(vd, uid, uid); err != nil {
+			return failf(CodeFailed, "cannot give the volume to the app's user: "+err.Error(), "op", OpUpdate)
+		}
+		vars["volume."+vn] = vd
+	}
+	secrets, err := h.secrets(dir, m.Regulus.Secrets)
+	if err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+	for k, v := range secrets {
+		vars["secret."+k] = v
+	}
+	text, err := Render(rawText, vars)
+	if err != nil {
+		return failf(CodeManifest, err.Error(), "code", CodeTemplateUnknown, "detail", err.Error())
+	}
+	if err := os.WriteFile(filepath.Join(dir, manifest), []byte(text), 0o600); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+
+	rollback := func(reason, detail string) *opError {
+		_ = os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600)
+		// Use background context briefly in case ctx timed out while waiting for health.
+		rctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		_, _ = h.compose(rctx, id, "up", "-d", "--remove-orphans")
+		return &opError{
+			code:   CodeUpdateRolledBack,
+			msg:    fmt.Sprintf("%s %s did not become healthy; restored %s", id, m.Regulus.Version, oldState.Version),
+			output: detail,
+			kv:     []string{"app", id, "from", oldState.Version, "to", m.Regulus.Version, "reason", reason},
+		}
+	}
+
+	if out, err := h.compose(ctx, id, "up", "-d", "--remove-orphans"); err != nil {
+		return rollback("compose_up_failed", string(out))
+	}
+	if reason, detail, ok := h.waitHealthy(ctx, id); !ok {
+		return rollback(reason, detail)
+	}
+
+	now := h.now()
+	src := req.Source
+	if src == "" {
+		src = oldState.Source
+	}
+	newState := State{
+		ID: id, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: false, Source: src,
+		UID: uid, InstalledAt: oldState.InstalledAt, UpdatedAt: &now, PreviousVersion: oldState.Version,
+		Images: pr.Summary.Images, Ports: pr.Summary.Ports, Volumes: pr.Summary.Volumes, Publish: m.Regulus.Publish,
+	}
+	if err := update.WriteControl(filepath.Join(dir, stateName), newState, 0o644); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+	return nil
+}
+
+func (h Helper) waitHealthy(ctx context.Context, id string) (reason, detail string, ok bool) {
+	wait := h.HealthWait
+	if wait <= 0 {
+		wait = defaultHealthWait
+	}
+	poll := h.HealthPoll
+	if poll <= 0 {
+		poll = defaultHealthPoll
+	}
+	deadline := time.NewTimer(wait)
+	defer deadline.Stop()
+	tick := time.NewTicker(poll)
+	defer tick.Stop()
+	var lastOut string
+	for {
+		out, err := h.compose(ctx, id, "ps", "--all", "--format", "json")
+		if err == nil {
+			lastOut = string(out)
+			switch ParsePSHealth(lastOut) {
+			case "healthy":
+				return "", "", true
+			case "unhealthy":
+				return "unhealthy", lastOut, false
+			}
+		} else {
+			lastOut = string(out)
+		}
+		select {
+		case <-ctx.Done():
+			return "health_timeout", lastOut, false
+		case <-deadline.C:
+			return "health_timeout", lastOut, false
+		case <-tick.C:
+		}
+	}
 }
 
 // control starts, stops or restarts an installed app.
@@ -562,7 +789,9 @@ func (h Helper) control(ctx context.Context, req Request) *opError {
 	return nil
 }
 
-// remove takes an app away; its data stays unless DeleteData.
+// remove takes an app away; its data stays unless DeleteData. When DeleteData
+// is true, images of the app are also removed if no other installed app or
+// container on the machine uses them (#894).
 func (h Helper) remove(ctx context.Context, req Request) *opError {
 	dir, oe := h.installedDir(req.App)
 	if oe != nil {
@@ -571,6 +800,9 @@ func (h Helper) remove(ctx context.Context, req Request) *opError {
 	if oe := h.ready(ctx); oe != nil {
 		return oe
 	}
+	var removingState State
+	_ = update.ReadControl(filepath.Join(dir, stateName), &removingState)
+
 	args := []string{"down", "--remove-orphans"}
 	if req.DeleteData {
 		args = append(args, "--volumes")
@@ -583,12 +815,48 @@ func (h Helper) remove(ctx context.Context, req Request) *opError {
 		if err := os.RemoveAll(dir); err != nil {
 			return failf(CodeFailed, err.Error(), "op", OpRemove)
 		}
+		h.removeUnusedImages(ctx, req.App, removingState.Images)
 		return nil
 	}
 	// Keep the data and the secrets; take away what makes it an installed app.
 	_ = os.Remove(filepath.Join(dir, manifest))
 	_ = os.Remove(filepath.Join(dir, stateName))
 	return nil
+}
+
+// removeUnusedImages deletes images from a removed app only when no other
+// Regulus app or container on the machine references them (#894). Never uses -f.
+func (h Helper) removeUnusedImages(ctx context.Context, removedID string, images []string) {
+	if len(images) == 0 {
+		return
+	}
+	usedByApps := map[string]bool{}
+	if entries, err := os.ReadDir(h.AppsDir); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() || e.Name() == removedID {
+				continue
+			}
+			var st State
+			if update.ReadControl(filepath.Join(h.AppsDir, e.Name(), stateName), &st) {
+				for _, img := range st.Images {
+					usedByApps[img] = true
+				}
+			}
+		}
+	}
+	run := h.runner()
+	seen := map[string]bool{}
+	for _, img := range images {
+		if img == "" || seen[img] || usedByApps[img] {
+			continue
+		}
+		seen[img] = true
+		out, err := run.Run(ctx, "docker", "ps", "-a", "--filter", "ancestor="+img, "-q")
+		if err != nil || strings.TrimSpace(string(out)) != "" {
+			continue
+		}
+		_, _ = run.Run(ctx, "docker", "image", "rm", img)
+	}
 }
 
 func (h Helper) installedDir(id string) (string, *opError) {
@@ -672,6 +940,15 @@ func (h Helper) writeStatus(ctx context.Context) {
 		if !e.IsDir() || !update.ReadControl(filepath.Join(h.AppsDir, e.Name(), stateName), &s) || !ValidID(s.ID) || s.ID != e.Name() {
 			continue
 		}
+		if len(s.Volumes) == 0 {
+			if sub, err := os.ReadDir(filepath.Join(h.AppsDir, s.ID)); err == nil {
+				for _, d := range sub {
+					if d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
+						s.Volumes = append(s.Volumes, VolumeUse{Kind: "volume", Source: d.Name(), Target: d.Name()})
+					}
+				}
+			}
+		}
 		a := AppStatus{State: s, Status: "missing"}
 		if st.Runtime.Ready {
 			if out, err := h.compose(ctx, s.ID, "ps", "--all", "--format", "json"); err == nil {
@@ -686,27 +963,33 @@ func (h Helper) writeStatus(ctx context.Context) {
 	}
 }
 
-// ParsePS reduces the output of `docker compose ps --all --format json` (one
-// JSON object per line, or one array, depending on the version) to a state:
-// running, unhealthy, partial (some containers run), stopped, or missing when
-// there is no container.
-func ParsePS(out string) string {
-	type ctr struct {
-		State  string `json:"State"`
-		Health string `json:"Health"`
-	}
-	var cs []ctr
+type psContainer struct {
+	State  string `json:"State"`
+	Health string `json:"Health"`
+}
+
+func parsePSContainers(out string) []psContainer {
+	var cs []psContainer
 	out = strings.TrimSpace(out)
 	if strings.HasPrefix(out, "[") {
 		_ = json.Unmarshal([]byte(out), &cs)
 	} else {
 		for _, line := range strings.Split(out, "\n") {
-			var c ctr
+			var c psContainer
 			if json.Unmarshal([]byte(strings.TrimSpace(line)), &c) == nil && c.State != "" {
 				cs = append(cs, c)
 			}
 		}
 	}
+	return cs
+}
+
+// ParsePS reduces the output of `docker compose ps --all --format json` (one
+// JSON object per line, or one array, depending on the version) to a state:
+// running, unhealthy, partial (some containers run), stopped, or missing when
+// there is no container.
+func ParsePS(out string) string {
+	cs := parsePSContainers(out)
 	if len(cs) == 0 {
 		return "missing"
 	}
@@ -728,6 +1011,30 @@ func ParsePS(out string) string {
 		return "partial"
 	}
 	return "stopped"
+}
+
+// ParsePSHealth summarizes container health during an update: "healthy" when
+// all containers run and none is starting or unhealthy, "starting" when still
+// coming up, and "unhealthy" when any container is unhealthy, exited, dead or
+// missing.
+func ParsePSHealth(out string) string {
+	cs := parsePSContainers(out)
+	if len(cs) == 0 {
+		return "unhealthy"
+	}
+	starting := false
+	for _, c := range cs {
+		if c.Health == "unhealthy" || c.State == "exited" || c.State == "dead" || c.State == "removing" {
+			return "unhealthy"
+		}
+		if c.State != "running" || c.Health == "starting" {
+			starting = true
+		}
+	}
+	if starting {
+		return "starting"
+	}
+	return "healthy"
 }
 
 // clean keeps the printable ASCII of s, at most n characters.

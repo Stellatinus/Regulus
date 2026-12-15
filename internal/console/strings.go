@@ -114,6 +114,14 @@ type strs struct {
 	AgentHintRejected, AgentHintNotEnrolled, AgentHintLog           string
 	AgentHelp, AgentRestartAsk                                      string
 	AgentMsgRestarting, AgentMsgRestarted, AgentMsgFailed           string
+	// Hub mismatch detection, change hub and standard node reset (#974).
+	AgentLinkMismatch, AgentHintMismatch                   string
+	AgentNeedRoot, AgentHubNotEnrolled                     string
+	AgentHubPrompt, AgentHubBadAddr, AgentHubChecking      string
+	AgentHubSaved, AgentHubErrMismatch, AgentHubErrUnreach string
+	AgentResetAsk, AgentResetWorking, AgentResetDone       string
+	AgentResetFailed                                       string
+	HelpChangeHub, HelpResetNode, HelpHubEdit              string
 
 	// SSH access of this node for the dashboard's terminal (docs/node-access.md):
 	// the action, its confirmations, the state line and the results. SSHAsk
@@ -131,11 +139,17 @@ type strs struct {
 	CertEnds, CertEnded             string
 	CertRenewAgent, CertRenewCA     string
 
+	// Scheduled backups (#939).
+	Backup, BackupOff, BackupOn  string
+	BackupLastOK, BackupLastFail string
+	BackupNever, BackupNext      string
+
 	// --- Plugins of the hub, on the Status tab (#262). Kept together so
 	// that other changes to this table do not touch these lines.
 	Plugins, NoPlugins, PluginRestarts                            string
 	PluginStarting, PluginRunning, PluginRestarting               string
 	PluginFailed, PluginIncompatible, PluginStopped, PluginLoaded string
+	PluginUnmet                                                   string
 	// --- end of the plugins block.
 
 	// --- Plugins in the Health tab and the invalid state (#319). PlgOK
@@ -359,6 +373,23 @@ var en = strs{
 	AgentMsgRestarting:   "Restarting the agent…",
 	AgentMsgRestarted:    "The agent service was restarted.",
 	AgentMsgFailed:       "Could not restart: %s. Run: sudo systemctl restart regulus-agent",
+	AgentLinkMismatch:    "wrong hub (CA mismatch — possible misconfiguration or tampering)",
+	AgentHintMismatch:    "Warning: the configured address answered with a different hub CA. Nothing was changed automatically. Press 'h' to try another hub address or 'x' to reset this node.",
+	AgentNeedRoot:        "Root privileges are required to change the hub or reset this node. Run: sudo regulus",
+	AgentHubNotEnrolled:  "This agent is not enrolled yet: enroll it with a token from the hub first.",
+	AgentHubPrompt:       "New hub address (HOST:PORT):",
+	AgentHubBadAddr:      "Enter an address as host:port, such as hub.example:8443.",
+	AgentHubChecking:     "Testing hub CA pin…",
+	AgentHubSaved:        "Hub address saved (%s) and regulus-agent restarted.",
+	AgentHubErrMismatch:  "%s answered with a different hub CA (kept previous address). Try another address or press Esc.",
+	AgentHubErrUnreach:   "%s is unreachable: %s (kept previous address). Try another address or press Esc.",
+	AgentResetAsk:        "Standard reset: stop regulus-agent, delete credentials in data_dir and clear hub: (keeps package installed). Continue?",
+	AgentResetWorking:    "Resetting node…",
+	AgentResetDone:       "Node reset: service stopped, credentials removed and hub cleared. Ready to enroll again.",
+	AgentResetFailed:     "Could not reset node: %s",
+	HelpChangeHub:        "h change hub",
+	HelpResetNode:        "x reset node",
+	HelpHubEdit:          "enter test & save  esc cancel",
 
 	ActSSH:        "Turn on SSH access for the dashboard terminal",
 	ActSSHInfo:    "Creates the user regulus-ssh (key login only, sudo without a password) and sends its private key to the hub, so an administrator can open a terminal on this server from the dashboard. Off until you do this here. Needs root or sudo without a password.",
@@ -386,6 +417,15 @@ var en = strs{
 	CertRenewAgent: "Agent certificates are not renewed automatically yet (#128): revoke the server and enroll it again with a new token.",
 	CertRenewCA:    "The CA is not renewed automatically yet (#128): a new CA means every agent must enroll again.",
 
+	// Scheduled backups (#939).
+	Backup:         "Backups",
+	BackupOff:      "scheduled off",
+	BackupOn:       "every day at %s",
+	BackupLastOK:   "last OK %s",
+	BackupLastFail: "last failed %s",
+	BackupNever:    "never run",
+	BackupNext:     "next %s",
+
 	// --- Plugins of the hub (#262).
 	Plugins:            "Plugins of the hub",
 	NoPlugins:          "The plugins directory holds no plugin for the hub.",
@@ -395,6 +435,7 @@ var en = strs{
 	PluginRestarting:   "restarting",
 	PluginFailed:       "failed",
 	PluginIncompatible: "incompatible",
+	PluginUnmet:        "unmet",
 	PluginStopped:      "stopped",
 	PluginLoaded:       "installed",
 	// --- end of the plugins block.
@@ -416,7 +457,7 @@ var en = strs{
 	LANFail:      "the hub does not answer on %s: check the listen setting and that the service runs",
 	// --- end of the network reachability block.
 	ChkPlugins: "Plugins",
-	PlgOK:      "%d plugins of the hub, none failed or invalid",
+	PlgOK:      "%d plugins of the hub, none failed, incompatible, invalid or unmet",
 	PlgProblem: "no plugin runs: %s",
 	PlgBad:     "need a look (see the Status tab): %s",
 	// --- end of the plugin health block.
@@ -477,6 +518,7 @@ var en = strs{
 		"address":          "use host:port, such as :8080 or 127.0.0.1:8080, or only the port",
 		"port":             "the port must be a number from 1 to 65535",
 		"schema":           "use letters, digits and underscore, not starting with a digit",
+		"url":              "use an address such as https://hub.example.com, with no path: passkeys need HTTPS, or HTTP on localhost",
 		"password_in_file": "the secret is never stored in the configuration file: put %s=... in /etc/regulus/regulus.env (mode 0640, root:regulus) and restart the service",
 		"bool":             "use true or false",
 		"duration":         "use a duration such as 10s or 1m",

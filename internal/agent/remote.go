@@ -210,3 +210,27 @@ func (c *Credentials) CheckHub(ctx context.Context, hubAddr string) error {
 	}
 	return conn.Close()
 }
+
+// ResetDataDir removes the agent's credentials and enrollment state inside dir
+// while keeping dir itself (and its ownership and permissions) intact, so the
+// node is deactivated and ready to be enrolled again with a new token (#974).
+// A missing directory is treated as already clean.
+func ResetDataDir(dir string) error {
+	clean := filepath.Clean(dir)
+	if dir == "" || clean == "/" || clean == "." {
+		return fmt.Errorf("refusing to reset unsafe data_dir %q", dir)
+	}
+	entries, err := os.ReadDir(clean)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(clean, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}

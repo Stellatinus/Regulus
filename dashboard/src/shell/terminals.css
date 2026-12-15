@@ -325,7 +325,8 @@
   background: #10b981;
 }
 
-.ssh-close {
+.ssh-close,
+.ssh-copy {
   display: inline-grid;
   place-items: center;
   width: 24px;
@@ -338,9 +339,18 @@
   color: #9aa3b5;
 }
 
-.ssh-close:hover:not(:disabled) {
+.ssh-close:hover:not(:disabled),
+.ssh-copy:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
+}
+
+.ssh-copy.copied {
+  color: #10b981;
+}
+
+.ssh-copy.failed {
+  color: #f87171;
 }
 
 .ssh-quick-bar {

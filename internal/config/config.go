@@ -14,6 +14,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -42,6 +43,12 @@ type Config struct {
 	// `regulus config set`, like trusted_proxies.
 	TLSCert string `yaml:"tls_cert"`
 	TLSKey  string `yaml:"tls_key"`
+	// PublicURL is the address people use to reach the dashboard, such as
+	// https://hub.example.com. It is the relying party of passkeys (#50): the
+	// RP ID is its host and the allowed origin is the address itself. Empty
+	// turns passkeys off. It must be HTTPS, or HTTP on localhost. Changing it
+	// invalidates the passkeys already registered.
+	PublicURL string `yaml:"public_url"`
 	// AgentListen is the address where remote agents connect (gRPC over TLS
 	// with client certificates). Empty keeps remote agents off: only the
 	// built-in agent can then connect.
@@ -135,10 +142,14 @@ type Database struct {
 
 // Storage returns the settings in the form the storage package opens.
 func (c Config) Storage() storage.Config {
+	ssl := c.Database.SSLMode
+	if ssl == "" {
+		ssl = storage.DefaultSSLMode(c.Database.Host)
+	}
 	return storage.Config{
 		Type: c.Database.Type, DataDir: c.DataDir,
 		Host: c.Database.Host, Port: c.Database.Port, Name: c.Database.Name, User: c.Database.User,
-		Password: c.Database.Password, SSLMode: c.Database.SSLMode, SSLRootCert: c.Database.SSLRootCert,
+		Password: c.Database.Password, SSLMode: ssl, SSLRootCert: c.Database.SSLRootCert,
 		Schema: c.Database.Schema,
 	}
 }
@@ -259,6 +270,9 @@ func (c Config) Validate() error {
 	if _, err := ParseTrustedProxies(c.TrustedProxies); err != nil {
 		return err
 	}
+	if _, _, err := ParsePublicURL(c.PublicURL); err != nil {
+		return err
+	}
 	if c.MetricsInterval < MinMetricsInterval {
 		return fmt.Errorf("metrics_interval %v is too short (minimum %v)", c.MetricsInterval, MinMetricsInterval)
 	}
@@ -313,6 +327,7 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 	}
 	path := fs.String("config", "", "path to the YAML configuration file (env REGULUS_CONFIG)")
 	listen := fs.String("listen", "", "address of the dashboard and API, such as 127.0.0.1:8080 (env REGULUS_LISTEN)")
+	publicURL := fs.String("public-url", "", "public address of the dashboard, such as https://hub.example.com, for passkeys (env REGULUS_PUBLIC_URL)")
 	tlsCert := fs.String("tls-cert", "", "certificate file (PEM) to serve the dashboard over HTTPS, with --tls-key (env REGULUS_TLS_CERT)")
 	tlsKey := fs.String("tls-key", "", "private key file (PEM) of --tls-cert (env REGULUS_TLS_KEY)")
 	agentListen := fs.String("agent-listen", "", "address where remote agents connect, empty to disable (env REGULUS_AGENT_LISTEN)")
@@ -330,6 +345,9 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 	if file == "" {
 		file = getenv("REGULUS_CONFIG")
 	}
+	// Distinguish an explicit sslmode in the file or environment from an
+	// omitted one, so Load() can default remote hosts to verify-full (#1042).
+	cfg.Database.SSLMode = ""
 	if file != "" {
 		if err := loadFile(file, &cfg); err != nil {
 			return Config{}, err
@@ -337,6 +355,7 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 	}
 
 	setIfNotEmpty(&cfg.Listen, getenv("REGULUS_LISTEN"))
+	setIfNotEmpty(&cfg.PublicURL, getenv("REGULUS_PUBLIC_URL"))
 	setIfNotEmpty(&cfg.TLSCert, getenv("REGULUS_TLS_CERT"))
 	setIfNotEmpty(&cfg.TLSKey, getenv("REGULUS_TLS_KEY"))
 	setIfNotEmpty(&cfg.DataDir, getenv("REGULUS_DATA_DIR"))
@@ -443,6 +462,8 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 		switch f.Name {
 		case "listen":
 			cfg.Listen = *listen
+		case "public-url":
+			cfg.PublicURL = *publicURL
 		case "tls-cert":
 			cfg.TLSCert = *tlsCert
 		case "tls-key":
@@ -464,6 +485,9 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 		}
 	})
 
+	if cfg.Database.SSLMode == "" {
+		cfg.Database.SSLMode = storage.DefaultSSLMode(cfg.Database.Host)
+	}
 	cfg.Log.Level = strings.ToLower(cfg.Log.Level)
 	cfg.Log.Format = strings.ToLower(cfg.Log.Format)
 	if err := cfg.Validate(); err != nil {
@@ -557,6 +581,21 @@ func (c Agent) Validate() error {
 // LoadAgent builds the agent configuration like Load does for the hub: defaults,
 // then the file, then the REGULUS_AGENT_* variables, then the flags.
 func LoadAgent(args []string, getenv func(string) string, output io.Writer) (Agent, error) {
+	cfg, err := LoadAgentRaw(args, getenv, output)
+	if err != nil {
+		return Agent{}, err
+	}
+	if err := cfg.Validate(); err != nil {
+		return Agent{}, fmt.Errorf("invalid configuration: %w", err)
+	}
+	return cfg, nil
+}
+
+// LoadAgentRaw reads the agent configuration from defaults, file, environment
+// and flags without running Validate. The console and `regulus agent reset` use
+// it so an agent whose hub: was cleared by a standard node reset still exposes
+// its data_dir and other settings.
+func LoadAgentRaw(args []string, getenv func(string) string, output io.Writer) (Agent, error) {
 	cfg := DefaultAgent()
 
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
@@ -627,10 +666,38 @@ func LoadAgent(args []string, getenv func(string) string, output io.Writer) (Age
 
 	cfg.Log.Level = strings.ToLower(cfg.Log.Level)
 	cfg.Log.Format = strings.ToLower(cfg.Log.Format)
-	if err := cfg.Validate(); err != nil {
-		return Agent{}, fmt.Errorf("invalid configuration: %w", err)
-	}
 	return cfg, nil
+}
+
+// ParsePublicURL checks a public_url and returns its origin (the scheme and
+// the host, without a trailing slash) and its RP ID (the host without the
+// port). Empty is valid and turns passkeys off. Passkeys only work in a
+// secure context: HTTPS, or plain HTTP on localhost.
+func ParsePublicURL(raw string) (origin, rpID string, err error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", "", nil
+	}
+	u, perr := url.Parse(raw)
+	if perr != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return "", "", fmt.Errorf("public_url %q must be an address such as https://hub.example.com, with no path, query or user", raw)
+	}
+	host := u.Hostname()
+	if host == "" {
+		return "", "", fmt.Errorf("public_url %q must name a host, such as https://hub.example.com", raw)
+	}
+	scheme := strings.ToLower(u.Scheme)
+	switch scheme {
+	case "https":
+	case "http":
+		ip, ierr := netip.ParseAddr(host)
+		if !strings.EqualFold(host, "localhost") && (ierr != nil || !ip.Unmap().IsLoopback()) {
+			return "", "", fmt.Errorf("public_url %q must use https: passkeys work only in a secure context, and plain http only on localhost", raw)
+		}
+	default:
+		return "", "", fmt.Errorf("public_url %q must start with https:// (or http:// on localhost)", raw)
+	}
+	return scheme + "://" + strings.ToLower(u.Host), strings.ToLower(host), nil
 }
 
 // ParseTrustedProxies turns the trusted_proxies entries (CIDR blocks such as

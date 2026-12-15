@@ -36,9 +36,12 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"POST", "/api/store/plugins/disks/update", map[string]any{}},
 		{"DELETE", "/api/store/plugins/disks", struct{}{}},
 		{"POST", "/api/store/plugins/disks/repair", map[string]any{}},
+		{"POST", "/api/store/plugins/disks/rollback", map[string]any{}},
 		{"POST", "/api/backup", map[string]string{"passphrase": "a long enough passphrase"}},
 		{"POST", "/api/apps/runtime/install", map[string]any{}},
 		{"POST", "/api/apps/custom", map[string]string{"name": "x", "compose": "services: {}"}},
+		{"POST", "/api/store/apps/ntfy/install", map[string]any{}},
+		{"POST", "/api/store/apps/ntfy/update", map[string]any{}},
 		{"DELETE", "/api/apps/whoami", struct{}{}},
 	}
 	for _, r := range routes {
@@ -52,9 +55,9 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		}
 	}
 	// Reading and harmless actions are not affected.
-	for _, r := range []struct{ method, path string }{{"GET", "/api/enrollment-tokens"}, {"GET", "/api/updates"}, {"POST", "/api/updates/rollout/stop"}, {"GET", "/api/updates/apt"}, {"POST", "/api/updates/apt/refresh"}, {"POST", "/api/updates/apt/stop"}, {"GET", "/api/apps"}, {"POST", "/api/apps/refresh"}, {"POST", "/api/apps/custom/check"}, {"POST", "/api/apps/whoami/stop"}} {
+	for _, r := range []struct{ method, path string }{{"GET", "/api/enrollment-tokens"}, {"GET", "/api/updates"}, {"POST", "/api/updates/rollout/stop"}, {"GET", "/api/updates/apt"}, {"POST", "/api/updates/apt/refresh"}, {"POST", "/api/updates/apt/stop"}, {"GET", "/api/apps"}, {"POST", "/api/apps/refresh"}, {"POST", "/api/apps/custom/check"}, {"POST", "/api/apps/whoami/stop"}, {"PUT", "/api/apps/whoami/update-policy"}, {"GET", "/api/store"}} {
 		var body any
-		if r.method == "POST" {
+		if r.method == "POST" || r.method == "PUT" {
 			body = map[string]any{}
 		}
 		if rec := admin.do(r.method, r.path, body); rec.Code == http.StatusForbidden {

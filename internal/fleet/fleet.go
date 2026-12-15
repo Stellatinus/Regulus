@@ -422,15 +422,18 @@ type Renewed struct {
 // Renew gives an agent a new client certificate for the key of csrDER, over
 // the connection it made with the certificate that has serial and ends at
 // notAfter. It is for an agent that is enrolled and not revoked and whose
-// current certificate has at most RenewWindow left. The new serial replaces the
+// current certificate has at most RenewWindow left, or, when legacy is true
+// (the certificate has no kind, #322), whatever it has left: the new
+// certificate carries the kind, and that is what lets the legacy path go away.
+// The new serial replaces the
 // old one in a single statement that also checks the old one is still the
 // current: of two renewals started from the same certificate, one wins; a certificate
 // that was replaced more than RenewOverlap ago, or by a renewal the agent has
 // already used, cannot renew (ErrRevoked). The old
 // serial still works for RenewOverlap (see Authorize).
-func (s *Service) Renew(ctx context.Context, id, serial string, notAfter time.Time, csrDER []byte) (Renewed, error) {
+func (s *Service) Renew(ctx context.Context, id, serial string, notAfter time.Time, legacy bool, csrDER []byte) (Renewed, error) {
 	now := s.now()
-	if notAfter.Sub(now) > RenewWindow {
+	if !legacy && notAfter.Sub(now) > RenewWindow {
 		return Renewed{}, ErrNotDue
 	}
 	certDER, newSerial, err := s.ca.SignClient(csrDER, id, now)

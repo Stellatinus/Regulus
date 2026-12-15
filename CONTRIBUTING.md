@@ -16,7 +16,7 @@ make smoke        # starts bin/regulus and checks it end to end
 make e2e          # hub and remote agent binaries end to end over mTLS
 ```
 
-See [docs/development.md](docs/development.md) and [docs/configuration.md](docs/configuration.md) for development and configuration, [docs/architecture.md](docs/architecture.md) for the project layout, and [docs/decisions.md](docs/decisions.md) for the reasons behind the main choices and the open questions. AI coding agents: see [AGENTS.md](AGENTS.md).
+See [docs/development.md](docs/development.md) and [docs/configuration.md](docs/configuration.md) for development and configuration, [docs/architecture.md](docs/architecture.md) for the project layout, [docs/principles.md](docs/principles.md) for the binding principles every change must respect, and [docs/decisions.md](docs/decisions.md) for the reasons behind the main choices and the open questions. AI coding agents: see [AGENTS.md](AGENTS.md).
 
 ## How we work
 
@@ -29,7 +29,8 @@ See [docs/development.md](docs/development.md) and [docs/configuration.md](docs/
 - **Real-machine tests** use `scripts/realtest/collect.sh`: a read-only collector a tester fetches from `main` or from a tag, reads first, and runs with `sudo sh`. It prints a short summary, writes the full report to `/tmp/regulus-realtest-<host>-<time>.txt`, and the `[Test]` issue asks the tester to attach that file or read it out. It changes nothing, and it never prints passwords, tokens or keys. Its test is `sh scripts/test-realtest.sh`, part of `make test`.
 - **`[Test]` issues** are checks that need a real machine (a VM with systemd, a second server, a hard power-off, a browser) and cannot run in CI or in a cloud session. Title: `[Test] …`, label `test`. The body says what is needed, the steps, what to expect and what to report back, so that the maintainer can run all of them in one sitting; a pull request that adds behaviour only a real machine can confirm opens one and does not call that part verified (see #81). A check of a whole operating system (standard, advanced and complete lists, one issue per system, architecture and level, milestone M7, on stable major releases only) follows [Verified systems](docs/verified-systems.md). Audit findings have the title `[Audit] …` and the label `audit`.
 - **Existing installations**: an update from the dashboard replaces only the executable, so an installation of the previous version does not have a new unit, directory, setting or file. A pull request that adds one makes `internal/hostsync` (`regulus host-sync`) bring it, and tests that path; see [docs/updates.md](docs/updates.md#bringing-an-installation-up-to-date).
-- **Decisions**: a pull request that makes or changes a design decision updates [docs/decisions.md](docs/decisions.md) too.
+- **Principles**: [docs/principles.md](docs/principles.md) binds the four Regulus repositories. A change must not contradict it; if it cannot be done otherwise, ask the maintainer. The file changes only with the maintainer's explicit approval (label `principles-approved`, checked by the CI job "Principles guard").
+- **Decisions**: a pull request that makes or changes a design decision adds or updates its file in [docs/decisions/](docs/decisions/README.md) (one file per decision, by category and subcategory) and names the principles it applies. `scripts/check-decisions.sh` checks the files and the links of the documents.
 - Keep changes focused. Unrelated clean-ups belong in their own pull request.
 
 ## Pull request checklist

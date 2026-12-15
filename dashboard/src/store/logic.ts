@@ -78,7 +78,29 @@ export const needsOf = (v?: StoreVersion) =>
 // never skips what the description page shows.
 export const needsApproval = (v?: StoreVersion) => !!v && ((v.permissions?.length ?? 0) > 0 || needsOf(v).length > 0);
 
-export type Action = "install" | "update" | "remove" | "repair";
+// The non-optional needs of a version that no installed plugin provides (#518).
+export const unmetOf = (v?: StoreVersion) => v?.unmet_needs ?? [];
+
+const splitCapability = (capability: string) => {
+  const at = capability.indexOf("@");
+  return at < 0 ? { name: capability, major: "" } : { name: capability.slice(0, at), major: capability.slice(at + 1) };
+};
+
+// A capability matches when the name and the major version are the same.
+export const providesCapability = (provides: string[] | undefined, capability: string) => {
+  const want = splitCapability(capability);
+  return (provides ?? []).some((x) => {
+    const got = splitCapability(x);
+    return got.name === want.name && (want.major === "" || got.major === want.major);
+  });
+};
+
+// The plugins of the catalog that offer what a missing capability needs, so
+// the Store page can name them and the administrator installs them first (#518).
+export const providersOf = (capability: string, plugins: StorePlugin[]) =>
+  plugins.filter((p) => providesCapability(offered(p)?.provides, capability));
+
+export type Action = "install" | "update" | "remove" | "repair" | "rollback" | "pin" | "unpin";
 
 export type Working = { id: string; name: string; action: Action };
 

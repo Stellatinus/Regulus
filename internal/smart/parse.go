@@ -125,6 +125,15 @@ type output struct {
 			} `json:"raw"`
 		} `json:"table"`
 	} `json:"ata_smart_attributes"`
+	ATADeviceStatistics *struct {
+		Pages []struct {
+			Number num `json:"number"`
+			Table  []struct {
+				Offset num `json:"offset"`
+				Value  num `json:"value"`
+			} `json:"table"`
+		} `json:"pages"`
+	} `json:"ata_device_statistics"`
 	NVMeLog *struct {
 		CriticalWarning         num `json:"critical_warning"`
 		AvailableSpare          num `json:"available_spare"`
@@ -239,6 +248,21 @@ func Parse(out []byte) Disk {
 		}
 		if len(table) > 0 {
 			hasData = true
+		}
+	}
+	if ds := o.ATADeviceStatistics; ds != nil {
+		for _, page := range ds.Pages {
+			if !page.Number.ok || page.Number.v != 7 {
+				continue
+			}
+			for _, row := range page.Table {
+				if row.Offset.ok && row.Offset.v == 8 && row.Value.ok {
+					hasData = true
+					add("percentage_used", "ata:devstat.percentage_used", row.Value)
+					break
+				}
+			}
+			break
 		}
 	}
 	if n := o.NVMeLog; n != nil {

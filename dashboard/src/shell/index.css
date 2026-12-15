@@ -11,6 +11,7 @@
 @import "./terminals.css"; /* The SSH terminals of the node window. */
 @import "./node-files.css"; /* The file editor and the rest of the node window. */
 @import "./settings.css"; /* Section header, Settings, automations. */
+@import "./flow.css"; /* The automation designer: list, editor, flow canvas. */
 @import "./store.css"; /* The Regulus Store. */
 @import "./chart-hover.css"; /* Reading a chart at a point. */
 @import "./details-dialog.css"; /* The shared details dialog. */

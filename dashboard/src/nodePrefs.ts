@@ -11,7 +11,7 @@ import type { MetricsMode } from "./telemetry";
 //
 // Setting the default again clears the own choice, so the new default takes
 // effect at once instead of hiding behind an old switch. Where it lives is a
-// decision of #614 (docs/decisions.md): this browser, like the Automations
+// decision of #614 (docs/decisions/dashboard/behaviour/0494-dashboard-front-end-batch-twelve-small-issues-one.md): this browser, like the Automations
 // switch and the node types, because a setting for the hub or for an account
 // needs the hub to store it and is not designed (#474). localStorage can be
 // missing or refuse a write (a private window, blocked data): then the value

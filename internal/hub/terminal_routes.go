@@ -38,6 +38,22 @@ func (tr terminalRoutes) serve(w http.ResponseWriter, r *http.Request) {
 	tr.t.Serve(w, r)
 }
 
+// stepUpUnlessLive applies stepUp unless this browser session already has a
+// live (or briefly disconnected) terminal on the target node (#702). API
+// tokens never bypass stepUp.
+func (tr terminalRoutes) stepUpUnlessLive(stepUp func(http.Handler) http.Handler, next http.Handler) http.Handler {
+	guarded := stepUp(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if tr.t != nil && !auth.IsToken(r.Context()) {
+			if sid, ok := auth.SessionID(r.Context()); ok && sid != "" && tr.t.HasLiveSession(sid, r.PathValue("id")) {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		guarded.ServeHTTP(w, r)
+	})
+}
+
 // audited records in the audit log a request for a ticket that the permission
 // or the proof-of-password check refused before the handler ran
 // (terminal_denied, reason "permission" or "step_up").

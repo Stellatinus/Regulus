@@ -21,6 +21,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.version.availableVersion": "Versione {version}",
   "updates.version.isAvailable": "è disponibile.",
   "updates.version.releasePage": "Pagina della release",
+  "updates.version.notesEnglish": "Le note di rilascio sono scritte in inglese.",
   "updates.version.upToDate":
     "Regulus è aggiornato: la release {channel} più recente è la {version}.",
   "updates.version.noRelease":
@@ -442,4 +443,6 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.mesh.confirmText":
     "{name} scarica la {target} dall'hub e la installa, poi si riconnette. Se la nuova versione non si avvia, viene rimessa la precedente (rollback).",
   "updates.mesh.progress": "Avanzamento dell’aggiornamento di Regulus di questo server",
+  "updates.noBackupPassphrase":
+    "Nessuna passphrase di backup è salvata in Impostazioni, Backup: i backup automatici prima dell'aggiornamento verranno saltati finché non ne imposti una.",
 };

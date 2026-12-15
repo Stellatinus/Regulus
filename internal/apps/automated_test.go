@@ -211,6 +211,32 @@ func TestRenderRefusesAMissingValueAndABadVariable(t *testing.T) {
 	}
 }
 
+func TestRenderAutomatedWebPublish(t *testing.T) {
+	a := analyzeSample(t)
+	v := values(a)
+	v["image.worker"] = "ghcr.io/acme/worker:1"
+	v["env.web.DB_PASSWORD"] = "secret"
+	text, err := RenderAutomated(RenderInput{
+		Name: "my_web", Template: a.Template, Values: v, WebPort: 80, WebPath: "/admin",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := Parse([]byte(text), Custom, "my_web")
+	if !c.OK() || c.Manifest.Regulus.Publish == nil {
+		t.Fatalf("parse=%+v ok=%v\n%s", c.Findings, c.OK(), text)
+	}
+	if p := c.Manifest.Regulus.Publish; p.Host != "my-web" || p.Port != 80 || p.Path != "/admin" {
+		t.Errorf("publish = %+v", p)
+	}
+	if _, err := RenderAutomated(RenderInput{Name: "acme", Template: a.Template, Values: v, WebPort: 70000}); err == nil {
+		t.Error("port > 65535 must be refused")
+	}
+	if _, err := RenderAutomated(RenderInput{Name: "acme", Template: a.Template, Values: v, WebPort: 80, WebPath: "admin?x=1"}); err == nil {
+		t.Error("invalid path must be refused")
+	}
+}
+
 func TestAnalyzeDockerfileOnly(t *testing.T) {
 	a, err := Analyze(Input{
 		Source:      AnalysisSource{Owner: "acme", Repo: "Tool", Ref: "main"},

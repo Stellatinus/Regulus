@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 import { diagnoseStorePlugin, type StoreDiagnosis, type StoreProgress, type StorePlugin } from "../api";
-import { useT, type MessageKey } from "../i18n";
+import { useLanguage, useT, type MessageKey } from "../i18n";
 import { Button, Modal, StatusBadge } from "../components";
-import { PermissionsAndNeeds } from "./ActionConfirm";
+import { PermissionsAndNeeds, UnmetNeeds } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
 import { CatalogIcon, Channel } from "./PluginCard";
 import { storeErrorText } from "./errors";
-import { Action, ActionNotice, Working, hasUpdate, needsOf, offered } from "./logic";
+import { Action, ActionNotice, Working, hasUpdate, needsOf, offered, unmetOf } from "./logic";
 
 export function Detail({
   plugin: p,
+  plugins,
   canInstall,
   working,
   notice,
@@ -19,6 +20,7 @@ export function Detail({
   onClose,
 }: {
   plugin: StorePlugin;
+  plugins: StorePlugin[];
   canInstall: boolean;
   working: Working | null;
   notice: ActionNotice | null;
@@ -28,7 +30,9 @@ export function Detail({
   onClose: () => void;
 }) {
   const t = useT();
+  const { lang } = useLanguage();
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmRollback, setConfirmRollback] = useState(false);
   // Repair (#573) first says what is wrong, and changes nothing until asked.
   const [repair, setRepair] = useState<{ state: "checking" } | { state: "ready"; diagnosis: StoreDiagnosis } | { state: "error"; message: string } | null>(
     repairFirst ? { state: "checking" } : null,
@@ -51,6 +55,9 @@ export function Detail({
   }, []);
 
   const needs = needsOf(v);
+  const unmet = unmetOf(v);
+  const pinned = !!p.installed?.pinned;
+  const previous = p.installed?.previous ?? "";
   return (
     <Modal labelId="store-detail-title" className="store-detail" onClose={onClose}>
       <div className="catalog-head">
@@ -67,7 +74,10 @@ export function Detail({
         </div>
         {v && <Channel channel={v.channel} />}
       </div>
-      {p.description && <p className="catalog-desc">{p.description}</p>}
+      {(() => {
+        const desc = lang === "it" && p.description_i18n?.it ? p.description_i18n.it : p.description_i18n?.en || p.description;
+        return desc ? <p className="catalog-desc">{desc}</p> : null;
+      })()}
       {p.homepage && (
         <p className="store-note-inline" style={{ marginTop: 8 }}>
           <a href={p.homepage} target="_blank" rel="noreferrer noopener">
@@ -77,6 +87,7 @@ export function Detail({
       )}
 
       <PermissionsAndNeeds version={v} needs={needs} />
+      <UnmetNeeds needs={unmet} plugins={plugins} />
       <div className="prereq-block">
         <span className="prereq-label">{t("store.detail.provides")}</span>
         {v?.provides && v.provides.length > 0 ? (
@@ -110,6 +121,30 @@ export function Detail({
       </div>
 
       <ActionStatus working={working} notice={notice} progress={progress} />
+      {pinned && p.installed && <p className="store-note">{t("store.detail.pinnedHint", { version: p.installed.version })}</p>}
+      {confirmRollback && p.installed && previous && (
+        <div role="alertdialog" aria-labelledby="store-rollback-title" className="update-card">
+          <h4 id="store-rollback-title" className="update-title">
+            {t("store.confirmRollback.title", { name: p.name, version: previous })}
+          </h4>
+          <p className="update-desc">{t("store.confirmRollback.body", { name: p.name, version: previous })}</p>
+          <div className="store-detail-actions">
+            <Button className="install-btn" onClick={() => setConfirmRollback(false)} disabled={busy}>
+              {t("store.confirmRemove.no")}
+            </Button>
+            <Button
+              className="install-btn"
+              disabled={busy}
+              onClick={() => {
+                setConfirmRollback(false);
+                void onRun(p, "rollback");
+              }}
+            >
+              {t("store.confirmRollback.yes", { name: p.name })}
+            </Button>
+          </div>
+        </div>
+      )}
       {confirmRemove && p.installed && (
         <div role="alertdialog" aria-labelledby="store-remove-title" className="update-card">
           <h4 id="store-remove-title" className="update-title">
@@ -195,14 +230,35 @@ export function Detail({
             {working?.action === "remove" && working.id === p.id ? t("store.removing") : t("store.remove")}
           </Button>
         )}
+        {p.installed && (
+          <Button
+            className="install-btn"
+            disabled={!canInstall || busy}
+            aria-busy={working?.action === (pinned ? "unpin" : "pin") && working.id === p.id}
+            onClick={() => void onRun(p, pinned ? "unpin" : "pin")}
+          >
+            {working?.action === "pin" && working.id === p.id
+              ? t("store.pinning")
+              : working?.action === "unpin" && working.id === p.id
+                ? t("store.unpinning")
+                : pinned
+                  ? t("store.unpin")
+                  : t("store.pin")}
+          </Button>
+        )}
+        {p.installed && previous && (
+          <Button className="install-btn" disabled={!canInstall || busy || pinned} onClick={() => setConfirmRollback(true)}>
+            {working?.action === "rollback" && working.id === p.id ? t("store.rollingBack") : t("store.rollbackTo", { version: previous })}
+          </Button>
+        )}
         {p.installed ? (
           hasUpdate(p) && v ? (
-            <Button className="install-btn" disabled={!canInstall || busy} aria-busy={busy} onClick={() => void onRun(p, "update", v.version)}>
+            <Button className="install-btn" disabled={!canInstall || busy || pinned} aria-busy={busy} onClick={() => void onRun(p, "update", v.version)}>
               {working?.action === "update" && working.id === p.id ? t("store.updating") : t("store.updateTo", { version: v.version })}
             </Button>
           ) : null
         ) : (
-          <Button className="install-btn" disabled={!canInstall || !v || busy} aria-busy={busy} onClick={() => v && void onRun(p, "install", v.version)}>
+          <Button className="install-btn" disabled={!canInstall || !v || busy || unmet.length > 0} aria-busy={busy} onClick={() => v && void onRun(p, "install", v.version)}>
             {working?.action === "install" && working.id === p.id ? t("store.installing") : v ? t("store.installVersion", { version: v.version }) : t("store.install")}
           </Button>
         )}

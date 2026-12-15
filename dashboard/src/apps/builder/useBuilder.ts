@@ -22,6 +22,8 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
   const [repo, setRepo] = useState("");
   const [branch, setBranch] = useState("");
   const [folder, setFolder] = useState("");
+  const [webPort, setWebPort] = useState("");
+  const [webPath, setWebPath] = useState("");
   const [analysis, setAnalysis] = useState<AutomatedAnalysis | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [view, setView] = useState<View>("ui");
@@ -62,6 +64,7 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
   };
 
   const sourceText = () => (analysis ? `${analysis.source.url}@${analysis.source.ref}` : "");
+  const parsedWebPort = Number.parseInt(webPort.trim(), 10);
   const body = () => ({
     name,
     template: analysis?.template ?? "",
@@ -69,6 +72,8 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
     removed: rows.filter((r) => !r.extra && r.removed).map((r) => r.id),
     extra: rows.filter((r) => r.extra && r.key.trim() !== "").map((r) => ({ service: r.service ?? services[0] ?? "", key: r.key.trim(), value: r.value })),
     source: sourceText(),
+    ...(webPort.trim() !== "" && Number.isFinite(parsedWebPort) ? { web_port: parsedWebPort } : {}),
+    ...(webPort.trim() !== "" && webPath.trim() !== "" ? { web_path: webPath.trim() } : {}),
   });
 
   const showDocument = async () => {
@@ -125,6 +130,8 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
   return {
     name, setName, target, setTarget, description, setDescription,
     repo, setRepo, branch, setBranch, folder, setFolder,
+    webPort, setWebPort: (v: string) => { setDoc(null); setWebPort(v); },
+    webPath, setWebPath: (v: string) => { setDoc(null); setWebPath(v); },
     analysis, live, missing, services, view, setView, doc, result, working, error,
     nameOK, busy, canInstall, patch, remove, analyze, showDocument, install, addVariable,
   };

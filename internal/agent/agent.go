@@ -20,6 +20,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/inventory"
+	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -107,6 +108,9 @@ type Options struct {
 	// Smart turns on the reading of the disks' S.M.A.R.T. health through its
 	// root helper (smart.go, #149). The zero value sends no SmartReport.
 	Smart SmartOptions
+	// DiskUsage turns on per-disk kernel I/O counters, per-service cgroup v2
+	// I/O accounting, and approximate service directory space (diskusage.go, #151).
+	DiskUsage DiskUsageOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -189,6 +193,11 @@ type agent struct {
 	smartMu      sync.Mutex
 	smartCur     *agentv1.SmartReport
 	smartChanged chan struct{}
+
+	// Disk usage and per-service I/O (diskusage.go, #151).
+	diskUsageMu      sync.Mutex
+	diskUsageCur     *agentv1.DiskUsageReport
+	diskUsageChanged chan struct{}
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -229,9 +238,10 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		system: systemInfo(),
 		id:     opts.ID,
 
-		aptChanged:   make(chan struct{}, 1),
-		smartChanged: make(chan struct{}, 1),
-		offline:      make(chan struct{}, 1),
+		aptChanged:       make(chan struct{}, 1),
+		smartChanged:     make(chan struct{}, 1),
+		diskUsageChanged: make(chan struct{}, 1),
+		offline:          make(chan struct{}, 1),
 	}
 	a.replay.max = opts.ReplayRing
 	if a.replay.max == 0 {
@@ -245,6 +255,9 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 	}
 	if opts.Smart.on() {
 		go a.watchSmart(ctx)
+	}
+	if opts.DiskUsage.on() {
+		go a.watchDiskUsage(ctx)
 	}
 
 	backoff := opts.MinBackoff
@@ -272,6 +285,14 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 			// updated, and nobody should have to restart the service.
 			backoff = opts.MaxBackoff
 			a.log.Error("the hub refuses this agent because of the versions involved; it will keep trying", "err", err, "retry_in", backoff)
+		} else if pki.IsHubMismatch(err) {
+			// The endpoint answered TLS, but with a different CA than the one
+			// this agent is pinned to: wrong hub or tampering. Never accept it,
+			// log a distinct error so the console shows "mismatch", and wait
+			// the longest backoff so the logs do not flood while an operator
+			// changes the hub address or resets the node (#974).
+			backoff = opts.MaxBackoff
+			a.log.Error("hub CA mismatch: the endpoint answered with a different CA than the pinned hub; refusing to connect", "err", err, "retry_in", backoff)
 		} else {
 			a.log.Warn("connection to the hub lost", "err", err, "retry_in", backoff)
 		}
@@ -415,6 +436,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	// Results of commands that take a while and run beside the loop.
 	results := make(chan *agentv1.CommandResult, 4)
+	appsResults := make(chan *agentv1.CommandResult, 4)
 
 	// When the hub has already ended the stream, a send fails with a bare EOF
 	// and the reason (a revocation, a newer connection with this identity) is
@@ -454,6 +476,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		a.startCollection(ctx, reports)
 		// Every new connection tells the hub the last disk health read.
 		if err := a.sendSmart(stream); err != nil {
+			return true, sendErr(err)
+		}
+		if err := a.sendDiskUsage(stream); err != nil {
 			return true, sendErr(err)
 		}
 		// A key the node left for the hub goes along with every new connection
@@ -509,6 +534,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 					return true, sendErr(err)
 				}
 			}
+		case <-a.diskUsageChanged:
+			if !updateOnly {
+				if err := a.sendDiskUsage(stream); err != nil {
+					return true, sendErr(err)
+				}
+			}
 		case report := <-reports:
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: report}}); err != nil {
 				return true, sendErr(err)
@@ -546,7 +577,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 				a.startApt(ctx, cmd.GetId(), apt.OpUpdate, nil, results)
 				continue
 			case *agentv1.Command_AppRequest:
-				a.startApps(ctx, cmd.GetId(), k.AppRequest, results)
+				a.startApps(ctx, cmd.GetId(), k.AppRequest, results, appsResults)
 				continue
 			case *agentv1.Command_InventoryRefresh:
 				if inventoryOn {
@@ -578,6 +609,13 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 				continue
 			}
 			res := a.runCommand(cmd, heartbeat, metrics)
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
+				return true, sendErr(err)
+			}
+		case res := <-appsResults:
+			if err := a.sendHeartbeat(stream, &reported); err != nil {
+				return true, sendErr(err)
+			}
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
 				return true, sendErr(err)
 			}

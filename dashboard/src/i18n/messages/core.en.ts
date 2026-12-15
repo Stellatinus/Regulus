@@ -13,6 +13,7 @@ export const core = {
   "app.crashed.details": "Technical details",
 
   "nav.nodes": "Nodes",
+  "nav.disks": "Disks",
   "nav.services": "Services",
   "nav.automations": "Automations",
   "nav.admin": "Admin",
@@ -77,6 +78,31 @@ export const core = {
   "hub.error.invalid_reset": "This reset link is invalid or has expired.",
   "hub.error.invalid_code": "The code is not valid.",
   "hub.error.two_factor_on": "Two-factor authentication is already on.",
+  "hub.error.passkey_unavailable":
+    "Passkeys are off: the hub needs a public HTTPS address (public_url).",
+  "hub.error.passkey_required":
+    "This account must sign in with a passkey, not with the password.",
+  "hub.error.last_passkey":
+    "Administrators must keep a passkey: add another one before removing this one.",
+  "hub.error.passkey_not_found": "This passkey is not there any more.",
+  "hub.error.passkey_expired":
+    "The passkey request expired. Try again.",
+  "hub.error.passkey_verification":
+    "The device did not confirm it is you. Try again and use the screen lock or the PIN.",
+  "hub.error.passkey_clone":
+    "This passkey was refused: its counter did not advance, so it may be a clone.",
+  "hub.error.passkey_failed": "The passkey could not be verified. Try again.",
+  "hub.error.passkey_name_invalid":
+    "Give the passkey a name of up to {max} characters, with no control characters.",
+  "hub.error.passkey_limit":
+    "An account can have at most {max} passkeys: remove one first.",
+  "hub.error.passkey_exists": "This passkey is already registered.",
+  "hub.error.passkey_policy_invalid":
+    "The passkey policy must be off or administrators.",
+  "hub.error.step_up_window_invalid":
+    "The confirmation duration must be between 1 minute and 12 hours, or until sign-out.",
+  "hub.error.step_up_duration_invalid":
+    "The confirmation duration cannot be negative.",
   "hub.error.two_factor_off": "Two-factor authentication is not on.",
   "hub.error.two_factor_not_started": "Start the setup first.",
   "hub.error.two_factor_mandatory": "The hub requires two-factor authentication for your account, so it cannot be turned off.",
@@ -157,6 +183,8 @@ export const core = {
   "hub.error.token_permission_not_held": "You do not hold {permission}, so you cannot give it to a token.",
   "hub.error.token_no_expiry_forbidden": "A token that never expires needs the permission to manage tokens.",
   "hub.error.token_expiry_invalid": "The lifetime must be 1 to {max} days.",
+  "hub.error.token_note_invalid": "The note must be at most {max} characters.",
+  "hub.error.token_revoked": "A revoked token cannot be rotated.",
   "hub.error.token_limit": "An account can have {max} tokens: revoke one first.",
   "hub.error.role_description_length": "The description must be at most {max} characters.",
   "hub.error.terminal_over_http_missing": "Say whether the terminal over HTTP should be on or off.",

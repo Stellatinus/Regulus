@@ -232,7 +232,7 @@ flowchart TB
 
 ## 6. Updates
 
-*Implemented; **unverified on a real system** (#81).* The goal is "install once": after the first installation nothing is installed by hand (decisions.md, "Updates").
+*Implemented; **unverified on a real system** (#81).* The goal is "install once": after the first installation nothing is installed by hand ([`docs/decisions/updates/rollout/2026-11-28-updates.md`](decisions/updates/rollout/2026-11-28-updates.md), "Updates").
 
 1. **Finding releases** (`internal/update`: `source.go`, `manager.go`). The hub reads the GitHub Releases of this repository without a token, every 6 hours (`DefaultCheckEvery`), a minute after start for the first time. Channel: `stable`, `beta` or `alpha`. A development build never asks.
 2. **Mode** (`manager.go`, `Mode`): `manual` (only tell), `download` (download and verify, wait for an administrator; **the default**), `automatic` (install inside a maintenance window). Settings need `core.update`.

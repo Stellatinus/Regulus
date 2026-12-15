@@ -89,6 +89,7 @@ export const settings = {
   "settings.backupKept.scheduleTitle": "Backups kept on the hub",
   "settings.backupKept.protects": "The hub keeps its own backups in its data directory, encrypted with the passphrase below, which it stores sealed with its secret key. This protects against a lost or damaged database, and a copy of a file made elsewhere is as safe as the passphrase. It does not protect against someone who can read the hub's whole data directory (they also hold the key that opens the passphrase), and the files are lost with the disk unless you copy them off this machine.",
   "settings.backupKept.postgresNoPassphrase": "This hub uses PostgreSQL: without a passphrase here it takes no backup before an update, and a rolled back update cannot put the database back.",
+  "settings.backupKept.updatesNoPassphrase": "Updates are on, but no backup passphrase is stored: automatic pre-update backups will be skipped until you set one here.",
   "settings.backupKept.enabled": "Scheduled backups",
   "settings.backupKept.enabledHint": "Once a day, at the time below. Needs a passphrase.",
   "settings.backupKept.time": "Time of day",

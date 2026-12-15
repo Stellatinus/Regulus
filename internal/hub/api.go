@@ -393,6 +393,26 @@ func cpuPercent(r *agentv1.MetricsReport) *float64 {
 	return &v
 }
 
+// cpuUnavailableSince is the first agent release that lists an unreadable CPU
+// in MetricsReport.unavailable (#230). An agent older than this send a CPU
+// share of 0 without a list to tell a measurement from an unknown value.
+var cpuUnavailableSince = update.Version{Major: 0, Minor: 3, Patch: 0, Pre: []string{"alpha", "1"}}
+
+// markLegacyAgentCPU records that a report from an agent older than #230 cannot
+// be trusted for CPU: the 0 it sends is not a measurement (UX-2, UPD-2, #1061).
+func markLegacyAgentCPU(r *agentv1.MetricsReport, agentVersion string) {
+	if r == nil {
+		return
+	}
+	v, ok := update.ParseBuildVersion(agentVersion)
+	if !ok || v.Compare(cpuUnavailableSince) >= 0 {
+		return
+	}
+	if !slices.Contains(r.Unavailable, "cpu") {
+		r.Unavailable = append(r.Unavailable, "cpu")
+	}
+}
+
 func toPoint(s MetricsSample, prev *MetricsSample) pointJSON {
 	r := s.Report
 	p := pointJSON{

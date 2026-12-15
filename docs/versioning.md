@@ -15,7 +15,7 @@ Splitting `regulus` into separately downloaded modules (hub, agent, a communicat
 
 What *is* split is the **plugins**: they are separate programs with their own versions, because they really are developed and released apart from the core ([Plugins](plugins/README.md)).
 
-This decision can be revisited if a real need appears (for example an agent for a device too small for the full binary); see [Design decisions](decisions.md#versioning-contracts-instead-of-modules-227).
+This decision can be revisited if a real need appears (for example an agent for a device too small for the full binary); see [Design decisions](decisions/updates/compatibility/0227-versioning-contracts-instead-modules.md).
 
 ## The contracts
 
@@ -93,4 +93,4 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 2. Changing the meaning of something an old peer would misread: raise `protocol.Version`, keep the old path for the old version, and add a golden file for the new message.
 3. Never change the meaning of the update contract. If it is truly needed, write a design issue first.
 4. Changing a helper file: add fields only.
-5. Write the change in `docs/decisions.md`.
+5. Write the change as a decision in `docs/decisions/updates/compatibility/` ([how](decisions/README.md)).

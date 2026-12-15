@@ -102,7 +102,7 @@ needs:
     optional: true          # works without it, with less
 ```
 
-Each capability is a lower-case dotted name and a major version, `mail.send@1`; the same name with another major is another capability. Malformed names, a capability listed twice, and a plugin that **needs what it provides** are refused. `needs` is not enforced by the hub yet: the store refuses an install whose needs are not met and does not start a plugin with an unmet need (#518).
+Each capability is a lower-case dotted name and a major version, `mail.send@1`; the same name with another major is another capability. Malformed names, a capability listed twice, and a plugin that **needs what it provides** are refused. `needs` is enforced since #518: the store refuses an install or update whose needs are not met, a removal or change that would leave another plugin without a capability, and a cycle; the supervisor does not start a plugin with an unmet need (state `unmet`).
 
 ### Permissions
 
@@ -131,3 +131,7 @@ regulus plugin check --built --regulus 0.4.1 plugins/my-plugin
 ## Changing the format
 
 The manifest is part of the plugin API (`api`). Adding an optional key is compatible. A key whose meaning changes, or a new required key, needs a new `api` version. Regulus keeps accepting the old one until `MinAPIVersion` is raised. See [Versioning](../versioning.md).
+
+## Planned: `components.ui.page` (#719, not accepted yet)
+
+A page of the whole fleet, not of one node: an `id`, a `title` in `en` and `it`, an `icon` from a fixed set of names and the module. The parser does not accept the key today (an unknown key is an error); it will when the page is built. See [the decision](../decisions/ecosystem/plugins/0719-fleet-wide-plugin-pages-inside-services.md).
