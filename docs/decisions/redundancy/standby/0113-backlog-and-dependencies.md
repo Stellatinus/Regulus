@@ -1,0 +1,25 @@
+# The epic's backlog and what it depends on (#113)
+
+- **Status:** status report
+- **Issues:** #113, #103
+- **Date:** 2026-12-15
+- **Principles:** NODE-1, NODE-2, ECO-3, ECO-5, ENG-3, ENG-7, GOV-2
+
+#113 records what the epic #103 **depends on but does not decide now**, so that no other issue silently assumes an answer. Its "Done when" is: each item is either moved into its own issue with a design, or explicitly dropped, and the sub-issues contain no hidden assumption about it. This file is that record. **Nothing in it is implemented or to be implemented as part of the epic.** Guide: [hub-redundancy.md, section 11](../../../hub-redundancy.md#11-not-yet-113).
+
+| # | Item | State | What the epic assumes about it |
+|---|---|---|---|
+| 1 | **Containers and their runtime** | **Decided**, outside this epic: **Docker with Compose and `x-regulus`, images pinned by digest** (ECO-3; [0288](../../ecosystem/apps/0288-apps-compose-plus-x-regulus-images-by-digest.md), [0737](../../ecosystem/apps/0737-apps-docker-detection-install-custom-apps-root-helper.md)). The first text of #113 listed Docker, Kubernetes, Podman and a native mechanism as open: that is closed | **Definitions are replicated, never data** (maintainer, #103 point 8). A container record is a typed row of the replication log ([0106](0106-replication-change-log-and-snapshot.md)); its format is the app's, not the epic's. The **image bytes are not copied**: the record holds the reference, pinned by digest (the proposal of #113, now the rule, because ECO-3 pins images by digest). Declared volumes are configuration only; **volume contents are never replicated** (ECO-5: Regulus manages what it created) and belong to a future backup node |
+| 2 | **Redundancy of one container** | Backlog | It interacts with the "workloads on hubs" warning ([0111](../degraded/0111-agent-without-hub-and-workloads-on-hubs.md)): a container on a non-pure hub could be made redundant on another node. **Not designed**; to be designed after containers exist, in its own issue |
+| 3 | **More than one redundant hub, with priority** | Backlog, a future premium feature | The epic must not make it impossible. **Kept open in the design**: the registry, the hub list and the term do not assume "exactly one redundant hub" ([0104](../roles/0104-node-roles-and-state-machine.md)); the activation rule of [0108](../failover/0108-failure-detection-terms-and-split-brain.md) is written for **one** redundant hub, and priority and an election among standbys **will change it**, as #113 says. That change is the work of this item, not hidden in 0108 |
+| 4 | **Microcontroller (ESP) hubs** | Backlog | No constraint added: the lowest supported hub is a Raspberry Pi class machine (ARCH-8) |
+| 5 | **Other node types** | Backlog; collected in [node-types.md](../../../node-types.md) and #160 | Roles are a table of capability flags, so a type is a row ([0104](../roles/0104-node-roles-and-state-machine.md)) |
+| 6 | **Open product questions** | `accept promotion autonomously` was decided in #105; the mandatory password on promotion is **#105's open question 2 and conflicts with SEC-4** (see [hub-redundancy.md, section 3](../../../hub-redundancy.md#3-promoting-a-node-105)) | The password question is not parked: it is the maintainer's to answer in #105 |
+| 7 | **Partition-tolerant operation** | Backlog (maintainer) | **Policy A of #108 and the gradual failback of #110 belong here.** The baseline guarantees a single active hub and prefers temporary unavailability (NODE-2). A future design needs its own: diverging data, merge or discard rules, node-by-node migration back, what the out-of-band channel carries. It also needs a change to NODE-2, which is the maintainer's (GOV-2) |
+| 8 | **Direct links between nodes** (added 2026-11-13) | Backlog, not designed | The rule to keep: the hub authorises the link and issues the credentials, so revoking a node at the hub also cuts its links. **The peer query of [0109](../failover/0109-announcing-and-switching-the-active-hub.md) needs a transport of this kind** and is blocked on it ([#1092](https://github.com/Stellatinus/Regulus/issues/1092)) |
+| 9 | **Nomenclature and glossary** | Open | Names are provisional. The glossary says which ([glossary.md](../../../glossary.md)); the final names will be decided by the maintainer and the issues renamed |
+| 10 | **Zero-data-loss migration of workloads** when a hub becomes pure | Open, [#986](https://github.com/Stellatinus/Regulus/issues/986) (`decision-needed`) | [0111](../degraded/0111-agent-without-hub-and-workloads-on-hubs.md) refuses the switch while workloads exist and names them; the migration is #986's |
+
+**Hidden assumptions checked in the sub-issues:** none was found that is not in the table. The two places where an item changes a sub-issue's design are written in the table (rows 3 and 8). Nothing is dropped: every item stays where it is, with its owner.
+
+**This issue is not closed by this file**: the maintainer decides, per item, whether it is moved into its own issue or dropped (the issue is labelled `decision-needed`).
