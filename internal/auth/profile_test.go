@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"image"
 	"image/color"
@@ -207,6 +208,25 @@ func TestProfileOverHTTP(t *testing.T) {
 	loginAs(t, c, "admin", goodPassword)
 	if rec := c.do("PATCH", "/api/users/gina/profile", map[string]any{"last_name": "Rossi"}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"last_name":"Rossi"`) {
 		t.Errorf("admin patches gina: %d %s", rec.Code, rec.Body)
+	}
+	// The Accounts table gets the names, the email and the picture flag in the
+	// one list (#900), not once for each account.
+	rec = c.do("GET", "/api/users", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("list users: %d %s", rec.Code, rec.Body)
+	}
+	var listed []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &listed); err != nil {
+		t.Fatal(err)
+	}
+	var gina map[string]any
+	for _, u := range listed {
+		if u["username"] == "gina" {
+			gina = u
+		}
+	}
+	if gina == nil || gina["first_name"] != "Gina" || gina["last_name"] != "Rossi" || gina["email"] != "gina@example.org" || gina["has_picture"] != false {
+		t.Errorf("gina in the list: %v", gina)
 	}
 	if rec := c.do("GET", "/api/users/nobody/profile", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown user: %d", rec.Code)

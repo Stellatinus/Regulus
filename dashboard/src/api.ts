@@ -95,6 +95,13 @@ export interface UnitProblem {
 // User as returned by the authentication endpoints (see internal/auth).
 export interface User {
   username: string;
+  // The profile, only in the Accounts list (GET /api/users, #900): the names,
+  // the email and whether there is a picture.
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  has_picture?: boolean;
+  picture_version?: number;
   role: Role;
   // What the role allows (see PERMISSIONS in internal/auth); use can().
   permissions?: string[];
@@ -2931,6 +2938,23 @@ export const pictureUrl = (version?: number) => `/api/account/picture?v=${versio
 // The profile of another account and its picture, for users.manage (#864).
 export const fetchUserProfile = (username: string, signal?: AbortSignal) =>
   request<Profile>("GET", `/api/users/${encodeURIComponent(username)}/profile`, undefined, signal);
+
+// Another account's names and email, and its picture removed (users.manage,
+// with the step-up; the shared confirmation opens by itself, #900).
+export const saveUserProfile = (username: string, change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+  request<Profile>("PATCH", `/api/users/${encodeURIComponent(username)}/profile`, change);
+
+export const removeUserPicture = (username: string) =>
+  request<void>("DELETE", `/api/users/${encodeURIComponent(username)}/picture`, {});
+
+// The own profile changed (names or picture): the account menu reads it again.
+export const PROFILE_CHANGED_EVENT = "regulus:profile-changed";
+export const notifyProfileChanged = () => window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
+
+// The name to show for an account: first and last name when it has them, else
+// the username, which stays the handle (#900). The audit log never uses this.
+export const displayName = (p: { first_name?: string; last_name?: string } | null | undefined, username: string): string =>
+  [p?.first_name, p?.last_name].filter(Boolean).join(" ") || username;
 
 export const userPictureUrl = (username: string, version?: number) =>
   `/api/users/${encodeURIComponent(username)}/picture?v=${version ?? 0}`;

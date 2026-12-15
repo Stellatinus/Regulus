@@ -1,0 +1,202 @@
+[
+ {
+  "id": "dashboard",
+  "w": 1440,
+  "rows": "Dashboard, Notch, Dock"
+ },
+ {
+  "id": "dashboard",
+  "w": 390,
+  "rows": "Dashboard, Notch, Dock"
+ },
+ {
+  "id": "nodes-cards",
+  "w": 1440,
+  "rows": "Nodes, cards view"
+ },
+ {
+  "id": "nodes-cards",
+  "w": 390,
+  "rows": "Nodes, cards view"
+ },
+ {
+  "id": "nodes-compact",
+  "w": 1440,
+  "rows": "Nodes, compact list"
+ },
+ {
+  "id": "nodes-compact",
+  "w": 390,
+  "rows": "Nodes, compact list"
+ },
+ {
+  "id": "nodes-map",
+  "w": 1440,
+  "rows": "Nodes, map of the mesh"
+ },
+ {
+  "id": "nodes-map",
+  "w": 390,
+  "rows": "Nodes, map of the mesh"
+ },
+ {
+  "id": "node-general",
+  "w": 1440,
+  "rows": "Node window, header and bar of parts; General; Update cards"
+ },
+ {
+  "id": "node-general",
+  "w": 390,
+  "rows": "Node window, header and bar of parts; General; Update cards"
+ },
+ {
+  "id": "node-ssh",
+  "w": 1440,
+  "rows": "SSH terminal"
+ },
+ {
+  "id": "node-ssh",
+  "w": 390,
+  "rows": "SSH terminal"
+ },
+ {
+  "id": "node-files",
+  "w": 1440,
+  "rows": "File editor"
+ },
+ {
+  "id": "node-files",
+  "w": 390,
+  "rows": "File editor"
+ },
+ {
+  "id": "node-disks",
+  "w": 1440,
+  "rows": "Disks (plugin tab)"
+ },
+ {
+  "id": "node-disks",
+  "w": 390,
+  "rows": "Disks (plugin tab)"
+ },
+ {
+  "id": "services-installed",
+  "w": 1440,
+  "rows": "Services, Installed"
+ },
+ {
+  "id": "services-installed",
+  "w": 390,
+  "rows": "Services, Installed"
+ },
+ {
+  "id": "services-store",
+  "w": 1440,
+  "rows": "Services, store; store of apps"
+ },
+ {
+  "id": "services-store",
+  "w": 390,
+  "rows": "Services, store; store of apps"
+ },
+ {
+  "id": "applications",
+  "w": 1440,
+  "rows": "Applications launcher (#898)"
+ },
+ {
+  "id": "applications",
+  "w": 390,
+  "rows": "Applications launcher (#898)"
+ },
+ {
+  "id": "automations",
+  "w": 1440,
+  "rows": "Automations"
+ },
+ {
+  "id": "automations",
+  "w": 390,
+  "rows": "Automations"
+ },
+ {
+  "id": "admin-accounts",
+  "w": 1440,
+  "rows": "Admin, Accounts"
+ },
+ {
+  "id": "admin-accounts",
+  "w": 390,
+  "rows": "Admin, Accounts"
+ },
+ {
+  "id": "admin-roles",
+  "w": 1440,
+  "rows": "Admin, Roles and permissions"
+ },
+ {
+  "id": "admin-roles",
+  "w": 390,
+  "rows": "Admin, Roles and permissions"
+ },
+ {
+  "id": "admin-activity",
+  "w": 1440,
+  "rows": "Admin, Recent activity"
+ },
+ {
+  "id": "admin-activity",
+  "w": 390,
+  "rows": "Admin, Recent activity"
+ },
+ {
+  "id": "admin-new-user",
+  "w": 1440,
+  "rows": "Popovers and dialogs (add an account)"
+ },
+ {
+  "id": "admin-new-user",
+  "w": 390,
+  "rows": "Popovers and dialogs (add an account)"
+ },
+ {
+  "id": "settings-account",
+  "w": 1440,
+  "rows": "Settings, sidebar; Account"
+ },
+ {
+  "id": "settings-account",
+  "w": 390,
+  "rows": "Settings, sidebar; Account"
+ },
+ {
+  "id": "settings-appearance",
+  "w": 1440,
+  "rows": "Settings, Appearance"
+ },
+ {
+  "id": "settings-appearance",
+  "w": 390,
+  "rows": "Settings, Appearance"
+ },
+ {
+  "id": "settings-timezone",
+  "w": 1440,
+  "rows": "Settings, Time zone (the file draws the zone in the profile head of Account)"
+ },
+ {
+  "id": "settings-timezone",
+  "w": 390,
+  "rows": "Settings, Time zone (the file draws the zone in the profile head of Account)"
+ },
+ {
+  "id": "settings-updates",
+  "w": 1440,
+  "rows": "Settings, Mesh updates"
+ },
+ {
+  "id": "settings-updates",
+  "w": 390,
+  "rows": "Settings, Mesh updates"
+ }
+]
