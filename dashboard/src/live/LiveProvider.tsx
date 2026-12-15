@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, fetchAgents, fetchMetrics, type Agent, type MetricsPoint } from "../api";
 import { HISTORY_POINTS, LiveStore, parseStreamMessage, ROSTER, WATCH } from "./store";
+import { recallLast, stopMarkingOld } from "../lastData";
 import { useSession } from "../session";
 import { toAgents } from "../shapes";
 import { LiveContext } from "./context";
@@ -66,6 +67,7 @@ export function LiveProvider({ children, createSocket = browserSocket, retryMs =
           failures = 0;
         }, STABLE_MS);
         store.setConnection("live");
+        stopMarkingOld();
         setGeneration((g) => g + 1);
       };
       ws.onmessage = (event) => {
@@ -96,6 +98,9 @@ export function LiveProvider({ children, createSocket = browserSocket, retryMs =
             expired.current?.();
             return;
           }
+          // A reload while the hub is down: the nodes of the last answer, marked old by the notice of the shell (#903).
+          const last = store.entries.size === 0 ? recallLast<Agent[]>("agents") : undefined;
+          if (last) store.dispatch({ type: "agents", agents: toAgents(last) });
           retry();
         },
       );

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
+import { recallLast, type LastKey } from "./lastData";
+import { useConnection } from "./live";
 import { useSession } from "./session";
 
 // `stale` is set on a ready list when the last reading failed: the items are
@@ -12,7 +14,10 @@ export type ListState<T> = { kind: "loading" } | { kind: "error"; message: strin
 // error: a lost connection or a restarting hub must not wipe what the
 // administrator was reading (#692). The error replaces the list only when there
 // is nothing to keep, or when the list asked for is another one (a new query).
-export function useApiList<T>(load: (signal: AbortSignal) => Promise<T[]>): [ListState<T>, () => void] {
+// With a cacheKey (the load must remember its answers under it, see api.ts), a
+// first reading that fails, as after a reload while the hub is down, shows the
+// last good answer of the session marked stale instead of the error (#903).
+export function useApiList<T>(load: (signal: AbortSignal) => Promise<T[]>, cacheKey?: LastKey): [ListState<T>, () => void] {
   const session = useSession();
   const expired = session?.expired;
   const [state, setState] = useState<ListState<T>>({ kind: "loading" });
@@ -32,13 +37,30 @@ export function useApiList<T>(load: (signal: AbortSignal) => Promise<T[]>): [Lis
           return;
         }
         const message = err instanceof Error ? err.message : String(err);
-        setState((prev) => (prev.kind === "ready" && sameList ? { ...prev, stale: message } : { kind: "error", message }));
+        setState((prev) => {
+          if (prev.kind === "ready" && sameList) return { ...prev, stale: message };
+          const last = cacheKey ? recallLast<T[]>(cacheKey) : undefined;
+          return last ? { kind: "ready", items: last, stale: message } : { kind: "error", message };
+        });
       },
     );
     return () => controller.abort();
-  }, [load, round, expired]);
+  }, [load, round, expired, cacheKey]);
 
-  return [state, useCallback(() => setRound((n) => n + 1), [])];
+  const reload = useCallback(() => setRound((n) => n + 1), []);
+
+  // A list that shows an old copy is read again when the stream to the hub
+  // comes back, as the servers and the updates are (#531, #695, #903).
+  const connection = useConnection();
+  const old = cacheKey !== undefined && state.kind === "ready" && state.stale !== undefined;
+  const [seen, setSeen] = useState(connection);
+  // Set while rendering (React's way to act on a changed value).
+  if (seen !== connection) {
+    setSeen(connection);
+    if (old && connection === "live") setRound((n) => n + 1);
+  }
+
+  return [state, reload];
 }
 
 export const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ApiError, fetchAgents, type Agent } from "./api";
+import { recallLast } from "./lastData";
 import { useSession } from "./session";
 
 // The list of every enrolled server, online or not, read from the hub every
@@ -43,7 +44,12 @@ export function useAgentsPolling(refreshMs = REFRESH_MS): AgentsValue {
           // Keep the last list on screen, marked stale: a hub that restarts
           // must not empty the Nodes page and the notch (#692).
           const message = err instanceof Error ? err.message : String(err);
-          setState((prev) => (prev.kind === "ready" ? { ...prev, stale: message } : { kind: "error", message }));
+          setState((prev) => {
+            if (prev.kind === "ready") return { ...prev, stale: message };
+            // A reload while the hub is down: the last list of the session, marked stale (#903).
+            const last = recallLast<Agent[]>("agents-all");
+            return last ? { kind: "ready", agents: last, stale: message } : { kind: "error", message };
+          });
         },
       );
     };

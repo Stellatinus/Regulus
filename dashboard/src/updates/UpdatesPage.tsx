@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, applyUpdate, can, checkForUpdates, downloadUpdate, fetchAgents, fetchUpdates, saveUpdateSettings, type Agent, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
+import { recallLast } from "../lastData";
 import { useConnection } from "../live";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
@@ -35,7 +36,13 @@ export function useUpdateStatus() {
   useEffect(() => {
     const controller = new AbortController();
     fetchUpdates(controller.signal).then(setStatus, (err: unknown) => {
-      if (!controller.signal.aborted) fail(err);
+      if (controller.signal.aborted) return;
+      // A reload while the hub is down: the last status of the session, marked old by the notice of the shell (#903).
+      if (!(err instanceof ApiError && err.status === 401)) {
+        const last = recallLast<UpdateStatus>("updates");
+        if (last) setStatus((prev) => prev ?? last);
+      }
+      fail(err);
     });
     return () => controller.abort();
     // Read again when the stream to the hub comes back: the hub may have

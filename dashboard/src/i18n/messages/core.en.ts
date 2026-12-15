@@ -38,6 +38,8 @@ export const core = {
   "live.lost": "Reconnecting…",
   "live.stale":
     "The connection to the hub is lost. What is on screen is the last data received, and it is read again when the connection returns.",
+  "live.restored":
+    "The hub is not reachable. What is on screen is what it last said, read {ago} in this browser tab, and it is read again when the hub answers.",
   "live.failed": "Hub unreachable, retrying…",
   "live.title": "Live updates from the hub",
   "ui.copied": "Copied",

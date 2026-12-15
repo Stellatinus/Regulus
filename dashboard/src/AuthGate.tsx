@@ -15,6 +15,7 @@ import {
   type Me,
   type User,
 } from "./api";
+import { forgetLast, recallLast } from "./lastData";
 import { useT, type MessageKey } from "./i18n";
 import { SessionContext, type Session } from "./session";
 import { StepUp } from "./StepUp";
@@ -46,6 +47,10 @@ const stateOf = (me: Me): State => {
   return { kind: "login", passkeys: me.passkeys_available === true };
 };
 
+// How long to wait before asking the hub again when it did not answer and the
+// last answer of the session is shown (#903).
+const RETRY_MS = 5000;
+
 // AuthGate shows the first-run setup or the login page until there is a
 // session, then renders children.
 export function AuthGate({ children }: { children: (session: Session) => ReactNode }) {
@@ -53,7 +58,13 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   const [state, setState] = useState<State>({ kind: "loading" });
   // Kept aside so that a session that ends still offers the passkey button.
   const [passkeysOn, setPasskeysOn] = useState(false);
-  const expired = useCallback(() => setState({ kind: "login", passkeys: passkeysOn }), [passkeysOn]);
+  const expired = useCallback(() => {
+    forgetLast();
+    setState({ kind: "login", passkeys: passkeysOn });
+  }, [passkeysOn]);
+  const retryTimer = useRef<number | undefined>(undefined);
+  // Counts the asks to the hub made again because it did not answer (#903).
+  const [again, setAgain] = useState(0);
 
   // loadMe asks who is signed in, for the start and after a login (to learn
   // whether the user still has to set up two-factor authentication).
@@ -62,10 +73,18 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
       (me) => {
         const next = stateOf(me);
         if (next.kind === "login") setPasskeysOn(next.passkeys);
+        if (next.kind !== "ready") forgetLast();
         setState(next.kind === "ready" && keep ? { ...next, ...keep } : next);
       },
       (err: unknown) => {
         if (signal?.aborted) return;
+        // A reload while the hub is down: who was signed in, from the last answer of the session, marked old by the notice of the shell; the hub is asked again until it answers (#903). A refusal of the hub (4xx) is never replaced by the copy.
+        const last = !(err instanceof ApiError) || err.status === 0 || err.status >= 500 ? recallLast<Me>("me") : undefined;
+        if (last?.user) {
+          setState(stateOf(last));
+          retryTimer.current = window.setTimeout(() => setAgain((n) => n + 1), RETRY_MS);
+          return;
+        }
         setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
       },
     );
@@ -74,8 +93,11 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   useEffect(() => {
     const controller = new AbortController();
     loadMe(controller.signal);
-    return () => controller.abort();
-  }, [loadMe]);
+    return () => {
+      controller.abort();
+      window.clearTimeout(retryTimer.current);
+    };
+  }, [loadMe, again]);
 
   // The hub can start requiring two-factor while someone is signed in.
   useEffect(() => {
@@ -84,8 +106,10 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
     return () => window.removeEventListener(TWO_FACTOR_REQUIRED_EVENT, onRequired);
   }, [loadMe]);
 
-  const signedIn = (result: LoginResult) =>
+  const signedIn = (result: LoginResult) => {
+    forgetLast(); // nothing of the account before this one is kept
     loadMe(undefined, result.recovery_code_used ? { recoveryLeft: result.recovery_codes_left ?? 0 } : undefined);
+  };
 
   switch (state.kind) {
     case "loading":
@@ -103,6 +127,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
           try {
             await logout();
           } finally {
+            forgetLast();
             setState({ kind: "login", passkeys: passkeysOn });
           }
         },

@@ -1,6 +1,7 @@
 import { detectLanguage, translate, type MessageKey } from "./i18n";
 import type { PasskeyCreationOptions, PasskeyRequestOptions } from "./passkeys";
 import { toMetricsPoints } from "./shapes";
+import { rememberLast } from "./lastData";
 
 // Agent as returned by GET /api/agents (see internal/hub/api.go).
 export interface Agent {
@@ -614,7 +615,10 @@ export const fetchAgents = (signal?: AbortSignal, all = false) =>
     all ? "/api/agents?all=true" : "/api/agents",
     undefined,
     signal,
-  );
+  ).then((agents) => {
+    rememberLast(all ? "agents-all" : "agents", agents);
+    return agents;
+  });
 
 export const fetchAgent = (id: string, signal?: AbortSignal) =>
   request<Agent>(
@@ -772,7 +776,10 @@ export const fetchCertificates = (signal?: AbortSignal) =>
   request<Certificates>("GET", "/api/certificates", undefined, signal);
 
 export const fetchMe = (signal?: AbortSignal) =>
-  request<Me>("GET", "/api/auth/me", undefined, signal);
+  request<Me>("GET", "/api/auth/me", undefined, signal).then((me) => {
+    if (me.user) rememberLast("me", me);
+    return me;
+  });
 
 // fetchDatabaseStatus asks whether the hub's database answers. It needs no
 // login and carries one boolean (see /api/database in the OpenAPI file).
@@ -1217,7 +1224,11 @@ export const fetchAudit = (
     `/api/audit?${params}`,
     undefined,
     signal,
-  );
+  ).then((entries) => {
+    // Only the plain first page is "the recent activity" kept for a reload.
+    if (!query.actor && !query.group && !query.q && !query.events?.length && !query.before) rememberLast("audit", entries);
+    return entries;
+  });
 };
 
 // A file made by the hub: its bytes and the name the hub suggests.
@@ -1708,7 +1719,10 @@ export interface UpdatePolicyRefusal {
 }
 
 export const fetchUpdates = (signal?: AbortSignal) =>
-  request<UpdateStatus>("GET", "/api/updates", undefined, signal);
+  request<UpdateStatus>("GET", "/api/updates", undefined, signal).then((status) => {
+    rememberLast("updates", status);
+    return status;
+  });
 
 export const saveUpdateSettings = (
   mode: UpdateMode,
