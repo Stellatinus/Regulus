@@ -1309,6 +1309,8 @@ export interface ApiToken {
 }
 
 // The permissions no token can hold (internal/auth/apitoken.go, tokenForbidden).
+// A copy, allowed by ARCH-6 only because tokenForbidden.test.ts fails when the
+// two lists differ (#1053).
 export const TOKEN_FORBIDDEN_PERMISSIONS = [
   "users.manage",
   "roles.manage",
