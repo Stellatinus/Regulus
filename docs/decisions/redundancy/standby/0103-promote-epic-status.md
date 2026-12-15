@@ -12,7 +12,7 @@ The epic #103 is design plus tracking. This file is where its state is written d
 - **"One hub on purpose"** (#101, README) becomes **one *active* hub per term** (NODE-2). Other hubs may exist, only as a redundant hub (passive) or a candidate (inactive). The README's picture of one hub per server group is still true: it shows the active hub.
 - **#102, point 3** says that converting an agent to a hub creates a new, empty hub with its own CA. In #103 a promoted agent **stays in the fleet** and joins the existing trust domain; a clean start is **one option** of replacing the hub, and it is a new CA and a different group ([0107, section 3](../trust/0107-cluster-trust-root-and-hub-channel.md#3-cluster-identity-across-a-change-of-the-active-hub)).
 - **#102, point 2** names `regulus promote` as one candidate for the command; the epic proposes the same name. It is confirmed in #105.
-- **"Built-in agent disabled" for a pure hub** (the 2026-12-13 comment on #104) is replaced by NODE-1: a pure hub keeps its built-in agent with the minimal units it needs (#1021).
+- **"Built-in agent disabled" for a pure hub** (the 2026-12-13 comment on #104) is replaced by NODE-1: a pure hub keeps its built-in agent with the minimal units it needs ([#1021](../roles/1021-pure-hub-keeps-its-built-in-agent-with-minimal-units.md)).
 
 ## State of the sub-issues
 

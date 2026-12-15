@@ -256,6 +256,36 @@ Where a requirement is **used** (how one plugin calls what another provides) is 
   - **Testing and rolling back are reported:** after the helper installs, updates or rolls back, the hub moves to *Testing* while it waits for the supervisor (#567); a rollback starts in *Rolling back* and, when the previous version does not become healthy, returns to *Rolling back* while the current version is put back (#517). The description page also shows the pinned state and the **Pin version** / **Unpin** and **Roll back to <version>** actions.
 - **Not verified:** the page ran in tests against a mocked hub only, as before; the helper's `progress.json` was tested with the helper run in-process, not as root under systemd (#522, #568).
 
+## A search assistant in the Store (#802, design, future)
+
+**Status: a design, proposed. Nothing is built, and nothing can be until AI Support ([#63](https://github.com/Stellatinus/Regulus/issues/63)) exists; the milestone is Backlog until then.** The slot is kept free next to the search box in the Store's design. The decision file is [0802](../decisions/ecosystem/store/0802-store-search-assistant-design.md).
+
+**What the person sees.** Next to the search bar, a small assistant. The person writes **what they are looking for, in their own words**. It answers one of three things:
+
+1. **It exists**: the entry (or the entries) of the catalogue that already does it, as ordinary Store cards, with the reason.
+2. **Something similar exists**: the nearest entries, and what differs.
+3. **Nothing fits**: it offers to **write the issue**, already in the right shape, for the **right repository**, and says by itself whether the need is a **plugin** (Regulus-Plugins), an **app** (Regulus-Apps) or an **automation** (Regulus-Automations). For an **app** or an **automation** that Regulus can build here (the custom app, [#797](https://github.com/Stellatinus/Regulus/issues/797); the automation designer, [#476](https://github.com/Stellatinus/Regulus/issues/476)) it offers to **build it here first** and then to propose it to the store ([#798](https://github.com/Stellatinus/Regulus/issues/798)); for a **plugin** it only writes the request, because plugins are code written outside Regulus ([Writing a plugin](writing-a-plugin.md)).
+
+**The rules it follows** (they are the rules of AI Support, ECO-7 and SEC-13, and none is optional):
+
+- **It never installs or runs anything.** Its output is a closed shape (`matches`, `similar`, `issue_draft`), validated against a schema; there is no field in it that starts an action. A match is a card, and installing from it is the card's own **Install**, with the confirmation of the permissions the card already shows. Text it writes is shown as text, never as markup (SEC-11).
+- **It sends nothing to a model without the approval step.** Before a request leaves the hub, a screen shows **exactly what will be sent** (the person's sentence and the slice of the index text) and **to which provider**, and the person allows it once or for this conversation, or refuses (the same screen and tiers as AI Support, #63). A search without the assistant is always there and sends nothing.
+- **It sees the public catalogue, not the person's machines.** What it is given is **the text of the signed indexes the hub already holds** (name, kind, short description, keywords, requirements), cut to a bounded number of entries (ENG-6), and the sentence. Not the nodes, not what is installed, not the inventory: those are separate tiers of #63 that the person may allow, and the default is no. It never reads a private source (#620) unless the person says so.
+- **The model is the provider the administrator configured in AI Support** (a local model or a remote one, #63), called **from the hub**, never from the browser, because the dashboard makes no third-party request (SEC-13). There is no key of the maintainer inside Regulus and no default provider; with none configured, the slot is not drawn for anyone but administrators, who see it **locked with the reason and how to enable it** (UX-3). A remote provider's screen says that the text leaves the network.
+- **The issue is a draft the person edits and submits.** Like the offer to the store (#798): Regulus **sends nothing**; it copies the text and opens the new-issue page of the right repository for the person to submit with their own account. Before it, a list says what was taken out (addresses of machines, node names, anything that looks like a secret), and the person reads the text first.
+
+**How the first search works.** The ordinary search of the Store runs first and needs no model. The assistant is given its best candidates and only **ranks, explains the difference and drafts**; so a model that is slow, wrong or off never hides an entry from the normal search.
+
+**How the kind is chosen and corrected.** The kind is proposed from fixed questions, written in the prompt and shown to the person with the answer: does it need **code that runs on the hub** (a page, a widget, a backend of a manager, a use of the API) → **plugin**; is it **a program that already exists as a container** to run on a server → **app**; is it **a sequence of actions on servers built from what already exists** → **automation**. The person has a selector with the three kinds, **their choice wins**, and the draft is rewritten for the repository they chose. A wrong kind costs one click, never a wrong submission.
+
+**The templates of the three repositories.** Regulus-Apps has a form, `store-request.yml` (title `[Store request] <name>`, label `store-request`, fields: name, source, what it is, components, settings, a machine-readable block). **Regulus-Plugins and Regulus-Automations have none yet** ([Regulus-Plugins#80](https://github.com/Stellatinus/Regulus-Plugins/issues/80), [Regulus-Automations#17](https://github.com/Stellatinus/Regulus-Automations/issues/17)): each needs a form of its own (name, what it is for, what it must be allowed to do, the capabilities and permissions it would need, why nothing in the catalogue fits). The draft follows the form of the repository it is for, and the three forms are the contract: a change to one is a change here. The issue language is English, whatever the interface language (the answer on screen is bilingual, UX-1).
+
+**Audit.** What was done, never what was said (SEC-12): an entry that an assistant request was **sent to which provider, by whom, approved how, with how many entries and bytes**, and one for the issue draft opened; **not the person's sentence and not the model's text**. *Point for the maintainer:* #63 lists "the question" among the audited things, and SEC-12 forbids typed content; this design follows SEC-12.
+
+**Existing installations and older peers.** Everything is on the hub and in the dashboard; no agent, protocol field or file outside the executable is added, so there is nothing for `host-sync` (UPD-1) and nothing an older agent has to understand (UPD-2). A hub without AI Support shows the Store as today.
+
+**To decide, with #63** (not here): where the model runs by default and whether the maintainer ever offers a provider (this design assumes **no**, SEC-13); the exact bound on the index text sent; the name of the permission that lets a person use the assistant; whether the "similar" step may read the descriptions of installed items when the person allows it. **Implementation issues** (after #63): the index slice and the bounded prompt; the approval screen for the Store's request; the schema and the kind rules; the issue forms in Regulus-Plugins and Regulus-Automations; the dashboard slot, with its locked state; the `[Test]` of a real provider (local first).
+
 ## Kinds and audiences
 
 Two separate questions, two keys. Both are **optional manifest keys, accepted and validated since #464**; the Store page does not group or filter by them yet, so they are written and shown, and nothing more.
@@ -332,6 +362,7 @@ Two more repositories exist since 2026-11-29 ([#588](https://github.com/Stellati
 | Adding a source from the dashboard, and the signer allowlist for people other than the maintainer (`regulus-plugins#3`) | Regulus | after isolation is designed |
 | Create `regulus-plugins-dev` with the same layout and CI | the maintainer creates it; the layout comes from regulus-plugins | M6 |
 | An Admin view and a Standard view of the dashboard | Regulus | M6, with #21 |
+| A search assistant in the Store ([#802](https://github.com/Stellatinus/Regulus/issues/802)): designed above, built with AI Support (#63) | Regulus | Backlog |
 
 ## A hub that cannot install yet (#524)
 

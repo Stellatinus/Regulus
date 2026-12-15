@@ -64,7 +64,7 @@ The format of widget descriptors; the plugin-or-Portainer decision; what happens
 | **Bug:** the Docker install state is lost on reload, and the card says ready only after "Check again" | #796 |
 | A **screen of its own** to create a custom app, instead of pasting a Compose file | #797 (with #749) |
 | **Offer to the Store**: a custom app or automation made in Regulus is proposed to its repository (never a plugin) | #798 |
-| A **search assistant** in the Store (AI Support): finds a match or writes the issue for the right repository | #802 (with #63) |
+| A **search assistant** in the Store (AI Support): finds a match or writes the issue for the right repository | #802 (with #63); [design](plugins/store.md#a-search-assistant-in-the-store-802-design-future) |
 | A **Services** section in the node window: apps, containers and the automations that touch the node | #799 (with #480) |
 | **Automations that touch several nodes**: requirements, start if off, keep the state; the logic is in the core | #803 (with #476, #689); package side Regulus-Automations#6 |
 | The **agent id in the node window**, masked, with Show, and a switch between the sections of General | #800 |

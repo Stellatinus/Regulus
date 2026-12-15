@@ -2,6 +2,10 @@ package agent
 
 import (
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +31,13 @@ import (
 // replayGap, beside the live reports. A hub that offers no window (an older
 // hub, or one with the stored history off) gets nothing, and the ring is
 // emptied and no longer filled.
+//
+// The window the last hub offered is kept in the agent's data directory
+// (replayWindowFile, #934): an agent restarted while its hub is away has not
+// met a hub yet, and without it would not know that it may keep reports, so it
+// would collect nothing until the hub came back. What is kept is only the
+// permission to collect; the ring is not written to disk, and a report is
+// still sent only to a hub whose own Welcome offers a window.
 
 const (
 	// DefaultReplayRing is how many reports the ring holds: one hour at the
@@ -41,6 +52,49 @@ const (
 	// half of what the hub allows).
 	replayGap = 20 * time.Millisecond
 )
+
+// replayWindowFile is where the agent keeps the replay window the last hub
+// offered, in its data directory: one line, a duration such as "1h0m0s". A
+// missing, unreadable or invalid file means "no window known" (UPD-4: an old
+// or damaged file never stops the agent).
+const replayWindowFile = "replay-window"
+
+// maxKeptReplayWindow bounds what is believed from the file: the hub offers an
+// hour, and a value far beyond that is a damaged file, not an offer.
+const maxKeptReplayWindow = 24 * time.Hour
+
+// loadReplayWindow reads the window kept in dir; 0 when there is none or the
+// file cannot be used.
+func loadReplayWindow(dir string) time.Duration {
+	if dir == "" {
+		return 0
+	}
+	b, err := os.ReadFile(filepath.Join(dir, replayWindowFile))
+	if err != nil {
+		return 0
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(string(b)))
+	if err != nil || d <= 0 || d > maxKeptReplayWindow {
+		return 0
+	}
+	return d
+}
+
+// saveReplayWindow keeps window in dir, written whole or not at all; a window
+// of 0 removes the file, because the last hub offered none.
+func saveReplayWindow(dir string, window time.Duration) error {
+	if dir == "" {
+		return nil
+	}
+	if window <= 0 {
+		err := os.Remove(filepath.Join(dir, replayWindowFile))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	return writeAtomic(dir, replayWindowFile, []byte(window.String()+"\n"), 0o600)
+}
 
 type replayEntry struct {
 	report *agentv1.MetricsReport

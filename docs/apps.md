@@ -244,7 +244,7 @@ It answers with:
 - **notes**, what the reading changed so that Regulus accepts the file, each with a stable code and a text in both languages: the `build` section is not used, `container_name`, `deploy`, `links` and networks are left out (Regulus makes the networks of apps), a path of the host is kept inside the app's directory (`./<name>`), a mount of the runtime's socket is dropped, other Compose files were not read;
 - a **template**: the Compose file in which each field is the placeholder `{{ field.<id> }}`.
 
-**A service that only builds** (no `image`) is not guessed: it gets an image field that is **required**, and the repository's Dockerfile is only read for its `EXPOSE`, `ENV` and `VOLUME`. Whether Regulus should build from the source or take the project's release image is open ([#815](https://github.com/Stellatinus/Regulus/issues/815)); V4 draws the second as *Hybrid mode*, greyed, and so does the builder.
+**A service that only builds** (no `image`) is not guessed: it gets an image field that is **required**, and the repository's Dockerfile is only read for its `EXPOSE`, `ENV` and `VOLUME`. Regulus **does not build** (ECO-3): an automated app uses the project's **release image, resolved to a digest** ([decision of #815](decisions/ecosystem/apps/0815-automated-apps-release-image-by-digest-never-a-build.md)). If the project publishes none, the app is not automatable: the builder shows the image field the person must fill and says why, and V4's *Hybrid mode* box stays greyed. Resolving the digest is a separate issue.
 
 ### What the person does
 
