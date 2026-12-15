@@ -17,6 +17,7 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 | `log.level` (`debug`, `info`, `warn`, `error`) | `--log-level` | `REGULUS_LOG_LEVEL` | `info` |
 | `log.format` (`text`, `json`) | `--log-format` | `REGULUS_LOG_FORMAT` | `text` |
 | `updates.check` (`true`, `false`) | - | `REGULUS_UPDATES_CHECK` | `true` |
+| `updates.check_every` (a duration, `6h`, `1h` to `7d`) | - | `REGULUS_UPDATES_CHECK_EVERY` | `6h` |
 | `updates.apply` (`true`, `false`) | - | `REGULUS_UPDATES_APPLY` | `false` (the installer sets it) |
 | `updates.github_token` | - | `REGULUS_UPDATES_GITHUB_TOKEN` (only; never in the file) | empty: the release list is asked anonymously |
 | `prometheus.enabled` (`true`, `false`) | - | `REGULUS_PROMETHEUS_ENABLED` | `false` |

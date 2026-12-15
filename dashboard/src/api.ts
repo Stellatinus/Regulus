@@ -1475,6 +1475,9 @@ export interface UpdateStatus {
   release_build: boolean;
   // false when updates.check is off: the hub never asks the release server.
   checks_enabled: boolean;
+  // How often the hub asks the release server, and when it asks next (#686).
+  check_every?: string;
+  next_check?: string | null;
   mode: UpdateMode;
   channel: UpdateChannel;
   platform: string;
@@ -1578,13 +1581,14 @@ export const saveUpdateSettings = (
   mode: UpdateMode,
   channel: UpdateChannel,
   window?: { start: string; end: string },
+  checkEvery?: string,
 ) =>
   request<UpdateStatus>(
     "PUT",
     "/api/updates/settings",
     mode === "automatic" && window
-      ? { mode, channel, window_start: window.start, window_end: window.end }
-      : { mode, channel },
+      ? { mode, channel, window_start: window.start, window_end: window.end, check_every: checkEvery }
+      : { mode, channel, check_every: checkEvery },
   );
 
 export const checkForUpdates = () =>

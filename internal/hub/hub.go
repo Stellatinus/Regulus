@@ -378,6 +378,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		GOOS:     runtime.GOOS,
 		GOARCH:   runtime.GOARCH,
 		Enabled:  cfg.Updates.Check,
+		CheckEvery: cfg.Updates.CheckEvery,
 		// The helper's policy, read here only to spare a download and a request
 		// it would refuse (#378). The file is meant to be readable by the hub's
 		// user; when it is not (root-only, or it does not parse) the hub judges

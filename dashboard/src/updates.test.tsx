@@ -515,7 +515,7 @@ describe("UpdatesPage", () => {
       expect(calls).toContainEqual({
         method: "PUT",
         path: "/api/updates/settings",
-        body: { mode: "download", channel: "beta" },
+        body: { mode: "download", channel: "beta", check_every: "6h" },
       }),
     );
     // The form follows the saved state and has nothing left to save.
@@ -1091,6 +1091,7 @@ describe("UpdatesPage", () => {
           channel: "stable",
           window_start: "02:30",
           window_end: "04:00",
+          check_every: "6h",
         },
       }),
     );

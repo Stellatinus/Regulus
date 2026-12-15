@@ -63,6 +63,9 @@ type Settings struct {
 	// automatic mode may install. They may cross midnight.
 	WindowStart string `json:"window_start,omitempty"`
 	WindowEnd   string `json:"window_end,omitempty"`
+	// CheckEvery is how often the hub asks the release server ("6h"); empty
+	// keeps the interval the hub already has (#686).
+	CheckEvery string `json:"check_every,omitempty"`
 }
 
 func validMode(m Mode) bool { return m == ModeManual || m == ModeDownload || m == ModeAutomatic }
@@ -160,6 +163,10 @@ type Status struct {
 	// security fix included (#213). Set only when checks are enabled.
 	SucceededAt *time.Time `json:"succeeded_at"`
 	CheckStale  bool       `json:"check_stale,omitempty"`
+	// CheckEvery is the interval the hub uses now, and NextCheck when it asks
+	// the release server next (#686).
+	CheckEvery string     `json:"check_every"`
+	NextCheck  *time.Time `json:"next_check,omitempty"`
 	CheckError  string     `json:"check_error,omitempty"`
 	Checking    bool       `json:"checking"`
 	// Latest is the newest release on the channel at the last check.
@@ -404,6 +411,9 @@ const (
 	keyState   = "update.state"
 	keyWinFrom = "update.window_start"
 	keyWinTo   = "update.window_end"
+	// keyEvery is how often the hub asks the release server when the
+	// dashboard chose an interval (#686).
+	keyEvery = "update.check_every"
 	// keyReported is the time of the last result that was recorded in the
 	// audit log.
 	keyReported = "update.apply_reported"
@@ -418,13 +428,41 @@ const (
 	// DefaultCheckEvery is how often the hub asks the release server.
 	DefaultCheckEvery = 6 * time.Hour
 	// StaleAfter is how old the last successful check may be before the
-	// Updates page warns: twelve checks missed in a row.
+	// Updates page warns: twelve checks missed in a row, never less than
+	// StaleAfter and never more than maxStaleAfter (#686).
 	StaleAfter      = 3 * 24 * time.Hour
+	maxStaleAfter   = 30 * 24 * time.Hour
+	MinCheckEvery   = time.Hour
+	MaxCheckEvery   = 7 * 24 * time.Hour
 	firstCheckDelay = time.Minute
 	minCheckGap     = 30 * time.Second
 	downloadTimeout = 30 * time.Minute
 	checkTimeout    = 30 * time.Second
 )
+
+// StaleAfterFor is how old the last successful check may be before the
+// Updates page warns for a hub that asks every `every` (#686): twelve
+// intervals, never less than StaleAfter and never more than 30 days.
+func StaleAfterFor(every time.Duration) time.Duration {
+	s := 12 * every
+	if s < StaleAfter {
+		s = StaleAfter
+	}
+	if s > maxStaleAfter {
+		s = maxStaleAfter
+	}
+	return s
+}
+
+// ParseCheckEvery reads the interval of updates.check_every and says whether
+// it is inside the bounds the hub accepts.
+func ParseCheckEvery(v string) (time.Duration, bool) {
+	d, err := time.ParseDuration(v)
+	if err != nil || d < MinCheckEvery || d > MaxCheckEvery {
+		return 0, false
+	}
+	return d, true
+}
 
 // Options configure a Manager.
 type Options struct {
@@ -597,8 +635,20 @@ func (m *Manager) Run(ctx context.Context) {
 			continue
 		}
 		m.cycle(ctx)
-		timer.Reset(m.opts.CheckEvery + time.Duration(rand.Int64N(int64(m.opts.CheckEvery/10)+1)))
+		every := m.interval(ctx)
+		timer.Reset(every + time.Duration(rand.Int64N(int64(every/10)+1)))
 	}
+}
+
+// interval is how often the hub asks the release server: what the dashboard
+// saved, or the interval of the configuration (#686).
+func (m *Manager) interval(ctx context.Context) time.Duration {
+	if v, ok, err := m.get(ctx, keyEvery); err == nil && ok {
+		if d, ok := ParseCheckEvery(v); ok {
+			return d
+		}
+	}
+	return m.opts.CheckEvery
 }
 
 // firstDelay waits out what is left of the interval since the last check, so a
@@ -608,7 +658,7 @@ func (m *Manager) firstDelay(ctx context.Context) time.Duration {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.state.CheckedAt.IsZero() {
-		if left := m.opts.CheckEvery - m.opts.Now().Sub(m.state.CheckedAt); left > firstCheckDelay {
+		if left := m.interval(ctx) - m.opts.Now().Sub(m.state.CheckedAt); left > firstCheckDelay {
 			return left
 		}
 	}
@@ -701,6 +751,14 @@ func (m *Manager) Settings(ctx context.Context) (Settings, error) {
 	if s.WindowEnd, _, err = m.get(ctx, keyWinTo); err != nil {
 		return s, err
 	}
+	s.CheckEvery = m.opts.CheckEvery.String()
+	if v, ok, err := m.get(ctx, keyEvery); err != nil {
+		return s, err
+	} else if ok {
+		if d, ok := ParseCheckEvery(v); ok {
+			s.CheckEvery = d.String()
+		}
+	}
 	return s, nil
 }
 
@@ -723,6 +781,13 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 	if err != nil {
 		return Status{}, err
 	}
+	if s.CheckEvery == "" {
+		s.CheckEvery = old.CheckEvery
+	} else if d, ok := ParseCheckEvery(s.CheckEvery); ok {
+		s.CheckEvery = d.String()
+	} else {
+		return Status{}, ErrInvalidSettings
+	}
 	if err := m.put(ctx, keyMode, string(s.Mode)); err != nil {
 		return Status{}, err
 	}
@@ -733,6 +798,9 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 		return Status{}, err
 	}
 	if err := m.put(ctx, keyWinTo, s.WindowEnd); err != nil {
+		return Status{}, err
+	}
+	if err := m.put(ctx, keyEvery, s.CheckEvery); err != nil {
 		return Status{}, err
 	}
 	if old != s {
@@ -788,6 +856,15 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 		t := m.state.CheckedAt
 		st.CheckedAt = &t
 	}
+	every, _ := ParseCheckEvery(set.CheckEvery)
+	if every == 0 {
+		every = m.opts.CheckEvery
+	}
+	st.CheckEvery = every.String()
+	if st.ChecksEnabled && st.ReleaseBuild && !m.state.CheckedAt.IsZero() {
+		next := m.state.CheckedAt.Add(every)
+		st.NextCheck = &next
+	}
 	// An index that was fine at the last check can run out before the next.
 	if st.Index != nil && st.IndexProblem == "" && !m.opts.Now().Before(st.Index.Expires) {
 		st.IndexProblem, st.IndexDetail = IndexExpired, st.Index.Expires.UTC().Format(time.RFC3339)
@@ -808,7 +885,7 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 		if since.IsZero() {
 			since = m.state.FailingSince
 		}
-		st.CheckStale = !since.IsZero() && m.opts.Now().Sub(since) > StaleAfter
+		st.CheckStale = !since.IsZero() && m.opts.Now().Sub(since) > StaleAfterFor(every)
 	}
 	// An answer found on another channel says nothing about this one.
 	if m.state.Latest != nil && m.state.Channel == set.Channel {

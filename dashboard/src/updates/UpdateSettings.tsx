@@ -21,6 +21,7 @@ export function Settings({
     mode: UpdateMode,
     channel: UpdateChannel,
     window: { start: string; end: string },
+    every: string,
   ) => Promise<void>;
 }) {
   const t = useT();
@@ -28,12 +29,14 @@ export function Settings({
   const [channel, setChannel] = useState<UpdateChannel>(status.channel);
   const [start, setStart] = useState(status.window_start || "03:00");
   const [end, setEnd] = useState(status.window_end || "05:00");
+  const [every, setEvery] = useState(status.check_every || "6h");
   const download = mode !== "manual";
   const apply = mode === "automatic";
   const windowChanged =
     apply && (start !== status.window_start || end !== status.window_end);
   const changed =
-    mode !== status.mode || channel !== status.channel || windowChanged;
+    mode !== status.mode || channel !== status.channel || windowChanged ||
+    every !== (status.check_every || "6h");
   const valid = !apply || (start !== "" && end !== "" && start !== end);
   const channels: { id: UpdateChannel; name: MessageKey; desc: MessageKey }[] = [
     { id: "stable", name: "updates.settings.channelStable", desc: "settings.updates.stableDesc" },
@@ -43,7 +46,7 @@ export function Settings({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void onSave(mode, channel, { start, end });
+    void onSave(mode, channel, { start, end }, every);
   };
 
   return (
@@ -65,13 +68,14 @@ export function Settings({
       </SettingRow>
       <SettingRow id="upd-interval" label={t("settings.updates.interval")} hint={t("settings.updates.intervalHint")}>
         <span className="row-actions">
-          <span title={t("settings.updates.intervalSoon")}>
-            <Select id="upd-interval" disabled value="6h"
-              options={[
-                { value: "6h", label: t("settings.updates.every6h") },
-              ]}
-            />
-          </span>
+          <Select id="upd-interval" value={every} onChange={(e) => setEvery(e.target.value)}
+            options={[
+              { value: "1h", label: t("settings.updates.every1h") },
+              { value: "6h", label: t("settings.updates.every6h") },
+              { value: "12h", label: t("settings.updates.every12h") },
+              { value: "24h", label: t("settings.updates.every24h") },
+            ]}
+          />
           <Button variant="action" busy={busy || status.checking} disabled={!status.checks_enabled} onClick={onCheck}>
             {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
           </Button>
