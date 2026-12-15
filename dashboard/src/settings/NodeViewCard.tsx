@@ -14,13 +14,12 @@ export function NodeViewCard() {
         <Switch id="node-view-loadavg" checked={loadAvg} onChange={setLoadAvg} />
       </SettingRow>
       <SettingRow id="node-view-level" label={t("settings.nodeView.level")} hint={t("settings.nodeView.levelHint")}>
-        <Select id="node-view-level" value={level} onChange={(e) => setLevel(e.target.value as (typeof TELEMETRY_LEVELS)[number])}>
-          {TELEMETRY_LEVELS.map((m) => (
-            <option key={m} value={m}>
-              {t(`nodes.general.level.${m}`)}
-            </option>
-          ))}
-        </Select>
+        <Select
+          id="node-view-level"
+          value={level}
+          onChange={(e) => setLevel(e.target.value as (typeof TELEMETRY_LEVELS)[number])}
+          options={TELEMETRY_LEVELS.map((m) => ({ value: m, label: t(`nodes.general.level.${m}`) }))}
+        />
       </SettingRow>
     </Card>
   );

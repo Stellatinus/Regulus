@@ -20,14 +20,13 @@ export function LanguageSelect({ id }: { id?: string }) {
   const t = useT();
   const { choice, setLang } = useLanguage();
   return (
-    <Select id={id} aria-label={id ? undefined : t("app.language")} value={choice} onChange={(e) => setLang(e.target.value as LanguageChoice)}>
-      <option value="auto">{t("app.languageBrowser")}</option>
-      {LANGUAGES.map((l) => (
-        <option key={l.code} value={l.code} lang={l.code}>
-          {l.name}
-        </option>
-      ))}
-    </Select>
+    <Select
+      id={id}
+      aria-label={id ? undefined : t("app.language")}
+      value={choice}
+      onChange={(e) => setLang(e.target.value as LanguageChoice)}
+      options={[{ value: "auto", label: t("app.languageBrowser") }, ...LANGUAGES.map((l) => ({ value: l.code, label: l.name, attrs: { lang: l.code } }))]}
+    />
   );
 }
 

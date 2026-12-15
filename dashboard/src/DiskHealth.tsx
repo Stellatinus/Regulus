@@ -147,10 +147,10 @@ export function DiskHealth({ serverId, disks }: { serverId: string; disks: Disk[
           {h.message && h.state !== "not_reported" ? ` (${h.message})` : ""}
         </Notice>
       )}
-      {h.state === "ok" && rows.length === 0 && <p>{t("servers.health.none")}</p>}
-      {rows.length > 0 && (
+      {(rows.length > 0 || h.state === "ok") && (
         <Table
           rows={rows}
+          empty={t("servers.health.none")}
           rowKey={(d) => d.key}
           columns={[
             { key: "device", header: t("servers.disks.column.device"), className: "mono", render: (d) => d.device },

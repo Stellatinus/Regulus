@@ -126,20 +126,20 @@ export function ApiTokens() {
       {tokens.kind === "loading" && <p>{t("account.loading")}</p>}
       {tokens.kind === "error" && <Notice kind="error">{t("account.tokens.loadError", { message: tokens.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      {tokens.kind === "ready" && tokens.items.length === 0 && (
-        <div className="empty">
-          <strong>{t("account.tokens.emptyTitle")}</strong>
-          <p>{t("account.tokens.emptyText")}</p>
-          {own && (
-            <Button variant="primary" onClick={() => setMaking(true)}>
-              {t("account.tokens.new")}
-            </Button>
-          )}
-        </div>
-      )}
-      {tokens.kind === "ready" && tokens.items.length > 0 && (
+      {tokens.kind === "ready" && (
         <Table
           rows={tokens.items}
+          empty={
+            <>
+              <strong>{t("account.tokens.emptyTitle")}</strong>
+              <p>{t("account.tokens.emptyText")}</p>
+              {own && (
+                <Button variant="primary" onClick={() => setMaking(true)}>
+                  {t("account.tokens.new")}
+                </Button>
+              )}
+            </>
+          }
           rowKey={(tk) => String(tk.id)}
           columns={[
             {

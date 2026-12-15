@@ -29,13 +29,8 @@ export function AgentView({ config, setConfig, children }: Props) {
           aria-label={t("servers.fact.server")}
           value={agent.id}
           onChange={(e) => setConfig({ ...config, agentId: e.target.value })}
-        >
-          {agents.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name || a.hostname ? `${a.name || a.hostname} (${a.id})` : a.id}
-            </option>
-          ))}
-        </Select>
+          options={agents.map((a) => ({ value: a.id, label: a.name || a.hostname ? `${a.name || a.hostname} (${a.id})` : a.id }))}
+        />
       )}
       {stale && (
         <p role="status" className="note warn">

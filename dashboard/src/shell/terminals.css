@@ -236,13 +236,15 @@
   border-color: rgba(139, 92, 246, 0.55);
 }
 
-.term-empty {
+.empty-state.stage {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   grid-column: 1 / -1;
+  padding: 0;
+  background: none;
   border: 1px dashed var(--line-2);
   border-radius: 14px;
   color: var(--muted);
@@ -250,8 +252,12 @@
   text-align: center;
 }
 
-.term-empty p {
+.empty-state.stage p {
   margin: 0;
+}
+
+.empty-state.stage button {
+  margin-top: 0;
 }
 
 .ssh-shell {

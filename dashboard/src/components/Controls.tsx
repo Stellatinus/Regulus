@@ -44,18 +44,21 @@ export interface SelectOption {
   value: string | number;
   label: string | number;
   disabled?: boolean;
+  // Other attributes of the <option> (`lang` of a language name, for one).
+  attrs?: Omit<ComponentProps<"option">, "value" | "label" | "disabled" | "children">;
 }
 
 export type SelectProps = Omit<ComponentProps<"select">, "children"> & Look & { options?: SelectOption[]; children?: ReactNode };
 
-// Select is a list to choose one from. The options are data; `children` (an
-// <option> or <optgroup>) is for a list the data cannot say.
+// Select is a list to choose one from. The options are data (`options`, with
+// `attrs` for what an <option> needs besides its value and label); `children`
+// (an <optgroup>) is for a list the data cannot say.
 export function Select({ options, children, mono, compact, width, className, ...props }: SelectProps) {
   const wired = useWired(props);
   return (
     <select {...props} {...wired} className={look("form-select", { mono, compact, width }, className)}>
       {options?.map((o) => (
-        <option key={o.value} value={o.value} disabled={o.disabled}>
+        <option key={o.value} value={o.value} disabled={o.disabled} {...o.attrs}>
           {o.label}
         </option>
       ))}

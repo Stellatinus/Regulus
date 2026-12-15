@@ -6,7 +6,7 @@ import { formatBytes, formatDuration } from "../../format";
 import { useT } from "../../i18n";
 import { useLiveAgent } from "../../live";
 import type { Translator } from "../../widgets/registry";
-import { Button, CopyIconButton } from "../../components";
+import { Button, CopyIconButton, FactList, type FactItem } from "../../components";
 
 // The parts of the identity panel (#800): a small switch above it splits what
 // would be one long list.
@@ -56,11 +56,11 @@ export function Specs({ agent, online, loadAvg, section = "overview" }: { agent:
   const latest = view.status === "ready" && view.agent.id === agent.id ? view.latest : undefined;
   const uptime = latest?.uptime_seconds ?? agent.uptime_seconds;
   const days = agent.cert_not_after ? daysLeft(agent.cert_not_after) : null;
-  type Row = { key: string; value: ReactNode; color?: string };
+  type Row = { key: string; value: ReactNode; tone?: FactItem["tone"] };
   const overview: Row[] = [
     { key: t("nodes.spec.name"), value: agent.name || agent.hostname || agent.id },
     { key: t("servers.fact.role"), value: roleLabel(agent, t) },
-    { key: t("servers.fact.status"), value: statusLabel(agent, t), color: online ? "var(--ok)" : "var(--crit)" },
+    { key: t("servers.fact.status"), value: statusLabel(agent, t), tone: online ? "ok" : "crit" },
     { key: t("servers.fact.agentVersion"), value: agent.version || "-" },
     ...(agent.container ? [{ key: t("servers.fact.container"), value: agent.container }] : []),
     ...(loadAvg && latest && !(latest.unavailable ?? []).includes("load") ? [{ key: t("nodes.spec.load"), value: [latest.load_1, latest.load_5, latest.load_15].map((l) => l.toFixed(2)).join(" / ") }] : []),
@@ -77,22 +77,11 @@ export function Specs({ agent, online, loadAvg, section = "overview" }: { agent:
     agent.id !== "local"
       ? [
           { key: t("nodes.spec.agentId"), value: <AgentId key={agent.id} id={agent.id} /> },
-          { key: t("servers.fact.certificate"), value: certificateEnd(agent.cert_not_after, t), color: days !== null && days <= 30 ? "var(--warn)" : "var(--ok)" },
+          { key: t("servers.fact.certificate"), value: certificateEnd(agent.cert_not_after, t), tone: days !== null && days <= 30 ? "warn" : "ok" },
         ]
       : [];
   const rows = section === "hardware" ? hardware : section === "security" ? security : overview;
-  return (
-    <div className="specs-panel">
-      {rows.map((r) => (
-        <div className="spec-row" key={r.key}>
-          <span className="spec-key">{r.key}</span>
-          <span className="spec-val" style={r.color ? { color: r.color } : undefined}>
-            {r.value}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
+  return <FactList variant="specs" items={rows.map((r) => ({ name: r.key, value: r.value, key: r.key, tone: r.tone }))} />;
 }
 
 // certificateEnd says when an agent's certificate ends (#245).

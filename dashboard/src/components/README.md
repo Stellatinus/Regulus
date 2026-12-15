@@ -21,13 +21,13 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form |
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
 | `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
-| `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data; `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
+| `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data (`attrs` for the rest of an `<option>`, such as `lang`); `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
 | `SettingRow`, `Switch` | a Settings row and its on/off switch |
 | `PickList` | a list to tick some items from: search box, shortcuts (`shortcuts`: label and the ids it ticks), clear, one ticked row per item (`items`, `selected`, `onChange`); no data, every label comes as a prop (the apt card's "choose packages") |
-| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
+| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card`, `banner` (the framed red or amber message of a thing that is not reachable: `kind="info"` for a fact that is not an alert) |
 | `StatusBadge` | every badge: `variant` status (dot and word, `state`), pill (tinted word, `tone` ok/warn/crit/mesh/apt/neutral, or `state` with a dot), tag (neutral monospace: a package, a permission; `onClick` makes it a button), role (a node type's colour) |
-| `FactList` | name and value rows |
-| `EmptyState` | what a list shows when it is empty |
+| `FactList` | name and value rows; `variant="specs"` is the framed panel of the node window, a row may give its value a `tone` (ok, warn, crit) |
+| `EmptyState` | what a list shows when it is empty (`Table` shows it by itself with its `empty` prop); `variant="stage"` fills a whole workspace (the terminals) |
 | `SegmentedTabs` | the segmented bar, `kind`: **links** for pages of a section (Services, Admin: `<a href>`, aria-current), **buttons** for a choice among a few values (theme: aria-pressed), **tabs** for real tabs over a panel (node window: tablist, arrows, Home/End). `compact` for the top bar. The terminals' tab bar (rename, reorder, drag) is its own, a terminal feature |
 | `Tag` | a small state label: `variant` soon (not developed), redesign (not in V4), role, lock |
 | `Avatar`, `ProfileHero` | the picture or initials (`size="sm"`: the small one of the account menu and the Accounts table), and the head of the personal settings |

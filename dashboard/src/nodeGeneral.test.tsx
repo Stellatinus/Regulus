@@ -159,8 +159,8 @@ describe("General, as design v3.2 draws it", () => {
     expect(keys()).toEqual(["System", "Kernel", "CPUs", "Memory"]);
     await userEvent.click(screen.getByRole("button", { name: "Security and mTLS" }));
     expect(keys()).toEqual(["Agent id", "Certificate ends"]);
-    // Ten days left: the row is amber (a CSS variable, which jsdom does not resolve, so the attribute is read).
-    expect(screen.getByText(/in (9|10) days/).closest(".spec-val")).toHaveAttribute("style", expect.stringContaining("var(--warn)"));
+    // Ten days left: the row is amber (the warn tone of FactList, whose colour is a token in CSS; was an inline style before #889).
+    expect(screen.getByText(/in (9|10) days/).closest(".spec-val")).toHaveClass("tone-warn");
   });
 
   // #800: the agent id is masked, with the first three characters and the last one.

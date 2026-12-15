@@ -2,6 +2,7 @@ import type { Agent } from "../../api";
 import { UninstallCommand } from "../../UninstallCommand";
 import { lastContact, statusLabel } from "../../AgentList";
 import { useT } from "../../i18n";
+import { Notice } from "../../components";
 
 // ConnectionNotice sits at the top of the page of a server that is not sending
 // live data (#436). It says the state and since when, and that what follows
@@ -32,7 +33,7 @@ export function ConnectionNotice({ agent }: { agent: Agent }) {
 
   const lastKnown = agent.status === "stale" || agent.status === "offline" || agent.status === "revoked";
   return (
-    <div role="status" className="offline-banner">
+    <Notice kind="info" banner>
       <p>
         <strong>{statusLabel(agent, t)}</strong>
         {lastKnown ? `: ${since}` : null}
@@ -40,6 +41,6 @@ export function ConnectionNotice({ agent }: { agent: Agent }) {
       <p>{detail}</p>
       {agent.status === "revoked" && <UninstallCommand />}
       {lastKnown && <p className="muted">{t("servers.server.lastKnown")}</p>}
-    </div>
+    </Notice>
   );
 }

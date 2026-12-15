@@ -475,6 +475,18 @@ button.node-close,
   overflow-wrap: anywhere;
 }
 
+.spec-val.tone-ok {
+  color: var(--ok);
+}
+
+.spec-val.tone-warn {
+  color: var(--warn);
+}
+
+.spec-val.tone-crit {
+  color: var(--crit);
+}
+
 .service-row {
   display: flex;
   align-items: center;

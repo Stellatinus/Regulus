@@ -10,6 +10,7 @@ import { StoreRequestDialog } from "../StoreRequest";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText, NoAnswer, withDeadline } from "../AppsShared";
 import { AppCards } from "./AppCards";
 import { NoDockerNotice } from "./NoDockerNotice";
+import { nodeOptions } from "./nodeOptions";
 import { CustomDialog } from "./CustomDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { RuntimeCard, RuntimeConfirm } from "./RuntimeCard";
@@ -237,17 +238,7 @@ export function AppsPanel() {
       <NoDockerNotice nodes={nodes} servers={servers} onOpen={chooseNode} />
       {servers.length > 1 && (
         <Field layout="inline" label={t("apps.node.label")}>
-          <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
-            {servers.map((s) => {
-              const isHub = s.role === "hub";
-              const label = s.name || s.hostname || s.id;
-              return (
-                <option key={s.id} value={isHub ? "" : s.id}>
-                  {isHub ? t("apps.node.hub", { name: label }) : label}
-                </option>
-              );
-            })}
-          </Select>
+          <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working} options={nodeOptions(servers, t)} />
         </Field>
       )}
       {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}

@@ -17,7 +17,7 @@ export { Input, Select, Textarea, Checkbox, Radio, type SelectOption } from "./C
 export { PickList, type PickItem, type PickShortcut } from "./PickList";
 export { Notice, type NoticeKind } from "./Notice";
 export { StatusBadge, type BadgeTone, type StatusState } from "./StatusBadge";
-export { FactList } from "./FactList";
+export { FactList, type FactItem } from "./FactList";
 export { EmptyState } from "./EmptyState";
 export { SegmentedTabs, type SegmentedItem } from "./SegmentedTabs";
 export { Tag, type TagVariant } from "./Tag";

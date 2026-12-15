@@ -3,7 +3,7 @@ import { createUser, type PasswordReset, type Role, type RoleInfo } from "../api
 import { useT } from "../i18n";
 import { Button, CopyButton, Dialog, Field, Input, Select } from "../components";
 import { errorMessage } from "../useApiList";
-import { RoleOptions } from "./UserTable";
+import { roleOptions } from "./UserTable";
 
 // ResetLink shows the link of a password reset once, for the admin to hand to
 // the user.
@@ -56,9 +56,7 @@ export function NewUserForm({ roles, onCreated, onCancel }: { roles: RoleInfo[];
         <Input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} autoComplete="new-password" minLength={10} />
       </Field>
       <Field label={t("users.add.role")}>
-        <Select value={role} onChange={(e) => { setRole(e.target.value as Role); setError(""); }}>
-          <RoleOptions roles={roles} current="viewer" />
-        </Select>
+        <Select value={role} onChange={(e) => { setRole(e.target.value as Role); setError(""); }} options={roleOptions(roles, "viewer")} />
       </Field>
     </Dialog>
   );
