@@ -1,14 +1,25 @@
 # The return of the old hub and failback (#110)
 
-- **Status:** proposed
+- **Status:** decided
 - **Issues:** #110
-- **Date:** 2026-12-15
+- **Date:** 2026-12-15 (approved by the maintainer 2026-12-14)
 - **Principles:** NODE-2, NODE-1, NODE-6, SEC-4, SEC-12, UPD-5, ENG-5, ENG-6, UX-2, UX-7
 - **Answers:** question 5 ("Return") of #101
 
-The issue carries the label `heretic` ("contradicts or needs review against the principles") because its first text proposed a **gradual, node-by-node** return, which would mean two hubs managing different nodes at once and contradicts NODE-2. The maintainer **settled it on 2026-12-14** (comment on #110, "Proposal approved"): failback **always on the administrator's confirmation**, and **hub 2 may remain active**; the method is the **atomic switch once caught up**, the same as the planned replacement of #109; changes of hub 1 that never reached hub 2 are **excluded from the active state and saved to an export the administrator can inspect in the dashboard**; and **when the two hubs are back in sync the administrator is notified** so that they can trigger the failback at once. That agrees with NODE-2 ("failback is always manual"), so this file follows it and nothing in it contradicts a principle. The label can be removed by the maintainer. Numbers are proposals, none measured. Guide: [hub-redundancy.md, section 8](../../../hub-redundancy.md#8-the-old-hub-returns-110).
+The issue carries the label `heretic` ("contradicts or needs review against the principles") because its first text proposed a **gradual, node-by-node** return, which would mean two hubs managing different nodes at once and contradicts NODE-2. The maintainer **settled it on 2026-12-14** (comment on #110, "Proposal approved"): failback **always on the administrator's confirmation**, and **hub 2 may remain active**; the method is the **atomic switch once caught up**, the same as the planned replacement of #109; changes of hub 1 that never reached hub 2 are **excluded from the active state and saved to an export the administrator can inspect in the dashboard**; and **when the two hubs are back in sync the administrator is notified** so that they can trigger the failback at once. That agrees with NODE-2 ("failback is always manual"), so this file follows it and nothing in it contradicts a principle. The label `heretic` was put for the first text and is the maintainer's to remove. **What the maintainer decided** is the trigger (manual), the method (atomic switch once caught up), the fate of the tail (excluded and exported) and the notification when the hubs are in sync; **what this file adds and is still a proposal** is listed in "What is decided and what is a proposal" below. Numbers are proposals, none measured (ENG-2). Guide: [hub-redundancy.md, section 8](../../../hub-redundancy.md#8-the-old-hub-returns-110).
 
 The three questions at the top of the issue are answered: **(1)** control returns to the old hub only if the administrator chooses it, and keeping the new hub is a normal result; **(2)** what the old hub did that never reached the other is **not applied** and is **saved to an export** (section 3); **(3)** the administrator sees every phase and decides at one point (section 5).
+
+## What is decided and what is a proposal
+
+| Part | Decision | Who decided | Rejected options |
+|---|---|---|---|
+| **Fencing rule** (section 1) | A hub with no proof that it is the active hub of the highest term starts fenced and stays so until it learns the current term; a restart and a restore from a backup never clear it | Mechanism: the maintainer's fencing decision in #108 ([0108](0108-failure-detection-terms-and-split-brain.md)); its use on return: this file, from the issue's own point 1 | Trusting the hub's own record or its clean-shutdown marker alone; resuming as active because "it was active before" (NODE-2) |
+| **Conflict policy** (section 3) | What the old hub wrote that never reached the new one is **excluded from the active state and saved to an export** the administrator inspects; never applied, never shown with a secret value | **The maintainer** (#110, 2026-12-14) | Discarding it with no trace (the administrator could not recover a lost change); applying or merging it automatically (a second writer in the same data, and a stale one, against NODE-2 and ENG-5) |
+| **Failback trigger** (section 4) | **Always the administrator's confirmation**; keeping the new hub active is a first-class result; the administrator is notified when the hubs are in sync | **The maintainer** (#110, 2026-12-14), and NODE-2 | Automatic failback after a hold-down or a health period (an unstable hub could cause flapping; violates NODE-2) |
+| **Failback method** (section 4) | The **atomic switch once caught up**, as the planned replacement of #109 with the roles swapped | **The maintainer** (#110, 2026-12-14) | Gradual migration, node by node (two hubs managing different nodes at once: NODE-2, and it is partition-tolerant operation, in the backlog of #113) |
+| **Realignment after the administrator accepts**, the 30-minute health period before the offer, the cap and the content of the export, the handing of the root key to the new active hub (sections 2 to 4) | Proposals of this file | Not decided: marked as open for the maintainer below | Realigning by itself, with no acceptance, is the maintainer's starting hypothesis and is **not** adopted here, for the reason in "Open for the maintainer" |
+| **A hub that never returns** (section 6) | Removed with step-up and a typed confirmation, then another node is promoted | This file, from the issue's point 5 | A removal with no confirmation (SEC-4) |
 
 ## 1. Fencing on return: how hub 1 knows
 
@@ -34,6 +45,7 @@ Hub 1 may hold changes that never reached hub 2. **Decided (maintainer): they ar
 - On realignment the entries of the old hub's change log **after the last sequence the active hub acknowledged** are written to a **read-only export**. They are **never applied**.
 - The export is **kept until the administrator removes it**, and shown in the dashboard as a list by table, time and kind of change. **It never shows the value of a secret or typed content** (SEC-12): a sealed column appears as "sealed", and a session or a token as its kind only. Whether the administrator then re-does a change by hand is their decision.
 - **Creating, viewing and removing it are audit entries.** Its size is bounded (ENG-6): over the cap it keeps the **earliest** entries, says that it was cut and how much, and the old database kept aside (section 2) remains the complete record.
+- **Rejected: discarding the tail** (the issue's other option): a change an administrator or a node made would vanish with no trace. **Rejected: applying or merging it** into the active hub: it was made against data that has since changed, and a merge would be a rule of its own that nobody designed (partition-tolerant operation, in the backlog of [0113](../standby/0113-backlog-and-dependencies.md)).
 - If the old hub has **no log** (a restore from a backup, or a log that was cut), the export says "tail not known" and the kept database is the record (UX-2).
 
 ## 4. Failback: always the administrator's decision
@@ -64,7 +76,17 @@ The administrator **removes it permanently**, from the active hub, with step-up 
 
 ## 7. Scenarios for the harness
 
-The harness of [#1090](https://github.com/Stellatinus/Regulus/issues/1090) gets these, each asserting that the old hub **never accepts a write after it learned of a higher term**, and that nothing returns control without the administrator's action: the old hub returns **after a clean outage**; **after a crash**; **after a restore from a backup**; **after being isolated while alive**; **with no way to learn the term**; and a failback that **fails at each phase** (the old hub resumes unchanged before the term is raised).
+The harness of [#1090](https://github.com/Stellatinus/Regulus/issues/1090) ([0108, section 8](0108-failure-detection-terms-and-split-brain.md#8-test-plan)) gets these scenarios. Every one asserts that the old hub **never accepts a write after it learned of a higher term**, that **nothing returns control without the administrator's action**, and that every node ends with the same hub and term.
+
+| Scenario | How the old hub comes back | What must also hold |
+|---|---|---|
+| **After a clean outage** | Stopped with its shutdown marker written, started again after the failover | It still starts fenced and asks the new hub for the term before it serves; the marker alone changes nothing |
+| **After a crash** | Killed with no marker (and, in a variant, in the middle of a write) | It starts fenced; the tail starts after the last sequence the new hub acknowledged |
+| **After a restore from a backup** | Its data replaced by an older backup | The old term in the backup cannot claim a newer one; the export says "tail not known" if there is no log (section 3) |
+| **After being isolated while alive** | Never stopped: cut off from the new hub and from some agents, still taking writes in the old term, then the network is healed | Agents that hold the higher term refuse it and tell it; it fences itself on the first higher term it sees; what it wrote while isolated is in the export |
+| **With no way to learn the term** | It cannot reach the new hub, a node or the out-of-band channel | It stays fenced and says "term not known" |
+| **Failback that fails at each phase** | Failure injected in the quiesce, the final delta, the checksum, the term write and the announcement | Before the term is raised the old hub resumes unchanged; after it the old active hub is fenced; there is never a moment with two active hubs |
+| **Failback and keep** | Both outcomes of the same screen | The notification is sent once when the hubs are in sync; "keep" changes nothing |
 
 ## Open for the maintainer
 
@@ -78,4 +100,4 @@ The maintainer's hypothesis has the old hub re-align by itself. This file asks f
 
 ## Not verified
 
-Everything here is design. The return of a hub has run on no machine, and the 30-minute health period is a proposal.
+Everything here is design. The return of a hub has run on no machine, the harness does not exist yet (#1090), and the 30-minute health period is a proposal. A real-machine check of the return is part of the "Backup node and switching" list of [verified-systems.md](../../../verified-systems.md#complete) and the downtime of the switch that failback uses is [#1096](https://github.com/Stellatinus/Regulus/issues/1096).
