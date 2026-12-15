@@ -80,6 +80,17 @@ func (h *Hub) localStatus(ctx context.Context, addr string) localstatus.Status {
 			}
 		}
 		cancel()
+		bctx, bcancel := context.WithTimeout(ctx, localDBTimeout)
+		if bs, err := h.BackupStatus(bctx); err == nil {
+			sum := &localstatus.BackupSummary{Enabled: bs.Schedule.Enabled, Time: bs.Schedule.Time, Next: bs.Next}
+			if bs.Last != nil {
+				t := bs.Last.At
+				sum.LastAt = &t
+				sum.LastOK = bs.Last.OK
+			}
+			st.Backup = sum
+		}
+		bcancel()
 	}
 	for _, a := range h.Agents() {
 		j := toAgentJSON(a, now, h.StaleAfter())

@@ -443,4 +443,6 @@ export const updates = {
   "updates.mesh.confirmText":
     "{name} downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
   "updates.mesh.progress": "Progress of the Regulus update of this server",
+  "updates.noBackupPassphrase":
+    "No backup passphrase is stored in Settings, Backup: automatic pre-update backups will be skipped until you set one.",
 } as const;

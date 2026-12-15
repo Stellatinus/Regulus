@@ -120,7 +120,11 @@ func (a *agent) readAptProgress(dir, id string) {
 func (a *agent) readApt(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	st, err := a.opts.Apt.Observer.Observe(ctx)
+	obs := a.opts.Apt.Observer
+	if obs.Dir == "" {
+		obs.Dir = a.opts.Apt.Dir
+	}
+	st, err := obs.Observe(ctx)
 	if err != nil {
 		// The protocol reports numbers, and "unknown" is not one: keep the last
 		// state, and say why in the log.

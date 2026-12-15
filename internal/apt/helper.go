@@ -306,6 +306,13 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 	}
 	res.Outcome, res.At = OutcomeDone, h.now()
 	res.Message = req.Op + " finished"
+	if req.Op == OpUpdate {
+		p := filepath.Join(h.Dir, refreshedStampName)
+		if f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
+			_ = f.Close()
+			_ = os.Chtimes(p, res.At, res.At)
+		}
+	}
 	_ = writeResult(h.Dir, res)
 	return res, nil
 }

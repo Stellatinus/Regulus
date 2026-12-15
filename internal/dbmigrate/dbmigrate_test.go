@@ -88,7 +88,7 @@ func TestWriteEnvKeepsOtherLinesAndQuotesThePassword(t *testing.T) {
 	got := string(b)
 	for _, want := range []string{
 		"REGULUS_LISTEN=127.0.0.1:8080\n", "# comment\n", "REGULUS_DATABASE_TYPE=postgres\n", "REGULUS_DATABASE_HOST=db\n",
-		"REGULUS_DATABASE_PORT=5432\n", "REGULUS_DATABASE_SSLMODE=prefer\n", `REGULUS_DATABASE_PASSWORD="a\"b\\c$d"` + "\n",
+		"REGULUS_DATABASE_PORT=5432\n", "REGULUS_DATABASE_SSLMODE=verify-full\n", `REGULUS_DATABASE_PASSWORD="a\"b\\c$d"` + "\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)

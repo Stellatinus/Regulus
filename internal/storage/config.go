@@ -18,6 +18,21 @@ const (
 // SSL modes accepted for PostgreSQL, as the server's libpq names them.
 var sslModes = []string{"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
 
+// DefaultSSLMode returns the default sslmode for a PostgreSQL host (SEC-7):
+// loopback hosts ("", "127.0.0.1", "::1", "localhost") default to "prefer",
+// while remote hosts default to "verify-full" so connections never silently
+// fall back to plain text.
+func DefaultSSLMode(host string) string {
+	h := strings.TrimSpace(host)
+	if h == "" || strings.EqualFold(h, "localhost") {
+		return "prefer"
+	}
+	if ip := net.ParseIP(strings.Trim(h, "[]")); ip != nil && ip.IsLoopback() {
+		return "prefer"
+	}
+	return "verify-full"
+}
+
 // Config says which database the hub uses and how to reach it.
 type Config struct {
 	// Type is TypeSQLite (the default) or TypePostgres.

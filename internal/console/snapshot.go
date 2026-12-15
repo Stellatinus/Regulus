@@ -105,6 +105,7 @@ type Snapshot struct {
 	PluginsEnabled bool     `json:"plugins_enabled,omitempty"`
 	PluginsProblem string   `json:"plugins_problem,omitempty"`
 	Plugins        []Plugin `json:"plugins,omitempty"`
+	Backup         *localstatus.BackupSummary `json:"backup,omitempty"`
 
 	Settings []config.Entry `json:"-"`
 	Health   []Check        `json:"health"`
@@ -303,6 +304,7 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 		snap.CertSoonest, snap.CertWarnings = live.CertSoonest, live.CertWarnings
 		snap.UpdateAvailable = live.UpdateAvailable
 		snap.UpdateLowerFrom, snap.UpdateLowerTo = live.UpdateLowerFrom, live.UpdateLowerTo
+		snap.Backup = live.Backup
 	}
 	snap.Health = healthChecks(snap, cfg, fetchErr)
 	if c, ok := certCheck(snap, sys.Now()); ok {

@@ -542,3 +542,45 @@ func TestDefaultMetricsBudgetFollowsTheMemoryOfTheMachine(t *testing.T) {
 		t.Errorf("explicit budget: %v, %v", cfg.MetricsBudget, err)
 	}
 }
+
+func TestLoadDatabaseSSLModeDefaults(t *testing.T) {
+	// Remote PostgreSQL host defaults to verify-full (SEC-7, #1042).
+	cfg, err := Load(nil, env(map[string]string{
+		"REGULUS_DATABASE_TYPE": "postgres",
+		"REGULUS_DATABASE_HOST": "db.example.com",
+	}), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Database.SSLMode != "verify-full" {
+		t.Errorf("remote host sslmode = %q, want verify-full", cfg.Database.SSLMode)
+	}
+
+	// Loopback hosts default to prefer.
+	for _, host := range []string{"127.0.0.1", "localhost", "::1"} {
+		cfg, err := Load(nil, env(map[string]string{
+			"REGULUS_DATABASE_TYPE": "postgres",
+			"REGULUS_DATABASE_HOST": host,
+		}), io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Database.SSLMode != "prefer" {
+			t.Errorf("loopback host %q sslmode = %q, want prefer", host, cfg.Database.SSLMode)
+		}
+	}
+
+	// An explicit setting (e.g. from regulus.env) is preserved (UPD-6).
+	cfg, err = Load(nil, env(map[string]string{
+		"REGULUS_DATABASE_TYPE":    "postgres",
+		"REGULUS_DATABASE_HOST":    "db.example.com",
+		"REGULUS_DATABASE_SSLMODE": "prefer",
+	}), io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Database.SSLMode != "prefer" {
+		t.Errorf("explicit sslmode = %q, want prefer", cfg.Database.SSLMode)
+	}
+}
+

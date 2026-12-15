@@ -442,4 +442,6 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.mesh.confirmText":
     "{name} scarica la {target} dall'hub e la installa, poi si riconnette. Se la nuova versione non si avvia, viene rimessa la precedente (rollback).",
   "updates.mesh.progress": "Avanzamento dell’aggiornamento di Regulus di questo server",
+  "updates.noBackupPassphrase":
+    "Nessuna passphrase di backup è salvata in Impostazioni, Backup: i backup automatici prima dell'aggiornamento verranno saltati finché non ne imposti una.",
 };
