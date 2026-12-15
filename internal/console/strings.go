@@ -140,9 +140,9 @@ type strs struct {
 	CertRenewAgent, CertRenewCA     string
 
 	// Scheduled backups (#939).
-	Backup, BackupOff, BackupOn          string
-	BackupLastOK, BackupLastFail         string
-	BackupNever, BackupNext              string
+	Backup, BackupOff, BackupOn  string
+	BackupLastOK, BackupLastFail string
+	BackupNever, BackupNext      string
 
 	// --- Plugins of the hub, on the Status tab (#262). Kept together so
 	// that other changes to this table do not touch these lines.

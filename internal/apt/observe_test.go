@@ -234,4 +234,3 @@ func TestObserveUsesHelperRefreshedStamp(t *testing.T) {
 		t.Errorf("refreshed at %v, want %v", st.RefreshedAt, refreshed)
 	}
 }
-

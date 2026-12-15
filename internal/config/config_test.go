@@ -583,4 +583,3 @@ func TestLoadDatabaseSSLModeDefaults(t *testing.T) {
 		t.Errorf("explicit sslmode = %q, want prefer", cfg.Database.SSLMode)
 	}
 }
-

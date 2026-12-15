@@ -102,9 +102,9 @@ type Snapshot struct {
 	UpdateLowerTo   string `json:"update_lower_to,omitempty"`
 	// PluginsEnabled is true when the running hub has a plugins directory;
 	// Plugins is the state of its plugins and PluginsProblem why none runs.
-	PluginsEnabled bool     `json:"plugins_enabled,omitempty"`
-	PluginsProblem string   `json:"plugins_problem,omitempty"`
-	Plugins        []Plugin `json:"plugins,omitempty"`
+	PluginsEnabled bool                       `json:"plugins_enabled,omitempty"`
+	PluginsProblem string                     `json:"plugins_problem,omitempty"`
+	Plugins        []Plugin                   `json:"plugins,omitempty"`
 	Backup         *localstatus.BackupSummary `json:"backup,omitempty"`
 
 	Settings []config.Entry `json:"-"`

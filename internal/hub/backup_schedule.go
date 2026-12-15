@@ -63,14 +63,14 @@ type BackupLast struct {
 
 // BackupStatus is what Settings → Backup shows.
 type BackupStatus struct {
-	Schedule      BackupSchedule        `json:"schedule"`
+	Schedule       BackupSchedule        `json:"schedule"`
 	PassphraseSet  bool                  `json:"passphrase_set"`
 	Postgres       bool                  `json:"postgres"`
 	UpdatesEnabled bool                  `json:"updates_enabled"`
-	Last          *BackupLast           `json:"last,omitempty"`
-	Next          *time.Time            `json:"next,omitempty"`
-	Files         []backup.StoredFile   `json:"files"`
-	Restore       *backup.RestoreResult `json:"restore,omitempty"`
+	Last           *BackupLast           `json:"last,omitempty"`
+	Next           *time.Time            `json:"next,omitempty"`
+	Files          []backup.StoredFile   `json:"files"`
+	Restore        *backup.RestoreResult `json:"restore,omitempty"`
 	// RestorePending is set between the request of a restore and the restart.
 	RestorePending bool `json:"restore_pending"`
 }

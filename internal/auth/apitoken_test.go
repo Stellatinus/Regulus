@@ -504,4 +504,3 @@ func TestTokenForbiddenMatchesDashboard(t *testing.T) {
 		t.Fatalf("dashboard TOKEN_FORBIDDEN_PERMISSIONS = %v, want %v (tokenForbidden)", got, want)
 	}
 }
-
