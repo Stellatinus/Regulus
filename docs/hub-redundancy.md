@@ -227,9 +227,11 @@ sequenceDiagram
 
 ## 11. Not yet ([#113](https://github.com/Stellatinus/Regulus/issues/113))
 
-*Status: recorded item by item in [0113](decisions/redundancy/standby/0113-backlog-and-dependencies.md); the issue stays open for the maintainer's decision on each item.*
+*Status: recorded item by item in [0113](decisions/redundancy/standby/0113-backlog-and-dependencies.md); **every item has its own issue** and none is dropped. The issue stays open: only the maintainer can drop an item, and the issue is labelled `decision-needed`. Nothing here is implemented.*
 
-Parked on purpose: redundancy of a single container, more than one redundant hub with priority, microcontroller (ESP) hubs, other node types, direct links between nodes, and partition-tolerant operation (policy A of #108 and the gradual failback of #110 belong to it). **The container runtime is decided** (Docker with Compose, ECO-3): a container is replicated as a definition, the image only as a reference pinned by digest, never its volumes. The peer query of section 7 is blocked on the node-to-node transport of the backlog.
+Parked on purpose, each in its own issue: redundancy of a single container ([#1157](https://github.com/Stellatinus/Regulus/issues/1157)), more than one redundant hub with priority ([#1158](https://github.com/Stellatinus/Regulus/issues/1158)), microcontroller (ESP) hubs ([#1159](https://github.com/Stellatinus/Regulus/issues/1159)), partition-tolerant operation ([#1160](https://github.com/Stellatinus/Regulus/issues/1160); policy A of #108 and the gradual failback of #110 belong to it, and it would need a change to NODE-2, which is the maintainer's), direct links between nodes ([#1161](https://github.com/Stellatinus/Regulus/issues/1161)), the final nomenclature ([#1162](https://github.com/Stellatinus/Regulus/issues/1162)); other node types are in [#160](https://github.com/Stellatinus/Regulus/issues/160) and the zero-data-loss migration of workloads in [#986](https://github.com/Stellatinus/Regulus/issues/986).
+
+**The container runtime is decided** (Docker with Compose, ECO-3, 2026-12-15): a container is replicated as a definition, the image only as a reference pinned by digest, never its volumes. **A gap was found:** the definition of an app lives as root-owned files under `/var/lib/regulus-apps/`, which the replication design does not list, so how it reaches the redundant hub is a design issue ([#1163](https://github.com/Stellatinus/Regulus/issues/1163)). The peer query of section 7 is blocked on the node-to-node transport of #1161. Places that assume **one** redundant hub (the activation rule, the one hub that polls the out-of-band bot, the re-alignment of a returned hub) are listed in #1158.
 
 ## 12. Operations
 
