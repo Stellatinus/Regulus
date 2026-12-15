@@ -100,10 +100,10 @@ The layout is the side-by-side one already designed (`<plugins dir>/<id>/<versio
 
 ## Implementation issues (milestone M6)
 
-1. The template unit, the per-plugin drop-in builder and the root helper's named operations (`plugin-start`, `plugin-stop`, `plugin-restart`); the supervisor asks instead of starting (#1055).
-2. The user and group, the `sysusers.d` file and the **install record**, with removal from the record (also an interrupted install).
-3. The manifest's `limits` and folder grants, the approval flow with step-up and audit (with #1019, the Host API checks).
-4. Counters and effect records; the plugin's page shows them; the inverse operations.
-5. `regulus host-sync` adopts existing plugins; the `plugins.isolation: none` escape.
-6. The way the hub reaches the plugin's socket (the prototype that chooses between socket activation and a per-plugin folder).
-7. `[Test]` on a real VM: a hostile test plugin (reads `secret.key`, writes outside, opens a socket, forks without end, asks for a folder it was not given) is refused each time, and removal leaves nothing; the default limits on a Raspberry Pi Zero 2 W.
+1. [#1125](https://github.com/Stellatinus/Regulus/issues/1125): the template unit, the per-plugin drop-in builder and the root helper's named operations (`plugin-start`, `plugin-stop`, `plugin-restart`); the supervisor asks instead of starting (#1055).
+2. [#1126](https://github.com/Stellatinus/Regulus/issues/1126): the user and group, the `sysusers.d` file and the **install record**, with removal from the record (also an interrupted install).
+3. [#1127](https://github.com/Stellatinus/Regulus/issues/1127): the manifest's `limits` and folder grants, the approval flow with step-up and audit (with #1019, the Host API checks).
+4. [#1128](https://github.com/Stellatinus/Regulus/issues/1128): counters and effect records; the plugin's page shows them; the inverse operations.
+5. [#1129](https://github.com/Stellatinus/Regulus/issues/1129): `regulus host-sync` adopts existing plugins; the `plugins.isolation: none` escape.
+6. [#1130](https://github.com/Stellatinus/Regulus/issues/1130): the way the hub reaches the plugin's socket (the prototype that chooses between socket activation and a per-plugin folder).
+7. [#1131](https://github.com/Stellatinus/Regulus/issues/1131): `[Test]` on a real VM: a hostile test plugin (reads `secret.key`, writes outside, opens a socket, forks without end, asks for a folder it was not given) is refused each time, and removal leaves nothing; the default limits on a Raspberry Pi Zero 2 W.
