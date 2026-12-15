@@ -15,19 +15,23 @@ Admin-facing instructions (commands, dashboard screens) are added **after** impl
 
 ## 1. Overview
 
-*Status: not designed.*
+*Status: designed in part: the epic is tracked in [0103](decisions/redundancy/standby/0103-promote-epic-status.md), the answers to the six questions of #101 are in [0101](decisions/redundancy/standby/0101-standby-hub-umbrella.md); roles (#104), trust (#107) and the degraded agent (#111) are proposed in the sections below. Nothing is implemented.*
 
-Today there is **one hub per server group** and every other server is an agent ([architecture.md](architecture.md), section 1). The epic changes the rule to "one *active* hub per term": other hubs may exist, but only passively (a **redundant hub**) or inactively (a **candidate**). A redundant hub receives a copy of what the active hub needs to act as the hub and takes over when the active hub is unreachable, or when the administrator forces it.
+Today there is **one hub per server group** and every other server is an agent ([architecture.md](architecture.md), section 1). The epic changes the rule to "one *active* hub per term" (NODE-2): other hubs may exist, but only passively (a **redundant hub**) or inactively (a **candidate**). A redundant hub receives a copy of what the active hub needs to act as the hub and takes over when the active hub is unreachable (with a majority of nodes reachable), or when the administrator forces it. **Failback is always manual.**
 
-Baseline decisions by the maintainer (#103): a single active hub at all times, so a network split must lead to temporary unavailability rather than two active hubs; terms (epochs) as the base mechanism against split brain; English and Italian in the GUI.
+Baseline decisions by the maintainer (#103, and the [principles](principles.md) NODE-1, NODE-2): a single active hub at all times, so a network split must lead to temporary unavailability rather than two active hubs; terms (epochs) as the base mechanism against split brain; English and Italian in the GUI.
 
-What does not exist in the code today: a list of hub addresses on the agent, the term concept, any replication, any role other than hub and agent. Checked on 2026-10-29.
+What does not exist in the code today: a list of hub addresses on the agent, the term concept, any replication, any role other than hub and agent. Checked on 2026-10-29 and again on 2026-12-15 for the role, the term and the hub list.
 
 ## 2. Roles and transitions ([#104](https://github.com/Stellatinus/Regulus/issues/104))
 
-*Status: not designed.*
+*Status: designed; decision proposed in [0104](decisions/redundancy/roles/0104-node-roles-and-state-machine.md). Not implemented ([#1069](https://github.com/Stellatinus/Regulus/issues/1069), [#1070](https://github.com/Stellatinus/Regulus/issues/1070), [#1071](https://github.com/Stellatinus/Regulus/issues/1071)).*
 
-Proposal in the issue: roles `agent`, `hub` (active), `hub-redundant`, and the transient state `candidate`; `pure-hub` is an attribute of the hub roles; modelled as an enum plus capability flags. The issue also asks for a transition table (trigger, preconditions, persisted state, announced to whom, how to undo), invariants (at most one active hub per term; a redundant hub of a pure-hub is a pure-hub) and where the role and term are stored.
+**The model** (maintainer, 2026-12-13; NODE-1): roles `agent`, `hub` (the active one) and `hub-redundant`, never two at once; `candidate` is a transient state of an agent; `pure-hub` is a **boolean attribute of the two hub roles**. A pure hub **keeps its built-in agent** with the minimal units it needs and hosts no user workloads ([section 9](#9-agents-without-a-hub-and-workloads-on-hubs-111)). Roles are rows of one table of capability flags, so a new role is a new row.
+
+**Invariants:** at most one active hub per term; a node has exactly one role; the redundant hub of a pure hub is a pure hub; a transition with a stale term is refused, and a hub that learns of a higher term stops writing. **A group always has an active hub**: the last one is never demoted.
+
+**Where it is stored:** the hub registry decides what a node is (NODE-3); the node keeps a small state record written atomically (last role told, `pure_hub`, the highest term it has seen, the ordered hub list, a journal of the transition in progress), mirrored in the hub database. A transition is prepared, committed in one atomic write, then announced; after a crash it is undone before the commit and completed after it. How each transition is triggered, what it needs, what is saved and who is told is the table in [the decision](decisions/redundancy/roles/0104-node-roles-and-state-machine.md#the-transitions).
 
 ```mermaid
 stateDiagram-v2
@@ -43,7 +47,7 @@ stateDiagram-v2
     hub_redundant --> agent: demoted
 ```
 
-*Draft, drawn from the list of transitions in #104 and the maintainer's decisions in #103. Not decided; the table with triggers and preconditions is the work of #104. The old hub returning after a failover is #110 and is not shown.*
+*The diagram is the list of transitions without their conditions; the table with triggers, preconditions, saved state and who is told is in the decision. The old hub returning after a failover is T9 there and is not drawn: its entry is read-only and the rest is #110. The pure-hub attribute changes by T10.*
 
 ## 3. Promoting a node ([#105](https://github.com/Stellatinus/Regulus/issues/105))
 
@@ -84,9 +88,13 @@ Open in #106: the inventory table (copied, regenerated, never copied), RPO and R
 
 ## 5. Trust and the secure channel ([#107](https://github.com/Stellatinus/Regulus/issues/107))
 
-*Status: not designed.*
+*Status: designed; decision proposed in [0107](decisions/redundancy/trust/0107-cluster-trust-root-and-hub-channel.md). Not implemented ([#1072](https://github.com/Stellatinus/Regulus/issues/1072) to [#1075](https://github.com/Stellatinus/Regulus/issues/1075)); nothing here has run.*
 
-What exists today and the new design builds on ([architecture.md](architecture.md), section 3): a CA created by the hub, agents pinning its fingerprint, 5-year client certificates, no certificate renewal (#128). Open in #107: the trust model options, what agents pin when the hub changes, the hub-to-redundant channel (the existing gRPC with mutual TLS is the baseline), signed hub-change announcements with replay protection, promotion token security, certificate lifecycle and revocation of a retired hub, and the threat model. Raspberry Pi class hardware must be supported.
+**Chosen by the maintainer (2026-12-14):** the cluster root stays with the active hub and each redundant hub holds an **intermediate certificate** signed in advance (delegation); agents keep pinning the **root fingerprint** they pin today. The hub-to-redundant channel is **gRPC over TLS 1.3 with mutual TLS, started by the redundant hub**, as a new service on the agent listener gated by a new certificate kind; no MQTT. Delegations are renewed automatically and revoked when a redundant hub is demoted or replaced.
+
+**What the decision adds**, read from the code and written in the decision: an agent of today verifies the hub's leaf against the pinned CA **without a pool of intermediates**, so it refuses a delegated hub. An agent that cannot check terms must not follow a hub change anyway (NODE-2), so such agents are listed as **not failover-capable** and updated first. The decision also has the promotion token (what it proves and how it is bound), the signed hub-change statement with replay protection by strictly increasing terms, a certificate lifecycle table (creation, renewal, revocation, expiry, **loss of the root key**, which is in the encrypted backup) and a threat model with the mitigation of each threat. Rejected: a shared CA key, a pre-distributed standby fingerprint, a leaf signed in advance by the root.
+
+What exists today and the new design builds on ([architecture.md](architecture.md), section 3): a CA created by the hub, agents pinning its fingerprint, 5-year client certificates renewed in their last year (#128, #653). Every number in the decision (validities, renewal point) is a proposal; none was measured, and a Raspberry Pi Zero 2 W has not been measured either ([#1080](https://github.com/Stellatinus/Regulus/issues/1080)).
 
 Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-kinds-every-certificate-hub-ca-says-what.md)): any new certificate issued from this CA or from one it delegates to (options A and B of #107) carries a **kind** (`regulus:<kind>:<id>`), a new kind is added to `internal/pki/kind.go`, and each service accepts only its own kind. A certificate for the hub-to-redundant channel, for example, must not pass the agent listener as an agent.
 
@@ -141,9 +149,15 @@ sequenceDiagram
 
 ## 9. Agents without a hub, and workloads on hubs ([#111](https://github.com/Stellatinus/Regulus/issues/111))
 
-*Status: not designed.*
+*Status: designed; decision proposed in [0111](decisions/redundancy/degraded/0111-agent-without-hub-and-workloads-on-hubs.md). Not implemented ([#1076](https://github.com/Stellatinus/Regulus/issues/1076) to [#1078](https://github.com/Stellatinus/Regulus/issues/1078)); the supported minimum of a pure hub is **not measured** ([#1080](https://github.com/Stellatinus/Regulus/issues/1080)).*
 
-Maintainer decisions (#103): containers on other nodes keep running if the hub dies, and those nodes lose only the functions that need a hub (to be inventoried); a hub may host containers **only when it is not a pure-hub**, with built-in orchestration modules (for example nginx or Tailscale) as the exception. Open: the inventory of hub-dependent functions, reconnection with an ordered hub list, local indication of "no hub since…", behaviour of expired certificates in a long outage, how pure-hub is enforced, the warning on non-pure hubs, and the supported minimum hardware.
+**What an agent keeps and loses.** It keeps running everything on its node (containers and services), the local console and `regulus status`. It loses what needs a hub: the dashboard and the API, new enrollments and certificate renewals, updates (an agent **never** updates itself, UPD-7 and UPD-8), commands such as privileged actions, the terminal and power, plugins (they run on hubs only), alerts. Metrics are kept in a bounded ring (360 reports, 512 KiB, as in #334) and sent again when a hub is back. The decision has the whole inventory with the source of each row.
+
+**Reconnection.** An ordered list of hub addresses; a hub with a **lower term** than the agent knows is refused, one with a **higher term** is followed only after its signed statement is verified, the same term with another hub id is refused as a conflict. `regulus status` and the TUI show "no hub since …", the last term and the list, in both languages.
+
+**Pure hub and workloads.** A pure hub hosts no user workloads; a module such as nginx or Tailscale is allowed by an optional `pure_hub_allowed` key of the plugin manifest that an administrator approves, with a memory limit (the runtime has none today). Switching to pure is refused while workloads exist, and names them (#986 moves them); switching to full is always allowed. A hub that is **not** pure warns that its workloads are not redundant and marks them "hosted on hub".
+
+**Not yet:** the minimum hardware of a pure hub, because nothing was measured on a Raspberry Pi; whether local actions taken without a hub reach the audit log afterwards.
 
 ## 10. Out-of-band channel ([#112](https://github.com/Stellatinus/Regulus/issues/112))
 
