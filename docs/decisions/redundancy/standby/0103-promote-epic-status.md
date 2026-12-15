@@ -19,16 +19,16 @@ The epic #103 is design plus tracking. This file is where its state is written d
 | Issue | What | State |
 |---|---|---|
 | #104 | Roles and the state machine | [Proposed](../roles/0104-node-roles-and-state-machine.md); implementation #1069, #1070, #1071 |
-| #105 | `regulus promote` | **Not decided**: the issue has no maintainer decision yet |
-| #106 | Replication | Approved by the maintainer in a comment (change log plus snapshot, RPO of at most 5 s); **no decision file**, which is part of #1023 |
+| #105 | `regulus promote` | **Not decided, and blocked**: the issue is labelled `heretic` and has no maintainer decision; the check against the principles is in [hub-redundancy.md, section 3](../../../hub-redundancy.md#3-promoting-a-node-105) (the password step conflicts with SEC-4) |
+| #106 | Replication | [Proposed](0106-replication-change-log-and-snapshot.md); implementation #1082 to #1087 |
 | #107 | Trust and the channel | [Proposed](../trust/0107-cluster-trust-root-and-hub-channel.md); implementation #1072 to #1075 |
-| #108 | Failure detection and terms | Approved in a comment (majority, fencing); NODE-2; **no decision file** (#1023) |
-| #109 | Changing the active hub | Approved in a comment; the planned switch is [#977](../migration/0977-guided-hub-migration-address-ip-migration-primary-backup.md); **no decision file for the remaining points** (#1023) |
-| #110 | Failback | Approved in a comment; manual, NODE-2; **no decision file** (#1023) |
+| #108 | Failure detection and terms | [Proposed](../failover/0108-failure-detection-terms-and-split-brain.md); implementation #1088 to #1091 |
+| #109 | Changing the active hub | [Proposed](../failover/0109-announcing-and-switching-the-active-hub.md), with the planned switch of [#977](../migration/0977-guided-hub-migration-address-ip-migration-primary-backup.md); implementation #1092 to #1096; the peer query is blocked on a node-to-node transport (`decision-needed`) |
+| #110 | Failback | [Proposed](../failover/0110-failback-and-the-return-of-the-old-hub.md): manual, NODE-2, the maintainer's decision of 2026-12-14; implementation #1097 to #1100; the label `heretic` can go |
 | #111 | Agent without a hub, workloads on hubs | [Proposed](../degraded/0111-agent-without-hub-and-workloads-on-hubs.md); the measurement of a pure hub on a Pi is #1080 |
-| #112 | Out-of-band channel | The maintainer **rejected the proposal and asked for another direction** (email and Telegram first, a sender allowlist plus an administrator's code, and an external uptime service as the default): to be redesigned |
-| #113 | Backlog | The container runtime is decided: Docker with Compose (ECO-3) |
+| #112 | Out-of-band channel | [Revised design](../out-of-band/0112-out-of-band-channel.md) after the maintainer's new direction (email and Telegram, allowlist plus TOTP); **waits for the maintainer**: the external uptime service as the default conflicts with SEC-1 and SEC-13 |
+| #113 | Backlog | [Recorded](0113-backlog-and-dependencies.md) item by item; the container runtime is decided: Docker with Compose (ECO-3); the issue stays open for the maintainer's per-item decision |
 
 ## Not done, and why the epic stays open
 
-The epic's **Done when** is: all sub-issues closed, the decisions recorded, and an end-to-end test (promote an agent to redundant, replicate, kill the active hub, the redundant hub takes over, the old hub returns and is re-integrated, with no workload on any agent interrupted). Open today: #105, #106, #108, #109, #110 and #112 have no decision file (or no decision), and nothing is implemented. **Nothing in the epic has run on a real machine** (ENG-1).
+The epic's **Done when** is: all sub-issues closed, the decisions recorded, and an end-to-end test (promote an agent to redundant, replicate, kill the active hub, the redundant hub takes over, the old hub returns and is re-integrated, with no workload on any agent interrupted). Open today: #105 has no decision and is blocked, #112 waits for the maintainer, the others are proposed and not implemented. **Nothing in the epic has run on a real machine** (ENG-1).

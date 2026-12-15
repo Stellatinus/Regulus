@@ -1,6 +1,6 @@
 # Hub promotion, redundancy and failover
 
-The guide to the result of the epic [#103](https://github.com/Stellatinus/Regulus/issues/103): promoting an agent into a hub, a redundant (standby) hub, and failover. It is **written as the design issues close**. Today it is a skeleton: nothing here is implemented, and most of it is not even designed yet.
+The guide to the result of the epic [#103](https://github.com/Stellatinus/Regulus/issues/103): promoting an agent into a hub, a redundant (standby) hub, and failover. It is **written as the design issues close**. Today nothing here is implemented; most sections are designed as proposals the maintainer has not yet validated, one is blocked and one waits for the maintainer.
 
 Each section has a **status line**:
 
@@ -15,7 +15,7 @@ Admin-facing instructions (commands, dashboard screens) are added **after** impl
 
 ## 1. Overview
 
-*Status: designed in part: the epic is tracked in [0103](decisions/redundancy/standby/0103-promote-epic-status.md), the answers to the six questions of #101 are in [0101](decisions/redundancy/standby/0101-standby-hub-umbrella.md); roles (#104), trust (#107) and the degraded agent (#111) are proposed in the sections below. Nothing is implemented.*
+*Status: designed in part: the epic is tracked in [0103](decisions/redundancy/standby/0103-promote-epic-status.md), the answers to the six questions of #101 are in [0101](decisions/redundancy/standby/0101-standby-hub-umbrella.md); roles (#104), replication (#106), trust (#107), failure detection (#108), changing the hub (#109), the return of the old hub (#110) and the degraded agent (#111) are proposed in the sections below; promotion (#105) is blocked and the out-of-band channel (#112) waits for the maintainer. Nothing is implemented.*
 
 Today there is **one hub per server group** and every other server is an agent ([architecture.md](architecture.md), section 1). The epic changes the rule to "one *active* hub per term" (NODE-2): other hubs may exist, but only passively (a **redundant hub**) or inactively (a **candidate**). A redundant hub receives a copy of what the active hub needs to act as the hub and takes over when the active hub is unreachable (with a majority of nodes reachable), or when the administrator forces it. **Failback is always manual.**
 
@@ -51,11 +51,25 @@ stateDiagram-v2
 
 ## 3. Promoting a node ([#105](https://github.com/Stellatinus/Regulus/issues/105))
 
-*Status: not designed.*
+*Status: **blocked**. The issue carries the label `heretic` (it contradicts or needs review against the [principles](principles.md)) and has **no maintainer decision**. It is also an implementation issue, so ENG-3 (design before code) applies: no code was written. This section records what was found, so that the maintainer can decide.*
 
 Maintainer decisions (#103): promotion is requested on the candidate, which generates a one-time **token**; the administrator enters it on the active hub (dashboard or TUI); the administrator's password as a second factor is wanted but may come later; a pending request expires after **at most 6 hours**; each node has a setting **accept promotion autonomously**, **off by default**. A promoted node stays inactive until the administrator chooses what it becomes: the new active hub, a redundant hub, or back to a plain agent. The active hub can also demote a node.
 
 Proposed command: `regulus promote` with `request`, `status`, `cancel` and `demote`. The name is to be confirmed in #105.
+
+**The check against the principles** (what the label asks for):
+
+| Point of #105 | Principle | Result |
+|---|---|---|
+| The password step "wanted but may come in a second step" (maintainer, #103 point 1; open question 2 of #105: "mandatory for the first release?") | **SEC-4**: an action that gives lasting access, changes what others may do or puts root-level capability on a server needs its own permission, **step-up re-authentication**, a confirmation and an audit entry; **SEC-5**: an API token never replaces step-up | **Contradiction.** A promotion makes a node a hub that holds the group's data and can become its root of trust ([0107](decisions/redundancy/trust/0107-cluster-trust-root-and-hub-channel.md)). Step-up cannot be a later step. The principle answers open question 2 (mandatory), but it conflicts with the maintainer's own earlier wording, so **the maintainer decides** (GOV-2): either the second step is dropped, or the wording of SEC-4 is changed by the maintainer. No work-around |
+| `accept promotion autonomously`, changed from the node's own console, off by default | **SEC-2**: what reaches into a node needs a grant from the hub **and** a local opt-in; **the hub can never change the node's consent**; **SEC-1**: off by default | Consistent **only if** the setting can be changed **only on the node, never remotely**. The issue asks to confirm that (proposal: yes). Under SEC-2 it is not a choice: it is required. A compromised hub can then promote only the nodes that opted in, and the documentation must say so |
+| The token: random, at least 128 bits, stored hashed, single use, at most 6 hours, rate limited, constant-time comparison | SEC-6, SEC-12, SEC-4 | Consistent; the binding of the token to one candidate's key is in [0107, section 5](decisions/redundancy/trust/0107-cluster-trust-root-and-hub-channel.md#5-announcing-a-hub-change-and-the-promotion-token) |
+| The setting is shown in the node's TUI and `regulus config` | ARCH-9: a setting whose wrong value could lock everyone out is changed only from the file or the console | Consistent (the console is the node's own) |
+| One request at a time per group (open question 3) | none | Not a principle; **proposal: one at a time**, simplest and easiest to audit |
+| The candidate sends the request over its existing connection | ARCH-5 | Consistent: the agent dials out |
+| The hub knows the setting's value so the dashboard can show it | NODE-3: a node reports raw facts, the hub decides | Consistent as a reported fact, never as a grant |
+
+**What follows once the maintainer decides:** the flow below, the states of [0104](decisions/redundancy/roles/0104-node-roles-and-state-machine.md) (T1 to T4), the pairing of 0107 and the replication of [0106](decisions/redundancy/standby/0106-replication-change-log-and-snapshot.md) are the building blocks; the orchestration, progress and rollback are this issue's. The designs it depends on (#106, #107, #109) are now written; none is agreed yet.
 
 ```mermaid
 sequenceDiagram
@@ -65,26 +79,32 @@ sequenceDiagram
     participant H as Active hub
     Admin->>C: request promotion (console)
     C-->>Admin: one-time token, valid at most 6 hours
-    Admin->>H: enter the token (dashboard or TUI)
+    Admin->>H: enter the token (dashboard or TUI), with step-up
     H->>C: verify the token
     Admin->>H: choose: new active hub, redundant hub, or agent
     H->>C: execute the chosen path
-    Note over C,H: steps, rollback and the second factor are open in #105
+    Note over C,H: steps and rollback are open in #105; step-up is shown because SEC-4 requires it
 ```
 
 *Draft from the flow in #105. Not decided.*
 
 ## 4. What the redundant hub replicates ([#106](https://github.com/Stellatinus/Regulus/issues/106))
 
-*Status: not designed.*
+*Status: designed; decision proposed in [0106](decisions/redundancy/standby/0106-replication-change-log-and-snapshot.md). Not implemented ([#1082](https://github.com/Stellatinus/Regulus/issues/1082) to [#1087](https://github.com/Stellatinus/Regulus/issues/1087)); **no replication has run and no number is measured** ([#1087](https://github.com/Stellatinus/Regulus/issues/1087)).*
 
-Maintainer decisions (#103): everything the hub needs to act as the hub is replicated; Regulus-internal secrets and tokens are generated again for the redundant hub and tested periodically (copied only if regeneration is impossible); externally issued tokens are copied; **containers are replicated as definitions, never as data**.
+**Chosen by the maintainer (2026-12-14):** an **application-level change log plus an encrypted initial snapshot**, continuous and asynchronous, with an **RPO of at most 5 seconds**; plugin configuration and the server inventory are replicated; recent metrics history is not. Everything the hub needs to act as the hub is replicated; internal secrets are made again for the redundant hub and tested daily; externally issued credentials are copied; **containers are replicated as definitions, never as data**.
 
-Open in #106: the inventory table (copied, regenerated, never copied), RPO and RTO, downtime of a planned switch, behaviour when the two hubs run different release series, encryption, verification of lag and consistency, initial sync and resync, resource limits. The choice between mechanisms depends on the database in use; **SQLite is the default and PostgreSQL can be selected by configuration** (#122); moving data between them is #124 (`regulus db migrate` with the hub stopped, or Settings → Database and the console in a maintenance mode of the running hub; see [decisions](decisions/data/database/0124-moving-between-sqlite-postgresql.md), "Moving between SQLite and PostgreSQL (#124)": a migration is refused while another hub uses the database, and a redundant hub, once it exists, must be detached before a migration and re-synchronised from the new backend after it). Replication has been checked on neither.
+**What the decision adds**, read from the code: one class for each of the 31 tables of the schema, in one place, with a test that fails for a table that has none; the log is written **in the same transaction** as every write, on SQLite and on PostgreSQL; the three tables that hold **sealed** values (`user_totp`, `notify_channels`, `node_ssh`) are opened on the active hub, sent only inside the channel and **sealed again under the redundant hub's own `secret.key`**, which is made on it and never copied; sessions are replicated because **NODE-6** lists them, although the maintainer's comment excluded them (a question for the maintainer, in the decision). Rejected: database-level replication (two mechanisms, and it cannot re-seal), triggers, and synchronous replication. A hub on an older schema **pauses** replication and says so; update order: the active hub, then the redundant hub, then the agents.
 
-| Item | Copied / regenerated / never copied | Source |
-|---|---|---|
-| *to be filled when #106 is decided* | | |
+| Class | What |
+|---|---|
+| Replicated | settings, users, roles, tokens (as hashes), the registry, the audit log, alerts, inventory, disks |
+| Replicated and sealed again | TOTP secrets, notification-channel secrets, node SSH keys |
+| Replicated (state of people) | sessions, pending logins, passkey challenges (NODE-6) |
+| Not replicated | the metric history and SMART samples (rebuilt from heartbeats; a gap is shown as a gap) |
+| Not copied | the root key of the CA (the redundant hub gets a delegation) and `secret.key` (made again) |
+
+**Targets, all proposals:** RPO at most 5 s; RTO is the detection time of section 6 plus an activation of at most 30 s; a planned switch freezes writes for at most 5 s. A move between SQLite and PostgreSQL (#124) is refused while a redundant hub is paired and the redundant hub is synchronised again afterwards ([decision](decisions/data/database/0124-moving-between-sqlite-postgresql.md)).
 
 ## 5. Trust and the secure channel ([#107](https://github.com/Stellatinus/Regulus/issues/107))
 
@@ -100,13 +120,25 @@ Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-ki
 
 ## 6. Failure detection, terms and split-brain prevention ([#108](https://github.com/Stellatinus/Regulus/issues/108))
 
-*Status: not designed.*
+*Status: designed; decision proposed in [0108](decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md). Not implemented ([#1088](https://github.com/Stellatinus/Regulus/issues/1088) to [#1091](https://github.com/Stellatinus/Regulus/issues/1091)); **no timing was measured**, on no network and on no Raspberry Pi.*
 
-Maintainer rules (#103): terms (epochs) are accepted; keep a single active hub; **partition-tolerant operation is not supported** (it is in the backlog, [#113](https://github.com/Stellatinus/Regulus/issues/113)); the rule must prefer temporary unavailability over two active hubs. Open in #108: term semantics, which signals count as failure, the activation rule, how agents find the standby, fencing of a hub that learns of a higher term, flapping control, observability, and an end-to-end test plan. Defaults will be listed here when decided.
+**Chosen by the maintainer (2026-12-14):** **policy B**: the redundant hub activates automatically **only when a majority of nodes report the active hub unreachable**; on a tie it stays standby and notifies the administrator; timings are configurable with conservative defaults; a hub that learns of a **higher term fences itself** (read-only) until reconciled. Partition-tolerant operation is not supported (NODE-2, [#113](https://github.com/Stellatinus/Regulus/issues/113)).
+
+- **Term:** an integer raised by one on every change of the active hub, written **before** the new hub serves anything, never read from a clock; a node keeps the highest it has seen and refuses a lower one; the same term with another hub id is a conflict.
+- **Signals:** the channel heartbeat, the agents' own view (an agent notices a dead hub within about 40 s today), and its own failed contact. **The majority is of the registered nodes, not of those that answered**: a node that is off or cannot reach the redundant hub is not a yes.
+- **Proposed defaults:** 60 s of outage, 30 s to collect reports, 5 minutes of hold-down, automatic activation on; all configurable, none measured.
+- **Manual override** always works, needs step-up, raises the term, ignores the hold-down but never a higher term.
+- **Fencing** reuses the maintenance mode of #124: writes answer `503` `fenced`, a restart or a restore from a backup does not clear it.
+- **How agents find the standby:** an ordered list of hub addresses; the second is tried only after the outage time; verified by the chain and the term. An agent that cannot check terms does not follow.
+- **Test plan:** a harness with real hubs and agents and fault injection, in CI ([#1090](https://github.com/Stellatinus/Regulus/issues/1090)), asserting that two hubs never accept writes in the same term.
 
 ## 7. Changing the active hub ([#109](https://github.com/Stellatinus/Regulus/issues/109), [#977](https://github.com/Stellatinus/Regulus/issues/977))
 
-*Status: proposed design in #977 (extends #109; no code yet).*
+*Status: designed; the announcement, the convergence of offline nodes, the dashboard address and the clean start are proposed in [0109](decisions/redundancy/failover/0109-announcing-and-switching-the-active-hub.md); the planned switch is in #977. Not implemented ([#1092](https://github.com/Stellatinus/Regulus/issues/1092) to [#1096](https://github.com/Stellatinus/Regulus/issues/1096)); **the peer query is blocked on a decision** (how one node reaches another without a hub). No downtime was measured.*
+
+**Chosen by the maintainer (2026-12-14), announcement:** a **signed push** over the stream the agent already has, the **ordered list of hub addresses** held by every agent, and a **signed peer query**; LAN broadcast is a hint only, always verified. **Dashboard address:** an **HTTP redirect from the old hub** when it is reachable, plus a **DNS name or floating-IP guide**; Regulus guarantees the redirect, not the address. **Clean replacement:** a new CA and a guided re-enrolment with an explicit warning. A node converges to the highest term it can verify; a node on an old protocol does not follow and is flagged. Rejected: MQTT.
+
+**Switch with data**, on the replication of section 4: pre-sync while the old hub is live, a quiesce of at most 5 s (a proposal), final delta and checksum, then `term + 1`; the old hub keeps its data until the administrator confirms and stays fenced and available for a window (24 hours by default) for a switch back.
 
 Two parts in #109, refined by #977 into an explicit **two-type guided migration model** (the hub never pushes a new address ad hoc):
 
@@ -145,7 +177,33 @@ sequenceDiagram
 
 ## 8. The old hub returns ([#110](https://github.com/Stellatinus/Regulus/issues/110))
 
-*Status: not designed.* The issue says the meaning of *failback* is **not settled**; the maintainer's starting hypothesis is that the old primary knows it was not operative, contacts the redundant hub, realigns as its redundant until everything is copied, and control returns gradually. The issue proposes that the old hub starts fenced (read-only) and that failback is always approved by the administrator. This section, and its failback diagram, are written once the meaning is clarified.
+*Status: designed; decision proposed in [0110](decisions/redundancy/failover/0110-failback-and-the-return-of-the-old-hub.md). Not implemented ([#1097](https://github.com/Stellatinus/Regulus/issues/1097) to [#1100](https://github.com/Stellatinus/Regulus/issues/1100)); nothing has run. The issue was labelled `heretic` for its first text (a gradual, node-by-node return); the maintainer's decision of 2026-12-14 removed the conflict with NODE-2, so the label can go.*
+
+**Chosen by the maintainer:** failback is **always on the administrator's confirmation**, and keeping the new hub is a normal result; the method is the **atomic switch once caught up**, as in section 7 with the roles swapped; what the old hub did that never reached the new one is **excluded and saved to an inspectable export**; the administrator is **notified when the hubs are in sync**.
+
+1. **The old hub starts fenced** and learns the current term from the new hub, from any node, or from the out-of-band channel; after a crash or a restore from a backup the rule is the same, and a hub that cannot learn the term stays fenced.
+2. **Realignment:** it becomes a redundant hub of the new one by a snapshot, its own database kept aside; the root key, still on it after a failover, is **handed to the new active hub**. This file asks for the administrator's acceptance first (a question for the maintainer).
+3. **The unreplicated tail** goes to a read-only export in the dashboard: never applied, never showing a secret value.
+4. **Failback** is offered after the returned hub has been in sync and healthy for 30 minutes (a proposal), needs step-up and a confirmation, and is never automatic. Rejected: node by node, and automatic after a hold-down.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin
+    participant H1 as Old hub (returns)
+    participant H2 as Active hub (term N+1)
+    H1->>H1: starts fenced (read-only)
+    H1->>H2: ask the current term
+    H2-->>H1: term N+1, hub id
+    Admin->>H2: accept the realignment (step-up)
+    H2->>H1: snapshot, then the change log
+    H1->>H1: save the unreplicated tail to an export
+    H2-->>Admin: notify: in sync, healthy
+    Admin->>H2: fail back, or keep this hub
+    H2->>H1: atomic switch: term N+2, roles swapped
+```
+
+*A hub that never returns is removed by the administrator, with step-up, and another node is promoted. If it held the root key, nothing Regulus holds can revoke it: a question for the maintainer in the decision.*
 
 ## 9. Agents without a hub, and workloads on hubs ([#111](https://github.com/Stellatinus/Regulus/issues/111))
 
@@ -161,13 +219,17 @@ sequenceDiagram
 
 ## 10. Out-of-band channel ([#112](https://github.com/Stellatinus/Regulus/issues/112))
 
-*Status: not designed.*
+*Status: **revised design, waiting for the maintainer**; see [0112](decisions/redundancy/out-of-band/0112-out-of-band-channel.md). The maintainer rejected the first proposal on 2026-12-14. No implementation issue is opened yet and nothing is implemented.*
 
-A second channel (email, Telegram or another, to be chosen) is wanted for notifications and for manual override. Open: a small provider interface, proof that an incoming command is authentic (a chat account is not enough), no secrets in messages, independence from the failing hub, rate limiting, and the configuration screens in English and Italian.
+**Direction given by the maintainer:** the first providers are **SMTP email and a Telegram bot**; an incoming command is secured by **a sender allowlist plus the administrator's TOTP**; storms are limited by **deduplication per event and term, exponential backoff and a periodic digest**. The design adds: a small provider interface (`Send`, `Receive`, `Health`) in `internal/notify`, which already sends email, webhooks and ntfy and receives nothing; email **outbound only** at first (a sender address is not proof); Telegram bound to a Regulus user by numeric id, a one-time linking, the user's current TOTP (used once), the current **term** in the command, a second confirmation for changes of the active hub, and a new permission; only one hub polls the bot at a time; messages carry no secret and no node names by default (SEC-13), in English and Italian.
+
+**A question for the maintainer.** The note to use an external uptime service (Pulsetic, UptimeRobot) **as the default** would put on by default something that tells a third party about the group, against SEC-1 and SEC-13, and needs either an internet-reachable hub or a secret heartbeat address. The design offers it as a **documented, opt-in option**, which is the only reliable way to notice that **both hubs** are down. It can notify but cannot carry an override. The vendors' documentation was not read.
 
 ## 11. Not yet ([#113](https://github.com/Stellatinus/Regulus/issues/113))
 
-Parked on purpose: containers (runtime not decided), redundancy of a single container, more than one redundant hub with priority, microcontroller (ESP) hubs, other node types, and partition-tolerant operation.
+*Status: recorded item by item in [0113](decisions/redundancy/standby/0113-backlog-and-dependencies.md); the issue stays open for the maintainer's decision on each item.*
+
+Parked on purpose: redundancy of a single container, more than one redundant hub with priority, microcontroller (ESP) hubs, other node types, direct links between nodes, and partition-tolerant operation (policy A of #108 and the gradual failback of #110 belong to it). **The container runtime is decided** (Docker with Compose, ECO-3): a container is replicated as a definition, the image only as a reference pinned by digest, never its volumes. The peer query of section 7 is blocked on the node-to-node transport of the backlog.
 
 ## 12. Operations
 
