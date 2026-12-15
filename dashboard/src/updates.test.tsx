@@ -292,6 +292,10 @@ describe("UpdatesPage", () => {
     const box = await screen.findByRole("status", { name: "Update available" });
     expect(within(box).getByText("Version 0.2.0")).toBeInTheDocument();
     expect(within(box).getByText("Adds updates.")).toBeInTheDocument();
+    // The notes are English only, and the page says so (#626).
+    expect(
+      within(box).getByText("The release notes are written in English."),
+    ).toBeInTheDocument();
     expect(
       within(box).getByRole("link", { name: "Release page" }),
     ).toHaveAttribute("href", newer.latest!.url);

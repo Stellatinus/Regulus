@@ -27,6 +27,11 @@ const (
 // replaces it so the default does not depend on the machine it runs on.
 var totalMemory = sysmem.Total
 
+// SetTotalMemoryForTesting overrides totalMemory for tests, so the default of
+// metrics_budget (and the soft memory limit) do not depend on the machine the
+// tests run on. It must be called from a TestMain before any test runs.
+func SetTotalMemoryForTesting(f func() uint64) { totalMemory = f }
+
 // defaultMetricsBudget is the default of metrics_budget on this machine: the
 // smaller of DefaultMetricsBudget and a sixteenth of the memory, never below
 // 16 MiB (#601). It is only a default: what an administrator writes wins.

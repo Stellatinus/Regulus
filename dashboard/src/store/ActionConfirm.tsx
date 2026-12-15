@@ -1,7 +1,7 @@
 import { type StorePlugin, type StoreVersion } from "../api";
-import { useT } from "../i18n";
+import { useLanguage, useT } from "../i18n";
 import { Dialog, StatusBadge } from "../components";
-import { Action, needsOf, offered } from "./logic";
+import { Action, needsOf, offered, providersOf } from "./logic";
 
 // ActionConfirm is what a card's button asks before it acts: the permissions
 // and the needs of the version about to be installed, or the removal. It
@@ -28,11 +28,35 @@ export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plug
   );
 }
 
+// UnmetNeeds says which non-optional needs no installed plugin provides, and
+// names the plugins of the catalog that offer them (#518).
+export function UnmetNeeds({ needs, plugins }: { needs: string[]; plugins: StorePlugin[] }) {
+  const t = useT();
+  if (needs.length === 0) return null;
+  return (
+    <div className="prereq-block">
+      <span className="prereq-label">{t("store.detail.unmet")}</span>
+      <ul className="plain">
+        {needs.map((capability) => {
+          const providers = providersOf(capability, plugins).map((p) => p.name);
+          return (
+            <li key={capability}>
+              {t("store.unmet.need", { capability })}{" "}
+              {providers.length > 0 ? t("store.unmet.providers", { providers: providers.join(", ") }) : t("store.unmet.noProvider")}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 // PermissionsAndNeeds is what a version asks for, shown before it is installed:
 // the permissions it takes and the capabilities it needs, in the design's
 // prerequisite block.
 export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersion | undefined; needs: ReturnType<typeof needsOf> }) {
   const t = useT();
+  const { lang } = useLanguage();
   return (
     <>
       <div className="prereq-block">
@@ -42,7 +66,8 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
           <ul className="plain">
             {v.permissions.map((perm) => (
               <li key={perm.id}>
-                <StatusBadge variant="tag" as="code">{perm.id}</StatusBadge> {perm.description}
+                <StatusBadge variant="tag" as="code">{perm.id}</StatusBadge>{" "}
+                {lang === "it" && perm.description_i18n?.it ? perm.description_i18n.it : perm.description_i18n?.en || perm.description}
               </li>
             ))}
           </ul>

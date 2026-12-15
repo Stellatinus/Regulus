@@ -58,6 +58,7 @@ type AgentInfo struct {
 	ID            string
 	Version       string
 	System        *agentv1.SystemInfo
+	RemoteAddr    string
 	ConnectedAt   time.Time
 	LastHeartbeat time.Time // zero until the first heartbeat
 	LastMetrics   *agentv1.MetricsReport
@@ -158,7 +159,9 @@ type agentServer struct {
 	inventory func(agentID string, snap *agentv1.InventorySnapshot, at time.Time)
 	// smart stores a disk health report (smart.go), off the stream. Nil
 	// drops the reports.
-	smart func(agentID string, rep *agentv1.SmartReport, at time.Time)
+	smart     func(agentID string, rep *agentv1.SmartReport, at time.Time)
+	diskUsage func(agentID string, rep *agentv1.DiskUsageReport, at time.Time)
+	layers    diskLayersStore
 	// history, when set, takes every report into the stored history (#405).
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
@@ -255,9 +258,10 @@ type session struct {
 	pending   map[string]chan *agentv1.CommandResult
 	nextCmd   uint64
 
-	lastReport time.Time // when the last metrics report was accepted (serve goroutine only)
-	lastSmart  time.Time // when the last disk health report was accepted (serve goroutine only)
-	diskSig    string    // the last physical-disk report, to write only a change
+	lastReport    time.Time // when the last metrics report was accepted (serve goroutine only)
+	lastSmart     time.Time // when the last disk health report was accepted (serve goroutine only)
+	lastDiskUsage time.Time // when the last disk usage report was accepted (serve goroutine only)
+	diskSig       string    // the last physical-disk report, to write only a change
 	// diskRecheck makes the next report of the disks be written even when it
 	// did not change (set by another goroutine, see recheckDisks).
 	diskRecheck atomic.Bool
@@ -362,7 +366,7 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 			return status.Errorf(codes.Internal, "cannot assign an agent id: %v", err)
 		}
 	}
-	sess := s.register(id, hello, negotiated, compat, updateOnly)
+	sess := s.registerWithRemote(id, hello, negotiated, compat, updateOnly, peerHost(ctx))
 	defer s.unregister(sess)
 	if who, ok := identityFrom(ctx); ok && who.Legacy {
 		s.markLegacy(sess)
@@ -540,6 +544,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		}
 		s.stats.reportReceived()
 		sess.lastReport = now
+		markLegacyAgentCPU(p.Metrics, sess.info.Version)
 		if sanitizeReport(p.Metrics) {
 			s.logReportProblem(sess, "an agent report listed too many disks or interfaces; the rest was cut")
 		}
@@ -552,6 +557,11 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		// the metrics history.
 		physical := p.Metrics.GetPhysicalDisks()
 		p.Metrics.PhysicalDisks, p.Metrics.DiskIdentityVersion = nil, 0
+		layers := p.Metrics.GetDiskLayers()
+		p.Metrics.DiskLayers, p.Metrics.DiskLayersVersion = nil, 0
+		if len(layers) > 0 {
+			s.layers.set(sess.info.ID, layers)
+		}
 		if s.disks != nil && len(physical) > 0 {
 			if sig := disksSignature(physical); sig != sess.diskSig || sess.diskRecheck.Swap(false) {
 				sess.diskSig = sig
@@ -584,6 +594,20 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 			s.logReportProblem(sess, "a disk health report listed too many disks or values; the rest was cut")
 		}
 		s.smart(sess.info.ID, p.Smart, now)
+	case *agentv1.AgentMessage_DiskUsage:
+		now := time.Now()
+		if sess.info.UpdateOnly || s.diskUsage == nil || p.DiskUsage == nil {
+			return nil
+		}
+		if !sess.lastDiskUsage.IsZero() && now.Sub(sess.lastDiskUsage) < diskUsageMinGap {
+			s.logReportProblem(sess, "an agent sends disk usage reports too frequently; extra reports are dropped")
+			return nil
+		}
+		sess.lastDiskUsage = now
+		if sanitizeDiskUsage(p.DiskUsage) {
+			s.logReportProblem(sess, "a disk usage report listed too many disks or services; the rest was cut")
+		}
+		s.diskUsage(sess.info.ID, p.DiskUsage, now)
 	case *agentv1.AgentMessage_CommandResult:
 		sess.deliver(p.CommandResult)
 	case *agentv1.AgentMessage_Hello:
@@ -613,6 +637,10 @@ func (s *agentServer) markLegacy(sess *session) {
 // id is replaced: an agent that reconnects after a network failure must not be
 // blocked by its own stale stream.
 func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint32, compat update.Compat, updateOnly bool) *session {
+	return s.registerWithRemote(id, hello, negotiated, compat, updateOnly, "")
+}
+
+func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negotiated uint32, compat update.Compat, updateOnly bool, remoteAddr string) *session {
 	connected := time.Now()
 	sess := &session{
 		liveFrom: connected.Unix() / 60 * 60,
@@ -620,6 +648,7 @@ func (s *agentServer) register(id string, hello *agentv1.Hello, negotiated uint3
 			ID:              id,
 			Version:         hello.GetAgentVersion(),
 			System:          hello.GetSystem(),
+			RemoteAddr:      remoteAddr,
 			ConnectedAt:     connected,
 			ProtocolVersion: negotiated,
 			Compat:          compat,

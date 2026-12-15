@@ -9,8 +9,32 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/localstatus"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 )
+
+func describeBackup(s strs, b localstatus.BackupSummary) string {
+	var parts []string
+	if b.Enabled {
+		parts = append(parts, fmt.Sprintf(s.BackupOn, b.Time))
+	} else {
+		parts = append(parts, s.BackupOff)
+	}
+	if b.LastAt != nil {
+		when := b.LastAt.Local().Format("2006-01-02 15:04")
+		if b.LastOK {
+			parts = append(parts, fmt.Sprintf(s.BackupLastOK, when))
+		} else {
+			parts = append(parts, fmt.Sprintf(s.BackupLastFail, when))
+		}
+	} else {
+		parts = append(parts, s.BackupNever)
+	}
+	if b.Enabled && b.Next != nil {
+		parts = append(parts, fmt.Sprintf(s.BackupNext, b.Next.Local().Format("2006-01-02 15:04")))
+	}
+	return strings.Join(parts, ", ")
+}
 
 // Format is how a command prints.
 type Format int
@@ -75,6 +99,9 @@ func writeStatusText(w io.Writer, snap Snapshot, now time.Time) error {
 	row(T.ConfigFile, orDash(snap.ConfigFile, T.None))
 	if snap.CertSoonest != nil {
 		row(T.Certificates, describeCert(T, *snap.CertSoonest, now))
+	}
+	if snap.Backup != nil {
+		row(T.Backup, describeBackup(T, *snap.Backup))
 	}
 	if snap.Problem != "" {
 		row(T.Problem, snap.Problem)
@@ -142,6 +169,22 @@ func writeStatusPlain(w io.Writer, snap Snapshot, now time.Time) error {
 	}
 	for _, c := range snap.CertWarnings {
 		p("cert_warning", strings.TrimSpace(c.Kind+" "+c.AgentID)+" "+c.NotAfter.UTC().Format(time.RFC3339))
+	}
+	if b := snap.Backup; b != nil {
+		p("backup_enabled", b.Enabled)
+		if b.Time != "" {
+			p("backup_time", b.Time)
+		}
+		if b.LastAt != nil {
+			res := "failed"
+			if b.LastOK {
+				res = "ok"
+			}
+			p("backup_last", res+" "+b.LastAt.UTC().Format(time.RFC3339))
+		}
+		if b.Next != nil {
+			p("backup_next", b.Next.UTC().Format(time.RFC3339))
+		}
 	}
 	p("agents", len(snap.Agents))
 	for _, a := range snap.Agents {
@@ -240,6 +283,8 @@ func pluginStateIn(t strs, s string) string {
 		return t.PluginLoaded
 	case plugin.StateInvalid:
 		return t.PluginInvalid
+	case plugin.StateUnmet:
+		return t.PluginUnmet
 	}
 	return s
 }

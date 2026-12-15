@@ -122,6 +122,7 @@ var it = strs{
 		"connected": "connesso", "stale": "in ritardo", "offline": "offline", "revoked": "revocato",
 	},
 	SettingInfo: map[string]string{
+		"public_url":            "Indirizzo pubblico della dashboard, per esempio https://hub.example.com; le passkey lo usano come relying party e sono legate a esso. Deve essere HTTPS, oppure HTTP su localhost; vuoto spegne le passkey. Cambiarlo invalida le passkey già registrate",
 		"listen":                "Indirizzo della dashboard e dell'API: host:porta, oppure solo la porta (8080). Il valore predefinito, 127.0.0.1:8080, è raggiungibile solo da questa macchina; la sola porta ascolta su tutte le interfacce",
 		"agent_listen":          "Indirizzo a cui si collegano gli agent remoti (gRPC su TLS); vuoto lascia spenti gli agent remoti",
 		"data_dir":              "Directory in cui l'hub conserva il database e le chiavi",
@@ -212,6 +213,23 @@ var it = strs{
 	AgentMsgRestarting:   "Riavvio dell'agent…",
 	AgentMsgRestarted:    "Il servizio dell'agent è stato riavviato.",
 	AgentMsgFailed:       "Impossibile riavviare: %s. Esegui: sudo systemctl restart regulus-agent",
+	AgentLinkMismatch:    "hub errato (CA non corrispondente — possibile configurazione errata o manomissione)",
+	AgentHintMismatch:    "Attenzione: l'indirizzo configurato ha risposto con la CA di un altro hub. Nulla è stato modificato in automatico. Premi 'h' per provare un altro indirizzo hub o 'x' per ripristinare questo nodo.",
+	AgentNeedRoot:        "Servono i privilegi di root per cambiare hub o ripristinare questo nodo. Esegui: sudo regulus",
+	AgentHubNotEnrolled:  "Questo agent non è ancora registrato: registralo prima con un token dall'hub.",
+	AgentHubPrompt:       "Nuovo indirizzo hub (HOST:PORT):",
+	AgentHubBadAddr:      "Inserisci un indirizzo nel formato host:porta, come hub.example:8443.",
+	AgentHubChecking:     "Verifica della CA dell'hub in corso…",
+	AgentHubSaved:        "Indirizzo hub salvato (%s) e servizio regulus-agent riavviato.",
+	AgentHubErrMismatch:  "%s ha risposto con la CA di un altro hub (indirizzo precedente mantenuto). Prova un altro indirizzo o premi Esc.",
+	AgentHubErrUnreach:   "%s non è raggiungibile: %s (indirizzo precedente mantenuto). Prova un altro indirizzo o premi Esc.",
+	AgentResetAsk:        "Ripristino standard: ferma regulus-agent, elimina le credenziali in data_dir e azzera hub: (il pacchetto resta installato). Continuare?",
+	AgentResetWorking:    "Ripristino del nodo in corso…",
+	AgentResetDone:       "Nodo ripristinato: servizio fermato, credenziali rimosse e hub azzerato. Pronto per una nuova registrazione.",
+	AgentResetFailed:     "Ripristino del nodo non riuscito: %s",
+	HelpChangeHub:        "h cambia hub",
+	HelpResetNode:        "x ripristina nodo",
+	HelpHubEdit:          "invio verifica e salva  esc annulla",
 
 	ActSSH:        "Attiva l'accesso SSH per il terminale della dashboard",
 	ActSSHInfo:    "Crea l'utente regulus-ssh (solo accesso con chiave, sudo senza password) e invia la sua chiave privata all'hub, così un amministratore può aprire un terminale su questo server dalla dashboard. Spento finché non lo fai qui. Servono root o sudo senza password.",
@@ -239,6 +257,15 @@ var it = strs{
 	CertRenewAgent: "I certificati degli agent non si rinnovano ancora da soli (#128): revoca il server e registralo di nuovo con un nuovo token.",
 	CertRenewCA:    "La CA non si rinnova ancora da sola (#128): una nuova CA vuol dire registrare di nuovo ogni agent.",
 
+	// Backup pianificati (#939).
+	Backup:         "Backup",
+	BackupOff:      "pianificazione spenta",
+	BackupOn:       "ogni giorno alle %s",
+	BackupLastOK:   "ultimo riuscito %s",
+	BackupLastFail: "ultimo fallito %s",
+	BackupNever:    "mai eseguito",
+	BackupNext:     "prossimo %s",
+
 	// --- Plugin dell'hub (#262).
 	Plugins:            "Plugin dell'hub",
 	NoPlugins:          "La directory dei plugin non contiene plugin per l'hub.",
@@ -248,6 +275,7 @@ var it = strs{
 	PluginRestarting:   "in riavvio",
 	PluginFailed:       "fallito",
 	PluginIncompatible: "incompatibile",
+	PluginUnmet:        "requisiti mancanti",
 	PluginStopped:      "fermato",
 	PluginLoaded:       "installato",
 	// --- end of the plugins block.
@@ -269,7 +297,7 @@ var it = strs{
 	LANFail:      "l'hub non risponde su %s: controlla l'impostazione listen e che il servizio sia in esecuzione",
 	// --- fine del blocco sulla rete.
 	ChkPlugins: "Plugin",
-	PlgOK:      "%d plugin dell'hub, nessuno fallito o non valido",
+	PlgOK:      "%d plugin dell'hub, nessuno fallito, incompatibile, non valido o con requisiti mancanti",
 	PlgProblem: "nessun plugin è in esecuzione: %s",
 	PlgBad:     "da controllare (vedi la scheda Stato): %s",
 	// --- end of the plugin health block.
@@ -330,6 +358,7 @@ var it = strs{
 		"address":          "usa host:porta, come :8080 o 127.0.0.1:8080, oppure solo la porta",
 		"port":             "la porta deve essere un numero da 1 a 65535",
 		"schema":           "usa lettere, cifre e trattino basso, senza iniziare con una cifra",
+		"url":              "usa un indirizzo come https://hub.example.com, senza percorso: le passkey richiedono HTTPS, oppure HTTP su localhost",
 		"password_in_file": "il segreto non viene mai salvato nel file di configurazione: scrivi %s=... in /etc/regulus/regulus.env (permessi 0640, root:regulus) e riavvia il servizio",
 		"bool":             "usa true o false",
 		"duration":         "usa una durata come 10s o 1m",

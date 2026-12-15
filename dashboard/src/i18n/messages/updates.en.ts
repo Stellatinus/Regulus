@@ -21,6 +21,7 @@ export const updates = {
   "updates.version.availableVersion": "Version {version}",
   "updates.version.isAvailable": "is available.",
   "updates.version.releasePage": "Release page",
+  "updates.version.notesEnglish": "The release notes are written in English.",
   "updates.version.upToDate":
     "Regulus is up to date: the newest {channel} release is {version}.",
   "updates.version.noRelease": "The release server lists no {channel} release.",
@@ -443,4 +444,6 @@ export const updates = {
   "updates.mesh.confirmText":
     "{name} downloads {target} from the hub and installs it, then reconnects. If the new version does not start, the previous one is put back (rollback).",
   "updates.mesh.progress": "Progress of the Regulus update of this server",
+  "updates.noBackupPassphrase":
+    "No backup passphrase is stored in Settings, Backup: automatic pre-update backups will be skipped until you set one.",
 } as const;

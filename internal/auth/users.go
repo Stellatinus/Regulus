@@ -46,6 +46,12 @@ func (s *Service) Users(ctx context.Context) ([]User, error) {
 	return s.store.listUsers(ctx)
 }
 
+// UsersWithProfiles lists the accounts with their profile (names, email,
+// picture): the answer of GET /api/users (#900).
+func (s *Service) UsersWithProfiles(ctx context.Context) ([]UserListing, error) {
+	return s.store.listUsersWithProfiles(ctx)
+}
+
 // CreateUser adds an account with an initial password. The caller must be an
 // admin; that is checked by the HTTP layer.
 func (s *Service) CreateUser(ctx context.Context, by User, username, password string, role Role) (User, error) {

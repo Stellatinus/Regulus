@@ -131,11 +131,13 @@ func (s *agentServer) startSSHEnrolled(sess *session, e *agentv1.SshEnrolled) {
 	}
 	id := sess.info.ID
 	go func() {
-		defer sess.sshBusy.Store(false)
 		defer clear(e.PrivateKey)
 		ctx, cancel := context.WithTimeout(context.Background(), sshWorkTimeout)
 		defer cancel()
-		pub, err := s.sshEnrolled(ctx, id, e)
+		pub, err := func() (string, error) {
+			defer sess.sshBusy.Store(false)
+			return s.sshEnrolled(ctx, id, e)
+		}()
 		if err != nil {
 			// The reason never holds key material (nodessh.Check).
 			s.log.Warn("an agent's SSH access was refused", "agent", id, "reason", err)

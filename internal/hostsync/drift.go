@@ -64,7 +64,8 @@ func (d Drift) Any() bool { return len(d.Differ) > 0 || len(d.Missing) > 0 }
 // ones. It only reads, needs no privilege, and writes nothing: rewriting a unit
 // as root would put a copy in /etc/systemd/system that shadows the package's
 // from then on, and would override what an administrator may have chosen, so
-// the answer to a difference is to say so (docs/decisions.md, #254).
+// the answer to a difference is to say so (#254,
+// docs/decisions/updates/host-state/0254-updates-what-update-leaves-behind-shown-not-rewritten.md).
 //
 // A unit that has a copy in /etc/systemd/system is left alone and not reported:
 // it is an administrator's choice, or a file host-sync wrote, and either way it

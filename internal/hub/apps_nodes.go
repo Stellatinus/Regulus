@@ -12,10 +12,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/store"
 )
 
 // AppsNodes gives the Apps manager of a node. *Hub implements it.
@@ -150,6 +152,7 @@ func (h *Hub) remoteAppsOverview(node string) apps.Overview {
 		empty.Helper = apps.ErrNodeTooOld
 	default:
 		ov := *info.Apps
+		ov.Address = info.RemoteAddr
 		ov.Runtime.Finish()
 		return ov
 	}
@@ -177,7 +180,17 @@ func (h *Hub) sendApps(ctx context.Context, node, by string, req apps.Request) (
 	cctx, cancel := context.WithTimeout(ctx, appsRemoteWait)
 	defer cancel()
 	cmd := &agentv1.Command{Kind: &agentv1.Command_AppRequest{AppRequest: &agentv1.AppRequest{
-		Op: req.Op, App: req.App, Manifest: req.Manifest, Custom: req.Custom, DeleteData: req.DeleteData, RequestedBy: by,
+		Op:          req.Op,
+		App:         req.App,
+		Manifest:    req.Manifest,
+		Custom:      req.Custom,
+		DeleteData:  req.DeleteData,
+		RequestedBy: by,
+		Source:      req.Source,
+		Version:     req.Version,
+		IndexJson:   req.IndexJSON,
+		IndexBundle: req.IndexBundle,
+		PackageTgz:  req.PackageTGZ,
 	}}}
 	res, err := h.agents.sendCommand(cctx, node, cmd)
 	switch {
@@ -204,9 +217,102 @@ func (h *Hub) sendApps(ctx context.Context, node, by string, req apps.Request) (
 				e.Args[k] = v
 			}
 		}
+		if e.Code == apps.ErrHelperFailed && e.Helper == apps.CodeUnknownOp && req.Op == apps.OpUpdate {
+			e.Code = apps.ErrNodeTooOld
+			e.Msg = "the agent of this server is too old for app updates: update it"
+		}
 		return apps.Result{}, e
 	}
 	return apps.Result{Op: req.Op, App: req.App, Outcome: apps.OutcomeDone}, nil
+}
+
+// AppsInstallSummary summarizes where apps are installed across the hub and
+// every connected server for GET /api/store (#892, #845).
+func (h *Hub) AppsInstallSummary(ctx context.Context) store.AppInstallSummary {
+	sum := store.AppInstallSummary{
+		ByApp:        map[string][]store.InstalledAppNode{},
+		UnknownNodes: []string{},
+	}
+	names := map[string]string{}
+	if h.fleet != nil {
+		if list, err := h.fleet.Agents(ctx); err == nil {
+			for _, ag := range list {
+				if ag.Revoked {
+					continue
+				}
+				name := ag.Name
+				if name == "" {
+					name = ag.Hostname
+				}
+				if name == "" {
+					name = ag.ID
+				}
+				names[ag.ID] = name
+			}
+		}
+	}
+	var cat StoreAppCatalog
+	if h.pluginStore != nil {
+		cat = h.pluginStore
+	}
+	nodeLabel := func(id, hostname string) string {
+		if n := names[id]; n != "" {
+			return n
+		}
+		if hostname != "" {
+			return hostname
+		}
+		return id
+	}
+	recordApp := func(nodeID, name string, isHub bool, a apps.AppStatus) {
+		var confirm bool
+		if !a.Custom {
+			confirm, _ = resolveUpdateConfirm(ctx, h, cat, nodeID, a.ID, "", a.Version)
+		}
+		sum.ByApp[a.ID] = append(sum.ByApp[a.ID], store.InstalledAppNode{
+			Node:          nodeID,
+			Name:          name,
+			Hub:           isHub,
+			Version:       a.Version,
+			ConfirmUpdate: confirm,
+		})
+	}
+	if h.apps != nil {
+		ov := h.apps.Overview(ctx)
+		if ov.Helper == "ready" && ov.Runtime.Ready {
+			sum.ReadyNodes++
+		}
+		for _, a := range ov.Apps {
+			recordApp(BuiltinAgentID, nodeLabel(BuiltinAgentID, BuiltinAgentID), true, a)
+		}
+	}
+	seen := map[string]bool{BuiltinAgentID: true}
+	for _, ag := range h.agents.agents() {
+		if ag.ID == BuiltinAgentID {
+			continue
+		}
+		seen[ag.ID] = true
+		label := nodeLabel(ag.ID, ag.System.GetHostname())
+		if ag.UpdateOnly || ag.Apps == nil {
+			sum.UnknownNodes = append(sum.UnknownNodes, label)
+			continue
+		}
+		ov := *ag.Apps
+		ov.Runtime.Finish()
+		if ov.Helper == "ready" && ov.Runtime.Ready {
+			sum.ReadyNodes++
+		}
+		for _, a := range ov.Apps {
+			recordApp(ag.ID, label, false, a)
+		}
+	}
+	for id, name := range names {
+		if !seen[id] {
+			sum.UnknownNodes = append(sum.UnknownNodes, name)
+		}
+	}
+	slices.Sort(sum.UnknownNodes)
+	return sum
 }
 
 // appsNode is the node an Apps request is about: the query parameter node, the

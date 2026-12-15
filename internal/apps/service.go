@@ -12,26 +12,32 @@ import (
 
 // Audit events of the apps (docs/apps.md, "Lifecycle").
 const (
-	EventRuntimeInstalled = "apps_runtime_installed"
-	EventInstalled        = "app_installed"
-	EventStarted          = "app_started"
-	EventStopped          = "app_stopped"
-	EventRestarted        = "app_restarted"
-	EventRemoved          = "app_removed"
-	EventChangeFailed     = "app_change_failed"
+	EventRuntimeInstalled    = "apps_runtime_installed"
+	EventInstalled           = "app_installed"
+	EventUpdated             = "app_updated"
+	EventUpdateRolledBack    = "app_update_rolled_back"
+	EventUpdatePolicyChanged = "app_update_policy_changed"
+	EventStarted             = "app_started"
+	EventStopped             = "app_stopped"
+	EventRestarted           = "app_restarted"
+	EventRemoved             = "app_removed"
+	EventChangeFailed        = "app_change_failed"
 )
 
 // Codes of an Error, stable for the dashboard and the API.
 const (
-	ErrHelperMissing    = "helper_missing"
-	ErrBusy             = "busy"
-	ErrHelperTimeout    = "helper_timeout"
-	ErrHelperFailed     = "helper_failed"
-	ErrManifestRefused  = "manifest_refused"
-	ErrRuntimeMissing   = "runtime_missing"
-	ErrNotFound         = "not_found"
-	ErrBadName          = "bad_name"
-	ErrAlreadyInstalled = "already_installed"
+	ErrHelperMissing         = "helper_missing"
+	ErrBusy                  = "busy"
+	ErrHelperTimeout         = "helper_timeout"
+	ErrHelperFailed          = "helper_failed"
+	ErrManifestRefused       = "manifest_refused"
+	ErrRuntimeMissing        = "runtime_missing"
+	ErrNotFound              = "not_found"
+	ErrBadName               = "bad_name"
+	ErrAlreadyInstalled      = "already_installed"
+	ErrUpToDate              = "up_to_date"
+	ErrUpdateConfirmRequired = "update_confirm_required"
+	ErrUpdateRolledBack      = "update_rolled_back"
 	// ErrNodeOffline: the node is not connected. ErrNodeTooOld: its agent does
 	// not know apps (or is kept only to be updated).
 	ErrNodeOffline = "node_offline"
@@ -91,6 +97,9 @@ type Service struct {
 	Send func(ctx context.Context, by string, req Request) (Result, error)
 	// Audit records an event; may be nil.
 	Audit func(ctx context.Context, actor, event, target, detail string)
+	// StageApp writes a store app's signed index, Sigstore bundle and package
+	// tarball under DataDir so the local root helper can re-verify them (#807).
+	StageApp func(dataDir, id, version string, indexJSON, bundle, pkgTGZ []byte) error
 	// Ops keeps the state of a runtime operation per node, so that every page
 	// sees an install that is running or has just ended (#796); Node is the key
 	// of this service's node. Both may be unset (nothing is kept).
@@ -129,6 +138,9 @@ type Overview struct {
 	Helper  string      `json:"helper"`
 	Runtime Runtime     `json:"runtime"`
 	Apps    []AppStatus `json:"apps"`
+	// Address is the reachable host or IP of a remote server for building an
+	// app's published web UI URL (#893); omitted on the hub itself.
+	Address string `json:"address,omitempty"`
 	// CheckedAt is when the helper last looked; zero when it never did.
 	CheckedAt time.Time `json:"checked_at,omitempty"`
 	// RuntimeOp is the install of the runtime that is running on this machine,
@@ -255,8 +267,119 @@ func (s *Service) InstallCustom(ctx context.Context, by, name, text string) (Out
 // still parsed as an official one (every image pinned by digest, no host path),
 // which is stricter than the administrator's own file, and the helper parses
 // it again.
+// InstallCatalog installs a catalog app and relies on the caller-provided
+// manifest text; use InstallCatalogPackage for signed store bundles (#807).
 func (s *Service) InstallCatalog(ctx context.Context, by, id, text string) (Outcome, error) {
 	return s.install(ctx, by, id, text, false)
+}
+
+// CatalogPackage carries a store app's signed metadata and verified archive so
+// the root helper (locally or on a node) verifies them again (#807, #805).
+type CatalogPackage struct {
+	ID          string
+	Version     string
+	Source      string
+	Manifest    string
+	IndexJSON   []byte
+	IndexBundle []byte
+	PackageTGZ  []byte
+}
+
+// InstallCatalogPackage installs a store app and attaches its signed index,
+// Sigstore bundle and archive for root-helper verification (#807).
+func (s *Service) InstallCatalogPackage(ctx context.Context, by string, pkg CatalogPackage) (Outcome, error) {
+	if err := s.gate(ctx); err != nil {
+		return Outcome{}, err
+	}
+	if !ValidID(pkg.ID) {
+		return Outcome{}, errf(ErrBadName, "%q cannot be an app name: use 2 to 39 lowercase letters, digits, - or _", pkg.ID)
+	}
+	c := Parse([]byte(pkg.Manifest), Official, pkg.ID)
+	if !c.OK() {
+		return Outcome{}, &Error{Code: ErrManifestRefused, Msg: c.Error().Error(), Check: &c}
+	}
+	if c.ID != pkg.ID {
+		return Outcome{}, errf(ErrBadName, "the name %q is not the id %q of the file", pkg.ID, c.ID)
+	}
+	ver := pkg.Version
+	if ver == "" {
+		ver = c.Manifest.Regulus.Version
+	} else if c.Manifest.Regulus.Version != ver {
+		return Outcome{}, errf(ErrManifestRefused, "the manifest version %q does not match %q", c.Manifest.Regulus.Version, ver)
+	}
+	ov := s.Overview(ctx)
+	if !ov.Runtime.Installed || !ov.Runtime.Compose {
+		return Outcome{}, &Error{Code: ErrRuntimeMissing, Msg: "the container runtime is not installed: install Docker first", Missing: ov.Runtime.Missing}
+	}
+	for _, a := range ov.Apps {
+		if a.ID == pkg.ID {
+			return Outcome{}, errf(ErrAlreadyInstalled, "an app called %s is installed already", pkg.ID)
+		}
+	}
+	return s.change(ctx, by, Request{
+		Op:          OpInstall,
+		App:         pkg.ID,
+		Manifest:    pkg.Manifest,
+		Source:      pkg.Source,
+		Version:     ver,
+		IndexJSON:   pkg.IndexJSON,
+		IndexBundle: pkg.IndexBundle,
+		PackageTGZ:  pkg.PackageTGZ,
+	}, EventInstalled, true)
+}
+
+// UpdateCatalog updates an installed store app to a new catalog version
+// (#805, #807). Custom apps are refused.
+func (s *Service) UpdateCatalog(ctx context.Context, by string, pkg CatalogPackage) (Outcome, error) {
+	if err := s.gate(ctx); err != nil {
+		return Outcome{}, err
+	}
+	if !ValidID(pkg.ID) {
+		return Outcome{}, errf(ErrNotFound, "%q is not an app", pkg.ID)
+	}
+	c := Parse([]byte(pkg.Manifest), Official, pkg.ID)
+	if !c.OK() {
+		return Outcome{}, &Error{Code: ErrManifestRefused, Msg: c.Error().Error(), Check: &c}
+	}
+	if c.ID != pkg.ID {
+		return Outcome{}, errf(ErrBadName, "the name %q is not the id %q of the file", pkg.ID, c.ID)
+	}
+	ver := pkg.Version
+	if ver == "" {
+		ver = c.Manifest.Regulus.Version
+	} else if c.Manifest.Regulus.Version != ver {
+		return Outcome{}, errf(ErrManifestRefused, "the manifest version %q does not match %q", c.Manifest.Regulus.Version, ver)
+	}
+	ov := s.Overview(ctx)
+	var cur *AppStatus
+	for i := range ov.Apps {
+		if ov.Apps[i].ID == pkg.ID {
+			cur = &ov.Apps[i]
+			break
+		}
+	}
+	if cur == nil {
+		return Outcome{}, errf(ErrNotFound, "%s is not installed", pkg.ID)
+	}
+	if cur.Custom {
+		return Outcome{}, &Error{Code: ErrHelperFailed, Msg: "custom apps cannot be updated from the store", Helper: CodeCustomApp, Args: map[string]string{"app": pkg.ID}}
+	}
+	if !ov.Runtime.Installed || !ov.Runtime.Compose {
+		return Outcome{}, &Error{Code: ErrRuntimeMissing, Msg: "the container runtime is not installed: install Docker first", Missing: ov.Runtime.Missing}
+	}
+	if cur.Version != "" && ver != "" && cur.Version == ver {
+		return Outcome{}, errf(ErrUpToDate, "%s is already on version %s", pkg.ID, ver)
+	}
+	return s.change(ctx, by, Request{
+		Op:          OpUpdate,
+		App:         pkg.ID,
+		Manifest:    pkg.Manifest,
+		Source:      pkg.Source,
+		Version:     ver,
+		IndexJSON:   pkg.IndexJSON,
+		IndexBundle: pkg.IndexBundle,
+		PackageTGZ:  pkg.PackageTGZ,
+	}, EventUpdated, true)
 }
 
 func (s *Service) install(ctx context.Context, by, name, text string, custom bool) (Outcome, error) {
@@ -340,7 +463,19 @@ func (s *Service) change(ctx context.Context, by string, req Request, event stri
 	res, err := s.ask(ctx, by, req)
 	if err != nil {
 		if audit {
-			s.audit(ctx, by, EventChangeFailed, target, req.Op+": "+err.Error())
+			if IsCode(err, ErrUpdateRolledBack) {
+				detail := err.Error()
+				var ae *Error
+				if errors.As(err, &ae) && ae.Args["from"] != "" && ae.Args["to"] != "" {
+					detail = ae.Args["from"] + " -> " + ae.Args["to"]
+					if ae.Args["reason"] != "" {
+						detail += " (" + ae.Args["reason"] + ")"
+					}
+				}
+				s.audit(ctx, by, EventUpdateRolledBack, target, detail)
+			} else {
+				s.audit(ctx, by, EventChangeFailed, target, req.Op+": "+err.Error())
+			}
 		}
 		return Outcome{}, err
 	}
@@ -351,6 +486,9 @@ func (s *Service) change(ctx context.Context, by string, req Request, event stri
 		}
 		if req.Op == OpRemove && req.DeleteData {
 			detail = "data deleted"
+		}
+		if req.Op == OpUpdate && req.Version != "" {
+			detail = req.Version
 		}
 		s.audit(ctx, by, event, target, detail)
 	}
@@ -386,6 +524,15 @@ func (s *Service) ask(ctx context.Context, by string, req Request) (Result, erro
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return Result{}, errf(ErrHelperFailed, "cannot create the request directory: %v", err)
 	}
+	if !req.Custom && req.Source != "" && len(req.PackageTGZ) > 0 {
+		if s.StageApp == nil {
+			return Result{}, errf(ErrHelperFailed, "no store package staging function is configured")
+		}
+		if err := s.StageApp(s.DataDir, req.App, req.Version, req.IndexJSON, req.IndexBundle, req.PackageTGZ); err != nil {
+			return Result{}, errf(ErrHelperFailed, "cannot stage store app: %v", err)
+		}
+		req.Manifest = ""
+	}
 	req.ID, req.RequestedBy, req.RequestedAt = NewID(), by, time.Now().UTC()
 	if err := WriteRequest(dir, req); err != nil {
 		return Result{}, errf(ErrHelperFailed, "cannot leave the request: %v", err)
@@ -413,6 +560,9 @@ func (s *Service) ask(ctx context.Context, by string, req Request) (Result, erro
 			e := &Error{Code: ErrHelperFailed, Msg: res.Message, Helper: res.Code, Args: res.Args, Output: res.Output}
 			if res.Code == CodeRuntimeNotReady {
 				e.Code, e.Missing = ErrRuntimeMissing, []string{res.Args["missing"]}
+			}
+			if res.Code == CodeUpdateRolledBack {
+				e.Code = ErrUpdateRolledBack
 			}
 			return res, e
 		}

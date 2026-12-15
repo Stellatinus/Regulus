@@ -67,7 +67,7 @@ type Manifest struct {
 	Version string `yaml:"version"`
 	// Name and Description are shown to the administrator.
 	Name        string `yaml:"name"`
-	Description string `yaml:"description"`
+	Description Text   `yaml:"description"`
 	// API is the plugin API version the plugin speaks.
 	API uint32 `yaml:"api"`
 	// Requires is the range of Regulus versions the plugin works with, for
@@ -158,11 +158,59 @@ type TabTitle struct {
 // maxTabTitle bounds a tab label, in characters: it sits in a row of tabs.
 const maxTabTitle = 24
 
+// Text is a user-facing string in the dashboard languages: English is
+// required, Italian is optional and falls back to English. In YAML it accepts
+// either a plain string (English) or a map {en, it}.
+type Text struct {
+	EN string `yaml:"en" json:"en"`
+	IT string `yaml:"it,omitempty" json:"it,omitempty"`
+}
+
+// For returns the text for lang ("it" -> Italian if present, else English).
+func (t Text) For(lang string) string {
+	if lang == "it" && strings.TrimSpace(t.IT) != "" {
+		return t.IT
+	}
+	return t.EN
+}
+
+// UnmarshalYAML accepts either a plain string (English) or a {en, it} map.
+func (t *Text) UnmarshalYAML(value *yaml.Node) error {
+	if value.Kind == yaml.ScalarNode {
+		var s string
+		if err := value.Decode(&s); err != nil {
+			return err
+		}
+		t.EN = s
+		return nil
+	}
+	if value.Kind != yaml.MappingNode {
+		return errors.New("must be a string or a {en, it} map")
+	}
+	for i := 0; i+1 < len(value.Content); i += 2 {
+		k := value.Content[i].Value
+		v := value.Content[i+1]
+		switch k {
+		case "en":
+			if err := v.Decode(&t.EN); err != nil {
+				return err
+			}
+		case "it":
+			if err := v.Decode(&t.IT); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("unknown language %q (expected en or it)", k)
+		}
+	}
+	return nil
+}
+
 // Permission is one permission a plugin asks for.
 type Permission struct {
 	// ID is "<plugin id>.<name>", for example "docker.containers.read".
 	ID          string `yaml:"id"`
-	Description string `yaml:"description"`
+	Description Text   `yaml:"description"`
 }
 
 var (
@@ -254,8 +302,8 @@ func (m Manifest) Validate() error {
 			return fmt.Errorf("permission %q is listed twice", p.ID)
 		}
 		seen[p.ID] = true
-		if strings.TrimSpace(p.Description) == "" {
-			return fmt.Errorf("permission %q needs a description: it is what the administrator reads before allowing it", p.ID)
+		if strings.TrimSpace(p.Description.EN) == "" {
+			return fmt.Errorf("permission %q needs an English description: it is what the administrator reads before allowing it", p.ID)
 		}
 	}
 	if m.Kind != "" && !kinds[m.Kind] {

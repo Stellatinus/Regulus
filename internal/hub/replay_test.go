@@ -206,6 +206,7 @@ func TestHubTakesReplayedReportsIntoTheHistoryOnly(t *testing.T) {
 		return n
 	}
 	waitFor(t, "30 replayed reports in the history", func() bool { return count() == 30 })
+	waitFor(t, "30 accepted replays counted", func() bool { return h.stats.reportsReplayed.Load() == 30 })
 	if s, _ := h.agents.metricsHistory("r1"); len(s) != 0 {
 		t.Errorf("%d replayed reports in the hour in memory", len(s))
 	}
@@ -221,10 +222,16 @@ func TestHubWithoutHistoryOffersNoReplay(t *testing.T) {
 	cfg.BuiltinAgent = false
 	cfg.MetricsRetention1m, cfg.MetricsRetention15m = 0, 0
 	h := startHubWithConfig(t, cfg, WithVersion("1.2.3"))
-	_, welcome := register(t, h, "r2")
+	stream, welcome := register(t, h, "r2")
 	if welcome.GetReplayWindow() != nil {
 		t.Errorf("replay window = %v with the history off", welcome.GetReplayWindow())
 	}
+	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: &agentv1.MetricsReport{
+		CollectedAt: timestamppb.New(time.Now().Add(-5 * time.Minute)), Replayed: true, Cpu: &agentv1.CpuMetrics{UsagePercent: 40},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the replay dropped counter", func() bool { return h.stats.reportsReplayDropped.Load() == 1 })
 }
 
 // pastCollector stamps its reports with a clock that starts 45 minutes ago and

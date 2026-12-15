@@ -1,5 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import type { Agent, QuickCommand } from "../../api";
 import { useT } from "../../i18n";
+import { readTerminalBuffer } from "./terminalBuffer";
 import { chainOutcome } from "./terminalChain";
 import { chainText, reasonText } from "./terminalText";
 import { Button, StatusBadge } from "../../components";
@@ -36,6 +38,31 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
   const { host, term, fit, setWaiter } = useXterm();
   const { state, reason, open, sendBytes, openAgain, listen } = useTerminalSocket({ agent, term, fit, visible, autoOpen, initialTicket, onOutput });
   const { chain, runQuick, stopQuick } = useChain(state, sendBytes, setWaiter, listen);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    };
+  }, []);
+
+  const copyAll = async () => {
+    const active = term.current?.buffer?.active;
+    if (!active) return;
+    const text = readTerminalBuffer(active);
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(text);
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 2000);
+  };
 
   const running = chain?.kind === "running" ? chain : null;
   const pill =
@@ -45,6 +72,12 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
         ? { cls: "offline" as const, text: t("nodes.terminal.pill.closed") }
         : { cls: "stale" as const, text: state === "opening" ? t("nodes.terminal.pill.opening") : t("nodes.terminal.pill.connecting") };
   const label = agent.name || agent.hostname || agent.id;
+  const copyLabel =
+    copyState === "copied"
+      ? t("nodes.terminal.session.copied")
+      : copyState === "failed"
+        ? t("nodes.terminal.session.copyFailed")
+        : t("nodes.terminal.session.copyAll");
 
   return (
     <section className="ssh-shell term-session" aria-label={t("nodes.terminal.session.area", { name })} data-state={state}>
@@ -61,6 +94,23 @@ export function TerminalSession({ agent, name, visible, autoOpen, initialTicket,
           <StatusBadge variant="pill" state={pill.cls}>
             {pill.text}
           </StatusBadge>
+          <Button
+            className={`ssh-copy${copyState !== "idle" ? ` ${copyState}` : ""}`}
+            aria-label={copyLabel}
+            title={copyLabel}
+            onClick={() => void copyAll()}
+          >
+            {copyState === "copied" ? (
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d="M4 10.5l4 4 8-9" />
+              </svg>
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <rect x="7" y="7" width="9" height="10" rx="2" />
+                <path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+              </svg>
+            )}
+          </Button>
           <Button className="ssh-close" aria-label={t("nodes.terminal.session.closeTerminal")} title={t("nodes.terminal.session.closeTerminal")} onClick={onClose}>
             <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
               <path d="M5 5l10 10M15 5L5 15" />

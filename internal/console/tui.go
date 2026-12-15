@@ -801,7 +801,7 @@ func (m Model) body(w int) []string {
 // console language is longer.
 func labelWidth() int {
 	w := 16
-	for _, l := range []string{T.Hub, T.Version, T.Dashboard, T.AgentPort, T.BuiltinAgent, T.DataDir, T.Database, T.ConfigFile, T.Problem, T.NewAgentAddress, T.NewAgentFingerprint} {
+	for _, l := range []string{T.Hub, T.Version, T.Dashboard, T.AgentPort, T.BuiltinAgent, T.DataDir, T.Database, T.ConfigFile, T.Backup, T.Problem, T.NewAgentAddress, T.NewAgentFingerprint} {
 		w = max(w, lipgloss.Width(l)+2)
 	}
 	return w
@@ -838,6 +838,9 @@ func (m Model) statusBody() []string {
 		out = append(out, kv(T.Database, s.Database))
 	}
 	out = append(out, kv(T.ConfigFile, orDash(s.ConfigFile, T.None)))
+	if s.Backup != nil {
+		out = append(out, kv(T.Backup, describeBackup(T, *s.Backup)))
+	}
 	if s.Problem != "" {
 		out = append(out, kv(T.Problem, badStyle.Render(s.Problem)))
 	}
@@ -890,7 +893,7 @@ func (m Model) pluginsBody() []string {
 		switch p.State {
 		case plugin.StateRunning, plugin.StateLoaded:
 			style = goodStyle
-		case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid:
+		case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid, plugin.StateUnmet:
 			style = badStyle
 		}
 		line := fmt.Sprintf("   %-20s %-10s %s  %s %d", p.ID, p.Version, style.Render(fmt.Sprintf("%-14s", pluginState(p.State))), T.PluginRestarts, p.Restarts)

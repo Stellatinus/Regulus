@@ -28,6 +28,21 @@ const (
 	ErrCodeHelperFailed     = "helper_failed"
 	// ErrCodeUnhealthy: the plugin was installed and does not become healthy (#567).
 	ErrCodeUnhealthy = "plugin_unhealthy"
+	// ErrCodeNeedsUnmet: a non-optional capability the plugin needs is not
+	// provided by an installed plugin (#518). Extra: plugin, missing.
+	ErrCodeNeedsUnmet = "needs_unmet"
+	// ErrCodeRequiredBy: the change would leave an installed plugin without a
+	// capability it needs (#518). Extra: plugin, dependents, capabilities.
+	ErrCodeRequiredBy = "required_by"
+	// ErrCodeDependencyCycle: the change would create a requirement cycle (#518).
+	ErrCodeDependencyCycle = "dependency_cycle"
+	// ErrCodePinned: the plugin is pinned to a version (#517). Extra: plugin, version.
+	ErrCodePinned = "plugin_pinned"
+	// ErrCodeNoPrevious: there is no previous version kept on disk to roll back to (#517).
+	ErrCodeNoPrevious = "no_previous_version"
+	// ErrCodeRollbackUnhealthy: the previous version did not become healthy and
+	// the rollback was undone (#517). Extra: plugin, version, reason.
+	ErrCodeRollbackUnhealthy = "rollback_unhealthy"
 )
 
 // Error is a refusal with a stable code. The hub answers with it ("code") and
@@ -46,7 +61,8 @@ func (e *Error) Error() string { return e.Msg }
 // Code returns the stable code.
 func (e *Error) Code() string { return e.CodeStr }
 
-// Args is unused today; it is there so the hub can pass it on.
+// Args is what the hub passes on as the answer's args, with the helper's code
+// when the helper is what refused.
 func (e *Error) Args() map[string]any {
 	if e.Helper == "" && len(e.Extra) == 0 {
 		return nil

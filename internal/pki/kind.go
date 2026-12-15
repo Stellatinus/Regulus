@@ -71,6 +71,11 @@ func kindMarks(c *x509.Certificate) []*url.URL {
 	return marks
 }
 
+// HasKind reports whether c carries a "regulus:" kind URI. An agent
+// certificate without one was issued before kinds existed (#316) and is
+// renewed at once (#322), whatever it has left.
+func HasKind(c *x509.Certificate) bool { return hasKindMark(c) }
+
 // hasKindMark reports whether c carries at least one "regulus:" URI.
 func hasKindMark(c *x509.Certificate) bool { return len(kindMarks(c)) > 0 }
 
@@ -88,8 +93,10 @@ func hasKindMark(c *x509.Certificate) bool { return len(kindMarks(c)) > 0 }
 // certificate, and every certificate this version issues carries a kind, so a
 // certificate without one cannot be of a newer kind. This exception lasts as
 // long as such certificates do (at most ClientValidity after the last
-// enrollment on an older hub) and is to be removed once renewal (#128) has
-// re-issued them; see docs/decisions.md.
+// enrollment on an older hub). An agent renews one at once (#322), so the
+// exception is to be removed in a release after every supported agent does
+// that and the hub counts none (legacy_agents); see
+// docs/decisions/security/pki/0316-certificate-kinds-every-certificate-hub-ca-says-what.md.
 func kindOf(c *x509.Certificate) (kind Kind, legacy, ok bool) {
 	marks := kindMarks(c)
 	switch len(marks) {

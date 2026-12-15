@@ -21,7 +21,8 @@ import (
 	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
-// The renewal of the agent's client certificate (#128, docs/decisions.md). The
+// The renewal of the agent's client certificate (#128,
+// docs/decisions/security/pki/0128-agent-certificate-renewal-design-implementation.md). The
 // certificate lasts five years; in the last year the agent asks the hub, over
 // the connection it already has, for a new one for the same key, saves it next
 // to the old one and presents it at the next connection. No token and no new
@@ -59,18 +60,27 @@ func (c *Credentials) NotAfter() (time.Time, error) {
 	return cert.NotAfter, nil
 }
 
+// renewalDue tells whether a certificate that ends at end should be renewed
+// now: when it ends within RenewBefore, or when it is a legacy certificate with
+// no kind (#322), whatever it has left, so that the hub's legacy path can go
+// away once every agent has been updated and has connected.
+func renewalDue(cert *x509.Certificate, now time.Time) bool {
+	return !pki.HasKind(cert) || cert.NotAfter.Sub(now) <= RenewBefore
+}
+
 // RenewIfDue asks the hub for a new certificate when the one the agent holds
-// ends within RenewBefore, checks the answer and saves it in dir. It reports
+// ends within RenewBefore or has no kind (#322), checks the answer and saves it in dir. It reports
 // whether the certificate was replaced. A hub that does not know the call
 // (UNIMPLEMENTED), one that finds it too early (FAILED_PRECONDITION) and a
 // failure to reach it are not errors worth stopping for: the agent asks again
 // at its next check, and its certificate works until it ends.
 func (c *Credentials) RenewIfDue(ctx context.Context, conn grpc.ClientConnInterface, dir string, now time.Time) (bool, error) {
-	end, err := c.NotAfter()
+	old, err := x509.ParseCertificate(c.certDER())
 	if err != nil {
 		return false, err
 	}
-	if end.Sub(now) > RenewBefore {
+	end := old.NotAfter
+	if !renewalDue(old, now) {
 		return false, nil
 	}
 	// A new key for the new certificate (#653). Two files cannot be replaced

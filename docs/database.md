@@ -66,7 +66,7 @@ Who holds the permission `storage.migrate` (administrators by default) sees **Mo
 3. When the copy is verified the hub **stays in maintenance** and shows the rows and the checksum of every table. **Prepare the switch** (password again) and run the command it shows on the hub's machine: `sudo regulus db switch`. It checks the copy again, writes the settings into `/etc/regulus/regulus.env` and restarts the hub on the new database. The console running as root does this step itself. The hub cannot do it on its own because it runs as the unprivileged user `regulus`.
 4. **Cancel** at any point before the switch: the hub leaves maintenance and goes on with its current database. A copy that was already made stays in the target, so a new try needs an empty target (or the rename for SQLite).
 
-Every step is in the audit log (`database_migration_started`, `_verified`, `_failed`, `_cancelled`, `database_switch_prepared`). A move is refused while an update of the hub or a rollout to the agents runs, and while another hub uses the database.
+Every step is in the audit log (`database_migration_started`, `_verified`, `_failed`, `_cancelled`, `database_switch_prepared`). A switch made while the hub was stopped (from the command line or the console) is recorded as `database_moved` at the next start. A move is refused while an update of the hub or a rollout to the agents runs, and while another hub uses the database.
 
 ### From the command line
 

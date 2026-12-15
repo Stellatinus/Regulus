@@ -18,6 +18,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -979,6 +980,9 @@ type RenderInput struct {
 	Extra   []ExtraEnv
 	// Source is written in the comment at the head of the file.
 	Source string
+	// WebPort and WebPath emit x-regulus.publish for the Apps page Open button (#893).
+	WebPort int
+	WebPath string
 }
 
 // RenderAutomated puts the values into the template and returns the Compose file. A $
@@ -1056,6 +1060,36 @@ func RenderAutomated(in RenderInput) (string, error) {
 			vm.Content = append(vm.Content, scalarNodePlain(n), &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle})
 		}
 		root.Content = append(root.Content, scalarNodePlain("volumes"), vm)
+	}
+	if in.WebPort != 0 {
+		if in.WebPort < 1 || in.WebPort > 65535 {
+			return "", fmt.Errorf("web_port %d must be between 1 and 65535", in.WebPort)
+		}
+		wp := strings.TrimSpace(in.WebPath)
+		if wp != "" && (!strings.HasPrefix(wp, "/") || strings.ContainsAny(wp, " ?#")) {
+			return "", fmt.Errorf("web_path %q must start with / and hold no space, ? or #", wp)
+		}
+		host := strings.Trim(strings.ReplaceAll(strings.ToLower(in.Name), "_", "-"), "-")
+		if !hostRE.MatchString(host) {
+			host = "app"
+		}
+		_, reg := mapGet(root, "x-regulus")
+		if reg == nil {
+			reg = &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			root.Content = append(root.Content, scalarNodePlain("x-regulus"), reg)
+		}
+		if reg.Kind == yaml.MappingNode {
+			pub := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			pub.Content = append(pub.Content,
+				scalarNodePlain("host"), scalarNodePlain(host),
+				scalarNodePlain("port"), &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: strconv.Itoa(in.WebPort)},
+			)
+			if wp != "" {
+				pub.Content = append(pub.Content, scalarNodePlain("path"), scalarNodePlain(wp))
+			}
+			mapDel(reg, "publish")
+			reg.Content = append(reg.Content, scalarNodePlain("publish"), pub)
+		}
 	}
 	mapDel(root, "name")
 	root.Content = append([]*yaml.Node{scalarNodePlain("name"), scalarNodePlain(in.Name)}, root.Content...)

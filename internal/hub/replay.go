@@ -95,24 +95,30 @@ func (s *agentServer) handleReplay(sess *session, r *agentv1.MetricsReport) {
 	if s.replayWindowFor() == 0 {
 		// This hub did not offer it: an agent that replays anyway is not
 		// following the contract, and the report is not live either.
+		s.stats.reportReplayDropped()
 		s.logReportProblem(sess, "an agent replayed reports this hub did not ask for; they are dropped")
 		return
 	}
 	now := time.Now()
 	if !sess.allowReplay(now) {
+		s.stats.reportReplayDropped()
 		s.logReportProblem(sess, "an agent replays reports faster or more than allowed; the rest are dropped")
 		return
 	}
 	at, ok := sess.replayTime(r, now)
 	if !ok {
+		s.stats.reportReplayDropped()
 		return // too old, in the future, or of a minute that has live reports
 	}
+	markLegacyAgentCPU(r, sess.info.Version)
 	if sanitizeReport(r) {
 		s.logReportProblem(sess, "an agent report listed too many disks or interfaces; the rest was cut")
 	}
 	r.PhysicalDisks, r.DiskIdentityVersion = nil, 0
+	r.DiskLayers, r.DiskLayersVersion = nil, 0
 	sample := MetricsSample{At: at, Report: r}
 	point := toPoint(sample, sess.lastReplay)
 	sess.lastReplay = &sample
 	s.history.recordReplay(sess.info.ID, at, point)
+	s.stats.reportReplayed()
 }

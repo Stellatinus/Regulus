@@ -201,3 +201,36 @@ func TestObserveCapsTheList(t *testing.T) {
 		t.Errorf("upgradable=%d listed=%d", st.Upgradable, len(st.Packages))
 	}
 }
+
+func TestObserveUsesHelperRefreshedStamp(t *testing.T) {
+	f := &fakeRunner{out: map[string]string{cmdList: debianList, cmdHold: "", cmdSim: debianSim}}
+	o := observer(t, f)
+	o.Dir = t.TempDir()
+	// Even if /var/lib/apt/lists is older, a newer helper refresh stamp wins.
+	if err := os.MkdirAll(o.ListsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-3 * time.Hour).Truncate(time.Second)
+	listFile := filepath.Join(o.ListsDir, "deb.debian.org_dists_bookworm_InRelease")
+	if err := os.WriteFile(listFile, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(listFile, old, old); err != nil {
+		t.Fatal(err)
+	}
+	refreshed := time.Now().Add(-5 * time.Second).Truncate(time.Second)
+	stamp := filepath.Join(o.Dir, refreshedStampName)
+	if err := os.WriteFile(stamp, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(stamp, refreshed, refreshed); err != nil {
+		t.Fatal(err)
+	}
+	st, err := o.Observe(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.RefreshedAt.Equal(refreshed) {
+		t.Errorf("refreshed at %v, want %v", st.RefreshedAt, refreshed)
+	}
+}

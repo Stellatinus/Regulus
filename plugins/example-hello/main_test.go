@@ -39,7 +39,7 @@ func TestTheProgramMatchesItsManifest(t *testing.T) {
 		t.Errorf("the widget module of the manifest: %v", err)
 	}
 	for _, p := range m.Permissions {
-		if !strings.HasPrefix(p.ID, m.ID+".") || p.Description == "" {
+		if !strings.HasPrefix(p.ID, m.ID+".") || p.Description.EN == "" {
 			t.Errorf("permission %+v: it must start with the plugin id and say what it allows", p)
 		}
 	}

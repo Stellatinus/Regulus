@@ -21,7 +21,7 @@ const (
 	// The steps of an installation that can fail with the text of a system
 	// error (#372). Each takes that text as error: it comes from the system
 	// (a file, a signature check, systemctl) in English and is shown as it
-	// is, see docs/decisions.md ("GUI translations").
+	// is, see docs/decisions/dashboard/i18n/0125-gui-translations-dashboard-mechanism.md.
 	ApplyVersionUnreadable   = "version_unreadable"     // error: asking the installed binary
 	ApplyWorkDirFailed       = "work_dir_failed"        // error
 	ApplyFetchFailed         = "fetch_failed"           // error: copy, signature or checksum

@@ -96,6 +96,39 @@ func register(t *testing.T, h *Hub, id string) (agentv1.AgentService_ConnectClie
 	return stream, msg.GetWelcome()
 }
 
+// An agent older than #230 that sends 0 for CPU is stored with cpu
+// unavailable, so the dashboard shows not reported instead of 0 (#1061).
+func TestAnOldAgentCPUIsStoredAsUnavailable(t *testing.T) {
+	h := startHub(t)
+	stream := connect(t, h)
+	hello := helloMsg(protocol.Version, "old1")
+	hello.GetHello().AgentVersion = "0.2.0-alpha.1"
+	if err := stream.Send(hello); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := stream.Recv(); err != nil || msg.GetWelcome() == nil {
+		t.Fatalf("welcome: %v (%v)", msg, err)
+	}
+	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Metrics{Metrics: &agentv1.MetricsReport{
+		CollectedAt: timestamppb.New(time.Now()), Cpu: &agentv1.CpuMetrics{UsagePercent: 0},
+	}}}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the old agent's report", func() bool {
+		for _, info := range h.agents.agents() {
+			if info.ID == "old1" {
+				return info.LastMetrics != nil
+			}
+		}
+		return false
+	})
+	for _, info := range h.agents.agents() {
+		if info.ID == "old1" && cpuPercent(info.LastMetrics) != nil {
+			t.Errorf("CPU of an agent before #230 = %v, want unknown", *cpuPercent(info.LastMetrics))
+		}
+	}
+}
+
 func waitFor(t *testing.T, what string, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)

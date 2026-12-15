@@ -168,6 +168,9 @@ func (c *LinuxCollector) Collect(context.Context) (*agentv1.MetricsReport, error
 		if disks := readPhysicalDisks(c.sysBlock, c.udevData); len(disks) > 0 {
 			report.DiskIdentityVersion, report.PhysicalDisks = diskIdentityVersion, disks
 		}
+		if layers := readDiskLayers(c.sysBlock, procMdstatPath, procMountinfoPath, layerStatfs); len(layers) > 0 {
+			report.DiskLayersVersion, report.DiskLayers = diskLayersVersion, layers
+		}
 	}
 	if netDev, ok := c.readOK("net/dev"); ok {
 		report.Networks = parseNetDev(netDev)

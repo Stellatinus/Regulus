@@ -1,8 +1,8 @@
-import { useCallback, useState } from "react";
-import { createReset, deleteUser, fetchUserProfile, userPictureUrl, fetchUsers, resetUserTwoFactor, updateUser, type PasswordReset, type Profile, type Role, type RoleInfo, type User } from "../api";
+import { useCallback, useState, type FormEvent } from "react";
+import { createReset, deleteUser, displayName, fetchUserProfile, removeUserPicture, saveUserProfile, userPictureUrl, fetchUsers, resetUserTwoFactor, updateUser, type PasswordReset, type Profile, type Role, type RoleInfo, type User } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, ConfirmButton, DetailsDialog, FactList, Notice, RowMenu, StatusBadge, Table, useModal, Select, icons } from "../components";
+import { Avatar, Button, ConfirmButton, DetailsDialog, Dialog, Field, FormGrid, FactList, Input, Notice, RowMenu, StatusBadge, Table, useModal, Select, icons } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
@@ -60,6 +60,70 @@ function ProfileDialog({ user, onClose }: { user: User; onClose: () => void }) {
   );
 }
 
+// EditProfileDialog changes another account's names and email and can remove
+// its picture (#900). The hub asks for the step-up (the shared confirmation
+// opens by itself) and writes the names of the fields to the audit log, never
+// the values; the audit log keeps showing the username.
+function EditProfileDialog({ user, onClose, onSaved }: { user: User; onClose: () => void; onSaved: () => void }) {
+  const t = useT();
+  const [form, setForm] = useState({ first_name: user.first_name ?? "", last_name: user.last_name ?? "", email: user.email ?? "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await saveUserProfile(user.username, form);
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const dropPicture = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await removeUserPicture(user.username);
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title={t("users.profile.edit.title", { name: user.username })}
+      onClose={onClose}
+      onSubmit={(e) => void submit(e)}
+      busy={busy}
+      error={error || undefined}
+      submitLabel={t("users.profile.edit.save")}
+      cancelLabel={t("users.profile.edit.cancel")}
+    >
+      <FormGrid>
+        <Field label={t("users.profile.firstName")}>
+          <Input value={form.first_name} maxLength={80} autoComplete="off" onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
+        </Field>
+        <Field label={t("users.profile.lastName")}>
+          <Input value={form.last_name} maxLength={80} autoComplete="off" onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
+        </Field>
+      </FormGrid>
+      <Field label={t("users.profile.email")}>
+        <Input type="email" value={form.email} maxLength={254} autoComplete="off" onChange={(e) => setForm({ ...form, email: e.target.value })} />
+      </Field>
+      {user.has_picture && (
+        <Button variant="danger" disabled={busy} onClick={() => void dropPicture()}>
+          {t("users.profile.removePicture", { name: user.username })}
+        </Button>
+      )}
+    </Dialog>
+  );
+}
+
 export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) {
   const t = useT();
   const load = useCallback((signal: AbortSignal) => fetchUsers(signal), []);
@@ -67,6 +131,7 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
   const [error, setError] = useState("");
   const [reset, setReset] = useState<PasswordReset | null>(null);
   const [profile, setProfile] = useState<User | null>(null);
+  const [editing, setEditing] = useState<User | null>(null);
   const add = useModal();
 
   // run performs a change, then shows the new list or the hub's refusal.
@@ -97,13 +162,22 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
             {
               key: "user",
               header: t("users.col.user"),
-              render: (u) => (
-                <span>
-                  {u.username}
-                  {u.username === self && t("users.you")}
-                </span>
-              ),
+              render: (u) => {
+                const name = displayName(u, u.username);
+                const initials = name === u.username ? u.username.slice(0, 2) : name.split(/\s+/).map((w) => w.charAt(0)).join("").slice(0, 2);
+                return (
+                  <span className="user-cell">
+                    <Avatar size="sm" initials={initials} src={u.has_picture ? userPictureUrl(u.username, u.picture_version) : undefined} />
+                    <span>
+                      {name}
+                      {u.username === self && t("users.you")}
+                      {name !== u.username && <span className="mono muted"> @{u.username}</span>}
+                    </span>
+                  </span>
+                );
+              },
             },
+            { key: "email", header: t("users.col.email"), className: "wrap", render: (u) => u.email || "–" },
             {
               key: "role",
               header: t("users.col.role"),
@@ -173,6 +247,9 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
                     <Button className="menu-item" onClick={() => setProfile(u)}>
                       {t("users.profile.view")}
                     </Button>
+                    <Button className="menu-item" onClick={() => setEditing(u)}>
+                      {t("users.profile.edit")}
+                    </Button>
                   </RowMenu>
                   <ConfirmButton
                     className="icon-btn"
@@ -192,6 +269,16 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
       )}
       {reset && <ResetLink reset={reset} onClose={() => setReset(null)} />}
       {profile && <ProfileDialog user={profile} onClose={() => setProfile(null)} />}
+      {editing && (
+        <EditProfileDialog
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            reload();
+          }}
+        />
+      )}
       {add.open && (
         <NewUserForm
           roles={roles}

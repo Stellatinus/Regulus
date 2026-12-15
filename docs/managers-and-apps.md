@@ -1,6 +1,6 @@
 # Managers, backends and apps
 
-**Status: design only. Nothing on this page is implemented.** It records the vocabulary and the direction agreed on 2026-11-19, so that the design issues of epic #286 start from the same words. Where a point is still open it says so.
+**Status: the vocabulary and the model are decided; most managers are design only, and a first part is built.** It records the vocabulary and the direction agreed on 2026-11-19, so that the design issues of epic #286 start from the same words, and says in "What exists and what does not" (at the end) which part is in the code. Built, and **none of it verified on a real machine** (ENG-1): the apps and Docker on the hub's server and on any connected node ([#737](decisions/ecosystem/apps/0737-apps-docker-detection-install-custom-apps-root-helper.md), `internal/apps`), the packages of the operating system with apt (#451, `internal/apt`), and restart and shutdown (#705, `internal/power`). Where a point is still open the page says so.
 
 Regulus will do more than observe servers. It will manage some of their functions (RAID, the firewall, containers, a VPN, Wake-on-LAN…) and run third-party software (Plex, Radarr, Sonarr, TriliumNext…). Four words were in use for overlapping things: *extension*, *plugin*, *add-on*, *snippet*. They are replaced by four words with four different meanings.
 
@@ -30,14 +30,13 @@ flowchart TB
     M --> B3[backend: nftables]
     PL -. may implement .-> M
     CM[manager: containers] --> D[backend: docker]
-    CM --> P[backend: podman]
     A1[app: Plex] -->|runs in| CM
     A2[app: Radarr] -->|runs in| CM
     A1 -->|asks, never touches the host| M
 ```
 
 - A **manager** is a function; a **backend** is a tool; a server has at most one active backend for each manager. A manager that the server cannot support (no `ufw`, `firewalld` or `nftables` at all) is shown as unavailable, not as an error.
-- A manager can be **built in** or implemented by a **plugin**. The rule is not decided: reading state is a collector in the core; changing state is dangerous and a candidate for a plugin with explicit permissions and isolation (see the open questions).
+- A manager is **built into the core** in this series: reading state is a collector of the agent and changing state is a closed list of operations in the root helper (decided in #287, ARCH-3 and ARCH-4); **a plugin does not implement a manager**, because a plugin cannot be isolated enough for a firewall or an array. A plugin may add pages or interpret facts the core reports (ECO-6).
 - An **app** needs no plugin and no Regulus API. It is data (a manifest) plus containers. If an app needs something from the host, such as an open port or a VPN, it asks the matching manager; the app never touches the host itself.
 
 ## Managers
@@ -46,7 +45,7 @@ The first column of each row is the manager; the backends are the tools Regulus 
 
 | Manager | Backends (proposed) | Notes | Issue |
 |---|---|---|---|
-| **Containers** | Docker, Podman | The runtime of apps. The common format is the Compose specification. Kubernetes is out of scope for now. | #289 |
+| **Containers** | Docker (Podman is detected for display and not used) | The runtime of apps, installed on demand from the distribution's packages ([0737](decisions/ecosystem/apps/0737-apps-docker-detection-install-custom-apps-root-helper.md), ECO-3). The common format is the Compose specification. Kubernetes is out of scope for now. | #289 |
 | **Firewall** (of one server) | ufw, firewalld, nftables | nftables is the kernel layer; ufw and firewalld are front-ends on top of it, so they are not four equal choices. Regulus detects the one the distribution uses (ufw on Debian and Ubuntu, firewalld on RHEL and Fedora) and uses one per server. iptables is not supported. Docker and Podman also write firewall rules. Not the same as the firewall node of #284. | #290 |
 | **VPN** | Tailscale first, then WireGuard, NetBird or Headscale | Optional, never required (a mandatory overlay was rejected for Regulus Access). Tailscale runs on the host, so it is a backend, not an app. | #291 |
 | **Wake** | none to choose | Wake-on-LAN. A magic packet reaches only the local network, so the hub asks an agent on the same network to send it. A new state, *asleep*, next to offline. | #292 |
@@ -58,7 +57,7 @@ The first column of each row is the manager; the backends are the tools Regulus 
 | **UPS** | NUT | Clean shutdown, power-return wake-up. | #297 |
 | **System updates** | apt, dnf | The operating system's packages. **Not** Regulus's own updates ([updates](updates.md)). | #298 |
 | **Scheduled jobs** | systemd timers, cron | One list of what runs on a schedule on a server. | #299 |
-| **Virtual machines** | libvirt (KVM) | For what containers cannot do. A decision "build or not" first. | #300 |
+| **Virtual machines** | libvirt (KVM) | For what containers cannot do. A VM is a resource of the host's agent, not a node; console only in v1. | #300, #632 |
 
 The design of the model itself (what a manager is in code, how a backend is detected and chosen, built in or plugin, privileged actions, guards for dangerous operations) is #287.
 
@@ -128,21 +127,21 @@ These sections are the agreed design (each issue is linked in its heading). They
 
 ### Containers (#289)
 
-**Agreed.** Apps run in containers, and the runtime is a **backend**: **Docker** or **Podman**, one active per server (the rule of the model). The common format is the **Compose specification**. **Out of scope:** Kubernetes and Swarm, until someone needs them (#113 keeps the question).
+**Agreed.** Apps run in containers, and the runtime is a **backend**: **Docker**, one active per server (the rule of the model; **Podman** was a second choice in the first design and is detected for display and not used: [0737](decisions/ecosystem/apps/0737-apps-docker-detection-install-custom-apps-root-helper.md), ECO-3). The common format is the **Compose specification**. **Out of scope:** Kubernetes and Swarm, until someone needs them (#113 keeps the question).
 
-- **Rootful or rootless.** Docker is normally rootful; Podman can run **rootless**. Regulus runs containers **rootless with Podman when the server has Podman and a user to run them as**, and rootful Docker otherwise. The first is preferred because a container escape then lands in an unprivileged user. Which one is used is shown on the server and chosen by the administrator when both exist.
-> **Under review (2026-12-04, #731):** the maintainer dropped "apps stay isolated from the hub". The socket rule below is proposed to stay, and a standard app-to-hub channel is proposed next to it. Until #731 is agreed this section is the rule.
+- **Rootful.** Docker runs rootful and only the root helper talks to it. The first design preferred **rootless Podman** because a container escape would then land in an unprivileged user; it is **not built**, and Podman is not used (0737). It stays a possible second backend, not a plan.
+> **Agreed (2026-12-14, #731):** the first-phase rule "apps stay isolated from the hub" is dropped and replaced by a standard channel in both directions ([Apps](apps.md#how-the-hub-and-an-app-talk-731), [the decision](decisions/ecosystem/apps/0731-app-hub-channel-and-automatic-ntfy-setup.md)). **The socket rule below is unchanged:** the hub, the agent and every app never get the socket; what the hub needs to know about containers is the read-only `list` and `inspect` of the closed list.
 
-- **Privilege.** Access to the Docker socket is root. **The agent never gets the socket**, and neither does an app. Every container operation runs in the root helper of #60 as a **closed list**: list, inspect, start, stop, restart, logs, pull an image, `compose up` and `down` **for a project Regulus created** from a validated definition. There is no `docker run` with free flags. With rootless Podman the same list runs as the dedicated user instead of root.
+- **Privilege.** Access to the Docker socket is root. **The agent never gets the socket**, and neither does an app. Every container operation runs in the root helper of #60 as a **closed list**: list, inspect, start, stop, restart, logs, pull an image, `compose up` and `down` **for a project Regulus created** from a validated definition. There is no `docker run` with free flags.
 - **What an app can never ask for:** `privileged`, the host network, the host PID or IPC namespace, `cap_add` beyond a short list the manifest can name (`NET_BIND_SERVICE`), devices other than the ones a declared resource gives (a GPU), mounting the Docker or Podman socket, or mounting a path outside the volumes and resources it declared. The helper rejects the definition, not only the GUI.
 - **What the dashboard shows and does:** each container and its state, start, stop, restart, logs (the last lines, followed), CPU and memory, the image and whether a newer one exists. No shell into a container in this series (that is the node access design, [Web terminal and file browser](node-access.md)).
-- **What Regulus stores** for a container is the **record of #113**: identifier, runtime, image reference with its digest, the definition, the declared volumes, the restart policy and where it came from (an app, or found on the server). It never stores the data, and a container it did not create is **shown, not managed**.
+- **What Regulus stores** for a container is the **record of #113** (the format is left to the container design; how it reaches a redundant hub is the design issue [#1163](https://github.com/Stellatinus/Regulus/issues/1163)): identifier, runtime, image reference with its digest, the definition, the declared volumes, the restart policy and where it came from (an app, or found on the server). It never stores the data, and a container it did not create is **shown, not managed**.
 - **Firewall.** Docker writes its own rules and a published port can bypass the host firewall. The container manager reports the ports it publishes and the firewall manager (#290) shows them in their own group, "published by containers", so the picture is not wrong by omission.
-- **Installing the runtime.** Regulus **detects** Docker and Podman; it does not install them in this series. Installing a package is the system updates manager's work (#298) and would be a level 2 operation there.
+- **Installing the runtime.** Regulus **detects** Docker and **installs it on demand** from the distribution's own packages, with step-up, through the root helper (0737; the first design said it would not install it, and that part is replaced).
 
-This resolves the first item of #113: the container runtime is a backend chosen per server, Docker or Podman.
+This first resolved the first item of #113 as "Docker or Podman"; the container runtime is now **decided as Docker with Compose** (ECO-3, 0737; the maintainer's note on #113 of 2026-12-15).
 
-**Implementation issues.** (1) Detection and the observation of containers, read only, through the helper (M6). (2) The operation list and the definition validator (M6). (3) The containers section of a server in the dashboard, English and Italian (M6). (4) The ports a container publishes in the report (M6). (5) `[Test]` on a real server with Docker and with rootless Podman (M6).
+**Implementation issues.** (1) Detection and the observation of containers, read only, through the helper (M6). (2) The operation list and the definition validator (M6). (3) The containers section of a server in the dashboard, English and Italian (M6). (4) The ports a container publishes in the report (M6). (5) `[Test]` on a real server with Docker (the apps tests #741, #742 and #755 cover the install and the lifecycle; nothing was run yet).
 
 ### Firewall (#290)
 
@@ -161,7 +160,7 @@ This resolves the first item of #113: the container runtime is a backend chosen 
 
 ### VPN (#291)
 
-**Agreed.** An optional manager; Regulus never depends on a VPN (a mandatory overlay was rejected, [decisions](decisions.md), "Regulus Access: direction"). **Tailscale first**, because it runs on the host as `tailscaled` and is therefore a backend, not an app; **WireGuard** (`wg`) second; NetBird and Headscale only if someone needs them. **One active VPN backend per server.** A second one needs a reason and a decision.
+**Agreed.** An optional manager; Regulus never depends on a VPN (a mandatory overlay was rejected, [decisions](decisions/access/direction/0152-regulus-access-direction-not-final-epic.md), "Regulus Access: direction"). **Tailscale first**, because it runs on the host as `tailscaled` and is therefore a backend, not an app; **WireGuard** (`wg`) second; NetBird and Headscale only if someone needs them. **One active VPN backend per server.** A second one needs a reason and a decision.
 
 - **First operations (level 0 and 2).** Observe: connected or not, this server's overlay address, the peers (name, address, online), whether an exit node is in use. Operate (level 2, with the revert, because leaving or changing the exit node can cut the server off): **join** with an auth key, **leave**, **choose or clear the exit node**. **Stays on the command line:** access rules (ACLs), Tailscale SSH, `serve` and `funnel`, subnet routing, key rotation: they decide who can reach what, and that belongs in the VPN's own admin console.
 - **The auth key.** It is a secret that lets a machine join a network. The administrator enters it **once** in a form; the hub holds it **encrypted with `secret.key`**, sends it to the agent over the mTLS stream in the `join` operation, and **forgets it after the operation**: it is never returned by the API, never written to the audit log (which records "joined with a key", not the key) and never logged. A key with an expiry or a single use is recommended on the form. There is no stored "reference" to a key in the first version.
@@ -266,7 +265,9 @@ This resolves the first item of #113: the container runtime is a backend chosen 
 - **Reboot.** **Never automatic by default.** The page says a reboot is needed; an administrator may allow a reboot **inside the window**, one server at a time, and the apps on it restart by their restart policy (the container manager, #289). A server that hosts the **hub** is rebooted last and only after the administrator confirms: the dashboard goes away for a moment.
 - **A Regulus-aware rule.** The manager **never upgrades the `regulus` package** (Regulus updates itself, or the administrator installs it with `install.sh`; a package manager replacing it would break the update helper's record, #254), **holds** `regulus`, and **warns before upgrading** the container runtime (`docker-ce`, `podman`), the kernel and `systemd`, naming the apps that would restart. The administrator can accept the warning per update.
 
-**What was built (#451, 2026-12-02).** Observe and apply for **apt**, with decisions taken by the maintainer that differ from the list above: the apply is **not** tied to the maintenance window (the window advises in the confirmation dialog, which every apply needs), there is **no reboot** (the page says a restart is required), the three fixed operations are as agreed, and there is no manager for installing programs (that is left to the app catalog). It lives on the Updates page, not on a page of its own, next to Regulus Mesh ([Updates](updates.md#system-packages-apt-451)). Not built: dnf, the warnings for the container runtime and the kernel, and the rule that never upgrades the `regulus` package.
+**What was built (#451, 2026-12-02).** Observe and apply for **apt**, with decisions taken by the maintainer that differ from the list above: the apply is **not** tied to the maintenance window (the window advises in the confirmation dialog, which every apply needs), the three fixed operations are as agreed, and there is no manager for installing programs (that is left to the app catalog). It lives on the Updates page, not on a page of its own, next to Regulus Mesh ([Updates](updates.md#system-packages-apt-451)). Not built: dnf, the warnings for the container runtime and the kernel, and the rule that never upgrades the `regulus` package.
+
+**The reboot (#452, 2026-12-15).** The restart is the node power of [#705](node-power.md), not an apt operation: the **Restart** button of the node window runs `system.reboot` through the fixed-operation root helper. It shows the **restart required** reason from apt, the **maintenance window** (which advises and never blocks), and the **apps that stop**. One server is restarted at a time, and the server that runs the hub is restarted last, after a second confirmation. It is never automatic. This closes the "no reboot" line of #451; the window still does not block, as for an apply.
 
 **Implementation issues.** (1) The apt observation (pending, security, reboot) (backlog). (2) The window shared with Regulus's own updates (backlog). (3) The apply operations and the one-by-one run (backlog). (4) The warnings for the runtime and the kernel (backlog). (5) dnf (backlog). (6) The section, English and Italian.
 
@@ -283,38 +284,39 @@ This resolves the first item of #113: the container runtime is a backend chosen 
 
 **Implementation issues.** (1) Observation of timers and the cron listing (backlog). (2) The list in the dashboard and the console, English and Italian (backlog). (3) Regulus-owned jobs for managers: the unit writer (backlog, with #295). (4) `job_failed` and `job_missed` conditions (with alerts). (5) Hub-side jobs shown in the same list (backlog).
 
-### Virtual machines (#300)
+### Virtual machines (#300, #632)
 
-**Decision: do not build, for now.** The question was whether virtual machines (libvirt with KVM) are needed, or whether containers and a separate node are enough. They are enough for what the project is for today:
+**Decision: build them, after the first stable release (#632, 2026-12-14).** The earlier decision of #300 was "do not build, for now"; the maintainer has now decided that VMs are wanted, in the **Backlog**. The full design is [Virtual machines](virtual-machines.md); this section keeps the place of the manager in the list.
 
-- A **container** covers the software the apps list needs (Plex, Radarr, Sonarr, TriliumNext, Jellyfin, Pi-hole…). What a container cannot do is another **operating system**, a Windows guest or a **router appliance**; those are rare for a home or small-office server and have a good answer in a **separate small machine** that Regulus manages as a node, like any other.
-- A virtual machine is a **large surface**: disks (the storage manager), networks and bridges (the firewall manager), backups of VM disks (the backup manager), live resources, hardware passthrough, and an image catalog. Each of those is already a manager that is not built yet; adding VMs first would multiply the work of all of them.
-- Nothing in the design **assumes containers are the only workload**: the container record of #113 says "machine or container", the managers are one list, and VM support can be added later as one more manager with libvirt as its backend and the same model (observe first, level 2 and 3 guards).
-
-**Revisit when:** someone needs a guest that no container or machine can replace, **and** the storage manager (#293), the firewall manager (#290) and the backup manager (#295) exist, because a VM is built on all three. There is **no implementation issue** and no milestone. A server without virtualization support (no `/dev/kvm`) would show it, if the manager is ever built.
+- **A VM is not a node.** The host's agent creates and controls it; no agent is installed inside the guest. The hub reaches it through the host, like a container.
+- **Backend: libvirt with KVM.** Observe first, then start/stop/delete and the console, then create from a signed image. The console (VNC or serial) is the only way to see and type inside the guest in v1; there is no guest agent.
+- **No hardware passthrough** in the initial scope. Disks and networks use the libvirt defaults in v1; the storage manager (#293), the firewall manager (#290) and the backup manager (#295) own the rest later, and the redundancy of #113 covers copies.
+- **Backlog, after `1.0.0`.** The implementation issues are listed in [Virtual machines](virtual-machines.md#order-of-the-work-and-the-implementation-issues); none has a milestone yet. A server without `/dev/kvm` shows the manager as unavailable, with the reason.
 
 
 ## What exists and what does not
 
+*Read from the code and the issues on 2026-12-15. "Built" means the code exists and is tested without a real machine; **nothing here is verified on a real system** (ENG-1; the `[Test]` issues are open).*
+
 | Part | Issue | Status |
 |---|---|---|
-| Vocabulary: plugin, manager, backend, app | #286 | **decided** (this page, the glossary, [decisions](decisions.md)); not in any code or UI string yet |
-| Model of managers and backends | #287 | scope agreed, not implemented |
-| Apps: manifest, catalog, lifecycle | #288 | design agreed ([Apps](apps.md)), not implemented |
-| Container manager (Docker, Podman) | #289 | scope agreed, not implemented |
-| Firewall, VPN, wake | #290, #291, #292 | scope agreed, not implemented |
-| Storage, shares, backup, reverse proxy, UPS, system updates, scheduled jobs, virtual machines | #293 to #300 | scope agreed (#300: not built), backlog (no milestone) |
-| First apps | #301 | backlog |
+| Vocabulary: plugin, manager, backend, app | #286 | **decided** (this page, the glossary, [decisions](decisions.md)); the words are used in the docs, not in UI strings |
+| Model of managers and backends | #287 | **decided**; not built as a common contract (`ManagerState` is not in the protocol); the helpers of apps, packages and power each keep a closed list, as the model asks |
+| Apps: manifest, catalog, lifecycle | #288 | **first slice built** ([Apps](apps.md), `internal/apps`): the manifest and its validator, custom apps, install, start, stop, restart, update and remove on the hub's server and on a connected node, and reading the signed index of Regulus-Apps; not verified on a real Docker or a real signed index |
+| Container manager | #289 | **Docker only** (0737); detection and installation on demand are built; the container list, volumes, networks and images are the epic #499 and not built |
+| Firewall, VPN | #290, #291 | scope agreed, **not built** (nothing in the code changes `ufw`, `firewalld`, `nftables` or Tailscale; the inventory only reads the firewall's state) |
+| Wake | #292 | scope agreed, **not built**: only restart and shutdown exist (#705, #452); switching a node on is [#706](https://github.com/Stellatinus/Regulus/issues/706) |
+| System updates | #298, #451 | the observation and the fixed operations with apt are **built** (`internal/apt`); dnf is not |
+| Storage, shares, backup, reverse proxy, UPS, scheduled jobs | #293, #294, #295, #296, #297, #299 | scope agreed, backlog (no milestone), **not built** (the hub's own backup, #253, is a different thing) |
+| Virtual machines (libvirt/KVM) | #300, #632 | design agreed (#632), not built, backlog (no milestone) |
+| First apps | #301 | backlog: the only open sub-issue of the epic; the catalog entries are chosen after the manifest exists |
 
 Milestones: the model, the apps, the container manager and the three managers named by the maintainer (firewall, VPN, wake) are in **M6**, because they define how plugins are used and need #261 (what a plugin can do) first. The other managers have no milestone yet.
 
 ## Open questions
 
-1. **Built in or plugin**, for the part of a manager that changes state. One rule for all managers is the goal (#287).
-2. **Privileged actions.** Changing a firewall, an array or the Docker socket needs root. Whether this uses the root helper of the updates or a `sudoers.d` rule is open in #60; access to the Docker socket is equivalent to root and needs its own answer (#289).
-3. **Guards.** An operation that can cut the administrator off (a firewall rule) or destroy data (an array) needs a guard: confirmation, a delay, an automatic revert, the audit log. What each manager must have is open (#287).
-4. **Observe or manage**, manager by manager. RAID proposes *observe first* (#285).
-5. **Isolation of plugins** that implement a manager (#267) and the permissions they ask for (#261).
-6. **Overlap with node-type capabilities.** A *manager* is something a server does; a *capability* (#104, #169) is what a node type is expected to do. Whether a node type enables managers by default is not decided.
-7. **Two issues on backup** (#166, #253) and one manager (#295): one mechanism or three.
-8. **Italian labels.** The proposal is *gestione* for manager (for example "gestione firewall"), and *backend* and *app* unchanged. They are in the [glossary](glossary.md) and are not final.
+*Closed since the first version of this page:* built in or plugin (built in, #287); privileged actions (the root helper with a closed list, never `sudoers.d`, ARCH-3 and ARCH-4; the Docker socket never leaves the helper, ECO-3); guards (four levels, #287); observe or manage (each manager's section says which); isolation of a plugin that implements a manager (a plugin does not implement one).
+
+1. **Overlap with node-type capabilities.** A *manager* is something a server does; a *capability* (#104, #169) is what a node type is expected to do. Whether a node type enables managers by default is not decided.
+2. **Two issues on backup** (#166, #253) and one manager (#295): one mechanism or three.
+3. **Italian labels.** The proposal is *gestione* for manager (for example "gestione firewall"), and *backend* and *app* unchanged. They are in the [glossary](glossary.md) and are not final.

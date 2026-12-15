@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { Button, StatusBadge } from "../components";
@@ -290,18 +290,27 @@ export const MESH_PHASE: Record<string, number> = { pending: 12, offered: 40, in
 // The last rollout stays on the hub, and it may have been to an older target, so
 // "updated" is shown only when the version the server reports is the one the
 // hub runs now (#695): the state shown is the reported one, not the recorded one.
+// The last rollout stays on the hub; show it while it runs, and briefly after
+// it ends, then dismiss it cleanly instead of staying stuck at 100% (#958).
+const MESH_DONE_GRACE_MS = 30 * 1000;
+
 export function MeshProgress({ agentId, rollout, reportedVersion }: { agentId: string; rollout: RolloutStatus | null; reportedVersion?: string }) {
   const t = useT();
   const mine = (Array.isArray(rollout?.agents) ? rollout.agents : []).find((a) => a.id === agentId);
   const pct = mine ? MESH_PHASE[mine.status] : undefined;
-  // The last rollout stays on the hub; show it while it runs, and when it
-  // ended within five minutes before this page was opened or after, not for ever.
-  const [opened] = useState(() => Date.now());
-  const recent =
-    rollout?.state === "running" ||
-    (rollout?.finished_at != null && Date.parse(rollout.finished_at) >= opened - 5 * 60 * 1000);
+  const finishedAt = rollout?.finished_at != null ? Date.parse(rollout.finished_at) : NaN;
+  const [now, setNow] = useState(() => Date.now());
+  const running = rollout?.state === "running";
+  useEffect(() => {
+    if (running || Number.isNaN(finishedAt)) return;
+    const remaining = finishedAt + MESH_DONE_GRACE_MS - Date.now();
+    if (remaining <= 0) return;
+    const id = window.setTimeout(() => setNow(Date.now()), remaining);
+    return () => window.clearTimeout(id);
+  }, [running, finishedAt]);
+  const recent = running || (!Number.isNaN(finishedAt) && finishedAt + MESH_DONE_GRACE_MS > now);
   if (!mine || pct === undefined || !recent) return null;
-  if (rollout?.state !== "running" && mine.status === "updated" && reportedVersion !== undefined && reportedVersion !== rollout?.target) return null;
+  if (!running && mine.status === "updated" && reportedVersion !== undefined && reportedVersion !== rollout?.target) return null;
   const failed = mine.status === "failed";
   return (
     <div className="update-progress-box" role="status" aria-label={t("updates.mesh.progress")}>

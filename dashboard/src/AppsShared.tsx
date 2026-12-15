@@ -18,6 +18,9 @@ const ERROR_CODES = new Set([
   "not_found",
   "bad_name",
   "already_installed",
+  "up_to_date",
+  "update_confirm_required",
+  "update_rolled_back",
   "confirm_required",
   "node_offline",
   "agent_too_old",
@@ -43,6 +46,10 @@ const HELPER_CODES = new Set([
   "apps_unsafe_dir",
   "apps_timeout",
   "apps_runtime_not_ready",
+  "apps_not_verified",
+  "apps_checksum",
+  "apps_update_rolled_back",
+  "apps_custom_app",
 ]);
 
 // appsErrorText is the text of a refusal of the apps in the language of the
@@ -51,12 +58,20 @@ const HELPER_CODES = new Set([
 export function appsErrorText(t: T, err: unknown): { text: string; output: string } {
   if (err instanceof ApiError && err.code) {
     const output = String(err.args?.output ?? "");
+    const params = {
+      missing: String(err.args?.missing ?? ""),
+      message: err.message,
+      app: String(err.args?.app ?? ""),
+      from: String(err.args?.from ?? ""),
+      to: String(err.args?.to ?? ""),
+      reason: String(err.args?.reason ?? ""),
+    };
     if (err.code === "helper_failed") {
       const h = String(err.args?.helper_code ?? "");
-      if (HELPER_CODES.has(h)) return { text: t(`apps.error.helper.${h}` as MessageKey), output };
+      if (HELPER_CODES.has(h)) return { text: t(`apps.error.helper.${h}` as MessageKey, params), output };
       return { text: t("apps.error.helper_failed", { detail: err.message }), output };
     }
-    if (ERROR_CODES.has(err.code)) return { text: t(`apps.error.${err.code}` as MessageKey, { missing: String(err.args?.missing ?? ""), message: err.message }), output };
+    if (ERROR_CODES.has(err.code)) return { text: t(`apps.error.${err.code}` as MessageKey, params), output };
   }
   return { text: apiErrorText(t, err), output: "" };
 }

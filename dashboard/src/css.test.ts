@@ -58,3 +58,32 @@ describe("styles/", () => {
     }
   });
 });
+
+// The automation designer (docs/automations-designer.md) is drawn from regulus-console-v4.html with
+// the dashboard's tokens: no colour of its own in the stylesheet, every theme has a value for the
+// board's tokens (#476).
+describe("the automation designer's colours", () => {
+  const flow = (): string => {
+    const css = shellCss();
+    const start = css.indexOf("/* ---------- The automation designer, as regulus-console-v4.html draws it");
+    expect(start).toBeGreaterThanOrEqual(0);
+    return css.slice(start, css.indexOf("---------- the dry run", start));
+  };
+
+  it("uses tokens: no hex colour in flow.css but the white of a hovered cta", () => {
+    const body = flow().replace(/\/\*[\s\S]*?\*\//g, "");
+    const hex = [...body.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+    expect(hex.filter((h) => h.toLowerCase() !== "#ffffff")).toEqual([]);
+  });
+
+  it("gives the board a value in the dark, the light and the two other dark themes", () => {
+    const css = stylesheet();
+    expect(rule(css, ":root")).toContain("--canvas: #101319");
+    expect(rule(css, ":root")).toContain("--canvas-dot:");
+    expect(rule(css, ':root[data-theme="light"]')).toContain("--canvas:");
+    expect(rule(css, ':root[data-theme="light"]')).toContain("--canvas-dot:");
+    expect(rule(css, ':root:not([data-theme="dark"])')).toContain("--canvas:");
+    expect(rule(css, ':root[data-theme="dark"][data-style="obsidian"]')).toContain("--canvas:");
+    expect(rule(css, ':root[data-theme="dark"][data-style="slate"]')).toContain("--canvas:");
+  });
+});

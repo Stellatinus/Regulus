@@ -4,7 +4,7 @@ The **Inventory** tab of a server's window shows what the server's agent read ab
 
 ## Who sees it
 
-The tab, and the two API routes behind it, need the permission **`inventory.system`**. The built-in `admin` has it; `operator` and `viewer` do not. A custom role may be given it alone: such a role sees the inventory of a server and nothing else (not even the list of servers through `/api/agents`). `inventory.read` is unchanged and still covers only the disks and their serial numbers ([Disks](disks.md)); the reason for a second permission is in [decisions](decisions.md), "Server inventory".
+The tab, and the two API routes behind it, need the permission **`inventory.system`**. The built-in `admin` has it; `operator` and `viewer` do not. A custom role may be given it alone: such a role sees the inventory of a server and nothing else (not even the list of servers through `/api/agents`). `inventory.read` is unchanged and still covers only the disks and their serial numbers ([Disks](disks.md)); the reason for a second permission is in [decisions](decisions/node-ops/inventory/0062-server-inventory-new-permission-fingerprint-hub-keeps-last.md), "Server inventory".
 
 Every read and every refresh is written to the audit log (`inventory_read` with the state it served, `inventory_refresh` with its outcome), in the **Nodes** group.
 
@@ -46,6 +46,10 @@ Through an ordinary update: the hub applies migration 0028 (`agent_inventory`) w
 
 - `GET /api/agents/{id}/inventory` answers `{agent, connected, state, can_refresh, inventory_version?, trigger?, collected_at, received_at, snapshot}`; `state` is `reported`, `not_reported` or `offline`; `snapshot` is the agent's `InventorySnapshot` in JSON (proto field names, 64-bit numbers as strings), or `null`.
 - `POST /api/agents/{id}/inventory/refresh` (body `{}`) asks the agent for a new one and answers like the GET once it arrived. Errors: `404` `inventory_unavailable`, `409` `inventory_offline`, `inventory_update_only`, `inventory_not_supported`, `502` `inventory_failed`, `504` `inventory_timeout` (two minutes).
+
+## Security facts for Security Posture (#721, design only)
+
+**Agreed on 2026-12-14, not built.** The Security Posture plugin needs a few facts this page does not collect. Facts already on this page (accounts with UID 0, members of the administrator groups, the firewall, the listening ports, the pending updates) are **not collected again**; the new ones are the effective `sshd` settings (`sshd -T`, by the root helper, read only), the **number** of authorised keys per account, whether `unattended-upgrades` is on, and a **count** of failed logins in 24 hours. No key, hash, name or address leaves the server, and an agent that does not report them is shown as "not reported". Disk encryption, time synchronisation and the kernel version are not part of the first phase. See [the decision](decisions/node-ops/inventory/0721-security-collectors-for-security-posture.md).
 
 ## Not done yet
 

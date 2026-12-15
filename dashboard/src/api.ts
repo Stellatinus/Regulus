@@ -1,4 +1,5 @@
 import { detectLanguage, translate, type MessageKey } from "./i18n";
+import type { PasskeyCreationOptions, PasskeyRequestOptions } from "./passkeys";
 import { toMetricsPoints } from "./shapes";
 
 // Agent as returned by GET /api/agents (see internal/hub/api.go).
@@ -94,6 +95,13 @@ export interface UnitProblem {
 // User as returned by the authentication endpoints (see internal/auth).
 export interface User {
   username: string;
+  // The profile, only in the Accounts list (GET /api/users, #900): the names,
+  // the email and whether there is a picture.
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  has_picture?: boolean;
+  picture_version?: number;
   role: Role;
   // What the role allows (see PERMISSIONS in internal/auth); use can().
   permissions?: string[];
@@ -114,9 +122,13 @@ export const can = (user: User | undefined, permission: string): boolean =>
 export interface Me {
   setup_required: boolean;
   user: User | null;
+  // The hub has a public URL, so the sign-in page can offer a passkey.
+  passkeys_available?: boolean;
   // The hub requires two-factor authentication from this user, who has not set
   // it up: only the two-factor endpoints work until then.
   two_factor_setup_required?: boolean;
+  // Maximum step-up confirmation duration in seconds (0 = until sign-out).
+  step_up_max_seconds?: number;
 }
 
 // ApiError is thrown for any non-2xx answer, for a 2xx answer that is not JSON
@@ -244,6 +256,8 @@ const HUB_ERROR_CODES = new Set([
   "plugin_bad_params",
   "plugin_op_unavailable",
   "step_up_not_available_to_tokens",
+  "step_up_window_invalid",
+  "step_up_duration_invalid",
   "not_available_to_tokens",
   "invalid_token",
   "token_rate_limited",
@@ -259,6 +273,8 @@ const HUB_ERROR_CODES = new Set([
   "token_no_expiry_forbidden",
   "token_expiry_invalid",
   "token_limit",
+  "token_note_invalid",
+  "token_revoked",
   "user_not_found",
   "session_not_found",
   "role_not_found",
@@ -279,6 +295,18 @@ const HUB_ERROR_CODES = new Set([
   "two_factor_not_started",
   "two_factor_mandatory",
   "two_factor_unavailable",
+  "passkey_unavailable",
+  "passkey_required",
+  "last_passkey",
+  "passkey_not_found",
+  "passkey_expired",
+  "passkey_verification",
+  "passkey_clone",
+  "passkey_failed",
+  "passkey_name_invalid",
+  "passkey_limit",
+  "passkey_exists",
+  "passkey_policy_invalid",
   "reauth_required",
   "internal_error",
   "invalid_json",
@@ -685,6 +713,17 @@ export interface NodePower {
   by?: string;
   at?: string;
   is_hub?: boolean;
+  // A system update asks for a restart (#452).
+  reboot_required?: boolean;
+  // The maintenance window of the update settings, when one is set.
+  window?: { start: string; end: string; open: boolean };
+  // The apps that stop with the server; apps_reported is false when the node
+  // has not reported them (an older agent, or no report yet).
+  apps?: { id: string; title?: string; status?: string }[];
+  apps_reported?: boolean;
+  // Why Restart is disabled while Shut down is not: another_restart (one
+  // server at a time) or hub_last (the hub's own server is restarted last).
+  restart_blocked?: "another_restart" | "hub_last";
 }
 
 export const fetchNodePower = (id: string, signal?: AbortSignal) =>
@@ -880,6 +919,81 @@ export const loginTwoFactor = (pendingToken: string, code: string) =>
   request<LoginResult>("POST", "/api/auth/login/two-factor", {
     pending_token: pendingToken,
     code,
+  });
+
+// A passkey and the state of the signed-in user's passkeys (GET
+// /api/account/passkeys, #50).
+export interface Passkey {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+  transports: string[];
+  backup_eligible: boolean;
+  backup_state: boolean;
+}
+
+export interface PasskeyStatus {
+  // False when the hub has no public_url with HTTPS: the feature is hidden.
+  available: boolean;
+  policy: PasskeyPolicy;
+  rp_id?: string;
+  origin?: string;
+  passkeys: Passkey[];
+  // The policy makes a passkey the way this user must sign in.
+  requires_passkey: boolean;
+}
+
+// The options of a passkey ceremony and the one-time token that binds them.
+export interface PasskeyCeremony {
+  ceremony: string;
+  public_key: PasskeyCreationOptions;
+}
+
+export interface PasskeyRequestCeremony {
+  ceremony: string;
+  public_key: PasskeyRequestOptions;
+}
+
+export const fetchPasskeys = (signal?: AbortSignal) =>
+  request<PasskeyStatus>(
+    "GET",
+    "/api/account/passkeys",
+    undefined,
+    signal,
+  );
+
+// Adding or removing a passkey needs a recent proof of the password: the
+// dashboard asks for it when the hub answers reauth_required.
+export const beginPasskeyRegistration = () =>
+  request<PasskeyCeremony>("POST", "/api/account/passkeys/options", {});
+
+export const finishPasskeyRegistration = (
+  ceremony: string,
+  name: string,
+  credential: unknown,
+) =>
+  request<Passkey>("POST", "/api/account/passkeys", {
+    ceremony,
+    name,
+    credential,
+  });
+
+export const removePasskey = (id: string) =>
+  request<void>(
+    "DELETE",
+    `/api/account/passkeys/${encodeURIComponent(id)}`,
+    {},
+  );
+
+// Signing in with a passkey needs no login and no username.
+export const beginPasskeyLogin = () =>
+  request<PasskeyRequestCeremony>("POST", "/api/auth/passkey/options", {});
+
+export const finishPasskeyLogin = (ceremony: string, credential: unknown) =>
+  request<LoginResult>("POST", "/api/auth/passkey/login", {
+    ceremony,
+    credential,
   });
 
 export const setupAdmin = (
@@ -1159,6 +1273,7 @@ export interface BackupStatus {
   schedule: { enabled: boolean; time: string; keep: number };
   passphrase_set: boolean;
   postgres: boolean;
+  updates_enabled?: boolean;
   last?: { at: string; ok: boolean; file?: string; size?: number };
   next?: string;
   files: KeptBackup[];
@@ -1204,6 +1319,7 @@ export interface ApiToken {
   id: number;
   owner: string;
   name: string;
+  note: string;
   prefix: string;
   permissions: string[];
   created_at: string;
@@ -1232,6 +1348,7 @@ export const fetchTokens = (all = false, signal?: AbortSignal) =>
 
 export interface NewToken {
   name: string;
+  note?: string;
   permissions: string[];
   // Days; ignored with noExpiry.
   expiresInDays?: number;
@@ -1243,6 +1360,7 @@ export interface NewToken {
 export const createToken = (t: NewToken) =>
   request<ApiToken & { token: string }>("POST", "/api/tokens", {
     name: t.name,
+    note: t.note ?? "",
     permissions: t.permissions,
     ...(t.noExpiry
       ? { no_expiry: true }
@@ -1252,6 +1370,17 @@ export const createToken = (t: NewToken) =>
 export const revokeToken = (id: number) =>
   request<void>("DELETE", `/api/tokens/${id}`, {});
 
+export const updateToken = (id: number, name: string, note: string) =>
+  request<ApiToken>("PATCH", `/api/tokens/${id}`, { name, note });
+
+export const rotateToken = (id: number, graceHours = 24) =>
+  request<ApiToken & { token: string }>("POST", `/api/tokens/${id}/rotate`, {
+    grace_hours: graceHours,
+  });
+
+export const revokeAllTokens = (username: string) =>
+  request<{ revoked: number }>("POST", `/api/users/${encodeURIComponent(username)}/tokens/revoke`, {});
+
 export const changePassword = (currentPassword: string, newPassword: string) =>
   request<void>("POST", "/api/account/password", {
     current_password: currentPassword,
@@ -1259,13 +1388,25 @@ export const changePassword = (currentPassword: string, newPassword: string) =>
   });
 
 // reauthenticate proves the password (and the code, with two-factor on) again
-// for this session; sensitive actions then work for a few minutes.
-export const reauthenticate = (password: string, code?: string) =>
-  request<{ reauth_until: string }>(
-    "POST",
-    "/api/account/reauth",
-    code ? { password, code } : { password },
-  );
+// for this session; sensitive actions then work for the chosen duration
+// (capped by the administrator's step-up maximum).
+export const reauthenticate = (
+  password: string,
+  code?: string,
+  opts?: { duration_seconds?: number; until_logout?: boolean },
+) => {
+  const body: {
+    password: string;
+    code?: string;
+    duration_seconds?: number;
+    until_logout?: boolean;
+  } = { password };
+  if (code) body.code = code;
+  if (opts?.until_logout) body.until_logout = true;
+  else if (opts?.duration_seconds && opts.duration_seconds > 0)
+    body.duration_seconds = opts.duration_seconds;
+  return request<{ reauth_until: string }>("POST", "/api/account/reauth", body);
+};
 
 export const fetchSessions = (signal?: AbortSignal) =>
   request<SessionInfo[]>("GET", "/api/account/sessions", undefined, signal);
@@ -1307,7 +1448,7 @@ export interface TwoFactorStatus {
   recovery_codes_left: number;
 }
 
-export type TwoFactorPolicy = "off" | "admins" | "all";
+export type TwoFactorPolicy = "off" | "admins" | "all" | "roles";
 
 export interface TwoFactorSetup {
   secret: string;
@@ -1352,18 +1493,30 @@ export const resetUserTwoFactor = (username: string) =>
     {},
   );
 
+// PasskeyPolicy is who must sign in with a passkey instead of the password.
+export type PasskeyPolicy = "off" | "admins";
+
 export interface SecuritySettings {
   two_factor_policy: TwoFactorPolicy;
+  two_factor_roles?: string[];
   two_factor_available: boolean;
+  passkey_policy: PasskeyPolicy;
+  // False without public_url: the policy cannot require a passkey then.
+  passkeys_available: boolean;
+  // Maximum step-up confirmation duration in seconds (0 = until sign-out).
+  step_up_max_seconds?: number;
 }
 
 export const fetchSecurity = (signal?: AbortSignal) =>
   request<SecuritySettings>("GET", "/api/settings/security", undefined, signal);
 
-export const saveSecurity = (policy: TwoFactorPolicy) =>
-  request<SecuritySettings>("PUT", "/api/settings/security", {
-    two_factor_policy: policy,
-  });
+// saveSecurity changes security settings; a field that is absent stays as it is.
+export const saveSecurity = (change: {
+  two_factor_policy?: TwoFactorPolicy;
+  two_factor_roles?: string[];
+  passkey_policy?: PasskeyPolicy;
+  step_up_max_seconds?: number;
+}) => request<SecuritySettings>("PUT", "/api/settings/security", change);
 
 export interface TerminalHTTPSettings {
   terminal_over_http: boolean;
@@ -1885,6 +2038,186 @@ export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
     signal,
   ).then((r) => r.disks);
 
+export type DiskLifecycleStatus = "active" | "not_seen" | "retired" | "failed";
+
+export interface DiskLifecycleRecord extends Disk {
+  status: DiskLifecycleStatus;
+  purchase_date?: string;
+  price_cents?: number;
+  currency?: string;
+  warranty_end?: string;
+  notes?: string;
+  retired_at?: string;
+  updated_at?: string;
+  updated_by?: string;
+  power_on_hours?: number;
+  age_days: number;
+}
+
+export interface DiskEvent {
+  id: number;
+  at: string;
+  key: string;
+  event: string;
+  agent_id?: string;
+  from_agent?: string;
+  to_agent?: string;
+  actor?: string;
+  note?: string;
+}
+
+export interface DiskReports {
+  total_disks: number;
+  active_disks: number;
+  not_seen_disks: number;
+  retired_disks: number;
+  failed_disks: number;
+  avg_lifetime_days: number;
+  replacement_rate_per_year: number;
+  projected_replacements_next_year: number;
+  total_spent_cents: number;
+  priced_disks: number;
+  avg_price_cents: number;
+  projected_cost_next_year_cents: number;
+  currency: string;
+  is_estimate: boolean;
+}
+
+export interface DisksLifecycleResponse {
+  disks: DiskLifecycleRecord[];
+  reports: DiskReports;
+}
+
+export const fetchAllDisks = (signal?: AbortSignal) =>
+  request<DisksLifecycleResponse>("GET", "/api/disks", undefined, signal);
+
+export const fetchDiskEvents = (key: string, signal?: AbortSignal) =>
+  request<{ key: string; events: DiskEvent[] }>(
+    "GET",
+    `/api/disks/${encodeURIComponent(key)}/events`,
+    undefined,
+    signal,
+  ).then((r) => r.events);
+
+export const updateDiskLifecycle = (
+  key: string,
+  body: {
+    status?: DiskLifecycleStatus;
+    purchase_date?: string;
+    price_cents?: number;
+    currency?: string;
+    warranty_end?: string;
+    notes?: string;
+    note?: string;
+  },
+) => request<{ ok: boolean }>("PATCH", `/api/disks/${encodeURIComponent(key)}`, body);
+
+export interface DiskIOTotal {
+  key: string;
+  agent: string;
+  device: string;
+  read_bytes: number;
+  write_bytes: number;
+  read_ios: number;
+  write_ios: number;
+  updated_at: string;
+}
+
+export interface ServiceIO {
+  agent: string;
+  unit: string;
+  disk_key: string;
+  device: string;
+  read_bytes: number;
+  write_bytes: number;
+}
+
+export interface ServiceSpace {
+  agent: string;
+  unit: string;
+  path: string;
+  kind: string;
+  mount_point: string;
+  fs_type: string;
+  device: string;
+  disk_key?: string;
+  bytes: number;
+  status: string;
+  collected_at: string;
+}
+
+export interface AgentDiskUsageResponse {
+  agent: string;
+  cgroup_io_state: string;
+  usage_version?: number;
+  reported_at?: string;
+  space_collected_at?: string;
+  services_io_truncated?: boolean;
+  services_space_truncated?: boolean;
+  disks: DiskIOTotal[];
+  services_io: ServiceIO[];
+  services_space: ServiceSpace[];
+}
+
+export interface DiskIOPoint {
+  at: string;
+  read_bytes: number;
+  write_bytes: number;
+  read_ios?: number;
+  write_ios?: number;
+}
+
+export interface DiskIOHistoryResponse {
+  key: string;
+  agent: string;
+  device: string;
+  source: "smart" | "kernel" | string;
+  points: DiskIOPoint[];
+}
+
+export interface AgentCgroupState {
+  agent: string;
+  cgroup_io_state: string;
+  reported_at?: string;
+  space_collected_at?: string;
+}
+
+export interface DiskUsageRankingResponse {
+  period: string;
+  from: string;
+  to: string;
+  agents: AgentCgroupState[];
+  ranking: ServiceIO[];
+  services_space: ServiceSpace[];
+}
+
+export const fetchAgentDiskUsage = (id: string, signal?: AbortSignal) =>
+  request<AgentDiskUsageResponse>("GET", `/api/agents/${encodeURIComponent(id)}/disk-usage`, undefined, signal);
+
+export const fetchDiskIOHistory = (
+  key: string,
+  params?: { from?: string; to?: string; points?: number },
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams({ key });
+  if (params?.from) q.set("from", params.from);
+  if (params?.to) q.set("to", params.to);
+  if (params?.points) q.set("points", String(params.points));
+  return request<DiskIOHistoryResponse>("GET", `/api/disks/io/history?${q.toString()}`, undefined, signal);
+};
+
+export const fetchDiskUsageRanking = (
+  params?: { period?: "1h" | "24h" | "7d" | "30d"; agent?: string; disk?: string },
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams();
+  if (params?.period) q.set("period", params.period);
+  if (params?.agent) q.set("agent", params.agent);
+  if (params?.disk) q.set("disk", params.disk);
+  const qs = q.toString();
+  return request<DiskUsageRankingResponse>("GET", `/api/disks/usage/ranking${qs ? `?${qs}` : ""}`, undefined, signal);
+};
+
 // The inventory of a server (GET /api/agents/{id}/inventory, needs
 // inventory.system, #62). `snapshot` is the agent's InventorySnapshot in the
 // protobuf JSON form: field names as in proto/regulus/agent/v1/agent.proto,
@@ -2082,6 +2415,7 @@ export interface StoreSource {
 export interface StorePermission {
   id: string;
   description: string;
+  description_i18n?: { en: string; it?: string };
 }
 
 export interface StoreVersion {
@@ -2093,6 +2427,8 @@ export interface StoreVersion {
   permissions?: StorePermission[];
   provides?: string[];
   needs?: Array<string | { capability: string; optional?: boolean }>;
+  // Non-optional needs no installed plugin provides (#518); absent on an older hub.
+  unmet_needs?: string[];
   yanked: boolean;
 }
 
@@ -2100,11 +2436,12 @@ export interface StorePlugin {
   id: string;
   name: string;
   description?: string;
+  description_i18n?: { en: string; it?: string };
   source: string;
   homepage?: string;
   kind?: string;
   audience?: string;
-  installed: { version: string } | null;
+  installed: { version: string; previous?: string; pinned?: boolean } | null;
   latest: string | null;
   versions: StoreVersion[];
 }
@@ -2125,6 +2462,15 @@ export interface StoreAppVersion {
   images: string[];
   permissions: string[];
   yanked: boolean;
+  update?: { confirm?: boolean };
+}
+
+export interface StoreAppInstallation {
+  node: string;
+  name: string;
+  hub?: boolean;
+  version: string;
+  confirm_update?: boolean;
 }
 
 export interface StoreApp {
@@ -2137,6 +2483,7 @@ export interface StoreApp {
   homepage?: string;
   source: string;
   installed: { version: string } | null;
+  installations?: StoreAppInstallation[];
   latest: string | null;
   versions: StoreAppVersion[];
 }
@@ -2146,6 +2493,8 @@ export interface StoreCatalog {
   plugins: StorePlugin[];
   // Absent on a hub older than the store of apps.
   apps?: StoreApp[];
+  // Fleet readiness summary for app installations (#892).
+  app_nodes?: { ready: number; unknown: string[] };
   // Whether an install can work on this hub (#524); absent on a hub older than that.
   installer?: { state: "ready" | "plugins_off" | "helper_missing" };
 }
@@ -2153,21 +2502,23 @@ export interface StoreCatalog {
 export const fetchStore = (signal?: AbortSignal) =>
   request<StoreCatalog>("GET", "/api/store", undefined, signal);
 
-// Where the install, update or removal in progress is, or how the last one
-// ended (GET /api/store/progress, kept by the hub for a minute): the same for
-// every administrator and after a reload of the page (#530). `step` is one of
-// downloading, verifying, installing, removing (testing and rolling_back are
-// reserved and not reported yet); `percent` is 0 to 100 only while the size is
-// known and -1 otherwise. A failed one has the codes of the install answers.
+// Where the install, update, removal or rollback in progress is, or how the
+// last one ended (GET /api/store/progress, kept by the hub for a minute): the
+// same for every administrator and after a reload of the page (#530). `step`
+// is one of downloading, verifying, installing, removing, testing or
+// rolling_back; `percent` is 0 to 100 only while the size is known and -1
+// otherwise. A failed one has the codes of the install answers, with `args`
+// for the parameters of the code (#518).
 export interface StoreProgress {
   plugin: string;
-  action: "install" | "update" | "remove";
+  action: "install" | "update" | "remove" | "rollback";
   version?: string;
   state: "running" | "done" | "failed";
   step?: string;
   percent: number;
   code?: string;
   helper_code?: string;
+  args?: Record<string, string>;
   message?: string;
   started_at: string;
   at: string;
@@ -2181,10 +2532,11 @@ export const fetchStoreProgress = (signal?: AbortSignal) =>
     signal,
   );
 
-// What the hub answers when a store action worked (install, update, remove).
+// What the hub answers when a store action worked (install, update, remove,
+// rollback, pin, unpin, repair).
 export interface StoreActionResult {
   plugin: string;
-  action: "install" | "update" | "remove" | "repair";
+  action: "install" | "update" | "remove" | "rollback" | "pin" | "unpin" | "repair";
   version?: string;
   from?: string;
   source?: string;
@@ -2240,6 +2592,31 @@ export const removeStorePlugin = (id: string) =>
     {},
   );
 
+// Switches a plugin back to the version kept on disk (#517). Needs
+// plugins.manage and a recent proof of the password.
+export const rollbackStorePlugin = (id: string) =>
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/rollback`,
+    {},
+  );
+
+// Pins the installed version so updates and rollbacks leave it alone, or
+// unpins it (#517). Needs plugins.manage; no proof of the password.
+export const pinStorePlugin = (id: string) =>
+  request<StoreActionResult>(
+    "POST",
+    `/api/store/plugins/${encodeURIComponent(id)}/pin`,
+    {},
+  );
+
+export const unpinStorePlugin = (id: string) =>
+  request<StoreActionResult>(
+    "DELETE",
+    `/api/store/plugins/${encodeURIComponent(id)}/pin`,
+    {},
+  );
+
 export const diagnoseStorePlugin = (id: string) =>
   request<StoreDiagnosis>(
     "GET",
@@ -2259,6 +2636,13 @@ export const repairStorePlugin = (id: string) =>
 // (an image can be pulled). Needs apps.manage and a recent proof of the password.
 export const installStoreApp = (id: string, version?: string, node?: string) =>
   request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/install${appsNode(node)}`, version ? { version } : {});
+
+export const updateStoreApp = (id: string, opts?: { version?: string; node?: string; automatic?: boolean }) => {
+  const body: { version?: string; automatic?: boolean } = {};
+  if (opts?.version) body.version = opts.version;
+  if (opts?.automatic) body.automatic = true;
+  return request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/update${appsNode(opts?.node)}`, body);
+};
 
 // PLUGINS_CHANGED_EVENT is sent on the window when an install, update or removal
 // worked, so what draws plugins (the tabs of the node window) reads them again
@@ -2432,10 +2816,21 @@ export interface AppsApp {
   title?: string;
   version?: string;
   custom?: boolean;
+  source?: string;
   installed_at: string;
+  updated_at?: string;
+  previous_version?: string;
   images?: string[];
   ports?: AppsPort[];
+  volumes?: AppsVolumeUse[];
+  publish?: { host: string; port: number; path?: string };
   status: AppsState;
+  update_confirm?: boolean;
+  update_confirm_source?: "override" | "catalog";
+  update_available?: string;
+  update_images?: string[];
+  update_permissions?: string[];
+  update_digest_notice?: boolean;
 }
 
 // An install of the container runtime on a machine, as the hub keeps it (#796):
@@ -2458,6 +2853,7 @@ export interface AppsOverview {
   helper: "ready" | "helper_missing" | "node_offline" | "agent_too_old";
   runtime: AppsRuntime;
   apps: AppsApp[];
+  address?: string;
   checked_at?: string;
   runtime_op?: AppsRuntimeOp;
 }
@@ -2624,6 +3020,8 @@ export const renderAutomatedApp = (
     removed: string[];
     extra: AutomatedExtraEnv[];
     source: string;
+    web_port?: number;
+    web_path?: string;
   },
   node?: string,
   signal?: AbortSignal,
@@ -2644,6 +3042,13 @@ export const controlApp = (
     "POST",
     `/api/apps/${encodeURIComponent(id)}/${action}${appsNode(node)}`,
     {},
+  );
+
+export const setAppUpdatePolicy = (id: string, confirm: boolean | null, node?: string) =>
+  request<{ id: string; node: string; update_confirm: boolean; update_confirm_source: "override" | "catalog" }>(
+    "PUT",
+    `/api/apps/${encodeURIComponent(id)}/update-policy${appsNode(node)}`,
+    { confirm },
   );
 
 // Removing keeps the data unless deleteData; deleting it sends the typed name
@@ -2689,6 +3094,23 @@ export const pictureUrl = (version?: number) => `/api/account/picture?v=${versio
 // The profile of another account and its picture, for users.manage (#864).
 export const fetchUserProfile = (username: string, signal?: AbortSignal) =>
   request<Profile>("GET", `/api/users/${encodeURIComponent(username)}/profile`, undefined, signal);
+
+// Another account's names and email, and its picture removed (users.manage,
+// with the step-up; the shared confirmation opens by itself, #900).
+export const saveUserProfile = (username: string, change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+  request<Profile>("PATCH", `/api/users/${encodeURIComponent(username)}/profile`, change);
+
+export const removeUserPicture = (username: string) =>
+  request<void>("DELETE", `/api/users/${encodeURIComponent(username)}/picture`, {});
+
+// The own profile changed (names or picture): the account menu reads it again.
+export const PROFILE_CHANGED_EVENT = "regulus:profile-changed";
+export const notifyProfileChanged = () => window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
+
+// The name to show for an account: first and last name when it has them, else
+// the username, which stays the handle (#900). The audit log never uses this.
+export const displayName = (p: { first_name?: string; last_name?: string } | null | undefined, username: string): string =>
+  [p?.first_name, p?.last_name].filter(Boolean).join(" ") || username;
 
 export const userPictureUrl = (username: string, version?: number) =>
   `/api/users/${encodeURIComponent(username)}/picture?v=${version ?? 0}`;

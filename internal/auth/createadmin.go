@@ -48,6 +48,9 @@ const (
 	// EventDatabaseSwitchPrepared: the switch was confirmed and prepared for
 	// regulus db switch.
 	EventDatabaseSwitchPrepared = "database_switch_prepared"
+	// EventDatabaseMoved: a switch made while the hub was stopped was recorded
+	// at the next start (#944).
+	EventDatabaseMoved = "database_moved"
 )
 
 // RecordRestore writes the audit entry of a restore: when the backup was made

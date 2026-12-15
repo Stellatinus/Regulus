@@ -62,6 +62,9 @@ Flags:
 		return 1
 	}
 
+	if rec.PasskeysCleared > 0 {
+		_, _ = fmt.Fprintf(stderr, "The passkeys of %q were removed; add them again from the Account page.\n", rec.Username)
+	}
 	if rec.TwoFactorCleared {
 		_, _ = fmt.Fprintf(stderr, "Two-factor authentication of %q was removed; set it up again from the Account page.\n", rec.Username)
 	}

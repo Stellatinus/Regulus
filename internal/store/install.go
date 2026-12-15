@@ -27,14 +27,26 @@ const (
 	EventUpdated       = "plugin_updated"
 	EventRemoved       = "plugin_removed"
 	EventRepaired      = "plugin_repaired"
+	EventRolledBack    = "plugin_rolled_back"
+	EventPinned        = "plugin_pinned"
+	EventUnpinned      = "plugin_unpinned"
 	EventInstallFailed = "plugin_change_failed"
 )
 
-// Installer is the hub's half of installing, updating and removing plugins:
-// it decides which version, downloads the package, checks it against the
-// signed index, stages it, asks the root helper and waits for its answer. It
-// does nothing the helper does not check again. Rollback, pinning, the
-// requirements between plugins and the automatic mode are not built.
+// PinStore keeps the pinned version of each plugin (#517). *Hub implements it
+// with the settings table, so pins survive a restart and are backed up with
+// the database.
+type PinStore interface {
+	Pinned(ctx context.Context, id string) (version string, pinned bool, err error)
+	Pin(ctx context.Context, id, version string) error
+	Unpin(ctx context.Context, id string) error
+}
+
+// Installer is the hub's half of installing, updating, removing, rolling back
+// and pinning plugins: it decides which version, downloads the package, checks
+// it against the signed index, stages it, asks the root helper and waits for
+// its answer. It does nothing the helper does not check again. The automatic
+// mode is not built.
 type Installer struct {
 	Service *Service
 	// DataDir is the hub's data directory; the staged files and the request
@@ -62,6 +74,9 @@ type Installer struct {
 	HealthWait, HealthPoll time.Duration
 	// Reload makes the hub read the plugins directory again after a change.
 	Reload func()
+	// Pins keeps the pinned version of each plugin; nil means pinning is not
+	// available (the hub always sets it).
+	Pins PinStore
 	// Audit records an event; may be nil.
 	Audit func(ctx context.Context, actor, event, target, detail string)
 
@@ -114,6 +129,10 @@ func (i *Installer) Install(ctx context.Context, by, id, version, source string)
 	if err != nil {
 		return Outcome{}, err
 	}
+	_, all := installedRequirements(i.PluginsDir)
+	if e := checkChange(requirementFromIndex(id, offer.Version), nil, requirementsExcept(all, id)); e != nil {
+		return Outcome{}, e
+	}
 	return i.run(ctx, by, EventInstalled, ActionInstall, offer, "")
 }
 
@@ -129,6 +148,9 @@ func (i *Installer) Update(ctx context.Context, by, id, version string) (Outcome
 	if !ok {
 		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
 	}
+	if err := i.refusePinned(ctx, id); err != nil {
+		return Outcome{}, err
+	}
 	if cur.Source == "" {
 		return Outcome{}, errf(ErrCodeNoSource, "%s was put in the plugins directory by hand, so no source updates it: remove it and install it from a source", id)
 	}
@@ -141,7 +163,164 @@ func (i *Installer) Update(ctx context.Context, by, id, version string) (Outcome
 	if want.Compare(have) <= 0 {
 		return Outcome{}, errf(ErrCodeUpToDate, "%s %s is the newest version %s offers on this channel", id, cur.Version, cur.Source)
 	}
+	byID, all := installedRequirements(i.PluginsDir)
+	var old *plugin.Requirement
+	if r, ok := byID[id]; ok {
+		old = &r
+	}
+	if e := checkChange(requirementFromIndex(id, offer.Version), old, requirementsExcept(all, id)); e != nil {
+		return Outcome{}, e
+	}
 	return i.run(ctx, by, EventUpdated, ActionInstall, offer, cur.Version)
+}
+
+// refusePinned returns plugin_pinned when id is pinned (#517).
+func (i *Installer) refusePinned(ctx context.Context, id string) error {
+	if i.Pins == nil {
+		return nil
+	}
+	pin, ok, err := i.Pins.Pinned(ctx, id)
+	if err != nil {
+		return fmt.Errorf("reading the pinned version of %s: %w", id, err)
+	}
+	if !ok || pin == "" {
+		return nil
+	}
+	return &Error{CodeStr: ErrCodePinned, Msg: fmt.Sprintf("%s is pinned to version %s: unpin it before changing the version", id, pin),
+		Extra: map[string]any{"plugin": id, "version": pin}}
+}
+
+// Pin pins the installed version of id so updates and rolls back leave it
+// alone until it is unpinned (#517).
+func (i *Installer) Pin(ctx context.Context, by, id string) (Outcome, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if err := i.ready(); err != nil {
+		return Outcome{}, err
+	}
+	cur, ok := i.find(id)
+	if !ok {
+		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
+	}
+	if i.Pins == nil {
+		return Outcome{}, fmt.Errorf("pinning plugins is not available on this hub")
+	}
+	old, pinned, err := i.Pins.Pinned(ctx, id)
+	if err != nil {
+		return Outcome{}, fmt.Errorf("reading the pinned version of %s: %w", id, err)
+	}
+	if !pinned || old != cur.Version {
+		if err := i.Pins.Pin(ctx, id, cur.Version); err != nil {
+			return Outcome{}, fmt.Errorf("saving the pinned version of %s: %w", id, err)
+		}
+		i.audit(ctx, by, EventPinned, id, "version "+cur.Version)
+	}
+	return Outcome{Plugin: id, Action: "pin", Version: cur.Version}, nil
+}
+
+// Unpin lets id be updated or rolled back again (#517).
+func (i *Installer) Unpin(ctx context.Context, by, id string) (Outcome, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if err := i.ready(); err != nil {
+		return Outcome{}, err
+	}
+	cur, ok := i.find(id)
+	if !ok {
+		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
+	}
+	if i.Pins == nil {
+		return Outcome{}, fmt.Errorf("pinning plugins is not available on this hub")
+	}
+	pin, pinned, err := i.Pins.Pinned(ctx, id)
+	if err != nil {
+		return Outcome{}, fmt.Errorf("reading the pinned version of %s: %w", id, err)
+	}
+	if pinned {
+		if err := i.Pins.Unpin(ctx, id); err != nil {
+			return Outcome{}, fmt.Errorf("clearing the pinned version of %s: %w", id, err)
+		}
+		i.audit(ctx, by, EventUnpinned, id, "version "+pin)
+		return Outcome{Plugin: id, Action: "unpin", Version: pin}, nil
+	}
+	return Outcome{Plugin: id, Action: "unpin", Version: cur.Version}, nil
+}
+
+// Rollback switches an installed plugin back to the previous version kept on
+// disk (#517). The hub tests it like an update; a version that does not become
+// healthy is rolled forward again and the action fails with rollback_unhealthy.
+func (i *Installer) Rollback(ctx context.Context, by, id string) (Outcome, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if err := i.ready(); err != nil {
+		return Outcome{}, err
+	}
+	cur, ok := i.find(id)
+	if !ok {
+		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
+	}
+	if err := i.refusePinned(ctx, id); err != nil {
+		return Outcome{}, err
+	}
+	if cur.Previous == "" {
+		return Outcome{}, &Error{CodeStr: ErrCodeNoPrevious, Msg: fmt.Sprintf("%s has no previous version kept on disk to roll back to", id),
+			Extra: map[string]any{"plugin": id}}
+	}
+	prevDir := filepath.Join(i.PluginsDir, id, cur.Previous)
+	prevM, err := plugin.ReadManifestDir(prevDir)
+	if err != nil || prevM.ID != id || prevM.Version != cur.Previous {
+		return Outcome{}, &Error{CodeStr: ErrCodeNoPrevious, Msg: fmt.Sprintf("the previous version %s of %s is not usable on disk", cur.Previous, id),
+			Extra: map[string]any{"plugin": id}}
+	}
+	curM, err := plugin.ReadManifestDir(cur.Dir)
+	if err != nil {
+		return Outcome{}, fmt.Errorf("reading the manifest of %s %s: %w", id, cur.Version, err)
+	}
+	oldReq, newReq := plugin.RequirementOf(curM), plugin.RequirementOf(prevM)
+	_, all := installedRequirements(i.PluginsDir)
+	if e := checkChange(newReq, &oldReq, requirementsExcept(all, id)); e != nil {
+		return Outcome{}, e
+	}
+	i.progress.begin(id, "rollback", cur.Previous)
+	i.progress.step(StepRollingBack, -1)
+	fail := func(err error) (Outcome, error) {
+		i.progress.finish(err)
+		i.audit(ctx, by, EventInstallFailed, id, "rollback: "+err.Error())
+		return Outcome{}, err
+	}
+	res, err := i.ask(ctx, by, Request{Action: ActionRollback, Plugin: id})
+	if err != nil {
+		return fail(err)
+	}
+	if res.Version != "" && res.Version != cur.Previous {
+		return fail(fmt.Errorf("the helper switched %s to %s, not to the expected previous version %s", id, res.Version, cur.Previous))
+	}
+	i.reload()
+	i.progress.step(StepTesting, -1)
+	if herr := i.waitHealthy(ctx, id, cur.Previous); herr != nil {
+		reason := herr.Error()
+		if he, ok := herr.(*Error); ok {
+			if r, ok := he.Extra["reason"].(string); ok && r != "" {
+				reason = r
+			}
+		}
+		// The rollback did not become healthy: switch back to the version
+		// that was running (the helper swapped previous and current, so a
+		// rollback action now returns to it).
+		i.progress.step(StepRollingBack, -1)
+		if _, uerr := i.ask(ctx, by, Request{Action: ActionRollback, Plugin: id}); uerr != nil {
+			msg := fmt.Sprintf("rolling %s back to %s failed (%s), and restoring version %s failed too: %v", id, cur.Previous, reason, cur.Version, uerr)
+			return fail(&Error{CodeStr: ErrCodeRollbackUnhealthy, Msg: msg,
+				Extra: map[string]any{"plugin": id, "version": cur.Previous, "reason": reason}})
+		}
+		i.reload()
+		msg := fmt.Sprintf("rolling %s back to %s failed (%s); version %s was restored", id, cur.Previous, reason, cur.Version)
+		return fail(&Error{CodeStr: ErrCodeRollbackUnhealthy, Msg: msg,
+			Extra: map[string]any{"plugin": id, "version": cur.Previous, "reason": reason, "restored": cur.Version}})
+	}
+	i.progress.finish(nil)
+	i.audit(ctx, by, EventRolledBack, id, fmt.Sprintf("from %s to %s", cur.Version, cur.Previous))
+	return Outcome{Plugin: id, Action: "rollback", Version: cur.Previous, From: cur.Version, Source: cur.Source}, nil
 }
 
 // Remove removes an installed plugin: its directory, with every version kept.
@@ -158,6 +337,12 @@ func (i *Installer) Remove(ctx context.Context, by, id string) (Outcome, error) 
 	if !Diagnose(i.PluginsDir, id).Present {
 		return Outcome{}, errf(ErrCodeNotInstalled, "%s is not installed", id)
 	}
+	byID, all := installedRequirements(i.PluginsDir)
+	if target, ok := byID[id]; ok {
+		if e := checkRemoval(target, requirementsExcept(all, id)); e != nil {
+			return Outcome{}, e
+		}
+	}
 	cur, _ := i.find(id)
 	req := Request{Action: ActionRemove, Plugin: id}
 	i.progress.begin(id, "remove", "")
@@ -170,6 +355,13 @@ func (i *Installer) Remove(ctx context.Context, by, id string) (Outcome, error) 
 	}
 	i.progress.finish(nil)
 	i.reload()
+	if i.Pins != nil {
+		if pin, pinned, perr := i.Pins.Pinned(ctx, id); perr == nil && pinned {
+			if uerr := i.Pins.Unpin(ctx, id); uerr == nil && pin != "" {
+				i.audit(ctx, by, EventUnpinned, id, "version "+pin+" (plugin removed)")
+			}
+		}
+	}
 	i.audit(ctx, by, EventRemoved, id, "version "+cur.Version)
 	return Outcome{Plugin: id, Action: "remove", From: res.From}, nil
 }
@@ -353,8 +545,8 @@ func (i *Installer) run(ctx context.Context, by, event, action string, o Offer, 
 	i.audit(ctx, by, event, id, fmt.Sprintf("version %s from %s", version, o.Source.Name))
 	// The package is in place and the plugins are read again: test it. A
 	// program that exits at once, or a manifest the supervisor refuses, ends the
-	// bar in an error with the reason. There is no rollback yet (#517): the
-	// plugin stays installed, and Repair or Remove are on its card.
+	// bar in an error with the reason. An install or update stays installed
+	// (Repair or Remove are on its card); a rollback is undone by Rollback.
 	i.progress.step(StepTesting, -1)
 	if err := i.waitHealthy(ctx, id, version); err != nil {
 		return fail(err)
@@ -390,7 +582,7 @@ func (i *Installer) waitHealthy(ctx context.Context, id, version string) error {
 		switch {
 		case found && (state == "running" || state == "loaded"):
 			return nil
-		case found && (state == "failed" || state == "incompatible" || state == "invalid"):
+		case found && (state == "failed" || state == "incompatible" || state == "invalid" || state == "unmet"):
 			return unhealthy(id, version, state, lastErr)
 		}
 		if found {

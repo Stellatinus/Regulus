@@ -78,17 +78,22 @@ type State struct {
 	Packages []Package
 }
 
+// refreshedStampName is written in the shared apt helper directory whenever
+// OpUpdate succeeds, so refreshed_at advances even when mirrors return 304.
+const refreshedStampName = "refreshed"
+
 // Observer reads a State. The zero value reads this machine.
 type Observer struct {
 	// Run runs commands; nil uses ExecRunner.
 	Run Runner
 	// LookPath finds a program; nil uses exec.LookPath.
 	LookPath func(string) (string, error)
-	// RebootFile, StampFile and ListsDir are the files that say a restart is
-	// required and when the lists were refreshed; empty uses the standard ones.
+	// RebootFile, StampFile, ListsDir and Dir are the files that say a restart
+	// is required and when the lists were refreshed; empty uses the standard ones.
 	RebootFile string
 	StampFile  string
 	ListsDir   string
+	Dir        string
 }
 
 func (o Observer) runner() Runner {
@@ -219,6 +224,11 @@ func (o Observer) refreshedAt() time.Time {
 	var newest time.Time
 	if fi, err := os.Stat(orDefault(o.StampFile, "/var/lib/apt/periodic/update-success-stamp")); err == nil && fi.Mode().IsRegular() {
 		newest = fi.ModTime()
+	}
+	if o.Dir != "" {
+		if fi, err := os.Stat(filepath.Join(o.Dir, refreshedStampName)); err == nil && fi.Mode().IsRegular() && fi.ModTime().After(newest) {
+			newest = fi.ModTime()
+		}
 	}
 	dir := orDefault(o.ListsDir, "/var/lib/apt/lists")
 	entries, err := os.ReadDir(dir)

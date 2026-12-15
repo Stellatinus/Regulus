@@ -119,6 +119,32 @@ describe("restart and shut down buttons (#705)", () => {
     expect(JSON.parse(calls.find((c) => c.method === "POST")?.body ?? "{}")).toEqual({ confirm_hub: true });
   });
 
+  it("shows why a restart is needed, the window and the apps", async () => {
+    mockHub({
+      available: true,
+      reboot_required: true,
+      window: { start: "03:00", end: "05:00", open: false },
+      apps: [{ id: "plex", title: "Plex", status: "running" }],
+      apps_reported: true,
+    });
+    show(node);
+    expect(await screen.findByText("Restart required")).toBeInTheDocument();
+    const restart = await screen.findByRole("button", { name: "Restart the server" });
+    await waitFor(() => expect(restart).toBeEnabled());
+    await userEvent.click(restart);
+    expect(await screen.findByText(/outside the maintenance window/)).toBeInTheDocument();
+    expect(screen.getByText("Plex")).toBeInTheDocument();
+  });
+
+  it("another restart disables only Restart", async () => {
+    mockHub({ available: true, restart_blocked: "another_restart" });
+    show(node);
+    const restart = await screen.findByRole("button", { name: "Restart the server" });
+    await waitFor(() => expect(restart).toBeDisabled());
+    expect(restart).toHaveAttribute("title", "Another server is restarting: one server at a time.");
+    expect(screen.getByRole("button", { name: "Shut down the server" })).toBeEnabled();
+  });
+
   it("shows the hub's refusal in the dialog", async () => {
     mockHub({ available: true }, { status: 409, body: { error: "x", code: "power_busy" } });
     show(node);

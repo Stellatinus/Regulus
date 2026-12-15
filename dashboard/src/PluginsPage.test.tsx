@@ -46,13 +46,17 @@ describe("PluginsPage", () => {
     });
     renderPage();
     await screen.findByText("example-hello");
-    const hub = screen.getByRole("region");
+    const hub = screen.getByRole("region", { name: /^Plugins/ });
     expect(screen.queryByRole("heading", { name: "Hub" })).not.toBeInTheDocument();
     expect(within(hub).getByText("example-hello")).toBeInTheDocument();
     expect(within(hub).getByText("running")).toBeInTheDocument();
     expect(within(hub).getByText("failed")).toBeInTheDocument();
     expect(within(hub).getByText("exit status 1")).toBeInTheDocument();
     expect(within(hub).getByText(/not started again until Regulus restarts/)).toBeInTheDocument();
+    // One card for each plugin, with the count next to the title, like Apps (#902).
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("heading", { name: /^Plugins/ })).getByText("2")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "crasher" })).toBeInTheDocument();
     // Plugins live on the hubs only (#496, #535): no section for servers.
     expect(screen.queryByRole("region", { name: "Servers" })).not.toBeInTheDocument();
     expect(screen.queryByText(/server reports plugins/i)).not.toBeInTheDocument();
@@ -82,7 +86,8 @@ describe("PluginsPage", () => {
     mockPlugins({ hub: { enabled: true, plugins: [{ id: "p", version: "1", state: "sleeping", restarts: 0 }] } });
     renderPage();
     expect(await screen.findByText("sleeping")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Stato" })).toBeInTheDocument();
+    expect(screen.getByText(/Riavvii/)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("lists a directory that is not a usable plugin, with its error", async () => {
@@ -93,7 +98,7 @@ describe("PluginsPage", () => {
       },
     });
     renderPage();
-    const hub = await screen.findByRole("region");
+    const hub = await screen.findByRole("region", { name: /^Plugins/ });
     expect(await within(hub).findByText("broken")).toBeInTheDocument();
     expect(within(hub).getByText("broken")).toBeInTheDocument();
     expect(within(hub).getByText("invalid")).toBeInTheDocument();

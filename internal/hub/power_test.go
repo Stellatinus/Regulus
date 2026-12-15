@@ -55,6 +55,23 @@ func TestPowerStateConnChanged(t *testing.T) {
 	}
 }
 
+func TestRestartInProgress(t *testing.T) {
+	now := time.Now()
+	p := newPowerState()
+	p.planned["a"] = &plannedStop{Action: PowerRestart, At: now}
+	p.planned["b"] = &plannedStop{Action: PowerShutdown, At: now}
+	if by := p.restartInProgress("c", now); by != "a" {
+		t.Fatalf("got %q, want a", by)
+	}
+	if by := p.restartInProgress("a", now); by != "" {
+		t.Fatalf("the server itself is not another restart: got %q", by)
+	}
+	p.planned["a"] = &plannedStop{Action: PowerRestart, At: now.Add(-restartLimit - time.Second)}
+	if by := p.restartInProgress("c", now); by != "" {
+		t.Fatalf("a restart past the limit is not in progress: got %q", by)
+	}
+}
+
 func TestPowerRefusalCodesAreKnown(t *testing.T) {
 	known := map[string]bool{}
 	for _, c := range powerCodes() {
@@ -150,13 +167,30 @@ func TestPowerRoutes(t *testing.T) {
 	})
 	t.Run("status shows the state and the hub flag", func(t *testing.T) {
 		at := time.Now()
-		pr := powerRoutes{&fakePower{status: PowerStatus{Available: true, State: PowerRestarting, By: "ann", At: at, IsHub: true}}}
+		pr := powerRoutes{&fakePower{status: PowerStatus{
+			Available: true, State: PowerRestarting, By: "ann", At: at, IsHub: true,
+			RebootRequired: true,
+			Window:         &PowerWindow{Start: "03:00", End: "05:00", Open: false},
+			Apps:           []PowerApp{{ID: "plex", Title: "Plex", Status: "running"}},
+			AppsReported:   true,
+			RestartBlocked: powerReasonAnotherRestart,
+		}}}
 		req := httptest.NewRequest(http.MethodGet, "/api/agents/n1/power", nil)
 		req.SetPathValue("id", "n1")
 		w := httptest.NewRecorder()
 		pr.status(w, req)
 		b := w.Body.String()
-		if w.Code != 200 || !strings.Contains(b, `"state":"restarting"`) || !strings.Contains(b, `"is_hub":true`) || !strings.Contains(b, `"by":"ann"`) {
+		for _, want := range []string{
+			`"state":"restarting"`, `"is_hub":true`, `"by":"ann"`,
+			`"reboot_required":true`, `"window":{"start":"03:00","end":"05:00","open":false}`,
+			`"apps":[{"id":"plex","title":"Plex","status":"running"}]`, `"apps_reported":true`,
+			`"restart_blocked":"another_restart"`,
+		} {
+			if !strings.Contains(b, want) {
+				t.Errorf("missing %s in %s", want, b)
+			}
+		}
+		if w.Code != 200 {
 			t.Fatalf("got %d %s", w.Code, b)
 		}
 	})

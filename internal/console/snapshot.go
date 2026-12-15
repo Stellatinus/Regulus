@@ -102,9 +102,10 @@ type Snapshot struct {
 	UpdateLowerTo   string `json:"update_lower_to,omitempty"`
 	// PluginsEnabled is true when the running hub has a plugins directory;
 	// Plugins is the state of its plugins and PluginsProblem why none runs.
-	PluginsEnabled bool     `json:"plugins_enabled,omitempty"`
-	PluginsProblem string   `json:"plugins_problem,omitempty"`
-	Plugins        []Plugin `json:"plugins,omitempty"`
+	PluginsEnabled bool                       `json:"plugins_enabled,omitempty"`
+	PluginsProblem string                     `json:"plugins_problem,omitempty"`
+	Plugins        []Plugin                   `json:"plugins,omitempty"`
+	Backup         *localstatus.BackupSummary `json:"backup,omitempty"`
 
 	Settings []config.Entry `json:"-"`
 	Health   []Check        `json:"health"`
@@ -171,7 +172,8 @@ func dialTCP(ctx context.Context, addr string) error {
 // ErrNoJournal is what Logs and Follow return when journalctl is not on this
 // machine (a container, OpenRC or runit, a hub started by hand). The hub has no
 // log file: it writes its log to standard error and leaves it to whatever
-// started it, so the Logs tab says where to look instead (#375, decisions.md).
+// started it, so the Logs tab says where to look instead (#375,
+// docs/decisions/node-ops/console/0375-hub-has-no-log-file-logs-tab-says.md).
 var ErrNoJournal = errors.New("journalctl not found")
 
 // journalFollow runs `journalctl -f` and sends its lines on the channel,
@@ -302,6 +304,7 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 		snap.CertSoonest, snap.CertWarnings = live.CertSoonest, live.CertWarnings
 		snap.UpdateAvailable = live.UpdateAvailable
 		snap.UpdateLowerFrom, snap.UpdateLowerTo = live.UpdateLowerFrom, live.UpdateLowerTo
+		snap.Backup = live.Backup
 	}
 	snap.Health = healthChecks(snap, cfg, fetchErr)
 	if c, ok := certCheck(snap, sys.Now()); ok {
@@ -410,7 +413,7 @@ func healthChecks(snap Snapshot, cfg config.Config, fetchErr error) []Check {
 		var bad []Plugin
 		for _, p := range snap.Plugins {
 			switch p.State {
-			case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid:
+			case plugin.StateFailed, plugin.StateIncompatible, plugin.StateInvalid, plugin.StateUnmet:
 				bad = append(bad, p)
 			}
 		}

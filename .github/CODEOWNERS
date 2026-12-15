@@ -1,0 +1,8 @@
+# docs/principles.md binds the four Regulus repositories (#980): only the
+# maintainer approves a change to it, or to the files that protect it. GitHub
+# enforces this when "Require review from Code Owners" is on for main (#1005).
+/docs/principles.md                       @SugoGangotti
+/.github/CODEOWNERS                       @SugoGangotti
+/.github/workflows/principles-guard.yml   @SugoGangotti
+/scripts/principles-guard.sh              @SugoGangotti
+/scripts/test-principles-guard.sh         @SugoGangotti

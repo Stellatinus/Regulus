@@ -836,3 +836,33 @@ func TestTheSSHStatusCarriesWhatTheNodeSaysAboutSshd(t *testing.T) {
 		})
 	}
 }
+
+// Reconnecting while a terminal session is live (or within the brief reconnect
+// grace window) does not ask for step-up again (#702).
+func TestLiveTerminalReconnectSkipsStepUp(t *testing.T) {
+	r := newTermRig(t, true)
+	path := "/api/agents/" + r.id + "/terminal/ticket"
+
+	// Open a live terminal while step-up is valid.
+	_ = r.open(r.admin, 80, 24)
+
+	// Expire the session's step-up proof.
+	if _, err := r.h.db.ExecContext(context.Background(), `UPDATE sessions SET reauth_at = NULL, reauth_until = NULL`); err != nil {
+		t.Fatal(err)
+	}
+
+	// While the terminal is live, requesting a new ticket on the same node
+	// succeeds without repeating step-up.
+	if rec := r.admin.doLocal("POST", path, struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("ticket while terminal live: %d %s", rec.Code, rec.Body)
+	}
+
+	// Another user without a live terminal still needs step-up.
+	other := r.secondUser("other-admin", auth.RoleAdmin)
+	if _, err := r.h.db.ExecContext(context.Background(), `UPDATE sessions SET reauth_at = NULL, reauth_until = NULL`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := other.doLocal("POST", path, struct{}{}); rec.Code != http.StatusForbidden {
+		t.Fatalf("other user without live terminal: %d %s, want 403", rec.Code, rec.Body)
+	}
+}

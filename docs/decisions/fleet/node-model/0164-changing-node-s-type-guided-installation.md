@@ -1,0 +1,23 @@
+# Changing a node's type, and guided installation (#164, #165, proposed)
+
+- **Status:** proposed
+- **Issues:** #164, #165
+- **Date:** 2026-11-28 (first in git history)
+- **Principles:** NODE-3, SEC-2, NODE-1, ARCH-6, SEC-4, SEC-6, UPD-2, NODE-8, UX-1, UX-2, SEC-13
+- **Contradicts:** SEC-2, the consent list is `relay`, `notifications`, `authentication` instead of the approved two-key set (being rewritten in #1018); NODE-5, the development type (being removed in #1016)
+- **Moved from:** `docs/decisions.md`, "Changing a node's type, and guided installation (#164, #165, proposed)" (#990)
+
+Written on 2026-11-19. **Proposed**: waiting for the maintainer's agreement. Nothing is implemented. The full page is [node-type-changes.md](../../../node-type-changes.md); the prototype is `design-drafts/node-types-v2.html`.
+
+- **One operation, three front ends.** The hub has one operation, *set a node's assignment* (preset plus per-node overrides, as in `internal/capability`). The dashboard, the console and `regulus server type` are front ends to it. The hub also says, for each target type, whether the change is possible and why not (a closed list of reason codes with the command that fixes it), so the three cannot disagree. **Rejected:** working the rules out in the dashboard (they would drift from the CLI; ARCH-6).
+- **A new permission, `servers.assign`**, admin only by default. **Rejected:** reusing `servers.manage` (given to `operator`): making a server public is a change in exposure, not housekeeping. Opening a listener and promoting a hub also ask for the password again (#279, done for the agent listener; to be applied to these when they exist).
+- **The second key is `allow` in `/etc/regulus/agent.yaml`**: empty by default, only capabilities that need consent (`relay`, `notifications`, `authentication`), set with `install.sh --allow`, `regulus agent allow`, the node's console, or by hand, always as root on the node. **The hub can never change it**: no message carries it from the hub, and the agent process cannot write the file (`0640 root:regulus`). The node reports the list, and the report can only narrow what it does. Applies SEC-2.
+- **Backup storage needs a place, not consent:** `backup-storage` opens no port, but it cannot be applied until the node has set `backup_dir` with enough free space.
+- **Role or capability.** Changing between compute, backup, gateway and development is a capability change on the role `agent`. Redundant hub is a role transition through #105. The active hub is never changed by this operation (#109).
+- **While connected:** a new `Assign` command carries the full effective list (protocol version bump, N / N-1), `Welcome` carries the current assignment, and there is an assignment version per node. An offline node, or one on an older protocol, keeps the change as *pending*.
+- **Undoing a type moves no data.** A gateway stops at once. A backup node stops accepting new backups but keeps what it has, read-only, until the administrator moves (#171) or deletes it. Workloads block a change to a type without `workloads`.
+- **Guided installation: one source.** One YAML file per type, embedded in the binary (`internal/guide/steps/<type>.yaml`), feeds the dashboard wizard, the console, generated documentation (checked by CI) and a JSON export for the configurator (#167). Placeholders come from a closed list with no template logic. Texts are in English and Italian inside the file; **commands are never translated**. Checks come from a closed list implemented in Go. **Rejected:** keys into the dashboard's catalogs (the console and the configurator could not read them).
+- **Checking each step:** *auto* (the hub checks, and checks again while the wizard is open), *manual* (the administrator confirms; shown as "confirmed by you, not checked"), or *partly*. "Reachable from outside" is proved only from the hub's network; the internet test stays manual. **Rejected:** an external probe service (a third party would learn the group's addresses).
+- **The type travels with the enrollment token**: the wizard stores the intended preset with the token and the hub assigns it at enrollment. The node still applies only what `allow` permits.
+- **Secrets:** token rules unchanged (SEC-6). The token also never appears in the docs, the configurator or the wizard's saved record.
+- **Not decided:** the permission name and whether `operator` gets the light changes; whether `accept_promotion` moves into `allow`; a redundant hub that also carries agent capabilities (proposed no; now governed by NODE-1: one role per node, workloads follow `pure-hub`); leaving the development type (answered by NODE-5: the Development node does not exist); the minimum resources per type (to measure).

@@ -59,6 +59,15 @@ export const auth = {
   "auth.stepUp.password": "Password",
   "auth.stepUp.code": "Authentication code",
   "auth.stepUp.codeHint": "The 6-digit code from your authenticator app, or a recovery code.",
+  "auth.stepUp.duration": "Stay confirmed for",
+  "auth.stepUp.minutes": "{count} minutes",
+  "auth.stepUp.hours": "{count} hours",
+  "auth.stepUp.untilLogout": "Until I sign out",
   "auth.stepUp.confirm": "Confirm",
   "auth.stepUp.cancel": "Cancel",
+
+  "auth.passkey.signIn": "Sign in with a passkey",
+  "auth.passkey.or": "or use your password",
+  "auth.passkey.unsupported": "This browser cannot use passkeys.",
+  "auth.error.passkeyRequired": "This account must sign in with a passkey.",
 } as const;

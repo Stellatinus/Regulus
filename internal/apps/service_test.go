@@ -263,3 +263,138 @@ func TestInstallCatalogIsStricterThanCustom(t *testing.T) {
 		t.Error("a refused install left a request")
 	}
 }
+
+func TestInstallCatalogPackageAndUpdateCatalog(t *testing.T) {
+	raw, err := os.ReadFile("testdata/ntfy-app.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := string(raw)
+	v2 := strings.Replace(v1, "version: 0.1.0-alpha.1", "version: 0.2.0", 1)
+	v3 := strings.Replace(v1, "version: 0.1.0-alpha.1", "version: 0.3.0", 1)
+
+	e := newEnv(t, "")
+	e.h.HealthWait = 50 * time.Millisecond
+	e.h.HealthPoll = 5 * time.Millisecond
+	e.h.VerifyStore = func(_ context.Context, _, _, ver string) (string, string, error) {
+		switch ver {
+		case "0.2.0":
+			return v2, "", nil
+		case "0.3.0":
+			return v3, "", nil
+		}
+		return v1, "", nil
+	}
+
+	units := t.TempDir()
+	if err := os.WriteFile(filepath.Join(units, helperUnit), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	var events []string
+	var staged []string
+	s := &Service{
+		DataDir:   filepath.Dir(e.dir),
+		AppsDir:   e.ad,
+		Runner:    e.f,
+		OSRelease: e.h.OSRelease,
+		UnitDirs:  []string{units},
+		Wait:      3 * time.Second,
+		Poll:      5 * time.Millisecond,
+		StageApp: func(_ string, id, version string, indexJSON, bundle, pkgTGZ []byte) error {
+			mu.Lock()
+			defer mu.Unlock()
+			staged = append(staged, id+"@"+version)
+			return nil
+		},
+		Audit: func(_ context.Context, actor, event, target, detail string) {
+			mu.Lock()
+			defer mu.Unlock()
+			events = append(events, actor+" "+event+" "+target+" "+detail)
+		},
+	}
+
+	// Custom runner script controlled via atomic-safe mutex wrapper for health failure case.
+	var failHealth sync.Mutex
+	unhealthy := false
+	e.f.reply = func(call string) ([]byte, error) {
+		if strings.Contains(call, " ps ") {
+			failHealth.Lock()
+			bad := unhealthy
+			failHealth.Unlock()
+			if bad {
+				return []byte(`{"State":"running","Health":"unhealthy"}` + "\n"), nil
+			}
+		}
+		return dockerUp(call)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for ctx.Err() == nil {
+			if RequestPending(e.dir) {
+				_, _ = e.h.Apply(ctx)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+
+	pkg1 := CatalogPackage{
+		ID: "ntfy", Source: "regulus-apps", Version: "0.1.0-alpha.1",
+		Manifest: v1, IndexJSON: []byte("{}"), IndexBundle: []byte("{}"), PackageTGZ: []byte("tgz"),
+	}
+	if _, err := s.InstallCatalogPackage(context.Background(), "ann", pkg1); err != nil {
+		t.Fatal(err)
+	}
+	// Up-to-date check refuses installing/updating to same version.
+	if _, err := s.UpdateCatalog(context.Background(), "ann", pkg1); !IsCode(err, ErrUpToDate) {
+		t.Fatalf("same version: err=%v, want %s", err, ErrUpToDate)
+	}
+
+	pkg2 := pkg1
+	pkg2.Version, pkg2.Manifest = "0.2.0", v2
+	out, err := s.UpdateCatalog(context.Background(), "ann", pkg2)
+	if err != nil || out.Op != OpUpdate || out.App != "ntfy" {
+		t.Fatalf("update out=%+v err=%v", out, err)
+	}
+	if ov := s.Overview(context.Background()); len(ov.Apps) != 1 || ov.Apps[0].Version != "0.2.0" {
+		t.Fatalf("overview = %+v", ov)
+	}
+
+	// Rollback audits app_update_rolled_back and returns ErrUpdateRolledBack.
+	failHealth.Lock()
+	unhealthy = true
+	failHealth.Unlock()
+	pkg3 := pkg1
+	pkg3.Version, pkg3.Manifest = "0.3.0", v3
+	if _, err := s.UpdateCatalog(context.Background(), "ann", pkg3); !IsCode(err, ErrUpdateRolledBack) {
+		t.Fatalf("rollback update err=%v, want %s", err, ErrUpdateRolledBack)
+	}
+
+	failHealth.Lock()
+	unhealthy = false
+	failHealth.Unlock()
+	if _, err := s.InstallCustom(context.Background(), "ann", "whoami", whoami); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateCatalog(context.Background(), "ann", CatalogPackage{
+		ID: "whoami", Source: "regulus-apps", Version: "0.2.0", Manifest: v2,
+	}); err == nil {
+		t.Fatal("expected refusal when updating custom app")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(staged) != 3 || staged[0] != "ntfy@0.1.0-alpha.1" || staged[1] != "ntfy@0.2.0" || staged[2] != "ntfy@0.3.0" {
+		t.Errorf("staged = %v", staged)
+	}
+	joined := strings.Join(events, "\n")
+	if !strings.Contains(joined, "ann app_updated ntfy 0.2.0") {
+		t.Errorf("audit missing app_updated:\n%s", joined)
+	}
+	if !strings.Contains(joined, "ann app_update_rolled_back ntfy 0.2.0 -> 0.3.0 (unhealthy)") {
+		t.Errorf("audit missing app_update_rolled_back:\n%s", joined)
+	}
+}

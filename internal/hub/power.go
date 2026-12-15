@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 )
@@ -57,6 +58,10 @@ const (
 	powerReasonBusy         = "busy"          // a power command is already running on it
 	powerReasonUpdate       = "update_running"
 	powerReasonPlannedState = "stopping" // it is already restarting or shutting down
+	// The two reasons below are only shown by GET /api/agents/{id}/power: the
+	// Restart button is disabled, while Shut down stays available.
+	powerReasonAnotherRestart = "another_restart" // one server at a time (#452)
+	powerReasonHubLast        = "hub_last"        // the hub's server is restarted last (#452)
 )
 
 // Codes of the refusals of the endpoints, for the dashboard (hub.error.<code>).
@@ -91,8 +96,26 @@ type PowerReport struct {
 	Reason    string
 }
 
+// PowerWindow is the maintenance window of the update settings, as the power
+// dialog shows it: it advises and never blocks (#452).
+type PowerWindow struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
+	Open  bool   `json:"open"`
+}
+
+// PowerApp is one app that stops when the server restarts or shuts down, as
+// the confirmation lists it (#452).
+type PowerApp struct {
+	ID     string `json:"id"`
+	Title  string `json:"title,omitempty"`
+	Status string `json:"status,omitempty"`
+}
+
 // PowerStatus is what the node window needs: whether the buttons work and why
-// not, and the stop the hub was asked for, if any.
+// not, the stop the hub was asked for, if any, and what the confirmation says
+// (#452): a restart the system asks for, the maintenance window, and the apps
+// that stop.
 type PowerStatus struct {
 	Available bool
 	// Reason is why not, a code, when it is not available.
@@ -104,6 +127,18 @@ type PowerStatus struct {
 	At    time.Time
 	// IsHub is true for the hub's own server: the dashboard goes away with it.
 	IsHub bool
+	// RebootRequired is what the system packages report: a restart is needed.
+	RebootRequired bool
+	// Window is the maintenance window of the update settings, when one is set.
+	Window *PowerWindow
+	// Apps are the apps that stop with the server; AppsReported is false when
+	// the node has not reported its apps (an older agent, or no report yet).
+	Apps         []PowerApp
+	AppsReported bool
+	// RestartBlocked is why the Restart button is disabled while Shut down is
+	// not: another_restart (one server at a time) or hub_last (the hub's own
+	// server is restarted last). Empty when Restart is available.
+	RestartBlocked string
 }
 
 // PowerRequest is one restart or shutdown asked for.
@@ -190,6 +225,23 @@ func (p *powerState) connChanged(id string, connected bool) {
 	}
 }
 
+// restartInProgress returns the id of another server that is restarting, or
+// "" when none is. A restart is in progress until the node comes back or the
+// limit passes; one server is restarted at a time (#452).
+func (p *powerState) restartInProgress(except string, now time.Time) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id, s := range p.planned {
+		if id == except || s.Action != PowerRestart {
+			continue
+		}
+		if plannedState(*s, false, now) == PowerRestarting {
+			return id
+		}
+	}
+	return ""
+}
+
 // plannedOf is the state a planned stop shows now.
 func plannedState(s plannedStop, connected bool, now time.Time) string {
 	if s.Action == PowerShutdown {
@@ -241,7 +293,50 @@ func (h *Hub) PowerStatus(ctx context.Context, id string) (PowerStatus, error) {
 	}
 	st.Reason = h.powerReason(id)
 	st.Available = st.Reason == ""
+	if info, ok := h.agentInfo(id); ok {
+		st.RebootRequired = info.Apt != nil && info.Apt.GetRebootRequired()
+		st.Apps, st.AppsReported = h.powerApps(id, info)
+	}
+	if h.updates != nil {
+		if set, err := h.updates.Settings(ctx); err == nil && set.WindowStart != "" && set.WindowEnd != "" {
+			st.Window = &PowerWindow{Start: set.WindowStart, End: set.WindowEnd, Open: set.InWindow(now)}
+		}
+	}
+	if by := h.power.restartInProgress(id, now); by != "" {
+		if id == BuiltinAgentID {
+			st.RestartBlocked = powerReasonHubLast
+		} else {
+			st.RestartBlocked = powerReasonAnotherRestart
+		}
+	}
 	return st, nil
+}
+
+// powerApps lists the apps that stop with the server. It reads what the node
+// last reported and never asks its helper; AppsReported is false when there is
+// no report, which is not the same as no apps.
+func (h *Hub) powerApps(id string, info AgentInfo) ([]PowerApp, bool) {
+	var ov *apps.Overview
+	if id == BuiltinAgentID {
+		if h.apps == nil {
+			return nil, false
+		}
+		o := h.apps.Overview(context.Background())
+		ov = &o
+	} else if info.Apps != nil {
+		ov = info.Apps
+	} else {
+		return nil, false
+	}
+	out := []PowerApp{}
+	for _, a := range ov.Apps {
+		// A stopped or missing app does not stop with the server.
+		if a.Status == "stopped" || a.Status == "missing" {
+			continue
+		}
+		out = append(out, PowerApp{ID: a.ID, Title: a.Title, Status: a.Status})
+	}
+	return out, true
 }
 
 // powerReason is why the buttons of a node do not work, or "" when they do.
@@ -314,6 +409,17 @@ func (h *Hub) Power(ctx context.Context, req PowerRequest) error {
 	// The hub's own server takes the dashboard with it: a second confirmation.
 	if req.NodeID == BuiltinAgentID && !req.ConfirmHub {
 		return deny(&PowerRefusal{Status: http.StatusBadRequest, Code: codePowerHubConfirm, Msg: "this is the server that runs the hub: the dashboard goes away with it; send confirm_hub to go on", Audit: "confirmation"})
+	}
+	// One server is restarted at a time, and the hub's own server is last
+	// (#452). A shut down is not held back by a restart elsewhere.
+	if req.Action == PowerRestart {
+		if by := h.power.restartInProgress(req.NodeID, time.Now()); by != "" {
+			msg := "another server is restarting: wait until it is back"
+			if req.NodeID == BuiltinAgentID {
+				msg = "the server that runs the hub is restarted last: wait until the other restart is done"
+			}
+			return deny(&PowerRefusal{Status: http.StatusConflict, Code: codePowerBusy, Msg: msg, Audit: "busy"})
+		}
 	}
 	h.power.mu.Lock()
 	if h.power.busy[req.NodeID] {
@@ -433,12 +539,17 @@ func (h *Hub) PowerDenied(r *http.Request, reason string) {
 type powerRoutes struct{ p PowerControl }
 
 type powerJSON struct {
-	Available bool       `json:"available"`
-	Reason    string     `json:"reason,omitempty"`
-	State     string     `json:"state,omitempty"`
-	By        string     `json:"by,omitempty"`
-	At        *time.Time `json:"at,omitempty"`
-	IsHub     bool       `json:"is_hub,omitempty"`
+	Available      bool         `json:"available"`
+	Reason         string       `json:"reason,omitempty"`
+	State          string       `json:"state,omitempty"`
+	By             string       `json:"by,omitempty"`
+	At             *time.Time   `json:"at,omitempty"`
+	IsHub          bool         `json:"is_hub,omitempty"`
+	RebootRequired bool         `json:"reboot_required,omitempty"`
+	Window         *PowerWindow `json:"window,omitempty"`
+	Apps           []PowerApp   `json:"apps,omitempty"`
+	AppsReported   bool         `json:"apps_reported,omitempty"`
+	RestartBlocked string       `json:"restart_blocked,omitempty"`
 }
 
 func (pr powerRoutes) unavailable(w http.ResponseWriter) {
@@ -460,7 +571,11 @@ func (pr powerRoutes) status(w http.ResponseWriter, r *http.Request) {
 		writeInternal(w)
 		return
 	}
-	out := powerJSON{Available: st.Available, Reason: st.Reason, State: st.State, By: st.By, IsHub: st.IsHub}
+	out := powerJSON{
+		Available: st.Available, Reason: st.Reason, State: st.State, By: st.By, IsHub: st.IsHub,
+		RebootRequired: st.RebootRequired, Window: st.Window, Apps: st.Apps,
+		AppsReported: st.AppsReported, RestartBlocked: st.RestartBlocked,
+	}
 	if !st.At.IsZero() {
 		t := st.At.UTC()
 		out.At = &t

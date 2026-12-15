@@ -6,6 +6,8 @@ Part of the inventory epic (#147). Regulus gives every physical disk an **identi
 
 For every physical disk, without privileges (`internal/agent/physdisks.go`): the serial number, the WWN (SATA, SAS) or EUI-64 / NGUID (NVMe), the vendor and the model, the size and how it is attached, from `/sys/block/<name>/` (`device/vendor`, `device/model`, `device/serial`, `device/wwid`, `wwid`, `eui`, `nguid`, the SCSI VPD page 0x80 for the serial) and, for what sysfs lacks, udev's database in `/run/udev/data`. It skips loop, RAM, device-mapper and software RAID volumes (their members are reported on their own), optical drives and devices with no medium. An agent in a container reports no physical disks: `/sys` shows the host's. The report carries them in `MetricsReport.physical_disks` with their own version, `disk_identity_version` (1); both are added in agent protocol 1 without a new protocol version, so an older hub ignores them and an older agent sends none ([Versioning](versioning.md)).
 
+For storage layers (#672), `internal/agent/disklayers.go` reads `/sys/block/*` (partitions, `slaves/`, `holders/`, `dm/name`), `/proc/mdstat` (software RAID level, state, degraded flag, rebuild progress), and `/proc/self/mountinfo` + `statfs` (filesystem type, mount point, free space and free inodes) without privileges, sending them in `MetricsReport.disk_layers` (`disk_layers_version` 1). The hub relays the latest layers per server at `GET /api/agents/{id}/disk-layers` and through the `inventory.disk_layers` plugin bridge operation (both behind `inventory.read`), linking partitions to their physical disk's identity key and computing honest per-disk free space where the disk is not part of a RAID or device-mapper pool.
+
 ## The identity key
 
 The hub decides the key (`internal/diskid`), in this order, and stores which kind it used:
@@ -35,9 +37,9 @@ When a server reports a disk that the hub has from another server **that is conn
 
 The flag is shown only while both servers are connected; a leftover of a server that has gone is not shown. A conflict inside one report (two disks that give the same identifier) is a different thing: both are `duplicate` and not identifiable.
 
-## In the dashboard (#382)
+## In the dashboard (#382, #497)
 
-The page of each server (**Servers**, then the server) has a **Physical disks** panel for roles with `inventory.read` (the panel is not drawn, and the API is not asked, for anyone else): for each disk only the device, the name of the disk (vendor and model), the size and a state (present, or not reported now). English and Italian. The panel shows the disks of a server that is off too (what it last reported). It is deliberately small (2026-11-29, #497): **the identity key, the serial number, the conflicts between servers and the moves of disks are not in the core's dashboard**; they are the **Disks** plugin's, in its own tab, and the core asks for no moves at all. The panel is not drawn while the plugin's tab is installed, and is back when the plugin is removed.
+The core node window (**General**) no longer includes a **Physical disks** panel (#497). Physical disks, their identity keys, serial numbers, conflicts, S.M.A.R.T. health, and moves between servers are shown exclusively by the **Disks** plugin (`Stellatinus/Regulus-Plugins`, `plugins/disks`) in its own **Disks** (**Dischi**) tab when installed.
 
 ## Limits, and what is not done
 

@@ -316,6 +316,89 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/auth/passkey/options:
+    post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [auth]
+      summary: Start signing in with a passkey
+      description: |
+        Answers the options of `navigator.credentials.get()` (a discoverable
+        credential with user verification required) and a one-time `ceremony`
+        to send with the answer. Needs no login: the authenticator names the
+        account. Answers 409 when the hub has no `public_url`, which turns
+        passkeys off. The request needs a JSON body (`{}`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The options and the ceremony.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ceremony, public_key]
+                properties:
+                  ceremony: { type: string }
+                  public_key: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409":
+          description: Passkeys are off (`passkey_unavailable`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/auth/passkey/login:
+    post:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [auth]
+      summary: Finish signing in with a passkey
+      description: |
+        Takes the `ceremony` of `/api/auth/passkey/options` and the answer of
+        the authenticator. A good passkey sets the session cookie and counts as
+        a recent proof of the password (no step-up is asked). A counter that
+        went backwards is refused as a cloned authenticator (`passkey_clone`)
+        and audited.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ceremony, credential]
+              properties:
+                ceremony: { type: string }
+                credential: { type: object }
+      responses:
+        "200":
+          description: Logged in; the session cookie is set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          description: The ceremony expired or the device did not verify the user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "401":
+          description: The passkey could not be verified.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403":
+          description: A cloned passkey (`passkey_clone`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/agents/listener:
     get:
       x-regulus-permission:
@@ -1785,6 +1868,25 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "Both stored tiers are turned off (code history_off)." }
+  /api/agents/{id}/disk-layers:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Storage layers of a server's disks (partitions, RAID, dm/LVM, mounts, free space)
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      responses:
+        "200":
+          description: The latest block layers reported by the agent.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/agents/{id}/disks:
     get:
       x-regulus-permission:
@@ -1967,16 +2069,24 @@ paths:
       summary: Whether a server can be restarted or shut down, and any stop in progress (needs servers.read)
       description: |
         What the node window needs to draw the **Restart** and **Shut down**
-        buttons (#705, docs/node-power.md). `available` says whether both work;
-        when not, `reason` says why: `offline` (not connected), `update_only`,
-        `agent_too_old` (the agent does not know the commands), `no_helper` (the
-        root helper is not installed on the server: `regulus host-sync` brings
-        it), `disabled`, `busy` or `stopping` (a stop is already in progress), or
-        `update_running` (the hub's own server, while an update runs). `state` is
-        a stop that was asked for from Regulus and has not ended: `restarting`,
-        `shutting_down`, `off` (shut down from Regulus, until it connects again)
-        or `restart_timeout` (it did not come back within 10 minutes); `by` and
-        `at` say who and when. `is_hub` is true for the hub's own server.
+        buttons (#705, #452, docs/node-power.md). `available` says whether both
+        work; when not, `reason` says why: `offline` (not connected),
+        `update_only`, `agent_too_old` (the agent does not know the commands),
+        `no_helper` (the root helper is not installed on the server: `regulus
+        host-sync` brings it), `disabled`, `busy` or `stopping` (a stop is
+        already in progress), or `update_running` (the hub's own server, while an
+        update runs). `restart_blocked` disables only **Restart**:
+        `another_restart` (one server is restarted at a time) or `hub_last` (the
+        hub's own server is restarted last). `state` is a stop that was asked
+        for from Regulus and has not ended: `restarting`, `shutting_down`, `off`
+        (shut down from Regulus, until it connects again) or `restart_timeout`
+        (it did not come back within 10 minutes); `by` and `at` say who and
+        when. `is_hub` is true for the hub's own server. `reboot_required` is
+        what the system packages report; `window` is the maintenance window of
+        the update settings, when one is set, and only advises; `apps` are the
+        apps that stop with the server, and `apps_reported` is false when the
+        node has not reported them (never an empty list that looks like "no
+        apps").
       parameters:
         - $ref: "#/components/parameters/AgentID"
       responses:
@@ -1994,6 +2104,24 @@ paths:
                   by: { type: string }
                   at: { type: string, format: date-time }
                   is_hub: { type: boolean }
+                  restart_blocked: { type: string, enum: [another_restart, hub_last] }
+                  reboot_required: { type: boolean }
+                  window:
+                    type: object
+                    properties:
+                      start: { type: string }
+                      end: { type: string }
+                      open: { type: boolean }
+                  apps:
+                    type: array
+                    items:
+                      type: object
+                      required: [id]
+                      properties:
+                        id: { type: string }
+                        title: { type: string }
+                        status: { type: string }
+                  apps_reported: { type: boolean }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -2013,11 +2141,14 @@ paths:
         `step_up_not_available_to_tokens`), then the server: `404`, and `409`
         with `power_offline`, `power_update_only`, `power_agent_too_old`,
         `power_no_helper`, `power_disabled`, `power_busy` (one command at a time
-        per server) or `power_update_running`. The hub's own server also needs
-        `confirm_hub: true` (`400` `power_hub_confirm_required`), because the
-        dashboard goes away with it. Answers `202` once the root helper took the
-        request. Audited as `node_restart_requested`, `node_power_result` and,
-        for a refusal, `node_power_denied` with the reason. Send `{}` as the body.
+        per server, and one server at a time: another server that is restarting
+        gives `power_busy` too) or `power_update_running`. The hub's own server
+        also needs `confirm_hub: true` (`400` `power_hub_confirm_required`),
+        because the dashboard goes away with it, and is restarted last: while
+        another server is restarting it is refused with `power_busy`. Answers
+        `202` once the root helper took the request. Audited as
+        `node_restart_requested`, `node_power_result` and, for a refusal,
+        `node_power_denied` with the reason. Send `{}` as the body.
       parameters:
         - $ref: "#/components/parameters/AgentID"
       requestBody:
@@ -2226,6 +2357,65 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "The server's SSH access is not on, or it is not connected (codes terminal_ssh_off, terminal_ssh_key_missing, terminal_ssh_unsupported, terminal_node_offline).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { description: "A limit of terminals is reached (codes terminal_limit_user, terminal_limit_node, terminal_limit_hub).", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/disks:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Hub-wide list of every disk ever seen with lifecycle metadata and estimate reports
+      responses:
+        "200":
+          description: Disks and reports.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/{key}/events:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Lifecycle timeline events for one disk
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Events list.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/{key}:
+    patch:
+      x-regulus-permission:
+        - inventory.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Update disk lifecycle status, purchase date, price, warranty, and notes
+      parameters:
+        - { name: key, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/disks/moves:
     get:
       x-regulus-permission:
@@ -2410,6 +2600,86 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/disk-usage:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Disk I/O counters, per-service cgroup v2 I/O, and service directory space for a server (needs inventory.read; audited)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Disk usage for the server (cgroup_io_state is not_reported for older agents).
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/disks/io/history:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Bytes written (and read for kernel counters) over time for one disk (needs inventory.read; audited)
+      parameters:
+        - name: key
+          in: query
+          required: true
+          schema: { type: string, maxLength: 512 }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: points
+          in: query
+          schema: { type: integer, minimum: 2, maximum: 5000 }
+      responses:
+        "200":
+          description: Time-series of bytes written (SMART where available, otherwise reset-safe kernel counters).
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/disks/usage/ranking:
+    get:
+      x-regulus-permission:
+        - inventory.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Per-service I/O ranking over a period and approximate service directory space (needs inventory.read; audited)
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, enum: ["1h", "24h", "7d", "30d"] }
+        - name: agent
+          in: query
+          schema: { type: string }
+        - name: disk
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Service I/O ranking, per-server cgroup accounting state, and service directory space.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/plugins:
     get:
       x-regulus-permission:
@@ -2550,9 +2820,12 @@ paths:
       summary: The read door of a plugin's page (the plugin must request the permission and the person must hold the core one)
       description: |
         Runs one operation of a fixed list in the core, read-only: `inventory.disks`
-        (`{"node": "<agent id>"}`, answers like `GET /api/agents/{id}/disks`) and
+        (`{"node": "<agent id>"}`, answers like `GET /api/agents/{id}/disks`),
         `inventory.disk_moves` (`{"limit": 1..1000}`, optional, answers like
-        `GET /api/disks/moves`). The checks, in order: the plugin is installed
+        `GET /api/disks/moves`), `inventory.disk_health` (`{"node": "<agent id>"}`,
+        answers like `GET /api/agents/{id}/smart`), and
+        `inventory.disk_health_history` (`{"key": "...", "from": "...", "to": "...", "points": 2..5000}`,
+        answers like `GET /api/disks/smart/history`). The checks, in order: the plugin is installed
         and has a ui (404 `plugin_not_found`); the operation is in the list (404
         `plugin_op_unknown`); the plugin's manifest requests `<id>.read` (403
         `plugin_permission_not_requested`); the logged-in person holds the core
@@ -2572,7 +2845,7 @@ paths:
               type: object
               required: [op]
               properties:
-                op: { type: string, enum: [inventory.disks, inventory.disk_moves] }
+                op: { type: string, enum: [inventory.disks, inventory.disk_moves, inventory.disk_layers, inventory.disk_health, inventory.disk_health_history] }
                 params: { type: object }
       responses:
         "200":
@@ -2920,6 +3193,36 @@ paths:
         "409": { $ref: "#/components/responses/AppsRefused" }
         "502": { $ref: "#/components/responses/AppsRefused" }
         "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/update-policy:
+    put:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Set or reset whether updating a store app requires confirmation (#845)
+      description: |
+        Saves or resets (`confirm: null`) the per-app setting for asking
+        confirmation before updating. Recorded in the audit log
+        (`app_update_policy_changed`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm: { type: ["boolean", "null"] }
+      responses:
+        "200": { description: Policy updated. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}:
     delete:
       x-regulus-permission:
@@ -2953,10 +3256,11 @@ paths:
     get:
       x-regulus-permission:
         - plugins.manage
+        - apps.manage
       x-regulus-step-up: false
       x-regulus-tokens: true
       tags: [plugins]
-      summary: The plugin store - the sources and the plugins they offer (needs plugins.manage)
+      summary: The store - sources, plugins and apps offered (needs plugins.manage or apps.manage)
       description: |
         Reads the signed index of every source (the official one, regulus-plugins,
         and the `plugin_sources` of the configuration) and answers what this hub
@@ -3072,6 +3376,46 @@ paths:
         "422": { $ref: "#/components/responses/AppsRefused" }
         "502": { $ref: "#/components/responses/AppsRefused" }
         "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/store/apps/{id}/update:
+    post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Update an installed store app (needs apps.manage and a recent proof of the password)
+      description: |
+        Updates an installed store app to a newer signed catalog version
+        with health verification and automatic rollback on failure (#805,
+        #807). Rejects automatic updates with 409 `update_confirm_required`
+        when confirmation is required (#845). Recorded in the audit log
+        (`app_updated` or `app_update_rolled_back`).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version: { type: string }
+                automatic: { type: boolean }
+      responses:
+        "200":
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppsOutcome" }
+        "400": { $ref: "#/components/responses/AppsRefused" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "422": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
   /api/store/plugins/{id}/install:
     post:
       x-regulus-permission:
@@ -3090,9 +3434,11 @@ paths:
         signature of the index and the package again, unpacks it under
         `plugins_dir/<id>/<version>/` and switches `plugins_dir/<id>/current`.
         The request waits for the helper (up to two minutes) and answers when it
-        is done. A refusal has a stable `code`, see `StoreError`. Plugins must be
-        on (`plugins_dir`) and the helper unit enabled. Recorded in the audit log.
-        See docs/plugins/store.md.
+        is done. A refusal has a stable `code`, see `StoreError`: every
+        non-optional `needs` must be provided by an installed plugin at the same
+        major (`409` `needs_unmet`), and a requirement cycle is refused (`409`
+        `dependency_cycle`, #518). Plugins must be on (`plugins_dir`) and the
+        helper unit enabled. Recorded in the audit log. See docs/plugins/store.md.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -3126,7 +3472,11 @@ paths:
         Installs a newer version of an installed plugin, from the source it was
         installed from and no other (`409` `no_source` for a plugin put in the
         plugins directory by hand). The newest offered version is used unless
-        `version` is given; `409` `up_to_date` when there is nothing newer. The
+        `version` is given; `409` `up_to_date` when there is nothing newer; `409`
+        `plugin_pinned` when the plugin is pinned (#517). An update that stops
+        providing a capability another installed plugin needs is `409`
+        `required_by`, and one that would leave another plugin without a need or
+        create a cycle is `409` `needs_unmet` or `dependency_cycle` (#518). The
         previous version stays on disk. Same steps and answers as install.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -3163,8 +3513,10 @@ paths:
         state. `404` `not_installed` when there is nothing at the plugin's
         place on disk; a half-installed plugin, which the store cannot use, is
         removed all the same. Like every DELETE, POST and PUT it needs
-        `Content-Type: application/json`, so a body is required: send `{}` (#573). Nothing checks yet whether
-        another plugin needs it (requirements are not built).
+        `Content-Type: application/json`, so a body is required: send `{}` (#573).
+        `409` `required_by` when another installed plugin needs a capability
+        this plugin is the only provider of (#518). Removing a pinned plugin
+        clears its pin.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -3250,6 +3602,102 @@ paths:
         "422": { $ref: "#/components/responses/StoreRefused" }
         "502": { $ref: "#/components/responses/StoreRefused" }
         "504": { $ref: "#/components/responses/StoreRefused" }
+  /api/store/plugins/{id}/rollback:
+    post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [plugins]
+      summary: Roll a plugin back to the previous version (needs plugins.manage and a recent proof of the password)
+      description: |
+        Switches the plugin to the version kept on disk before the current one
+        (#517), through the root helper, and tests it like an update. Refused
+        with `409` `plugin_pinned` when the plugin is pinned, `409`
+        `no_previous_version` when nothing usable is kept, and `409`
+        `required_by`, `409` `needs_unmet` or `409` `dependency_cycle` when the
+        previous version would break the requirements of other plugins (#518).
+        A rollback that does not become healthy is undone (the current version
+        is put back) and answers `422` `rollback_unhealthy` with `args.version`,
+        `args.reason` and (when the restore worked) `args.restored`. Recorded
+        in the audit log (`plugin_rolled_back`, or `plugin_change_failed`).
+        Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Rolled back.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
+        "422": { $ref: "#/components/responses/StoreRefused" }
+        "502": { $ref: "#/components/responses/StoreRefused" }
+        "504": { $ref: "#/components/responses/StoreRefused" }
+  /api/store/plugins/{id}/pin:
+    post:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [plugins]
+      summary: Pin the installed version of a plugin (needs plugins.manage)
+      description: |
+        Pins the installed version (#517): updates and rollbacks are refused
+        with `409` `plugin_pinned` until it is unpinned. Recorded in the audit
+        log (`plugin_pinned`) when the pin changes. Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Pinned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
+    delete:
+      x-regulus-permission:
+        - plugins.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [plugins]
+      summary: Unpin a plugin (needs plugins.manage)
+      description: |
+        Lets the plugin be updated or rolled back again (#517). Recorded in the
+        audit log (`plugin_unpinned`) when a pin was there. Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: Unpinned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoreOutcome" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/StoreRefused" }
+        "409": { $ref: "#/components/responses/StoreRefused" }
   /api/stream:
     get:
       x-regulus-permission:
@@ -3867,6 +4315,13 @@ paths:
               properties:
                 password: { type: string }
                 code: { type: string, description: Needed when two-factor is on. }
+                duration_seconds:
+                  type: integer
+                  minimum: 0
+                  description: How long to stay confirmed, in seconds (capped by the administrator's step-up maximum). 0 uses the default window.
+                until_logout:
+                  type: boolean
+                  description: Stay confirmed until sign-out (capped by the administrator's step-up maximum when finite).
       responses:
         "200":
           description: The proof is recorded on the session.
@@ -3923,6 +4378,123 @@ paths:
           description: The session was ended.
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/account/passkeys:
+    get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: The own passkeys and whether they are available
+      description: |
+        `available` is false when the hub has no `public_url` with a secure
+        context; the dashboard then hides the feature with an explanation.
+      responses:
+        "200":
+          description: The state and the passkeys, oldest first.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasskeyStatus" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Add a passkey (needs a recent proof of the password)
+      description: |
+        Takes the `ceremony` of `/api/account/passkeys/options`, the name the
+        user gives the passkey and the answer of the authenticator. The device
+        must verify the user. Removing the account is impossible from here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ceremony, name, credential]
+              properties:
+                ceremony: { type: string }
+                name: { type: string, maxLength: 64 }
+                credential: { type: object }
+      responses:
+        "201":
+          description: The passkey was added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Passkey" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Passkeys are off, or the account has too many.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/account/passkeys/options:
+    post:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Start adding a passkey (needs a recent proof of the password)
+      description: >
+        Answers the options of `navigator.credentials.create()` and a one-time
+        `ceremony` to send with the answer. The request needs a JSON body (`{}`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The options and the ceremony.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ceremony, public_key]
+                properties:
+                  ceremony: { type: string }
+                  public_key: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Passkeys are off (`passkey_unavailable`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/account/passkeys/{id}:
+    delete:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Remove one of the own passkeys (needs a recent proof of the password)
+      description: >
+        The last passkey of an administrator who must sign in with one is
+        refused (`409`, `last_passkey`). The request needs a JSON body (`{}`).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "204": { description: The passkey was removed. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: It is the last passkey of an administrator who must keep one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/account/two-factor:
     get:
       x-regulus-permission: []
@@ -4119,7 +4691,7 @@ paths:
       x-regulus-step-up: false
       x-regulus-tokens: true
       tags: [accounts]
-      summary: Who must use two-factor authentication (needs users.manage)
+      summary: Who must use two-factor authentication or a passkey (needs users.manage)
       responses:
         "200":
           description: The policy.
@@ -4134,11 +4706,17 @@ paths:
       x-regulus-step-up: true
       x-regulus-tokens: false
       tags: [accounts]
-      summary: Change who must use two-factor authentication (needs users.manage)
+      summary: Change who must use two-factor authentication or a passkey (needs users.manage)
       description: |
-        `off`, `admins` or `all`. Users it applies to, and who have not set up
-        two-factor, can use only the two-factor endpoints until they do; the
-        other endpoints answer 403 with `code: two_factor_setup_required`.
+        `two_factor_policy` is `off`, `admins`, `all` or `roles`. When `roles`
+        is used (or `two_factor_roles` is sent), accounts whose role is listed
+        must set up two-factor before anything else; the other endpoints answer
+        403 with `code: two_factor_setup_required`. `passkey_policy` is `off` or
+        `admins`: an administrator who has a passkey must then sign in with one
+        and the password is refused (`403`, `passkey_required`).
+        `step_up_max_seconds` is the maximum duration a step-up confirmation may
+        last (`60`..`43200`, or `0` for until sign-out). Send at least one
+        field; the others stay as they are.
       requestBody:
         required: true
         content:
@@ -4146,9 +4724,13 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [two_factor_policy]
               properties:
-                two_factor_policy: { type: string, enum: [off, admins, all] }
+                two_factor_policy: { type: string, enum: [off, admins, all, roles] }
+                two_factor_roles:
+                  type: array
+                  items: { type: string }
+                passkey_policy: { type: string, enum: [off, admins] }
+                step_up_max_seconds: { type: integer, minimum: 0 }
       responses:
         "200":
           description: The policy now in force.
@@ -4283,6 +4865,41 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/tokens/{id}:
+    patch:
+      x-regulus-permission:
+        - tokens.create
+        - tokens.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Rename an API token or change its note (the own, or anybody's with tokens.manage)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string }
+                note: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: The token after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiToken" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
     delete:
       x-regulus-permission:
         - tokens.create
@@ -4306,6 +4923,80 @@ paths:
       responses:
         "204":
           description: The token was revoked, from the next request on.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/tokens/{id}/rotate:
+    post:
+      x-regulus-permission:
+        - tokens.create
+        - tokens.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Make a new token with the same name, note, permissions and life, and let the old one end after a grace period
+      description: Asks for the proof of the password. The old token lives for `grace_hours` (default 24, at most 168). A revoked token cannot be rotated.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grace_hours: { type: integer, minimum: 0 }
+      responses:
+        "201":
+          description: The new token, with its secret shown once.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiToken"
+                  - type: object
+                    required: [token]
+                    properties:
+                      token: { type: string, description: "The secret, shown once." }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/users/{username}/tokens/revoke:
+    post:
+      x-regulus-permission:
+        - tokens.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Revoke all the tokens of a user (needs tokens.manage)
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: How many tokens were revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revoked]
+                properties:
+                  revoked: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -5303,10 +5994,39 @@ components:
           items: { type: string }
     SecuritySettings:
       type: object
-      required: [two_factor_policy, two_factor_available]
+      required: [two_factor_policy, two_factor_roles, two_factor_available, passkey_policy, passkeys_available, step_up_max_seconds]
       properties:
-        two_factor_policy: { type: string, enum: [off, admins, all] }
+        two_factor_policy: { type: string, enum: [off, admins, all, roles] }
+        two_factor_roles:
+          type: array
+          items: { type: string }
         two_factor_available: { type: boolean }
+        passkey_policy: { type: string, enum: [off, admins] }
+        passkeys_available: { type: boolean }
+        step_up_max_seconds: { type: integer, minimum: 0 }
+    Passkey:
+      type: object
+      required: [id, name, created_at, last_used_at, transports, backup_eligible, backup_state]
+      properties:
+        id: { type: string, description: "The credential id, base64url." }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        transports: { type: array, items: { type: string } }
+        backup_eligible: { type: boolean }
+        backup_state: { type: boolean }
+    PasskeyStatus:
+      type: object
+      required: [available, policy, passkeys, requires_passkey]
+      properties:
+        available: { type: boolean }
+        policy: { type: string, enum: [off, admins] }
+        rp_id: { type: string }
+        origin: { type: string }
+        passkeys:
+          type: array
+          items: { $ref: "#/components/schemas/Passkey" }
+        requires_passkey: { type: boolean }
     TerminalHTTPSettings:
       type: object
       required: [terminal_over_http]
@@ -5319,6 +6039,7 @@ components:
         id: { type: integer }
         owner: { type: string }
         name: { type: string }
+        note: { type: string, description: "A free note, at most 200 characters." }
         prefix: { type: string, description: "The first eight characters of the token." }
         permissions:
           type: array
@@ -5463,6 +6184,13 @@ components:
         two_factor_setup_required:
           type: boolean
           description: The hub requires two-factor from this user, who has not set it up; only the two-factor endpoints work until then.
+        passkeys_available:
+          type: boolean
+          description: True when the hub has a public URL so passkeys can be used.
+        step_up_max_seconds:
+          type: integer
+          minimum: 0
+          description: Maximum step-up confirmation duration in seconds (0 = until sign-out), present when signed in.
         user:
           oneOf:
             - $ref: "#/components/schemas/User"
@@ -5526,7 +6254,10 @@ components:
               audience: { type: string, description: "admin (the default) or everyone: a hint for the dashboard, not a security boundary" }
               installed:
                 type: [object, "null"]
-                properties: { version: { type: string } }
+                properties:
+                  version: { type: string }
+                  previous: { type: string, description: "The version kept on disk to roll back to (#517)" }
+                  pinned: { type: boolean, description: "True when the plugin is pinned to its installed version (#517)" }
               latest: { type: [string, "null"] }
               versions:
                 type: array
@@ -5553,6 +6284,10 @@ components:
                         type: object
                         required: [capability]
                         properties: { capability: { type: string }, optional: { type: boolean } }
+                    unmet_needs:
+                      type: array
+                      items: { type: string }
+                      description: "Non-optional needs no installed plugin provides (#518)"
                     yanked: { type: boolean }
         apps:
           type: array
@@ -5604,7 +6339,7 @@ components:
         state:
           type: string
           description: One of these; an agent of a newer release may report another, shown as it is.
-          examples: [starting, running, restarting, failed, incompatible, stopped, loaded, invalid]
+          examples: [starting, running, restarting, failed, incompatible, stopped, loaded, invalid, unmet]
         restarts: { type: integer, description: "Times it was started again since the hub or agent started" }
         last_error:
           type: string

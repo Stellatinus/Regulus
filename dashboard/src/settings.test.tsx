@@ -223,50 +223,67 @@ describe("Services", () => {
 });
 
 describe("the automation designer", () => {
-  it("says that automations are drafts, and starts empty", () => {
+  it("says that automations are drafts that do not run, and starts empty", () => {
     renderAs(<AutomationsPage />);
-    expect(screen.getByRole("heading", { name: "Automations" })).toBeInTheDocument();
-    expect(screen.getByText(/they are kept in this browser and do not run/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Mesh automations/ })).toBeInTheDocument();
+    expect(screen.getByText("Alpha: drafts only")).toBeInTheDocument();
+    expect(screen.getByText(/What you save here is a draft kept in this browser/)).toBeInTheDocument();
     expect(screen.getByText("No automation yet")).toBeInTheDocument();
   });
 
-  it("creates, switches on, edits and deletes an automation", async () => {
+  it("creates, edits and deletes a draft, and the switch is locked", async () => {
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
 
     await user.click(screen.getByRole("button", { name: /New automation/ }));
-    const save = screen.getByRole("button", { name: "Save the draft" });
-    expect(save).toBeDisabled(); // no name yet
-    await user.type(screen.getByLabelText("Name"), "Offline alert");
-    await user.selectOptions(screen.getByLabelText("Trigger"), "A node goes offline");
-    await user.selectOptions(screen.getByLabelText("Action 1"), "Send an e-mail");
+    const name = screen.getByLabelText("Automation name");
+    await user.clear(name);
+    await user.type(name, "Offline alert");
+    await user.selectOptions(screen.getByLabelText("Trigger (when it happens)"), "An alert opens");
+    await user.selectOptions(screen.getByLabelText("Which alert"), "A node is offline");
     await user.click(screen.getByRole("button", { name: /Add an action/ }));
-    await user.selectOptions(screen.getByLabelText("Action 2"), "Restart the node");
-    await user.click(save);
+    await user.selectOptions(screen.getByLabelText("Action 2"), "Start an app");
+    await user.type(screen.getByLabelText("App name 2"), "indexer");
+    await user.click(screen.getByRole("button", { name: "Save the draft" }));
 
     const card = screen.getByRole("article", { name: "Offline alert" });
-    expect(within(card).getByText(/A node goes offline/)).toBeInTheDocument();
-    expect(within(card).getByText("Send an e-mail")).toBeInTheDocument();
-    expect(within(card).getByText("Restart the node")).toBeInTheDocument();
+    expect(within(card).getByText(/An alert opens · A node is offline/)).toBeInTheDocument();
+    expect(within(card).getByText(/Start an app · indexer/)).toBeInTheDocument();
     const stored = loadAutomations();
     expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({ name: "Offline alert", enabled: false, trigger: "node_offline" });
-    expect(stored[0].actions.map((a) => a.target)).toEqual(["notify_email", "node_restart"]);
+    expect(stored[0]).toMatchObject({ version: 1, name: "Offline alert", enabled: false, trigger: { kind: "alert.opened", param: "agent_offline" } });
+    expect(stored[0].actions.map((a) => a.kind)).toEqual(["notify", "app.start"]);
 
-    await user.click(within(card).getByRole("switch", { name: "Enable Offline alert" }));
-    expect(loadAutomations()[0].enabled).toBe(true);
+    // A draft cannot be switched on: the runtime does not exist (UX-2).
+    expect(within(card).getByRole("switch", { name: "Enable Offline alert" })).toBeDisabled();
+    expect(within(card).getByRole("switch", { name: "Enable Offline alert" })).not.toBeChecked();
+    expect(within(card).getByText("Last run: none, nothing runs yet")).toBeInTheDocument();
 
-    await user.click(within(card).getByRole("button", { name: "Edit" }));
-    const name = screen.getByLabelText("Name");
-    await user.clear(name);
-    await user.type(name, "Alert");
+    await user.click(within(card).getByRole("button", { name: "Edit Offline alert" }));
+    const again = screen.getByLabelText("Automation name");
+    await user.clear(again);
+    await user.type(again, "Alert");
     await user.click(screen.getByRole("button", { name: "Save the draft" }));
     expect(screen.getByRole("article", { name: "Alert" })).toBeInTheDocument();
     expect(loadAutomations()).toHaveLength(1);
 
     await user.click(screen.getByRole("button", { name: "Delete Alert" }));
-    await user.click(screen.getByRole("button", { name: "Delete the automation" }));
+    await user.click(screen.getByRole("button", { name: "Delete the draft" }));
     expect(screen.getByText("No automation yet")).toBeInTheDocument();
+    expect(loadAutomations()).toEqual([]);
+  });
+
+  it("does not save an incomplete draft and says what is missing", async () => {
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(screen.getByRole("button", { name: /New automation/ }));
+    await user.clear(screen.getByLabelText("Automation name"));
+    await user.selectOptions(screen.getByLabelText("Trigger (when it happens)"), "On a cron schedule");
+    await user.clear(screen.getByLabelText("Cron expression"));
+    await user.type(screen.getByLabelText("Cron expression"), "nonsense");
+    await user.click(screen.getByRole("button", { name: "Save the draft" }));
+    expect(screen.getByText("Give the automation a name.")).toBeInTheDocument();
+    expect(screen.getByText("Not a cron expression: it needs five fields.")).toBeInTheDocument();
     expect(loadAutomations()).toEqual([]);
   });
 
@@ -274,7 +291,59 @@ describe("the automation designer", () => {
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
     await user.click(screen.getByRole("button", { name: /New automation/ }));
-    expect(screen.getByRole("button", { name: "Remove action 1" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Remove step 1" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Add an action/ }));
+    expect(screen.getByRole("button", { name: "Remove step 1" })).toBeInTheDocument();
+  });
+
+  it("draws the flow, adds a requirement with its policy, and simulates a dry run without executing", async () => {
+    const user = userEvent.setup();
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
+    renderAs(<AutomationsPage />);
+    await user.click(screen.getByRole("button", { name: /New automation/ }));
+    await user.click(screen.getByRole("button", { name: /Add a requirement/ }));
+    const preview = screen.getByRole("group", { name: "Preview of the flow" });
+    expect(within(preview).getByText("Trigger")).toBeInTheDocument();
+    expect(within(preview).getByText("Needs")).toBeInTheDocument();
+    expect(within(preview).getByText("Action")).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("If it is off"), "Start it, then stop it again");
+    await user.type(screen.getByLabelText("Name"), "indexer");
+    const calls = fetchMock.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "Simulate" }));
+    expect(screen.getByText("Checks")).toBeInTheDocument();
+    // The dashboard has no list of nodes here and does not know the state of the thing: it says so.
+    expect(screen.getAllByText("not reported").length).toBeGreaterThan(0);
+    expect(screen.getByText("What would be done, in order")).toBeInTheDocument();
+    // A dry run asks nothing of the hub: it is a simulation in the browser.
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it("says what a real run will need: step-up, audit and the permissions of its actions", async () => {
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(screen.getByRole("button", { name: /New automation/ }));
+    expect(screen.getByText(/Asked each time the automation is enabled or changed/)).toBeInTheDocument();
+    expect(screen.getByText(/Every run is written to the audit log/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Action 1"), "Apply package updates on a node");
+    expect(screen.getAllByText(/core\.update/).length).toBeGreaterThan(0);
+  });
+
+  it("opens a dry run of a saved draft in a dialog", async () => {
+    window.localStorage.setItem(
+      "regulus.automations.v1",
+      JSON.stringify([{ version: 1, id: "a1", name: "Nightly", enabled: false, node: "all", trigger: { kind: "schedule.daily", param: "03:00" }, condition: { kind: "always" }, requires: [], actions: [{ kind: "notify", node: "", name: "", detail: "done" }] }]),
+    );
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(screen.getByRole("button", { name: "Dry run of Nightly" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("It would fire every day at 03:00.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Send the message "done"/)).toBeInTheDocument();
+  });
+
+  it("leaves out stored drafts it does not recognise", () => {
+    window.localStorage.setItem("regulus.automations.v1", JSON.stringify([{ version: 2, id: "x", name: "future" }, { version: 1, id: "y" }, "junk"]));
+    expect(loadAutomations()).toEqual([]);
   });
 });
 

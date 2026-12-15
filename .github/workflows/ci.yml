@@ -61,6 +61,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go test -count=1 -run 'TestNoStaleRepositoryName|TestInstallerUsesTheReleaseRepository' ./internal/update
+      - run: sh scripts/check-decisions.sh
 
   go-lint:
     name: Go lint and vet
@@ -335,6 +336,9 @@ jobs:
       - run: sh scripts/test-package-plugin.sh
       - run: sh scripts/test-ci-changes.sh
       - run: sh scripts/test-release-checks.sh
+      - run: sh scripts/test-principles-guard.sh
+      - run: sh scripts/test-check-decisions.sh
+      - run: sh scripts/check-decisions.sh
 
   dashboard:
     name: Dashboard (lint, typecheck, test, build)

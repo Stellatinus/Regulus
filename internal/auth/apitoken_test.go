@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -473,5 +476,31 @@ func TestOldTokenRowsArePruned(t *testing.T) {
 	}
 	if !names()["forever"] {
 		t.Error("a token without expiry was pruned")
+	}
+}
+
+// TestTokenForbiddenMatchesDashboard enforces ARCH-6: TOKEN_FORBIDDEN_PERMISSIONS
+// in dashboard/src/api.ts is a copy of tokenForbidden and must not drift (#1053).
+func TestTokenForbiddenMatchesDashboard(t *testing.T) {
+	b, err := os.ReadFile("../../dashboard/src/api.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`export const TOKEN_FORBIDDEN_PERMISSIONS\s*=\s*\[([\s\S]*?)\];`)
+	m := re.FindSubmatch(b)
+	if m == nil {
+		t.Fatal("TOKEN_FORBIDDEN_PERMISSIONS not found in dashboard/src/api.ts")
+	}
+	itemRe := regexp.MustCompile(`"([^"]+)"`)
+	matches := itemRe.FindAllSubmatch(m[1], -1)
+	var got []string
+	for _, mm := range matches {
+		got = append(got, string(mm[1]))
+	}
+	want := slices.Clone(tokenForbidden)
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("dashboard TOKEN_FORBIDDEN_PERMISSIONS = %v, want %v (tokenForbidden)", got, want)
 	}
 }

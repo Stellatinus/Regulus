@@ -97,6 +97,18 @@ export function SettingsCards({ b }: { b: Builder }) {
           </div>
         ))}
       </div>
+
+      <div className="editor-step-card">
+        <span className="form-label" style={{ color: "var(--chart-cpu)" }}>
+          {t("apps.automated.webTitle")}
+        </span>
+        <Field label={t("apps.automated.webPort")} hint={t("apps.automated.webPortHint")}>
+          <Input mono type="text" inputMode="numeric" placeholder="8080" value={b.webPort} onChange={(e) => b.setWebPort(e.target.value)} />
+        </Field>
+        <Field label={t("apps.automated.webPath")}>
+          <Input mono type="text" placeholder="/" value={b.webPath} onChange={(e) => b.setWebPath(e.target.value)} />
+        </Field>
+      </div>
     </>
   );
 }

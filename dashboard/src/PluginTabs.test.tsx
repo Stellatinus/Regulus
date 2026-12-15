@@ -94,30 +94,12 @@ describe("the tabs of plugins in the node window", () => {
     expect(frame.getAttribute("src")).toBe("/api/plugins/disks/ui");
   });
 
-  it("hides the core's Physical disks panel only while the Disks plugin is installed", async () => {
-    mockHub({ plugins: [disksPlugin] });
-    const first = renderPage();
-    await within(await screen.findByRole("tablist")).findByRole("tab", { name: "Disks" });
-    expect(screen.queryByRole("heading", { name: "Physical disks" })).not.toBeInTheDocument();
-    first.unmount();
-
-    // Another plugin with a tab does not hide it, and neither does no plugin.
-    mockHub({ plugins: [otherPlugin] });
-    const second = renderPage();
-    expect(await screen.findByRole("heading", { name: "Physical disks" })).toBeInTheDocument();
-    second.unmount();
-
-    mockHub({ plugins: [] });
-    renderPage();
-    expect(await screen.findByRole("heading", { name: "Physical disks" })).toBeInTheDocument();
-  });
-
   it("keeps the window as it was when the list of plugins cannot be read", async () => {
     for (const answer of ["fail", {}, { plugins: null }]) {
       mockHub(answer);
       const view = renderPage();
-      expect(await screen.findByRole("heading", { name: "Physical disks" })).toBeInTheDocument();
-      const names = within(screen.getByRole("tablist")).getAllByRole("tab").map((r) => r.textContent);
+      const switcher = await screen.findByRole("tablist", { name: "What to show of the node" });
+      const names = within(switcher).getAllByRole("tab").map((r) => r.textContent);
       expect(names).toEqual(["General", "Inventory", "SSH terminal", "File editor"]);
       view.unmount();
     }

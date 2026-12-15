@@ -1,0 +1,9 @@
+# Agent presence is written off the handshake path (audit issue #218)
+
+- **Status:** decided
+- **Issues:** #218
+- **Date:** 2026-11-28 (first in git history)
+- **Principles:** NODE-8, ENG-6, ENG-2
+- **Moved from:** `docs/decisions.md`, "Agent presence is written off the handshake path (audit issue #218)" (#990)
+
+`register` wrote `last_seen_at` synchronously before the Welcome, with no timeout, so a busy SQLite connection or a PostgreSQL outage held every new agent; the value was written only at connect and disconnect, so a hub that crashed left offline agents with a wrong "last seen"; and the disconnect write could run after the database was closed. Now a **presence writer** (`internal/hub/seen.go`) owns these writes: the handshake only queues them (never waits), writes are coalesced per agent and kind (the latest wins), each has a 5-second timeout, a failure is logged once until writes work again and the record is dropped (the next flush writes it again). Every **minute** the connected agents are recorded as seen, so `last_seen_at` is at most a minute old after an unclean stop, at the cost of one `UPDATE` per connected agent per minute (200 agents: about 3 a second, small for both backends). `Hub.Close` records the connected agents a last time and stops the writer **before** the database closes; what is queued later is dropped. The certificate end of #245 (`CertificateSeen`), the other write of a connection, goes through the same writer. `Authorize` stays on the path (an agent must be checked before it is admitted) but is bounded to 10 seconds; a refused agent retries. Rejected: writing on every heartbeat (a write per agent every few seconds for no gain the minute flush does not give) and a write-behind cache read by the API (the API reads the registry from the database, and connected agents are shown from memory anyway).

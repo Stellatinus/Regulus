@@ -30,8 +30,8 @@ const (
 
 // SourceRecord is what the helper remembers of an installation: the source the
 // plugin came from (updates come only from it), the version that is current,
-// the one before it (kept on disk for a rollback, which is not built yet) and
-// the checksum of the package that was unpacked.
+// the one before it (kept on disk for a rollback, #517) and the checksum of
+// the package that was unpacked.
 type SourceRecord struct {
 	Source      string    `json:"source"`
 	Version     string    `json:"version"`
@@ -138,8 +138,13 @@ type Installed struct {
 	// Source is the source it was installed from; empty when it was put there
 	// by hand (no record).
 	Source string
+	// Previous is the version kept on disk for a rollback (#517), if usable.
+	Previous string
 	// Dir is where its files are (the current version's directory).
 	Dir string
+	// Provides and Needs are the capabilities of its manifest (#518).
+	Provides []string
+	Needs    []Need
 }
 
 // ListInstalled lists the plugins of the plugins directory with a valid
@@ -152,9 +157,16 @@ func ListInstalled(dir string) []Installed {
 	}
 	out := make([]Installed, 0, len(found))
 	for _, f := range found {
-		in := Installed{ID: f.Manifest.ID, Version: f.Manifest.Version, Dir: f.Dir}
-		if rec, ok := ReadSourceRecord(filepath.Join(dir, f.Manifest.ID)); ok && rec.Version == f.Manifest.Version {
+		in := Installed{ID: f.Manifest.ID, Version: f.Manifest.Version, Dir: f.Dir,
+			Provides: append([]string(nil), f.Manifest.Provides...), Needs: append([]Need(nil), f.Manifest.Needs...)}
+		pdir := filepath.Join(dir, f.Manifest.ID)
+		if rec, ok := ReadSourceRecord(pdir); ok && rec.Version == f.Manifest.Version {
 			in.Source = rec.Source
+			if rec.Previous != "" {
+				if pm, err := ReadManifestDir(filepath.Join(pdir, rec.Previous)); err == nil && pm.ID == f.Manifest.ID && pm.Version == rec.Previous {
+					in.Previous = rec.Previous
+				}
+			}
 		}
 		out = append(out, in)
 	}

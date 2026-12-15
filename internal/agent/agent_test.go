@@ -2,9 +2,12 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -12,9 +15,11 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/inproc"
 	"github.com/CodexCircle/Regulus/internal/protocol"
+	"github.com/CodexCircle/Regulus/internal/update"
 )
 
 // fakeHub is a hub whose behavior each test scripts per connection.
@@ -442,5 +447,163 @@ func TestHungCollectorDoesNotStopHeartbeats(t *testing.T) {
 	case <-metrics:
 	case <-time.After(3 * time.Second):
 		t.Fatal("no report after the collector came back")
+	}
+}
+
+type noopRunner struct{}
+
+func (noopRunner) Run(context.Context, string, ...string) ([]byte, error) {
+	return nil, errors.New("no docker")
+}
+
+func TestAppRequestSendsHeartbeatBeforeCommandResult(t *testing.T) {
+	dataDir, appsDir, unitsDir := t.TempDir(), t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(unitsDir, "regulus-agent-apps.path"), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	osr := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osr, []byte("ID=ubuntu\nPRETTY_NAME=\"Ubuntu 24.04\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Seed status.json with one running app before connecting.
+	initial := apps.Status{
+		Apps: []apps.AppStatus{{State: apps.State{ID: "ntfy", Version: "0.1.0"}, Status: "running"}},
+		At:   time.Now().UTC(),
+	}
+	if err := update.WriteControl(filepath.Join(appsDir, "status.json"), initial, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var staged []string
+	var stagedMu sync.Mutex
+	svc := &apps.Service{
+		DataDir:   dataDir,
+		AppsDir:   appsDir,
+		Runner:    noopRunner{},
+		OSRelease: osr,
+		UnitDirs:  []string{unitsDir},
+		Unit:      "regulus-agent-apps.path",
+		Poll:      5 * time.Millisecond,
+		StageApp: func(_ string, id, ver string, _, _, _ []byte) error {
+			stagedMu.Lock()
+			defer stagedMu.Unlock()
+			staged = append(staged, id+"@"+ver)
+			return nil
+		},
+	}
+
+	// Fake root helper clears status.json on op remove/update and writes result.json.
+	stopHelper := make(chan struct{})
+	t.Cleanup(func() { close(stopHelper) })
+	go func() {
+		reqDir := apps.Dir(dataDir)
+		for {
+			select {
+			case <-stopHelper:
+				return
+			case <-time.After(5 * time.Millisecond):
+			}
+			var req apps.Request
+			if present, valid := update.TakeControl(filepath.Join(reqDir, "request.json"), &req); !present || !valid {
+				continue
+			}
+			if req.Op == apps.OpRemove {
+				_ = update.WriteControl(filepath.Join(appsDir, "status.json"), apps.Status{Apps: []apps.AppStatus{}, At: time.Now().UTC()}, 0o644)
+			}
+			_ = update.WriteControl(filepath.Join(reqDir, "result.json"), apps.Result{
+				ID: req.ID, Op: req.Op, App: req.App, Outcome: apps.OutcomeDone,
+			}, 0o644)
+		}
+	}()
+
+	seqCh := make(chan []string, 2)
+	conn := newFakeHub(t, func(_ int, stream grpc.BidiStreamingServer[agentv1.AgentMessage, agentv1.HubMessage]) error {
+		if _, err := stream.Recv(); err != nil {
+			return err
+		}
+		if err := stream.Send(welcome("node-a", time.Hour, time.Hour)); err != nil {
+			return err
+		}
+		// Wait for initial heartbeat showing ntfy installed.
+		for {
+			msg, err := stream.Recv()
+			if err != nil {
+				return err
+			}
+			if hb := msg.GetHeartbeat(); hb != nil && hb.GetApps() != nil {
+				var ov apps.Overview
+				_ = json.Unmarshal([]byte(hb.GetApps().GetOverviewJson()), &ov)
+				if len(ov.Apps) == 1 && ov.Apps[0].ID == "ntfy" {
+					break
+				}
+			}
+		}
+		// Trigger app.remove and check incoming message order before CommandResult.
+		if err := stream.Send(&agentv1.HubMessage{Payload: &agentv1.HubMessage_Command{Command: &agentv1.Command{
+			Id: "c-remove",
+			Kind: &agentv1.Command_AppRequest{AppRequest: &agentv1.AppRequest{
+				Op: apps.OpRemove, App: "ntfy", RequestedBy: "ann",
+			}},
+		}}}); err != nil {
+			return err
+		}
+		var order []string
+		for len(order) < 2 {
+			msg, err := stream.Recv()
+			if err != nil {
+				return err
+			}
+			if hb := msg.GetHeartbeat(); hb != nil && hb.GetApps() != nil {
+				var ov apps.Overview
+				_ = json.Unmarshal([]byte(hb.GetApps().GetOverviewJson()), &ov)
+				if len(ov.Apps) == 0 {
+					order = append(order, "hb:empty")
+				}
+			}
+			if cr := msg.GetCommandResult(); cr != nil && cr.GetCommandId() == "c-remove" {
+				order = append(order, "res:c-remove")
+			}
+		}
+		// Also verify app.update stages artifacts via Service.StageApp (#807).
+		if err := stream.Send(&agentv1.HubMessage{Payload: &agentv1.HubMessage_Command{Command: &agentv1.Command{
+			Id: "c-update",
+			Kind: &agentv1.Command_AppRequest{AppRequest: &agentv1.AppRequest{
+				Op: apps.OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0",
+				IndexJson: []byte("{}"), IndexBundle: []byte("{}"), PackageTgz: []byte("tgz"), RequestedBy: "ann",
+			}},
+		}}}); err != nil {
+			return err
+		}
+		for {
+			msg, err := stream.Recv()
+			if err != nil {
+				return err
+			}
+			if cr := msg.GetCommandResult(); cr != nil && cr.GetCommandId() == "c-update" {
+				order = append(order, "res:c-update")
+				break
+			}
+		}
+		seqCh <- order
+		<-stream.Context().Done()
+		return nil
+	})
+
+	o := opts()
+	o.Apps = AppsOptions{Service: svc, Every: time.Hour}
+	runAgent(t, conn, o)
+
+	select {
+	case got := <-seqCh:
+		if len(got) < 3 || got[0] != "hb:empty" || got[1] != "res:c-remove" || got[2] != "res:c-update" {
+			t.Fatalf("unexpected sequence: %v", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for immediate heartbeat + CommandResult")
+	}
+	stagedMu.Lock()
+	defer stagedMu.Unlock()
+	if len(staged) != 1 || staged[0] != "ntfy@0.2.0" {
+		t.Errorf("staged = %v, want [ntfy@0.2.0]", staged)
 	}
 }

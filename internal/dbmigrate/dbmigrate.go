@@ -59,7 +59,7 @@ func (t Target) Config(dataDir string) storage.Config {
 		c.User = "regulus"
 	}
 	if c.SSLMode == "" {
-		c.SSLMode = "prefer"
+		c.SSLMode = storage.DefaultSSLMode(c.Host)
 	}
 	return c
 }

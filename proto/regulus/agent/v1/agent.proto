@@ -154,6 +154,12 @@ message AgentMessage {
     // new version (add-only, docs/versioning.md): an older hub ignores it, and
     // an older agent never sends it, which the hub shows as "not reported".
     SmartReport smart = 11;
+    // Disk I/O counters and per-service I/O and directory space usage (#151,
+    // docs/disk-usage.md). Has its own version (DiskUsageReport.usage_version).
+    // Added in protocol 1 without a new version (add-only, docs/versioning.md):
+    // an older hub ignores it, and an older agent never sends it, which the
+    // hub shows as "not reported".
+    DiskUsageReport disk_usage = 12;
   }
 }
 
@@ -803,6 +809,12 @@ message MetricsReport {
   // protocol 1 without a new version: an older hub ignores both.
   uint32 disk_identity_version = 11;
   repeated PhysicalDisk physical_disks = 12;
+  // Block topology and storage layers of the machine (#672): partitions,
+  // software RAID, device-mapper/LVM, filesystems, mounts and free space.
+  // disk_layers_version is 1 for BlockDevice below; 0 from an older agent.
+  // Added in protocol 1 without a new version: an older hub ignores both.
+  uint32 disk_layers_version = 13;
+  repeated BlockDevice disk_layers = 14;
   // The report was collected while the agent had no session (or was sent just
   // before a session was lost) and is sent again after the agent reconnected
   // (#334). The hub stores it in the persistent history under collected_at
@@ -835,6 +847,32 @@ message PhysicalDisk {
   // The system says the disk is a virtual one (a hypervisor's disk). Such a
   // disk usually has a made-up or missing serial.
   bool virtual = 9;
+}
+
+// BlockDevice is one block device or partition in the storage stack (#672).
+// Read without privileges from /sys/block, /proc/mdstat and /proc/self/mountinfo.
+message BlockDevice {
+  string name = 1;
+  // "disk", "part", "raid", "dm", or "other".
+  string kind = 2;
+  uint64 size_bytes = 3;
+  // Kernel name of the parent disk when kind is "part".
+  string parent = 4;
+  repeated string slaves = 5;
+  repeated string holders = 6;
+  string raid_level = 7;
+  string raid_state = 8;
+  bool raid_degraded = 9;
+  // 0..100 during rebuild/resync/check; -1 otherwise.
+  int32 raid_rebuild_pct = 10;
+  string fs_type = 11;
+  string mount_point = 12;
+  uint64 fs_size_bytes = 13;
+  uint64 fs_free_bytes = 14;
+  uint64 fs_total_inodes = 15;
+  uint64 fs_free_inodes = 16;
+  // Device-mapper name when kind is "dm" (e.g. "vg0-root").
+  string dm_name = 17;
 }
 
 
@@ -911,22 +949,98 @@ message SmartValue {
   uint32 normalized = 4;
 }
 
-// PluginStatus is the state of one plugin as the agent's supervisor sees it.
-message PluginStatus {
-  string id = 1;
-  string version = 2;
-  // One of starting, running, restarting, failed, incompatible, stopped,
-  // invalid (a directory that is not a usable plugin: id is the directory
-  // name, version is empty, last_error says why). A hub shows a value it
-  // does not know as it is.
-  string state = 3;
-  // How many times it was started again since the agent started.
-  uint32 restarts = 4;
-  // Why it last stopped, failed or cannot run; empty while it runs.
-  string last_error = 5;
-  // When it entered this state.
-  google.protobuf.Timestamp since = 6;
+// DiskUsageReport carries per-disk kernel I/O counters, per-service cgroup v2
+// I/O accounting (io.stat), and approximate space used by services that
+// declare their data directories (#151, docs/disk-usage.md).
+message DiskUsageReport {
+  // 1 for the fields below. Moves only when a field changes meaning.
+  uint32 usage_version = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  // Kernel boot identifier (/proc/sys/kernel/random/boot_id) so the hub can
+  // detect reboots even if raw counters happen to exceed the previous value.
+  string boot_id = 3;
+  // Per physical disk kernel I/O counters from /proc/diskstats or
+  // /sys/block/<dev>/stat.
+  repeated DiskIOStat disks = 4;
+  // Cgroup v2 I/O accounting state on this server: "ok", "not_enabled"
+  // (cgroup v2 is present, io accounting is not turned on), "unavailable"
+  // (no cgroup v2, e.g. cgroup v1, container without cgroupfs, or non-Linux).
+  string cgroup_io_state = 5;
+  // Per-service I/O counters from cgroup v2 io.stat, resolved to physical
+  // disks where possible.
+  repeated ServiceDiskIO services_io = 6;
+  // True when services_io was capped at the agent's bound.
+  bool services_io_truncated = 7;
+  // Approximate space used by services that declare data directories in their
+  // systemd unit files, computed rarely and at low priority.
+  repeated ServiceDiskSpace services_space = 8;
+  // When services_space was last computed (may be older than collected_at
+  // because directory walking runs infrequently).
+  google.protobuf.Timestamp space_collected_at = 9;
+  // True when services_space was capped at the agent's bound.
+  bool services_space_truncated = 10;
 }
+
+// DiskIOStat is the monotonic-since-boot kernel I/O counter of one physical
+// disk.
+message DiskIOStat {
+  // Same physical disk identifiers as MetricsReport.physical_disks so the hub
+  // resolves the disk's identity key (internal/diskid).
+  PhysicalDisk disk = 1;
+  uint64 read_bytes = 2;
+  uint64 write_bytes = 3;
+  uint64 read_ios = 4;
+  uint64 write_ios = 5;
+}
+
+// ServiceDiskIO is the cgroup v2 io.stat accounting for one systemd service.
+message ServiceDiskIO {
+  // Systemd unit name (e.g. "postgresql.service").
+  string unit = 1;
+  // Per-disk (or per-device) counters since the unit or server started.
+  repeated ServiceDiskIOEntry entries = 2;
+}
+
+// ServiceDiskIOEntry is one disk entry inside a service's io.stat.
+message ServiceDiskIOEntry {
+  // Kernel device name of the resolved physical disk (e.g. "sda", "nvme0n1"),
+  // or the raw major:minor / device name when it could not be mapped to a
+  // physical disk (e.g. dm/md).
+  string device = 1;
+  // Physical disk identifiers when resolved to a physical disk, so the hub
+  // maps it to the disk's identity key.
+  PhysicalDisk disk = 2;
+  uint64 read_bytes = 3;
+  uint64 write_bytes = 4;
+  uint64 read_ios = 5;
+  uint64 write_ios = 6;
+}
+
+// ServiceDiskSpace is the approximate space used by one systemd service in its
+// declared directories (StateDirectory, LogsDirectory, CacheDirectory,
+// ConfigurationDirectory, WorkingDirectory, ReadWritePaths).
+message ServiceDiskSpace {
+  string unit = 1;
+  repeated ServiceDirectorySpace directories = 2;
+}
+
+// ServiceDirectorySpace is one declared directory of a systemd service.
+message ServiceDirectorySpace {
+  string path = 1;
+  // Property kind: "state", "logs", "cache", "configuration", "working", "read_write".
+  string kind = 2;
+  // Mount point and filesystem type resolved from /proc/self/mountinfo.
+  string mount_point = 3;
+  string fs_type = 4;
+  // Physical disk device name when the filesystem maps to a single physical
+  // disk, empty otherwise.
+  string device = 5;
+  uint64 bytes = 6;
+  // "ok", "permission_denied", "not_found", "partial" (walk budget reached
+  // or some subdirectories unreadable).
+  string status = 7;
+}
+
 
 message CpuMetrics {
   // Utilisation over the last interval, 0 to 100, across all cores.
@@ -978,9 +1092,9 @@ message Command {
     // carries an argument: what runs is fixed on the machine.
     PowerRestart power_restart = 9;
     PowerShutdown power_shutdown = 10;
-    // Install Docker, or install, start, stop, restart or remove an app, through
-    // the root helper of the node's apps (docs/apps.md). One operation of a
-    // closed list; the helper validates the manifest again.
+    // Install Docker, or install, update, start, stop, restart or remove an
+    // app, through the root helper of the node's apps (docs/apps.md). One
+    // operation of a closed list; the helper validates the manifest again.
     AppRequest app_request = 11;
     // Repair units this agent lacks, through its own update helper (#791). The
     // number is not the next one on purpose: another change of this file adds a
@@ -1010,14 +1124,15 @@ message HostRepair {
 message InventoryRefresh {}
 
 // AppRequest is one operation of the apps helper. op is one of runtime.install,
-// apps.refresh, app.install, app.start, app.stop, app.restart, app.remove;
-// anything else is refused by the agent and again by the helper. The node never
-// takes a package name, path or command line from it.
+// apps.refresh, app.install, app.update, app.start, app.stop, app.restart,
+// app.remove; anything else is refused by the agent and again by the helper. The
+// node never takes a package name, path or command line from it.
 message AppRequest {
   string op = 1;
   // The app id (app.install: its name).
   string app = 2;
-  // The Compose text with x-regulus, for app.install only.
+  // The Compose text with x-regulus, for custom apps and backwards
+  // compatibility with older agents on app.install.
   string manifest = 3;
   // The administrator's own file (custom mode).
   bool custom = 4;
@@ -1025,6 +1140,17 @@ message AppRequest {
   bool delete_data = 5;
   // The account that asked, for the helper's log.
   string requested_by = 6;
+  // For store apps (custom == false): the store source name, app version,
+  // signed apps index JSON, its Sigstore bundle and the .tar.gz package so the
+  // node's root helper verifies signature, anti-rollback and SHA-256 itself
+  // (#807). Added without a new protocol version: an older agent ignores these
+  // fields and reads manifest on app.install, and answers apps_unknown_op to
+  // app.update.
+  string source = 7;
+  string version = 8;
+  bytes index_json = 9;
+  bytes index_bundle = 10;
+  bytes package_tgz = 11;
 }
 
 // PowerRestart asks the agent to reboot its machine. The agent answers once the

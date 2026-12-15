@@ -15,8 +15,8 @@ name: Release
 #            against checksums.txt, signs checksums.txt and uploads the release.
 #            It is the only job with id-token and contents: write.
 # The tools are pinned to a version here and every action to a commit
-# (scripts/pin-actions.sh; CI runs it with --check): see docs/decisions.md,
-# "The release workflow".
+# (scripts/pin-actions.sh; CI runs it with --check): see
+# docs/decisions/supply-chain/signing/0206-release-workflow-build-apart-from-signing.md.
 on:
   push:
     tags: ["v*"]

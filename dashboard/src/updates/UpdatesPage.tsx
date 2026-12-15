@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, applyUpdate, can, checkForUpdates, downloadUpdate, fetchAgents, fetchUpdates, saveUpdateSettings, type Agent, type UpdateStatus } from "../api";
+import { ApiError, applyUpdate, can, checkForUpdates, downloadUpdate, fetchAgents, fetchUpdates, getBackupStatus, saveUpdateSettings, type Agent, type UpdateStatus } from "../api";
 import { useT } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
@@ -106,7 +106,21 @@ function UnitsList() {
 
 export function UpdatesPage() {
   const t = useT();
+  const session = useSession();
   const { status, error, busy, run } = useUpdateStatus();
+  const mayBackup = can(session?.user, "backup.create");
+  const [noBackupPassphrase, setNoBackupPassphrase] = useState(false);
+
+  useEffect(() => {
+    if (!mayBackup || !status?.checks_enabled) return;
+    const c = new AbortController();
+    getBackupStatus(c.signal).then(
+      (b) => setNoBackupPassphrase(!b.passphrase_set),
+      () => undefined,
+    );
+    return () => c.abort();
+  }, [mayBackup, status?.checks_enabled]);
+  const showNoBackupPassphrase = mayBackup && status?.checks_enabled === true && noBackupPassphrase;
 
   return (
     <>
@@ -123,6 +137,11 @@ export function UpdatesPage() {
         )
       ) : (
         <>
+          {showNoBackupPassphrase && (
+            <Notice kind="warn" card>
+              {t("updates.noBackupPassphrase")}
+            </Notice>
+          )}
           <Settings
             key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
             status={status}

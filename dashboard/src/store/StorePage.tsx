@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, can, fetchStore, fetchStoreProgress, installStorePlugin, notifyPluginsChanged, removeStorePlugin, repairStorePlugin, updateStorePlugin, type StoreProgress, type StorePlugin } from "../api";
+import { ApiError, can, fetchStore, fetchStoreProgress, installStorePlugin, notifyPluginsChanged, pinStorePlugin, removeStorePlugin, repairStorePlugin, rollbackStorePlugin, unpinStorePlugin, updateStorePlugin, type StoreActionResult, type StoreProgress, type StorePlugin } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
-import { StoreApps, STORE_APPS_PERMISSION } from "../StoreApps";
+import { StoreApps, STORE_APPS_PERMISSION, offeredApp } from "../StoreApps";
 import { errorMessage } from "../useApiList";
 import { Button, Notice, Input } from "../components";
 import { ActionConfirm } from "./ActionConfirm";
@@ -46,14 +46,14 @@ export function StorePage() {
       setNotice(null);
       setRemote(null);
       try {
-        const call =
-          action === "install"
-            ? installStorePlugin(p.id, { version, source: p.source })
-            : action === "update"
-              ? updateStorePlugin(p.id, version)
-              : action === "repair"
-                ? repairStorePlugin(p.id)
-                : removeStorePlugin(p.id);
+        let call: Promise<StoreActionResult>;
+        if (action === "install") call = installStorePlugin(p.id, { version, source: p.source });
+        else if (action === "update") call = updateStorePlugin(p.id, version);
+        else if (action === "repair") call = repairStorePlugin(p.id);
+        else if (action === "rollback") call = rollbackStorePlugin(p.id);
+        else if (action === "pin") call = pinStorePlugin(p.id);
+        else if (action === "unpin") call = unpinStorePlugin(p.id);
+        else call = removeStorePlugin(p.id);
         // The hub waits two minutes for its helper and answers; if no answer
         // comes at all the dialog must still end (#524).
         const r = await withDeadline(call, ANSWER_DEADLINE_MS);
@@ -63,7 +63,15 @@ export function StorePage() {
         notifyPluginsChanged();
         setReload((n) => n + 1);
       } catch (err) {
-        const failed: Record<Action, MessageKey> = { install: "store.installFailed", update: "store.updateFailed", remove: "store.removeFailed", repair: "store.repairFailed" };
+        const failed: Record<Action, MessageKey> = {
+          install: "store.installFailed",
+          update: "store.updateFailed",
+          remove: "store.removeFailed",
+          repair: "store.repairFailed",
+          rollback: "store.rollbackFailed",
+          pin: "store.pinFailed",
+          unpin: "store.unpinFailed",
+        };
         const message = err instanceof NoAnswer ? t("store.error.noAnswer") : storeErrorText(t, err);
         setNotice({ kind: "error", text: t(failed[action], { message }) });
       } finally {
@@ -76,9 +84,12 @@ export function StorePage() {
 
   // Ask the hub where the operation is: quickly while one runs, slowly
   // otherwise (a reload, or another administrator's operation, shows up).
-  const polling = working !== null || remote?.state === "running";
+  const canPlugins = can(session?.user, STORE_INSTALL_PERMISSION);
+  const activeRemote = canPlugins ? remote : null;
+  const polling = working !== null || activeRemote?.state === "running";
   const wasRunning = useRef(false);
   useEffect(() => {
+    if (!canPlugins) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
@@ -96,17 +107,17 @@ export function StorePage() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [polling]);
+  }, [canPlugins, polling]);
   // An operation that someone else started has ended: read the catalog and the
   // plugin tabs again, as after our own.
   useEffect(() => {
-    const running = remote?.state === "running";
+    const running = activeRemote?.state === "running";
     if (wasRunning.current && !running && working === null) {
       notifyPluginsChanged();
       setReload((n) => n + 1);
     }
     wasRunning.current = running;
-  }, [remote, working]);
+  }, [activeRemote, working]);
 
   // A card's button: remove always asks; install and update ask when the
   // version has permissions or needs to show, and go straight on otherwise.
@@ -137,30 +148,40 @@ export function StorePage() {
     return plugins
       .filter(
         (p) =>
-          (q === "" || `${p.name} ${p.id} ${p.description ?? ""}`.toLowerCase().includes(q)) &&
+          (q === "" || `${p.name} ${p.id} ${p.description ?? ""} ${p.description_i18n?.it ?? ""}`.toLowerCase().includes(q)) &&
           (kind === "all" || kindOf(p) === kind) &&
           (!downloaded || !!p.installed),
       )
       .sort((a, b) => Number(hasUpdate(b)) - Number(hasUpdate(a)));
   }, [plugins, query, downloaded, kind]);
-  const updates = useMemo(() => plugins.filter(hasUpdate).length, [plugins]);
   // The apps of the store (#774) follow the search and the Downloaded switch;
   // the kinds are the plugins' own, so choosing one leaves the apps out.
   const apps = useMemo(() => (state.kind === "ready" ? (state.data.apps ?? []) : []), [state]);
+  const updates = useMemo(() => {
+    const appUpdates = apps.filter((a) => {
+      const v = offeredApp(a);
+      if (!v) return false;
+      const insts = a.installations ?? (a.installed ? [{ node: "", name: "", hub: true, version: a.installed.version }] : []);
+      return insts.some((i) => i.version !== "" && i.version !== v.version);
+    }).length;
+    return plugins.filter(hasUpdate).length + appUpdates;
+  }, [plugins, apps]);
   const shownApps = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (kind !== "all") return [];
     return apps.filter(
-      (a) => (q === "" || `${a.title.en} ${a.title.it} ${a.id} ${a.description.en} ${a.description.it}`.toLowerCase().includes(q)) && (!downloaded || !!a.installed),
+      (a) =>
+        (q === "" || `${a.title.en} ${a.title.it} ${a.id} ${a.description.en} ${a.description.it}`.toLowerCase().includes(q)) &&
+        (!downloaded || !!a.installed || (a.installations?.length ?? 0) > 0),
     );
   }, [apps, query, downloaded, kind]);
 
   // What is busy: our own action, or an operation the hub says is running
   // (started in another tab or by another administrator, or before a reload).
-  const running = remote?.state === "running" ? remote : null;
+  const running = activeRemote?.state === "running" ? activeRemote : null;
   const current: Working | null =
     working ?? (running ? { id: running.plugin, name: plugins.find((p) => p.id === running.plugin)?.name ?? running.plugin, action: running.action } : null);
-  const shownProgress = current ? (running && running.plugin === current.id ? running : null) : remote?.state === "failed" ? remote : null;
+  const shownProgress = current ? (running && running.plugin === current.id ? running : null) : activeRemote?.state === "failed" ? activeRemote : null;
 
   if (state.kind === "loading") return <Notice kind="success">{t("store.loading")}</Notice>;
   if (state.kind === "error")
@@ -175,13 +196,14 @@ export function StorePage() {
   // plugins_dir: say so before the administrator tries (#524).
   const installerState = state.data.installer?.state ?? "ready";
   const canInstall = can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "ready";
+  const showNoPluginsPerm = !can(session?.user, STORE_INSTALL_PERMISSION) && (!can(session?.user, STORE_APPS_PERMISSION) || plugins.length > 0);
   const detail = plugins.find((p) => p.id === open);
 
   return (
     <div className="store">
       {!detail && <ActionStatus working={current} notice={notice} progress={shownProgress} bar={!shown.some((p) => p.id === current?.id)} />}
       <SourceList sources={sources} />
-      {!can(session?.user, STORE_INSTALL_PERMISSION) && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
+      {showNoPluginsPerm && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
       {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "helper_missing" && (
         <p role="alert" className="store-note">
           {t("store.helperMissing")}
@@ -240,6 +262,7 @@ export function StorePage() {
                     <PluginCard
                       key={p.id}
                       plugin={p}
+                      plugins={plugins}
                       canInstall={canInstall}
                       working={current}
                       progress={!detail && current?.id === p.id ? shownProgress : undefined}
@@ -256,6 +279,7 @@ export function StorePage() {
               {shownApps.length > 0 && (
                 <StoreApps
                   apps={shownApps}
+                  appNodes={state.data.app_nodes}
                   canInstall={can(session?.user, STORE_APPS_PERMISSION)}
                   onChanged={() => setReload((n) => n + 1)}
                 />
@@ -277,7 +301,7 @@ export function StorePage() {
         />
       )}
       {detail && (
-        <Detail plugin={detail} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
+        <Detail plugin={detail} plugins={plugins} canInstall={canInstall} working={current} notice={notice} progress={shownProgress} repairFirst={repairFirst} onRun={run} onClose={() => { setOpen(null); setRepairFirst(false); }} />
       )}
     </div>
   );

@@ -30,6 +30,7 @@ export function Dock({ user, route }: { user: Session["user"]; route: Route }) {
     { id: "dashboard", href: "#/", label: "nav.dashboard", icon: icons.dashboard, routes: ["/"] },
     { id: "nodes", href: "#/servers", label: "nav.nodes", icon: icons.nodes, routes: ["/servers", "/server"] },
   ];
+  if (can(user, "inventory.read")) items.push({ id: "disks", href: "#/disks", label: "nav.disks", icon: icons.disks, routes: ["/disks"] });
   // The Services section is the plugin store and the installed plugins: it
   // needs plugins.manage; a viewer gets no entry for it (#621).
   // The Apps panel is in the same section and needs apps.manage.

@@ -125,11 +125,14 @@ type Hub struct {
 	pluginMu   sync.Mutex
 	pluginCtx  context.Context
 	pluginStop func()
+	// pluginPinsMu serializes the pins setting (#517).
+	pluginPinsMu sync.Mutex
 	// apps is the Apps page's service (internal/apps).
 	apps *apps.Service
 	// appsOps is the state of the runtime install of each node (#796), shared
 	// by the hub's own service and the per-request services of remote nodes.
-	appsOps *apps.Ops
+	appsOps      *apps.Ops
+	appsPolicyMu sync.Mutex
 	// pluginInstaller installs, updates and removes plugins (internal/store).
 	pluginInstaller *pluginstore.Installer
 	// updatePolicyFile is where the hub reads the update policy to check a
@@ -245,10 +248,15 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err != nil {
 		return fail(err)
 	}
+	passkeyOrigin, passkeyRPID, err := config.ParsePublicURL(cfg.PublicURL)
+	if err != nil {
+		return fail(err)
+	}
 	// The terminal closes at once when a login session ends or a permission
 	// changes; the service is made a moment later, so the hook checks for it.
 	var term *terminalService
 	authn, err := auth.New(ctx, db, log, auth.WithReadDB(store.Read), auth.WithSecret(secret), auth.WithTrustedProxies(proxies),
+		auth.WithPublicURL(passkeyOrigin, passkeyRPID),
 		auth.WithRevocations(func(r auth.Revocation) { term.revoke(r) }))
 	if err != nil {
 		return fail(err)
@@ -311,13 +319,16 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.smart = func(agentID string, rep *agentv1.SmartReport, at time.Time) {
 		h.seen.put("smart/"+agentID, func(ctx context.Context) error { return h.recordSmart(ctx, agentID, rep, at) })
 	}
+	h.agents.diskUsage = func(agentID string, rep *agentv1.DiskUsageReport, at time.Time) {
+		h.seen.put("diskusage/"+agentID, func(ctx context.Context) error { return h.recordDiskUsage(ctx, agentID, rep, at) })
+	}
 	if cfg.MetricsInterval > 0 {
 		h.agents.metricsInterval = cfg.MetricsInterval
 	}
 	h.history = newMetricsHistory(db, log, cfg.MetricsRetention1m.Duration(), cfg.MetricsRetention15m.Duration())
 	h.agents.history = h.history
 	h.agents.renew = func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error) {
-		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, csrDER)
+		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
@@ -420,8 +431,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.pluginStore = pluginstore.New(pluginstore.Options{
 		Sources:    append(pluginstore.DefaultSources(), cfg.PluginSources...),
 		AppSources: pluginstore.DefaultAppSources(),
-		// What the Apps page has installed on the hub's machine; h.apps is
-		// set below, before the first call.
+		// What the Apps page has installed across the hub and connected servers
+		// (#892, #845); h.apps is set below, before the first request arrives.
+		InstalledAppsFleet: h.AppsInstallSummary,
 		InstalledApps: func() map[string]string {
 			m := map[string]string{}
 			if h.apps == nil {
@@ -447,17 +459,24 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		// ui component never runs, and is installed all the same.
 		Installed: func() map[string]pluginstore.InstalledInfo {
 			m := map[string]pluginstore.InstalledInfo{}
+			pins, _ := h.pluginPins(context.Background())
 			for _, p := range plugin.ListInstalled(cfg.PluginsDir) {
-				m[p.ID] = pluginstore.InstalledInfo{Version: p.Version, Source: p.Source}
+				in := pluginstore.InstalledInfo{Version: p.Version, Source: p.Source, Previous: p.Previous,
+					Provides: p.Provides, Needs: storeNeeds(p.Needs)}
+				if _, ok := pins[p.ID]; ok {
+					in.Pinned = true
+				}
+				m[p.ID] = in
 			}
 			return m
 		},
 	})
 	h.appsOps = apps.NewOps()
 	h.apps = &apps.Service{
-		DataDir: cfg.DataDir,
-		Ops:     h.appsOps,
-		Node:    BuiltinAgentID,
+		DataDir:  cfg.DataDir,
+		Ops:      h.appsOps,
+		Node:     BuiltinAgentID,
+		StageApp: pluginstore.StageApp,
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			authn.Record(ctx, actor, event, target, detail)
 		},
@@ -466,6 +485,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		Service:    h.pluginStore,
 		DataDir:    cfg.DataDir,
 		PluginsDir: cfg.PluginsDir,
+		Pins:       hubStorePins{h: h},
 		Reload:     h.ReloadPlugins,
 		Health: func(id string) (string, string, bool) {
 			for _, p := range h.HubPlugins().Plugins {
@@ -481,6 +501,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	// The result of a restore mode that ran before this start (#651).
 	h.recordRestoreResult(ctx)
+	// A database switch made while the hub was stopped (#944).
+	h.recordDatabaseMove(ctx)
 	if err := h.loadRollout(ctx); err != nil {
 		h.log.Warn("reading the state of the last update of the servers", "err", err)
 	}
@@ -554,7 +576,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, Store: h.pluginStore, StoreApps: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, Disks: h, Smart: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -720,6 +742,7 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			Power:         h.powerOptions(),
 			Inventory:     agent.InventoryOptions{Enabled: true},
 			Smart:         h.smartOptions(),
+			DiskUsage:     agent.DiskUsageOptions{Enabled: true},
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
@@ -754,8 +777,10 @@ type Deps struct {
 	Agents AgentSource
 	// Disks serves the physical disks and their moves (inventory.read). May be
 	// nil in tests; the endpoints then answer 404.
-	Disks   DiskSource
-	Layouts LayoutStore
+	Disks         DiskSource
+	DiskLayers    DiskLayerSource
+	DiskLifecycle DiskLifecycleSource
+	Layouts       LayoutStore
 	// QuickCommands keeps each user's terminal quick commands; nil answers 404.
 	QuickCommands QuickCommandStore
 	Log           *slog.Logger
@@ -787,14 +812,18 @@ type Deps struct {
 	Plugins PluginSource
 	// PluginsDir is the plugins directory the dashboard's plugin pages are read
 	// from (GET /api/plugins/ui, the pages and the bridge). Empty: none.
-	PluginsDir string
+	PluginsDir   string
+	PluginCaller PluginCaller
 	// Store reads the plugin store's sources (GET /api/store). May be nil: the
 	// page then shows no source and no plugin.
 	Store StoreSource
 	// StoreApps downloads the package of an app of the store (POST
-	// /api/store/apps/{id}/install). May be nil: the route then answers that
-	// apps are not available.
+	// /api/store/apps/{id}/install and update). May be nil: those routes then
+	// answer that apps are not available.
 	StoreApps StoreAppSource
+	// StoreAppCatalog provides catalog versions and update confirmation
+	// defaults for installed store apps (#845, #805).
+	StoreAppCatalog StoreAppCatalog
 	// StoreInstaller installs, updates and removes plugins from the store.
 	// May be nil: those routes then answer that plugins are off.
 	StoreInstaller StoreInstaller
@@ -802,6 +831,8 @@ type Deps struct {
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
+	// AppsPolicy persists per-app update confirmation settings (#845).
+	AppsPolicy AppsPolicyStore
 	// AppsSource reads a public GitHub repository for an automated app
 	// (POST /api/apps/automated/analyze). May be nil: the real GitHub is used.
 	AppsSource AppsAnalyzer
@@ -832,7 +863,8 @@ type Deps struct {
 	Backup BackupControl
 	// Smart serves the disks' health (smart.go). May be nil: the routes then
 	// answer 404.
-	Smart SmartSource
+	Smart     SmartSource
+	DiskUsage DiskUsageSource
 	// Migration moves the database to the other backend (#124). May be nil:
 	// the routes then answer 404 migration_unavailable.
 	Migration MigrationControl
@@ -869,13 +901,15 @@ func apiRoutes(d Deps) []route {
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
 	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
-	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, auth: d.Auth}
+	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, diskLayers: d.DiskLayers, smart: d.Smart, smartAudit: smartAudit(d.Auth), caller: d.PluginCaller, auth: d.Auth}
+	dl := diskLifecycleRoutes{src: d.DiskLifecycle, audit: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
 	un := unitsRoutes{u: d.Units}
 	dbc := dbCheckHandlers{check: d.DatabaseCheck}
 	inv := inventoryRoutes{c: d.Inventory}
 	sm := smartRoutes{src: d.Smart, audit: smartAudit(d.Auth)}
+	du := diskUsageRoutes{src: d.DiskUsage, audit: diskUsageAudit(d.Auth)}
 	mg := migrationHandlers{m: d.Migration}
 	// Without authentication (tests that exercise the handlers alone) there is
 	// no user to check.
@@ -884,6 +918,28 @@ func apiRoutes(d Deps) []route {
 			return next
 		}
 		return auth.RequirePermission(permission, next)
+	}
+	needAny := func(permissions []string, next http.Handler) http.Handler {
+		if d.Auth == nil {
+			return next
+		}
+		return auth.RequireAnyPermission(permissions, next)
+	}
+	policy := d.AppsPolicy
+	if policy == nil {
+		if p, ok := d.Apps.(AppsPolicyStore); ok {
+			policy = p
+		}
+	}
+	cat := d.StoreAppCatalog
+	if cat == nil {
+		if c, ok := d.Store.(StoreAppCatalog); ok {
+			cat = c
+		}
+	}
+	var auditApps func(context.Context, string, string, string, string)
+	if d.Auth != nil {
+		auditApps = d.Auth.Record
 	}
 	// stepUp marks the actions that need a recent proof of the password
 	// (auth.RequireStepUp, #279): they give a lasting way in (the agent
@@ -900,8 +956,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/metrics", handler: need(auth.PermServersRead, metricsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}/disks", handler: need(auth.PermInventoryRead, agentDisksHandler(d.Disks))},
+		{pattern: "GET /api/agents/{id}/disk-layers", handler: need(auth.PermInventoryRead, agentDiskLayersHandler(d.DiskLayers))},
 		{pattern: "GET /api/agents/{id}/ssh", handler: need(auth.PermServersRead, sshHandler(d.Terminal))},
-		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, stepUp(auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
+		{pattern: "POST /api/agents/{id}/terminal/ticket", handler: term.audited(need(auth.PermTerminalOpen, term.stepUpUnlessLive(stepUp, auth.RequireJSON(http.HandlerFunc(term.ticket))))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/terminal", handler: need(auth.PermTerminalOpen, auth.RefuseTokens(http.HandlerFunc(term.serve))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/power", handler: need(auth.PermServersRead, http.HandlerFunc(pw.status))},
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
@@ -909,24 +966,34 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/agents/{id}/units/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(un.repair)))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/inventory", handler: need(auth.PermInventorySystem, http.HandlerFunc(inv.get))},
 		{pattern: "POST /api/agents/{id}/inventory/refresh", handler: need(auth.PermInventorySystem, auth.RequireJSON(http.HandlerFunc(inv.refresh)))},
+		{pattern: "GET /api/disks", handler: need(auth.PermInventoryRead, http.HandlerFunc(dl.list))},
+		{pattern: "GET /api/disks/{key}/events", handler: need(auth.PermInventoryRead, http.HandlerFunc(dl.events))},
+		{pattern: "PATCH /api/disks/{key}", handler: need(auth.PermInventoryManage, auth.RequireJSON(http.HandlerFunc(dl.update)))},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/agents/{id}/smart", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.agent))},
 		{pattern: "GET /api/disks/smart/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.history))},
+		{pattern: "GET /api/agents/{id}/disk-usage", handler: need(auth.PermInventoryRead, http.HandlerFunc(du.agent))},
+		{pattern: "GET /api/disks/io/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(du.history))},
+		{pattern: "GET /api/disks/usage/ranking", handler: need(auth.PermInventoryRead, http.HandlerFunc(du.ranking))},
 		{pattern: "GET /api/layout", handler: http.HandlerFunc(h.get)},
 		{pattern: "PUT /api/layout", handler: need(auth.PermLayoutEdit, auth.RequireJSON(http.HandlerFunc(h.put)))},
 		{pattern: "GET /api/me/quick-commands", handler: need(auth.PermTerminalOpen, http.HandlerFunc(qc.get))},
 		{pattern: "PUT /api/me/quick-commands", handler: need(auth.PermTerminalOpen, auth.RequireJSON(http.HandlerFunc(qc.put)))},
-		{pattern: "GET /api/store", handler: need(auth.PermPluginsManage, storeHandler(d.Store, d.StoreInstaller))},
+		{pattern: "GET /api/store", handler: needAny([]string{auth.PermPluginsManage, auth.PermAppsManage}, storeHandler(d.Store, d.StoreInstaller))},
 		{pattern: "GET /api/store/progress", handler: need(auth.PermPluginsManage, storeProgressHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/install", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeInstallHandler(d.StoreInstaller))))},
 		{pattern: "POST /api/store/plugins/{id}/update", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeUpdateHandler(d.StoreInstaller))))},
 		{pattern: "GET /api/store/plugins/{id}/diagnosis", handler: need(auth.PermPluginsManage, storeDiagnosisHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/repair", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRepairHandler(d.StoreInstaller))))},
+		{pattern: "POST /api/store/plugins/{id}/rollback", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRollbackHandler(d.StoreInstaller))))},
+		{pattern: "POST /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storePinHandler(d.StoreInstaller)))},
+		{pattern: "DELETE /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storeUnpinHandler(d.StoreInstaller)))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppInstallHandler(d.StoreApps, d.Apps))))},
-		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps))},
+		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},
+		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat))},
 		{pattern: "GET /api/apps/runtimes", handler: need(auth.PermAppsManage, appsRuntimesHandler(d.Apps))},
-		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps)))},
+		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps, policy, cat)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRuntimeInstallHandler(d.Apps))))},
 		{pattern: "POST /api/apps/automated/analyze", handler: need(auth.PermAppsManage, auth.RequireJSON(appsAnalyzeHandler(d.AppsSource)))},
 		{pattern: "POST /api/apps/automated/render", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRenderHandler(d.Apps)))},
@@ -935,7 +1002,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStart)))},
 		{pattern: "POST /api/apps/{id}/stop", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStop)))},
 		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpRestart)))},
-		{pattern: "DELETE /api/apps/{id}", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRemoveHandler(d.Apps))))},
+		{pattern: "PUT /api/apps/{id}/update-policy", handler: need(auth.PermAppsManage, auth.RequireJSON(appsUpdatePolicyHandler(d.Apps, policy, cat, auditApps)))},
+		{pattern: "DELETE /api/apps/{id}", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRemoveHandler(d.Apps, policy))))},
 		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins))},
 		{pattern: "GET /api/plugins/ui", handler: http.HandlerFunc(pui.list)},
 		{pattern: "GET /api/plugins/{id}/ui", handler: http.HandlerFunc(pui.page)},

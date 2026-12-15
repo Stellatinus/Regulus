@@ -53,20 +53,14 @@ function goToPart(agentId: string, tab: string) {
   if (window.location.hash !== next) window.location.hash = next;
 }
 
-// The Disks plugin replaces the core's Physical disks panel (#497): with it
-// installed the panel is not drawn, so the same disks are not shown twice.
-const hasDisksPlugin = (plugins: PluginUI[]) => plugins.some((p) => p.id === "disks" && p.node_tab?.id === "disks");
-
 export function NodeWindow({
   agent,
   canManage,
-  canSeeDisks,
   onChanged,
   onClose,
 }: {
   agent: Agent;
   canManage: boolean;
-  canSeeDisks: boolean;
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -124,7 +118,11 @@ export function NodeWindow({
                 {displayName(agent)}
               </h2>
               <StatusBadge variant="role" role={type}>{t(nodeTypeDef(type).label)}</StatusBadge>
-              <StatusBadge variant="pill" state={agent.status}>
+              <StatusBadge
+                variant="pill"
+                state={agent.status}
+                title={agent.power_state === "restart_timeout" ? t("nodes.power.timeoutReason") : undefined}
+              >
                 {statusLabel(agent, t)}
               </StatusBadge>
             </div>
@@ -176,7 +174,7 @@ export function NodeWindow({
           </span>
         )}
       </div>
-      {part === "general" && <General agent={agent} canSeeDisks={canSeeDisks && !hasDisksPlugin(allTabs)} />}
+      {part === "general" && <General agent={agent} />}
       {pluginTabs.map((p) => part === `plugin:${p.id}` && <PluginFrame key={p.id} plugin={p} node={agent.id} />)}
       {part === "inventory" && <InventoryPart agentId={agent.id} />}
       {part === "terminal" && <TerminalPart agent={agent} />}
