@@ -363,7 +363,7 @@ Its items:
 - [Hub backup: one `age`-encrypted file, a portable export, restore offline from the console (#253)](decisions/data/backup/0253-hub-backup-one-age-encrypted-file-portable-export.md)
 - [The rollout judges by the helper's result when the agent reports it (#337)](decisions/updates/rollout/0337-rollout-judges-by-helper-s-result-when-agent.md)
 - [A refusal by the helper is known within a heartbeat (#411)](decisions/updates/rollout/0411-refusal-by-helper-known-within-heartbeat.md)
-- [Virtual machines: do not build, for now (#300)](decisions/fleet/node-model/0300-virtual-machines-do-not-build-now.md)
+- [Virtual machines: do not build, for now (#300)](decisions/fleet/node-model/0300-virtual-machines-do-not-build-now.md) (partly superseded by [Virtual machines: build them after 1.0 (#632)](decisions/fleet/node-model/0632-virtual-machines.md))
 - [Backup node: through the hub, ciphertext only (#166)](decisions/fleet/node-model/0166-backup-node-through-hub-ciphertext-only.md)
 - [Firewall node: a later node type on nftables, read an existing firewall now (#284)](decisions/fleet/node-model/0284-firewall-node-later-node-type-nftables-read-existing.md)
 - [Apps: Compose plus `x-regulus`, images by digest, requests an administrator approves (#288)](decisions/ecosystem/apps/0288-apps-compose-plus-x-regulus-images-by-digest.md)
