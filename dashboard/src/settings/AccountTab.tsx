@@ -16,6 +16,7 @@ import {
 } from "../api";
 import { Avatar, Button, Card, Field, Hint, Input, Modal, Notice, ProfileHero, Tag } from "../components";
 import { useT } from "../i18n";
+import { initialsOf, publishProfile } from "../profiles";
 import { useSession } from "../session";
 
 // bytesToBase64 turns the file into the text the hub takes, in pieces so a
@@ -65,6 +66,11 @@ export function AccountTab() {
     );
     return () => c.abort();
   }, []);
+
+  // The account menu and the Accounts table draw what is saved here (#900).
+  useEffect(() => {
+    if (profile && username) publishProfile(username, profile);
+  }, [profile, username]);
 
   const fullName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ");
   // The hub asks for the password only when the address really changes, so the
@@ -165,7 +171,7 @@ export function AccountTab() {
     }
   };
 
-  const initials = (fullName || username).split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  const initials = initialsOf(fullName || username);
   return (
     <>
       <ProfileHero

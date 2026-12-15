@@ -2,7 +2,17 @@ import type { ReactNode } from "react";
 
 // Avatar is a round picture or the initials of a person, with the gradient
 // ring of design V4 (.profile-avatar-xl). Without `src` it shows `initials`.
-export function Avatar({ initials, src, alt = "" }: { initials: string; src?: string; alt?: string }) {
+// `size="sm"` is the small round one of the notch, the account menu and the
+// Accounts table (.account-avatar): it has no ring and is hidden from screen
+// readers unless it has an `alt`, since the name always sits beside it.
+export function Avatar({ initials, src, alt = "", size = "xl" }: { initials: string; src?: string; alt?: string; size?: "xl" | "sm" }) {
+  if (size === "sm") {
+    return (
+      <span className="account-avatar" aria-hidden={alt ? undefined : true}>
+        {src ? <img src={src} alt={alt} /> : initials}
+      </span>
+    );
+  }
   return (
     <div className="avatar-xl-wrap">
       <div className="avatar-xl">{src ? <img src={src} alt={alt} /> : initials}</div>

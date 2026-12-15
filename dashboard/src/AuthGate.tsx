@@ -16,6 +16,7 @@ import {
   type User,
 } from "./api";
 import { forgetLast, recallLast } from "./lastData";
+import { dropProfiles } from "./profiles";
 import { useT, type MessageKey } from "./i18n";
 import { SessionContext, type Session } from "./session";
 import { StepUp } from "./StepUp";
@@ -47,6 +48,13 @@ const stateOf = (me: Me): State => {
   return { kind: "login", passkeys: me.passkeys_available === true };
 };
 
+// forgetAccount drops what the dashboard kept about the account that is going:
+// the last answers of the session (#903) and its profiles (#900).
+function forgetAccount() {
+  forgetLast();
+  dropProfiles();
+}
+
 // How long to wait before asking the hub again when it did not answer and the
 // last answer of the session is shown (#903).
 const RETRY_MS = 5000;
@@ -59,7 +67,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   // Kept aside so that a session that ends still offers the passkey button.
   const [passkeysOn, setPasskeysOn] = useState(false);
   const expired = useCallback(() => {
-    forgetLast();
+    forgetAccount();
     setState({ kind: "login", passkeys: passkeysOn });
   }, [passkeysOn]);
   const retryTimer = useRef<number | undefined>(undefined);
@@ -73,7 +81,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
       (me) => {
         const next = stateOf(me);
         if (next.kind === "login") setPasskeysOn(next.passkeys);
-        if (next.kind !== "ready") forgetLast();
+        if (next.kind !== "ready") forgetAccount();
         setState(next.kind === "ready" && keep ? { ...next, ...keep } : next);
       },
       (err: unknown) => {
@@ -107,7 +115,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   }, [loadMe]);
 
   const signedIn = (result: LoginResult) => {
-    forgetLast(); // nothing of the account before this one is kept
+    forgetAccount(); // nothing of the account before this one is kept
     loadMe(undefined, result.recovery_code_used ? { recoveryLeft: result.recovery_codes_left ?? 0 } : undefined);
   };
 
@@ -127,7 +135,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
           try {
             await logout();
           } finally {
-            forgetLast();
+            forgetAccount();
             setState({ kind: "login", passkeys: passkeysOn });
           }
         },

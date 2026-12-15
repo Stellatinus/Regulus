@@ -6,6 +6,8 @@ import { Button, ConfirmButton, DetailsDialog, FactList, Notice, RowMenu, Status
 import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
+import { AccountCell, EmailCell } from "./AccountCell";
+import { EditProfileDialog } from "./EditProfile";
 
 // RoleOptions lists the roles of an account's select, keeping a role that has
 // since been removed from the list so it still shows.
@@ -67,6 +69,8 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
   const [error, setError] = useState("");
   const [reset, setReset] = useState<PasswordReset | null>(null);
   const [profile, setProfile] = useState<User | null>(null);
+  const [editing, setEditing] = useState<User | null>(null);
+  const [done, setDone] = useState("");
   const add = useModal();
 
   // run performs a change, then shows the new list or the hub's refusal.
@@ -89,6 +93,7 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
       {users.kind === "loading" && <p>{t("users.loading")}</p>}
       {users.kind === "error" && <Notice kind="error">{t("users.loadFailed", { message: users.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
+      {done && <Notice kind="success">{done}</Notice>}
       {users.kind === "ready" && (
         <Table
           rows={users.items}
@@ -97,13 +102,9 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
             {
               key: "user",
               header: t("users.col.user"),
-              render: (u) => (
-                <span>
-                  {u.username}
-                  {u.username === self && t("users.you")}
-                </span>
-              ),
+              render: (u) => <AccountCell user={u} self={u.username === self} />,
             },
+            { key: "email", header: t("users.col.email"), render: (u) => <EmailCell user={u} /> },
             {
               key: "role",
               header: t("users.col.role"),
@@ -173,6 +174,9 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
                     <Button className="menu-item" onClick={() => setProfile(u)}>
                       {t("users.profile.view")}
                     </Button>
+                    <Button className="menu-item" onClick={() => { setDone(""); setEditing(u); }}>
+                      {t("users.profile.edit")}
+                    </Button>
                   </RowMenu>
                   <ConfirmButton
                     className="icon-btn"
@@ -192,6 +196,16 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
       )}
       {reset && <ResetLink reset={reset} onClose={() => setReset(null)} />}
       {profile && <ProfileDialog user={profile} onClose={() => setProfile(null)} />}
+      {editing && (
+        <EditProfileDialog
+          user={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(text) => {
+            setEditing(null);
+            setDone(text);
+          }}
+        />
+      )}
       {add.open && (
         <NewUserForm
           roles={roles}

@@ -2947,6 +2947,15 @@ export const pictureUrl = (version?: number) => `/api/account/picture?v=${versio
 export const fetchUserProfile = (username: string, signal?: AbortSignal) =>
   request<Profile>("GET", `/api/users/${encodeURIComponent(username)}/profile`, undefined, signal);
 
+// Another account's names and email (users.manage). The hub asks for a recent
+// proof of the password; the shared confirmation opens and the call is repeated
+// (#900). Only the fields given change.
+export const saveUserProfile = (username: string, change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+  request<Profile>("PATCH", `/api/users/${encodeURIComponent(username)}/profile`, change);
+
+export const removeUserPicture = (username: string) =>
+  request<void>("DELETE", `/api/users/${encodeURIComponent(username)}/picture`, {});
+
 export const userPictureUrl = (username: string, version?: number) =>
   `/api/users/${encodeURIComponent(username)}/picture?v=${version ?? 0}`;
 

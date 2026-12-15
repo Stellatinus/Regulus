@@ -113,6 +113,28 @@
   display: block;
 }
 
+.profile-edit-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-cell-names {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  min-width: 0;
+}
+.account-cell-handle {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .field-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

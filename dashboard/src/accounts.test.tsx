@@ -340,9 +340,9 @@ describe("UsersPage", () => {
       "GET /api/users/eve/profile": () => ({ data: { first_name: "Eve", last_name: "Adams", email: "eve@example.com", has_picture: false } }),
     });
     renderAs(admin, <UsersPage />);
-    await screen.findByText("eve");
+    // The row shows the name of the profile with the username under it (#900).
+    const eveRow = (await screen.findByText("@eve")).closest("tr")!;
     const user = userEvent.setup();
-    const eveRow = screen.getByText("eve").closest("tr")!;
 
     // The cell is at the right, the menu is one icon with a tooltip, and the
     // options are not in the page until it opens.

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import type { Session } from "../session";
-import { Button, icons, StatusBadge } from "../components";
+import { Avatar, Button, icons, StatusBadge } from "../components";
+import { displayName, initialsOf, pictureOf, useProfile } from "../profiles";
 
 export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
   const t = useT();
@@ -24,15 +25,19 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
     };
   }, [open]);
 
-  const initials = user.username.slice(0, 2);
+  // The name and the picture of the profile (#864, #900); the username is the
+  // handle and is the only thing shown until the profile is read or when it has
+  // no name.
+  const profile = useProfile(user.username, true);
+  const name = displayName(user.username, profile);
+  const initials = profile && name !== user.username ? initialsOf(name) : user.username.slice(0, 2);
+  const picture = pictureOf(user.username, profile, true);
   return (
     <div className="account-wrapper" ref={wrapper}>
-      <Button className="account-btn" aria-haspopup="true" aria-expanded={open} aria-label={t("nav.accountOf", { name: user.username, role: user.role })} onClick={() => setOpen((v) => !v)}>
-        <span className="account-avatar" aria-hidden="true">
-          {initials}
-        </span>
+      <Button className="account-btn" aria-haspopup="true" aria-expanded={open} aria-label={t("nav.accountOf", { name, role: user.role })} onClick={() => setOpen((v) => !v)}>
+        <Avatar size="sm" initials={initials} src={picture} />
         <span className="account-meta">
-          <span className="account-name">{user.username}</span>
+          <span className="account-name">{name}</span>
           <span className="account-role">{user.role}</span>
         </span>
         <span className="account-chevron">{icons.chevron}</span>
@@ -40,10 +45,11 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
       <div className={`floating-menu account-dropdown${open ? " open" : ""}`} role="menu" aria-hidden={!open}>
         <div className="account-card">
           <div className="account-card-top">
-            <span className="account-avatar" aria-hidden="true">
-              {initials}
-            </span>
-            <div className="account-card-title">{user.username}</div>
+            <Avatar size="sm" initials={initials} src={picture} />
+            <div>
+              <div className="account-card-title">{name}</div>
+              {name !== user.username && <div className="account-card-handle mono">@{user.username}</div>}
+            </div>
           </div>
           <div className="account-card-badge-row">
             <span>{t("shell.accessLevel")}</span>
