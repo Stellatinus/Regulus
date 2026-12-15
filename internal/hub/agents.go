@@ -542,6 +542,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		}
 		s.stats.reportReceived()
 		sess.lastReport = now
+		markLegacyAgentCPU(p.Metrics, sess.info.Version)
 		if sanitizeReport(p.Metrics) {
 			s.logReportProblem(sess, "an agent report listed too many disks or interfaces; the rest was cut")
 		}

@@ -122,6 +122,27 @@ func TestAgentsEndpointLimitedAgent(t *testing.T) {
 	}
 }
 
+// An agent from before #230 sent 0 for a CPU it could not read: its version is
+// known from the Hello, so the report marks CPU unavailable (#1061).
+func TestCPUOfAgentBefore230IsUnknown(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		unknown bool
+	}{
+		{"0.2.0-alpha.1", true},
+		{"0.2.9", true},
+		{"0.3.0-alpha.1", false},
+		{"0.3.0", false},
+		{"", false},
+	} {
+		r := &agentv1.MetricsReport{Cpu: &agentv1.CpuMetrics{UsagePercent: 0}}
+		markLegacyAgentCPU(r, tc.version)
+		if got := cpuPercent(r) == nil; got != tc.unknown {
+			t.Errorf("version %q: cpu unknown = %v, want %v", tc.version, got, tc.unknown)
+		}
+	}
+}
+
 func TestAgentsEndpointStatus(t *testing.T) {
 	now := time.Now()
 	src := fakeSource{staleAfter: time.Minute, agents: []AgentInfo{

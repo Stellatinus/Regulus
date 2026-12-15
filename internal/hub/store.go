@@ -34,6 +34,19 @@ type storeRepairer interface {
 	Repair(ctx context.Context, by, id string) (store.Outcome, error)
 }
 
+// storeRollbacker is what an installer that can roll a plugin back adds to
+// StoreInstaller (*store.Installer does, #517).
+type storeRollbacker interface {
+	Rollback(ctx context.Context, by, id string) (store.Outcome, error)
+}
+
+// storePinner is what an installer that can pin a plugin version adds to
+// StoreInstaller (*store.Installer does, #517).
+type storePinner interface {
+	Pin(ctx context.Context, by, id string) (store.Outcome, error)
+	Unpin(ctx context.Context, by, id string) (store.Outcome, error)
+}
+
 // storeProgressSource is what an installer that reports progress adds to
 // StoreInstaller (*store.Installer does). It is a separate interface so a
 // stand-in installer need not implement it.
@@ -271,9 +284,10 @@ func storeStatus(err error) int {
 	case store.ErrCodeSourceUnknown:
 		return http.StatusBadRequest
 	case store.ErrCodeAlreadyInstalled, store.ErrCodeBusy, store.ErrCodeUpToDate, store.ErrCodeSourceAmbiguous,
-		store.ErrCodeNoSource, store.ErrCodePluginsOff:
+		store.ErrCodeNoSource, store.ErrCodePluginsOff, store.ErrCodeNeedsUnmet, store.ErrCodeRequiredBy,
+		store.ErrCodeDependencyCycle, store.ErrCodePinned, store.ErrCodeNoPrevious:
 		return http.StatusConflict
-	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer, store.ErrCodeUnhealthy:
+	case store.ErrCodeNoCompatible, store.ErrCodeVersionNotOffer, store.ErrCodeUnhealthy, store.ErrCodeRollbackUnhealthy:
 		return http.StatusUnprocessableEntity
 	case store.ErrCodeSourceUnavail, store.ErrCodeDownload:
 		return http.StatusBadGateway
@@ -284,7 +298,8 @@ func storeStatus(err error) int {
 		case store.CodeNotVerified, store.CodeIncompatible, store.CodeYanked, store.CodeChecksum, store.CodeUnsafePackage,
 			store.CodeBadManifest, store.CodeBadRequest, store.CodeUnknownSource, store.CodeTestOnly:
 			return http.StatusUnprocessableEntity
-		case store.CodeAlreadyInstalled, store.CodeNotInstalled, store.CodeSourceMismatch, store.CodeHandInstalled:
+		case store.CodeAlreadyInstalled, store.CodeNotInstalled, store.CodeSourceMismatch, store.CodeHandInstalled,
+			store.ErrCodeNeedsUnmet, store.ErrCodeRequiredBy, store.ErrCodeDependencyCycle, store.ErrCodeNoPrevious:
 			return http.StatusConflict
 		}
 	}
@@ -393,6 +408,66 @@ func storeDiagnosisHandler(in StoreInstaller) http.HandlerFunc {
 			return
 		}
 		writeJSONBody(w, http.StatusOK, d)
+	}
+}
+
+// storeRollbackHandler serves POST /api/store/plugins/{id}/rollback: switches
+// the plugin to the previous version kept on disk (#517). A rollback that does
+// not become healthy is undone by the installer.
+func storeRollbackHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rb, ok := in.(storeRollbacker)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		if _, ok := readStoreBody(w, r); !ok {
+			return
+		}
+		out, err := rb.Rollback(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storePinHandler serves POST /api/store/plugins/{id}/pin: pins the installed
+// version so updates and rollbacks leave it alone (#517).
+func storePinHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, ok := in.(storePinner)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		if _, ok := readStoreBody(w, r); !ok {
+			return
+		}
+		out, err := p.Pin(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storeUnpinHandler serves DELETE /api/store/plugins/{id}/pin.
+func storeUnpinHandler(in StoreInstaller) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		p, ok := in.(storePinner)
+		if in == nil || !ok {
+			noInstaller(w)
+			return
+		}
+		out, err := p.Unpin(r.Context(), storeActor(r), r.PathValue("id"))
+		if err != nil {
+			writeStoreError(w, err)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, out)
 	}
 }
 

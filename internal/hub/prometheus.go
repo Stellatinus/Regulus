@@ -41,9 +41,11 @@ const (
 // zero value is ready, and a nil *Stats ignores everything, so code that
 // counts need not check. Counters live as long as the process.
 type Stats struct {
-	reportsReceived atomic.Int64
-	reportsRejected atomic.Int64
-	streams         atomic.Int64
+	reportsReceived      atomic.Int64
+	reportsRejected      atomic.Int64
+	reportsReplayed      atomic.Int64
+	reportsReplayDropped atomic.Int64
+	streams              atomic.Int64
 	// dbReadNs and dbWriteNs are the last measured duration in nanoseconds,
 	// or 0 while none was measured (a duration of 0 does not happen).
 	dbReadNs  atomic.Int64
@@ -61,6 +63,21 @@ func (s *Stats) reportReceived() {
 func (s *Stats) reportRejected() {
 	if s != nil {
 		s.reportsRejected.Add(1)
+	}
+}
+
+// reportReplayed counts a replayed report accepted into the stored history
+// (#935).
+func (s *Stats) reportReplayed() {
+	if s != nil {
+		s.reportsReplayed.Add(1)
+	}
+}
+
+// reportReplayDropped counts a replayed report the hub did not store (#935).
+func (s *Stats) reportReplayDropped() {
+	if s != nil {
+		s.reportsReplayDropped.Add(1)
 	}
 }
 
@@ -142,6 +159,8 @@ func (p promSource) collect(ctx context.Context, w *promWriter) {
 	if p.stats != nil {
 		w.counter("regulus_reports_received_total", "Metrics reports accepted from agents.", float64(p.stats.reportsReceived.Load()))
 		w.counter("regulus_reports_rejected_total", "Metrics reports dropped because the agent sent them faster than the interval.", float64(p.stats.reportsRejected.Load()))
+		w.counter("regulus_reports_replayed_total", "Replayed reports accepted from agents into the stored history.", float64(p.stats.reportsReplayed.Load()))
+		w.counter("regulus_reports_replay_dropped_total", "Replayed reports dropped because this hub did not offer a replay or the report was outside the replay window or limits.", float64(p.stats.reportsReplayDropped.Load()))
 		w.gauge("regulus_stream_clients", "Dashboard streams (WebSockets) open now.", float64(max(p.stats.streams.Load(), 0)))
 		if ns := p.stats.dbReadNs.Load(); ns > 0 {
 			w.gauge("regulus_database_read_seconds", "Duration of the last database check (a ping), made every 15 seconds.", time.Duration(ns).Seconds())

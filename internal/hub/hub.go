@@ -125,6 +125,8 @@ type Hub struct {
 	pluginMu   sync.Mutex
 	pluginCtx  context.Context
 	pluginStop func()
+	// pluginPinsMu serializes the pins setting (#517).
+	pluginPinsMu sync.Mutex
 	// apps is the Apps page's service (internal/apps).
 	apps *apps.Service
 	// appsOps is the state of the runtime install of each node (#796), shared
@@ -453,8 +455,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		// ui component never runs, and is installed all the same.
 		Installed: func() map[string]pluginstore.InstalledInfo {
 			m := map[string]pluginstore.InstalledInfo{}
+			pins, _ := h.pluginPins(context.Background())
 			for _, p := range plugin.ListInstalled(cfg.PluginsDir) {
-				m[p.ID] = pluginstore.InstalledInfo{Version: p.Version, Source: p.Source}
+				in := pluginstore.InstalledInfo{Version: p.Version, Source: p.Source, Previous: p.Previous,
+					Provides: p.Provides, Needs: storeNeeds(p.Needs)}
+				if _, ok := pins[p.ID]; ok {
+					in.Pinned = true
+				}
+				m[p.ID] = in
 			}
 			return m
 		},
@@ -473,6 +481,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		Service:    h.pluginStore,
 		DataDir:    cfg.DataDir,
 		PluginsDir: cfg.PluginsDir,
+		Pins:       hubStorePins{h: h},
 		Reload:     h.ReloadPlugins,
 		Health: func(id string) (string, string, bool) {
 			for _, p := range h.HubPlugins().Plugins {
@@ -488,6 +497,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	// The result of a restore mode that ran before this start (#651).
 	h.recordRestoreResult(ctx)
+	// A database switch made while the hub was stopped (#944).
+	h.recordDatabaseMove(ctx)
 	if err := h.loadRollout(ctx); err != nil {
 		h.log.Warn("reading the state of the last update of the servers", "err", err)
 	}
@@ -964,6 +975,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/store/plugins/{id}/update", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeUpdateHandler(d.StoreInstaller))))},
 		{pattern: "GET /api/store/plugins/{id}/diagnosis", handler: need(auth.PermPluginsManage, storeDiagnosisHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/repair", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRepairHandler(d.StoreInstaller))))},
+		{pattern: "POST /api/store/plugins/{id}/rollback", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRollbackHandler(d.StoreInstaller))))},
+		{pattern: "POST /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storePinHandler(d.StoreInstaller)))},
+		{pattern: "DELETE /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storeUnpinHandler(d.StoreInstaller)))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppInstallHandler(d.StoreApps, d.Apps))))},
 		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},

@@ -109,14 +109,15 @@ func TestHealthWarnsAboutAFailedHubPlugin(t *testing.T) {
 	sys.Fetch = func(ctx context.Context, dir string) (localstatus.Status, error) {
 		st, err := fetch(ctx, dir)
 		st.Plugins = append(st.Plugins, Plugin{ID: "broken", State: "invalid", LastError: "plugin.yaml: version is required"})
+		st.Plugins = append(st.Plugins, Plugin{ID: "guest", State: "unmet", LastError: "needs hello.greet@1"})
 		return st, err
 	}
 	for _, tc := range []struct {
 		table      strs
 		title, txt string
 	}{
-		{en, "Plugins", "need a look (see the Status tab): crasher (failed), broken (invalid)"},
-		{it, "Plugin", "da controllare (vedi la scheda Stato): crasher (fallito), broken (non valido)"},
+		{en, "Plugins", "need a look (see the Status tab): crasher (failed), broken (invalid), guest (unmet)"},
+		{it, "Plugin", "da controllare (vedi la scheda Stato): crasher (fallito), broken (non valido), guest (requisiti mancanti)"},
 	} {
 		T = tc.table
 		snap := Collect(context.Background(), sys, "testdata/config.yaml", "v0.3.0")
@@ -124,7 +125,7 @@ func TestHealthWarnsAboutAFailedHubPlugin(t *testing.T) {
 		if !ok || c.Status != Warn || c.Title != tc.title || c.Text != tc.txt {
 			t.Errorf("check = %+v", c)
 		}
-		if c.Name != "Plugins" || c.Detail != "need a look (see the Status tab): crasher (failed), broken (invalid)" {
+		if c.Name != "Plugins" || c.Detail != "need a look (see the Status tab): crasher (failed), broken (invalid), guest (unmet)" {
 			t.Errorf("the English fields changed with the language: %+v", c)
 		}
 	}

@@ -102,7 +102,7 @@ needs:
     optional: true          # works without it, with less
 ```
 
-Each capability is a lower-case dotted name and a major version, `mail.send@1`; the same name with another major is another capability. Malformed names, a capability listed twice, and a plugin that **needs what it provides** are refused. `needs` is not enforced by the hub yet: the store refuses an install whose needs are not met and does not start a plugin with an unmet need (#518).
+Each capability is a lower-case dotted name and a major version, `mail.send@1`; the same name with another major is another capability. Malformed names, a capability listed twice, and a plugin that **needs what it provides** are refused. `needs` is enforced since #518: the store refuses an install or update whose needs are not met, a removal or change that would leave another plugin without a capability, and a cycle; the supervisor does not start a plugin with an unmet need (state `unmet`).
 
 ### Permissions
 

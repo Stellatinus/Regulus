@@ -248,8 +248,12 @@ type Options struct {
 
 // InstalledInfo is an installed plugin as the catalogue needs it.
 type InstalledInfo struct {
-	Version string
-	Source  string
+	Version  string
+	Source   string
+	Previous string
+	Pinned   bool
+	Provides []string
+	Needs    []Need
 }
 
 type sourceState struct {
@@ -394,8 +398,10 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 	}
 	installed := map[string]string{}
 	from := map[string]string{}
+	meta := map[string]InstalledInfo{}
 	if s.o.Installed != nil {
-		for id, in := range s.o.Installed() {
+		meta = s.o.Installed()
+		for id, in := range meta {
 			installed[id], from[id] = in.Version, in.Source
 		}
 	}
@@ -412,7 +418,7 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 			ch = update.Channel(src.Channel)
 		}
 		env := s.o.Env()
-		env.Installed, env.InstalledFrom = installed, from
+		env.Installed, env.InstalledFrom, env.InstalledMeta = installed, from, meta
 		for _, p := range Catalogue(st.index, src.Name, ch, env) {
 			// An installed plugin remembers the source it came from and is
 			// shown as installed only there. One put there by hand has no

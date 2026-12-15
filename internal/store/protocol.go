@@ -39,6 +39,8 @@ const (
 	ActionRemove  = "remove"
 	// ActionRepair makes a plugin directory consistent again (repair.go).
 	ActionRepair = "repair"
+	// ActionRollback switches to the previous version kept on disk (#517).
+	ActionRollback = "rollback"
 )
 
 // Outcomes of a Result.

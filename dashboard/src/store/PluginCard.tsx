@@ -2,7 +2,8 @@ import { type StoreProgress, type StorePlugin } from "../api";
 import { useLanguage, useT, type MessageKey } from "../i18n";
 import { Button } from "../components";
 import { StepBar } from "./ActionStatus";
-import { Action, Working, hasUpdate, kindOf, offered } from "./logic";
+import { UnmetNeeds } from "./ActionConfirm";
+import { Action, Working, hasUpdate, kindOf, offered, unmetOf } from "./logic";
 
 // The design's type-badge: violet for a stable release, amber for a pre-release.
 export function Channel({ channel }: { channel: string }) {
@@ -25,6 +26,7 @@ export function CatalogIcon({ plugin: p }: { plugin: StorePlugin }) {
 
 export function PluginCard({
   plugin: p,
+  plugins: allPlugins,
   canInstall,
   working,
   progress,
@@ -33,6 +35,8 @@ export function PluginCard({
   onAct,
 }: {
   plugin: StorePlugin;
+  // Every plugin of the catalog, so an unmet need can name the plugins that offer it.
+  plugins: StorePlugin[];
   canInstall: boolean;
   working: Working | null;
   // The step of this plugin's running action, when its bar is drawn in the card.
@@ -46,6 +50,9 @@ export function PluginCard({
   const busy = working !== null;
   const mine = working?.id === p.id ? working.action : null;
   const blocked = !v ? p.versions.find((x) => !x.compatible && !x.yanked) : undefined;
+  const unmet = unmetOf(v);
+  const pinned = !!p.installed?.pinned;
+  const unusable = unmet.length > 0;
   const { lang } = useLanguage();
   const desc = lang === "it" && p.description_i18n?.it ? p.description_i18n.it : p.description_i18n?.en || p.description;
   return (
@@ -74,22 +81,24 @@ export function PluginCard({
             </div>
           </div>
         )}
+        {!blocked && <UnmetNeeds needs={unmet} plugins={allPlugins} />}
         {mine && progress !== undefined && <StepBar progress={progress} label={p.name} />}
         <div className="catalog-footer">
           <span className="catalog-meta-note">
             {p.installed ? t("store.card.installed", { version: p.installed.version }) : t("store.card.notInstalled")}
-            {hasUpdate(p) && v && <> · {t("store.card.update", { version: v.version })}</>}
+            {p.installed?.pinned && <> · {t("store.card.pinned")}</>}
+            {hasUpdate(p) && v && !p.installed?.pinned && <> · {t("store.card.update", { version: v.version })}</>}
             {p.audience === "admin" && <> · {t("store.card.admin")}</>}
           </span>
           {/* Install, or for an installed plugin Update, Repair and Remove. Each sits above the stretched card button, so it acts without opening the description (#618). */}
           <div className="catalog-actions">
             {!p.installed ? (
-              <Button className="install-btn" disabled={!canInstall || !v || busy} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
+              <Button className="install-btn" disabled={!canInstall || !v || busy || unusable} aria-busy={mine === "install"} aria-label={`${t("store.install")}: ${p.name}`} onClick={() => onAct(p, "install")}>
                 {mine === "install" ? t("store.installing") : t("store.install")}
               </Button>
             ) : (
               <>
-                {hasUpdate(p) && v && (
+                {hasUpdate(p) && v && !pinned && (
                   <Button className="install-btn" disabled={!canInstall || busy} aria-busy={mine === "update"} aria-label={`${t("store.update")}: ${p.name}`} onClick={() => onAct(p, "update")}>
                     {mine === "update" ? t("store.updating") : t("store.update")}
                   </Button>

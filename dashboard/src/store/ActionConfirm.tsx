@@ -1,7 +1,7 @@
 import { type StorePlugin, type StoreVersion } from "../api";
 import { useLanguage, useT } from "../i18n";
 import { Dialog, StatusBadge } from "../components";
-import { Action, needsOf, offered } from "./logic";
+import { Action, needsOf, offered, providersOf } from "./logic";
 
 // ActionConfirm is what a card's button asks before it acts: the permissions
 // and the needs of the version about to be installed, or the removal. It
@@ -25,6 +25,29 @@ export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plug
     >
       {!remove && <PermissionsAndNeeds version={v} needs={needs} />}
     </Dialog>
+  );
+}
+
+// UnmetNeeds says which non-optional needs no installed plugin provides, and
+// names the plugins of the catalog that offer them (#518).
+export function UnmetNeeds({ needs, plugins }: { needs: string[]; plugins: StorePlugin[] }) {
+  const t = useT();
+  if (needs.length === 0) return null;
+  return (
+    <div className="prereq-block">
+      <span className="prereq-label">{t("store.detail.unmet")}</span>
+      <ul className="plain">
+        {needs.map((capability) => {
+          const providers = providersOf(capability, plugins).map((p) => p.name);
+          return (
+            <li key={capability}>
+              {t("store.unmet.need", { capability })}{" "}
+              {providers.length > 0 ? t("store.unmet.providers", { providers: providers.join(", ") }) : t("store.unmet.noProvider")}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

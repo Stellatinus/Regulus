@@ -23,6 +23,10 @@ type Env struct {
 	// InstalledFrom maps a plugin id to the source it was installed from; an
 	// id with none (or ""), was put there by hand.
 	InstalledFrom map[string]string
+	// InstalledMeta is what the catalogue adds to Installed: the previous
+	// version kept on disk, the pin and the capabilities of each installed
+	// plugin (#517, #518). Optional; tests may set only Installed.
+	InstalledMeta map[string]InstalledInfo
 	// InstalledApps maps an app id to its installed version (apps have no
 	// source of their own recorded).
 	InstalledApps map[string]string
@@ -43,12 +47,19 @@ type VersionJSON struct {
 	Permissions        []Permission `json:"permissions"`
 	Provides           []string     `json:"provides"`
 	Needs              []Need       `json:"needs"`
-	Yanked             bool         `json:"yanked"`
+	// UnmetNeeds are the non-optional needs no installed plugin provides now
+	// (#518). Empty when the version can be installed or updated.
+	UnmetNeeds []string `json:"unmet_needs"`
+	Yanked     bool     `json:"yanked"`
 }
 
 // InstalledJSON is the installed version of a plugin.
 type InstalledJSON struct {
 	Version string `json:"version"`
+	// Previous is the version kept on disk for a rollback, if usable (#517).
+	Previous string `json:"previous,omitempty"`
+	// Pinned says the plugin is pinned to its installed version (#517).
+	Pinned bool `json:"pinned,omitempty"`
 }
 
 // PluginJSON is a plugin as the store page shows it.
@@ -111,6 +122,7 @@ func Catalogue(ix Index, source string, channel update.Channel, env Env) []Plugi
 				Version: v.Version, Channel: string(pv.Channel()), ReleasedAt: v.ReleasedAt,
 				Compatible: ok && !v.Yanked, IncompatibleReason: why, Yanked: v.Yanked,
 				Permissions: nonNil(v.Permissions), Provides: nonNilS(v.Provides), Needs: nonNilN(v.Needs),
+				UnmetNeeds: unmetNeeds(p.ID, v.Provides, v.Needs, env.InstalledMeta),
 			}, ok})
 			if v.Yanked && why == "" {
 				items[len(items)-1].dto.IncompatibleReason = "this version was withdrawn (yanked)"
@@ -135,7 +147,11 @@ func Catalogue(ix Index, source string, channel update.Channel, env Env) []Plugi
 			}
 		}
 		if v, ok := env.Installed[p.ID]; ok && (env.InstalledFrom[p.ID] == "" || env.InstalledFrom[p.ID] == source) {
-			pj.Installed = &InstalledJSON{Version: v}
+			inst := &InstalledJSON{Version: v}
+			if in, ok := env.InstalledMeta[p.ID]; ok && in.Version == v {
+				inst.Previous, inst.Pinned = in.Previous, in.Pinned
+			}
+			pj.Installed = inst
 		}
 		out = append(out, pj)
 	}
@@ -160,4 +176,18 @@ func nonNilN(p []Need) []Need {
 		return []Need{}
 	}
 	return p
+}
+
+// unmetNeeds returns the non-optional needs of a version that no installed
+// plugin (other than the version's own plugin) provides (#518).
+func unmetNeeds(id string, provides []string, needs []Need, installed map[string]InstalledInfo) []string {
+	others := make([]plugin.Requirement, 0, len(installed))
+	for oid, in := range installed {
+		if oid == id {
+			continue
+		}
+		others = append(others, plugin.Requirement{ID: oid, Provides: in.Provides})
+	}
+	target := plugin.Requirement{ID: id, Provides: provides, Needs: pluginNeeds(needs)}
+	return nonNilS(plugin.MissingNeeds(target, others))
 }

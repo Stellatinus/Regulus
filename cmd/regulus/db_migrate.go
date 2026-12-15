@@ -256,7 +256,7 @@ func dbSwitch(args []string, getenv func(string) string, stdout, stderr io.Write
 			t = dbmigrate.TargetOf(cfg.Storage())
 			t.Type = storage.TypePostgres
 		}
-		if _, err := dbmigrate.UseBackend(ctx, envFile, t, cfg.DataDir); err != nil {
+		if _, err := dbmigrate.UseBackend(ctx, envFile, cfg.Storage().Describe(), t, cfg.DataDir); err != nil {
 			_, _ = fmt.Fprintf(stderr, "regulus db switch: %v\n", err)
 			return 1
 		}
