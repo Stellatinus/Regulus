@@ -761,17 +761,32 @@ func (h *Hub) DiskUsageRanking(ctx context.Context, period time.Duration, agentF
 	if err != nil {
 		return out, err
 	}
-	defer func() { _ = rRows.Close() }()
-
+	type rankedRow struct {
+		item            ServiceIOJSON
+		minR, maxR      int64
+		minW, maxW, cnt int64
+	}
+	var ranked []rankedRow
 	for rRows.Next() {
 		var item ServiceIOJSON
 		var minR, maxR, minW, maxW, cnt int64
 		if err := rRows.Scan(&item.Agent, &item.Unit, &item.DiskKey, &item.Device, &minR, &maxR, &minW, &maxW, &cnt); err != nil {
+			_ = rRows.Close()
 			return out, err
 		}
-		if cnt >= 2 {
-			item.ReadBytes = uint64(max(0, maxR-minR))
-			item.WriteBytes = uint64(max(0, maxW-minW))
+		ranked = append(ranked, rankedRow{item: item, minR: minR, maxR: maxR, minW: minW, maxW: maxW, cnt: cnt})
+	}
+	if err := rRows.Err(); err != nil {
+		_ = rRows.Close()
+		return out, err
+	}
+	_ = rRows.Close()
+
+	for _, r := range ranked {
+		item := r.item
+		if r.cnt >= 2 {
+			item.ReadBytes = uint64(max(0, r.maxR-r.minR))
+			item.WriteBytes = uint64(max(0, r.maxW-r.minW))
 		} else {
 			// Single or zero samples in window: compare latest against baseline before `from`.
 			var baseR, baseW int64
@@ -781,20 +796,17 @@ func (h *Hub) DiskUsageRanking(ctx context.Context, period time.Duration, agentF
 				ORDER BY at DESC LIMIT 1`,
 				item.Agent, item.Unit, item.DiskKey, from.Unix()).Scan(&baseR, &baseW)
 			if err == nil {
-				item.ReadBytes = uint64(max(0, maxR-baseR))
-				item.WriteBytes = uint64(max(0, maxW-baseW))
-			} else if cnt == 1 {
-				item.ReadBytes = uint64(max(0, maxR))
-				item.WriteBytes = uint64(max(0, maxW))
+				item.ReadBytes = uint64(max(0, r.maxR-baseR))
+				item.WriteBytes = uint64(max(0, r.maxW-baseW))
+			} else if r.cnt == 1 {
+				item.ReadBytes = uint64(max(0, r.maxR))
+				item.WriteBytes = uint64(max(0, r.maxW))
 			}
 		}
 		if item.ReadBytes == 0 && item.WriteBytes == 0 {
 			continue
 		}
 		out.Ranking = append(out.Ranking, item)
-	}
-	if err := rRows.Err(); err != nil {
-		return out, err
 	}
 
 	sort.Slice(out.Ranking, func(i, j int) bool {
@@ -944,7 +956,6 @@ func (dr diskUsageRoutes) ranking(w http.ResponseWriter, r *http.Request) {
 	period := 24 * time.Hour
 	switch q.Get("period") {
 	case "", "24h":
-		period = 24 * time.Hour
 	case "1h":
 		period = time.Hour
 	case "7d":

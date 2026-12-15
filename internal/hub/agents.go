@@ -258,10 +258,10 @@ type session struct {
 	pending   map[string]chan *agentv1.CommandResult
 	nextCmd   uint64
 
-	lastReport time.Time // when the last metrics report was accepted (serve goroutine only)
+	lastReport    time.Time // when the last metrics report was accepted (serve goroutine only)
 	lastSmart     time.Time // when the last disk health report was accepted (serve goroutine only)
 	lastDiskUsage time.Time // when the last disk usage report was accepted (serve goroutine only)
-	diskSig    string    // the last physical-disk report, to write only a change
+	diskSig       string    // the last physical-disk report, to write only a change
 	// diskRecheck makes the next report of the disks be written even when it
 	// did not change (set by another goroutine, see recheckDisks).
 	diskRecheck atomic.Bool
