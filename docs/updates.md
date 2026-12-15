@@ -40,6 +40,14 @@ The hub looks for new releases of Regulus, keeps the newest one downloaded and c
 - **Turn it off:** set `updates.check: false` (or `REGULUS_UPDATES_CHECK=false`) on a hub that must not contact the internet. Nothing is requested then, and the page says why.
 - **API:** `GET /api/updates`, `PUT /api/updates/settings`, `POST /api/updates/check`, `POST /api/updates/download`, `POST /api/updates/apply`, `GET`/`POST /api/updates/rollout` and `POST /api/updates/rollout/stop` (all need `core.update`; see `internal/hub/openapi.yaml`). The download runs in the background; poll `GET /api/updates`.
 
+## Sigstore root rotations and agents without internet (#371, #363)
+
+Every machine that verifies a release (the hub, an agent, the root helper) needs Sigstore's trusted root. A hub fetches it from Sigstore's TUF repository; **an agent that has no internet cannot, and must not simply take it from the hub**, because a hub that is compromised could then send a root that trusts its own signing authority (the check would prove nothing about the hub). The rule, decided in [the embedded Sigstore root](decisions/supply-chain/signing/0214-embedded-sigstore-root-not-harmless-when-stale.md) (approved 2026-12-14):
+
+- The hub relays the **TUF metadata** it fetched (the chain of root files, then the timestamp, snapshot and targets files and the trusted root) and the agent, and the root helper on its own, **verify the chain starting from the TUF root built into their own binary**. A hub cannot invent a root that chains from it.
+- If the hub has nothing newer (no internet either), the machine verifies with the snapshot built into its binary and says so, as today (`trust_fallback`).
+- **Not built yet.** Today an agent without internet uses the snapshot of its binary and cannot verify a release signed after a Sigstore root rotation: that agent needs a manual update (download the release on a machine with internet, or reinstall) after a rotation. How many rotations a binary can follow is not measured; this page states it when the test exists.
+
 ## System packages (apt) (#451)
 
 The dashboard also manages the operating system's packages of the servers, next to Regulus itself: the node window draws the design's cards, **System packages (apt)** and **Regulus Mesh**, for one node, and the **Nodes** page does the same actions for the nodes ticked in its list (*Refresh list*, *Upgrade all*, *Upgrade security*, *Update Mesh*, *Update all*; #883), listing the nodes that cannot take an action (offline, update-only, no apt or not reporting) as skipped, not as errors. This is only about packages that are **already installed**: installing a program, removing one, upgrading the distribution release (the design's "Ubuntu" card) and restarting a server are **not** done here ([decisions](decisions/node-ops/packages/0451-system-packages-apt-observe-then-three-fixed-operations.md)).
