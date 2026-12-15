@@ -38,6 +38,46 @@ func (s store) listUsers(ctx context.Context) ([]User, error) {
 	return users, rows.Err()
 }
 
+// UserListing is one row of the Accounts table: the account and the profile of
+// #864 (the names, the email and whether it has a picture), so the table does
+// not ask the hub once for each account (#900). It is the answer of
+// GET /api/users, which needs users.manage; the email is only there for
+// someone who holds it.
+type UserListing struct {
+	User
+	Profile
+}
+
+// listUsersWithProfiles lists the accounts with their profile in one read.
+func (s store) listUsersWithProfiles(ctx context.Context) ([]UserListing, error) {
+	rows, err := s.read().QueryContext(ctx, `SELECT users.id, users.username, users.role, users.created_at, users.disabled, `+hasTwoFactor+`,
+		COALESCE(p.first_name, ''), COALESCE(p.last_name, ''), COALESCE(p.email, ''), CASE WHEN p.picture IS NULL THEN 0 ELSE 1 END, COALESCE(p.updated_at, '')
+		FROM users LEFT JOIN user_profiles p ON p.user_id = users.id ORDER BY users.username`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []UserListing{}
+	for rows.Next() {
+		var (
+			l       UserListing
+			created string
+			has     int
+			at      string
+		)
+		if err := rows.Scan(&l.ID, &l.Username, &l.Role, &created, &l.Disabled, &l.TwoFactor, &l.FirstName, &l.LastName, &l.Email, &has, &at); err != nil {
+			return nil, err
+		}
+		l.CreatedAt, _ = time.Parse(timeLayout, created)
+		l.HasPicture = has == 1
+		if t, err := time.Parse(time.RFC3339Nano, at); err == nil && l.HasPicture {
+			l.PictureVersion = t.UnixMilli()
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
 func (s store) createUser(ctx context.Context, username, hash string, role Role, now time.Time) (User, error) {
 	var id int64
 	err := s.db.QueryRowContext(ctx,

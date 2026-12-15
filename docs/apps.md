@@ -144,6 +144,17 @@ The maintainer decided on 2026-11-29 that an administrator can choose **which ap
 - **Not decided:** one window or one per app, custom apps (excluded unless added by hand), whether an app can declare it must never update by itself, and the replication of the parameters on a redundant hub (#103).
 - **Blocked on** the automation format and engine (#476, #475) and on the app lifecycle with rollback (#288). The implementation issue is #587; nothing of it exists.
 
+## How the hub and an app talk (#731)
+
+**Agreed on 2026-12-14, not built.** The rule of the first phases, "an app is isolated from the hub", is dropped; the Docker socket stays closed. The full design is [the decision](decisions/ecosystem/apps/0731-app-hub-channel-and-automatic-ntfy-setup.md); this is what a reader of this page needs.
+
+- **App to hub: the app API.** Health, log lines, notifications and events, over HTTPS, with a **random per-app token** that the hub makes at install, stores only as a hash and can revoke. The token names one app and reaches only these operations. The notification operation is the publishing door of #729 and the call of #717.
+- **Hub to app: the declared address.** The manifest names a health address and a settings address on the container network; the hub calls them with a secret that only the hub holds. The lifecycle (start, stop, recreate, remove, move, restore) never goes through the app: it is the closed list of the root helper.
+- **Nodes dial out.** The hub never connects to a node: for an app on another node the call travels over the agent's own connection.
+- **The socket stays closed.** Listing and inspecting containers (name, image, published ports, labels) is a read-only operation of the root helper. An app that does not know Regulus is integrated by a **manifest description** matched by its image and by that inspection; without a description it is shown, not managed.
+- **Settings** come from a schema in the manifest (#746); the hub stores the values, pushes them to the app, and the administrator suggests defaults at install.
+- **Not verified, not built.** Until the implementation issues are done an app is seen only through the container manager and the hub knows nothing of its health beyond the container's own check.
+
 ## Redundancy and backup
 
 A redundant hub replicates the **definition** of an app (manifest, version, digest, choices), **never its data** ([Hub redundancy](hub-redundancy.md), #113). The data is backed up by the **backup manager** (#295): each volume with role `data` or `configuration` is included, and `x-regulus.backup.consistency` says how (`stop`, `dump` or `snapshot`). An app that declares nothing is copied as it is, and the page says that may be inconsistent.
@@ -255,6 +266,10 @@ After the install the dashboard keeps, **in this browser**, the repository, the 
 ### How this sits with "Regulus carries no app"
 
 The rule above ("Where things belong") still holds: nothing here knows an app by name, nothing is published, and the catalog and the importer for it (`appctl import`, Regulus-Apps#19) stay in Regulus-Apps. What is new is that **the hub reads one public repository when its administrator asks, to fill a form for that administrator's own app**. The two readers follow the same mapping ideas (digests aside: an automated app is a custom app, so an image without a digest is a warning) but are separate code until the rules are shared (Regulus-Apps#21).
+
+## The Apps screens (#898, design agreed, not built)
+
+**Agreed on 2026-12-14.** The Apps screen is redone around the **app**, not the server: a **launcher** of the installed apps (a large logo and the name, as design V4's *Applications* screen) and **one page per app** (one row per server with its own state; Open, Settings, logs and health, Update, shut down in red and restart in amber, Remove). The Docker card is **hidden when Docker works** and a banner appears only when it is missing or broken; **one *Add app* button** chooses the source (Store, custom, automated). Health reported by the app itself needs the app API of #731 and is shown as "not reported" until then. What each part reads, what is left out and the components to add are in [the decision](decisions/ecosystem/apps/0898-apps-interface-app-centric-launcher-and-page.md). Until the screens are built, [Apps (#740)](dashboard.md) is what the dashboard shows.
 
 ## Implementation issues
 

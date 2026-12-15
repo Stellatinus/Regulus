@@ -95,6 +95,13 @@ export interface UnitProblem {
 // User as returned by the authentication endpoints (see internal/auth).
 export interface User {
   username: string;
+  // The profile, only in the Accounts list (GET /api/users, #900): the names,
+  // the email and whether there is a picture.
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  has_picture?: boolean;
+  picture_version?: number;
   role: Role;
   // What the role allows (see PERMISSIONS in internal/auth); use can().
   permissions?: string[];
@@ -2085,6 +2092,112 @@ export const updateDiskLifecycle = (
   },
 ) => request<{ ok: boolean }>("PATCH", `/api/disks/${encodeURIComponent(key)}`, body);
 
+export interface DiskIOTotal {
+  key: string;
+  agent: string;
+  device: string;
+  read_bytes: number;
+  write_bytes: number;
+  read_ios: number;
+  write_ios: number;
+  updated_at: string;
+}
+
+export interface ServiceIO {
+  agent: string;
+  unit: string;
+  disk_key: string;
+  device: string;
+  read_bytes: number;
+  write_bytes: number;
+}
+
+export interface ServiceSpace {
+  agent: string;
+  unit: string;
+  path: string;
+  kind: string;
+  mount_point: string;
+  fs_type: string;
+  device: string;
+  disk_key?: string;
+  bytes: number;
+  status: string;
+  collected_at: string;
+}
+
+export interface AgentDiskUsageResponse {
+  agent: string;
+  cgroup_io_state: string;
+  usage_version?: number;
+  reported_at?: string;
+  space_collected_at?: string;
+  services_io_truncated?: boolean;
+  services_space_truncated?: boolean;
+  disks: DiskIOTotal[];
+  services_io: ServiceIO[];
+  services_space: ServiceSpace[];
+}
+
+export interface DiskIOPoint {
+  at: string;
+  read_bytes: number;
+  write_bytes: number;
+  read_ios?: number;
+  write_ios?: number;
+}
+
+export interface DiskIOHistoryResponse {
+  key: string;
+  agent: string;
+  device: string;
+  source: "smart" | "kernel" | string;
+  points: DiskIOPoint[];
+}
+
+export interface AgentCgroupState {
+  agent: string;
+  cgroup_io_state: string;
+  reported_at?: string;
+  space_collected_at?: string;
+}
+
+export interface DiskUsageRankingResponse {
+  period: string;
+  from: string;
+  to: string;
+  agents: AgentCgroupState[];
+  ranking: ServiceIO[];
+  services_space: ServiceSpace[];
+}
+
+export const fetchAgentDiskUsage = (id: string, signal?: AbortSignal) =>
+  request<AgentDiskUsageResponse>("GET", `/api/agents/${encodeURIComponent(id)}/disk-usage`, undefined, signal);
+
+export const fetchDiskIOHistory = (
+  key: string,
+  params?: { from?: string; to?: string; points?: number },
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams({ key });
+  if (params?.from) q.set("from", params.from);
+  if (params?.to) q.set("to", params.to);
+  if (params?.points) q.set("points", String(params.points));
+  return request<DiskIOHistoryResponse>("GET", `/api/disks/io/history?${q.toString()}`, undefined, signal);
+};
+
+export const fetchDiskUsageRanking = (
+  params?: { period?: "1h" | "24h" | "7d" | "30d"; agent?: string; disk?: string },
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams();
+  if (params?.period) q.set("period", params.period);
+  if (params?.agent) q.set("agent", params.agent);
+  if (params?.disk) q.set("disk", params.disk);
+  const qs = q.toString();
+  return request<DiskUsageRankingResponse>("GET", `/api/disks/usage/ranking${qs ? `?${qs}` : ""}`, undefined, signal);
+};
+
 // The inventory of a server (GET /api/agents/{id}/inventory, needs
 // inventory.system, #62). `snapshot` is the agent's InventorySnapshot in the
 // protobuf JSON form: field names as in proto/regulus/agent/v1/agent.proto,
@@ -2961,6 +3074,23 @@ export const pictureUrl = (version?: number) => `/api/account/picture?v=${versio
 // The profile of another account and its picture, for users.manage (#864).
 export const fetchUserProfile = (username: string, signal?: AbortSignal) =>
   request<Profile>("GET", `/api/users/${encodeURIComponent(username)}/profile`, undefined, signal);
+
+// Another account's names and email, and its picture removed (users.manage,
+// with the step-up; the shared confirmation opens by itself, #900).
+export const saveUserProfile = (username: string, change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+  request<Profile>("PATCH", `/api/users/${encodeURIComponent(username)}/profile`, change);
+
+export const removeUserPicture = (username: string) =>
+  request<void>("DELETE", `/api/users/${encodeURIComponent(username)}/picture`, {});
+
+// The own profile changed (names or picture): the account menu reads it again.
+export const PROFILE_CHANGED_EVENT = "regulus:profile-changed";
+export const notifyProfileChanged = () => window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
+
+// The name to show for an account: first and last name when it has them, else
+// the username, which stays the handle (#900). The audit log never uses this.
+export const displayName = (p: { first_name?: string; last_name?: string } | null | undefined, username: string): string =>
+  [p?.first_name, p?.last_name].filter(Boolean).join(" ") || username;
 
 export const userPictureUrl = (username: string, version?: number) =>
   `/api/users/${encodeURIComponent(username)}/picture?v=${version ?? 0}`;

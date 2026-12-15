@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Dialog, Notice, StatusBadge, type StatusState, Table } from "./components";
+import { Button, Card, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -101,31 +101,31 @@ export function PluginsPage() {
     };
   }, [expired, version, reload]);
 
+  const plugins = state.kind === "ready" && state.data.hub.enabled && !state.data.hub.problem ? state.data.hub.plugins : undefined;
+  // A title with a count over one card per plugin, like Apps (#902, #794): no
+  // panel around it.
   return (
     <section aria-labelledby="plugins-heading">
-      <h2 id="plugins-heading">{t("plugins.title")}</h2>
+      <PageHeader level={2} id="plugins-heading" title={t("plugins.title")} count={plugins && plugins.length > 0 ? plugins.length : undefined} />
       {state.kind === "loading" && <p>{t("plugins.loading")}</p>}
       {state.kind === "error" && (
         <Notice kind="error">{t("plugins.loadError", { message: state.message })}</Notice>
       )}
-      {state.kind === "ready" && (
-        <section className="panel">
-          {!state.data.hub.enabled ? (
-            <p>{t("plugins.hub.off")}</p>
-          ) : state.data.hub.problem ? (
-            <p className="notice error">
-              {t("plugins.hub.problem", { problem: state.data.hub.problem })}
-            </p>
-          ) : state.data.hub.plugins.length === 0 ? (
-            <p>
-              {t("plugins.hub.none")}{" "}
-              <a href="#/plugins/store">{t("plugins.hub.openStore")}</a>
-            </p>
-          ) : (
-            <PluginTable plugins={state.data.hub.plugins} canManage={can(session?.user, STORE_INSTALL_PERMISSION)} onRemoved={() => setReload((n) => n + 1)} />
-          )}
-        </section>
-      )}
+      {state.kind === "ready" &&
+        (!state.data.hub.enabled ? (
+          <p>{t("plugins.hub.off")}</p>
+        ) : state.data.hub.problem ? (
+          <p className="notice error">
+            {t("plugins.hub.problem", { problem: state.data.hub.problem })}
+          </p>
+        ) : state.data.hub.plugins.length === 0 ? (
+          <p>
+            {t("plugins.hub.none")}{" "}
+            <a href="#/plugins/store">{t("plugins.hub.openStore")}</a>
+          </p>
+        ) : (
+          <PluginCards plugins={state.data.hub.plugins} canManage={can(session?.user, STORE_INSTALL_PERMISSION)} onRemoved={() => setReload((n) => n + 1)} />
+        ))}
     </section>
   );
 }
@@ -134,7 +134,7 @@ export function PluginsPage() {
 // call as Remove in the Store (#573) and shows the same steps (#530). The hub
 // decides whether it is allowed: a refusal is shown as it is and nothing
 // changes (#596).
-function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[]; canManage: boolean; onRemoved: () => void }) {
+function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[]; canManage: boolean; onRemoved: () => void }) {
   const t = useT();
   const [asking, setAsking] = useState<PluginStatus | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -187,7 +187,7 @@ function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
           {notice.text}
         </p>
       )}
-      <PluginRows plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
+      <PluginGrid plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
       {asking && (
         <Dialog
           title={t("store.confirmRemove.title", { name: asking.id })}
@@ -205,63 +205,45 @@ function PluginTable({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
   );
 }
 
-function PluginRows({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
+function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
   const t = useT();
   return (
-    <Table
-      rows={plugins}
-      rowKey={(p) => p.id}
-      columns={[
-        { key: "plugin", header: t("plugins.column.plugin"), className: "mono", render: (p) => p.id },
-        { key: "version", header: t("plugins.column.version"), className: "mono", render: (p) => p.version },
-        {
-          key: "state",
-          header: t("plugins.column.state"),
-          render: (p) => {
-            const label = STATE_LABEL[p.state];
-            const hintKey = STATE_HINT[p.state];
-            const hint = hintKey ? t(hintKey) : "";
-            return (
-              <StatusBadge state={STATE_CLASS[p.state] ?? "off"} title={hint || undefined}>
-                {label ? t(label) : p.state}
-              </StatusBadge>
-            );
-          },
-        },
-        { key: "restarts", header: t("plugins.column.restarts"), render: (p) => p.restarts },
-        { key: "since", header: t("plugins.column.since"), render: (p) => (p.since ? formatAgo(p.since, undefined, t) : "–") },
-        {
-          key: "lastError",
-          header: t("plugins.column.lastError"),
-          className: "wrap",
-          render: (p) => {
-            const hintKey = STATE_HINT[p.state];
-            const hint = hintKey ? t(hintKey) : "";
-            return (
+    <div className="apps-grid">
+      {plugins.map((p) => {
+        const label = STATE_LABEL[p.state];
+        const hintKey = STATE_HINT[p.state];
+        const hint = hintKey ? t(hintKey) : "";
+        return (
+          <Card key={p.id} as="section" headingId={`plugin-${p.id}`} title={<span className="mono">{p.id}</span>}>
+            <div className="mono muted">{t("plugins.column.version")}: {p.version || "–"}</div>
+            <StatusBadge state={STATE_CLASS[p.state] ?? "off"} title={hint || undefined}>
+              {label ? t(label) : p.state}
+            </StatusBadge>
+            <div className="muted">
+              {t("plugins.column.restarts")}: {p.restarts}
+              {" · "}
+              {t("plugins.column.since")}: {p.since ? formatAgo(p.since, undefined, t) : "–"}
+            </div>
+            {p.last_error && (
               <>
-                {p.last_error || "–"}
-                {p.last_error && (
-                  <div className="hint">{t("plugins.ownWords")}</div>
-                )}
-                {hint && <div className="hint">{hint}</div>}
+                <div className="wrap">
+                  <span className="muted">{t("plugins.column.lastError")}: </span>
+                  <span>{p.last_error}</span>
+                </div>
+                <Hint>{t("plugins.ownWords")}</Hint>
               </>
-            );
-          },
-        },
-        ...(canManage
-          ? [
-              {
-                key: "actions",
-                header: t("plugins.column.actions"),
-                render: (p: PluginStatus) => (
-                  <Button className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
-                    {t("store.remove")}
-                  </Button>
-                ),
-              },
-            ]
-          : []),
-      ]}
-    />
+            )}
+            {hint && <Hint>{hint}</Hint>}
+            {canManage && (
+              <DialogActions>
+                <Button className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
+                  {t("store.remove")}
+                </Button>
+              </DialogActions>
+            )}
+          </Card>
+        );
+      })}
+    </div>
   );
 }

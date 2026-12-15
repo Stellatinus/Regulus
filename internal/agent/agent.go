@@ -108,6 +108,9 @@ type Options struct {
 	// Smart turns on the reading of the disks' S.M.A.R.T. health through its
 	// root helper (smart.go, #149). The zero value sends no SmartReport.
 	Smart SmartOptions
+	// DiskUsage turns on per-disk kernel I/O counters, per-service cgroup v2
+	// I/O accounting, and approximate service directory space (diskusage.go, #151).
+	DiskUsage DiskUsageOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -190,6 +193,11 @@ type agent struct {
 	smartMu      sync.Mutex
 	smartCur     *agentv1.SmartReport
 	smartChanged chan struct{}
+
+	// Disk usage and per-service I/O (diskusage.go, #151).
+	diskUsageMu      sync.Mutex
+	diskUsageCur     *agentv1.DiskUsageReport
+	diskUsageChanged chan struct{}
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -230,9 +238,10 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		system: systemInfo(),
 		id:     opts.ID,
 
-		aptChanged:   make(chan struct{}, 1),
-		smartChanged: make(chan struct{}, 1),
-		offline:      make(chan struct{}, 1),
+		aptChanged:       make(chan struct{}, 1),
+		smartChanged:     make(chan struct{}, 1),
+		diskUsageChanged: make(chan struct{}, 1),
+		offline:          make(chan struct{}, 1),
 	}
 	a.replay.max = opts.ReplayRing
 	if a.replay.max == 0 {
@@ -246,6 +255,9 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 	}
 	if opts.Smart.on() {
 		go a.watchSmart(ctx)
+	}
+	if opts.DiskUsage.on() {
+		go a.watchDiskUsage(ctx)
 	}
 
 	backoff := opts.MinBackoff
@@ -466,6 +478,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		if err := a.sendSmart(stream); err != nil {
 			return true, sendErr(err)
 		}
+		if err := a.sendDiskUsage(stream); err != nil {
+			return true, sendErr(err)
+		}
 		// A key the node left for the hub goes along with every new connection
 		// until the hub confirms it.
 		if err := a.sendHandoff(stream, &handoffSent); err != nil {
@@ -516,6 +531,12 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		case <-a.smartChanged:
 			if !updateOnly {
 				if err := a.sendSmart(stream); err != nil {
+					return true, sendErr(err)
+				}
+			}
+		case <-a.diskUsageChanged:
+			if !updateOnly {
+				if err := a.sendDiskUsage(stream); err != nil {
 					return true, sendErr(err)
 				}
 			}

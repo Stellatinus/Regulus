@@ -154,6 +154,12 @@ message AgentMessage {
     // new version (add-only, docs/versioning.md): an older hub ignores it, and
     // an older agent never sends it, which the hub shows as "not reported".
     SmartReport smart = 11;
+    // Disk I/O counters and per-service I/O and directory space usage (#151,
+    // docs/disk-usage.md). Has its own version (DiskUsageReport.usage_version).
+    // Added in protocol 1 without a new version (add-only, docs/versioning.md):
+    // an older hub ignores it, and an older agent never sends it, which the
+    // hub shows as "not reported".
+    DiskUsageReport disk_usage = 12;
   }
 }
 
@@ -942,6 +948,99 @@ message SmartValue {
   // 0 when the source has none.
   uint32 normalized = 4;
 }
+
+// DiskUsageReport carries per-disk kernel I/O counters, per-service cgroup v2
+// I/O accounting (io.stat), and approximate space used by services that
+// declare their data directories (#151, docs/disk-usage.md).
+message DiskUsageReport {
+  // 1 for the fields below. Moves only when a field changes meaning.
+  uint32 usage_version = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  // Kernel boot identifier (/proc/sys/kernel/random/boot_id) so the hub can
+  // detect reboots even if raw counters happen to exceed the previous value.
+  string boot_id = 3;
+  // Per physical disk kernel I/O counters from /proc/diskstats or
+  // /sys/block/<dev>/stat.
+  repeated DiskIOStat disks = 4;
+  // Cgroup v2 I/O accounting state on this server: "ok", "not_enabled"
+  // (cgroup v2 is present, io accounting is not turned on), "unavailable"
+  // (no cgroup v2, e.g. cgroup v1, container without cgroupfs, or non-Linux).
+  string cgroup_io_state = 5;
+  // Per-service I/O counters from cgroup v2 io.stat, resolved to physical
+  // disks where possible.
+  repeated ServiceDiskIO services_io = 6;
+  // True when services_io was capped at the agent's bound.
+  bool services_io_truncated = 7;
+  // Approximate space used by services that declare data directories in their
+  // systemd unit files, computed rarely and at low priority.
+  repeated ServiceDiskSpace services_space = 8;
+  // When services_space was last computed (may be older than collected_at
+  // because directory walking runs infrequently).
+  google.protobuf.Timestamp space_collected_at = 9;
+  // True when services_space was capped at the agent's bound.
+  bool services_space_truncated = 10;
+}
+
+// DiskIOStat is the monotonic-since-boot kernel I/O counter of one physical
+// disk.
+message DiskIOStat {
+  // Same physical disk identifiers as MetricsReport.physical_disks so the hub
+  // resolves the disk's identity key (internal/diskid).
+  PhysicalDisk disk = 1;
+  uint64 read_bytes = 2;
+  uint64 write_bytes = 3;
+  uint64 read_ios = 4;
+  uint64 write_ios = 5;
+}
+
+// ServiceDiskIO is the cgroup v2 io.stat accounting for one systemd service.
+message ServiceDiskIO {
+  // Systemd unit name (e.g. "postgresql.service").
+  string unit = 1;
+  // Per-disk (or per-device) counters since the unit or server started.
+  repeated ServiceDiskIOEntry entries = 2;
+}
+
+// ServiceDiskIOEntry is one disk entry inside a service's io.stat.
+message ServiceDiskIOEntry {
+  // Kernel device name of the resolved physical disk (e.g. "sda", "nvme0n1"),
+  // or the raw major:minor / device name when it could not be mapped to a
+  // physical disk (e.g. dm/md).
+  string device = 1;
+  // Physical disk identifiers when resolved to a physical disk, so the hub
+  // maps it to the disk's identity key.
+  PhysicalDisk disk = 2;
+  uint64 read_bytes = 3;
+  uint64 write_bytes = 4;
+  uint64 read_ios = 5;
+  uint64 write_ios = 6;
+}
+
+// ServiceDiskSpace is the approximate space used by one systemd service in its
+// declared directories (StateDirectory, LogsDirectory, CacheDirectory,
+// ConfigurationDirectory, WorkingDirectory, ReadWritePaths).
+message ServiceDiskSpace {
+  string unit = 1;
+  repeated ServiceDirectorySpace directories = 2;
+}
+
+// ServiceDirectorySpace is one declared directory of a systemd service.
+message ServiceDirectorySpace {
+  string path = 1;
+  // Property kind: "state", "logs", "cache", "configuration", "working", "read_write".
+  string kind = 2;
+  // Mount point and filesystem type resolved from /proc/self/mountinfo.
+  string mount_point = 3;
+  string fs_type = 4;
+  // Physical disk device name when the filesystem maps to a single physical
+  // disk, empty otherwise.
+  string device = 5;
+  uint64 bytes = 6;
+  // "ok", "permission_denied", "not_found", "partial" (walk budget reached
+  // or some subdirectories unreadable).
+  string status = 7;
+}
+
 
 message CpuMetrics {
   // Utilisation over the last interval, 0 to 100, across all cores.

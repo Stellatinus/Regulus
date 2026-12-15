@@ -131,3 +131,7 @@ regulus plugin check --built --regulus 0.4.1 plugins/my-plugin
 ## Changing the format
 
 The manifest is part of the plugin API (`api`). Adding an optional key is compatible. A key whose meaning changes, or a new required key, needs a new `api` version. Regulus keeps accepting the old one until `MinAPIVersion` is raised. See [Versioning](../versioning.md).
+
+## Planned: `components.ui.page` (#719, not accepted yet)
+
+A page of the whole fleet, not of one node: an `id`, a `title` in `en` and `it`, an `icon` from a fixed set of names and the module. The parser does not accept the key today (an unknown key is an error); it will when the page is built. See [the decision](../decisions/ecosystem/plugins/0719-fleet-wide-plugin-pages-inside-services.md).
