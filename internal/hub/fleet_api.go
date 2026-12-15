@@ -77,9 +77,13 @@ func (h *Hub) RevokeAgent(ctx context.Context, by, id string) error {
 	if err := h.fleet.Revoke(ctx, by, id); err != nil {
 		return err
 	}
-	h.agents.disconnect(id)
-	// A revoked node keeps no key on the hub, and its terminals end.
+	// The terminals end first, with the reason "revoked": disconnecting the
+	// agent makes its session unregister, which ends any terminal still open
+	// with "node disconnected", and the first reason given is the one the
+	// person sees.
 	h.term.closeAgent(id, closeNodeRevoked)
+	h.agents.disconnect(id)
+	// A revoked node keeps no key on the hub.
 	h.dropSSHKey(ctx, id, "the node was revoked")
 	return nil
 }
