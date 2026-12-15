@@ -73,7 +73,7 @@ export function Detail({
         return desc ? <p className="catalog-desc">{desc}</p> : null;
       })()}
       {p.homepage && (
-        <p className="store-note-inline" style={{ marginTop: 8 }}>
+        <p className="store-note-inline mt-8">
           <a href={p.homepage} target="_blank" rel="noreferrer noopener">
             {t("store.detail.homepage")}
           </a>
@@ -158,7 +158,7 @@ export function Detail({
             ) : (
               <>
                 <p className="update-desc">{t("store.confirmRepair.found")}</p>
-                <ul className="plain" style={{ marginTop: 8 }}>
+                <ul className="plain mt-8">
                   {repair.diagnosis.findings.map((f) => (
                     <li key={f.code}>{t(`store.finding.${f.code}` as MessageKey)}</li>
                   ))}

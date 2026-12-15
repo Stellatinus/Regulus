@@ -38,6 +38,7 @@ export function MeshPill() {
     title = t("live.title");
   }
   return (
+    // computed: the severity colour comes from the state of the connection
     <a className="mesh-pill" href="#/servers" title={title} role="status" style={{ "--sev": sev } as CSSProperties}>
       <span className="pulse-dot" aria-hidden="true" />
       <span>{text}</span>

@@ -83,16 +83,16 @@ export function Passkeys() {
       {load.kind === "loading" && <p>{t("account.loading")}</p>}
       {load.kind === "error" && <Notice kind="error">{t("account.passkeys.loadError", { message: load.message })}</Notice>}
       {load.kind === "ready" && !load.status.available && (
-        <p className="note warn">
+        <Notice kind="warn" note role="none">
           {t("account.passkeys.unavailable")}
-        </p>
+        </Notice>
       )}
       {load.kind === "ready" && load.status.available && (
         <>
           {load.status.requires_passkey && (
-            <p className="note warn">
+            <Notice kind="warn" note role="none">
               {load.status.passkeys.length === 0 ? t("account.passkeys.required") : t("account.passkeys.requiredKeep")}
-            </p>
+            </Notice>
           )}
           {load.status.passkeys.length === 0 ? (
             <p>{t("account.passkeys.empty")}</p>

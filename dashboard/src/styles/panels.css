@@ -97,3 +97,8 @@ section.panel {
   background: var(--sev, var(--muted));
 }
 
+
+/* A line of the timeline of a disk (DisksPage). */
+.disk-event {
+  padding: 4px 0;
+}

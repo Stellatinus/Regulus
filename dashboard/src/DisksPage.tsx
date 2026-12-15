@@ -9,7 +9,7 @@ import {
   type DiskLifecycleStatus,
   type DiskReports,
 } from "./api";
-import { Button, Field, Input, Modal, Notice, PageHeader, Select, StatusBadge, Table, Textarea } from "./components";
+import { Button, Card, Field, FormGrid, Input, Modal, Notice, PageHeader, Row, Select, Stack, StatusBadge, Table, Text, Textarea } from "./components";
 import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import type { Session } from "./session";
@@ -87,7 +87,8 @@ export function DisksPage({ user }: { user: Session["user"] }) {
       <PageHeader title={t("servers.disksPage.title")} subtitle={t("servers.disksPage.subtitle")} />
       {error && <Notice kind="error">{error}</Notice>}
       {reports && (
-        <section className="panel" style={{ marginBottom: 16 }}>
+        <div className="mb-16">
+        <Card variant="panel" as="section">
           <div className="cards-grid">
             <div className="stat-card">
               <div className="stat-label">{t("servers.disksPage.report.total")}</div>
@@ -116,12 +117,13 @@ export function DisksPage({ user }: { user: Session["user"] }) {
               )}
             </div>
           </div>
-          <p className="muted small" style={{ marginTop: 8 }}>{t("servers.disksPage.report.estimate")}</p>
-        </section>
+          <Text as="p" tone="muted" size="sm" mt={8}>{t("servers.disksPage.report.estimate")}</Text>
+        </Card>
+        </div>
       )}
 
-      <section className="panel">
-        <div className="toolbar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+      <Card variant="panel" as="section">
+        <div className="toolbar">
           <Input
             type="search"
             width="auto"
@@ -153,12 +155,12 @@ export function DisksPage({ user }: { user: Session["user"] }) {
                 key: "disk",
                 header: t("servers.disksPage.col.disk"),
                 render: (d) => (
-                  <button type="button" className="link-btn" onClick={() => setSelected(d)}>
+                  <Button className="link-btn" onClick={() => setSelected(d)}>
                     <strong>{[d.vendor, d.model].filter(Boolean).join(" ") || d.device}</strong>
                     <div className="muted mono small">
                       {d.device} · {d.size_bytes ? formatBytes(d.size_bytes) : "-"} · {d.serial || d.key}
                     </div>
-                  </button>
+                  </Button>
                 ),
               },
               { key: "server", header: t("servers.disksPage.col.server"), className: "mono", render: (d) => d.agent },
@@ -185,7 +187,7 @@ export function DisksPage({ user }: { user: Session["user"] }) {
             ]}
           />
         )}
-      </section>
+      </Card>
 
       {selected && (
         <DiskDetailModal
@@ -261,7 +263,7 @@ function DiskDetailModal({
       {err && <Notice kind="error">{err}</Notice>}
 
       {canManage && (
-        <form onSubmit={handleSave} style={{ display: "grid", gap: 10, marginTop: 12, marginBottom: 16 }}>
+        <Stack as="form" gap={10} mt={12} mb={16} onSubmit={handleSave}>
           <h4>{t("servers.disksPage.editTitle")}</h4>
           <Field label={t("servers.disksPage.field.status")}>
             <Select
@@ -273,7 +275,7 @@ function DiskDetailModal({
               }))}
             />
           </Field>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <FormGrid>
             <Field label={t("servers.disksPage.field.purchaseDate")}>
               <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
             </Field>
@@ -286,15 +288,15 @@ function DiskDetailModal({
             <Field label={t("servers.disksPage.field.currency")}>
               <Input value={currency} maxLength={8} onChange={(e) => setCurrency(e.target.value)} />
             </Field>
-          </div>
+          </FormGrid>
           <Field label={t("servers.disksPage.field.notes")}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
-          <div style={{ display: "flex", gap: 8 }}>
+          <Row>
             <Button type="submit" variant="primary" disabled={saving}>{t("servers.disksPage.save")}</Button>
             <Button type="button" variant="default" onClick={onClose}>{t("servers.disksPage.close")}</Button>
-          </div>
-        </form>
+          </Row>
+        </Stack>
       )}
 
       <h4>{t("servers.disksPage.timeline")}</h4>
@@ -305,7 +307,7 @@ function DiskDetailModal({
       ) : (
         <ul className="plain">
           {events.map((ev) => (
-            <li key={ev.id} className="small" style={{ padding: "4px 0" }}>
+            <li key={ev.id} className="small disk-event">
               <span className="mono">{ev.at}</span> — <strong>{ev.event}</strong>
               {ev.from_agent && ev.to_agent ? ` (${ev.from_agent} → ${ev.to_agent})` : ev.agent_id ? ` (${ev.agent_id})` : ""}
               {ev.actor ? ` · ${ev.actor}` : ""}

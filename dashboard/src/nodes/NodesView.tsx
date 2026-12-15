@@ -3,7 +3,7 @@ import type { Agent } from "../api";
 import { agentRole, displayName, needsUpdate } from "../AgentList";
 import { useT, type MessageKey } from "../i18n";
 import { NODE_TYPES, NodeIcon, nodeTypeDef, useNodeTypes, type NodeTypeId } from "../nodeTypes";
-import { BulkBar, Button, icons, Input } from "../components";
+import { BulkBar, Button, icons, Input, Text } from "../components";
 import { useCan } from "../session";
 import { Topology } from "../NodesTopology";
 import { BulkActions, BulkStatus, useBulkUpdates } from "./BulkUpdates";
@@ -29,14 +29,14 @@ function savedView(): ViewMode {
 
 type StatusFilter = "all" | Agent["status"] | "update";
 
-const STATUS_OPTIONS: { id: StatusFilter; label: MessageKey; dot?: string }[] = [
+const STATUS_OPTIONS: { id: StatusFilter; label: MessageKey; dot?: boolean }[] = [
   { id: "all", label: "nodes.filter.all" },
   { id: "connected", label: "servers.status.online" },
   { id: "stale", label: "servers.status.stale" },
   { id: "offline", label: "servers.status.offline" },
   { id: "incompatible", label: "servers.status.incompatible" },
   { id: "revoked", label: "servers.status.revoked" },
-  { id: "update", label: "nodes.filter.update", dot: "var(--accent-mesh)" },
+  { id: "update", label: "nodes.filter.update", dot: true },
 ];
 
 interface Filters {
@@ -230,17 +230,17 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
               <div className="status-chips-grid">
                 {STATUS_OPTIONS.map((o) => (
                   <Button key={o.id} className="filter-chip" aria-pressed={filters.status === o.id} onClick={() => setFilters({ ...filters, status: o.id })}>
-                    {o.dot && <span className="dot-indicator" style={{ background: o.dot }} />}
+                    {o.dot && <span className="dot-indicator dot-mesh" />}
                     <span>{t(o.label)}</span>
                   </Button>
                 ))}
               </div>
-              <div className="menu-divider" style={{ margin: "14px 0" }} />
+              <div className="menu-divider filter-divider" />
               <span className="popover-title">{t("nodes.filter.type")}</span>
               <div className="role-list">
                 <Button className="role-option" aria-pressed={filters.type === "all"} onClick={() => setFilters({ ...filters, type: "all" })}>
                   <span className="role-option-left">
-                    <span className="role-mini-icon role-icon-box" style={{ ["--role-bg" as string]: "var(--hover)", ["--role-fg" as string]: "var(--muted)", ["--role-bd" as string]: "var(--line)" }}>
+                    <span className="role-mini-icon role-icon-box role-all">
                       {icons.nodes}
                     </span>
                     <span>{t("nodes.filter.allTypes")}</span>
@@ -325,8 +325,8 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
         ) : shown.length === 0 && agents.length > 0 ? (
           <div className="empty-state">
             <div className="empty-icon">{viewIcon(<><circle cx="9" cy="9" r="5.5" /><path d="M13.5 13.5L17 17" /></>)}</div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>{t("nodes.empty.title")}</div>
-            <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 4 }}>{t("nodes.empty.body")}</div>
+            <Text as="div" size="lg" weight="semibold">{t("nodes.empty.title")}</Text>
+            <Text as="div" size="sm" tone="muted" mt={4}>{t("nodes.empty.body")}</Text>
             <Button onClick={() => setFilters(NO_FILTERS)}>
               {t("nodes.filter.reset")}
             </Button>

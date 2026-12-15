@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Button, Checkbox, DetailsDialog, Hint } from "./components";
+import { Button, Checkbox, DetailsDialog, Hint, Text } from "./components";
 import { buildStoreRequest, initialPrivate, PRIVATE_MARK, STORE_REPO, type AutomatedMeta } from "./automatedApps";
 
 // The dialog of "Request to add it to the Store" (#813), as design V4 draws
@@ -57,7 +57,7 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
     >
       <div className="issue-body">
         <div>
-          <span className="form-label" style={{ display: "block", marginBottom: 8 }}>
+          <span className="form-label block mb-8">
             {t("apps.store.pick")}
           </span>
           {fields.length === 0 ? (
@@ -66,9 +66,9 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
             <div className="issue-list">
               {fields.map((f) => (
                 <div key={f.id} className="setting-row">
-                  <span className="mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>
+                  <Text mono size="sm" anywhere>
                     {f.kind.toUpperCase()} · {f.key} = {f.private ? "••••••••" : f.value || t("apps.store.empty")}
-                  </span>
+                  </Text>
                   <Checkbox labelClassName="personal-flag" checked={f.private} aria-label={t("apps.store.flag", { name: f.key })} onChange={(e) => toggle(f.id, e.target.checked)} label={t("apps.store.flagLabel")} />
                 </div>
               ))}
@@ -77,15 +77,15 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
           <Hint>{t("apps.store.descriptionsNote")}</Hint>
         </div>
         <div>
-          <span className="form-label" style={{ display: "block", marginBottom: 6 }}>
+          <span className="form-label block mb-6">
             {t("apps.store.preview", { mark: PRIVATE_MARK })}
           </span>
-          <pre className="console-box" aria-label={t("apps.store.previewLabel")} style={{ maxHeight: 220 }}>
+          <pre className="console-box store-preview-box" aria-label={t("apps.store.previewLabel")}>
             {text.body}
           </pre>
         </div>
         {text.tooLong && <p role="note" className="notice">{t("apps.store.tooLong")}</p>}
-        <p role="note" className="notice" style={{ margin: 0 }}>
+        <p role="note" className="notice m-0">
           {t("apps.store.sendsNothing")}
         </p>
         {copied && <p role="status" className="hint">{t("apps.store.copied")}</p>}

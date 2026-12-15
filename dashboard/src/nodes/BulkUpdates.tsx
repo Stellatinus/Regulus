@@ -497,14 +497,14 @@ function MeshConfirm({
       {plan.skip.length > 0 && <p className="muted">{t("bulk.mesh.skipped", { count: plan.skip.length })}</p>}
       {waiting.length > 0 && <WaitingServers waiting={waiting} />}
       {lowering.length > 0 && (
-        <div role="alert" className="note warn" aria-label={t("updates.lower.label")}>
+        <Notice kind="warn" note as="div" role="alert" aria-label={t("updates.lower.label")}>
           <p>
             <strong>
               {t(lowering.length === 1 ? "updates.lower.serversOne" : "updates.lower.serversMany", { count: lowering.length, toLevel: toLevelName, versions: lowerFrom })}
             </strong>
           </p>
           <p>{t("updates.lower.serversMeaning", { toLevel: toLevelName })}</p>
-        </div>
+        </Notice>
       )}
       {n > 1 && (
         <Field label={t("updates.rollout.atATime")}>

@@ -512,7 +512,7 @@ function SystemCard({
       <div className="update-card-head">
         <div>
           <div className="update-title-row">
-            <span className="dot-indicator" style={{ background: "var(--accent-ubuntu)" }} />
+            <span className="dot-indicator dot-ubuntu" />
             <span className="update-title">{t("nodes.updates.system.title")}</span>
             {rebootRequired ? <StatusBadge variant="pill" tone="warn">{t("updates.apt.pill.reboot")}</StatusBadge> : <StatusBadge variant="pill" tone="ok">{system || "?"}</StatusBadge>}
           </div>
@@ -550,7 +550,7 @@ function ReadOnly({ agent, online }: { agent: Agent; online: boolean }) {
           <div className="update-card-head">
             <div>
               <div className="update-title-row">
-                <span className="dot-indicator" style={{ background: "var(--accent-mesh)" }} />
+                <span className="dot-indicator dot-mesh" />
                 <span className="update-title">{t("nodes.updates.mesh")}</span>
                 <StatusBadge variant="pill" tone={behind ? "mesh" : "ok"}>{agent.version || t("nodes.badge.noVersion")}</StatusBadge>
               </div>

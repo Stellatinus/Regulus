@@ -186,3 +186,41 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The builder and the Store request (#853): the looks that were inline styles. */
+.builder-analyze-btn {
+  height: 31px;
+  padding: 0 11px;
+}
+.builder-remove-btn {
+  padding: 4px 7px;
+  color: var(--rose-ink);
+}
+.builder-add-btn {
+  padding: 3px 9px;
+  font-size: 11px;
+}
+.builder-label-cpu {
+  color: var(--chart-cpu);
+}
+.builder-label-violet {
+  color: var(--violet-ink);
+}
+.builder-label-amber {
+  color: var(--amber-ink);
+}
+.config-kv-row.config-kv-ports {
+  grid-template-columns: 1fr 1fr auto;
+}
+.form-label.block {
+  display: block;
+}
+.form-label.mb-8 {
+  margin-bottom: 8px;
+}
+.form-label.mb-6 {
+  margin-bottom: 6px;
+}
+.store-preview-box {
+  max-height: 220px;
+}

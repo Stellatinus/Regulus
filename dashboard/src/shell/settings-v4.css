@@ -220,6 +220,24 @@
   border-radius: 6px;
   border: 1px solid var(--line-2);
 }
+.theme-mockup .dots i:nth-child(1) {
+  background: #ef4444;
+}
+.theme-mockup .dots i:nth-child(2) {
+  background: #f59e0b;
+}
+.theme-mockup .dots i:nth-child(3) {
+  background: #10b981;
+}
+.theme-mockup .pane b.w-60 {
+  width: 60%;
+}
+.theme-mockup .pane b.w-45 {
+  width: 45%;
+}
+.theme-mockup .pane b.neutral {
+  background: rgba(255, 255, 255, 0.22);
+}
 .theme-mockup .pane b {
   display: block;
   height: 4px;

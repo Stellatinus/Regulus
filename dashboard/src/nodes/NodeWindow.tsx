@@ -112,7 +112,7 @@ export function NodeWindow({
           <div className={`node-logo role-icon-box role-${type}`}>
             <NodeIcon type={type} size={28} />
           </div>
-          <div style={{ minWidth: 0 }}>
+          <div className="min-0">
             <div className="node-title-row">
               <h2 id="server-heading" className="node-name">
                 {displayName(agent)}
@@ -130,7 +130,7 @@ export function NodeWindow({
                 </>
               )}
               <span>
-                {t("servers.fact.lastContact")}: <strong style={{ color: "var(--ink)", fontWeight: 500 }}>{lastContact(agent, t)}</strong>
+                {t("servers.fact.lastContact")}: <strong className="node-sub-value">{lastContact(agent, t)}</strong>
               </span>
             </div>
           </div>

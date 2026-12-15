@@ -1,6 +1,6 @@
 import { type AptScope, type AptServer, type AptStatus } from "../api";
 import { useT } from "../i18n";
-import { Button, DetailsDialog } from "../components";
+import { Button, DetailsDialog, Notice } from "../components";
 import { ServerRow, aptCount } from "./rows";
 
 // How many packages a confirmation lists for one server.
@@ -71,12 +71,12 @@ export function ApplyDialog({
           : t("updates.apt.confirm.intro", { count: work.length })}
       </p>
       {maintenance && !maintenance.open && (
-        <p role="status" className="note warn">
+        <Notice kind="warn" note>
           {t("updates.apt.confirm.outsideWindow", {
             start: maintenance.start,
             end: maintenance.end,
           })}
-        </p>
+        </Notice>
       )}
       {skipped > 0 && (
         <p className="muted">
@@ -102,9 +102,9 @@ export function ApplyDialog({
             ) : (
               <>
                 {!info?.fresh && (
-                  <p role="alert" className="note warn">
+                  <Notice kind="warn" note role="alert">
                     {t("updates.apt.confirm.stale", { name: r.name })}
-                  </p>
+                  </Notice>
                 )}
                 <p className="muted">
                   {t(

@@ -87,10 +87,13 @@ export function ChartHover({ samples, title, className, children }: { samples: H
       </span>
       {at && (
         <>
+          {/* computed: the cursor is at the hovered point */}
           <span className="chart-cursor" style={{ left: `${at.x * 100}%` }} aria-hidden="true" />
           {at.marks.map((m, n) => (
+            // computed: the mark sits at the value and takes the series colour
             <span key={n} className="chart-mark" style={{ left: `${at.x * 100}%`, top: `${m.y * 100}%`, ...(m.color ? { background: m.color } : {}) }} aria-hidden="true" />
           ))}
+          {/* computed: the tip follows the hovered point */}
           <span className={`chart-tip${side}`} style={{ left: `${at.x * 100}%` }} aria-hidden="true">
             <span className="chart-tip-time">{when}</span>
             <span className="chart-tip-value">{at.text}</span>

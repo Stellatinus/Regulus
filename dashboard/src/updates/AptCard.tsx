@@ -84,7 +84,7 @@ export function AptCard({
       <div className="update-card-head">
         <div>
           <div className="update-title-row">
-            <span className="dot-indicator" style={{ background: "#06b6d4" }} />
+            <span className="dot-indicator dot-cyan" />
             <span className="update-title">{t("updates.apt.title")}</span>
             {pill}
             {ready && ready.security > 0 && (
@@ -240,7 +240,7 @@ export function AptCard({
             </span>
           </div>
           <div className="progress-track indeterminate">
-            <div className="progress-fill" style={{ background: "#06b6d4" }} />
+            <div className="progress-fill fill-cyan" />
           </div>
         </div>
       )}

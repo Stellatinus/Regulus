@@ -620,3 +620,10 @@
   border-color: rgba(139, 92, 246, 0.34);
   color: var(--ink);
 }
+
+/* The icon of an app of the catalog (amber, #853). */
+.catalog-icon.catalog-icon-amber {
+  background: color-mix(in srgb, var(--chart-amber) 10%, transparent);
+  border-color: color-mix(in srgb, var(--chart-amber) 27%, transparent);
+  color: var(--chart-amber);
+}

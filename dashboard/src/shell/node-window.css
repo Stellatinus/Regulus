@@ -502,3 +502,20 @@ button.node-close,
   background: none;
   padding: 0;
 }
+
+/* Colours of the dots and progress fills of the node pages (tokens or the fixed brand colour of a source). */
+.dot-indicator.dot-mesh { background: var(--accent-mesh); }
+.dot-indicator.dot-ubuntu { background: var(--accent-ubuntu); }
+.dot-indicator.dot-violet { background: #8b5cf6; }
+.dot-indicator.dot-cyan { background: #06b6d4; }
+.progress-fill.fill-mesh { background: var(--accent-mesh); }
+.progress-fill.fill-cyan { background: #06b6d4; }
+.node-sub-row strong.node-sub-value { color: var(--ink); font-weight: 500; }
+.menu-divider.filter-divider { margin: 14px 0; }
+.role-icon-box.role-all { --role-bg: var(--hover); --role-fg: var(--muted); --role-bd: var(--line); }
+.upload-dropzone-title { font-weight: 600; color: var(--ink); }
+.code-editor-empty-icon { opacity: 0.55; }
+.status-dot.live { color: var(--ok); }
+.status-dot.notlive { color: var(--crit); }
+.mt-2 { margin-top: 2px; }
+.mt-neg-6 { margin-top: -6px; }

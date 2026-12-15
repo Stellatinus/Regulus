@@ -126,7 +126,7 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
               <div>
                 <div className="catalog-head">
                   <div className="catalog-identity">
-                    <div className="catalog-icon" aria-hidden="true" style={{ background: "#f59e0b1a", borderColor: "#f59e0b44", color: "#f59e0b" }}>
+                    <div className="catalog-icon catalog-icon-amber" aria-hidden="true">
                       {title(a).slice(0, 1).toUpperCase()}
                     </div>
                     <div>

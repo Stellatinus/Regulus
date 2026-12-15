@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { can, fetchTerminalHTTP, saveTerminalHTTP } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Dialog, Hint, Notice, Field, Input } from "./components";
+import { Button, Card, Dialog, Hint, Notice, Field, Input } from "./components";
 import { errorMessage } from "./useApiList";
 
 // The word to type in the second confirmation.
@@ -57,8 +57,7 @@ export function SecuritySettings() {
   };
 
   return (
-    <section className="panel" aria-labelledby="security-http-heading">
-      <h3>{t("settings.security.title")}</h3>
+    <Card variant="panel" as="section" title={t("settings.security.title")} headingId="security-http-heading">
       <Hint>{t("settings.security.desc")}</Hint>
       <h4 id="security-http-heading">{t("settings.security.http.title")}</h4>
       <p>{t("settings.security.http.body")}</p>
@@ -105,6 +104,6 @@ export function SecuritySettings() {
           </Field>
         </Dialog>
       )}
-    </section>
+    </Card>
   );
 }

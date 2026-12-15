@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createEnrollment, fetchEnrollmentTokens, type Enrollment, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
 import { useRoster } from "../live";
-import { Button, Notice, Field, Input, Select } from "../components";
+import { Button, Card, Notice, Field, Input, Select } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { CommandBox, PendingTokens } from "./PendingTokens";
 
@@ -100,16 +100,15 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
 
   const host = window.location.hostname;
   return (
-    <section
+    <div
       id="add-server-panel"
-      className="panel"
-      aria-labelledby="add-server-heading"
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
     >
+    <Card variant="panel" as="section" headingId="add-server-heading">
       <div className="page-title">
-        <h3 id="add-server-heading" style={{ margin: 0 }}>{t("servers.add.title")}</h3>
+        <h3 id="add-server-heading" className="m-0">{t("servers.add.title")}</h3>
         <span className="title-actions">
           <Button onClick={onClose}>
             {t("servers.add.close")}
@@ -167,7 +166,8 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
           }
         }}
       />
-    </section>
+    </Card>
+    </div>
   );
 }
 

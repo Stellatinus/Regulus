@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Dialog, Notice, StatusBadge, type StatusState, Table } from "./components";
+import { Button, Card, Dialog, Notice, StatusBadge, type StatusState, Table } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -106,7 +106,7 @@ export function PluginsPage() {
         <Notice kind="error">{t("plugins.loadError", { message: state.message })}</Notice>
       )}
       {state.kind === "ready" && (
-        <section className="panel">
+        <Card variant="panel" as="section">
           {!state.data.hub.enabled ? (
             <p>{t("plugins.hub.off")}</p>
           ) : state.data.hub.problem ? (
@@ -121,7 +121,7 @@ export function PluginsPage() {
           ) : (
             <PluginTable plugins={state.data.hub.plugins} canManage={can(session?.user, STORE_INSTALL_PERMISSION)} onRemoved={() => setReload((n) => n + 1)} />
           )}
-        </section>
+        </Card>
       )}
     </section>
   );

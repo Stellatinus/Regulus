@@ -4,7 +4,7 @@ import { formatAgo } from "../format";
 import { auditEntryDetail, eventText, eventsWithText } from "../hubTexts";
 import { AUDIT_GROUPS, type AuditGroup } from "../auditGroups";
 import { useT } from "../i18n";
-import { Button, Notice, Table, Input, Select, Field } from "../components";
+import { Button, Card, Notice, Table, Input, Select, Field } from "../components";
 import type { MessageKey } from "../i18n";
 import { errorMessage, useApiList } from "../useApiList";
 
@@ -116,7 +116,7 @@ export function Audit() {
     // The Admin tab above the page already says "Recent activity": no heading
     // here, or the same text would show twice. The section keeps the name for
     // screen readers.
-    <section aria-label={t("users.audit.title")} className="panel">
+    <Card variant="panel" as="section" aria-label={t("users.audit.title")}>
       <div className="control-bar audit-bar">
         <div className="search-box">
           <span className="search-icon" aria-hidden="true">
@@ -228,6 +228,6 @@ export function Audit() {
           </Button>
         </p>
       )}
-    </section>
+    </Card>
   );
 }

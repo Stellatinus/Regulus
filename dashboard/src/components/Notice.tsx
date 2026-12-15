@@ -15,8 +15,48 @@ export type NoticeKind = "error" | "success" | "warn" | "info";
 // reachable (V4 .offline-banner): red, or amber for kind "warn". The role still
 // follows the kind, so a banner that states a fact and is not an alert (the
 // notice at the top of an offline node's page) is kind "info": status, red.
-export function Notice({ kind, box, card, banner, children }: { kind: NoticeKind; box?: boolean; card?: boolean; banner?: boolean; children: ReactNode }) {
+//
+// `note` is a line of text under a control or in a widget (V4 .note: amber for
+// kind "warn"); `callout` is the block that holds something shown once (the
+// secret of a new API token). Both keep the role of the kind; `as="div"` is for
+// a message that holds more than text (a paragraph, a list).
+export function Notice({
+  kind,
+  box,
+  card,
+  banner,
+  note,
+  callout,
+  as = "p",
+  role: given,
+  children,
+  ...aria
+}: {
+  kind: NoticeKind;
+  box?: boolean;
+  card?: boolean;
+  banner?: boolean;
+  note?: boolean;
+  callout?: boolean;
+  as?: "p" | "div";
+  // role overrides the one the kind gives: "alert" for an amber note that must be
+  // read at once, "none" for a line that is not a status (a plain remark).
+  role?: "alert" | "status" | "none";
+  children: ReactNode;
+  "aria-label"?: string;
+  "aria-busy"?: boolean;
+}) {
   const role = kind === "error" ? "alert" : "status";
+  if (note || callout) {
+    const Tag = as;
+    const noteRole = given === "none" ? undefined : (given ?? role);
+    const cls = callout ? "callout" : kind === "warn" ? "note warn" : "note";
+    return (
+      <Tag role={noteRole} className={cls} {...aria}>
+        {children}
+      </Tag>
+    );
+  }
   if (banner) {
     return (
       <div role={role} className={kind === "warn" ? "offline-banner warn" : "offline-banner"}>

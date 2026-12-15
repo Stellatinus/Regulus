@@ -130,9 +130,9 @@ function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabled: (co
           control={<Switch id="two-factor-switch" label={t("account.twoFactor.switch")} checked={asked || mandatory} onChange={(on) => setAsked(on)} />}
         />
         {mandatory ? (
-          <p role="status" className="note warn">
+          <Notice kind="warn" note>
             {t("account.twoFactor.mandatoryNotice")}
-          </p>
+          </Notice>
         ) : (
           <p>{t("account.twoFactor.intro")}</p>
         )}
@@ -238,9 +238,9 @@ function Enabled({
         {t("account.twoFactor.codesLeft")} <strong>{status.recovery_codes_left}</strong>
       </p>
       {status.recovery_codes_left <= FEW_CODES_LEFT && (
-        <p role="alert" className="note warn">
+        <Notice kind="warn" note role="alert">
           {t("account.twoFactor.runningOut")}
-        </p>
+        </Notice>
       )}
       {action === "" ? (
         <p className="row-actions">

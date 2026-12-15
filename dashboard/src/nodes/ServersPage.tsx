@@ -7,7 +7,7 @@ import { enableRemoteAgents, fetchAgentListener, type AgentListener } from "../a
 import { useT } from "../i18n";
 import { useRoster } from "../live";
 import { useCan } from "../session";
-import { Button, Notice, Field, Input } from "../components";
+import { Button, Card, Notice, Field, Input } from "../components";
 import { errorMessage } from "../useApiList";
 import { AddServer } from "./AddServer";
 
@@ -130,8 +130,7 @@ function RemoteAgentsOff({
   };
 
   return (
-    <section className="panel" aria-labelledby="remote-agents-heading">
-      <h3 id="remote-agents-heading">{t("servers.remoteOff.title")}</h3>
+    <Card variant="panel" as="section" title={t("servers.remoteOff.title")} headingId="remote-agents-heading">
       <p>{t("servers.remoteOff.intro")}</p>
       {canManage && listener.editable ? (
         <form onSubmit={(e) => void turnOn(e)}>
@@ -148,6 +147,6 @@ function RemoteAgentsOff({
       ) : (
         <p className="muted">{t("servers.remoteOff.askAdmin")}</p>
       )}
-    </section>
+    </Card>
   );
 }

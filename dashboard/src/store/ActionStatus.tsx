@@ -26,7 +26,7 @@ export function ActionStatus({ working, notice, progress, bar = true }: { workin
     );
   if (!notice) return null;
   return notice.kind === "error" ? (
-    <p role="alert" className="offline-banner" style={{ marginBottom: 16 }}>
+    <p role="alert" className="offline-banner mb-16">
       {notice.text}
     </p>
   ) : (
@@ -60,6 +60,7 @@ export function StepBar({ progress, label }: { progress: StoreProgress | null; l
         aria-valuetext={text}
         className={`progress-track${failed ? " failed" : known ? "" : " indeterminate"}`}
       >
+        {/* computed: the width is the percentage downloaded */}
         <div className="progress-fill mesh" style={failed ? { width: "100%" } : known ? { width: `${progress.percent}%` } : undefined} />
       </div>
     </div>

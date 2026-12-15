@@ -101,7 +101,7 @@ export function ApiTokens() {
         <span className="hint">{t("account.tokens.referenceHint")}</span>
       </p>
       {secret && (
-        <div role="alert" className="callout">
+        <Notice kind="error" callout as="div">
           <strong>{t("account.tokens.secretTitle")}</strong>
           <Hint>{t("account.tokens.secretHint")}</Hint>
           <code className="mono wrap" data-testid="token-secret">
@@ -118,7 +118,7 @@ export function ApiTokens() {
           <p>
             <CopyButton text={curlLine} label={t("account.tokens.copyCurl")} copiedLabel={t("account.tokens.copied")} />
           </p>
-        </div>
+        </Notice>
       )}
       {manage && own && (
         <Checkbox labelClassName="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} label={t("account.tokens.all")} />

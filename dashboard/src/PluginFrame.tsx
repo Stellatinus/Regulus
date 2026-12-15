@@ -130,6 +130,7 @@ export function PluginFrame({ plugin, node }: { plugin: PluginUI; node: string }
           src={src}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
+          // computed: the height is the one the plugin asked for, and it is hidden until it is ready
           style={{ height, visibility: state.kind === "ready" ? "visible" : "hidden" }}
         />
       )}

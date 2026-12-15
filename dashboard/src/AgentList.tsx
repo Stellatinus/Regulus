@@ -74,7 +74,7 @@ export function AgentList({ refreshMs = REFRESH_MS, heading = true, onUnauthoriz
     <section aria-labelledby="agents-heading">
       {heading ? (
         <div className="page-title">
-          <h2 id="agents-heading" style={{ margin: 0 }}>{t("servers.list.heading")}</h2>
+          <h2 id="agents-heading" className="m-0">{t("servers.list.heading")}</h2>
           {state.kind === "ready" && <StatusCounts agents={state.agents} />}
           {actions && <span className="title-actions">{actions}</span>}
         </div>

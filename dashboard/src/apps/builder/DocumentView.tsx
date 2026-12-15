@@ -1,6 +1,6 @@
 import type { AutomatedRender } from "../../api";
 import { useT } from "../../i18n";
-import { Textarea } from "../../components";
+import { Text, Textarea } from "../../components";
 
 // The single-document view: the Compose file the hub renders from the values.
 export function DocumentView({ incomplete, doc, rendering }: { incomplete: boolean; doc: AutomatedRender | null; rendering: boolean }) {
@@ -8,8 +8,8 @@ export function DocumentView({ incomplete, doc, rendering }: { incomplete: boole
   return (
     <>
       <div>
-        <strong style={{ fontSize: 13.5 }}>{t("apps.automated.doc.title")}</strong>
-        <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{t("apps.automated.doc.hint")}</div>
+        <Text as="strong" size="md">{t("apps.automated.doc.title")}</Text>
+        <Text as="div" tone="muted" size="xs">{t("apps.automated.doc.hint")}</Text>
       </div>
       {incomplete ? (
         <p className="muted">{t("apps.automated.doc.incomplete")}</p>

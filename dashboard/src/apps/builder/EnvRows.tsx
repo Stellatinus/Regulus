@@ -15,7 +15,7 @@ export function PrivateFlag({ row, patch }: { row: Row; patch: (id: string, chan
 export function RemoveButton({ row, remove }: { row: Row; remove: (r: Row) => void }) {
   const t = useT();
   return (
-    <Button variant="action" style={{ padding: "4px 7px", color: "var(--rose-ink)" }} aria-label={t("apps.automated.remove", { name: row.key || row.id })} onClick={() => remove(row)}>
+    <Button variant="action" className="builder-remove-btn" aria-label={t("apps.automated.remove", { name: row.key || row.id })} onClick={() => remove(row)}>
       ✕
     </Button>
   );

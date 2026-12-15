@@ -8,7 +8,7 @@ import {
   type TwoFactorPolicy,
 } from "../api";
 import { useT } from "../i18n";
-import { Button, Checkbox, Field, Hint, Notice, Select } from "../components";
+import { Button, Card, Checkbox, Field, Hint, Notice, Select } from "../components";
 import { errorMessage } from "../useApiList";
 
 const STEP_UP_OPTIONS = [300, 900, 1800, 3600, 14400, 28800, 43200, 0] as const;
@@ -83,8 +83,7 @@ export function Security({ roles = [] }: { roles?: RoleInfo[] }) {
   if (!stepUpValues.includes(currentStepUp)) stepUpValues.unshift(currentStepUp);
 
   return (
-    <section aria-labelledby="security-heading" className="panel">
-      <h3 id="security-heading">{t("users.security.title")}</h3>
+    <Card variant="panel" as="section" title={t("users.security.title")} headingId="security-heading">
       {error && <Notice kind="error">{error}</Notice>}
       {settings && (
         <>
@@ -162,6 +161,6 @@ export function Security({ roles = [] }: { roles?: RoleInfo[] }) {
           </Field>
         </>
       )}
-    </section>
+    </Card>
   );
 }

@@ -12,18 +12,22 @@ const THEMES: { id: ThemeStyle; name: MessageKey; desc: MessageKey; bg: string; 
 
 function Mockup({ bg, card, accent }: { bg: string; card: string; accent: string }) {
   return (
+    // computed: the colours are those of the theme being drawn
     <div className="theme-mockup" style={{ background: bg }} aria-hidden="true">
       <div className="dots">
-        <i style={{ background: "#ef4444" }} />
-        <i style={{ background: "#f59e0b" }} />
-        <i style={{ background: "#10b981" }} />
+        <i />
+        <i />
+        <i />
       </div>
       <div className="panes">
+        {/* computed: the card and accent colours are those of the theme being drawn */}
         <div className="pane" style={{ background: card }}>
-          <b style={{ width: "60%", background: accent }} />
+          {/* computed: the accent colour is that of the theme being drawn */}
+          <b className="w-60" style={{ background: accent }} />
         </div>
+        {/* computed: the card colour is that of the theme being drawn */}
         <div className="pane" style={{ background: card }}>
-          <b style={{ width: "45%", background: "rgba(255,255,255,0.22)" }} />
+          <b className="w-45 neutral" />
         </div>
       </div>
     </div>

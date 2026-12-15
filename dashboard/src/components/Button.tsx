@@ -9,7 +9,9 @@ import type { ComponentProps } from "react";
 //   link     text only
 //   action   a small tool button of a toolbar or header (V4 .action-btn)
 //   cta      the violet call to action of a screen (V4 .primary-cta-btn)
-export type ButtonVariant = "default" | "primary" | "danger" | "danger-solid" | "link" | "action" | "cta";
+//   bare     no look of its own: the button is a click target that a class of
+//            the page gives a shape (the stretched button of a card, #618)
+export type ButtonVariant = "default" | "primary" | "danger" | "danger-solid" | "link" | "action" | "cta" | "bare";
 
 const CLASS: Record<ButtonVariant, string | undefined> = {
   default: undefined,
@@ -19,6 +21,7 @@ const CLASS: Record<ButtonVariant, string | undefined> = {
   link: "link",
   action: "action-btn",
   cta: "primary-cta-btn",
+  bare: "bare-btn",
 };
 
 // ComponentProps carries `ref` (React 19 passes it as a prop), which tabs and dialogs need.

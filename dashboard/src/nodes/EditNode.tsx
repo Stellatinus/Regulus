@@ -64,7 +64,7 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
           <Field label={t("servers.server.nameLabel")}>
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
           </Field>
-          <p className="muted" style={{ marginTop: -6 }}>
+          <p className="muted mt-neg-6">
             {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
           </p>
           <span className="ws-section-title">{t("nodes.edit.type")}</span>

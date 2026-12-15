@@ -1,6 +1,6 @@
 import type { Agent, AutomatedAnalysis } from "../../api";
 import { useT, type MessageKey } from "../../i18n";
-import { Button, Field, FormGrid, Input, Select } from "../../components";
+import { Button, Field, FormGrid, Input, Row, Select, Text } from "../../components";
 import { nodeOptions } from "../nodeOptions";
 import type { Builder } from "./useBuilder";
 
@@ -32,7 +32,7 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
           />
         </Field>
       </FormGrid>
-      <p id="auto-name-hint" className="hint" style={{ margin: 0 }}>
+      <p id="auto-name-hint" className="hint m-0">
         {t("apps.custom.nameHint")}
       </p>
       <Field id="auto-desc" label={t("apps.automated.description")}>
@@ -40,12 +40,12 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
       </Field>
 
       <div className="editor-step-card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 13 }}>{t("apps.automated.github")}</strong>
-          <Button variant="cta" style={{ height: 31, padding: "0 11px" }} disabled={busy || repo.trim() === ""} aria-busy={working === "analyze"} onClick={() => void b.analyze()}>
+        <Row justify="between" wrap>
+          <Text as="strong" size="md">{t("apps.automated.github")}</Text>
+          <Button variant="cta" className="builder-analyze-btn" disabled={busy || repo.trim() === ""} aria-busy={working === "analyze"} onClick={() => void b.analyze()}>
             {working === "analyze" ? t("apps.automated.analyzing") : t("apps.automated.analyze")}
           </Button>
-        </div>
+        </Row>
         <Field id="auto-repo" label={t("apps.automated.url")}>
           <Input mono type="text" value={repo} placeholder="https://github.com/owner/project" spellCheck={false} autoComplete="off" onChange={(e) => b.setRepo(e.target.value)} />
         </Field>
@@ -57,7 +57,7 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
             <Input mono type="text" value={b.folder} placeholder={t("apps.automated.folder.hint")} spellCheck={false} onChange={(e) => b.setFolder(e.target.value)} />
           </Field>
         </FormGrid>
-        <p role="note" className="notice" style={{ margin: 0 }}>
+        <p role="note" className="notice m-0">
           <strong>{t("apps.automated.publicOnly")}</strong> {t("apps.automated.publicOnly.body")}
         </p>
       </div>
@@ -65,9 +65,9 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
       {analysis && (
         <div className="editor-step-card" aria-label={t("apps.automated.found")}>
           <span className="form-label">{t("apps.automated.found")}</span>
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          <Text as="p" tone="muted" size="sm" flush>
             {t("apps.automated.source", { repo: `${analysis.source.owner}/${analysis.source.repo}`, ref: analysis.source.ref, files: analysis.source.files.join(", ") })}
-          </p>
+          </Text>
           <ul className="automated-components">
             {analysis.components.map((c) => (
               <li key={c.service}>
@@ -96,11 +96,11 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
 
       {/* Hybrid mode: drawn by the design, not active (the build-or-release question, #815). */}
       <div className="alpha-overlay-box" aria-disabled="true">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 13, color: "var(--ink)" }}>{t("apps.automated.hybrid")}</strong>
+        <Row justify="between" wrap mb={10}>
+          <Text as="strong" tone="ink" size="md">{t("apps.automated.hybrid")}</Text>
           <span className="alpha-pill">{t("apps.automated.hybrid.pill")}</span>
-        </div>
-        <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>{t("apps.automated.hybrid.body")}</div>
+        </Row>
+        <Text as="div" tone="muted" size="xs" mb={10}>{t("apps.automated.hybrid.body")}</Text>
         <FormGrid>
           <Field label={t("apps.automated.hybrid.image")}>
             <Input mono type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />

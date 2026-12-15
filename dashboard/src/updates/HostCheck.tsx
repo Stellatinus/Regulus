@@ -56,11 +56,7 @@ export function HostCheck({
     repair?.state === "failed" ||
     items.some((i) => isDataDirItem(i.id) && i.status === "missing");
   return (
-    <div
-      role="status"
-      className="note warn"
-      aria-label={t("updates.host.label")}
-    >
+    <Notice kind="warn" note as="div" aria-label={t("updates.host.label")}>
       {host && <p>{t("updates.host.intro")}</p>}
       {(host?.differ?.length ?? 0) > 0 && (
         <p>
@@ -151,6 +147,6 @@ export function HostCheck({
           </pre>
         </>
       )}
-    </div>
+    </Notice>
   );
 }

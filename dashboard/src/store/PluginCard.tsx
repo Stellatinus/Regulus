@@ -17,6 +17,7 @@ const KIND_COLOR: Record<string, string> = { manager: "#38bdf8", integration: "#
 export function CatalogIcon({ plugin: p }: { plugin: StorePlugin }) {
   const color = KIND_COLOR[kindOf(p)];
   return (
+    // computed: the colour of the icon comes from the kind of the plugin
     <div className="catalog-icon" aria-hidden="true" style={{ background: `${color}1a`, borderColor: `${color}44`, color }}>
       {(p.name || p.id).slice(0, 1).toUpperCase()}
     </div>
@@ -51,7 +52,7 @@ export function PluginCard({
   return (
     <li className="catalog-card" aria-busy={mine ? true : undefined}>
       {/* The whole card opens the description (#618): one real button, empty and stretched over the card by CSS, so the keyboard and screen readers get a control named after the item, and the i of before is gone. The actions sit above it. */}
-      <button type="button" className="catalog-open" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} />
+      <Button variant="bare" className="catalog-open" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} />
       <div>
         <div className="catalog-head">
           <div className="catalog-identity">

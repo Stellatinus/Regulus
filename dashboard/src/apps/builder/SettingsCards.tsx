@@ -1,5 +1,5 @@
 import { useT } from "../../i18n";
-import { Button, Field, Input } from "../../components";
+import { Button, Field, Input, Row, Text } from "../../components";
 import { DescribeInput, PrivateFlag, RemoveButton, ServiceLabel } from "./EnvRows";
 import type { Builder } from "./useBuilder";
 
@@ -19,7 +19,7 @@ export function SettingsCards({ b }: { b: Builder }) {
   return (
     <>
       <div className="editor-step-card">
-        <span className="form-label" style={{ color: "var(--chart-cpu)" }}>
+        <span className="form-label builder-label-cpu">
           {t("apps.automated.package")}
         </span>
         {images.map((r) => (
@@ -27,14 +27,14 @@ export function SettingsCards({ b }: { b: Builder }) {
             <Input mono type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
           </Field>
         ))}
-        {ports.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{t("apps.automated.noPorts")}</p>}
+        {ports.length === 0 && <Text as="p" tone="muted" size="sm" flush>{t("apps.automated.noPorts")}</Text>}
         {ports.map((r) => (
           <div key={r.id} className="config-field">
-            <div className="config-kv-row" style={{ gridTemplateColumns: "1fr 1fr auto" }}>
-              <span className="mono" style={{ fontSize: 11.5 }}>
+            <div className="config-kv-row config-kv-ports">
+              <Text mono size="xs">
                 {t("apps.automated.port", { port: r.key })}
                 <ServiceLabel row={r} multi={multi} />
-              </span>
+              </Text>
               <Input mono type="text" inputMode="numeric" value={r.value} placeholder={t("apps.automated.port.none")} aria-label={t("apps.automated.port.of", { port: r.key })} onChange={(e) => patch(r.id, { value: e.target.value })} />
               <RemoveButton row={r} remove={remove} />
             </div>
@@ -43,15 +43,15 @@ export function SettingsCards({ b }: { b: Builder }) {
       </div>
 
       <div className="editor-step-card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span className="form-label" style={{ color: "var(--violet-ink)" }}>
+        <Row justify="between" gap={0}>
+          <span className="form-label builder-label-violet">
             {t("apps.automated.env")}
           </span>
-          <Button variant="action" style={{ padding: "3px 9px", fontSize: 11 }} onClick={b.addVariable}>
+          <Button variant="action" className="builder-add-btn" onClick={b.addVariable}>
             {t("apps.automated.env.add")}
           </Button>
-        </div>
-        {envs.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{t("apps.automated.env.none")}</p>}
+        </Row>
+        {envs.length === 0 && <Text as="p" tone="muted" size="sm" flush>{t("apps.automated.env.none")}</Text>}
         {envs.map((r) => (
           <div key={r.id} className="config-field">
             <div className="config-kv-row">
@@ -78,18 +78,18 @@ export function SettingsCards({ b }: { b: Builder }) {
       </div>
 
       <div className="editor-step-card">
-        <span className="form-label" style={{ color: "var(--amber-ink)" }}>
+        <span className="form-label builder-label-amber">
           {t("apps.automated.volumes")}
         </span>
-        {vols.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{t("apps.automated.volumes.none")}</p>}
+        {vols.length === 0 && <Text as="p" tone="muted" size="sm" flush>{t("apps.automated.volumes.none")}</Text>}
         {vols.map((r) => (
           <div key={r.id} className="config-field">
             <div className="config-kv-row">
               <Input mono type="text" placeholder="./data" aria-label={t("apps.automated.volume.of", { path: r.key })} value={r.value} onChange={(e) => patch(r.id, { value: e.target.value })} />
-              <span className="mono" style={{ fontSize: 11.5 }}>
+              <Text mono size="xs">
                 → {r.key}
                 <ServiceLabel row={r} multi={multi} />
-              </span>
+              </Text>
               <PrivateFlag row={r} patch={patch} />
               <RemoveButton row={r} remove={remove} />
             </div>
@@ -99,7 +99,7 @@ export function SettingsCards({ b }: { b: Builder }) {
       </div>
 
       <div className="editor-step-card">
-        <span className="form-label" style={{ color: "var(--chart-cpu)" }}>
+        <span className="form-label builder-label-cpu">
           {t("apps.automated.webTitle")}
         </span>
         <Field label={t("apps.automated.webPort")} hint={t("apps.automated.webPortHint")}>

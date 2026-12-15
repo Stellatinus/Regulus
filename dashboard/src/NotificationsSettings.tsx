@@ -10,7 +10,7 @@ import {
 } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Dialog, DialogActions, Hint, Notice, Field, Input, Select, Checkbox } from "./components";
+import { Button, Card, Dialog, DialogActions, Hint, Notice, Field, Input, Select, Checkbox } from "./components";
 import { errorMessage } from "./useApiList";
 
 // NotificationsSettings is the Notifications category of Settings (#727): the
@@ -65,8 +65,7 @@ export function NotificationsSettings() {
   };
 
   return (
-    <section className="panel" aria-labelledby="notify-heading">
-      <h3 id="notify-heading">{t("settings.notify.title")}</h3>
+    <Card variant="panel" as="section" title={t("settings.notify.title")} headingId="notify-heading">
       <Hint>{t("settings.notify.desc")}</Hint>
       {!canManage && <Hint>{t("settings.notify.noPermission")}</Hint>}
       {error && <Notice kind="error">{error}</Notice>}
@@ -169,7 +168,7 @@ export function NotificationsSettings() {
           </p>
         </Dialog>
       )}
-    </section>
+    </Card>
   );
 }
 

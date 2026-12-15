@@ -107,33 +107,29 @@ export function Version({
             </p>
           )}
           {status.index_problem && (
-            <p role="alert" className="note warn">
+            <Notice kind="warn" note role="alert">
               {t(`updates.index.${status.index_problem}` as MessageKey, {
                 detail:
                   status.index_problem === "invalid"
                     ? (status.index_detail ?? "")
                     : formatIndexDetail(status.index_detail),
               })}
-            </p>
+            </Notice>
           )}
           {status.check_stale && (
-            <p role="alert" className="note warn">
+            <Notice kind="warn" note role="alert">
               {status.succeeded_at
                 ? t("updates.version.stale", {
                     when: new Date(status.succeeded_at).toLocaleString(),
                   })
                 : t("updates.version.staleNever")}
-            </p>
+            </Notice>
           )}
         </>
       )}
 
       {low && (
-        <div
-          role="alert"
-          className="note warn"
-          aria-label={t("updates.lower.label")}
-        >
+        <Notice kind="warn" note as="div" role="alert" aria-label={t("updates.lower.label")}>
           <p>
             <strong>
               {t("updates.lower.warning", {
@@ -154,7 +150,7 @@ export function Version({
             })}
           </p>
           {status.mode === "automatic" && <p>{t("updates.lower.automatic")}</p>}
-        </div>
+        </Notice>
       )}
 
       {staged && (
@@ -238,10 +234,10 @@ export function Version({
         </Notice>
       )}
       {status.apply_blocked === "data_dir" && (
-        <div role="status" className="note warn">
+        <Notice kind="warn" note as="div">
           <p>{t("updates.blocked.dataDir")}</p>
           <pre className="notes">sudo regulus host-sync</pre>
-        </div>
+        </Notice>
       )}
       {status.apply_blocked === "data_dir_unsafe" && (
         <Notice kind="warn">{t("updates.blocked.dataDirUnsafe")}</Notice>

@@ -17,14 +17,15 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `useMediaQuery`, `NARROW` | follow a media query |
 | `icons` | the inline icon set |
 
-| `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, cta; `busy` |
-| `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form |
+| `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, cta, bare (no look of its own: a click target a class gives a shape, as the stretched button of a Store card); `busy` |
+| `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form; `variant="panel"` is the bordered group of a page (`level`, `actions` at the right of the title, `role`, `aria-label`) |
+| `Row`, `Stack`, `Text` | layout and text without an inline style: `Row` (a line) and `Stack` (a column) take `gap`, `mt`, `mb`, `shrink`, `align`, `justify`, `wrap`; `Text` takes `tone` (ink, muted, faint, ok, warn, crit), `size` (xs 11, sm 12, md 13, lg 14 px), `weight`, `mono`, `anywhere`, `flush`. A value computed at run time (a width, a position, a colour from data) stays a `style`, with a comment that says `computed` |
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`) |
 | `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
 | `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data (`attrs` for the rest of an `<option>`, such as `lang`); `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
 | `SettingRow`, `Switch` | a Settings row and its on/off switch |
 | `PickList` | a list to tick some items from: search box, shortcuts (`shortcuts`: label and the ids it ticks), clear, one ticked row per item (`items`, `selected`, `onChange`); no data, every label comes as a prop (the apt card's "choose packages") |
-| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card`, `banner` (the framed red or amber message of a thing that is not reachable: `kind="info"` for a fact that is not an alert) |
+| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card`, `banner`, `note` (a line of text, amber for warn), `callout` (a block that holds something shown once); `role` overrides the kind's (`alert`, or `none` for a plain remark) (the framed red or amber message of a thing that is not reachable: `kind="info"` for a fact that is not an alert) |
 | `StatusBadge` | every badge: `variant` status (dot and word, `state`), pill (tinted word, `tone` ok/warn/crit/mesh/apt/neutral, or `state` with a dot), tag (neutral monospace: a package, a permission; `onClick` makes it a button), role (a node type's colour) |
 | `FactList` | name and value rows; `variant="specs"` is the framed panel of the node window, a row may give its value a `tone` (ok, warn, crit) |
 | `EmptyState` | what a list shows when it is empty (`Table` shows it by itself with its `empty` prop); `variant="stage"` fills a whole workspace (the terminals) |

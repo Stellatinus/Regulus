@@ -1,6 +1,6 @@
 import { RangedChart } from "./RangedChart";
 import { useT } from "../i18n";
-import { Table } from "../components";
+import { Notice, Table } from "../components";
 import { formatBytes, formatDuration, formatPercent, formatRate } from "../format";
 import type { MetricsPoint } from "../api";
 import { countedInterfaces } from "../networkInterfaces";
@@ -71,7 +71,7 @@ export function SystemWidget(props: WidgetProps) {
                 </div>
               ))}
             </dl>
-            {agent.container && <p className="note">{t("servers.widget.containerNote", { name: agent.container })}</p>}
+            {agent.container && <Notice kind="info" note role="none">{t("servers.widget.containerNote", { name: agent.container })}</Notice>}
           </>
         );
       }}
@@ -191,6 +191,7 @@ export function DiskWidget(props: WidgetProps) {
                       aria-valuemax={100}
                       aria-valuenow={Math.round(used)}
                     >
+                      {/* computed: the width is the percentage of the disk used */}
                       <div style={{ width: `${Math.min(used, 100)}%` }} />
                     </div>
                   </li>

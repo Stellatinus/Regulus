@@ -4,7 +4,7 @@ import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api"
 import { useT } from "./i18n";
 import { useCan } from "./session";
 import { TerminalsPart } from "./nodes/terminals";
-import { Button, StatusBadge, type StatusState } from "./components";
+import { Button, Row, StatusBadge, Text, type StatusState } from "./components";
 
 // The SSH terminal and the File editor of the node window, drawn as design
 // v3.2 draws them (buildNodeSshTabHtml and buildNodeFilesTabHtml in
@@ -195,14 +195,14 @@ export function FilesPart({ agent }: { agent: Agent }) {
                 /
               </Button>
             </div>
-            <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>
+            <Text mono tone="faint" size="xs">
               {t("nodes.files.entries", { count: 0 })}
-            </span>
+            </Text>
           </div>
           <div className="upload-dropzone">
             <div>
-              <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("nodes.files.upload")}</div>
-              <div style={{ fontSize: 11, color: "var(--faint)" }}>{t("nodes.files.uploadNote")}</div>
+              <Text as="div" tone="ink" weight="semibold">{t("nodes.files.upload")}</Text>
+              <Text as="div" tone="faint" size="xs">{t("nodes.files.uploadNote")}</Text>
             </div>
             <Button variant="cta" disabled>
               {t("nodes.files.uploadButton")}
@@ -216,20 +216,20 @@ export function FilesPart({ agent }: { agent: Agent }) {
         </div>
         <div className="file-editor-panel">
           <div className="file-panel-head">
-            <div style={{ minWidth: 0 }}>
-              <span className="mono" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
+            <div className="min-0">
+              <Text mono tone="ink" size="sm" weight="semibold">
                 {t("nodes.files.select")}
-              </span>
-              <div style={{ fontSize: 11, color: "var(--faint)", marginTop: 2 }}>{t("nodes.files.hint")}</div>
+              </Text>
+              <Text as="div" tone="faint" size="xs" className="mt-2">{t("nodes.files.hint")}</Text>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <Row>
               <Button variant="action" disabled>
                 {t("nodes.files.download")}
               </Button>
-            </div>
+            </Row>
           </div>
           <div className="code-editor-empty">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" style={{ opacity: 0.55 }} aria-hidden="true" focusable="false">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" className="code-editor-empty-icon" aria-hidden="true" focusable="false">
               <path d="M3 6.5A2 2 0 0 1 5 4.5h4.2l1.8 2h8A2 2 0 0 1 21 8.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11Z" />
             </svg>
             <strong>{t("nodes.files.none")}</strong>

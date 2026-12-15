@@ -94,7 +94,7 @@ export function GridView({ agents, typeOf, select }: { agents: Agent[]; typeOf: 
                   <div className={`card-logo role-icon-box role-${type}`}>
                     <NodeIcon type={type} size={23} />
                   </div>
-                  <div style={{ minWidth: 0 }}>
+                  <div className="min-0">
                     <div className="card-name">{displayName(a)}</div>
                     {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
                   </div>
@@ -134,7 +134,7 @@ export function CompactView({ agents, typeOf, select }: { agents: Agent[]; typeO
               <div className={`row-logo role-icon-box role-${type}`}>
                 <NodeIcon type={type} size={19} />
               </div>
-              <div style={{ minWidth: 0 }}>
+              <div className="min-0">
                 <div className="card-name">{displayName(a)}</div>
                 {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
               </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, StatusBadge } from "../components";
+import { Button, Notice, StatusBadge } from "../components";
 import { ApplyConfirm } from "./ApplyConfirm";
 import { formatAgo } from "../format";
 import { ServerRow } from "./rows";
@@ -236,7 +236,7 @@ export function MeshCard({
       <div className="update-card-head">
         <div>
           <div className="update-title-row">
-            <span className="dot-indicator" style={{ background: "#8b5cf6" }} />
+            <span className="dot-indicator dot-violet" />
             <span className="update-title">{t("updates.mesh.title")}</span>
             {pill}
           </div>
@@ -251,15 +251,15 @@ export function MeshCard({
       {note}
       {hubDialog}
       {mixed && (
-        <p role="status" className="note warn">
+        <Notice kind="warn" note>
           {t("updates.mesh.mixed")}
-        </p>
+        </Notice>
       )}
       {!row.isHub && <MeshProgress agentId={row.id} rollout={rollout} reportedVersion={row.version} />}
       {lowers && (
-        <div className="note warn">
+        <Notice kind="warn" note as="div" role="none">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
-        </div>
+        </Notice>
       )}
       {confirming && target !== null && (
         <ApplyConfirm
@@ -316,7 +316,8 @@ export function MeshProgress({ agentId, rollout, reportedVersion }: { agentId: s
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        <div className="progress-fill" style={{ width: `${pct}%`, background: "var(--accent-mesh)" }} />
+        {/* computed: the width is the percentage of the rollout done */}
+        <div className="progress-fill fill-mesh" style={{ width: `${pct}%` }} />
       </div>
       {failed && mine.message && <p className="update-desc">{mine.message}</p>}
     </div>

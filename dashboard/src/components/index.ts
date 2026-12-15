@@ -12,6 +12,7 @@ export { icons } from "./icons";
 export { Button, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
 export { PageHeader } from "./PageHeader";
+export { Row, Stack, Text, type Gap } from "./Layout";
 export { Field, FormGrid, Hint, SettingRow, Switch } from "./Field";
 export { Input, Select, Textarea, Checkbox, Radio, type SelectOption } from "./Controls";
 export { PickList, type PickItem, type PickShortcut } from "./PickList";
