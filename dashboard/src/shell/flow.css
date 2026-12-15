@@ -1,0 +1,375 @@
+/* ---------- The automation designer, as regulus-console-v4.html draws it ----------
+   Components: components/Flow.tsx (FlowCard, FlowChip, FlowCanvas, FlowNode, FlowConnector,
+   EditorShell, EditorPanel, StepCard...), PageHeader look="v4", Switch tone="ok",
+   Button variant="action" in an editor. Names and values follow the file's .auto-list,
+   .auto-card, .auto-flow-mini, .flow-chip, .switch-toggle, .editor-shell, .editor-step-card,
+   .flow-preview-canvas, .flow-node-box and .flow-connector. The file's colours are this
+   dashboard's tokens (--text-primary is --ink, --text-secondary --muted, --text-muted --faint,
+   --bg-surface --surface, --bg-deep --surface-deep, --border-subtle --line, --border-hover
+   --line-2); the hues are the same hex values as tokens: #f59e0b --chart-amber, #fcd34d
+   --amber-ink, #8b5cf6 --accent-mesh, #c4b5fd --violet-ink, #ddd6fe --violet-ink-2,
+   #10b981 --chart-ram, #34d399 --ok, #fca5a5 --rose-ink. Only the board has tokens of its own
+   (--canvas, --canvas-dot). Every theme and the light mode follow the tokens. */
+
+/* The page head, as the file's .section-header and .section-title-group draw it. */
+.section-header.v4 {
+  align-items: center;
+  margin-bottom: 22px;
+}
+
+.section-header.v4 h2 {
+  font-size: 20px;
+}
+
+.section-header.v4 p {
+  margin-top: 3px;
+  font-size: 12.5px;
+}
+
+/* The header's call to action is 38 px high in the file. */
+.section-header.v4 .primary-cta-btn {
+  height: 38px;
+  padding: 0 15px;
+  font-size: 12.5px;
+}
+
+.auto-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auto-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  box-shadow: var(--shadow-card);
+  flex-wrap: wrap;
+  transition:
+    border-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.auto-card:hover {
+  border-color: var(--line-2);
+}
+
+.auto-card.paused {
+  opacity: 0.65;
+}
+
+.auto-main {
+  flex: 1;
+  min-width: 260px;
+}
+
+.auto-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.auto-name {
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.auto-meta {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.auto-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.action-btn.rose {
+  color: var(--rose-ink);
+}
+
+/* A button of the designer has the browser's own line height, as in the file (the dashboard's
+   buttons inherit 1.5, which makes this one 3 px taller). */
+.auto-actions .action-btn,
+.editor-bar .action-btn,
+.editor-step-head .action-btn,
+.section-header.v4 .action-btn {
+  line-height: normal;
+}
+
+/* The header's cta is a submit button in the editor: the base rule of a submit button (white) must not win. */
+.primary-cta-btn[type="submit"] {
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.38);
+  color: var(--violet-ink-2);
+  box-shadow: none;
+}
+
+.primary-cta-btn[type="submit"]:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.28);
+  border-color: rgba(139, 92, 246, 0.55);
+  color: #ffffff;
+}
+
+.auto-flow-mini {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.flow-arrow {
+  color: var(--faint);
+}
+
+.flow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+.flow-chip.trigger {
+  background: color-mix(in srgb, var(--chart-amber) 10%, transparent);
+  border-color: color-mix(in srgb, var(--chart-amber) 26%, transparent);
+  color: var(--amber-ink);
+}
+
+.flow-chip.requires {
+  background: color-mix(in srgb, var(--chart-ram) 10%, transparent);
+  border-color: color-mix(in srgb, var(--chart-ram) 26%, transparent);
+  color: var(--green-ink);
+}
+
+.flow-chip.action {
+  background: color-mix(in srgb, var(--accent-mesh) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent-mesh) 28%, transparent);
+  color: var(--violet-ink-2);
+}
+
+/* The on/off switch of a list row: the file's .switch-toggle is green when on. */
+input.switch.tone-ok[type="checkbox"] {
+  margin: 0;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+input.switch.tone-ok[type="checkbox"]::after {
+  background: var(--ink);
+}
+
+input.switch.tone-ok[type="checkbox"]:checked {
+  background: color-mix(in srgb, var(--chart-ram) 35%, transparent);
+  border-color: color-mix(in srgb, var(--chart-ram) 55%, transparent);
+}
+
+input.switch.tone-ok[type="checkbox"]:checked::after {
+  background: var(--ok);
+}
+
+/* ---------- the editor ---------- */
+.editor-shell {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.editor-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.editor-bar .action-btn {
+  padding: 5px 10px;
+}
+
+.editor-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.editor-step-head .mono {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.editor-step-head .action-btn {
+  padding: 3px 8px;
+  font-size: 11px;
+  color: var(--rose-ink);
+}
+
+.flow-preview-canvas {
+  background: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+}
+
+.flow-node-box {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: var(--shadow-card);
+  --kind: var(--ink);
+}
+
+.flow-node-box.trigger {
+  border-color: color-mix(in srgb, var(--chart-amber) 34%, transparent);
+  --kind: var(--amber-ink);
+}
+
+.flow-node-box.requires {
+  border-color: color-mix(in srgb, var(--chart-ram) 34%, transparent);
+  --kind: var(--green-ink);
+}
+
+.flow-node-box.action {
+  border-color: color-mix(in srgb, var(--accent-mesh) 34%, transparent);
+  --kind: var(--violet-ink);
+}
+
+.flow-node-kind {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--kind);
+}
+
+.flow-node-title {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.flow-node-box.trigger .flow-node-title {
+  font-size: 13.5px;
+}
+
+.flow-node-detail {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.flow-node-detail.mono {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.flow-connector {
+  width: 2px;
+  height: 28px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-mesh) 55%, transparent), color-mix(in srgb, var(--accent-mesh) 18%, transparent));
+  position: relative;
+}
+
+.flow-connector::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: -3px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid color-mix(in srgb, var(--accent-mesh) 75%, transparent);
+}
+
+/* ---------- the dry run (added: the file has none) ---------- */
+.dry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dry-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.dry-list li .badge {
+  margin-top: 1px;
+}
+
+.dry-plan {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 960px) {
+  .editor-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+.empty-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.empty-sub {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.dry-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dry-report .notice {
+  margin: 0;
+}
+
+.dry-report h4 {
+  margin: 0;
+}
