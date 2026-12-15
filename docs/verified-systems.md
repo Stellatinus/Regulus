@@ -213,6 +213,15 @@ The advanced functions. Run after the standard level passed. Verification of the
 - when the returned hub is in sync, the administrator is notified and can fail back or keep the new hub; nothing returns control by itself (#110)
 - the out-of-band channel (#112): a failover message arrives by email and by Telegram with no secret in it; a command from a linked Telegram account with the current TOTP and the right term is accepted once, and the same message, a stale term, an unlinked sender and a reused code are refused; only one hub polls the bot across a failover
 
+**Automations (design only, not implemented: the engine is [#476](https://github.com/Stellatinus/Regulus/issues/476) and [#803](https://github.com/Stellatinus/Regulus/issues/803); the lines are run when the engine and the Store's reader of the automations index ship, #841)**
+
+- the Store lists automations from a signed index and **refuses an index signed by another identity** (an index that is stale or older than the last one accepted is refused too)
+- an automation is installed only **after its permissions are shown**, and enabling it **asks for its parameters**; nothing runs before an administrator enables it
+- a package that **requires a plugin or an app that is missing cannot be enabled**, and the answer names what is missing
+- a stopped thing is **started or left according to its `when-off` policy** during a run and **put back when the policy is `keep-state`**
+- every run is in the audit log with **who enabled the automation** (actions and field names, never values)
+- **removing a requirement stops the automation**, after telling the person which one and why
+
 ## Complete
 
 Everything: all of **Standard**, all of **Advanced**, and the rest below.
@@ -229,6 +238,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - **Hub settings from the dashboard** (#483; design only, not implemented; the line is run when the first implementation ships): all of the Advanced line above, plus: an updated hub from the previous release keeps its values; a critical change is kept after signing in and confirming, rolling back now restores the old value, and letting the 10-minute window pass restores it and audits the reason `timeout`; a lockout key cannot be changed by the API; the audit entries carry key names and no values.
 
+- **Automations** (#841, #476, #803; design only, not implemented; the lines are run when the engine ships): all of the Advanced lines for automations above on a real machine, plus the lines of the `[Test]` issue of each automation that ships (Stellatinus/Regulus-Automations#8 holds the first ones: `app-auto-update` on a real Docker and `disk-smart-tests` on real disks)
 - **Automation designer** (#476; the editor only, **not run by a person yet**; there is no runtime, so no automation is ever executed and there is nothing else to verify): in a real browser, with *Automations* switched on in Settings, the page is labelled *Alpha: drafts only* and says nothing runs; a new draft saves, reloads from the same browser, edits and deletes (with its in-place confirmation); its switch is drawn and disabled with the reason; the dry run lists checks with a word each (*ok*, *check*, *fails*, *not reported*) and a plan, and the browser's network panel shows no request made by it; the editor and the list match the V4 file at 1440 px and 390 px in Regulus Dark, Obsidian OLED, Slate and light (nothing in another colour), every field is reachable and operable by keyboard, and with reduced motion on nothing animates. Lines for the engine itself (enabling asks for the password again, every run in the audit log, requirements and policies on a real second node) are added when it exists (#841).
 
 - **Apps** (#737 to #742, #845, #893 to #896; not run on a real machine yet): all of the Advanced line above on a real machine, plus: a manifest that needs a missing runtime is not installed and says what is missing; the audit log has `apps_runtime_installed`, `app_installed`, `app_started`, `app_stopped`, `app_updated`, `app_update_rolled_back`, `app_update_policy_changed`, `app_removed`; stopping or removing an app on a remote node updates the card immediately without reloading (`#896`), shows non-empty feedback (`#895`), and removing with *delete the data* lists concrete containers/network/volumes/files/images (`#894`) and clears any update policy override after the name is typed (`#845`); an automatic update gate rejects `409 update_confirm_required` when confirm is active; apps declaring `publish` open at their live address when healthy or show the disabled reason (`#893`); after a reboot an app with `unless-stopped` comes back.
