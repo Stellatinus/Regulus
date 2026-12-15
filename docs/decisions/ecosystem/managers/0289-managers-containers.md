@@ -2,6 +2,7 @@
 
 - **Status:** partly superseded
 - **Superseded by:** [Apps: Docker detection and install, custom apps, a root helper for the runtime, any node](../apps/0737-apps-docker-detection-install-custom-apps-root-helper.md): Regulus installs Docker on demand from the distribution's packages, and uses Docker only (Podman is detected for display, so "rootless Podman preferred" is not built)
+- **See also:** [the channel between the hub and apps (#731)](../apps/0731-app-hub-channel-and-automatic-ntfy-setup.md): the socket rule here is unchanged; the note that apps stay isolated from the hub is replaced there
 - **Issues:** #289
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** ECO-3, ARCH-8, ARCH-4
