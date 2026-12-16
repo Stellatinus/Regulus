@@ -31,3 +31,15 @@ body:
       label: Logs
       description: Relevant output, with secrets removed.
       render: text
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Effort
+      description: "Required. The maintainer sets the label `effort: <value>` on the issue from this answer. low = about 20 fit in one batch, medium = about 5, high = done alone, testing = a check on a real machine."
+      options:
+        - low
+        - medium
+        - high
+        - testing
+    validations:
+      required: true
