@@ -18,7 +18,15 @@ const (
 // Kinds of event a channel may take.
 const (
 	EventAlerts = "alerts"
+	// EventAutomations is the message of the `notify` action of an automation
+	// (#1171, docs/alerts.md "Where messages go"). A channel takes it only when
+	// an administrator turns it on: no channel made before it existed has it
+	// (SEC-1, UPD-4).
+	EventAutomations = "automations"
 )
+
+// KnownEvent reports whether e is a kind of event a channel may take.
+func KnownEvent(e string) bool { return e == EventAlerts || e == EventAutomations }
 
 // Security of the connection to the mail server.
 const (
@@ -66,7 +74,7 @@ type Channel struct {
 	Name    string
 	Kind    string
 	Enabled bool
-	// Events are the kinds of event the channel takes (EventAlerts).
+	// Events are the kinds of event the channel takes (EventAlerts, EventAutomations).
 	Events   []string
 	Language string
 	Email    *EmailConfig
@@ -108,7 +116,7 @@ func (c Channel) Validate() error {
 		return invalid("a channel takes at least one kind of event")
 	}
 	for _, e := range c.Events {
-		if e != EventAlerts {
+		if !KnownEvent(e) {
 			return invalid("unknown kind of event %q", e)
 		}
 	}

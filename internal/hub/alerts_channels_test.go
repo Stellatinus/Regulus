@@ -281,3 +281,31 @@ func TestAnNtfyChannelShowsItsGeneratedTopicOnceAndNoSecretComesBack(t *testing.
 		}
 	}
 }
+
+// A channel takes automations only when asked (#1171, SEC-1): the API shows the
+// kind of event and a channel made without it takes alerts only.
+func TestAChannelTakesAutomationsOnlyWhenAskedAndTheAPIShowsIt(t *testing.T) {
+	admin, _, _, _, _ := channelAPIs(t)
+	admin.reauth()
+	rec := admin.do("POST", "/api/alerts/channels", map[string]any{
+		"name": "plain", "kind": "ntfy", "ntfy": map[string]any{"server": "https://ntfy.example.org"},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("make: %d %s", rec.Code, rec.Body)
+	}
+	plain := jsonOf[channelJSON](t, rec.Body.String())
+	if len(plain.Events) != 1 || plain.Events[0] != notify.EventAlerts {
+		t.Errorf("a new channel takes %v, want alerts only", plain.Events)
+	}
+	rec = admin.do("PATCH", "/api/alerts/channels/"+itoa(plain.ID), map[string]any{"events": []string{"alerts", "automations"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch: %d %s", rec.Code, rec.Body)
+	}
+	if got := jsonOf[channelJSON](t, rec.Body.String()); len(got.Events) != 2 || got.Events[1] != notify.EventAutomations {
+		t.Errorf("events = %v", got.Events)
+	}
+	rec = admin.do("PATCH", "/api/alerts/channels/"+itoa(plain.ID), map[string]any{"events": []string{"bogus"}})
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "alert_channel_invalid") {
+		t.Errorf("a bogus event: %d %s", rec.Code, rec.Body)
+	}
+}

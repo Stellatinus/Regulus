@@ -82,6 +82,26 @@ describe("Notification channels in Settings (#727)", () => {
     expect(document.body.textContent).not.toContain("SECRETTOPIC1234");
   });
 
+  it("takes alerts only by default and sends automations when the box is ticked (#1171)", async () => {
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    mockHub([], calls);
+    renderAs(admin);
+    await screen.findByText("No channel yet.");
+    await userEvent.click(screen.getByRole("button", { name: "Add an ntfy channel" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Custom" }));
+    const form = screen.getByRole("dialog");
+    expect(within(form).getByLabelText("Alerts")).toBeChecked();
+    expect(within(form).getByLabelText("Automations (the notify action)")).not.toBeChecked();
+    await userEvent.type(within(form).getByLabelText("Name"), "phone");
+    const server = within(form).getByLabelText("ntfy server address (https)");
+    await userEvent.clear(server);
+    await userEvent.type(server, "https://ntfy.example.org");
+    await userEvent.click(within(form).getByLabelText("Automations (the notify action)"));
+    await userEvent.click(within(form).getByRole("button", { name: "Add channel" }));
+    await screen.findByTestId("ntfy-topic-value");
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ events: ["alerts", "automations"] });
+  });
+
   it("asks for a second step before it accepts an http address", async () => {
     const calls: { method: string; path: string; body?: unknown }[] = [];
     mockHub([], calls);
