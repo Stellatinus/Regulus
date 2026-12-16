@@ -311,6 +311,7 @@ There is no TLS on the dashboard port; put a reverse proxy in front outside a tr
 - **PostgreSQL on a real machine**: it works through configuration (#122) and the data moves between the backends (#124), but neither has run on a real VM yet (#81).
 - **Agent certificate renewal**: not implemented (see section 3).
 - **Server inventory** (#62) and **AI Support** (#63): designs only.
+- **Protection** (#759): design only, nothing in the code. It is a page and a function, not a component. Where its parts would sit: the **collectors** are in the agent, one per protection manager, read without privilege where the agent can and through the unified root helper (a closed list, read operations at the lowest level) where it cannot, and arrive in the heartbeat as one add-only field (an older agent sends nothing and is shown as "not reported"); the **hub** stores the facts per server and holds the findings; the **Protection page** (dashboard) and `regulus protection` (console) read them from the hub's API. Changing state (a ban, a scan of named paths, a re-baseline) is a named operation of the root helper, never a path or a command in the request. Which side computes the posture score is open ([decision](decisions/ecosystem/managers/0759-managers-protection.md), [managers](managers-and-apps.md#protection-759)).
 
 ## Code map
 
