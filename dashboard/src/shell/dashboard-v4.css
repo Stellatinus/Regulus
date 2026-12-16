@@ -110,6 +110,16 @@
   font-size: 11.5px;
 }
 
+.bento-move {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.bento-move .action-btn {
+  padding: 4px 6px;
+}
+
 .open-link {
   font-size: 12px;
   white-space: nowrap;

@@ -25,7 +25,7 @@ export { Avatar, ProfileHero } from "./Avatar";
 export { ChoiceCard, ChoiceGrid } from "./ChoiceCard";
 export { SecurityMeter } from "./SecurityMeter";
 export { WelcomeHero } from "./Hero";
-export { BentoGrid, BentoCard } from "./Bento";
+export { BentoGrid, BentoCard, type CardMove } from "./Bento";
 export { WidgetGroup, WidgetOption } from "./WidgetOption";
 export { SelectBox, BulkBar, ProgressBar } from "./Bulk";
 export { FlowCard, FlowList, FlowStrip, FlowArrow, FlowChip, FlowCanvas, FlowNode, FlowConnector, EditorShell, EditorAside, EditorPanel, EditorBar, StepCard, type FlowVariant } from "./Flow";

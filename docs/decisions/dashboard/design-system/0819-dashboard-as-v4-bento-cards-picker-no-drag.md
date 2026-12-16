@@ -1,6 +1,7 @@
 # Dashboard as V4: bento cards and a picker, no drag and resize (#819, stacked PR 3/3)
 
-- **Status:** decided
+- **Status:** partly superseded
+- **Superseded by:** [Dashboard: move a card earlier or later](../behaviour/0875-dashboard-move-card-earlier-later.md) for the order (no drag and no resize stay)
 - **Issues:** #819
 - **Date:** 2026-12-08 (first in git history)
 - **Principles:** UX-5, UX-6, UPD-4, ENG-1, ENG-7

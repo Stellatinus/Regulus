@@ -54,6 +54,8 @@ export const icons = {
     </>,
   ),
   chevron: icon(<path d="M4.5 6.5L8 10l3.5-3.5" />, 14),
+  chevronLeft: icon(<path d="M12 4.5L6.5 10 12 15.5" />, 14),
+  chevronRight: icon(<path d="M8 4.5L13.5 10 8 15.5" />, 14),
   logout: icon(<path d="M7.5 16.5H4.8A1.8 1.8 0 0 1 3 14.7V5.3a1.8 1.8 0 0 1 1.8-1.8h2.7M13 13.5L16.5 10 13 6.5M16.5 10H8" />),
   // The menu of a table row's actions.
   more: icon(

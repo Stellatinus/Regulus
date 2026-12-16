@@ -185,4 +185,74 @@ describe("Dashboard", () => {
     renderDashboard();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the dashboard");
   });
+
+  describe("moving a card (#875)", () => {
+    const two: DashboardLayout = {
+      version: 1,
+      widgets: [
+        { i: "n1", type: "note", x: 0, y: 0, w: 6, h: 2 },
+        { i: "n2", type: "note", x: 6, y: 0, w: 6, h: 2 },
+        { i: "n3", type: "note", x: 0, y: 2, w: 6, h: 2 },
+      ],
+    };
+    const titles = () => screen.getAllByRole("article").map((a) => a.getAttribute("aria-label"));
+
+    it("has no move buttons without layout.edit", async () => {
+      mockHub({ stored: two });
+      renderDashboard({ ...operator, role: "viewer", permissions: ["servers.read"] });
+      await screen.findAllByRole("article");
+      expect(screen.queryByRole("button", { name: /Move Note/ })).not.toBeInTheDocument();
+    });
+
+    it("disables the button that has nowhere to go", async () => {
+      mockHub({ stored: two });
+      renderDashboard();
+      const earlier = await screen.findAllByRole("button", { name: "Move Note earlier" });
+      const later = screen.getAllByRole("button", { name: "Move Note later" });
+      expect(earlier[0]).toBeDisabled();
+      expect(earlier[1]).toBeEnabled();
+      expect(later[2]).toBeDisabled();
+    });
+
+    it("moves a card, saves the order, says where it went and keeps the focus on its button", async () => {
+      const hub = mockHub({ stored: two });
+      const user = userEvent.setup();
+      renderDashboard();
+      const later = await screen.findAllByRole("button", { name: "Move Note later" });
+      await user.click(later[0]);
+
+      await waitFor(() => expect(hub.saved).toHaveLength(1));
+      const saved = hub.saved[0] as DashboardLayout;
+      const order = [...saved.widgets].sort((a, b) => a.y - b.y || a.x - b.x).map((w) => w.i);
+      expect(order).toEqual(["n2", "n1", "n3"]);
+      expect(await screen.findByText("Note moved to position 2 of 3")).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Move Note later" })[1]).toHaveFocus();
+    });
+
+    it("hands the focus to the other button when the card reaches the end", async () => {
+      mockHub({ stored: two });
+      const user = userEvent.setup();
+      renderDashboard();
+      const later = await screen.findAllByRole("button", { name: "Move Note later" });
+      await user.click(later[1]); // n2 goes to the end
+      expect(screen.getAllByRole("button", { name: "Move Note later" })[2]).toBeDisabled();
+      expect(screen.getAllByRole("button", { name: "Move Note earlier" })[2]).toHaveFocus();
+      expect(titles()).toHaveLength(3);
+    });
+
+    it("shows the order that was saved", async () => {
+      mockHub({
+        stored: {
+          version: 1,
+          widgets: [
+            { i: "g1", type: "gone", x: 0, y: 0, w: 6, h: 2 },
+            { i: "n1", type: "note", x: 6, y: 0, w: 6, h: 2 },
+          ],
+        },
+      });
+      renderDashboard();
+      await screen.findAllByRole("article");
+      expect(titles()).toEqual(["Unavailable widget", "Note"]);
+    });
+  });
 });
