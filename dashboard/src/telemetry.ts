@@ -4,9 +4,12 @@ import { missing } from "./limits";
 
 // The four metric cards of the General part of the node window, with the
 // thresholds and colours of design v3.2 (buildNodeGeneralTabHtml in
-// docs/design-system/regulus-console-v3.2.html): CPU and memory are "partial",
-// all four are "complete", and a card is "urgent" from its threshold.
+// docs/design-system/regulus-console-v3.2.html): CPU and memory are what the
+// "essentials" level holds by default (the person chooses, #613), all four are "complete", and a card is "urgent" from its threshold.
 export type MetricId = "cpu" | "ram" | "disk" | "net";
+export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net"];
+// The cards of the Essentials level until the person chooses others (#613).
+export const DEFAULT_ESSENTIALS: readonly MetricId[] = ["cpu", "ram"];
 
 export interface MetricCard {
   id: MetricId;
@@ -18,8 +21,6 @@ export interface MetricCard {
   // The value as a number of percent; null for the traffic, which has no
   // capacity to measure against.
   pct: number | null;
-  // Only the first two cards belong to the "partial" level.
-  partial: boolean;
   urgent: boolean;
   color: string;
   // What the sparkline draws: 0 to 100, oldest first.
@@ -95,25 +96,27 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
   const net = ok("network") ? entries(points.flatMap((p, i) => (rates[i] === null ? [] : [{ v: (100 * (rates[i] as number)) / top, p }]))) : [];
   const netAvailable = ok("network") && known.length > 0;
 
-  const card = (id: MetricId, pct: number | null, list: Entry[], partial: boolean, part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
+  const card = (id: MetricId, pct: number | null, list: Entry[], part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
     id,
     unreadable: unreadable(part),
     available,
     pct,
-    partial,
     urgent: pct !== null && id !== "net" && pct >= URGENT_FROM[id],
     color: (id === "cpu" || id === "ram") && pct !== null && pct >= AMBER_FROM ? AMBER : COLORS[id],
     history: list.map((e) => e.v),
     samples: list.map((e) => ({ at: Date.parse(e.p.at), report: e.p })),
   });
-  return [card("cpu", cpuNow, cpu, true, "cpu"), card("ram", ramNow, ram, true, "memory"), card("disk", diskNow, disk, false, "disks"), card("net", null, net, false, "network", netAvailable)];
+  return [card("cpu", cpuNow, cpu, "cpu"), card("ram", ramNow, ram, "memory"), card("disk", diskNow, disk, "disks"), card("net", null, net, "network", netAvailable)];
 }
 
-export type MetricsMode = "partial" | "complete" | "urgent";
+// "essentials" was called "partial" until #613; nodePrefs reads the old stored value.
+export type MetricsMode = "essentials" | "complete" | "urgent";
 
-// visibleCards applies the design's three levels.
-export function visibleCards(cards: MetricCard[], mode: MetricsMode, online: boolean): MetricCard[] {
-  if (mode === "partial") return cards.filter((c) => c.partial);
+// visibleCards applies the three levels: Essentials shows the cards the person
+// chose (CPU and memory by default), Complete all four, Urgent only those
+// past their threshold.
+export function visibleCards(cards: MetricCard[], mode: MetricsMode, online: boolean, essentials: readonly MetricId[] = DEFAULT_ESSENTIALS): MetricCard[] {
+  if (mode === "essentials") return cards.filter((c) => essentials.includes(c.id));
   if (mode === "urgent") return cards.filter((c) => c.urgent && online);
   return cards;
 }

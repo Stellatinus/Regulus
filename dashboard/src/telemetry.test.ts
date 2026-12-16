@@ -76,8 +76,9 @@ describe("metricCards (the thresholds of design v3.2)", () => {
 
 describe("visibleCards", () => {
   const cards = metricCards(agent, [point({ cpu_percent: 90 })]);
-  it("shows CPU and memory as partial, everything as complete, and only the urgent ones", () => {
-    expect(visibleCards(cards, "partial", true).map((c) => c.id)).toEqual(["cpu", "ram"]);
+  it("shows the chosen cards as essentials (CPU and memory by default), everything as complete, and only the urgent ones", () => {
+    expect(visibleCards(cards, "essentials", true).map((c) => c.id)).toEqual(["cpu", "ram"]);
+    expect(visibleCards(cards, "essentials", true, ["disk", "net"]).map((c) => c.id)).toEqual(["disk", "net"]);
     expect(visibleCards(cards, "complete", true)).toHaveLength(4);
     expect(visibleCards(cards, "urgent", true).map((c) => c.id)).toEqual(["cpu"]);
   });
