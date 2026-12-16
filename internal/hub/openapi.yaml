@@ -2268,6 +2268,53 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: The server cannot do it now (see the codes above). }
         "502": { description: The agent refused or failed (`units_failed`). }
+  /api/agents/{id}/os-release/check:
+    post:
+      x-regulus-permission:
+        - core.update
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Check whether the distribution of a node has a newer release (needs core.update)
+      description: |
+        Asks the agent to run the distribution's own read-only check,
+        `do-release-upgrade -c`, as its unprivileged user (#911). The command has
+        no argument, the check installs and upgrades nothing, and it is sent only
+        to an agent that reported `os_release.supported`. Answers `200`
+        `{newer, current?, version?}`: `newer` is true with the name of the newer
+        release in `version`, or false when there is none; `current` is the
+        release the node runs. Refused with `404` `agent_not_found`, `409`
+        `os_release_offline`, `os_release_update_only`, `os_release_not_reported`
+        (an agent older than the check), `os_release_no_tool` (no
+        `do-release-upgrade` on the machine) or `os_release_busy` (a check is
+        running on that node), `502` `os_release_failed` (the check printed no
+        answer; the message says what it printed) and `504`
+        `os_release_timeout`.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: The answer of the check.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [newer]
+                properties:
+                  newer: { type: boolean }
+                  current: { type: string }
+                  version: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The server cannot do it now (see the codes above). }
+        "502": { description: The check gave no answer (`os_release_failed`). }
+        "504": { description: The agent did not answer in time (`os_release_timeout`). }
   /api/agents/{id}/terminal/ticket:
     post:
       x-regulus-permission:
@@ -6406,6 +6453,18 @@ components:
         incompatible_reason:
           type: string
           description: Why the hub refused the agent; with the status `incompatible`.
+        os_release:
+          type: object
+          description: |
+            Whether the agent can check for a newer release of its distribution
+            (`POST /api/agents/{id}/os-release/check`, #911). **Absent until the
+            agent reports it, which is also what an agent older than the field
+            looks like: show it as "not reported", never as "up to date".**
+          required: [supported]
+          properties:
+            supported:
+              type: boolean
+              description: The machine has `do-release-upgrade` (Ubuntu).
         units:
           type: object
           description: |

@@ -59,6 +59,8 @@ let updatesStatus: Record<string, unknown> = { current_version: "0.2.0", release
 let rollout: unknown = { target: "0.2.0", state: "idle", candidates: [], agents: [], started_at: null, finished_at: null };
 let aptStatus: unknown = { servers: [], run: null };
 let afterStart: unknown;
+// The answer of POST /api/agents/{id}/os-release/check (#911); a string is a refusal with that code.
+let osRelease: { newer: boolean; current?: string; version?: string } | string = { newer: false, current: "24.04" };
 const calls: { method: string; path: string; body: unknown }[] = [];
 
 // The answer of GET /api/agents/{id}/ssh.
@@ -73,7 +75,10 @@ function mockHub(agent: Agent) {
         // Starting a rollout makes the hub answer with the running one from then on.
         if (path === "/api/updates/rollout" && afterStart) rollout = afterStart;
       }
-      const data = path === "/api/updates" || path === "/api/updates/check" || path === "/api/updates/download" || path === "/api/updates/apply" ? updatesStatus : path === "/api/updates/rollout" ? rollout : path === "/api/updates/apt" || path === "/api/updates/apt/refresh" ? aptStatus : path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
+      if (path.endsWith("/os-release/check") && typeof osRelease === "string") {
+        return Promise.resolve({ ok: false, status: 409, headers: new Headers(), json: () => Promise.resolve({ error: "refused", code: osRelease }) });
+      }
+      const data = path.endsWith("/os-release/check") ? osRelease : path === "/api/updates" || path === "/api/updates/check" || path === "/api/updates/download" || path === "/api/updates/apply" ? updatesStatus : path === "/api/updates/rollout" ? rollout : path === "/api/updates/apt" || path === "/api/updates/apt/refresh" ? aptStatus : path === `/api/agents/${agent.id}/ssh` ? ssh : path === `/api/agents/${agent.id}` ? agent : path.endsWith("/disks") ? { agent: agent.id, disks: [] } : path.startsWith("/api/agents") ? [agent] : path === "/api/plugins/ui" ? [] : {};
       return Promise.resolve({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve(data) });
     }),
   );
@@ -233,6 +238,61 @@ describe("General, as design v3.2 draws it", () => {
     await waitFor(() =>
       expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apt/refresh", body: { agents: ["web1"] } }),
     );
+  });
+
+  // #911: the same button asks the node, with a read-only command, whether the distribution has a newer release.
+  describe("the check for a newer release of the system", () => {
+    const withTool: Agent = { ...web, os_release: { supported: true } };
+    const post = () => calls.filter((c) => c.path === "/api/agents/web1/os-release/check");
+
+    it("says there is no newer release than the one the node runs", async () => {
+      aptStatus = { servers: [aptServer()], run: null };
+      osRelease = { newer: false, current: "24.04" };
+      const u = userEvent.setup();
+      await openWindow(withTool);
+      expect(screen.queryByText(/No newer release/)).not.toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Check updates" }));
+      expect(await screen.findByText("No newer release than 24.04.")).toBeInTheDocument();
+      expect(post()).toHaveLength(1);
+    });
+
+    it("names the newer release and says Regulus does not upgrade it", async () => {
+      aptStatus = { servers: [aptServer()], run: null };
+      osRelease = { newer: true, current: "24.04", version: "26.04 LTS" };
+      const u = userEvent.setup();
+      await openWindow(withTool);
+      await u.click(screen.getByRole("button", { name: "Check updates" }));
+      expect(await screen.findByText(/Version 26.04 LTS of the system is available\. Regulus does not upgrade the release/)).toBeInTheDocument();
+    });
+
+    it("says that the check failed and why", async () => {
+      aptStatus = { servers: [aptServer()], run: null };
+      osRelease = "os_release_failed";
+      const u = userEvent.setup();
+      await openWindow(withTool);
+      await u.click(screen.getByRole("button", { name: "Check updates" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("The release check failed: The check gave no answer.");
+    });
+
+    it("says not reported for an agent that does not report the check, and sends nothing", async () => {
+      aptStatus = { servers: [aptServer()], run: null };
+      const u = userEvent.setup();
+      await openWindow(web);
+      expect(await screen.findByText(/does not report the release check/)).toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Check updates" }));
+      await waitFor(() => expect(calls).toContainEqual({ method: "POST", path: "/api/updates/apt/refresh", body: { agents: ["web1"] } }));
+      expect(post()).toHaveLength(0);
+    });
+
+    it("says that a system without do-release-upgrade has nothing to look for, and sends nothing", async () => {
+      aptStatus = { servers: [aptServer()], run: null };
+      const u = userEvent.setup();
+      await openWindow({ ...web, os_release: { supported: false } });
+      expect(await screen.findByText(/no do-release-upgrade/)).toBeInTheDocument();
+      await u.click(screen.getByRole("button", { name: "Check updates" }));
+      await waitFor(() => expect(calls.some((c) => c.path === "/api/updates/apt/refresh")).toBe(true));
+      expect(post()).toHaveLength(0);
+    });
   });
 
   // #913: a node that is offline shows no live telemetry and no package card.

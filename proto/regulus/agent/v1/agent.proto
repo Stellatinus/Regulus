@@ -652,6 +652,21 @@ message Heartbeat {
   // Absent from an older agent, which the dashboard reads as "this agent does
   // not report each package"; an older hub ignores it.
   AptProgress apt_progress = 8;
+
+  // Whether this agent can answer OsReleaseCheck, the read-only look for a newer
+  // release of the distribution (#911). Sent with every heartbeat: it is a
+  // boolean. Absent from an older agent, which the dashboard reads as "not
+  // reported", never as "up to date"; an older hub ignores it.
+  OsReleaseState os_release = 9;
+}
+
+// OsReleaseState says whether the node can check for a newer release of its
+// distribution. It carries a capability and nothing else: the answer comes with
+// the command OsReleaseCheck.
+message OsReleaseState {
+  // do-release-upgrade is installed on the node (Ubuntu). False on a machine
+  // without it (Debian, and others): the hub then offers no check for it.
+  bool supported = 1;
 }
 
 // UnitsState is the result of the agent's check of its own units (the same
@@ -1106,8 +1121,21 @@ message Command {
     // answers "unsupported command"; the hub offers it only to an agent that
     // sent an InventorySnapshot on this connection.
     InventoryRefresh inventory_refresh = 20;
+    // Ask whether a newer release of the distribution exists (#911). Read-only:
+    // it never installs or upgrades anything. Number 21 is the next free one
+    // after 20. An older agent answers "unsupported command"; the hub sends it
+    // only to an agent that reported OsReleaseState.supported.
+    OsReleaseCheck os_release_check = 21;
   }
 }
+
+// OsReleaseCheck asks the agent to run "do-release-upgrade -c" and report
+// whether the distribution has a newer release. It carries no argument: what
+// runs is fixed on the machine, and it only reads. The answer is a
+// CommandResult: success with code "none" (no newer release) or "available"
+// (args: "current", "version"), or a failure with code "unavailable" or
+// "failed".
+message OsReleaseCheck {}
 
 // HostRepair asks the agent to hand a repair request to its update helper. It
 // carries ids from the agent's own check (UnitItem.id) and nothing else: the

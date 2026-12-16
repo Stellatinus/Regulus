@@ -59,6 +59,10 @@ export interface Agent {
   // looks like: show "not reported", never "ok". Only the units that are not
   // ok are listed.
   units?: AgentUnits;
+  // Whether the agent can check for a newer release of its distribution
+  // (#911). Absent until it reports, which is also what an older agent looks
+  // like: show "not reported", never "up to date".
+  os_release?: { supported: boolean };
 }
 
 // The units check of a remote agent (internal/hub/units.go).
@@ -236,6 +240,14 @@ const HUB_ERROR_CODES = new Set([
   "units_agent_too_old",
   "units_failed",
   "units_no_items",
+  "os_release_unavailable",
+  "os_release_offline",
+  "os_release_update_only",
+  "os_release_not_reported",
+  "os_release_no_tool",
+  "os_release_busy",
+  "os_release_timeout",
+  "os_release_failed",
   "inventory_unavailable",
   "inventory_offline",
   "inventory_update_only",
@@ -1783,6 +1795,17 @@ export const repairAgentUnits = (agentId: string, items: string[]) =>
     `/api/agents/${encodeURIComponent(agentId)}/units/repair`,
     { items },
   );
+
+// The answer of the check for a newer release of the node's distribution
+// (internal/hub/osrelease.go, #911). Read-only: nothing is installed.
+export interface OsReleaseCheck {
+  newer: boolean;
+  current?: string;
+  version?: string;
+}
+
+export const checkOsRelease = (agentId: string) =>
+  request<OsReleaseCheck>("POST", `/api/agents/${encodeURIComponent(agentId)}/os-release/check`, {});
 
 // Asks the root helper to create the chosen items (ids of host.items).
 export const repairHost = (items: string[]) =>

@@ -85,6 +85,10 @@ type AgentInfo struct {
 	// Power is what the agent said about restarting and shutting the machine
 	// down (Heartbeat.power, #705); not Reported from an older agent.
 	Power PowerReport
+	// OsRelease is what the agent said about the check for a newer release of
+	// its distribution (Heartbeat.os_release, #911); not Reported from an older
+	// agent. osrelease.go.
+	OsRelease OsReleaseReport
 	// Apt is the last state of the operating system's packages the agent
 	// reported (Heartbeat.apt, #451); nil until it reports one, which is also
 	// what an agent older than the field looks like.
@@ -521,6 +525,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.events.publish(heartbeatEvent{Type: "agent.heartbeat", ID: sess.info.ID, At: now.UTC()})
 		s.noteSSHAccess(sess, p.Heartbeat.GetSshAccess())
 		s.notePower(sess, p.Heartbeat.GetPower())
+		s.noteOsRelease(sess, p.Heartbeat.GetOsRelease())
 		s.noteApps(sess, p.Heartbeat.GetApps(), now)
 		s.noteUnits(sess, p.Heartbeat.GetUnits(), now)
 	case *agentv1.AgentMessage_SshEnrolled:

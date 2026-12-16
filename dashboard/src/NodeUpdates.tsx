@@ -5,6 +5,7 @@ import {
   applyUpdate,
   can,
   checkForUpdates,
+  checkOsRelease,
   downloadUpdate,
   fetchAgent,
   fetchApt,
@@ -20,6 +21,7 @@ import {
   type AptScope,
   type AptServer,
   type AptStatus,
+  type OsReleaseCheck,
   type RolloutStatus,
   type UpdateStatus,
 } from "./api";
@@ -71,7 +73,7 @@ function useFreshAgent(agent: Agent, enabled: boolean, fast: boolean): [Agent, (
       window.clearInterval(timer);
     };
   }, [agent.id, enabled, fast, tick]);
-  const merged = fresh && fresh.id === agent.id ? { ...agent, units: fresh.units } : agent;
+  const merged = fresh && fresh.id === agent.id ? { ...agent, units: fresh.units, os_release: fresh.os_release } : agent;
   return [merged, () => setTick((n) => n + 1)];
 }
 
@@ -108,6 +110,9 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
   // The packages the node had when the last apply started, to say afterwards
   // which are done and which stayed.
   const [before, setBefore] = useState<AptPackage[] | null>(null);
+  // The answer of the check for a newer release of the distribution (#911),
+  // for the node the window shows.
+  const [osRelease, setOsRelease] = useState<ReleaseCheckState>({ state: "idle" });
 
   const fail = useCallback(
     (err: unknown) => {
@@ -237,6 +242,23 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
     meshRunRef.current = meshRun;
   });
 
+  // "Check updates" of the operating system card: the node's package lists are
+  // read again (what says whether the system has updates), and, when the agent
+  // can, the node is asked whether the distribution has a newer release. Both
+  // only read; nothing is installed.
+  const systemCheck = () => {
+    void run(() => refreshApt([agent.id]));
+    if (agent.os_release?.supported !== true) return;
+    setOsRelease({ state: "checking" });
+    checkOsRelease(agent.id).then(
+      (result) => setOsRelease({ state: "done", result }),
+      (err: unknown) => {
+        if (err instanceof ApiError && err.status === 401) expired?.();
+        setOsRelease({ state: "error", message: errorMessage(err) });
+      },
+    );
+  };
+
   const pending = (ready && ready.upgradable > 0 ? 1 : 0) + (cand ? 1 : 0);
   const working = aptRunning || meshRunning || busy;
   const startApply = (scope: Exclude<AptScope, "selected">) => setConfirm(scope);
@@ -302,8 +324,9 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
               agent={agent}
               info={info}
               run={apt?.run ?? null}
-              busy={busy}
-              onCheck={() => void run(() => refreshApt([agent.id]))}
+              busy={busy || osRelease.state === "checking"}
+              release={osRelease}
+              onCheck={systemCheck}
             />
           </>
         )}
@@ -462,23 +485,36 @@ function AptSteps({
   );
 }
 
+// ReleaseCheckState is where the check for a newer release of the distribution
+// stands on the card (#911): not asked, running, answered, or failed with the
+// reason the hub gave.
+type ReleaseCheckState =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "done"; result: OsReleaseCheck }
+  | { state: "error"; message: string };
+
 // SystemCard is the design's "Ubuntu system" card: which system the node runs,
 // and whether that system has updates to install (#911). The button that used
 // to be drawn disabled ("Update OS", #870) is a real check: it refreshes the
 // node's package lists, which is what says whether the system has updates. An
-// upgrade to a newer release of the distribution is still not done by Regulus.
+// upgrade to a newer release of the distribution is still not done by Regulus:
+// the same button asks the node whether a newer release exists (the read-only
+// do-release-upgrade -c, #911) and the card says so, nothing more.
 // A restart that apt asked for is shown, never done.
 function SystemCard({
   agent,
   info,
   run,
   busy,
+  release,
   onCheck,
 }: {
   agent: Agent;
   info: AptServer | undefined;
   run: AptRun | null;
   busy: boolean;
+  release: ReleaseCheckState;
   onCheck: () => void;
 }) {
   const t = useT();
@@ -486,9 +522,10 @@ function SystemCard({
   const ready = info && info.reporting && info.supported ? info : null;
   const mine = run?.servers.find((s) => s.id === agent.id);
   const checking =
-    run?.kind === "refresh" &&
-    run.state === "running" &&
-    (mine?.status === "running" || mine?.status === "pending");
+    (run?.kind === "refresh" &&
+      run.state === "running" &&
+      (mine?.status === "running" || mine?.status === "pending")) ||
+    release.state === "checking";
   const rebootRequired = ready?.reboot_required === true;
 
   // One line only: what is wrong or what is waiting, and when it was last
@@ -507,6 +544,22 @@ function SystemCard({
       : t("updates.version.notChecked")
     : "";
 
+  // The distribution's release: what the node said it can do, then what the
+  // last check found. A node that does not say is "not reported", never "up
+  // to date".
+  let releaseLine = "";
+  let releaseAlert = false;
+  if (release.state === "done") {
+    const current = release.result.current || agent.os_version || "";
+    releaseLine = release.result.newer
+      ? t("nodes.updates.system.release.available", { version: release.result.version ?? "?" })
+      : t("nodes.updates.system.release.none", { version: current || "?" });
+  } else if (release.state === "error") {
+    releaseLine = t("nodes.updates.system.release.failed", { reason: release.message });
+    releaseAlert = true;
+  } else if (ready && !agent.os_release) releaseLine = t("nodes.updates.system.release.notReporting");
+  else if (ready && agent.os_release?.supported === false) releaseLine = t("nodes.updates.system.release.noTool");
+
   return (
     <div className="update-card">
       <div className="update-card-head">
@@ -519,6 +572,11 @@ function SystemCard({
           {(result || checked) && (
             <p className="update-desc" role="status">
               {[result, checked].filter(Boolean).join(" ")}
+            </p>
+          )}
+          {releaseLine && (
+            <p className="update-desc" role={releaseAlert ? "alert" : "status"}>
+              {releaseLine}
             </p>
           )}
         </div>

@@ -98,6 +98,10 @@ type Options struct {
 	// heartbeats, and the repair the hub can ask for (units.go). The zero value
 	// reports nothing, which the hub shows as "not reported".
 	Units UnitsOptions
+	// OsRelease turns on the read-only check for a newer release of the
+	// distribution (osrelease.go, #911). The zero value reports nothing and
+	// refuses OsReleaseCheck.
+	OsRelease OsReleaseOptions
 	// ReplayRing is how many reports the agent keeps to send again after the
 	// hub was away (replay.go, #334): 0 is DefaultReplayRing, a negative
 	// number keeps none.
@@ -605,6 +609,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 					a.startInventory(ctx, inventory.TriggerRequest, cmd.GetId(), invOut)
 					continue
 				}
+			case *agentv1.Command_OsReleaseCheck:
+				if a.opts.OsRelease.Enabled {
+					a.startOsRelease(ctx, cmd.GetId(), results)
+					continue
+				}
 			case *agentv1.Command_PowerRestart:
 				a.startPower(ctx, cmd.GetId(), power.OpReboot, results)
 				continue
@@ -676,7 +685,7 @@ func (a *agent) startUpdate(ctx context.Context, id string, au *agentv1.ApplyUpd
 // that refuses a request changes nothing and does not restart the agent, so no
 // Hello would tell the hub.
 func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reported **agentv1.UpdateResult) error {
-	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess(), Power: a.powerState()}
+	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess(), Power: a.powerState(), OsRelease: a.osReleaseState()}
 	cur := a.lastUpdateResult()
 	newResult := cur != nil && !proto.Equal(cur, *reported)
 	if newResult {

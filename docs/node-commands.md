@@ -37,6 +37,7 @@ CommandRequest  { request_id, kind, args, deadline }
 |---|---|---|
 | `ping` (link quality echo, #478) | 5 s | no |
 | `inventory` / machine information | 30 s | no |
+| `os_release_check` (newer release of the distribution, read-only, #911) | 90 s | no |
 | `apt_refresh` (package lists) | 2 minutes | yes |
 | `apt_upgrade`, `apt_upgrade_selected` | 30 minutes | yes |
 | `apply_update` (Regulus release) | 5 minutes | yes |
