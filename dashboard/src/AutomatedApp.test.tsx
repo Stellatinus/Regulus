@@ -131,9 +131,69 @@ describe("the builder of an automated app", () => {
     await analyzeRepo();
     const install = screen.getByRole("button", { name: "Create and install the app" });
     expect(install).toBeDisabled();
-    expect(screen.getByText(/only builds its image/)).toBeInTheDocument();
+    expect(screen.getByText(/publishes no image and Regulus does not build/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Image"), "ghcr.io/acme/web:1");
     expect(install).toBeEnabled();
+  });
+
+  it("shows the tag, the digest, the registry and the time of a resolved image, and installs the digest", async () => {
+    const digest = `sha256:${"a".repeat(64)}`;
+    const a = analysis();
+    a.components[0].image_resolution = { status: "resolved", image: "ghcr.io/acme/web:1", registry: "ghcr.io", repository: "acme/web", tag: "1", digest, pinned: `ghcr.io/acme/web@${digest}`, read_at: "2026-12-16T10:00:00Z" };
+    a.fields[0] = { ...a.fields[0], value: `ghcr.io/acme/web@${digest}` };
+    const fn = mock({ "GET /api/apps": { body: overview() }, "POST /api/apps/automated/analyze": { body: a }, "POST /api/apps/automated/render": { body: okRender } });
+    renderPanel();
+    await openBuilder();
+    await analyzeRepo();
+    expect(screen.getByText(new RegExp(`Resolved from the tag 1 on ghcr.io: digest ${digest}`))).toBeInTheDocument();
+    expect(screen.getByLabelText("Image")).toHaveValue(`ghcr.io/acme/web@${digest}`);
+    await userEvent.click(screen.getByRole("button", { name: "Single document" }));
+    await waitFor(() => expect(bodyOf(fn, "POST /api/apps/automated/render")).toBeTruthy());
+    expect((bodyOf(fn, "POST /api/apps/automated/render") as { values: Record<string, string> }).values["image.web"]).toBe(`ghcr.io/acme/web@${digest}`);
+  });
+
+  it("says a project that publishes no image is not automatable, and keeps Hybrid mode inactive", async () => {
+    const a = analysis();
+    a.components[0] = { ...a.components[0], image: undefined, build: "./web", image_resolution: { status: "no_image", reason: "no_image" } };
+    a.fields[0] = { ...a.fields[0], value: "", required: true };
+    mock({ "GET /api/apps": { body: overview() }, "POST /api/apps/automated/analyze": { body: a } });
+    renderPanel();
+    await openBuilder();
+    await analyzeRepo();
+    expect(screen.getByText(/No release image: this project only builds/)).toBeInTheDocument();
+    expect(screen.getByText(/Not available for this project: it publishes no image/)).toBeInTheDocument();
+    expect(screen.getByText(/ALPHA · not active yet/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create and install the app" })).toBeDisabled();
+  });
+
+  it("resolves an image the person typed, replaces the tag with the digest, and says not resolved when it cannot", async () => {
+    const digest = `sha256:${"b".repeat(64)}`;
+    const a = analysis();
+    a.fields[0] = { ...a.fields[0], value: "", required: true };
+    let answer: unknown = { status: "resolved", registry: "ghcr.io", tag: "2", digest, pinned: `ghcr.io/acme/web@${digest}`, read_at: "2026-12-16T10:00:00Z" };
+    const fn = mock({ "GET /api/apps": { body: overview() }, "POST /api/apps/automated/analyze": { body: a }, "POST /api/apps/automated/image": () => ({ body: answer }) });
+    renderPanel();
+    await openBuilder();
+    await analyzeRepo();
+    await userEvent.type(screen.getByLabelText("Image"), "ghcr.io/acme/web:2");
+    await userEvent.tab();
+    await waitFor(() => expect(screen.getByLabelText("Image")).toHaveValue(`ghcr.io/acme/web@${digest}`));
+    expect(bodyOf(fn, "POST /api/apps/automated/image")).toEqual({ image: "ghcr.io/acme/web:2" });
+    expect(screen.getByText(new RegExp(`digest ${digest}`))).toBeInTheDocument();
+
+    // A registry that cannot be read: no digest, the image stays as typed.
+    answer = { status: "not_resolved", reason: "unreachable" };
+    await userEvent.clear(screen.getByLabelText("Image"));
+    await userEvent.type(screen.getByLabelText("Image"), "ghcr.io/acme/web:3");
+    await userEvent.tab();
+    expect(await screen.findByText(/Not resolved: the registry could not be reached\./)).toBeInTheDocument();
+    expect(screen.getByLabelText("Image")).toHaveValue("ghcr.io/acme/web:3");
+  });
+
+  it("has the image texts in English and in Italian", () => {
+    const keys = Object.keys(en).filter((k) => k.startsWith("apps.automated.image.") || k === "apps.automated.noImage" || k === "apps.automated.hybrid.noImage");
+    expect(keys.length).toBeGreaterThan(10);
+    for (const k of keys) expect((itTexts as Record<string, string>)[k], k).toBeTruthy();
   });
 
   it("installs the file the hub renders from the values, with the description, an added variable and a removed one", async () => {

@@ -30,6 +30,9 @@
 // then an ordinary custom app, checked by the same validator. It reads files and
 // runs none, sends no credential to GitHub (a private repository looks missing)
 // and does not build: a service with only a build section waits for an image.
+// Registry (registry.go) resolves each image to the digest of its manifest, with
+// timeouts and size bounds, and says "not resolved" when it cannot read one; it
+// never writes a digest it did not compute from bytes a registry gave (#1183).
 //
 // For a remote node the hub's Service is only a view (Read, Send): the node's
 // agent reports the same overview (the hub attaches the node's peer address for

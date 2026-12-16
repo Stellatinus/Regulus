@@ -1,6 +1,6 @@
 import type { Agent, AutomatedAnalysis } from "../../api";
 import { useT, type MessageKey } from "../../i18n";
-import { Button, Field, FormGrid, Input, Select } from "../../components";
+import { Button, Field, FormGrid, Input, Notice, Select } from "../../components";
 import type { Builder } from "./useBuilder";
 
 // The left column of the builder: the name, the server, the repository with
@@ -77,7 +77,7 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
             {analysis.components.map((c) => (
               <li key={c.service}>
                 <strong className="mono">{c.service}</strong>
-                {c.image ? <span className="mono"> · {c.image}</span> : <span className="muted"> · {t("apps.automated.builtFromSource")}</span>}
+                {c.image ? <span className="mono"> · {c.image}</span> : <span className="muted"> · {t("apps.automated.noImage")}</span>}
                 <span className="muted">
                   {" "}
                   · {t("apps.automated.counts", { ports: c.ports.length, volumes: c.volumes.length })}
@@ -106,6 +106,7 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
           <span className="alpha-pill">{t("apps.automated.hybrid.pill")}</span>
         </div>
         <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>{t("apps.automated.hybrid.body")}</div>
+        {analysis?.components.some((c) => c.image_resolution?.status === "no_image") && <Notice kind="warn">{t("apps.automated.hybrid.noImage")}</Notice>}
         <FormGrid>
           <Field label={t("apps.automated.hybrid.image")}>
             <Input mono type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />

@@ -1,7 +1,8 @@
 // automated.go reads the Docker files of a repository and turns them into what
 // the dashboard's builder shows: the components, and one field for every
 // variable (docs/apps.md, "Automated apps", #810). Nothing is run and nothing is
-// fetched here: github.go brings the files, this file only reads them.
+// fetched here: github.go brings the files, registry.go resolves the images,
+// this file only reads them.
 //
 // The result is a template, a Compose file in which every value the person may
 // change is the placeholder {{ field.<id> }}, and a list of fields. Render puts
@@ -81,6 +82,9 @@ type Component struct {
 	Volumes    []string `json:"volumes"`
 	Networks   []string `json:"networks"`
 	DependsOn  []string `json:"depends_on"`
+	// ImageInfo is what the registry said about Image (#1183). Nil when the
+	// analysis was not asked to read registries (Analyze alone reads nothing).
+	ImageInfo *ImageResolution `json:"image_resolution,omitempty"`
 }
 
 // Field is one thing the person can set.

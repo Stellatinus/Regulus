@@ -387,10 +387,40 @@ func TestAutomatedAnalyze(t *testing.T) {
 	}
 }
 
+type fakeImages struct {
+	res   apps.ImageResolution
+	asked string
+}
+
+func (f *fakeImages) ResolveImage(_ context.Context, image string) apps.ImageResolution {
+	f.asked = image
+	return f.res
+}
+
+func TestAutomatedImageResolve(t *testing.T) {
+	f := &fakeImages{res: apps.ImageResolution{Status: apps.ImageResolved, Digest: "sha256:" + strings.Repeat("a", 64)}}
+	h := startHub(t)
+	a := newAPI(t, h, auth.RoleAdmin)
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Apps: &fakeApps{}, AppsImages: f})
+	rec := a.do("POST", "/api/apps/automated/image", map[string]string{"image": "ghcr.io/acme/web:1"})
+	if rec.Code != http.StatusOK || f.asked != "ghcr.io/acme/web:1" || !strings.Contains(rec.Body.String(), `"resolved"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// An unreadable registry is an answer, not an error, and has no digest.
+	f.res = apps.ImageResolution{Status: apps.ImageNotResolved, Reason: apps.ReasonUnreach}
+	rec = a.do("POST", "/api/apps/automated/image", map[string]string{"image": "x"})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "sha256") || !strings.Contains(rec.Body.String(), `"not_resolved"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := a.do("POST", "/api/apps/automated/image", map[string]any{"image": "x", "y": 1}); rec.Code != http.StatusBadRequest {
+		t.Errorf("unknown field: %d", rec.Code)
+	}
+}
+
 func TestAutomatedNeedsThePermission(t *testing.T) {
 	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
 		a := automatedAPI(t, role, &fakeApps{}, &fakeAnalyzer{})
-		for _, p := range []string{"/api/apps/automated/analyze", "/api/apps/automated/render"} {
+		for _, p := range []string{"/api/apps/automated/analyze", "/api/apps/automated/image", "/api/apps/automated/render"} {
 			if rec := a.do("POST", p, map[string]string{}); rec.Code != http.StatusForbidden {
 				t.Errorf("%s %s = %d, want 403", role, p, rec.Code)
 			}

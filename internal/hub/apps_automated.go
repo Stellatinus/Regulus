@@ -72,6 +72,34 @@ func appsAnalyzeHandler(src AppsAnalyzer) http.HandlerFunc {
 	}
 }
 
+// AppsImageResolver reads one image from its registry. *apps.Registry
+// implements it.
+type AppsImageResolver interface {
+	ResolveImage(ctx context.Context, image string) apps.ImageResolution
+}
+
+// appsImageHandler serves POST /api/apps/automated/image with {"image"}: an
+// image the person typed is resolved to a digest the same way as the one of the
+// repository (#1183). The answer is always 200 with the resolution, which says
+// "not_resolved" and why when the registry cannot be read; nothing is written.
+func appsImageHandler(res AppsImageResolver) http.HandlerFunc {
+	if res == nil {
+		res = &apps.Registry{}
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		var b struct {
+			Image string `json:"image"`
+		}
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&b); err != nil {
+			writeJSONErrorCode(w, http.StatusBadRequest, "the request body is not valid JSON or is too large", codeInvalidJSON)
+			return
+		}
+		writeJSONBody(w, http.StatusOK, res.ResolveImage(r.Context(), b.Image))
+	}
+}
+
 type renderBody struct {
 	Name     string            `json:"name"`
 	Template string            `json:"template"`
