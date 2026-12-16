@@ -25,6 +25,7 @@ test:
 	sh scripts/test-ci-changes.sh
 	sh scripts/test-release-checks.sh
 	sh scripts/test-principles-guard.sh
+	sh scripts/test-effort-label.sh
 	sh scripts/test-check-decisions.sh
 	sh scripts/check-decisions.sh
 	go vet ./...
