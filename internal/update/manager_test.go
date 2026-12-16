@@ -269,7 +269,7 @@ func TestSettings(t *testing.T) {
 	if err != nil || st.Mode != ModeDownload || st.Channel != Beta {
 		t.Fatalf("status = %+v, err = %v", st, err)
 	}
-	if got, _ := r.m.Settings(ctx); got != (Settings{Mode: ModeDownload, Channel: Beta}) {
+	if got, _ := r.m.Settings(ctx); got != (Settings{Mode: ModeDownload, Channel: Beta, CheckEveryMinutes: 360}) {
 		t.Errorf("saved = %+v", got)
 	}
 	if !r.audit.has(EventSettings) {
@@ -298,7 +298,7 @@ func TestSettings(t *testing.T) {
 	if _, err := r.m.SetSettings(ctx, "admin", Settings{Mode: ModeAutomatic, Channel: Stable, WindowStart: "03:00", WindowEnd: "05:00"}); !errors.Is(err, ErrApplyDisabled) {
 		t.Errorf("automatic without a helper: error = %v", err)
 	}
-	if got, _ := r.m.Settings(ctx); got != (Settings{Mode: ModeDownload, Channel: Beta}) {
+	if got, _ := r.m.Settings(ctx); got != (Settings{Mode: ModeDownload, Channel: Beta, CheckEveryMinutes: 360}) {
 		t.Errorf("a refused change altered the settings: %+v", got)
 	}
 }
@@ -535,4 +535,100 @@ func TestStatusSaysWhenTheLastSuccessfulCheckIsOld(t *testing.T) {
 			t.Error("a hub with checks turned off warns about stale checks")
 		}
 	})
+}
+
+// The interval is saved in whole minutes, counted from the moment of the save,
+// and a save of something else does not pin it (#686).
+func TestCheckEveryIsSavedInMinutesFromTheMomentOfTheSave(t *testing.T) {
+	r := newRig(t, "0.1.0", "0.2.0")
+	ctx := t.Context()
+	if st := r.status(t); st.CheckEveryMinutes != 360 || st.CheckEveryLocked {
+		t.Fatalf("default = %d min, locked %v; want 360, false", st.CheckEveryMinutes, st.CheckEveryLocked)
+	}
+	// Saving the mode alone writes no interval.
+	if _, err := r.m.SetSettings(ctx, "admin", Settings{Mode: ModeDownload, Channel: Stable}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := r.m.get(ctx, keyEvery); ok {
+		t.Error("a save of the mode pinned the interval")
+	}
+	if _, err := r.m.Check(ctx); err != nil {
+		t.Fatal(err)
+	}
+	*r.clock = r.clock.Add(2 * time.Hour)
+	saved := *r.clock
+	st, err := r.m.SetSettings(ctx, "admin", Settings{Mode: ModeDownload, Channel: Stable, CheckEveryMinutes: 150})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _, _ := r.m.get(ctx, keyEvery); v != "150" {
+		t.Errorf("stored %q, want 150 (minutes)", v)
+	}
+	if st.CheckEveryMinutes != 150 || st.NextCheck == nil || !st.NextCheck.Equal(saved.Add(150*time.Minute)) {
+		t.Errorf("status = %d min, next %v; want 150 and %v", st.CheckEveryMinutes, st.NextCheck, saved.Add(150*time.Minute))
+	}
+	select {
+	case <-r.m.resched:
+	default:
+		t.Error("the loop was not asked to count again")
+	}
+	if d := r.m.firstDelay(ctx); d != 150*time.Minute {
+		t.Errorf("delay = %v right after the save, want 2h30m", d)
+	}
+	// Another save leaves the start of the count alone.
+	*r.clock = r.clock.Add(time.Hour)
+	if st, err = r.m.SetSettings(ctx, "admin", Settings{Mode: ModeManual, Channel: Stable}); err != nil {
+		t.Fatal(err)
+	}
+	if st.CheckEveryMinutes != 150 || !st.NextCheck.Equal(saved.Add(150*time.Minute)) {
+		t.Errorf("after another save: %d min, next %v", st.CheckEveryMinutes, st.NextCheck)
+	}
+	// Outside the bounds is refused, not clamped.
+	for _, n := range []int{-5, 30, 59, 10081, 100000} {
+		if _, err := r.m.SetSettings(ctx, "admin", Settings{Mode: ModeManual, Channel: Stable, CheckEveryMinutes: n}); !errors.Is(err, ErrInvalidSettings) {
+			t.Errorf("%d minutes: error = %v", n, err)
+		}
+	}
+	if got, _ := r.m.Settings(ctx); got.CheckEveryMinutes != 150 {
+		t.Errorf("a refused value changed the interval to %d", got.CheckEveryMinutes)
+	}
+}
+
+// A value in the configuration file wins over the dashboard (ARCH-9).
+func TestCheckEveryOfTheFileWins(t *testing.T) {
+	r := newRig(t, "0.1.0", "0.2.0", func(o *Options) { o.CheckEvery = 4 * time.Hour })
+	ctx := t.Context()
+	st := r.status(t)
+	if st.CheckEveryMinutes != 240 || !st.CheckEveryLocked {
+		t.Fatalf("status = %d min, locked %v; want 240, true", st.CheckEveryMinutes, st.CheckEveryLocked)
+	}
+	_, err := r.m.SetSettings(ctx, "admin", Settings{Mode: ModeManual, Channel: Stable, CheckEveryMinutes: 90})
+	var coded interface{ Code() string }
+	if !errors.Is(err, ErrInvalidSettings) || !errors.As(err, &coded) || coded.Code() != "update_interval_locked" {
+		t.Errorf("error = %v, want update_interval_locked", err)
+	}
+	// The value the page already shows is not a change.
+	if _, err := r.m.SetSettings(ctx, "admin", Settings{Mode: ModeManual, Channel: Stable, CheckEveryMinutes: 240}); err != nil {
+		t.Errorf("saving the locked value: %v", err)
+	}
+	// What was saved before the file said otherwise does not count.
+	if err := r.m.put(ctx, keyEvery, "90"); err != nil {
+		t.Fatal(err)
+	}
+	if st := r.status(t); st.CheckEveryMinutes != 240 {
+		t.Errorf("a saved value beat the file: %d min", st.CheckEveryMinutes)
+	}
+}
+
+func TestStaleAfterFollowsTheInterval(t *testing.T) {
+	for every, want := range map[time.Duration]time.Duration{
+		time.Hour:          StaleAfter,
+		6 * time.Hour:      StaleAfter,
+		24 * time.Hour:     12 * 24 * time.Hour,
+		7 * 24 * time.Hour: maxStaleAfter,
+	} {
+		if got := StaleAfterFor(every); got != want {
+			t.Errorf("StaleAfterFor(%v) = %v, want %v", every, got, want)
+		}
+	}
 }

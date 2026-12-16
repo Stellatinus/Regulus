@@ -68,6 +68,7 @@ func Settings() []Setting {
 		{Key: "log.level", Env: "REGULUS_LOG_LEVEL", Description: "How much the hub logs", Choices: []string{"debug", "info", "warn", "error"}, Restart: true},
 		{Key: "log.format", Env: "REGULUS_LOG_FORMAT", Description: "Log format", Choices: []string{"text", "json"}, Restart: true},
 		{Key: "updates.check", Env: "REGULUS_UPDATES_CHECK", Description: "Look for new releases on GitHub every few hours; false keeps the hub from contacting any server for updates", Choices: []string{"true", "false"}, Restart: true},
+		{Key: "updates.check_every", Env: "REGULUS_UPDATES_CHECK_EVERY", Description: "Fix how often the hub asks GitHub for new releases, such as 6h (1h to 7d, whole minutes); when not set the dashboard chooses, and a value here wins over it", Restart: true},
 		{Key: "updates.apply", Env: "REGULUS_UPDATES_APPLY", Description: "Let the dashboard install downloaded updates through the root helper (regulus-update.path, enabled by the installer)", Choices: []string{"true", "false"}, Restart: true},
 		{Key: "updates.github_token", Env: "REGULUS_UPDATES_GITHUB_TOKEN", Description: "Optional GitHub token that raises the rate limit of the release list; sent only to the GitHub API, plays no part in trust; read only from the environment (/etc/regulus/regulus.env), never shown or written to the configuration file", Restart: true, Secret: true},
 		{Key: "prometheus.enabled", Env: "REGULUS_PROMETHEUS_ENABLED", Description: "Serve GET /metrics in the Prometheus text format (the hub's figures and each server's latest); needs prometheus.token", Choices: []string{"true", "false"}, Restart: true},
@@ -151,6 +152,11 @@ func (c Config) Get(key string) (string, bool) {
 		return c.Log.Format, true
 	case "updates.check":
 		return strconv.FormatBool(c.Updates.Check), true
+	case "updates.check_every":
+		if c.Updates.CheckEvery == 0 {
+			return "", true
+		}
+		return c.Updates.CheckEvery.String(), true
 	case "updates.apply":
 		return strconv.FormatBool(c.Updates.Apply), true
 	case "updates.github_token":
@@ -241,6 +247,21 @@ func normalize(key, raw string) (string, *SettingError) {
 			return "", settingErr("", ErrBool)
 		}
 		return strconv.FormatBool(b), nil
+	case "updates.check_every":
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return "", settingErr("", ErrDuration)
+		}
+		if d < MinUpdatesCheckEvery {
+			return "", settingErr("", ErrTooShort, MinUpdatesCheckEvery.String())
+		}
+		if d > MaxUpdatesCheckEvery {
+			return "", settingErr("", ErrInvalid, "updates.check_every is at most "+MaxUpdatesCheckEvery.String())
+		}
+		if d%time.Minute != 0 {
+			return "", settingErr("", ErrInvalid, "updates.check_every is a whole number of minutes")
+		}
+		return d.String(), nil
 	case "metrics_interval":
 		d, err := time.ParseDuration(v)
 		if err != nil {

@@ -519,7 +519,7 @@ describe("UpdatesPage", () => {
       expect(calls).toContainEqual({
         method: "PUT",
         path: "/api/updates/settings",
-        body: { mode: "download", channel: "beta" },
+        body: { mode: "download", channel: "beta", check_every_minutes: 360 },
       }),
     );
     // The form follows the saved state and has nothing left to save.
@@ -529,6 +529,66 @@ describe("UpdatesPage", () => {
     expect(
       screen.getByRole("switch", { name: "Download updates automatically" }),
     ).toBeChecked();
+  });
+
+  it("writes the interval as hours and minutes and saves it as minutes (#686)", async () => {
+    const calls = mockHub({
+      "GET /api/updates": [{ data: base }],
+      "PUT /api/updates/settings": [
+        { data: { ...base, check_every_minutes: 150 } },
+      ],
+    });
+    renderPage();
+    const hours = await screen.findByRole("spinbutton", { name: "hours" });
+    const minutes = screen.getByRole("spinbutton", { name: "minutes" });
+    // The hub's default, six hours, shown as 6 hours 0 minutes.
+    expect(hours).toHaveValue(6);
+    expect(minutes).toHaveValue(0);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.clear(hours);
+    await userEvent.type(hours, "2");
+    await userEvent.clear(minutes);
+    await userEvent.type(minutes, "30");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "PUT",
+        path: "/api/updates/settings",
+        body: { mode: "manual", channel: "stable", check_every_minutes: 150 },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(),
+    );
+    expect(screen.getByRole("spinbutton", { name: "hours" })).toHaveValue(2);
+    expect(screen.getByRole("spinbutton", { name: "minutes" })).toHaveValue(30);
+  });
+
+  it("refuses an interval outside one hour to seven days", async () => {
+    mockHub({ "GET /api/updates": [{ data: base }] });
+    renderPage();
+    const hours = await screen.findByRole("spinbutton", { name: "hours" });
+    await userEvent.clear(hours);
+    await userEvent.type(hours, "0");
+    await userEvent.type(screen.getByRole("spinbutton", { name: "minutes" }), "30");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(
+      screen.getByText("Choose an interval from 1 hour to 7 days."),
+    ).toBeInTheDocument();
+  });
+
+  it("locks the interval when the configuration file fixes it", async () => {
+    mockHub({
+      "GET /api/updates": [
+        { data: { ...base, check_every_minutes: 240, check_every_locked: true } },
+      ],
+    });
+    renderPage();
+    const hours = await screen.findByRole("spinbutton", { name: "hours" });
+    expect(hours).toHaveValue(4);
+    expect(hours).toBeDisabled();
+    expect(screen.getByRole("spinbutton", { name: "minutes" })).toBeDisabled();
+    expect(screen.getByText(/fixed by updates\.check_every/)).toBeInTheDocument();
   });
 
   it("shows an error when the status cannot be loaded", async () => {
@@ -1095,6 +1155,7 @@ describe("UpdatesPage", () => {
           channel: "stable",
           window_start: "02:30",
           window_end: "04:00",
+          check_every_minutes: 360,
         },
       }),
     );

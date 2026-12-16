@@ -18,6 +18,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"os"
+	"strconv"
 	"sync"
 	"time"
 
@@ -63,6 +64,9 @@ type Settings struct {
 	// automatic mode may install. They may cross midnight.
 	WindowStart string `json:"window_start,omitempty"`
 	WindowEnd   string `json:"window_end,omitempty"`
+	// CheckEveryMinutes is how often the hub asks the release server, in whole
+	// minutes; 0 keeps the interval the hub already has (#686).
+	CheckEveryMinutes int `json:"check_every_minutes,omitempty"`
 }
 
 func validMode(m Mode) bool { return m == ModeManual || m == ModeDownload || m == ModeAutomatic }
@@ -102,7 +106,7 @@ func (e *settingsError) Args() map[string]any { return nil }
 
 // SettingsErrorCodes are the codes of settingsError, for the test that checks
 // the dashboard has a text for each.
-var SettingsErrorCodes = []string{"update_mode_invalid", "update_window_required", "update_channel_invalid"}
+var SettingsErrorCodes = []string{"update_mode_invalid", "update_window_required", "update_channel_invalid", "update_interval_invalid", "update_interval_locked"}
 
 // Validate reports whether the settings can be saved.
 func (s Settings) Validate() error {
@@ -118,6 +122,9 @@ func (s Settings) Validate() error {
 	}
 	if !s.Channel.Valid() {
 		return &settingsError{"update_channel_invalid", fmt.Sprintf("channel must be %q, %q or %q", Stable, Beta, Alpha)}
+	}
+	if s.CheckEveryMinutes != 0 && !validCheckEveryMinutes(s.CheckEveryMinutes) {
+		return &settingsError{"update_interval_invalid", fmt.Sprintf("check_every_minutes must be between %d and %d", MinCheckEveryMinutes, MaxCheckEveryMinutes)}
 	}
 	return nil
 }
@@ -160,8 +167,15 @@ type Status struct {
 	// security fix included (#213). Set only when checks are enabled.
 	SucceededAt *time.Time `json:"succeeded_at"`
 	CheckStale  bool       `json:"check_stale,omitempty"`
-	CheckError  string     `json:"check_error,omitempty"`
-	Checking    bool       `json:"checking"`
+	// CheckEveryMinutes is the interval the hub uses now, CheckEveryLocked says
+	// that the configuration file fixes it (the dashboard cannot change it, and
+	// the file wins, ARCH-9), and NextCheck when the hub asks the release
+	// server next (#686).
+	CheckEveryMinutes int        `json:"check_every_minutes"`
+	CheckEveryLocked  bool       `json:"check_every_locked"`
+	NextCheck         *time.Time `json:"next_check,omitempty"`
+	CheckError        string     `json:"check_error,omitempty"`
+	Checking          bool       `json:"checking"`
 	// Latest is the newest release on the channel at the last check.
 	Latest          *Info `json:"latest"`
 	UpdateAvailable bool  `json:"update_available"`
@@ -404,6 +418,11 @@ const (
 	keyState   = "update.state"
 	keyWinFrom = "update.window_start"
 	keyWinTo   = "update.window_end"
+	// keyEvery is how often the hub asks the release server, in minutes, when
+	// the dashboard chose an interval, and keyFrom the moment it was saved: the
+	// count starts there (#686).
+	keyEvery = "update.check_every_minutes"
+	keyFrom  = "update.check_from"
 	// keyReported is the time of the last result that was recorded in the
 	// audit log.
 	keyReported = "update.apply_reported"
@@ -418,13 +437,38 @@ const (
 	// DefaultCheckEvery is how often the hub asks the release server.
 	DefaultCheckEvery = 6 * time.Hour
 	// StaleAfter is how old the last successful check may be before the
-	// Updates page warns: twelve checks missed in a row.
-	StaleAfter      = 3 * 24 * time.Hour
-	firstCheckDelay = time.Minute
-	minCheckGap     = 30 * time.Second
-	downloadTimeout = 30 * time.Minute
-	checkTimeout    = 30 * time.Second
+	// Updates page warns: twelve checks missed in a row, never less than
+	// StaleAfter and never more than maxStaleAfter (#686).
+	StaleAfter    = 3 * 24 * time.Hour
+	maxStaleAfter = 30 * 24 * time.Hour
+	// The interval is chosen in whole minutes, from an hour to seven days.
+	MinCheckEveryMinutes = 60
+	MaxCheckEveryMinutes = 7 * 24 * 60
+	firstCheckDelay      = time.Minute
+	minCheckGap          = 30 * time.Second
+	downloadTimeout      = 30 * time.Minute
+	checkTimeout         = 30 * time.Second
 )
+
+// StaleAfterFor is how old the last successful check may be before the
+// Updates page warns for a hub that asks every `every` (#686): twelve
+// intervals, never less than StaleAfter and never more than 30 days.
+func StaleAfterFor(every time.Duration) time.Duration {
+	s := 12 * every
+	if s < StaleAfter {
+		s = StaleAfter
+	}
+	if s > maxStaleAfter {
+		s = maxStaleAfter
+	}
+	return s
+}
+
+// validCheckEveryMinutes says whether an interval is inside the bounds the hub
+// accepts (ENG-6).
+func validCheckEveryMinutes(n int) bool {
+	return n >= MinCheckEveryMinutes && n <= MaxCheckEveryMinutes
+}
 
 // Options configure a Manager.
 type Options struct {
@@ -469,7 +513,10 @@ type Options struct {
 	// refused for want of a backup).
 	BeforeApply func(ctx context.Context, version string) error
 	// Enabled is false when the hub must not contact the release server.
-	Enabled    bool
+	Enabled bool
+	// CheckEvery is the interval fixed by the configuration file
+	// (updates.check_every); 0 when the file does not set one, and then the
+	// dashboard chooses (the file wins, ARCH-9).
 	CheckEvery time.Duration
 	// Now may be replaced in tests.
 	Now func() time.Time
@@ -509,7 +556,10 @@ type Manager struct {
 	release bool
 
 	wake chan struct{}
-	wg   sync.WaitGroup
+	// resched asks Run to count the next check again, from now: the interval
+	// was changed (#686). Unlike wake it does not start a check.
+	resched chan struct{}
+	wg      sync.WaitGroup
 
 	mu        sync.Mutex
 	base      context.Context
@@ -552,13 +602,10 @@ func New(opts Options) *Manager {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
-	if opts.CheckEvery <= 0 {
-		opts.CheckEvery = DefaultCheckEvery
-	}
 	if opts.Log == nil {
 		opts.Log = slog.Default()
 	}
-	m := &Manager{opts: opts, wake: make(chan struct{}, 1), base: context.Background()}
+	m := &Manager{opts: opts, wake: make(chan struct{}, 1), resched: make(chan struct{}, 1), base: context.Background()}
 	m.current, m.release = ParseBuildVersion(opts.Version)
 	return m
 }
@@ -590,6 +637,14 @@ func (m *Manager) Run(ctx context.Context) {
 			return
 		case <-timer.C:
 		case <-m.wake:
+		case <-m.resched:
+			// The interval changed: the next check is one interval after
+			// the moment it was saved, not after the old schedule.
+			m.mu.Lock()
+			d := m.untilNext(ctx)
+			m.mu.Unlock()
+			timer.Reset(d)
+			continue
 		case <-tick.C:
 			// Not a check: the window of the automatic mode may have opened.
 			m.syncApply(ctx)
@@ -597,8 +652,50 @@ func (m *Manager) Run(ctx context.Context) {
 			continue
 		}
 		m.cycle(ctx)
-		timer.Reset(m.opts.CheckEvery + time.Duration(rand.Int64N(int64(m.opts.CheckEvery/10)+1)))
+		every, _ := m.checkEvery(ctx)
+		timer.Reset(every + time.Duration(rand.Int64N(int64(every/10)+1)))
 	}
+}
+
+// checkEvery is how often the hub asks the release server, and whether the
+// configuration file fixes it. The file wins over what the dashboard saved
+// (ARCH-9); without either the default is six hours (#686).
+func (m *Manager) checkEvery(ctx context.Context) (every time.Duration, locked bool) {
+	if m.opts.CheckEvery > 0 {
+		return m.opts.CheckEvery, true
+	}
+	if v, ok, err := m.get(ctx, keyEvery); err == nil && ok {
+		if n, err := strconv.Atoi(v); err == nil && validCheckEveryMinutes(n) {
+			return time.Duration(n) * time.Minute, false
+		}
+	}
+	return DefaultCheckEvery, false
+}
+
+// intervalBase is the moment the next check is counted from: the last check or
+// the moment the interval was saved, whichever is later. Call it with m.mu held
+// and the state loaded.
+func (m *Manager) intervalBase(ctx context.Context) time.Time {
+	base := m.state.CheckedAt
+	if v, ok, err := m.get(ctx, keyFrom); err == nil && ok {
+		if t, err := time.Parse(time.RFC3339, v); err == nil && t.After(base) {
+			base = t
+		}
+	}
+	return base
+}
+
+// untilNext is how long to wait for the next check: what is left of the
+// interval since the base, and never less than firstCheckDelay. Call it with
+// m.mu held and the state loaded.
+func (m *Manager) untilNext(ctx context.Context) time.Duration {
+	every, _ := m.checkEvery(ctx)
+	if base := m.intervalBase(ctx); !base.IsZero() {
+		if left := every - m.opts.Now().Sub(base); left > firstCheckDelay {
+			return left
+		}
+	}
+	return firstCheckDelay
 }
 
 // firstDelay waits out what is left of the interval since the last check, so a
@@ -607,12 +704,7 @@ func (m *Manager) firstDelay(ctx context.Context) time.Duration {
 	m.load(ctx)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.state.CheckedAt.IsZero() {
-		if left := m.opts.CheckEvery - m.opts.Now().Sub(m.state.CheckedAt); left > firstCheckDelay {
-			return left
-		}
-	}
-	return firstCheckDelay
+	return m.untilNext(ctx)
 }
 
 // cycle is one round of the background work: check, then download if the mode
@@ -701,6 +793,8 @@ func (m *Manager) Settings(ctx context.Context) (Settings, error) {
 	if s.WindowEnd, _, err = m.get(ctx, keyWinTo); err != nil {
 		return s, err
 	}
+	every, _ := m.checkEvery(ctx)
+	s.CheckEveryMinutes = int(every / time.Minute)
 	return s, nil
 }
 
@@ -723,6 +817,15 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 	if err != nil {
 		return Status{}, err
 	}
+	// The interval is written only when it changes: a save of the mode or the
+	// channel must not pin the default, or the value of the file.
+	newEvery := s.CheckEveryMinutes != 0 && s.CheckEveryMinutes != old.CheckEveryMinutes
+	if _, locked := m.checkEvery(ctx); newEvery && locked {
+		return Status{}, &settingsError{"update_interval_locked", "the interval is fixed by updates.check_every in the configuration file"}
+	}
+	if s.CheckEveryMinutes == 0 {
+		s.CheckEveryMinutes = old.CheckEveryMinutes
+	}
 	if err := m.put(ctx, keyMode, string(s.Mode)); err != nil {
 		return Status{}, err
 	}
@@ -735,8 +838,20 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 	if err := m.put(ctx, keyWinTo, s.WindowEnd); err != nil {
 		return Status{}, err
 	}
+	if newEvery {
+		// The count starts now: one interval from this moment, and so on.
+		if err := m.put(ctx, keyEvery, strconv.Itoa(s.CheckEveryMinutes)); err != nil {
+			return Status{}, err
+		}
+		if err := m.put(ctx, keyFrom, m.opts.Now().UTC().Format(time.RFC3339)); err != nil {
+			return Status{}, err
+		}
+	}
 	if old != s {
 		detail := fmt.Sprintf("mode %s, channel %s", s.Mode, s.Channel)
+		if newEvery {
+			detail += fmt.Sprintf(", check every %d min", s.CheckEveryMinutes)
+		}
 		actx := auth.WithCode(ctx, auth.CodeUpdateSettings, "mode", string(s.Mode), "channel", string(s.Channel))
 		if s.Mode == ModeAutomatic {
 			detail += fmt.Sprintf(", window %s-%s", s.WindowStart, s.WindowEnd)
@@ -747,6 +862,11 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 	if old.Channel != s.Channel {
 		select {
 		case m.wake <- struct{}{}:
+		default:
+		}
+	} else if newEvery {
+		select {
+		case m.resched <- struct{}{}:
 		default:
 		}
 	}
@@ -788,6 +908,14 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 		t := m.state.CheckedAt
 		st.CheckedAt = &t
 	}
+	every, locked := m.checkEvery(ctx)
+	st.CheckEveryMinutes, st.CheckEveryLocked = int(every/time.Minute), locked
+	if st.ChecksEnabled && st.ReleaseBuild {
+		if base := m.intervalBase(ctx); !base.IsZero() {
+			next := base.Add(every)
+			st.NextCheck = &next
+		}
+	}
 	// An index that was fine at the last check can run out before the next.
 	if st.Index != nil && st.IndexProblem == "" && !m.opts.Now().Before(st.Index.Expires) {
 		st.IndexProblem, st.IndexDetail = IndexExpired, st.Index.Expires.UTC().Format(time.RFC3339)
@@ -808,7 +936,7 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 		if since.IsZero() {
 			since = m.state.FailingSince
 		}
-		st.CheckStale = !since.IsZero() && m.opts.Now().Sub(since) > StaleAfter
+		st.CheckStale = !since.IsZero() && m.opts.Now().Sub(since) > StaleAfterFor(every)
 	}
 	// An answer found on another channel says nothing about this one.
 	if m.state.Latest != nil && m.state.Channel == set.Channel {

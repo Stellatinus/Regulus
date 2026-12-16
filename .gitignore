@@ -3,6 +3,8 @@
 
 # Dashboard
 dashboard/node_modules/
+# TypeScript incremental build cache
+*.tsbuildinfo
 internal/webui/dist/*
 !internal/webui/dist/.gitkeep
 

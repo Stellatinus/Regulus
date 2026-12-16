@@ -1,13 +1,23 @@
 import { useState, type FormEvent } from "react";
 import { type UpdateChannel, type UpdateMode, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, Select } from "../components";
+import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input } from "../components";
+
+// The interval of the update check, in minutes: the default of the hub and the
+// bounds it enforces (one hour to seven days).
+const DEFAULT_EVERY = 360;
+const MIN_EVERY = 60;
+const MAX_EVERY = 7 * 24 * 60;
+
+const clamp = (n: number, lo: number, hi: number) =>
+  Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.trunc(n))) : lo;
 
 // Settings is the first card of Mesh updates, as design V4: download
 // automatically, apply automatically, the channel. The choices map onto the
 // three modes of the hub (manual, download, automatic). How often the hub
-// checks is fixed at six hours for now, so that select is drawn and disabled
-// (#867); Check now asks at once.
+// checks is written as hours and minutes and saved as minutes (#686): the new
+// interval counts from the moment of Save, and the configuration file, when it
+// sets one, wins and locks the fields. Check now asks at once.
 export function Settings({
   status,
   busy,
@@ -21,6 +31,7 @@ export function Settings({
     mode: UpdateMode,
     channel: UpdateChannel,
     window: { start: string; end: string },
+    everyMinutes: number,
   ) => Promise<void>;
 }) {
   const t = useT();
@@ -28,13 +39,20 @@ export function Settings({
   const [channel, setChannel] = useState<UpdateChannel>(status.channel);
   const [start, setStart] = useState(status.window_start || "03:00");
   const [end, setEnd] = useState(status.window_end || "05:00");
+  const savedEvery = status.check_every_minutes || DEFAULT_EVERY;
+  const [hours, setHours] = useState(Math.floor(savedEvery / 60));
+  const [minutes, setMinutes] = useState(savedEvery % 60);
+  const every = hours * 60 + minutes;
+  const locked = status.check_every_locked === true;
   const download = mode !== "manual";
   const apply = mode === "automatic";
   const windowChanged =
     apply && (start !== status.window_start || end !== status.window_end);
   const changed =
-    mode !== status.mode || channel !== status.channel || windowChanged;
-  const valid = !apply || (start !== "" && end !== "" && start !== end);
+    mode !== status.mode || channel !== status.channel || windowChanged ||
+    (!locked && every !== savedEvery);
+  const everyValid = locked || (every >= MIN_EVERY && every <= MAX_EVERY);
+  const valid = (!apply || (start !== "" && end !== "" && start !== end)) && everyValid;
   const channels: { id: UpdateChannel; name: MessageKey; desc: MessageKey }[] = [
     { id: "stable", name: "updates.settings.channelStable", desc: "settings.updates.stableDesc" },
     { id: "beta", name: "settings.updates.betaName", desc: "settings.updates.betaDesc" },
@@ -43,7 +61,7 @@ export function Settings({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void onSave(mode, channel, { start, end });
+    void onSave(mode, channel, { start, end }, every);
   };
 
   return (
@@ -63,15 +81,28 @@ export function Settings({
           onChange={(on) => setMode(on ? "download" : "manual")}
         />
       </SettingRow>
-      <SettingRow id="upd-interval" label={t("settings.updates.interval")} hint={t("settings.updates.intervalHint")}>
+      <SettingRow
+        id="upd-interval"
+        label={t("settings.updates.interval")}
+        hint={
+          locked
+            ? t("settings.updates.intervalLocked")
+            : !everyValid
+              ? t("settings.updates.intervalBounds")
+              : status.next_check
+                ? t("settings.updates.nextCheck", { time: new Date(status.next_check).toLocaleString() })
+                : t("settings.updates.intervalHint")
+        }
+      >
         <span className="row-actions">
-          <span title={t("settings.updates.intervalSoon")}>
-            <Select id="upd-interval" disabled value="6h"
-              options={[
-                { value: "6h", label: t("settings.updates.every6h") },
-              ]}
-            />
-          </span>
+          <Input id="upd-interval" type="number" min={0} max={168} value={hours} disabled={locked}
+            aria-label={t("settings.updates.hours")}
+            onChange={(e) => setHours(clamp(Number(e.target.value), 0, 168))} />
+          <span>{t("settings.updates.hours")}</span>
+          <Input type="number" min={0} max={59} value={minutes} disabled={locked}
+            aria-label={t("settings.updates.minutes")}
+            onChange={(e) => setMinutes(clamp(Number(e.target.value), 0, 59))} />
+          <span>{t("settings.updates.minutes")}</span>
           <Button variant="action" busy={busy || status.checking} disabled={!status.checks_enabled} onClick={onCheck}>
             {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
           </Button>

@@ -217,6 +217,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.update_mode_invalid": "La modalità di aggiornamento deve essere manual, download o automatic.",
   "hub.error.update_window_required": "La modalità automatica richiede una finestra di manutenzione: due orari diversi, ad esempio 03:00 e 05:00.",
   "hub.error.update_channel_invalid": "Il canale deve essere stable, beta o alpha.",
+  "hub.error.update_interval_invalid": "L'intervallo deve essere tra 1 ora e 7 giorni.",
+  "hub.error.update_interval_locked": "L'intervallo è fissato da updates.check_every nel file di configurazione e non si cambia da qui.",
   "hub.error.update_upstream": "Il server delle release non è raggiungibile o ha dato una risposta inutilizzabile. Motivo (dall'hub): {detail}",
   "hub.error.rollout_running": "Un aggiornamento dei server è già in corso.",
   "hub.error.rollout_nothing_to_roll": "Nessun server connesso esegue una versione più vecchia di questo hub.",

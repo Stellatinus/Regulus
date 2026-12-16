@@ -638,6 +638,14 @@ paths:
         rolled back. `automatic` answers 400 without a window and 409 when
         installing is turned off (`updates.apply`). Changing the channel starts a
         new check. The change is written to the audit log.
+
+        `check_every_minutes` is how often the hub asks the release server, in
+        whole minutes from 60 to 10080 (one hour to seven days); outside them
+        the answer is 400 (`update_interval_invalid`), never a silent clamp.
+        Left out, the interval stays as it is. A new interval counts from the
+        moment of the save: the next check is one interval later. When the
+        configuration file fixes the interval (`updates.check_every`), a
+        different value answers 400 (`update_interval_locked`): the file wins.
       requestBody:
         required: true
         content:
@@ -651,6 +659,7 @@ paths:
                 channel: { type: string, enum: [stable, beta, alpha] }
                 window_start: { type: string, example: "03:00" }
                 window_end: { type: string, example: "05:00" }
+                check_every_minutes: { type: integer, minimum: 60, maximum: 10080, example: 360 }
       responses:
         "200":
           description: The state of the updates after the change.
@@ -5362,6 +5371,9 @@ components:
         channel: { type: string, enum: [stable, beta, alpha] }
         window_start: { type: string }
         window_end: { type: string }
+        check_every_minutes: { type: integer, description: How often the hub asks the release server, in minutes (default 360). }
+        check_every_locked: { type: boolean, description: True when `updates.check_every` in the configuration file fixes the interval; the dashboard cannot change it. }
+        next_check: { type: [string, "null"], format: date-time, description: When the hub asks next, counted from the last check or from the save of the interval, whichever is later (the hub adds a little random delay after each check). Absent before the first check. }
         platform: { type: string, example: linux/amd64 }
         checked_at: { type: [string, "null"], format: date-time, description: The last check, successful or not. }
         succeeded_at: { type: [string, "null"], format: date-time, description: The last check that got an answer from the release server. }

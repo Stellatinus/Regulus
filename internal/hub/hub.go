@@ -376,19 +376,20 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.agents.files = stager
 	h.updates = update.New(update.Options{
-		ApplyDir: applyDir,
-		Postgres: cfg.Storage().IsPostgres(),
-		DB:       db,
-		ReadDB:   store.Read,
-		Log:      log.With("component", "updates"),
-		Source:   src,
-		Stager:   stager,
-		Verifier: ver,
-		Audit:    authn,
-		Version:  h.version,
-		GOOS:     runtime.GOOS,
-		GOARCH:   runtime.GOARCH,
-		Enabled:  cfg.Updates.Check,
+		ApplyDir:   applyDir,
+		Postgres:   cfg.Storage().IsPostgres(),
+		DB:         db,
+		ReadDB:     store.Read,
+		Log:        log.With("component", "updates"),
+		Source:     src,
+		Stager:     stager,
+		Verifier:   ver,
+		Audit:      authn,
+		Version:    h.version,
+		GOOS:       runtime.GOOS,
+		GOARCH:     runtime.GOARCH,
+		Enabled:    cfg.Updates.Check,
+		CheckEvery: cfg.Updates.CheckEvery,
 		// The helper's policy, read here only to spare a download and a request
 		// it would refuse (#378). The file is meant to be readable by the hub's
 		// user; when it is not (root-only, or it does not parse) the hub judges

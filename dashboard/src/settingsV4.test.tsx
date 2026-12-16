@@ -260,8 +260,9 @@ describe("Settings of design V4", () => {
     expect(await screen.findByRole("heading", { name: "Automatic updates of Regulus and channel" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Automatic updates of apt packages" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Automatic updates of the system (Ubuntu)" })).toBeInTheDocument();
-    // The interval of the hub's check is fixed today; Check now works.
-    expect(screen.getByRole("combobox", { name: "How often to look for updates" })).toBeDisabled();
+    // The interval of the hub's check is written as hours and minutes (#686); Check now works.
+    expect(screen.getByRole("spinbutton", { name: "hours" })).toBeEnabled();
+    expect(screen.getByRole("spinbutton", { name: "minutes" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
     // The two new cards are drawn and disabled, and have no channel.
     expect(screen.getByRole("switch", { name: "Apply apt updates automatically" })).toBeDisabled();
