@@ -18,3 +18,15 @@ body:
     attributes:
       label: Done when
       description: How we will know it works.
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Effort
+      description: "Required. It becomes the label `effort: <value>` on the issue. low = about 20 fit in one batch, medium = about 5, high = done alone, testing = a check on a real machine."
+      options:
+        - low
+        - medium
+        - high
+        - testing
+    validations:
+      required: true

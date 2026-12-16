@@ -1,0 +1,32 @@
+name: Effort label
+
+# Every issue carries one effort label (docs/decisions/project/governance/2026-12-16-effort-label-required.md).
+# The issue forms ask for it; this gives the issue the label from the answer, and
+# asks once when an issue (a blank one, or one from the API) has none.
+# It runs no code of the issue: the title and body reach the script as
+# environment variables only.
+
+on:
+  issues:
+    types: [opened, reopened, unlabeled]
+
+permissions:
+  issues: write
+
+jobs:
+  effort-label:
+    name: Effort label
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/effort-label.sh
+      - name: Give the issue its effort label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS: ${{ toJSON(github.event.issue.labels.*.name) }}
+        run: sh scripts/effort-label.sh
