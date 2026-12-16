@@ -27,6 +27,7 @@ Endpoints: `GET /api/auth/me`, `POST /api/auth/setup`, `POST /api/auth/login`, `
 | Create, change or delete a role | `POST /api/roles`, `PATCH`/`DELETE /api/roles/{name}` | widens what accounts may do |
 | Turn the agent listener on or off, make an enrollment token | `PUT`/`DELETE /api/agents/listener`, `POST /api/enrollment-tokens` | a machine of the attacker's enrolled as a trusted agent |
 | Revoke an agent | `DELETE /api/agents/{id}` | takes a server out of management; it must enroll again |
+| Forget a revoked agent (also the name typed, #652) | `POST /api/agents/{id}/forget` | deletes the record and the history of a server; the audit log keeps what it recorded |
 | Make and download a backup of the hub | `POST /api/backup` | the file holds the CA key and the key of the two-factor secrets (#418) |
 | Change the update settings, start a rollout, apply an update | `PUT /api/updates/settings`, `POST /api/updates/rollout`, `POST /api/updates/apply` | software installed as root on the hub or on every server |
 

@@ -3,6 +3,7 @@ import { displayName } from "../AgentList";
 import { renameAgent, revokeAgent, type Agent } from "../api";
 import { errorMessage } from "../useApiList";
 import { Button, ConfirmButton, Dialog, Field, Input } from "../components";
+import { ForgetNode } from "./ForgetNode";
 import { UninstallCommand } from "../UninstallCommand";
 import { useT } from "../i18n";
 import { NodeIcon, NODE_TYPES, naturalType, savedNodeType, setNodeType, type NodeTypeId } from "../nodeTypes";
@@ -23,6 +24,9 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
   // rename (#515): it is here now, so the pencil is the only place to manage a
   // node. Not for the hub's own server, and not for one already revoked.
   const canRevoke = canManage && agent.id !== "local" && agent.status !== "revoked";
+  // A revoked server stays in the list; it can be forgotten (#652).
+  const canForget = canManage && agent.id !== "local" && agent.status === "revoked";
+  const [forgetting, setForgetting] = useState(false);
 
   const revoke = async () => {
     setError("");
@@ -52,6 +56,7 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
   };
 
   return (
+    <>
     <Dialog
       title={t("nodes.edit.title", { name: displayName(agent) })}
       onClose={onClose}
@@ -104,6 +109,27 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
               />
             </>
           )}
+          {canForget && (
+            <>
+              <span className="ws-section-title">{t("nodes.edit.dangerForget")}</span>
+              <p className="muted">{t("servers.server.forgetNote")}</p>
+              <Button variant="danger" onClick={() => setForgetting(true)}>
+                {t("servers.server.forget")}
+              </Button>
+            </>
+          )}
     </Dialog>
+    {/* Beside the form, not in it: its own form must not submit this one. */}
+    {forgetting && (
+      <ForgetNode
+        agent={agent}
+        onClose={() => setForgetting(false)}
+        onDone={() => {
+          onSaved();
+          onClose();
+        }}
+      />
+    )}
+    </>
   );
 }

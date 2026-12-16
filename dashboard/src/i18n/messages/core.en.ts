@@ -191,6 +191,8 @@ export const core = {
   "hub.error.policy_invalid": "The policy must be off, admins or all.",
   "hub.error.agent_not_found": "The hub does not know that server.",
   "hub.error.agent_not_enrolled": "No enrolled server has this id.",
+  "hub.error.agent_not_revoked": "Only a revoked server can be forgotten: revoke it first.",
+  "hub.error.agent_forget_name": "The name typed is not the name of the server.",
   "hub.error.invalid_ttl": "The lifetime must be a duration such as 15m or 24h.",
   "hub.error.layouts_unavailable": "Saved layouts are not available on this hub.",
   "hub.error.layout_too_large": "The layout is too large to save.",

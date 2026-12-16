@@ -243,6 +243,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.alert_delivery_failed": "consegna dell'allarme non riuscita",
   "users.event.backup_restored": "ripristinato da un backup",
   "users.event.agent_enrolled": "server iscritto",
+  "users.event.agent_forget_refused": "dimenticare un server rifiutato",
+  "users.event.agent_forgotten": "server dimenticato",
   "users.event.agent_renamed": "server rinominato",
   "users.event.agent_revoked": "server revocato",
   "users.event.agents_listener_off": "server remoti disattivati",

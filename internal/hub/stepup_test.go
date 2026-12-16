@@ -28,6 +28,7 @@ func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
 		{"DELETE", "/api/agents/listener", struct{}{}},
 		{"POST", "/api/enrollment-tokens", map[string]string{"name": "db1"}},
 		{"DELETE", "/api/agents/agent-nope", struct{}{}},
+		{"POST", "/api/agents/agent-nope/forget", map[string]string{"confirm_name": "x"}},
 		{"PUT", "/api/updates/settings", map[string]string{"mode": "notify"}},
 		{"POST", "/api/updates/rollout", map[string]any{}},
 		{"POST", "/api/updates/apply", map[string]any{}},
