@@ -1,11 +1,11 @@
 import { Component, useState, type ErrorInfo, type ReactNode } from "react";
-import { addWidget, orderOf, removeWidget, setWidgetConfig, type DashboardLayout, type WidgetInstance } from "./layout";
+import { addWidget, moveWidget, orderOf, removeWidget, setWidgetConfig, type DashboardLayout, type WidgetInstance } from "./layout";
 import { useT } from "./i18n";
 import { useCan, useSession } from "./session";
 import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
 import { registry as defaultRegistry } from "./widgets";
 import { bentoSize, CORE_GROUP, widgetDescription, widgetTitle, type WidgetDefinition, type WidgetRegistry } from "./widgets/registry";
-import { BentoCard, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption } from "./components";
+import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption } from "./components";
 
 interface Props {
   registry?: WidgetRegistry;
@@ -15,7 +15,7 @@ interface Props {
 // Dashboard is the home page, drawn as design V4 draws it (#819): a welcome
 // head and a grid of cards with fixed units. Each user chooses their own
 // widgets in the picker (Customize); the choice is saved on the hub. The
-// cards have the size their widget asks for; they are not dragged or resized.
+// cards have the size their widget asks for; they are not dragged or resized; with `layout.edit` each has two buttons that move it earlier or later (#875).
 export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   const t = useT();
   const session = useSession();
@@ -25,11 +25,24 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
     onUnauthorized: session?.expired,
   });
   const [picking, setPicking] = useState(false);
+  // The last move: which card and which button, to keep the focus there, and the words for a screen reader.
+  const [moved, setMoved] = useState<{ i: string; dir: -1 | 1; said: string } | null>(null);
 
   if (loaded.status === "loading") return <p>{t("servers.loading")}</p>;
   if (loaded.status === "error") return <Notice kind="error">{t("servers.dashboard.loadError", { message: loaded.message })}</Notice>;
   const layout = loaded.layout;
   const user = session?.user;
+
+  const order = orderOf(layout);
+  const moveCard = (w: WidgetInstance, dir: -1 | 1) => {
+    const next = moveWidget(layout, w.i, dir);
+    if (next === layout) return;
+    const def = registry.get(w.type);
+    const title = def ? widgetTitle(def, t) : w.type;
+    const position = orderOf(next).findIndex((o) => o.i === w.i) + 1;
+    update(next);
+    setMoved({ i: w.i, dir, said: t("servers.dashboard.movedTo", { title, position, total: next.widgets.length }) });
+  };
 
   const customize = canEdit && (
     <Button variant="cta" onClick={() => setPicking(true)}>
@@ -57,10 +70,21 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
         </EmptyState>
       ) : (
         <BentoGrid>
-          {orderOf(layout).map((w) => (
+          {order.map((w, at) => (
             <Card
               key={w.i}
               widget={w}
+              move={
+                canEdit
+                  ? {
+                      onEarlier: () => moveCard(w, -1),
+                      onLater: () => moveCard(w, 1),
+                      canEarlier: at > 0,
+                      canLater: at < order.length - 1,
+                      focus: moved?.i === w.i ? (moved.dir < 0 ? "earlier" : "later") : undefined,
+                    }
+                  : undefined
+              }
               registry={registry}
               canEdit={canEdit}
               onRemove={() => update(removeWidget(layout, w.i))}
@@ -69,6 +93,9 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
           ))}
         </BentoGrid>
       )}
+      <p className="visually-hidden" role="status" aria-live="polite">
+        {moved?.said}
+      </p>
 
       {picking && <Picker layout={layout} registry={registry} onChange={update} onReset={reset} onClose={() => setPicking(false)} />}
     </section>
@@ -172,18 +199,25 @@ interface CardProps {
   widget: WidgetInstance;
   registry: WidgetRegistry;
   canEdit: boolean;
+  move?: Omit<CardMove, "earlierLabel" | "laterLabel">;
   onRemove: () => void;
   onConfig: (config: Record<string, unknown>) => void;
 }
 
 // Card draws one widget in the grid and isolates failures: a widget that throws
 // shows an error in its own card and leaves the rest of the dashboard alone.
-function Card({ widget, registry, canEdit, onRemove, onConfig }: CardProps) {
+function Card({ widget, registry, canEdit, move: moveProps, onRemove, onConfig }: CardProps) {
   const t = useT();
+  const name = (def: WidgetDefinition | undefined) => (def ? widgetTitle(def, t) : widget.type);
+  const move: CardMove | undefined = moveProps && {
+    ...moveProps,
+    earlierLabel: t("servers.dashboard.moveEarlier", { title: name(registry.get(widget.type)) }),
+    laterLabel: t("servers.dashboard.moveLater", { title: name(registry.get(widget.type)) }),
+  };
   const def = registry.get(widget.type);
   if (!def) {
     return (
-      <BentoCard title={t("servers.dashboard.unavailable")} span={4} height={1} label={t("servers.dashboard.unavailable")}>
+      <BentoCard title={t("servers.dashboard.unavailable")} span={4} height={1} move={move} label={t("servers.dashboard.unavailable")}>
         <p>
           {t("servers.dashboard.notInstalledBefore")} <code>{widget.type}</code> {t("servers.dashboard.notInstalledAfter")}
         </p>
@@ -207,6 +241,7 @@ function Card({ widget, registry, canEdit, onRemove, onConfig }: CardProps) {
       color={group.color}
       openHref={def.openHref ?? "#/servers"}
       openLabel={t("servers.dashboard.open")}
+      move={move}
       label={title}
     >
       <WidgetBoundary key={widget.i} title={title}>
