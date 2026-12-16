@@ -2,6 +2,8 @@ package apps
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -346,7 +348,7 @@ func fakeGitHub(t *testing.T, private bool, tree string, files map[string]string
 	})
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return &GitHub{APIBase: srv.URL, RawBase: srv.URL}
+	return &GitHub{APIBase: srv.URL, RawBase: srv.URL, Images: fakeImages{}}
 }
 
 func TestGitHubAnalyze(t *testing.T) {
@@ -412,4 +414,15 @@ func TestGitHubAnalyzeRefusals(t *testing.T) {
 	if _, err := (&GitHub{}).Analyze(ctx, "https://example.com/a/b"); code(err) != ErrGitHubURL {
 		t.Errorf("wrong host: %v", err)
 	}
+}
+
+// fakeImages resolves every image to a digest made from its name, so the tests
+// of the repository reader never reach a real registry.
+type fakeImages struct{}
+
+func (fakeImages) ResolveImage(_ context.Context, image string) ImageResolution {
+	sum := sha256.Sum256([]byte(image))
+	d := "sha256:" + hex.EncodeToString(sum[:])
+	name, _, _ := strings.Cut(image, ":")
+	return ImageResolution{Status: ImageResolved, Image: image, Registry: "ghcr.io", Repository: name, Digest: d, Pinned: name + "@" + d, ReadAt: "2026-12-16T10:00:00Z"}
 }

@@ -1,5 +1,6 @@
 import { useT } from "../../i18n";
 import { Button, Field, Input } from "../../components";
+import { ImageReadout } from "./ImageReadout";
 import { DescribeInput, PrivateFlag, RemoveButton, ServiceLabel } from "./EnvRows";
 import type { Builder } from "./useBuilder";
 
@@ -23,9 +24,12 @@ export function SettingsCards({ b }: { b: Builder }) {
           {t("apps.automated.package")}
         </span>
         {images.map((r) => (
-          <Field key={r.id} id={`f-${r.id}`} label={<>{t("apps.automated.image")}<ServiceLabel row={r} multi={multi} /></>} hint={r.required && r.value.trim() === "" ? t("apps.automated.image.needed") : undefined}>
-            <Input mono type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} />
-          </Field>
+          <div key={r.id}>
+            <Field id={`f-${r.id}`} label={<>{t("apps.automated.image")}<ServiceLabel row={r} multi={multi} /></>} hint={r.required && r.value.trim() === "" ? t("apps.automated.image.needed") : undefined}>
+              <Input mono type="text" value={r.value} placeholder="ghcr.io/org/app:1.0" spellCheck={false} aria-invalid={r.required && r.value.trim() === ""} onChange={(e) => patch(r.id, { value: e.target.value })} onBlur={() => void b.resolveImage(r.id)} />
+            </Field>
+            <ImageReadout info={b.images[r.id]} busy={b.resolving === r.id} />
+          </div>
         ))}
         {ports.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 12 }}>{t("apps.automated.noPorts")}</p>}
         {ports.map((r) => (

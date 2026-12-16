@@ -61,6 +61,9 @@ type GitHub struct {
 	Client  *http.Client
 	APIBase string
 	RawBase string
+	// Images resolves the image of each service to a digest (#1183). Nil
+	// reads the real registries.
+	Images ImageResolver
 }
 
 var nameRE = regexp.MustCompile(`^[A-Za-z0-9_.\-]{1,100}$`)
@@ -342,6 +345,11 @@ func (g *GitHub) Analyze(ctx context.Context, rawURL string) (*Analysis, error) 
 	if err != nil {
 		return nil, aerr(ErrGitHubCompose, "%s", err.Error())
 	}
+	var images ImageResolver = &Registry{}
+	if g.Images != nil {
+		images = g.Images
+	}
+	ResolveAnalysis(ctx, a, images)
 	if len(composes) > 1 {
 		other := strings.Join(composes[1:], ", ")
 		a.Notes = append(a.Notes, Note{Level: LevelInfo, Code: NoteOtherCompose, Message: "other Compose files were not read: " + other, Args: map[string]string{"files": other, "used": composes[0]}})

@@ -2967,6 +2967,25 @@ export interface AutomatedComponent {
   volumes: string[];
   networks: string[];
   depends_on: string[];
+  // What the registry said about the image (#1183); absent from an older hub.
+  image_resolution?: ImageResolution;
+}
+
+// The image of a service, read from its registry by the hub. A digest is only
+// ever one the registry gave: "not_resolved" has none and says why (reason).
+export type ImageStatus = "resolved" | "checked" | "not_resolved" | "no_image";
+
+export interface ImageResolution {
+  status: ImageStatus;
+  image?: string;
+  registry?: string;
+  repository?: string;
+  tag?: string;
+  digest?: string;
+  // registry/repository@digest, what gets installed.
+  pinned?: string;
+  read_at?: string;
+  reason?: string;
 }
 
 export interface AutomatedNote {
@@ -3010,6 +3029,11 @@ export interface AutomatedRender extends AppsCheck {
 // The hub reads the repository; nothing is written on any machine.
 export const analyzeAutomatedApp = (url: string, signal?: AbortSignal) =>
   request<AutomatedAnalysis>("POST", "/api/apps/automated/analyze", { url }, signal);
+
+// An image typed by the person is resolved the same way as the repository's
+// (#1183); nothing is written on any machine.
+export const resolveAutomatedImage = (image: string, signal?: AbortSignal) =>
+  request<ImageResolution>("POST", "/api/apps/automated/image", { image }, signal);
 
 // The values go into the template; the file is checked as a custom app on the chosen server.
 export const renderAutomatedApp = (

@@ -2,8 +2,8 @@
 
 - **Status:** decided (reworked against the principles, 2026-12-15)
 - **Issues:** #815, #810
-- **Date:** 2026-12-15
-- **Principles:** ECO-3, ECO-4, SEC-8, ARCH-8, ARCH-3, UX-2
+- **Date:** 2026-12-15 (resolution implemented in #1183, 2026-12-16)
+- **Principles:** ECO-3, ECO-4, SEC-8, ARCH-8, ARCH-3, UX-2, ENG-6
 - **Replaces:** the decision of 2026-12-14 on #815, "use the release image if one exists, otherwise build locally"
 
 The question of #815 was how an automated app ([#810](0810-automated-apps-read-hub-installed-as-custom-app.md)) is made runnable when the repository's Compose file only has `build:`: build from the GitHub source on the node, or take the project's release image. The first answer, "release image if there is one, otherwise build locally", could not be kept: **the second half contradicts ECO-3** (a workload never gets builds, and images are pinned by digest).
@@ -18,7 +18,15 @@ The question of #815 was how an automated app ([#810](0810-automated-apps-read-h
 
 ## What this changes in the code and in the documents
 
-Nothing in the code changes now: today an automated app of a service that only builds already gets a required image field, and an image without a digest is a warning. What is still to do is a separate issue: **resolve the image of an automated app to a digest** (the registry reader, the display, the refusal of an image that cannot be resolved), filed as [#1183](https://github.com/Stellatinus/Regulus/issues/1183), the follow-up of this decision. [`docs/apps.md`](../../../apps.md#automated-apps-810) is updated to say that builds are refused and why.
+Done in [#1183](https://github.com/Stellatinus/Regulus/issues/1183) (`internal/apps/registry.go`, `POST /api/apps/automated/analyze` and `POST /api/apps/automated/image`, the builder):
+
+- **The reader asks the registry itself and computes the digest itself.** It takes the sha256 of the manifest bytes it received and, when the registry also sends `Docker-Content-Digest`, refuses an answer where the two differ (SEC-8: the digest is of the exact bytes read, never copied from a header or a guess). A digest the person gives is checked the same way: the registry must return those bytes.
+- **Bounds (ENG-6):** 10 seconds a request, 45 seconds and 20 images an analysis (the rest are answered "too many images", not read), 4 MiB a manifest, 64 KiB a token, at most 3 redirects and only https.
+- **Only public images, no credential.** A registry that asks for an account answers `auth_required`; credentials for private registries belong to #512, not here. The hub does not connect to loopback, private or link-local addresses, so an image typed by the person cannot make the hub read its own network (ARCH-3).
+- **A failure is "not resolved" with a reason, never a digest (UX-2).** The image then stays as written and the validator of a custom app warns that a tag moves; Regulus does not refuse the app for it, because an automated app is never stricter or looser than a custom one (ECO-4) and a custom app with a tag is a warning today.
+- **A service with only `build:`** gets the status `no_image`: the image field is required and empty, nothing is built, the builder says why, and the Hybrid box says it is not available for this project.
+
+[`docs/apps.md`](../../../apps.md#automated-apps-810) is updated to say that builds are refused and why, and how the digest is resolved.
 
 ## Rejected
 

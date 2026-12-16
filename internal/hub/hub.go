@@ -836,6 +836,10 @@ type Deps struct {
 	// AppsSource reads a public GitHub repository for an automated app
 	// (POST /api/apps/automated/analyze). May be nil: the real GitHub is used.
 	AppsSource AppsAnalyzer
+	// AppsImages resolves an image typed in the automated app builder to a
+	// digest (POST /api/apps/automated/image, #1183). May be nil: the real
+	// registries are read.
+	AppsImages AppsImageResolver
 	// Version is the version the hub was built with. The enrollment answer
 	// carries it when it is a release, so a new agent installs the same one.
 	Version string
@@ -996,6 +1000,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps, policy, cat)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRuntimeInstallHandler(d.Apps))))},
 		{pattern: "POST /api/apps/automated/analyze", handler: need(auth.PermAppsManage, auth.RequireJSON(appsAnalyzeHandler(d.AppsSource)))},
+		{pattern: "POST /api/apps/automated/image", handler: need(auth.PermAppsManage, auth.RequireJSON(appsImageHandler(d.AppsImages)))},
 		{pattern: "POST /api/apps/automated/render", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRenderHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom/check", handler: need(auth.PermAppsManage, auth.RequireJSON(appsCheckHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsCustomInstallHandler(d.Apps))))},

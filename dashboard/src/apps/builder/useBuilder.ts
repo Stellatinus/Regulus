@@ -3,6 +3,8 @@ import {
   analyzeAutomatedApp,
   installCustomApp,
   renderAutomatedApp,
+  resolveAutomatedImage,
+  type ImageResolution,
   type AutomatedAnalysis,
   type AutomatedRender,
 } from "../../api";
@@ -31,6 +33,9 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
   const [result, setResult] = useState<AutomatedRender | null>(null);
   const [working, setWorking] = useState<"analyze" | "render" | "install" | null>(null);
   const [error, setError] = useState<{ text: string; output: string } | null>(null);
+  // What the registry said about each image field, by field id (#1183).
+  const [images, setImages] = useState<Record<string, ImageResolution>>({});
+  const [resolving, setResolving] = useState<string | null>(null);
   const extraN = useRef(0);
 
   const nameOK = NAME_RE.test(name);
@@ -41,6 +46,8 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
   const patch = (id: string, change: Partial<Row>) => {
     setDoc(null);
     setResult(null);
+    // A changed image is no longer the one that was read.
+    if (change.value !== undefined) setImages((m) => (id in m ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)) : m));
     setRows((list) => list.map((r) => (r.id === id ? { ...r, ...change } : r)));
   };
   const remove = (r: Row) => (r.extra ? setRows((list) => list.filter((x) => x.id !== r.id)) : patch(r.id, { removed: true }));
@@ -53,14 +60,39 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
     try {
       const a = await analyzeAutomatedApp(repoAddress(repo, branch, folder));
       setAnalysis(a);
+      setImages(imageReadings(a));
       setRows(a.fields.map((f) => ({ ...metaFieldOf(f), required: f.required })));
       if (!name) setName(defaultName(a.source.repo));
     } catch (err) {
       setAnalysis(null);
+      setImages({});
       setRows([]);
       setError(appsErrorText(t, err));
     }
     setWorking(null);
+  };
+
+  // resolveImage reads the image the person typed from its registry; a digest
+  // that comes back replaces the tag in the field, because the digest is what
+  // gets installed. Nothing is made up: an unreadable registry says so.
+  const resolveImage = async (id: string) => {
+    const row = rows.find((r) => r.id === id);
+    const value = row?.value.trim() ?? "";
+    if (!row || value === "" || id in images) return;
+    setResolving(id);
+    try {
+      const res = await resolveAutomatedImage(value);
+      if (res?.status) {
+        setImages((m) => ({ ...m, [id]: res }));
+        if ((res.status === "resolved" || res.status === "checked") && res.pinned) {
+          setDoc(null);
+          setRows((list) => list.map((r) => (r.id === id && r.value.trim() === value ? { ...r, value: res.pinned as string } : r)));
+        }
+      }
+    } catch {
+      setImages((m) => ({ ...m, [id]: { status: "not_resolved", image: value, reason: "unreachable" } }));
+    }
+    setResolving(null);
   };
 
   const sourceText = () => (analysis ? `${analysis.source.url}@${analysis.source.ref}` : "");
@@ -132,9 +164,22 @@ export function useBuilder(node: string, onInstalled: (meta: AutomatedMeta) => v
     repo, setRepo, branch, setBranch, folder, setFolder,
     webPort, setWebPort: (v: string) => { setDoc(null); setWebPort(v); },
     webPath, setWebPath: (v: string) => { setDoc(null); setWebPath(v); },
+    images, resolving, resolveImage,
     analysis, live, missing, services, view, setView, doc, result, working, error,
     nameOK, busy, canInstall, patch, remove, analyze, showDocument, install, addVariable,
   };
 }
 
 export type Builder = ReturnType<typeof useBuilder>;
+
+// imageReadings is what the hub read about the image of each service, by the id
+// of the field that holds it.
+function imageReadings(a: AutomatedAnalysis): Record<string, ImageResolution> {
+  const out: Record<string, ImageResolution> = {};
+  for (const f of a.fields) {
+    if (f.kind !== "image") continue;
+    const info = a.components.find((c) => c.service === f.service)?.image_resolution;
+    if (info) out[f.id] = info;
+  }
+  return out;
+}

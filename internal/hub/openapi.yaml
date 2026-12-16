@@ -3011,6 +3011,39 @@ paths:
           description: GitHub's limit of requests was reached; `code` is `github_rate_limited`.
         "502":
           description: GitHub did not answer as expected; `code` is `github_unavailable`.
+  /api/apps/automated/image:
+    post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Resolve an image typed in the automated app builder to a digest (needs apps.manage)
+      description: |
+        The hub reads the image's registry (anonymously, over https, with timeouts and
+        a size bound) and answers with the digest of the manifest it received. A
+        digest in the reference is checked as it is. When the registry cannot be read
+        the answer is still `200`, with `status` `not_resolved`, a `reason` and no
+        digest. Nothing is written. See docs/apps.md, "Automated apps".
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: { type: string }
+              additionalProperties: false
+      responses:
+        "200":
+          description: What the registry said.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImageResolution" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/apps/automated/render:
     post:
       x-regulus-permission:
@@ -5769,6 +5802,19 @@ components:
         service: { type: string }
         message: { type: string, description: English text. }
         args: { type: object, additionalProperties: { type: string } }
+    ImageResolution:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [resolved, checked, not_resolved, no_image] }
+        image: { type: string }
+        registry: { type: string }
+        repository: { type: string }
+        tag: { type: string }
+        digest: { type: string, description: "sha256:<64 hex>, computed from the manifest bytes read; absent unless resolved or checked" }
+        pinned: { type: string, description: "name@digest, what gets installed" }
+        read_at: { type: string, format: date-time }
+        reason: { type: string, description: "why it is not resolved (bad_reference, address_not_allowed, unreachable, not_found, auth_required, too_large, unreadable, digest_mismatch, too_many_images, no_image)" }
     AutomatedAnalysis:
       type: object
       properties:
@@ -5796,6 +5842,7 @@ components:
               volumes: { type: array, items: { type: string } }
               networks: { type: array, items: { type: string } }
               depends_on: { type: array, items: { type: string } }
+              image_resolution: { $ref: "#/components/schemas/ImageResolution" }
         fields:
           type: array
           items:
