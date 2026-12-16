@@ -1566,6 +1566,8 @@ export interface NtfyChannelInput {
   token?: string;
   minimal: boolean;
   allowHttp?: boolean;
+  // The kinds of event the channel takes: "alerts", "automations".
+  events?: string[];
 }
 
 export const fetchAlertChannels = (signal?: AbortSignal) =>
@@ -1576,6 +1578,7 @@ export const createNtfyChannel = (in_: NtfyChannelInput) =>
     name: in_.name,
     kind: "ntfy",
     language: in_.language,
+    events: in_.events,
     ntfy: {
       server: in_.server,
       topic: in_.topic || undefined,

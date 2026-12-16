@@ -77,6 +77,7 @@ export function NotificationsSettings() {
           {channels.map((c) => (
             <li key={c.id}>
               <strong>{c.name}</strong> · {t(`settings.notify.kind.${c.kind}`)} · {t(c.enabled ? "settings.notify.on" : "settings.notify.off")}
+              {c.events.includes("automations") && <> · {t("settings.notify.event.automations")}</>}
               {c.ntfy?.minimal && <> · {t("settings.notify.minimal")}</>}
               <DialogActions>
                 <Button
@@ -135,7 +136,7 @@ export function NotificationsSettings() {
             setError("");
             setBusy("form");
             try {
-              const made = await createNtfyChannel(values);
+              const made = await createNtfyChannel({ ...values, events: [...(values.alerts ? ["alerts"] : []), ...(values.automations ? ["automations"] : [])] });
               setAdding(false);
               if (made.generated_topic) setTopicOf({ name: made.name, server: values.server, topic: made.generated_topic });
               await load();
@@ -181,14 +182,17 @@ interface NtfyValues {
   token: string;
   minimal: boolean;
   allowHttp: boolean;
+  alerts: boolean;
+  automations: boolean;
 }
 
 function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: string; onCancel: () => void; onSubmit: (v: NtfyValues) => Promise<void> }) {
   const t = useT();
-  const [v, setV] = useState<NtfyValues>({ name: "", language: "en", server: "https://", topic: "", token: "", minimal: false, allowHttp: false });
+  const [v, setV] = useState<NtfyValues>({ name: "", language: "en", server: "https://", topic: "", token: "", minimal: false, allowHttp: false, alerts: true, automations: false });
   // The second step an http address needs: typing the word again.
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState("");
+  const [noEvent, setNoEvent] = useState(false);
   const set = <K extends keyof NtfyValues>(k: K, value: NtfyValues[K]) => setV((x) => ({ ...x, [k]: value }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -199,6 +203,11 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
       setConfirming(true);
       return;
     }
+    if (!v.alerts && !v.automations) {
+      setNoEvent(true);
+      return;
+    }
+    setNoEvent(false);
     void onSubmit({ ...v, name: v.name.trim(), server, topic: v.topic.trim(), token: v.token.trim(), allowHttp: confirming });
   };
   if (confirming) {
@@ -242,6 +251,11 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
             ]}
           />
         </Field>
+        <Field label={t("settings.notify.events")}>
+          <Checkbox checked={v.alerts} onChange={(e) => set("alerts", e.target.checked)} label={t("settings.notify.event.alerts")} />
+          <Checkbox checked={v.automations} onChange={(e) => set("automations", e.target.checked)} label={t("settings.notify.event.automations")} />
+        </Field>
+        {noEvent && <Notice kind="error">{t("settings.notify.eventNone")}</Notice>}
         <Checkbox checked={v.minimal} onChange={(e) => set("minimal", e.target.checked)} label={t("settings.notify.minimalLabel")} />
     </Dialog>
   );

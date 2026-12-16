@@ -8,6 +8,11 @@
 // event it takes, so alerts can go to a mailing list and a failover message to
 // a phone.
 //
+// The kinds of event a channel takes are alerts and automations (the `notify`
+// action, #1171: AutomationMessage and Dispatcher.SendAutomation); the detail
+// of an automation message is never logged and a minimal ntfy channel shows
+// none of it.
+//
 // What it does: stores the channels with their secrets encrypted with a key
 // derived from secret.key (Store); takes a Message from the hub without ever
 // blocking the caller (Dispatcher.Send puts it in a bounded queue); delivers it
