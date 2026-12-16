@@ -40,6 +40,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `FlowCard`, `FlowList`, `FlowStrip`, `FlowChip`, `FlowArrow` | the list of automations (V4 `.auto-card`): a row with a name, a badge, a mono meta line, a strip of chips (`variant` trigger, requires, action) and the actions; `paused` dims it |
 | `FlowCanvas`, `FlowNode`, `FlowConnector` | the dotted board of the flow and its boxes (`variant` trigger, requires, action; `mono` for the detail; `joined` draws the connector above); colours are tokens, the board has `--canvas` and `--canvas-dot` |
 | `EditorShell`, `EditorAside`, `EditorPanel`, `EditorBar`, `StepCard` | an editor: the form and its preview side by side (`EditorShell` is a form with `onSubmit`), the framed column, a heading line with one action, one numbered step with its remove button |
+| `LogViewer` | the last lines of a log, followed: `lines` (`text`, optional `time` and `level` info/warn/error), `label`, a `follow` switch (`followLabel`, `onFollowChange`; scrolling up by hand turns it off), `empty`, `levelLabels` for screen readers; the list is a focusable `role="log"` region scrolled with the keyboard; the page fetches and keeps the last lines, the viewer shows them (the app page, #1119) |
 | `SecurityMeter` | the state line of the security card, with a switch |
 
 `guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header, a status badge, a table, tabs, a dialog button row, a `<label>`, an `<input>`, a `<select>` or a `<textarea>`.
