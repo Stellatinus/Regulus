@@ -1,0 +1,59 @@
+/* The log viewer (LogViewer): the last log lines in a scrolling list, with a follow switch. */
+.log-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.log-viewer-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.log-viewer-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.log-viewer-list {
+  max-height: 22rem;
+  overflow: auto;
+  padding: 8px 10px;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.log-line {
+  display: flex;
+  gap: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.log-line.warn .log-text {
+  color: var(--warn);
+}
+
+.log-line.error .log-text {
+  color: var(--crit);
+}
+
+.log-time {
+  flex: none;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-viewer-empty {
+  margin: 0;
+  color: var(--muted);
+}

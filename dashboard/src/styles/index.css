@@ -18,4 +18,5 @@
 @import "./command.css"; /* Read-only command with a Copy button. */
 @import "./error-boundary.css"; /* Last-resort error screen (RootBoundary). */
 @import "./step-up.css"; /* Step-up dialog (StepUp.tsx). */
+@import "./log-viewer.css"; /* The log viewer: last lines and a follow switch. */
 @import "./settings-card.css"; /* Title-row action, copyable command, settings card additions. */

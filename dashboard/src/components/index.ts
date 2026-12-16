@@ -29,3 +29,4 @@ export { BentoGrid, BentoCard } from "./Bento";
 export { WidgetGroup, WidgetOption } from "./WidgetOption";
 export { SelectBox, BulkBar, ProgressBar } from "./Bulk";
 export { FlowCard, FlowList, FlowStrip, FlowArrow, FlowChip, FlowCanvas, FlowNode, FlowConnector, EditorShell, EditorAside, EditorPanel, EditorBar, StepCard, type FlowVariant } from "./Flow";
+export { LogViewer, type LogLine, type LogLevel } from "./LogViewer";
