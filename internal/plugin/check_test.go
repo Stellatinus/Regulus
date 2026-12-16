@@ -147,3 +147,14 @@ func TestCheckAcceptsTheExamplePlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// plugin check is about a new manifest: an agent component is refused, with
+// the key.
+func TestCheckRefusesAnAgentComponent(t *testing.T) {
+	dir := checkDir(t, strings.Replace(checkManifest, "components:\n", "components:\n  agent:\n    command: bin/hello\n", 1))
+	_, err := Check(dir, CheckOptions{CoreVersion: "0.4.0"})
+	var ce *CheckError
+	if !errors.As(err, &ce) || ce.Key != "components.agent" || !errors.Is(err, ErrAgentComponent) {
+		t.Fatalf("err = %v", err)
+	}
+}

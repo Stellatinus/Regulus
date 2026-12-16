@@ -9,8 +9,6 @@ description: An example plugin. It counts its starts in its data directory and s
 api: 1
 requires: ">=0.0.0"
 components:
-  agent:
-    command: bin/example-hello
   hub:
     command: bin/example-hello
   ui:

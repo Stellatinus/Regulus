@@ -162,6 +162,9 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	allReqs := make([]Requirement, 0, len(found))
 	for _, f := range found {
 		allReqs = append(allReqs, RequirementOf(f.Manifest))
+		for _, w := range f.Manifest.Warnings() {
+			s.Log.Warn("a plugin manifest has something that is ignored", "plugin", f.Manifest.ID, "version", f.Manifest.Version, "warning", w)
+		}
 	}
 	var wg sync.WaitGroup
 	for _, f := range found {

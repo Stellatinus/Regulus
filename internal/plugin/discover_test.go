@@ -136,3 +136,16 @@ func TestSourceRecordIsBounded(t *testing.T) {
 		t.Fatal("a link was followed")
 	}
 }
+
+// An installed plugin with an agent component is still found (UPD-4).
+func TestDiscoverKeepsAnInstalledAgentComponent(t *testing.T) {
+	root := t.TempDir()
+	writeManifest(t, filepath.Join(root, "docker"), agentManifest)
+	found, problems, err := Discover(root)
+	if err != nil || len(problems) != 0 || len(found) != 1 {
+		t.Fatalf("found=%v problems=%v err=%v", found, problems, err)
+	}
+	if len(found[0].Manifest.Warnings()) != 1 {
+		t.Errorf("no warning: %+v", found[0].Manifest)
+	}
+}

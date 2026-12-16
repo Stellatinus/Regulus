@@ -77,8 +77,9 @@ func Discover(dir string) ([]Found, []Problem, error) {
 	return found, problems, nil
 }
 
-// ReadManifestDir reads and parses the plugin.yaml of dir, without checking
-// the files it names (Check does that).
+// ReadManifestDir reads and parses the plugin.yaml of a plugin that is
+// already on the machine (ParseInstalledManifest: an agent component is
+// tolerated), without checking the files it names (Check does that).
 func ReadManifestDir(dir string) (Manifest, error) {
 	return readManifest(filepath.Join(dir, ManifestName))
 }
@@ -96,5 +97,5 @@ func readManifest(p string) (Manifest, error) {
 		return Manifest{}, err
 	}
 	defer func() { _ = f.Close() }()
-	return ParseManifest(f)
+	return ParseInstalledManifest(f)
 }
