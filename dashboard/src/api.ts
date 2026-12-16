@@ -371,6 +371,8 @@ const HUB_ERROR_CODES = new Set([
   "agent_not_found",
   "token_not_found",
   "agent_not_enrolled",
+  "agent_not_revoked",
+  "agent_forget_name",
   "invalid_ttl",
   "layouts_unavailable",
   "layout_too_large",
@@ -760,6 +762,14 @@ export const shutDownNode = (
 
 export const revokeAgent = (id: string) =>
   request<void>("DELETE", `/api/agents/${encodeURIComponent(id)}`, {});
+
+// forgetAgent removes a revoked server from the hub (#652). It needs the
+// password again (step-up) and the server's name, typed to confirm; the hub
+// checks both. The history of the server's disks stays, detached from it.
+export const forgetAgent = (id: string, confirmName: string) =>
+  request<void>("POST", `/api/agents/${encodeURIComponent(id)}/forget`, {
+    confirm_name: confirmName,
+  });
 
 // One of the hub's certificates and when it ends (see GET /api/certificates).
 export interface CertificateEnd {

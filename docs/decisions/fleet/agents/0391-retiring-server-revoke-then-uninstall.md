@@ -1,6 +1,6 @@
 # Retiring a server: revoke, then uninstall (#391)
 
-- **Status:** decided
+- **Status:** partly superseded: forgetting a revoked server was decided in [#652](0652-forget-a-revoked-server.md)
 - **Issues:** #391
 - **Date:** 2026-12-01 (first in git history)
 - **Principles:** ARCH-3, ECO-5, UX-7, SEC-12, ENG-1

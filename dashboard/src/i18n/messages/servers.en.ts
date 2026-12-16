@@ -73,6 +73,13 @@ export const servers = {
   "servers.server.revoke": "Revoke this server",
   "servers.server.revokeConfirm": "Revoke {name}? It will be disconnected and can never connect again.",
   "servers.server.revokeYes": "Revoke the server",
+  // Forgetting a revoked server (#652).
+  "servers.server.forget": "Forget this server",
+  "servers.server.forgetNote": "A revoked server stays in the list with its history. Forgetting it removes it from the list for good, with its charts, alerts and inventory. The history of its disks stays, shown as a forgotten server, so a disk that moved is still explained, and the audit log is not changed. The same name can be added again with a new token.",
+  "servers.server.forgetTitle": "Forget {name}?",
+  "servers.server.forgetBody": "This cannot be undone. Your password is asked again.",
+  "servers.server.forgetTypeName": "Type the server's name, {name}, to confirm",
+  "servers.server.forgetYes": "Forget the server",
   // The node role (docs/glossary.md): the hub's own server is the hub, every other one is an agent.
   "servers.server.revokeNote": "Revoking takes this server away from the hub: it is disconnected and can never connect again. It does not uninstall anything: the agent stays on the machine and stops retrying. To remove it, run this on the server:",
   "servers.server.uninstallCopy": "Copy the command",

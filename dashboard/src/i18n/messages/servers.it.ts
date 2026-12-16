@@ -69,6 +69,13 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.server.revoke": "Revoca questo server",
   "servers.server.revokeConfirm": "Revocare {name}? Verrà disconnesso e non potrà mai più connettersi.",
   "servers.server.revokeYes": "Revoca il server",
+  // Dimenticare un server revocato (#652).
+  "servers.server.forget": "Dimentica questo server",
+  "servers.server.forgetNote": "Un server revocato resta nell'elenco con la sua storia. Dimenticarlo lo toglie dall'elenco per sempre, con i suoi grafici, gli avvisi e l'inventario. La storia dei suoi dischi resta, mostrata come server dimenticato, così un disco che si è spostato è ancora spiegato, e il registro di audit non cambia. Lo stesso nome si può aggiungere di nuovo con un nuovo token.",
+  "servers.server.forgetTitle": "Dimenticare {name}?",
+  "servers.server.forgetBody": "L'operazione non si può annullare. Ti verrà chiesta di nuovo la password.",
+  "servers.server.forgetTypeName": "Scrivi il nome del server, {name}, per confermare",
+  "servers.server.forgetYes": "Dimentica il server",
   "servers.server.revokeNote": "Revocare toglie questo server all'hub: viene scollegato e non potrà mai più connettersi. Non disinstalla nulla: l'agente resta sulla macchina e smette di riprovare. Per rimuoverlo, esegui questo sul server:",
   "servers.server.uninstallCopy": "Copia il comando",
   "servers.server.uninstallCommand": "Comando di disinstallazione",

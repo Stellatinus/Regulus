@@ -34,6 +34,7 @@ type FleetControl interface {
 	PendingEnrollments(ctx context.Context) ([]fleet.PendingToken, error)
 	RevokeEnrollment(ctx context.Context, by, id string) error
 	RevokeAgent(ctx context.Context, by, id string) error
+	ForgetAgent(ctx context.Context, by, id, confirmName string) error
 	RenameAgent(ctx context.Context, by, id, name string) error
 	AgentListener(ctx context.Context) (AgentListener, error)
 	EnableAgents(ctx context.Context, by string, port int) (AgentListener, error)

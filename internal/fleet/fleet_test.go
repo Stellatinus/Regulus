@@ -3,6 +3,7 @@ package fleet
 import (
 	"context"
 	"crypto/x509"
+	"database/sql"
 	"errors"
 	"strings"
 	"sync"
@@ -526,5 +527,73 @@ func TestARenewalWithABadRequestChangesNothing(t *testing.T) {
 	}
 	if err := s.Authorize(ctx, id, serial); err != nil {
 		t.Errorf("the certificate changed: %v", err)
+	}
+}
+
+func TestForgetRemovesOnlyARevokedServerAndOnlyWhole(t *testing.T) {
+	s, a := newService(t)
+	ctx := context.Background()
+	enroll := func(name string) string {
+		token, _, err := s.CreateToken(ctx, "admin", name, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Enroll(ctx, "10.0.0.1:1", token, csr(t), "host-"+name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.AgentID
+	}
+	id := enroll("web1")
+
+	if err := s.Forget(ctx, "admin", "agent-unknown", "x", nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown: err = %v", err)
+	}
+	if err := s.Forget(ctx, "admin", id, "web1", nil); !errors.Is(err, ErrNotRevoked) {
+		t.Errorf("not revoked: err = %v", err)
+	}
+	if err := s.Revoke(ctx, "admin", id); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Forget(ctx, "admin", id, "host-web1", nil); !errors.Is(err, ErrForgetName) {
+		t.Errorf("the host name while a name is set: err = %v", err)
+	}
+
+	// The detacher fails: nothing is forgotten.
+	boom := errors.New("boom")
+	if err := s.Forget(ctx, "admin", id, "web1", func(context.Context, *sql.Tx, string, string) error { return boom }); !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want the detacher's", err)
+	}
+	if list, _ := s.Agents(ctx); len(list) != 1 {
+		t.Fatalf("a failed forget removed the server: %+v", list)
+	}
+
+	var gotID, gotDetached string
+	if err := s.Forget(ctx, "admin", id, "WEB1", func(_ context.Context, _ *sql.Tx, id, d string) error { gotID, gotDetached = id, d; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if gotID != id || gotDetached != DetachedID(id) || !IsDetachedID(gotDetached) || IsDetachedID(id) {
+		t.Errorf("detacher got %q and %q", gotID, gotDetached)
+	}
+	if list, _ := s.Agents(ctx); len(list) != 0 {
+		t.Fatalf("agents = %+v", list)
+	}
+	if err := s.Forget(ctx, "admin", id, "web1", nil); !errors.Is(err, ErrNotFound) {
+		t.Errorf("twice: err = %v", err)
+	}
+	if n := strings.Count(a.text(), EventAgentForgotten); n != 1 {
+		t.Errorf("forget audited %d times:\n%s", n, a.text())
+	}
+	if n := strings.Count(a.text(), EventAgentForgetFailed); n != 2 {
+		t.Errorf("refusals audited %d times, want 2:\n%s", n, a.text())
+	}
+	// A server with no name is confirmed with its host name, then its id.
+	id2 := enroll("")
+	_ = s.Revoke(ctx, "admin", id2)
+	if err := s.Forget(ctx, "admin", id2, id2, nil); !errors.Is(err, ErrForgetName) {
+		t.Errorf("the id while a host name is set: err = %v", err)
+	}
+	if err := s.Forget(ctx, "admin", id2, "host-", nil); err != nil {
+		t.Errorf("the host name: err = %v", err)
 	}
 }

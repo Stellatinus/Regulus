@@ -192,6 +192,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.policy_invalid": "Il criterio deve essere off, admins o all.",
   "hub.error.agent_not_found": "L'hub non conosce quel server.",
   "hub.error.agent_not_enrolled": "Nessun server registrato ha questo id.",
+  "hub.error.agent_not_revoked": "Si può dimenticare solo un server revocato: revocalo prima.",
+  "hub.error.agent_forget_name": "Il nome digitato non è quello del server.",
   "hub.error.invalid_ttl": "La durata deve essere un intervallo come 15m o 24h.",
   "hub.error.layouts_unavailable": "I layout salvati non sono disponibili su questo hub.",
   "hub.error.layout_too_large": "Il layout è troppo grande per essere salvato.",
