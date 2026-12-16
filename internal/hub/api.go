@@ -102,6 +102,10 @@ type agentJSON struct {
 	// until the agent reports, which is what an agent older than the field looks
 	// like: a client shows "not reported", never "ok". units.go.
 	Units *unitsJSON `json:"units,omitempty"`
+	// OsRelease says whether the agent can check for a newer release of its
+	// distribution (#911). Absent until the agent reports, which is what an
+	// older agent looks like: a client shows "not reported". osrelease.go.
+	OsRelease *osReleaseJSON `json:"os_release,omitempty"`
 }
 
 // plannedSource is implemented by sources that remember the stops an
@@ -191,6 +195,7 @@ func toAgentJSON(a AgentInfo, now time.Time, staleAfter time.Duration) agentJSON
 		out.Unavailable = m.GetUnavailable()
 	}
 	out.Units = a.Units.toJSON()
+	out.OsRelease = a.OsRelease.toJSON()
 	return out
 }
 

@@ -122,6 +122,10 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// The inventory of the machine (#62) is read without privileges, and only
 	// sent to the hub; it needs nothing outside the executable.
 	opts.Inventory = agent.InventoryOptions{Enabled: true}
+	// The check for a newer release of the distribution (#911) runs the
+	// distribution's own read-only tool as the agent's user; it needs nothing
+	// outside the executable, so an update from the dashboard brings it.
+	opts.OsRelease = agent.OsReleaseOptions{Enabled: true, Home: cfg.DataDir}
 	if cfg.Updates {
 		opts.Apt.Dir = apt.Dir(cfg.DataDir)
 	}
