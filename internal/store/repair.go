@@ -104,7 +104,7 @@ func validManifest(dir, id string) bool {
 		return false
 	}
 	defer func() { _ = f.Close() }()
-	m, err := plugin.ParseManifest(f)
+	m, err := plugin.ParseInstalledManifest(f)
 	return err == nil && m.ID == id
 }
 

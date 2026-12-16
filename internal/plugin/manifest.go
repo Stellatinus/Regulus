@@ -224,8 +224,49 @@ var (
 // kinds are the values of `kind`.
 var kinds = map[string]bool{KindManager: true, KindIntegration: true, KindFeature: true}
 
-// ParseManifest reads and validates a manifest.
+// ErrAgentComponent is why a new manifest is refused when it declares
+// components.agent: plugins run on hubs only (ECO-2, #496, #566, #1060).
+var ErrAgentComponent = errors.New("components.agent is not supported: plugins run on hubs only, so an agent component would never be started; remove it (use components.hub, components.ui or both)")
+
+// ParseManifest reads and validates the manifest of a NEW plugin: one that is
+// being installed, updated to, or checked by an author. It refuses a manifest
+// that declares an agent component (ErrAgentComponent). A manifest that is
+// already on the machine is read with ParseInstalledManifest instead.
 func ParseManifest(r io.Reader) (Manifest, error) {
+	m, err := ParseInstalledManifest(r)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if err := m.refuseAgentComponent(); err != nil {
+		return Manifest{}, err
+	}
+	return m, nil
+}
+
+// refuseAgentComponent is the rule for new manifests.
+func (m Manifest) refuseAgentComponent() error {
+	if m.Components.Agent != nil {
+		return ErrAgentComponent
+	}
+	return nil
+}
+
+// Warnings lists what is wrong but tolerated in a manifest that is already
+// installed (UPD-4: an old file never stops a program, it is ignored with a
+// warning). Today: an agent component, which nothing starts.
+func (m Manifest) Warnings() []string {
+	if m.Components.Agent != nil {
+		return []string{"components.agent is ignored: plugins run on hubs only"}
+	}
+	return nil
+}
+
+// ParseInstalledManifest reads and validates a manifest that is already on the
+// machine (an installed or loaded plugin, a repair, a rollback). It accepts
+// what older releases accepted, including an agent component, which is ignored
+// (see Warnings), so that an installed plugin keeps loading after an update of
+// Regulus (UPD-4). New manifests go through ParseManifest.
+func ParseInstalledManifest(r io.Reader) (Manifest, error) {
 	data, err := io.ReadAll(io.LimitReader(r, maxManifest+1))
 	if err != nil {
 		return Manifest{}, err

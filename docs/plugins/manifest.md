@@ -10,11 +10,9 @@ description: Containers of each server.
 api: 1
 requires: ">=0.3.0 <0.5.0"
 components:
-  agent:
-    command: bin/docker-agent
-    args: [--quiet]
   hub:
     command: bin/docker-hub
+    args: [--quiet]
   ui:
     module: ui/widgets.js
 permissions:
@@ -55,8 +53,8 @@ Versions are compared as SemVer, with **one exception**: `<X.Y.Z` also leaves ou
 
 | Component | Keys | What it is |
 |---|---|---|
-| `agent` | `command`, `args` | A program started on every server whose agent runs plugins. |
-| `hub` | `command`, `args` | A program started on the hub. *The hub does not start plugins yet.* |
+| `hub` | `command`, `args` | A program started on the hub. Plugins run on hubs only (ECO-2). |
+| `agent` | `command`, `args` | **Not supported.** Nothing starts it. A new manifest that declares it is refused; one already installed keeps loading and the component is ignored with a warning. See "The agent component" below. |
 | `ui` | `module`, `node_tab` | A JavaScript module for the dashboard (#21). It is served to the dashboard and run in a sandboxed frame ([Runtime](runtime.md#the-page-of-a-plugin-in-the-dashboard-21-261)). Must end in `.js`, be **one self-contained file** (no `import` of other files: the frame has no session to fetch them with) and not contain `</script` or `<!--`. At most 2 MiB. |
 
 `node_tab` (optional) adds a tab to the node window that shows the module for the node:
@@ -110,9 +108,16 @@ Each permission has an `id` that starts with the plugin id and a dot (`docker.co
 
 Permissions in the manifest are a **request**. They will become permissions that an administrator can give to roles, like the core's (#61), when plugins are installed from the dashboard (regulus-plugins#1). **Nothing enforces them yet:** a plugin can do whatever the user it runs as can do. See [Runtime](runtime.md), "Security".
 
+### The agent component
+
+Plugins run on hubs only ([ECO-2](../principles.md), #496, #566), so `components.agent` is never started. What the validator does depends on whether the manifest is new (decision of 2026-12-16, #1060, [file](../decisions/ecosystem/plugins/1060-plugin-manifest-agent-component-refused-when-new.md)):
+
+- **A new manifest is refused** with the error `components.agent is not supported: plugins run on hubs only, ...`. New means: `regulus plugin check`, and the store installing or updating a plugin from an index (`plugin.ParseManifest`, `plugin.Check`). Remove the component; use `components.hub`, `components.ui` or both. A manifest with only an agent component is refused for the same reason.
+- **A manifest already on the machine keeps working** (UPD-4): discovery, the supervisor, the dashboard's page, repair and rollback read it with `plugin.ParseInstalledManifest`, which accepts the agent component. The hub logs a warning `components.agent is ignored: plugins run on hubs only` (`Manifest.Warnings`) each time it loads such a plugin, and starts only the hub component.
+
 ## Checking a manifest
 
-`plugin.ParseManifest` returns the first problem it finds, with the key in the message. The tests in `internal/plugin/manifest_test.go` list what is refused. When the agent starts, a plugin with an invalid manifest is logged and skipped. The others still run.
+`plugin.ParseManifest` returns the first problem it finds, with the key in the message. The tests in `internal/plugin/manifest_test.go` list what is refused. When the hub starts, a plugin with an invalid manifest is logged and skipped. The others still run.
 
 **`regulus plugin check DIR`** runs the checks a hub or an agent makes before it runs a plugin, on a directory, without starting anything and without privileges (#500). It checks `kind`, `audience`, `provides` and `needs` too, so a plugin of another repository can be checked without keeping a copy of the rules. It is the way for another repository (regulus-plugins, a plugin of your own) to ask Regulus instead of keeping a copy of the rules: a copy drifts the day the parser accepts a new key.
 

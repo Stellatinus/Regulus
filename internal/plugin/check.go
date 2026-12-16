@@ -41,7 +41,7 @@ func (e *CheckError) Unwrap() error { return e.Err }
 
 // Check does what the hub or the agent does with a plugin directory before it
 // runs it, and stops at the first problem: it reads <dir>/plugin.yaml with
-// ParseManifest (the same parser and the same rules), checks that `api` and
+// the parser of new manifests (the same rules, an agent component refused), checks that `api` and
 // `requires` fit the Regulus in opts, and checks the files the manifest names
 // (the component commands, the UI module) with the functions the supervisor
 // and the dashboard use. It starts nothing and writes nothing. It is what
@@ -51,6 +51,11 @@ func Check(dir string, opts CheckOptions) (Manifest, error) {
 	m, err := readManifest(filepath.Join(dir, ManifestName))
 	if err != nil {
 		return Manifest{}, &CheckError{Err: err}
+	}
+	// What is checked is a new manifest, so the rule for new manifests holds
+	// even though readManifest tolerates an installed one.
+	if err := m.refuseAgentComponent(); err != nil {
+		return m, &CheckError{Key: "components.agent", Err: err}
 	}
 	if m.API < MinAPIVersion || m.API > APIVersion {
 		return m, &CheckError{Key: "api", Err: fmt.Errorf("the plugin speaks plugin API %d; this Regulus speaks %d to %d", m.API, MinAPIVersion, APIVersion)}

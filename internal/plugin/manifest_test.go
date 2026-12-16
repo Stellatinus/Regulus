@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -16,11 +17,9 @@ description: Containers of each server.
 api: 1
 requires: ">=0.3.0 <0.5.0"
 components:
-  agent:
-    command: bin/docker-agent
-    args: [--quiet]
   hub:
     command: bin/docker-hub
+    args: [--quiet]
   ui:
     module: ui/widgets.js
 permissions:
@@ -35,8 +34,8 @@ func TestParseManifest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.ID != "docker" || m.Version != "0.3.1" || m.API != 1 || m.Program(RoleAgent).Command != "bin/docker-agent" ||
-		m.Program(RoleAgent).Args[0] != "--quiet" || m.Program(RoleHub) == nil || m.Components.UI.Module != "ui/widgets.js" || len(m.Permissions) != 2 {
+	if m.ID != "docker" || m.Version != "0.3.1" || m.API != 1 || m.Program(RoleHub).Command != "bin/docker-hub" ||
+		m.Program(RoleHub).Args[0] != "--quiet" || m.Program(RoleAgent) != nil || m.Components.UI.Module != "ui/widgets.js" || len(m.Permissions) != 2 {
 		t.Errorf("manifest = %+v", m)
 	}
 }
@@ -51,9 +50,9 @@ func TestManifestRefusals(t *testing.T) {
 		"no name":                 {"name: Docker", "name: ' '", "name"},
 		"no api":                  {"api: 1", "api: 0", "api"},
 		"bad range":               {`requires: ">=0.3.0 <0.5.0"`, `requires: "0.3"`, "requires"},
-		"absolute command":        {"command: bin/docker-agent", "command: /usr/bin/docker", "relative"},
-		"command leaves the dir":  {"command: bin/docker-agent", "command: ../other/bin", "inside"},
-		"unclean command":         {"command: bin/docker-agent", "command: bin/../bin/docker-agent", "clean"},
+		"absolute command":        {"command: bin/docker-hub", "command: /usr/bin/docker", "relative"},
+		"command leaves the dir":  {"command: bin/docker-hub", "command: ../other/bin", "inside"},
+		"unclean command":         {"command: bin/docker-hub", "command: bin/../bin/docker-agent", "clean"},
 		"ui not js":               {"module: ui/widgets.js", "module: ui/widgets.html", ".js"},
 		"permission of another":   {"id: docker.containers.read", "id: other.containers.read", "start with the plugin id"},
 		"permission twice":        {"id: docker.containers.restart", "id: docker.containers.read", "twice"},
@@ -227,5 +226,42 @@ permissions:
 	noEN := strings.Replace(y, "en: See disks\n", "", 1)
 	if _, err := ParseManifest(strings.NewReader(noEN)); err == nil || !strings.Contains(err.Error(), "English description") {
 		t.Errorf("missing English description accepted: %v", err)
+	}
+}
+
+// agentManifest is a manifest of an older release: it declares an agent
+// component, which nothing starts (ECO-2, #1060).
+var agentManifest = strings.Replace(goodManifest, "components:\n", "components:\n  agent:\n    command: bin/docker-agent\n", 1)
+
+// A NEW manifest that declares an agent component is refused with a clear
+// error (ECO-2).
+func TestNewManifestRefusesAnAgentComponent(t *testing.T) {
+	_, err := ParseManifest(strings.NewReader(agentManifest))
+	if !errors.Is(err, ErrAgentComponent) {
+		t.Fatalf("err = %v, want ErrAgentComponent", err)
+	}
+	if !strings.Contains(err.Error(), "components.agent") || !strings.Contains(err.Error(), "hubs only") {
+		t.Errorf("the error does not say what to do: %v", err)
+	}
+	// An agent component alone is refused for the agent, not for "no component".
+	only := strings.Replace(agentManifest, "  hub:\n    command: bin/docker-hub\n    args: [--quiet]\n  ui:\n    module: ui/widgets.js\n", "", 1)
+	if _, err := ParseManifest(strings.NewReader(only)); !errors.Is(err, ErrAgentComponent) {
+		t.Errorf("agent only: err = %v", err)
+	}
+}
+
+// A manifest that is already installed keeps loading, with a warning that the
+// agent component is ignored (UPD-4).
+func TestInstalledManifestToleratesAnAgentComponent(t *testing.T) {
+	m, err := ParseInstalledManifest(strings.NewReader(agentManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := m.Warnings()
+	if len(w) != 1 || !strings.Contains(w[0], "components.agent is ignored") {
+		t.Errorf("warnings = %v", w)
+	}
+	if good, _ := ParseManifest(strings.NewReader(goodManifest)); len(good.Warnings()) != 0 {
+		t.Errorf("a manifest without an agent component has warnings: %v", good.Warnings())
 	}
 }

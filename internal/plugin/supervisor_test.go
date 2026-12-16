@@ -335,7 +335,8 @@ func TestTheExamplePluginRuns(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the example: %v\n%s", err, out)
 	}
-	rs := startSupervisor(t, root)
+	// The example has a hub component only (plugins run on hubs, ECO-2).
+	rs := startSupervisor(t, root, func(s *Supervisor) { s.Role = RoleHub })
 	waitFor(t, "the example to run", func() bool { return rs.state("example-hello").State == StateRunning })
 	time.Sleep(200 * time.Millisecond) // a few health checks
 	if st := rs.state("example-hello"); st.State != StateRunning || st.Restarts != 0 || st.Version != "0.1.0" {
