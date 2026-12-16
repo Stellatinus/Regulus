@@ -4,8 +4,8 @@ import { useT } from "../../i18n";
 import { useLiveAgent } from "../../live";
 import { useTelemetryPref } from "../../nodePrefs";
 import { useState } from "react";
-import { Button, SegmentedTabs } from "../../components";
-import { metricCards, visibleCards } from "../../telemetry";
+import { Button, Checkbox, SegmentedTabs } from "../../components";
+import { METRIC_IDS, metricCards, visibleCards, type MetricId } from "../../telemetry";
 import { ConnectionNotice } from "./ConnectionNotice";
 import { Specs, type SpecSection } from "./Specs";
 import { TelemetryCard } from "./TelemetryCard";
@@ -23,11 +23,12 @@ export function General({ agent }: { agent: Agent }) {
   const online = agent.status === "connected" && !agent.update_only;
   // Both switches are remembered in this browser, with a default in Settings (#614).
   const [mode, setMode] = useTelemetryPref("level");
+  const [essentials, setEssentials] = useTelemetryPref("essentials");
   const [loadAvg, setLoadAvg] = useTelemetryPref("loadAvg");
   const view = useLiveAgent(agent.id);
   const live = view.status === "ready" && view.agent.id === agent.id ? view : null;
   const cards = metricCards(agent, live?.points ?? []);
-  const shown = visibleCards(cards, mode, online);
+  const shown = visibleCards(cards, mode, online, essentials);
   // A small switch splits the identity panel into parts (#800); the hub's own
   // machine has no agent id or certificate, so it has no security part.
   const [section, setSection] = useState<SpecSection>("overview");
@@ -46,7 +47,7 @@ export function General({ agent }: { agent: Agent }) {
               <span className="ws-section-title">{t("nodes.general.telemetry")}</span>
               <div className="telemetry-controls">
                 <div className="mini-seg" role="group" aria-label={t("nodes.general.level")}>
-                  {(["partial", "complete", "urgent"] as const).map((m) => (
+                  {(["essentials", "complete", "urgent"] as const).map((m) => (
                     <Button key={m} className="mini-seg-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
                       {t(`nodes.general.level.${m}`)}
                     </Button>
@@ -57,6 +58,21 @@ export function General({ agent }: { agent: Agent }) {
                 </Button>
               </div>
             </div>
+            {mode === "essentials" && (
+              <div className="telemetry-controls" role="group" aria-label={t("nodes.general.essentialsCards")}>
+                {METRIC_IDS.map((id: MetricId) => (
+                  <Checkbox
+                    key={id}
+                    variant="check"
+                    label={t(`nodes.general.card.${id}`)}
+                    checked={essentials.includes(id)}
+                    // At least one card stays: an empty level would show nothing.
+                    disabled={essentials.includes(id) && essentials.length === 1}
+                    onChange={(e) => setEssentials(METRIC_IDS.filter((m) => (m === id ? e.target.checked : essentials.includes(m))))}
+                  />
+                ))}
+              </div>
+            )}
             {shown.length > 0 ? (
               <div className="telemetry-grid">
                 {shown.map((c) => (

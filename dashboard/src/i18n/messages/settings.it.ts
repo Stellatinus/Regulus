@@ -52,6 +52,8 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.nodeView.loadAvgHint": "Mostra la riga del carico medio nelle specifiche di un nodo.",
   "settings.nodeView.level": "Livello della telemetria",
   "settings.nodeView.levelHint": "Quali schede della telemetria in tempo reale sono mostrate.",
+  "settings.nodeView.essentials": "Schede Essenziali",
+  "settings.nodeView.essentialsHint": "Quali schede mostra il livello Essenziali. Almeno una resta attiva.",
   "settings.key.interval": "Ogni quanto riportano i server.",
   "settings.key.budget": "La memoria per lo storico delle metriche di tutti i server.",
   "settings.key.retention": "Per quanto si conserva lo storico salvato.",

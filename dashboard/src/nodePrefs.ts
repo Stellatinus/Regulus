@@ -1,9 +1,10 @@
-import { useCallback, useSyncExternalStore } from "react";
-import type { MetricsMode } from "./telemetry";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { DEFAULT_ESSENTIALS, METRIC_IDS, type MetricId, type MetricsMode } from "./telemetry";
 
 // What a person sees of node telemetry, kept in this browser (#614): whether
-// the load average row is shown, and the level of the metrics (partial,
-// complete, urgent only). Two values for each:
+// the load average row is shown, and the level of the metrics (essentials,
+// complete, urgent only) and which cards the Essentials level holds (#613).
+// Two values for each:
 //
 //   - the default, set in Settings > Metrics and telemetry, for every node;
 //   - the person's own choice, made with the switches in the node window,
@@ -17,11 +18,11 @@ import type { MetricsMode } from "./telemetry";
 // missing or refuse a write (a private window, blocked data): then the value
 // lives for this page only and the switches still work.
 
-export type TelemetryPref = "loadAvg" | "level";
-type Value = { loadAvg: boolean; level: MetricsMode };
+export type TelemetryPref = "loadAvg" | "level" | "essentials";
+type Value = { loadAvg: boolean; level: MetricsMode; essentials: MetricId[] };
 
-const BUILT_IN: Value = { loadAvg: true, level: "complete" };
-const LEVELS: readonly MetricsMode[] = ["partial", "complete", "urgent"];
+const BUILT_IN: Value = { loadAvg: true, level: "complete", essentials: [...DEFAULT_ESSENTIALS] };
+const LEVELS: readonly MetricsMode[] = ["essentials", "complete", "urgent"];
 
 const ownKey = (p: TelemetryPref) => `regulus.node.${p}`;
 const defaultKey = (p: TelemetryPref) => `regulus.node.${p}.default`;
@@ -52,10 +53,18 @@ function put(key: string, value: string | null) {
 function parse<P extends TelemetryPref>(pref: P, raw: string | null): Value[P] | null {
   if (raw === null) return null;
   if (pref === "loadAvg") return (raw === "on" ? true : raw === "off" ? false : null) as Value[P] | null;
-  return (LEVELS.includes(raw as MetricsMode) ? raw : null) as Value[P] | null;
+  if (pref === "essentials") {
+    // A comma list of card ids, kept in the cards' own order; unknown ids are
+    // dropped and an empty list is no choice.
+    const ids = METRIC_IDS.filter((id) => raw.split(",").includes(id));
+    return (ids.length > 0 ? ids : null) as Value[P] | null;
+  }
+  // "partial" is the old name of "essentials" (#613): a stored value keeps working.
+  const level = raw === "partial" ? "essentials" : raw;
+  return (LEVELS.includes(level as MetricsMode) ? level : null) as Value[P] | null;
 }
 
-const text = (v: boolean | MetricsMode) => (typeof v === "boolean" ? (v ? "on" : "off") : v);
+const text = (v: boolean | MetricsMode | MetricId[]) => (typeof v === "boolean" ? (v ? "on" : "off") : Array.isArray(v) ? v.join(",") : v);
 
 function read<P extends TelemetryPref>(pref: P, which: "own" | "default" | "effective"): Value[P] {
   const own = which === "default" ? null : parse(pref, get(ownKey(pref)));
@@ -76,7 +85,9 @@ function subscribe(callback: () => void) {
 // useTelemetryPref is the value shown in the node window and the way to set the
 // person's own choice.
 export function useTelemetryPref<P extends TelemetryPref>(pref: P): [Value[P], (next: Value[P]) => void] {
-  const value = useSyncExternalStore(subscribe, () => read(pref, "effective"), () => BUILT_IN[pref]);
+  // The snapshot is text, so a list does not make a new value on every read.
+  const raw = useSyncExternalStore(subscribe, () => text(read(pref, "effective")), () => text(BUILT_IN[pref]));
+  const value = useMemo(() => parse(pref, raw) ?? BUILT_IN[pref], [pref, raw]);
   const set = useCallback(
     (next: Value[P]) => {
       put(ownKey(pref), text(next));
@@ -90,7 +101,8 @@ export function useTelemetryPref<P extends TelemetryPref>(pref: P): [Value[P], (
 // useTelemetryDefault is the default for every node, as Settings shows it, and
 // the way to set it. Setting it clears the person's own choice.
 export function useTelemetryDefault<P extends TelemetryPref>(pref: P): [Value[P], (next: Value[P]) => void] {
-  const value = useSyncExternalStore(subscribe, () => read(pref, "default"), () => BUILT_IN[pref]);
+  const raw = useSyncExternalStore(subscribe, () => text(read(pref, "default")), () => text(BUILT_IN[pref]));
+  const value = useMemo(() => parse(pref, raw) ?? BUILT_IN[pref], [pref, raw]);
   const set = useCallback(
     (next: Value[P]) => {
       put(defaultKey(pref), text(next));

@@ -50,6 +50,8 @@ export const settings = {
   "settings.nodeView.loadAvgHint": "Shows the load average row in the specifications of a node.",
   "settings.nodeView.level": "Telemetry level",
   "settings.nodeView.levelHint": "Which cards of the real-time telemetry are shown.",
+  "settings.nodeView.essentials": "Essentials cards",
+  "settings.nodeView.essentialsHint": "Which cards the Essentials level shows. At least one stays on.",
   "settings.key.interval": "How often servers report.",
   "settings.key.budget": "The memory for the metrics history of all servers.",
   "settings.key.retention": "How long the stored history is kept.",

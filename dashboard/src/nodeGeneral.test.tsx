@@ -131,8 +131,15 @@ describe("General, as design v3.2 draws it", () => {
     await openWindow(web);
     expect(screen.getByRole("button", { name: "Complete" })).toHaveAttribute("aria-pressed", "true");
     expect(document.querySelectorAll("[data-metric]")).toHaveLength(4);
-    await u.click(screen.getByRole("button", { name: "Partial" }));
+    await u.click(screen.getByRole("button", { name: "Essentials" }));
     expect(Array.from(document.querySelectorAll("[data-metric]")).map((c) => (c as HTMLElement).dataset.metric)).toEqual(["cpu", "ram"]);
+    // The person chooses the cards of Essentials, and at least one stays.
+    await u.click(screen.getByRole("checkbox", { name: "Disk" }));
+    await u.click(screen.getByRole("checkbox", { name: "Memory" }));
+    expect(Array.from(document.querySelectorAll("[data-metric]")).map((c) => (c as HTMLElement).dataset.metric)).toEqual(["cpu", "disk"]);
+    expect(window.localStorage.getItem("regulus.node.essentials")).toBe("cpu,disk");
+    await u.click(screen.getByRole("checkbox", { name: "CPU" }));
+    expect(screen.getByRole("checkbox", { name: "Disk" })).toBeDisabled();
     await u.click(screen.getByRole("button", { name: "Urgent only" }));
     expect(Array.from(document.querySelectorAll("[data-metric]")).map((c) => (c as HTMLElement).dataset.metric)).toEqual(["cpu"]);
 
@@ -644,14 +651,14 @@ describe("what the node telemetry remembers (#614)", () => {
     const u = userEvent.setup();
     await openWindow(web);
     await u.click(screen.getByRole("button", { name: "Load avg" }));
-    await u.click(screen.getByRole("button", { name: "Partial" }));
+    await u.click(screen.getByRole("button", { name: "Essentials" }));
     expect(window.localStorage.getItem("regulus.node.loadAvg")).toBe("off");
-    expect(window.localStorage.getItem("regulus.node.level")).toBe("partial");
+    expect(window.localStorage.getItem("regulus.node.level")).toBe("essentials");
     cleanup();
     // Another node window, as after a reload: the choice is still there.
     await openWindow({ ...web, id: "web1" });
     expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Partial" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Essentials" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("1.50 / 1.25 / 1.00")).not.toBeInTheDocument();
   });
 
@@ -665,6 +672,20 @@ describe("what the node telemetry remembers (#614)", () => {
     await u.click(screen.getByRole("button", { name: "Load avg" }));
     expect(screen.getByRole("button", { name: "Load avg" })).toHaveAttribute("aria-pressed", "true");
     expect(window.localStorage.getItem("regulus.node.loadAvg")).toBe("on");
+  });
+
+  it("reads a level stored as \"partial\" before #613 as Essentials, with CPU and memory", async () => {
+    window.localStorage.setItem("regulus.node.level", "partial");
+    await openWindow(web);
+    expect(screen.getByRole("button", { name: "Essentials" })).toHaveAttribute("aria-pressed", "true");
+    expect(Array.from(document.querySelectorAll("[data-metric]")).map((c) => (c as HTMLElement).dataset.metric)).toEqual(["cpu", "ram"]);
+    cleanup();
+    window.localStorage.clear();
+    window.localStorage.setItem("regulus.node.level.default", "partial");
+    window.localStorage.setItem("regulus.node.essentials.default", "net,bogus");
+    await openWindow(web);
+    expect(screen.getByRole("button", { name: "Essentials" })).toHaveAttribute("aria-pressed", "true");
+    expect(Array.from(document.querySelectorAll("[data-metric]")).map((c) => (c as HTMLElement).dataset.metric)).toEqual(["net"]);
   });
 
   it("still works when the browser refuses to store", async () => {
