@@ -58,6 +58,11 @@ The first column of each row is the manager; the backends are the tools Regulus 
 | **System updates** | apt, dnf | The operating system's packages. **Not** Regulus's own updates ([updates](updates.md)). | #298 |
 | **Scheduled jobs** | systemd timers, cron | One list of what runs on a schedule on a server. | #299 |
 | **Virtual machines** | libvirt (KVM) | For what containers cannot do. A VM is a resource of the host's agent, not a node; console only in v1. | #300, #632 |
+| **Protection: posture** | none: built-in checks | Findings about the server's own state (SSH configuration, listening ports, pending security updates, reboot required, firewall active, UID 0 and passwordless sudo, automatic security updates); no change, a finding links to the manager that fixes it. Where it lives is open ([0759](decisions/ecosystem/managers/0759-managers-protection.md)). | #759, #763 |
+| **Protection: intrusion prevention** | fail2ban (CrowdSec later) | Jails, bans, failed logins; ban and unban at level 1. | #759, #767 |
+| **Protection: malware scan** | ClamAV | Signature age, last scan, findings; a scan of named paths at level 1, never the whole disk by default. | #759, #768 |
+| **Protection: file integrity** | AIDE | Last check, changed files; re-baseline at level 2. | #759, #769 |
+| **Protection: hardening audit** | Lynis | Last report, score, suggestions; read only. | #759, #770 |
 
 The design of the model itself (what a manager is in code, how a backend is detected and chosen, built in or plugin, privileged actions, guards for dangerous operations) is #287.
 
@@ -294,6 +299,19 @@ This first resolved the first item of #113 as "Docker or Podman"; the container 
 - **Backlog, after `1.0.0`.** The implementation issues are listed in [Virtual machines](virtual-machines.md#order-of-the-work-and-the-implementation-issues); none has a milestone yet. A server without `/dev/kvm` shows the manager as unavailable, with the reason.
 
 
+### Protection (#759)
+
+**Agreed (maintainer, 2026-12-06 and 2026-12-14); design only, nothing is built.** "Protection" is the name of a **page and a function** (the Protection page and `regulus protection`), **not a component**: it shows, per server and for the fleet, the posture with its findings, the state of each of the five managers above (`absent`, `inactive`, `active`) and its backend, and recent security events. The reasons, the answers and what is still open are in [the decision](decisions/ecosystem/managers/0759-managers-protection.md).
+
+- **Core managers, not an app and not a plugin.** An app is a container and cannot scan or harden its host. Observing is a collector of the agent on every node, the hub's own server included; changing state is a closed list of named operations of the root helper, with the levels of the model (ARCH-3, ARCH-4). The plugin variant is only to be evaluated ([#773](https://github.com/Stellatinus/Regulus/issues/773), Backlog). One point is open: whether the posture score is computed in the core or by the Security Posture plugin of [#721](decisions/node-ops/inventory/0721-security-collectors-for-security-posture.md) (ECO-6, ECO-8); the managers that change a server are core in either case.
+- **Detect, do not install.** In the first version Regulus detects fail2ban, ClamAV, AIDE and Lynis and shows how to install them; it installs nothing.
+- **Severity first.** Findings carry a severity; a number is derived from them and always shown with its reasons; a fact that was not reported is "not reported" (UX-2).
+- **Malware scan: named paths only** (shares, uploads, app volumes), never the whole disk by default.
+- **Reads, does not own, the firewall and system updates** (#290, #298).
+- **Off until an administrator turns it on for a server;** quiet by default (an alert fires only for a condition an administrator enabled).
+
+**Implementation issues (M6).** #762 managers and backend detection in the agent protocol (first), #766 permissions, audit events and the helper entry, #763 posture checks and findings, #764 the page and the console command in English and Italian, #765 alert conditions, #767 fail2ban, #768 ClamAV, #769 AIDE, #770 Lynis, #771 documents, #772 `[Test]`.
+
 ## What exists and what does not
 
 *Read from the code and the issues on 2026-12-15. "Built" means the code exists and is tested without a real machine; **nothing here is verified on a real system** (ENG-1; the `[Test]` issues are open).*
@@ -309,6 +327,7 @@ This first resolved the first item of #113 as "Docker or Podman"; the container 
 | System updates | #298, #451 | the observation and the fixed operations with apt are **built** (`internal/apt`); dnf is not |
 | Storage, shares, backup, reverse proxy, UPS, scheduled jobs | #293, #294, #295, #296, #297, #299 | scope agreed, backlog (no milestone), **not built** (the hub's own backup, #253, is a different thing) |
 | Virtual machines (libvirt/KVM) | #300, #632 | design agreed (#632), not built, backlog (no milestone) |
+| Protection (posture, intrusion prevention, malware scan, file integrity, hardening audit) | #759, #762 to #770 | design agreed (2026-12-06, answers 2026-12-14), **not built**: no collector, protocol field, page or console command exists; where the posture score is computed is open |
 | First apps | #301 | backlog: the only open sub-issue of the epic; the catalog entries are chosen after the manifest exists |
 
 Milestones: the model, the apps, the container manager and the three managers named by the maintainer (firewall, VPN, wake) are in **M6**, because they define how plugins are used and need #261 (what a plugin can do) first. The other managers have no milestone yet.
