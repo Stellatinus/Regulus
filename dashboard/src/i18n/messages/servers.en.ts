@@ -458,6 +458,7 @@ export const servers = {
   "servers.disksPage.report.estimate": "Estimates computed from retired disks and entered prices.",
   "servers.disksPage.col.disk": "Disk",
   "servers.disksPage.col.server": "Server",
+  "servers.disksPage.forgottenServer": "forgotten server",
   "servers.disksPage.col.status": "Status",
   "servers.disksPage.col.age": "Age",
   "servers.disksPage.col.warranty": "Warranty",

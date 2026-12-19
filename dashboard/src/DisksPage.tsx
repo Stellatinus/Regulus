@@ -36,6 +36,10 @@ function formatMoney(cents: number, currency = "EUR"): string {
   return `${(cents / 100).toFixed(2)} ${currency}`;
 }
 
+function formatDiskServer(agentId: string, t: ReturnType<typeof useT>): string {
+  return agentId.startsWith("forgotten-") ? t("servers.disksPage.forgottenServer") : agentId;
+}
+
 export function DisksPage({ user }: { user: Session["user"] }) {
   const t = useT();
   const canManage = can(user, "inventory.manage");
@@ -95,7 +99,7 @@ export function DisksPage({ user }: { user: Session["user"] }) {
   const shown = disks.filter((d) => {
     if (filter !== "all" && d.status !== filter) return false;
     if (!q) return true;
-    return `${d.model} ${d.vendor} ${d.serial} ${d.agent} ${d.device} ${d.key}`.toLowerCase().includes(q);
+    return `${d.model} ${d.vendor} ${d.serial} ${formatDiskServer(d.agent, t)} ${d.agent} ${d.device} ${d.key}`.toLowerCase().includes(q);
   });
 
   return (
@@ -178,7 +182,7 @@ export function DisksPage({ user }: { user: Session["user"] }) {
                   </button>
                 ),
               },
-              { key: "server", header: t("servers.disksPage.col.server"), className: "mono", render: (d) => d.agent },
+              { key: "server", header: t("servers.disksPage.col.server"), className: "mono", render: (d) => formatDiskServer(d.agent, t) },
               {
                 key: "status",
                 header: t("servers.disksPage.col.status"),
@@ -254,7 +258,7 @@ export function DisksPage({ user }: { user: Session["user"] }) {
               rowKey={(r) => `${r.agent}:${r.unit}:${r.disk_key}`}
               columns={[
                 { key: "unit", header: t("servers.disksPage.usage.col.service"), className: "mono", render: (r) => r.unit },
-                { key: "agent", header: t("servers.disksPage.usage.col.server"), className: "mono", render: (r) => r.agent },
+                { key: "agent", header: t("servers.disksPage.usage.col.server"), className: "mono", render: (r) => formatDiskServer(r.agent, t) },
                 { key: "disk", header: t("servers.disksPage.usage.col.disk"), className: "mono", render: (r) => r.device || r.disk_key },
                 { key: "written", header: t("servers.disksPage.usage.col.written"), render: (r) => formatBytes(r.write_bytes) },
                 { key: "read", header: t("servers.disksPage.usage.col.read"), render: (r) => formatBytes(r.read_bytes) },
@@ -272,7 +276,7 @@ export function DisksPage({ user }: { user: Session["user"] }) {
               rowKey={(s) => `${s.agent}:${s.unit}:${s.path}`}
               columns={[
                 { key: "unit", header: t("servers.disksPage.usage.col.service"), className: "mono", render: (s) => s.unit },
-                { key: "agent", header: t("servers.disksPage.usage.col.server"), className: "mono", render: (s) => s.agent },
+                { key: "agent", header: t("servers.disksPage.usage.col.server"), className: "mono", render: (s) => formatDiskServer(s.agent, t) },
                 { key: "path", header: t("servers.disksPage.usage.col.path"), className: "mono", render: (s) => s.path },
                 { key: "mount", header: t("servers.disksPage.usage.col.mount"), className: "mono", render: (s) => s.mount_point ? `${s.mount_point} (${s.fs_type})` : "-" },
                 { key: "size", header: t("servers.disksPage.usage.col.size"), render: (s) => (s.status === "permission_denied" || s.status === "not_found" ? "-" : formatBytes(s.bytes)) },
@@ -437,7 +441,11 @@ function DiskDetailModal({
           {events.map((ev) => (
             <li key={ev.id} className="small" style={{ padding: "4px 0" }}>
               <span className="mono">{ev.at}</span> — <strong>{ev.event}</strong>
-              {ev.from_agent && ev.to_agent ? ` (${ev.from_agent} → ${ev.to_agent})` : ev.agent_id ? ` (${ev.agent_id})` : ""}
+              {ev.from_agent && ev.to_agent
+                ? ` (${formatDiskServer(ev.from_agent, t)} → ${formatDiskServer(ev.to_agent, t)})`
+                : ev.agent_id
+                  ? ` (${formatDiskServer(ev.agent_id, t)})`
+                  : ""}
               {ev.actor ? ` · ${ev.actor}` : ""}
               {ev.note ? `: ${ev.note}` : ""}
             </li>
