@@ -108,16 +108,16 @@ func (h *Hub) checkDatabase(ctx context.Context) {
 // loudly and stops the timers that must run in one place only (update checks,
 // automatic rollouts) until it is restarted.
 func (h *Hub) checkActiveLock(ctx context.Context) {
+	if h.demoted.Load() {
+		return
+	}
 	retaken, err := h.store.EnsureActive(ctx)
 	switch {
-	case err == nil && h.demoted.Load():
-		h.promote()
-		h.log.Warn("the other hub is gone: this hub holds the active-hub lock again and started its update and rollout timers", "backend", h.cfg.Storage().Describe())
 	case err == nil && retaken:
 		h.log.Warn("the database session that holds the active-hub lock was lost; the lock was taken again", "backend", h.cfg.Storage().Describe())
 	case errors.Is(err, storage.ErrHubActive):
 		if h.demote() {
-			h.log.Error("another hub holds the active-hub lock of this database; this hub stopped its update and rollout timers and starts them again when the other hub is gone", "backend", h.cfg.Storage().Describe())
+			h.log.Error("another hub holds the active-hub lock of this database; this hub stopped its update and rollout timers and refuses changes until it is restarted", "backend", h.cfg.Storage().Describe())
 		}
 	case err != nil && ctx.Err() == nil:
 		h.log.Warn("checking the active-hub lock", "err", storage.Explain(err))
@@ -126,12 +126,13 @@ func (h *Hub) checkActiveLock(ctx context.Context) {
 
 // demote stops the timers of a hub that no longer holds the active-hub lock
 // and records the problem, which regulus status and the console show. It
-// reports whether this call did it, so the log says it once.
+// reports whether this call did it, so the log says it once. A demoted hub
+// stays read-only and never promotes itself again (#1043, NODE-2).
 func (h *Hub) demote() bool {
 	if h.demoted.Swap(true) {
 		return false
 	}
-	h.dbState.setLost("another hub took over this database: this hub stopped its update and rollout timers; it starts them again by itself when the other hub is stopped")
+	h.dbState.setLost("another hub took over this database: this hub stopped its update and rollout timers and refuses changes until it is restarted")
 	h.timersMu.Lock()
 	stop := h.stopTimers
 	h.timersRunning = false
@@ -141,18 +142,6 @@ func (h *Hub) demote() bool {
 	}
 	go h.alertLockLost() // said at once, by the hub that lost it (#404)
 	return true
-}
-
-// promote undoes demote when the other hub is gone and this one holds the lock
-// again (#356): the problem is cleared and the timers start again. The lock is
-// the only authority, so there is no approval step; a redundant hub (#103)
-// will decide who is active by the term of #108, and this check goes there.
-func (h *Hub) promote() {
-	if !h.demoted.Swap(false) {
-		return
-	}
-	h.dbState.setLost("")
-	h.startTimers()
 }
 
 // watchDatabase checks the database until ctx ends, once at the start and

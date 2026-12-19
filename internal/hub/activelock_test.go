@@ -101,9 +101,10 @@ func TestHubStopsItsTimersWhenAnotherHubTookTheLock(t *testing.T) {
 	}
 }
 
-// #356: when the other hub is stopped, the demoted one takes the lock again,
-// clears the problem and starts its timers again, without a restart.
-func TestDemotedHubStartsItsTimersAgainWhenTheOtherHubIsGone(t *testing.T) {
+// #1043 (NODE-2): when the other hub is stopped, the demoted one does not
+// take over by itself: it stays demoted, keeps its timers stopped, and refuses
+// writes until restarted or switched explicitly.
+func TestDemotedHubDoesNotTakeOverWhenTheOtherHubIsGone(t *testing.T) {
 	h, cfg := activeLockHub(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -127,20 +128,16 @@ func TestDemotedHubStartsItsTimersAgainWhenTheOtherHubIsGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.checkDatabase(context.Background())
-	if h.demoted.Load() || h.dbState.get() != "" {
-		t.Fatalf("demoted = %v, problem = %q; the hub should be active again", h.demoted.Load(), h.dbState.get())
+	if !h.demoted.Load() || h.dbState.get() == "" {
+		t.Fatalf("demoted = %v, problem = %q; a demoted hub must not take over by itself", h.demoted.Load(), h.dbState.get())
+	}
+	if _, err := h.store.EnsureActive(ctx); !errors.Is(err, storage.ErrHubActive) {
+		t.Fatalf("EnsureActive on demoted hub = %v, want ErrHubActive", err)
 	}
 	h.rollout.mu.Lock()
 	base := h.rollout.base
 	h.rollout.mu.Unlock()
-	if base.Err() != nil {
-		t.Fatal("the timers did not start again")
-	}
-	// A second hub still cannot start.
-	if second, err := storage.OpenHub(context.Background(), cfg.Storage()); !errors.Is(err, storage.ErrHubActive) {
-		if second != nil {
-			_ = second.Close()
-		}
-		t.Fatalf("a second hub: error = %v, want ErrHubActive", err)
+	if base.Err() == nil {
+		t.Fatal("the timers started again by themselves")
 	}
 }
