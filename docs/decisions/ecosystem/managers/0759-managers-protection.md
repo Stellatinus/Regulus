@@ -10,7 +10,7 @@ Regulus has no single place that answers "are my servers safe, and what should I
 
 ## What the maintainer decided
 
-1. **Core managers, not an app and not a plugin** (2026-12-06; the plugin variant is only to be evaluated later, [#773](https://github.com/Stellatinus/Regulus/issues/773), Backlog, not planned).
+1. **Core managers, not an app and not a plugin** (2026-12-06; the Protection plugin extras in [#773](https://github.com/Stellatinus/Regulus/issues/773) remain in Backlog until the Host API ([#261](https://github.com/Stellatinus/Regulus/issues/261)) and plugin isolation ([#267](https://github.com/Stellatinus/Regulus/issues/267)) exist).
    - **Not an app (ECO-3, ECO-6).** An app is a container and never touches the host; a container cannot scan or harden the server it runs on.
    - **Core managers.** Observing is a collector of the agent on every node, the hub's own server included; changing state is a closed list of named operations run by the unified root helper, with the levels of [the model of managers](0287-managers-model.md) (ARCH-3, ARCH-4). Regulus writes no tool of its own: the backends are fail2ban (CrowdSec later), ClamAV, AIDE and Lynis.
 2. **Five managers** ([the table](../../../managers-and-apps.md#protection-759)): posture, intrusion prevention, malware scan, file integrity, hardening audit. The firewall (#290) and system updates (#298) stay their own managers; Protection **reads** them.
