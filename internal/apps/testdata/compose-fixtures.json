@@ -1,0 +1,92 @@
+[
+  {
+    "name": "basic_image_ports_env",
+    "compose": "services:\n  web:\n    image: nginx:1.27\n    ports:\n      - \"8080:80\"\n    environment:\n      SITE_TITLE: Hello\n    volumes:\n      - webdata:/usr/share/nginx/html\nvolumes:\n  webdata:\n",
+    "env": "",
+    "expected": {
+      "components": [
+        {
+          "service": "web",
+          "image": "nginx:1.27",
+          "ports": ["8080:80"],
+          "volumes": ["webdata:/usr/share/nginx/html"]
+        }
+      ],
+      "fields": [
+        {"id": "image.web", "kind": "image", "service": "web", "key": "image", "value": "nginx:1.27"},
+        {"id": "port.web.0", "kind": "port", "service": "web", "key": "80/tcp", "value": "8080"},
+        {"id": "volume.web.0", "kind": "volume", "service": "web", "key": "/usr/share/nginx/html", "value": "webdata"},
+        {"id": "env.web.SITE_TITLE", "kind": "env", "service": "web", "key": "SITE_TITLE", "value": "Hello"}
+      ],
+      "notes": []
+    }
+  },
+  {
+    "name": "env_example_and_required_vars",
+    "compose": "services:\n  app:\n    image: ghcr.io/acme/app:${APP_TAG:-1.0}\n    environment:\n      DB_PASSWORD: ${DB_PASSWORD:?set password}\n      ADMIN_EMAIL: ops@example.org\n",
+    "env": "APP_TAG=2.1\n",
+    "expected": {
+      "components": [
+        {
+          "service": "app",
+          "image": "ghcr.io/acme/app:2.1",
+          "ports": [],
+          "volumes": []
+        }
+      ],
+      "fields": [
+        {"id": "image.app", "kind": "image", "service": "app", "key": "image", "value": "ghcr.io/acme/app:2.1"},
+        {"id": "env.app.DB_PASSWORD", "kind": "env", "service": "app", "key": "DB_PASSWORD", "value": "", "required": true},
+        {"id": "env.app.ADMIN_EMAIL", "kind": "env", "service": "app", "key": "ADMIN_EMAIL", "value": "ops@example.org", "private_hint": true}
+      ],
+      "notes": []
+    }
+  },
+  {
+    "name": "host_path_and_socket_rewrite",
+    "compose": "services:\n  runner:\n    image: alpine:3.20\n    volumes:\n      - /srv/media:/media:ro\n      - /var/run/docker.sock:/var/run/docker.sock\n",
+    "env": "",
+    "expected": {
+      "components": [
+        {
+          "service": "runner",
+          "image": "alpine:3.20",
+          "ports": [],
+          "volumes": ["./media:/media:ro"]
+        }
+      ],
+      "fields": [
+        {"id": "image.runner", "kind": "image", "service": "runner", "key": "image", "value": "alpine:3.20"},
+        {"id": "volume.runner.0", "kind": "volume", "service": "runner", "key": "/media", "value": "./media"}
+      ],
+      "notes": [
+        {"level": "info", "code": "host_path_rewritten", "service": "runner"},
+        {"level": "warning", "code": "socket_removed", "service": "runner"}
+      ]
+    }
+  },
+  {
+    "name": "build_only_and_dropped_keys",
+    "compose": "services:\n  worker:\n    build: ./worker\n    container_name: acme-worker\n    networks: [back]\nnetworks:\n  back:\n    driver: bridge\n",
+    "env": "",
+    "expected": {
+      "components": [
+        {
+          "service": "worker",
+          "build": "./worker",
+          "ports": [],
+          "volumes": []
+        }
+      ],
+      "fields": [
+        {"id": "image.worker", "kind": "image", "service": "worker", "key": "image", "value": "", "required": true}
+      ],
+      "notes": [
+        {"level": "warning", "code": "build_only", "service": "worker"},
+        {"level": "info", "code": "networks_removed", "service": "worker"},
+        {"level": "info", "code": "container_name_removed", "service": "worker"},
+        {"level": "warning", "code": "top_networks_removed"}
+      ]
+    }
+  }
+]
