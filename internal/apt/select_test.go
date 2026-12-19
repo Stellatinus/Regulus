@@ -56,8 +56,9 @@ func TestSelectedRefusesWhatIsNotInTheReading(t *testing.T) {
 		hold  string
 		code  string
 	}{
-		"not upgradable":   {[]string{"curl"}, "", CodeUnknownPackage},
-		"one bad of two":   {[]string{"libssl3", "curl"}, "", CodeUnknownPackage},
+		"not upgradable":      {[]string{"curl"}, "", CodeUnknownPackage},
+		"not upgradable arch": {[]string{"curl:amd64"}, "", CodeUnknownPackage},
+		"one bad of two":      {[]string{"libssl3", "curl"}, "", CodeUnknownPackage},
 		"held":             {[]string{"libssl3"}, "libssl3\n", CodeUnknownPackage},
 		"an option":        {[]string{"--force-yes"}, "", CodeUnknownPackage},
 		"a shell":          {[]string{"libssl3;reboot"}, "", CodeUnknownPackage},
