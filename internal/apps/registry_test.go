@@ -276,6 +276,18 @@ func TestResolveAnalysisUnresolvedKeepsTheImageAsWritten(t *testing.T) {
 	if got := fieldByID(t, a, "image.web").Value; got != image {
 		t.Fatalf("an unresolved image must stay as written, not get a digest: %q", got)
 	}
+	// When rendered, an automated app with an unresolved image (still a tag)
+	// is refused (#1202), while a hand-written custom app keeps its tag warning.
+	text, err := RenderAutomated(RenderInput{Name: "web", Template: a.Template, Values: map[string]string{"image.web": image}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chk := Parse([]byte(text), Automated, "web"); chk.OK() {
+		t.Fatalf("an automated app with an unresolved image must be refused:\n%s", text)
+	}
+	if chk := Parse([]byte(text), Custom, "web"); !chk.OK() {
+		t.Fatalf("a custom app with a tag must still pass with a warning: %+v", chk.Findings)
+	}
 }
 
 // An automated app goes through the validator of a custom app (ECO-4): the

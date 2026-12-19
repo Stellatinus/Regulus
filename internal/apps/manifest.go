@@ -35,6 +35,10 @@ const (
 	// path inside the app's directory is allowed. Every refusal of an official
 	// manifest that concerns the host's safety stays.
 	Custom
+	// Automated is a Compose file rendered from an automated app (#810, #1202):
+	// like Custom for host safety and optional x-regulus, except every image
+	// must be pinned by digest (an unresolved image is refused).
+	Automated
 )
 
 // Level of a finding.
@@ -362,7 +366,7 @@ func Parse(data []byte, mode Mode, name string) Check {
 	if doc == nil {
 		doc = map[string]any{}
 	}
-	custom := mode == Custom
+	custom := mode == Custom || mode == Automated
 
 	for _, k := range sortedKeys(doc) {
 		if !topLevelKeys[k] {
@@ -555,7 +559,7 @@ func Parse(data []byte, mode Mode, name string) Check {
 
 func checkService(sn string, svc map[string]any, mode Mode, reg Regulus, named map[string]bool, res *Check,
 	fail func(code, service, msg string, kv ...string), warn func(code, service, msg string, kv ...string)) {
-	custom := mode == Custom
+	custom := mode == Custom || mode == Automated
 	for _, k := range sortedKeys(svc) {
 		if why, bad := refusedKeys[k]; bad {
 			fail(CodeRefusedKey, sn, fmt.Sprintf("service %s: %s is refused: %s", sn, k, why), "service", sn, "key", k, "why", why)
@@ -596,7 +600,7 @@ func checkService(sn string, svc map[string]any, mode Mode, reg Regulus, named m
 		res.Summary.Images = appendUnique(res.Summary.Images, img)
 	case strings.Contains(img, "@"):
 		fail(CodeImageDigest, sn, fmt.Sprintf("service %s: the image %q has a digest that is not sha256:<64 hex digits>", sn, img), "service", sn, "value", img)
-	case custom:
+	case mode == Custom:
 		res.Summary.Images = appendUnique(res.Summary.Images, img)
 		warn(CodeImageNotPinned, sn, fmt.Sprintf("service %s: the image %q is chosen by a tag, which can move; pin it with @sha256:… to run exactly what you checked", sn, img), "service", sn, "value", img)
 	default:

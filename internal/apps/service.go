@@ -210,6 +210,12 @@ func (s *Service) CheckCustom(name, text string) Check {
 	return Parse([]byte(text), Custom, name)
 }
 
+// CheckAutomated validates a Compose file rendered from an automated app
+// (#1202): like CheckCustom, except every image must be pinned by digest.
+func (s *Service) CheckAutomated(name, text string) Check {
+	return Parse([]byte(text), Automated, name)
+}
+
 // RefreshStatus asks the helper to look at the daemon and the apps again.
 func (s *Service) RefreshStatus(ctx context.Context, by string) (Outcome, error) {
 	if err := s.gate(ctx); err != nil {

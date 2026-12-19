@@ -20,6 +20,7 @@ import (
 type AppsManager interface {
 	Overview(ctx context.Context) apps.Overview
 	CheckCustom(name, text string) apps.Check
+	CheckAutomated(name, text string) apps.Check
 	RefreshStatus(ctx context.Context, by string) (apps.Outcome, error)
 	InstallRuntime(ctx context.Context, by string) (apps.Outcome, error)
 	InstallCustom(ctx context.Context, by, name, text string) (apps.Outcome, error)
