@@ -4,7 +4,7 @@
 - **Issues:** #759, #762 to #773, #771, #721, #287, #290, #298
 - **Date:** 2026-12-16 (the maintainer decided the direction on 2026-12-06 and approved the answers on 2026-12-14)
 - **Principles:** ARCH-3, ARCH-4, ARCH-7, ECO-2, ECO-3, ECO-6, ECO-8, SEC-2, UPD-1, UPD-2, UX-2, ENG-1
-- **Contradicts:** ECO-6 and ECO-8, in part: the posture checks, the findings and the page are decided as core work while [#721](../../node-ops/inventory/0721-security-collectors-for-security-posture.md) names Security Posture a plugin; see "Open: where the posture lives". The maintainer is asked; no issue has been written for it yet.
+- **Contradicts:** ECO-6 and ECO-8, in part (accepted exception, #1204): the posture checks, the findings, the score and the page stay in core rather than a plugin of [#721](../../node-ops/inventory/0721-security-collectors-for-security-posture.md), because core provides better performance and higher security; see "Decided: where the posture lives (#1204)".
 
 Regulus has no single place that answers "are my servers safe, and what should I do about it?". The pieces exist apart (listening ports, #282; the firewall, #290; system updates, #298; alerts, #386). **Protection** ties them into one view. It is the name of a **page and a function**, not a component ([glossary](../../../glossary.md)): the Protection page of the dashboard and `regulus protection` of the console.
 
@@ -26,14 +26,16 @@ Regulus has no single place that answers "are my servers safe, and what should I
 - **Which findings are critical by default** (#759, question 3). The proposal is: password SSH login enabled from the Internet; no firewall with a public listener; security updates pending for more than 14 days. The maintainer's note of 2026-12-14 does not name it, so it stays a proposal and #763 does not hard-code it before it is confirmed.
 - **Containers** (question 5): whether the host's manager scans app volumes. Decision 3 covers it as named paths; whether anything else is wanted is not answered.
 
-## Open: where the posture lives
+## Decided: where the posture lives (#1204)
 
-#759 puts the posture (checks, findings, score, page) in the core, and argues that a plugin runs "with the hub's privileges and no enforced permissions". Two things written since say otherwise or differently:
+#759 puts the posture (checks, findings, score, page) in the core, while [#721](../../node-ops/inventory/0721-security-collectors-for-security-posture.md) (2026-12-14) and ECO-6 / ECO-8 ("the core reports facts and plugins interpret them"; "a feature that can be a plugin becomes one") suggested moving the posture interpretation and score into a Security Posture plugin.
 
-- [#721](../../node-ops/inventory/0721-security-collectors-for-security-posture.md) (2026-12-14) calls **Security Posture a plugin of Regulus-Plugins**: the agent reports raw facts, the plugin interprets them and computes the score.
-- ECO-6 ("the core reports facts and plugins interpret them"), ECO-8 ("a feature that can be a plugin becomes one") and ECO-2 (plugins run isolated, through an API that checks permissions on every call) are in force; the reason given in #759 against a plugin (no isolation) is the state before them.
+In #1204, the maintainer answered that the choice depends on which option provides **better performance and higher security**:
 
-The managers that **change** a server (intrusion prevention, malware scan, integrity) are core in either reading, because a manager is core ([managers and apps](../../../managers-and-apps.md)). What needs the maintainer is only the posture half: whether the score and the findings are computed in the core, or by the Security Posture plugin from the facts the core reports, with the Protection page showing both. Until it is answered the documents say what #759 decided and mark this point, and no code for the score is written (#763 waits).
+- **Core (#759) provides better performance:** 0 extra ~11 MB plugin process per node/hub and 0 IPC serialization overhead; posture checks and score are computed directly from the core SQLite state already held by the hub.
+- **Core (#759) provides higher security:** no new plugin API surface needs to be exposed or secured to read sensitive host/security state, while the protection managers themselves stay in core per `ARCH-3` and `ARCH-4`.
+
+**Outcome:** Security posture checks, findings, score, and the Protection page remain in **core** (`#759`, `#763`, `#764`), recorded as an explicit `ECO-6` / `ECO-8` exception justified by performance and security (`#1204`).
 
 ## An installation of the previous version (UPD-1)
 
