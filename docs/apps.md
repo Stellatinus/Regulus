@@ -126,6 +126,14 @@ Related and tracked elsewhere: serial and video devices for 3D-printer apps (Reg
 
 Every step is an audit event with a code and arguments, and each is shown on the app's page. Nothing runs without an administrator's action, except the automatic update mode below.
 
+### First-run step (#761, design)
+
+An app that needs one-time initialization after its first healthy start (for example creating ntfy's first user and token when `auth-default-access: deny-all` is set) declares an **allow-listed first-run step** in `x-regulus` (Option A; [decision](decisions/ecosystem/apps/0761-app-first-run-step.md)):
+
+- **Allow-listed command, never arbitrary shell:** the manifest declares the fixed command name and arguments (no shell interpolation, no interactive shell, no `docker exec` for the administrator). The container manager validates the declaration against the app's manifest and runs it once inside the app's container after the first healthy start.
+- **Secrets and one-time display:** inputs use the app's own `{{ secret.<name> }}` values (generated or typed) and are never logged. Any secret or token produced by the step is shown **once** on the dashboard and is not kept in plaintext in logs or the hub database.
+- **Audit, failure, re-run, and node move:** the run writes an audit entry (`app_first_run`, or `app_first_run_failed` on error). If the step fails, the app stays installed and its page explains what happened and lets an administrator trigger a re-run. Moving an app to another node (#733) preserves its volumes, so the first-run step is not repeated automatically.
+
 ## Networking
 
 The ports an app publishes are **shown to the administrator** and are never opened silently. Opening them in the host firewall is a request to the **firewall manager** (#290), approved in the same dialog, for a **local network** source. Publishing it as `https://radarr.example.org` is a request to the **reverse proxy manager** (#296), default exposure `lan`. Neither exists until its manager does; until then an app's ports are the administrator's to open.
