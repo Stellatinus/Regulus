@@ -11,13 +11,19 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apps"
 )
 
-// runApp is `regulus app <subcommand>`; the only one is `check`.
+// runApp is `regulus app <subcommand>` (`check` and `map`).
 func runApp(args []string) int {
-	if len(args) > 0 && args[0] == "check" {
-		return appCheckCmd(args[1:], os.Stdout, os.Stderr)
+	if len(args) > 0 {
+		switch args[0] {
+		case "check":
+			return appCheckCmd(args[1:], os.Stdout, os.Stderr)
+		case "map":
+			return appMapCmd(args[1:], os.Stdin, os.Stdout, os.Stderr)
+		}
 	}
-	_, _ = fmt.Fprint(os.Stderr, "Usage: regulus app check [flags] DIR|FILE\n\n"+
-		"check  say whether the manifest of an app is one this Regulus would accept\n")
+	_, _ = fmt.Fprint(os.Stderr, "Usage: regulus app <check|map> [flags] ...\n\n"+
+		"check  say whether the manifest of an app is one this Regulus would accept\n"+
+		"map    read a Compose file and print components, fields, notes, refusals and questions as JSON\n")
 	return 2
 }
 

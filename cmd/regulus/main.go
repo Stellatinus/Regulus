@@ -155,7 +155,8 @@ Commands:
            and regulus-agent-smart.service) once an administrator turned it on
            (docs/disk-health.md), you do not need to
   app      tools for app authors: 'regulus app check DIR' says whether an app
-           manifest is one this Regulus accepts (--json for tools)
+           manifest is one this Regulus accepts (--json for tools); 'regulus app map FILE'
+           reads a Compose file into components, fields, notes, refusals and questions as JSON
   plugin   tools for plugin authors: 'regulus plugin check DIR' says whether a
            plugin directory is one this Regulus accepts (--json for tools)
   host-sync

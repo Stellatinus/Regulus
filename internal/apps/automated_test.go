@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -425,4 +427,68 @@ func (fakeImages) ResolveImage(_ context.Context, image string) ImageResolution 
 	d := "sha256:" + hex.EncodeToString(sum[:])
 	name, _, _ := strings.Cut(image, ":")
 	return ImageResolution{Status: ImageResolved, Image: image, Registry: "ghcr.io", Repository: name, Digest: d, Pinned: name + "@" + d, ReadAt: "2026-12-16T10:00:00Z"}
+}
+
+type composeFixture struct {
+	Name     string `json:"name"`
+	Compose  string `json:"compose"`
+	Env      string `json:"env"`
+	Expected struct {
+		Components []Component `json:"components"`
+		Fields     []Field     `json:"fields"`
+		Notes      []Note      `json:"notes"`
+	} `json:"expected"`
+}
+
+func TestAnalyzeSharedComposeFixtures(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "compose-fixtures.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixtures []composeFixture
+	if err := json.Unmarshal(raw, &fixtures); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixtures) == 0 {
+		t.Fatal("no compose fixtures found")
+	}
+	for _, fx := range fixtures {
+		t.Run(fx.Name, func(t *testing.T) {
+			a, err := Analyze(Input{
+				Source:  AnalysisSource{ComposePath: "compose.yml"},
+				Compose: fx.Compose,
+				Env:     fx.Env,
+			})
+			if err != nil {
+				t.Fatalf("Analyze error: %v", err)
+			}
+			if len(a.Components) != len(fx.Expected.Components) {
+				t.Fatalf("components len=%d, want %d: %+v", len(a.Components), len(fx.Expected.Components), a.Components)
+			}
+			for i, want := range fx.Expected.Components {
+				got := a.Components[i]
+				if got.Service != want.Service || got.Image != want.Image || got.Build != want.Build {
+					t.Errorf("component[%d] = %+v, want %+v", i, got, want)
+				}
+			}
+			if len(a.Fields) != len(fx.Expected.Fields) {
+				t.Fatalf("fields len=%d, want %d: %+v", len(a.Fields), len(fx.Expected.Fields), a.Fields)
+			}
+			for i, want := range fx.Expected.Fields {
+				got := a.Fields[i]
+				if got != want {
+					t.Errorf("field[%d] = %+v, want %+v", i, got, want)
+				}
+			}
+			if len(a.Notes) != len(fx.Expected.Notes) {
+				t.Fatalf("notes len=%d, want %d: %+v", len(a.Notes), len(fx.Expected.Notes), a.Notes)
+			}
+			for i, want := range fx.Expected.Notes {
+				got := a.Notes[i]
+				if got.Level != want.Level || got.Code != want.Code || got.Service != want.Service {
+					t.Errorf("note[%d] = %+v, want %+v", i, got, want)
+				}
+			}
+		})
+	}
 }
