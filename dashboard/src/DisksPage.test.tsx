@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { DisksPage } from "./DisksPage";
 
@@ -140,5 +140,101 @@ describe("DisksPage", () => {
     expect(screen.getAllByText("nginx.service").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("/var/log/nginx")).toBeInTheDocument();
     expect(screen.getByText(/Cgroup v2 I\/O accounting is not enabled on: db2/)).toBeInTheDocument();
+  });
+
+  it("shows forgotten server instead of raw forgotten-<hex> id in disks list and move history", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes("/events")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            key: "wwn:9999",
+            events: [
+              {
+                id: 1,
+                at: "2025-06-02T00:00:00Z",
+                identity_key: "wwn:9999",
+                event: "moved",
+                agent_id: "web2",
+                from_agent: "forgotten-a1b2c3d4e5f6",
+                to_agent: "web2",
+              },
+              {
+                id: 2,
+                at: "2025-06-01T00:00:00Z",
+                identity_key: "wwn:9999",
+                event: "not_seen",
+                agent_id: "forgotten-a1b2c3d4e5f6",
+              },
+            ],
+          }),
+        } as Response;
+      }
+      if (url.includes("/api/disks/io")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ source: "kernel", points: [] }),
+        } as Response;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          disks: [
+            {
+              key: "wwn:9999",
+              kind: "wwn",
+              identifiable: true,
+              conflict: false,
+              contested: false,
+              agent: "forgotten-a1b2c3d4e5f6",
+              device: "sdb",
+              vendor: "ATA",
+              model: "ST8000VN004",
+              serial: "S9",
+              wwn: "9999",
+              transport: "sata",
+              size_bytes: 8000000000000,
+              virtual: false,
+              present: false,
+              first_seen: "2025-01-01T00:00:00Z",
+              last_seen: "2025-06-01T00:00:00Z",
+              status: "not_seen",
+              age_days: 151,
+            },
+          ],
+          reports: {
+            total_disks: 1,
+            active_disks: 0,
+            not_seen_disks: 1,
+            retired_disks: 0,
+            failed_disks: 0,
+            avg_lifetime_days: 0,
+            replacement_rate_per_year: 0,
+            projected_replacements_next_year: 0,
+            total_spent_cents: 0,
+            priced_disks: 0,
+            avg_price_cents: 0,
+            projected_cost_next_year_cents: 0,
+            currency: "EUR",
+            is_estimate: true,
+          },
+        }),
+      } as Response;
+    });
+
+    render(<DisksPage user={admin} />);
+
+    await waitFor(() => expect(screen.getByText("ATA ST8000VN004")).toBeInTheDocument());
+    expect(screen.getByText("forgotten server")).toBeInTheDocument();
+    expect(screen.queryByText("forgotten-a1b2c3d4e5f6")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("ATA ST8000VN004"));
+    await waitFor(() => expect(screen.getByText(/\(forgotten server → web2\)/)).toBeInTheDocument());
+    expect(screen.getByText(/\(forgotten server\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/forgotten-a1b2c3d4e5f6/)).not.toBeInTheDocument();
   });
 });

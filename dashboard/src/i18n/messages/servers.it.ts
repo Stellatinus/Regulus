@@ -442,6 +442,7 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.disksPage.report.estimate": "Stime calcolate dai dischi ritirati e dai prezzi inseriti.",
   "servers.disksPage.col.disk": "Disco",
   "servers.disksPage.col.server": "Server",
+  "servers.disksPage.forgottenServer": "server dimenticato",
   "servers.disksPage.col.status": "Stato",
   "servers.disksPage.col.age": "Età",
   "servers.disksPage.col.warranty": "Garanzia",
