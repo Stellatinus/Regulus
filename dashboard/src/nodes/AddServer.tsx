@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createEnrollment, fetchEnrollmentTokens, type Enrollment, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
 import { useRoster } from "../live";
-import { Button, Notice, Field, Input, Select } from "../components";
+import { Button, Notice, FactList, Field, Input, Select } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { CommandBox, PendingTokens } from "./PendingTokens";
 
@@ -147,12 +147,19 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
               ? t("servers.add.instructionsVersion", { version: grant.hub_version, expires: new Date(grant.expires_at).toLocaleString() })
               : t("servers.add.instructions", { expires: new Date(grant.expires_at).toLocaleString() })}
           </p>
-          <CommandBox label={t("servers.add.installCommand")} copyLabel={t("servers.add.copyInstall")} command={installCommand(grant, host)} />
+          <CommandBox label={t("servers.add.installCommand")} copyLabel={t("servers.add.copyInstall")} command={installCommand(grant, host)} wrap />
           <p className="muted">
             {t("servers.add.replaceBefore")} <code>{host}</code> {t("servers.add.replaceAfter")}
           </p>
           <p>{t("servers.add.alreadyInstalled")}</p>
-          <CommandBox label={t("servers.add.agentCommand")} copyLabel={t("servers.add.copyAgent")} command={agentCommand(grant, host)} />
+          <CommandBox label={t("servers.add.agentCommand")} copyLabel={t("servers.add.copyAgent")} command={agentCommand(grant, host)} wrap />
+          <FactList
+            items={[
+              { key: "hub", name: t("servers.add.hubAddress"), value: <code>{host}:{grant.agent_port}</code> },
+              { key: "expires", name: t("servers.add.expires"), value: new Date(grant.expires_at).toLocaleString() },
+              { key: "fingerprint", name: t("servers.add.fingerprint"), value: <code>{grant.ca_fingerprint}</code> },
+            ]}
+          />
         </div>
       )}
       <PendingTokens

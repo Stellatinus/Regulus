@@ -135,6 +135,9 @@ export const servers = {
   "servers.add.replaceAfter":
     "if the server reaches the hub under another name. The fingerprint lets the server check that it is talking to this hub before it sends the token.",
   "servers.add.alreadyInstalled": "Regulus already installed on that server? Enroll and run the agent with:",
+  "servers.add.hubAddress": "Hub address",
+  "servers.add.expires": "Token expires",
+  "servers.add.fingerprint": "CA fingerprint",
 
   // Enrollment tokens nobody has used yet.
   "servers.pending.title": "Pending enrollment tokens",
