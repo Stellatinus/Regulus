@@ -145,7 +145,7 @@ func appsRenderHandler(n AppsNodes) http.HandlerFunc {
 			writeJSONBody(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "code": apps.ErrGitHubBadRender})
 			return
 		}
-		c := m.CheckCustom(b.Name, text)
+		c := m.CheckAutomated(b.Name, text)
 		writeJSONBody(w, http.StatusOK, map[string]any{"ok": c.OK(), "id": c.ID, "compose": text, "findings": c.Findings, "summary": c.Summary})
 	}
 }

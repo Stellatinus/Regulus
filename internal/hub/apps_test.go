@@ -50,6 +50,10 @@ func (f *fakeApps) CheckCustom(name, text string) apps.Check {
 	f.calls = append(f.calls, "check "+name)
 	return apps.Parse([]byte(text), apps.Custom, name)
 }
+func (f *fakeApps) CheckAutomated(name, text string) apps.Check {
+	f.calls = append(f.calls, "check-automated "+name)
+	return apps.Parse([]byte(text), apps.Automated, name)
+}
 func (f *fakeApps) rec(s string) (apps.Outcome, error) {
 	f.calls = append(f.calls, s)
 	return apps.Outcome{Op: s}, f.err
@@ -432,7 +436,8 @@ func TestAutomatedRender(t *testing.T) {
 	f := &fakeApps{}
 	a := automatedAPI(t, auth.RoleAdmin, f, &fakeAnalyzer{})
 	tpl := "services:\n  web:\n    image: \"{{ field.image.web }}\"\n    ports:\n      - \"{{ field.port.web.0 }}:80\"\n"
-	body := map[string]any{"name": "acme", "template": tpl, "values": map[string]string{"image.web": "traefik/whoami:v1", "port.web.0": "8080"}, "source": "https://github.com/acme/web@main"}
+	pinned := "traefik/whoami@sha256:" + strings.Repeat("a", 64)
+	body := map[string]any{"name": "acme", "template": tpl, "values": map[string]string{"image.web": pinned, "port.web.0": "8080"}, "source": "https://github.com/acme/web@main"}
 	rec := a.do("POST", "/api/apps/automated/render", body)
 	var got struct {
 		OK      bool   `json:"ok"`
@@ -441,8 +446,14 @@ func TestAutomatedRender(t *testing.T) {
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || !got.OK || !strings.Contains(got.Compose, "8080:80") || !strings.Contains(got.Compose, "name: acme") {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if len(f.calls) != 1 || f.calls[0] != "check acme" {
-		t.Errorf("the file must be checked as a custom app: %v", f.calls)
+	if len(f.calls) != 1 || f.calls[0] != "check-automated acme" {
+		t.Errorf("the file must be checked as an automated app: %v", f.calls)
+	}
+	// An unresolved image (tag without digest) is refused for an automated app (#1202).
+	body["values"] = map[string]string{"image.web": "traefik/whoami:v1", "port.web.0": "8080"}
+	rec = a.do("POST", "/api/apps/automated/render", body)
+	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &got) != nil || got.OK {
+		t.Fatalf("unresolved automated image must be refused: %d %s", rec.Code, rec.Body)
 	}
 	body["values"] = map[string]string{}
 	if rec := a.do("POST", "/api/apps/automated/render", body); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), apps.ErrGitHubBadRender) {
@@ -585,7 +596,7 @@ func TestAutomatedRenderWebPublish(t *testing.T) {
 	tpl := "services:\n  web:\n    image: \"{{ field.image.web }}\"\n    ports:\n      - \"{{ field.port.web.0 }}:80\"\n"
 	body := map[string]any{
 		"name": "acme", "template": tpl,
-		"values":   map[string]string{"image.web": "traefik/whoami:v1", "port.web.0": "8080"},
+		"values":   map[string]string{"image.web": "traefik/whoami@sha256:" + strings.Repeat("a", 64), "port.web.0": "8080"},
 		"web_port": 80, "web_path": "/app",
 	}
 	rec := a.do("POST", "/api/apps/automated/render", body)
