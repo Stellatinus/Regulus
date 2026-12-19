@@ -188,6 +188,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Vedere le app, installare Docker, aggiungere un'app da un file Compose e avviare, fermare e rimuovere le app (richiede di nuovo la password)",
   "users.perm.servers.power":
     "Riavviare o spegnere un server dalla sua finestra (richiede di nuovo la password)",
+  "users.perm.servers.forget":
+    "Dimenticare un server revocato: eliminare record, metriche, allarmi e inventario mantenendo la cronologia scollegata dei dischi (richiede di nuovo la password)",
   "users.event.node_restart_requested": "riavvio del server richiesto",
   "users.event.node_shutdown_requested": "spegnimento del server richiesto",
   "users.event.node_power_result": "riavvio o spegnimento: esito",

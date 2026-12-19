@@ -28,10 +28,10 @@ function mockHub(post: { status: number; body: unknown } = { status: 204, body: 
   );
 }
 
-const show = (agent: Agent, onSaved = vi.fn(), onClose = vi.fn(), canManage = true) =>
+const show = (agent: Agent, onSaved = vi.fn(), onClose = vi.fn(), canManage = true, canForget = true) =>
   render(
     <LanguageProvider>
-      <EditNode agent={agent} canManage={canManage} onClose={onClose} onSaved={onSaved} />
+      <EditNode agent={agent} canManage={canManage} canForget={canForget} onClose={onClose} onSaved={onSaved} />
     </LanguageProvider>,
   );
 
@@ -51,8 +51,8 @@ describe("forgetting a revoked server (#652)", () => {
     expect(screen.getByRole("button", { name: "Revoke this server" })).toBeTruthy();
   });
 
-  it("is not offered to someone who may not manage servers", () => {
-    show(revoked, vi.fn(), vi.fn(), false);
+  it("is not offered to someone without servers.forget, even if they have servers.manage", () => {
+    show(revoked, vi.fn(), vi.fn(), true, false);
     expect(screen.queryByRole("button", { name: "Forget this server" })).toBeNull();
   });
 
