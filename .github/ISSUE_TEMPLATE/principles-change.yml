@@ -1,0 +1,45 @@
+name: Principles change
+description: Propose adding, rewording, removing, or excepting a principle in docs/principles.md
+labels: [principles-change]
+body:
+  - type: input
+    id: principle
+    attributes:
+      label: Principle ID
+      description: Existing principle ID (for example ENG-6, UPD-3) or "New" if proposing a new principle.
+      placeholder: ENG-6 or New
+    validations:
+      required: true
+  - type: textarea
+    id: proposed_change
+    attributes:
+      label: Proposed change
+      description: Exact wording to add, remove, reword, or clarify in docs/principles.md.
+    validations:
+      required: true
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Rationale
+      description: Why this change is needed (or which contradiction/gap it resolves).
+    validations:
+      required: true
+  - type: textarea
+    id: affected_decisions
+    attributes:
+      label: Affected decisions
+      description: Links to files in docs/decisions/ (for GOV-3 promotion or affected choices) and related issues.
+    validations:
+      required: true
+  - type: dropdown
+    id: effort
+    attributes:
+      label: Effort
+      description: "Required. It becomes the label `effort: <value>` on the issue. low = about 20 fit in one batch, medium = about 5, high = done alone, testing = a check on a real machine."
+      options:
+        - low
+        - medium
+        - high
+        - testing
+    validations:
+      required: true
