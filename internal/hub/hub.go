@@ -1049,6 +1049,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "PUT /api/backup/schedule", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.setSchedule)))), needsAuth: true},
 		{pattern: "POST /api/backup/run", handler: need(auth.PermBackupCreate, stepUp(auth.RequireJSON(http.HandlerFunc(bk.run)))), needsAuth: true},
 		{pattern: "GET /api/backups/{name}", handler: need(auth.PermBackupCreate, stepUp(http.HandlerFunc(bk.download))), needsAuth: true},
+		{pattern: "POST /api/backups/restore", handler: need(auth.PermBackupRestore, stepUp(http.HandlerFunc(bk.restoreUpload))), needsAuth: true},
 		{pattern: "POST /api/backups/{name}/restore", handler: need(auth.PermBackupRestore, stepUp(auth.RequireJSON(http.HandlerFunc(bk.restore)))), needsAuth: true},
 		{pattern: "GET /api/database/migration", handler: need(auth.PermStorageMigrate, http.HandlerFunc(mg.status)), needsAuth: true},
 		{pattern: "POST /api/database/migration/check", handler: need(auth.PermStorageMigrate, auth.RequireJSON(http.HandlerFunc(mg.check))), needsAuth: true},

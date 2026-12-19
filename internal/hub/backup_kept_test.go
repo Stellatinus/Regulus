@@ -1,12 +1,15 @@
 package hub
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -393,4 +396,119 @@ func TestRestoreFromTheDashboardRestartsTheHubOnTheBackup(t *testing.T) {
 		}
 		return false
 	})
+}
+
+func doMultipartRestore(t *testing.T, handler http.Handler, cookie *http.Cookie, filename string, data []byte, passphrase string) *httptest.ResponseRecorder {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	if passphrase != "" {
+		if err := mw.WriteField("passphrase", passphrase); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if filename != "" || data != nil {
+		fw, err := mw.CreateFormFile("file", filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fw.Write(data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/backups/restore", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if cookie != nil {
+		req.AddCookie(cookie)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
+}
+
+// #937: an uploaded .rgb backup goes through the same stage, verify, audit and
+// restart path; invalid files, wrong passphrases, oversized bodies and missing
+// permission are refused without staging.
+func TestUploadRestoreRefusalsAndStage(t *testing.T) {
+	h := startKeptHub(t)
+	a := keptAPI(t, h)
+	setPassphrase(t, a, false)
+	f, err := h.RunBackup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(backup.Dir(h.cfg.DataDir), f.Name))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Operator without backup.restore gets 403.
+	op := operatorAPI(t, h, a)
+	if rec := doMultipartRestore(t, op.handler, op.cookie, "offsite.rgb", raw, ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("operator: %d %s", rec.Code, rec.Body)
+	}
+
+	// Wrong passphrase is refused.
+	if rec := doMultipartRestore(t, a.handler, a.cookie, "offsite.rgb", raw, "wrong-passphrase-123"); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), codeBackupWrongPass) {
+		t.Fatalf("wrong passphrase: %d %s", rec.Code, rec.Body)
+	}
+
+	// Truncated file is refused without staging.
+	if rec := doMultipartRestore(t, a.handler, a.cookie, "offsite.rgb", raw[:len(raw)/2], ""); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), codeBackupInvalid) {
+		t.Fatalf("truncated: %d %s", rec.Code, rec.Body)
+	}
+	if backup.Pending(h.cfg.DataDir) {
+		t.Fatal("a refused upload left a pending restore")
+	}
+
+	// Valid upload on a hub stages, audits and requests restart.
+	cfg2 := config.Default()
+	cfg2.DataDir = t.TempDir()
+	h2, err := New(context.Background(), cfg2, quiet(), fstest.MapFS{}, withBackupTuning(1<<10, 5*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = h2.Close() }()
+	a2 := keptAPI(t, h2)
+	rec := doMultipartRestore(t, a2.handler, a2.cookie, "offsite.rgb", raw, backupPassphrase)
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), "restarting") {
+		t.Fatalf("valid upload: %d %s", rec.Code, rec.Body)
+	}
+	if !backup.Pending(h2.cfg.DataDir) {
+		t.Fatal("valid upload did not stage a pending restore")
+	}
+	if !auditWith(t, h2, auth.EventBackupRestoreRequested, "admin") {
+		t.Error("backup_restore_requested was not audited")
+	}
+	select {
+	case <-h2.restartReq:
+	case <-time.After(2 * time.Second):
+		t.Fatal("valid upload did not request hub restart")
+	}
+}
+
+func TestUploadRestoreTooLarge(t *testing.T) {
+	h := startKeptHub(t)
+	bk := &backupHandlers{backup: h, auth: h.auth, log: quiet()}
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", "big.rgb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(bytes.Repeat([]byte("x"), 2048)); err != nil {
+		t.Fatal(err)
+	}
+	_ = mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/backups/restore", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	bk.restoreUploadWithLimit(rec, req, 512)
+	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), codeBackupTooLarge) {
+		t.Fatalf("oversized upload: %d %s", rec.Code, rec.Body)
+	}
 }

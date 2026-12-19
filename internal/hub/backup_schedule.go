@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -386,15 +389,34 @@ var (
 // (the stored one when empty), records the request, and asks Serve to stop so
 // that the restore mode runs. Nothing of the hub changes before Serve stops.
 func (h *Hub) RequestRestore(ctx context.Context, by, name, passphrase string) (backup.Manifest, error) {
+	p, err := backup.Path(h.cfg.DataDir, name)
+	if err != nil {
+		return backup.Manifest{}, err
+	}
+	return h.requestRestore(ctx, by, name, passphrase, func() (io.ReadCloser, error) {
+		return os.Open(p)
+	})
+}
+
+// RequestRestoreUpload implements KeptBackups for a backup uploaded from the
+// dashboard (#937): it validates, stages, audits and schedules the restart
+// through the same path as a kept backup.
+func (h *Hub) RequestRestoreUpload(ctx context.Context, by, name, passphrase string, in io.Reader) (backup.Manifest, error) {
+	display := filepath.Base(strings.TrimSpace(name))
+	if display == "" || display == "." || display == string(filepath.Separator) {
+		display = "uploaded-backup.rgb"
+	}
+	return h.requestRestore(ctx, by, display, passphrase, func() (io.ReadCloser, error) {
+		return io.NopCloser(in), nil
+	})
+}
+
+func (h *Hub) requestRestore(ctx context.Context, by, name, passphrase string, openIn func() (io.ReadCloser, error)) (backup.Manifest, error) {
 	if h.demoted.Load() {
 		return backup.Manifest{}, errRestoreStandby
 	}
 	if st, err := h.updates.Status(ctx); err == nil && (st.Applying || st.HostRepairing) {
 		return backup.Manifest{}, errRestoreUpdating
-	}
-	p, err := backup.Path(h.cfg.DataDir, name)
-	if err != nil {
-		return backup.Manifest{}, err
 	}
 	unlock, err := h.lockBackup(ctx, false)
 	if err != nil {
@@ -409,7 +431,7 @@ func (h *Hub) RequestRestore(ctx context.Context, by, name, passphrase string) (
 			return backup.Manifest{}, backup.ErrWrongPassphrase
 		}
 	}
-	in, err := os.Open(p)
+	in, err := openIn()
 	if err != nil {
 		return backup.Manifest{}, err
 	}
