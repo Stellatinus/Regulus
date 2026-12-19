@@ -3,6 +3,7 @@ import { ApiError, fetchAgents, type Agent } from "./api";
 import { serverHref } from "./route";
 import { formatAgo, formatDuration } from "./format";
 import { useSession } from "./session";
+import { clearSessionCache, isUnreachableError, markRestoredFromCache, readSessionCache, writeSessionCache } from "./sessionCache";
 import { useT, type MessageKey } from "./i18n";
 import type { Translator } from "./widgets/registry";
 import { isLimited } from "./limits";
@@ -42,17 +43,32 @@ export function AgentList({ refreshMs = REFRESH_MS, heading = true, onUnauthoriz
 
   useEffect(() => {
     const controller = new AbortController();
+    const cacheKey = all ? "agents.all" : "agents.connected";
     const load = () => {
       fetchAgents(controller.signal, all).then(
-        (agents) => setState({ kind: "ready", agents }),
+        (agents) => {
+          writeSessionCache(cacheKey, agents);
+          setState({ kind: "ready", agents });
+        },
         (err: unknown) => {
           if (controller.signal.aborted) return;
           if (err instanceof ApiError && err.status === 401) {
+            clearSessionCache();
             onUnauthorized?.();
             return;
           }
-          // The list already shown stays (the notice of the shell says it is old); an error replaces it only when there is nothing to keep (#692).
-          setState((prev) => (prev.kind === "ready" ? prev : { kind: "error", message: err instanceof Error ? err.message : String(err) }));
+          // The list already shown stays (the notice of the shell says it is old); on reload while down, restore from sessionStorage (#692, #903).
+          setState((prev) => {
+            if (prev.kind === "ready") return prev;
+            if (isUnreachableError(err)) {
+              const cached = readSessionCache<Agent[]>(cacheKey);
+              if (cached) {
+                markRestoredFromCache();
+                return { kind: "ready", agents: cached };
+              }
+            }
+            return { kind: "error", message: err instanceof Error ? err.message : String(err) };
+          });
         },
       );
     };

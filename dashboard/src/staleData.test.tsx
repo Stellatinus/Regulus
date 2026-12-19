@@ -6,6 +6,7 @@ import { StaleNotice } from "./chrome/StaleNotice";
 import { FakeSocket } from "./fake-socket";
 import { LONG_OUTAGE_MS } from "./chrome";
 import { LiveProvider } from "./live";
+import { clearSessionCache } from "./sessionCache";
 import { useApiList } from "./useApiList";
 
 // A lost connection must not wipe what the administrator was reading (#692):
@@ -21,8 +22,8 @@ const json = (data: unknown) => Promise.resolve({ ok: true, status: 200, headers
 
 const read = () => (up ? Promise.resolve(fresh) : Promise.reject(new Error("hub down")));
 
-function Probe() {
-  const [list, reload] = useApiList<string>(read);
+function Probe({ cacheKey }: { cacheKey?: string }) {
+  const [list, reload] = useApiList<string>(read, cacheKey);
   return (
     <div>
       <button onClick={reload}>read</button>
@@ -33,12 +34,12 @@ function Probe() {
   );
 }
 
-function page() {
+function page(cacheKey?: string) {
   return render(
     <LiveProvider createSocket={(url) => new FakeSocket(url)}>
       <StaleNotice />
       <AgentList refreshMs={5000} all />
-      <Probe />
+      <Probe cacheKey={cacheKey} />
     </LiveProvider>,
   );
 }
@@ -48,6 +49,7 @@ const flush = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)))
 beforeEach(() => {
   vi.useFakeTimers();
   FakeSocket.reset();
+  clearSessionCache();
   up = true;
   fresh = ["web1"];
   window.localStorage.setItem("regulus.language", "en");
@@ -61,6 +63,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.clear();
+  clearSessionCache();
 });
 
 describe("a lost connection keeps the last data on screen (#692)", () => {
@@ -118,5 +121,34 @@ describe("a lost connection keeps the last data on screen (#692)", () => {
     act(() => FakeSocket.last.open());
     act(() => FakeSocket.last.drop());
     expect(screen.getByTestId("stale-notice")).toHaveTextContent("ultimi dati ricevuti");
+  });
+});
+
+describe("reloading the page while the hub is down (#903)", () => {
+  it("keeps the last nodes and activity marked as old across a reload, and drops them on sign-out", async () => {
+    fresh = ["act1"];
+    const first = page("activity");
+    await flush();
+    act(() => FakeSocket.last.open());
+    await flush();
+    expect(screen.getByText("act1")).toBeInTheDocument();
+    first.unmount();
+
+    // Reload while the hub is unreachable.
+    up = false;
+    const second = page("activity");
+    await flush();
+    expect(screen.getByTestId("stale-notice")).toHaveTextContent("last data received");
+    expect(screen.getByText("act1")).toBeInTheDocument();
+    expect(screen.getByText("web1")).toBeInTheDocument();
+    expect(screen.getByText("stale: hub down")).toBeInTheDocument();
+    second.unmount();
+
+    // Sign-out drops the cached data.
+    clearSessionCache();
+    page("activity");
+    await flush();
+    expect(screen.getByText("error: hub down")).toBeInTheDocument();
+    expect(screen.queryByText("act1")).not.toBeInTheDocument();
   });
 });

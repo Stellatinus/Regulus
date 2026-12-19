@@ -3,6 +3,7 @@ import { ApiError, applyUpdate, can, checkForUpdates, downloadUpdate, fetchAgent
 import { useT } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
+import { clearSessionCache, isUnreachableError, markRestoredFromCache, readSessionCache, writeSessionCache } from "../sessionCache";
 import { errorMessage } from "../useApiList";
 import { Notice } from "../components";
 import { AutoUpdateCard } from "../settings/AutoUpdateCard";
@@ -26,17 +27,40 @@ export function useUpdateStatus() {
   // fail ends the login on a 401 and shows anything else.
   const fail = useCallback(
     (err: unknown) => {
-      if (err instanceof ApiError && err.status === 401) expired?.();
-      else setError(errorMessage(err));
+      if (err instanceof ApiError && err.status === 401) {
+        clearSessionCache();
+        expired?.();
+      } else {
+        setError(errorMessage(err));
+      }
     },
     [expired],
   );
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchUpdates(controller.signal).then(setStatus, (err: unknown) => {
-      if (!controller.signal.aborted) fail(err);
-    });
+    fetchUpdates(controller.signal).then(
+      (next) => {
+        writeSessionCache("updates", next);
+        setStatus(next);
+      },
+      (err: unknown) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          fail(err);
+          return;
+        }
+        if (isUnreachableError(err)) {
+          const cached = readSessionCache<UpdateStatus>("updates");
+          if (cached) {
+            markRestoredFromCache();
+            setStatus((prev) => prev ?? cached);
+            return;
+          }
+        }
+        fail(err);
+      },
+    );
     return () => controller.abort();
     // Read again when the stream to the hub comes back: the hub may have
     // restarted on a new version, and what is shown belongs to the old one
