@@ -95,6 +95,14 @@ The decision, with what is rejected and the implementation issues, is [fleet-wid
 
 Later, after the internal plugin system is stable: extra index sources, an **allowlist of trusted signers**, warnings for unsigned plugins and sandboxed permissions. The design is in [the plugin store](store.md), "Other sources and trust"; until isolation exists, formats are kept ready and nothing more.
 
+## Footprint and small hubs (#603)
+
+- **Measured cost** (2026-11-30, `linux/amd64`): `plugins/example-hello` has a **10.8 MB** binary and **11.1 MB RSS** resident memory beside a **36.7 MB** hub (~11 MB of RAM per plugin with a program).
+- **UI-only plugins cost 0 MB of hub RAM:** a plugin with only `components.ui` (no program) spawns no OS process; its cost is a file on disk and bytes in the browser.
+- **Per-plugin measured RAM on the Plugins page (design):** the supervisor (`internal/plugin`) reports each running plugin process's measured RSS in `GET /api/plugins` and on the **Plugins** page (UI-only plugins show no process / 0 MB).
+- **`small` hub warning flag (design):** a plugin with a program is not blocked on a `small` hub, but the Store and **Plugins** page show a warning flag that a program plugin is not recommended on `small` hubs.
+- **No shared plugin process (`ECO-2`):** plugins stay separate isolated processes rather than sharing one supervisor process, so isolation is preserved ([decision](../decisions/ecosystem/plugins/0603-plugin-ram-cost-and-small-hubs.md)).
+
 ## Open questions
 
 1. **What a plugin can do.** The contract has only `Describe` and `Health`. What a plugin offers (metrics for the dashboard, commands an administrator runs, data the hub stores) and what it may ask of the host (a key-value store, the hub's audit log, the agent's connection) is the next design step. It must say how the permissions of the manifest are enforced.
