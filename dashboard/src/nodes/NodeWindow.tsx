@@ -179,7 +179,7 @@ export function NodeWindow({
       {part === "inventory" && <InventoryPart agentId={agent.id} />}
       {part === "terminal" && <TerminalPart agent={agent} />}
       {part === "files" && <FilesPart agent={agent} />}
-      {editing && <EditNode agent={agent} canManage={canManage} onClose={() => setEditing(false)} onSaved={onChanged} />}
+      {editing && <EditNode agent={agent} canManage={canManage} canForget={can(session?.user, "servers.forget")} onClose={() => setEditing(false)} onSaved={onChanged} />}
     </>
   );
 }

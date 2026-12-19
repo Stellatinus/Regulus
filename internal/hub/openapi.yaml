@@ -1784,11 +1784,11 @@ paths:
   /api/agents/{id}/forget:
     post:
       x-regulus-permission:
-        - servers.manage
+        - servers.forget
       x-regulus-step-up: true
       x-regulus-tokens: false
       tags: [agents]
-      summary: Forget a revoked remote agent (needs servers.manage)
+      summary: Forget a revoked remote agent (needs servers.forget and a recent proof of the password)
       description: |
         Removes the record of a server that was revoked, and what the hub kept
         only for it (its metric history, alerts, inventory, disk health and

@@ -11,7 +11,7 @@ import { NodeIcon, NODE_TYPES, naturalType, savedNodeType, setNodeType, type Nod
 // EditNode changes how a node is shown: its name (kept on the hub, for those
 // who may manage servers) and its type (a look kept in this browser until the
 // hub knows node types, #164). The name of the machine itself does not change.
-export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent; canManage: boolean; onClose: () => void; onSaved: () => void }) {
+export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { agent: Agent; canManage: boolean; canForget: boolean; onClose: () => void; onSaved: () => void }) {
   const t = useT();
   const natural = naturalType(agent);
   const fixed = natural === "hub" || natural === "hub-backup";
@@ -24,8 +24,8 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
   // rename (#515): it is here now, so the pencil is the only place to manage a
   // node. Not for the hub's own server, and not for one already revoked.
   const canRevoke = canManage && agent.id !== "local" && agent.status !== "revoked";
-  // A revoked server stays in the list; it can be forgotten (#652).
-  const canForget = canManage && agent.id !== "local" && agent.status === "revoked";
+  // A revoked server stays in the list; it can be forgotten (#652, #1203).
+  const canForgetServer = canForget && agent.id !== "local" && agent.status === "revoked";
   const [forgetting, setForgetting] = useState(false);
 
   const revoke = async () => {
@@ -109,7 +109,7 @@ export function EditNode({ agent, canManage, onClose, onSaved }: { agent: Agent;
               />
             </>
           )}
-          {canForget && (
+          {canForgetServer && (
             <>
               <span className="ws-section-title">{t("nodes.edit.dangerForget")}</span>
               <p className="muted">{t("servers.server.forgetNote")}</p>

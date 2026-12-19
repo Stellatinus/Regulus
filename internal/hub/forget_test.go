@@ -84,11 +84,15 @@ func TestForgetNeedsARevokedServerAndItsTypedName(t *testing.T) {
 	}
 }
 
-func TestForgetIsForWhoManagesServers(t *testing.T) {
-	h := startRemoteHub(t)
-	viewer := newAPI(t, h, auth.RoleViewer)
-	if rec := viewer.do("POST", "/api/agents/anything/forget", forgetBody("x")); rec.Code != http.StatusForbidden || apiCode(t, rec.Body.Bytes()) == auth.ReauthRequiredCode {
-		t.Errorf("viewer: status = %d, body = %s", rec.Code, rec.Body)
+func TestForgetNeedsServersForgetPermission(t *testing.T) {
+	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
+		t.Run(string(role), func(t *testing.T) {
+			h := startRemoteHub(t)
+			user := newAPI(t, h, role)
+			if rec := user.do("POST", "/api/agents/anything/forget", forgetBody("x")); rec.Code != http.StatusForbidden || apiCode(t, rec.Body.Bytes()) == auth.ReauthRequiredCode {
+				t.Errorf("%s: status = %d, body = %s", role, rec.Code, rec.Body)
+			}
+		})
 	}
 }
 

@@ -184,6 +184,8 @@ export const users = {
     "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps (asks for the password again)",
   "users.perm.servers.power":
     "Restart or shut down a server from its window (asks for the password again)",
+  "users.perm.servers.forget":
+    "Forget a revoked server: delete its record, metrics, alerts and inventory while keeping detached disk history (asks for the password again)",
   "users.event.node_restart_requested": "server restart requested",
   "users.event.node_shutdown_requested": "server shut down requested",
   "users.event.node_power_result": "restart or shut down: result",

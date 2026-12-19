@@ -236,7 +236,7 @@ const ALL = [
   ...new Set([
     ...PERMISSIONS.map((p) => p.id),
     "alerts.manage", "apps.manage", "audit.read", "backup.create", "core.update", "disks.read", "inventory.read",
-    "plugins.manage", "servers.power", "servers.read", "settings.view", "store.update", "nodes.view",
+    "plugins.manage", "servers.forget", "servers.power", "servers.read", "settings.view", "store.update", "nodes.view",
   ]),
 ];
 const ME = {
