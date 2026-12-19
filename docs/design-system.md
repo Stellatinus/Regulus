@@ -175,3 +175,11 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 - **Forms are `Field` + `Input`/`Select`/`Textarea`/`Checkbox`/`Radio`** (V4 `.form-field`, `.form-label`, `.form-input`, `.form-select`, `.form-grid-2`, in `styles/base.css`). A page never writes `<label>`, `<input>`, `<select>` or `<textarea>`, and a control's width is a prop (`width="auto"`, `"narrow"`), not an inline style.
 - **Tabs and switches:** `SegmentedTabs` (`kind` links, buttons or tabs; `compact`) is the one segmented bar: Services and Admin tabs, the theme switch, the node window tabs (#851). The terminals' tab bar stays its own.
 - The list of components, with when to use each, is in `components/README.md` (#834).
+
+## Motion
+
+- **Welcome animation (#597, design):** while the dashboard loads its initial data after the session check, it shows the Regulus logo with the star rotating via CSS transform over the active theme's background (dark and light themes), then fades out smoothly to reveal the notch, the dock, and the page.
+  - **When it plays:** on first load, reload, and after login, only once the session check succeeds so it never hides the login screen or an error state. It waits for the first data load (and at least `regulus.lab.welcomeMinSeconds` from *Settings → Lab*, #598, when non-zero).
+  - **Reduced motion (`UX-6`):** when `prefers-reduced-motion: reduce` is set, the star stays still, `welcomeMinMs()` is `0`, and the screen uses a plain static fade.
+  - **CSP-safe and lightweight:** inline SVG and CSS `transform`/`opacity` animations only — no external assets, no inline scripts, and no layout-triggering properties so low-end devices stay smooth.
+
