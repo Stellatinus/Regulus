@@ -1,8 +1,7 @@
 # Notifications: ntfy as a kind of channel, private by construction (#724 to #726, 2026-12-04)
 
 - **Status:** partly superseded
-- **Superseded by:** the maintainer's decision on #724 (2026-12-14, "proposal rejected, different direction"): ntfy is to be a `notify.channel@1` plugin in M6, sending to an ntfy server directly, with end-to-end encryption only and no plain-text fallback. It replaces "ntfy is a fourth kind of channel in `internal/notify`, not a plugin" and "Not encrypted yet"; no decision file records it yet
-- **Contradicts:** ECO-8, ntfy built in the core rather than as a plugin (#1047)
+- **Superseded by:** [1047-ntfy-moved-to-notify-channel-plugin.md](1047-ntfy-moved-to-notify-channel-plugin.md) (maintainer decision on #724, 2026-12-14: ntfy is a `notify.channel@1` plugin in M6 with end-to-end encryption only and no plain-text fallback; replaces "ntfy is a fourth kind of channel in `internal/notify`, not a plugin" and "Not encrypted yet").
 - **Issues:** #724, #726
 - **Date:** 2026-12-04
 - **Principles:** SEC-6, SEC-7, ECO-8, UPD-5, ECO-3, ENG-1
