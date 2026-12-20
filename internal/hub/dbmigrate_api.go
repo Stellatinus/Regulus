@@ -32,11 +32,12 @@ const (
 	codeMigrationChecksFailed = "migration_checks_failed"
 	codeMigrationNotVerified  = "migration_not_verified"
 	codeMaintenance           = "maintenance"
+	codeHubDemoted            = "hub_demoted"
 )
 
 // migrationCodes are the codes of this file, for the catalog test (#354).
 func migrationCodes() []string {
-	return []string{codeMigrationUnavailable, codeMigrationBusy, codeMigrationChecksFailed, codeMigrationNotVerified, codeMaintenance}
+	return []string{codeMigrationUnavailable, codeMigrationBusy, codeMigrationChecksFailed, codeMigrationNotVerified, codeMaintenance, codeHubDemoted}
 }
 
 // Errors of MigrationControl.
@@ -474,4 +475,29 @@ func changes(r *http.Request) bool {
 	return strings.HasPrefix(p, "/api/") &&
 		!strings.HasPrefix(p, "/api/database/migration") &&
 		p != "/api/auth/logout" && p != "/api/account/reauth"
+}
+
+// demotedGuard refuses all write requests under /api/ while another hub holds
+// the PostgreSQL active-hub lock (#1043, NODE-2). Read-only endpoints stay
+// available so status can still be inspected.
+func demotedGuard(on func() bool, next http.Handler) http.Handler {
+	if on == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if on() && demotedChanges(r) {
+			w.Header().Set("Retry-After", "30")
+			writeJSONErrorCode(w, http.StatusServiceUnavailable, "another hub holds the active-hub lock of this database: this hub is read-only and refuses changes", codeHubDemoted)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func demotedChanges(r *http.Request) bool {
+	switch r.Method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	}
+	return strings.HasPrefix(r.URL.Path, "/api/")
 }

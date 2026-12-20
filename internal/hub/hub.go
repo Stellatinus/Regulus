@@ -577,7 +577,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -880,6 +880,9 @@ type Deps struct {
 	// Maintenance reports whether the hub refuses changes because it moves
 	// its database. Nil means never.
 	Maintenance func() bool
+	// Demoted reports whether another hub holds the PostgreSQL active-hub
+	// lock (#1043, NODE-2): this hub is read-only and refuses changes.
+	Demoted func() bool
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
@@ -1100,6 +1103,9 @@ func NewHandler(d Deps) http.Handler {
 		if d.Maintenance != nil && d.Maintenance() {
 			body["maintenance"] = true
 		}
+		if d.Demoted != nil && d.Demoted() {
+			body["demoted"] = true
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(body)
@@ -1142,7 +1148,7 @@ func NewHandler(d Deps) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return withSecurityHeaders(maintenanceGuard(d.Maintenance, mux))
+	return withSecurityHeaders(demotedGuard(d.Demoted, maintenanceGuard(d.Maintenance, mux)))
 }
 
 // stillAllowed makes the check an open stream repeats (see streamHandler); nil

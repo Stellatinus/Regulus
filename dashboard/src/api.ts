@@ -211,6 +211,7 @@ export function apiErrorText(
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
   "maintenance",
+  "hub_demoted",
   "migration_unavailable",
   "migration_busy",
   "migration_checks_failed",

@@ -101,16 +101,9 @@ func (l *activeLock) ensure(ctx context.Context) (retaken bool, err error) {
 		return false, nil
 	}
 	if l.conn == nil {
-		// Another hub took the lock earlier (#356): take it if it is free now.
-		conn, pid, got, err := l.take(ctx)
-		if err != nil {
-			return false, err
-		}
-		if !got {
-			return false, fmt.Errorf("%w (%s)", ErrHubActive, l.desc)
-		}
-		l.conn, l.pid, l.lost = conn, pid, false
-		return true, nil
+		// Another hub took the lock earlier (#1043, NODE-2): this hub must
+		// not take over by itself when the lock frees.
+		return false, fmt.Errorf("%w (%s)", ErrHubActive, l.desc)
 	}
 	if held, err := l.holds(ctx, l.conn); err == nil && held {
 		return false, nil
