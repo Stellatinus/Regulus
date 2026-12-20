@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type Route = "/" | "/servers" | "/server" | "/disks" | "/plugins" | "/automations" | "/users" | "/updates" | "/account" | "/settings" | "/reset";
+export type Route = "/" | "/servers" | "/server" | "/disks" | "/plugins" | "/automations" | "/users" | "/updates" | "/account" | "/settings" | "/reset" | "/components";
 
 const known: readonly Route[] = ["/", "/servers", "/disks", "/plugins", "/automations", "/users", "/updates", "/account", "/settings"];
 
@@ -28,6 +28,7 @@ export function tabFromHash(hash: string): string {
 // the hub simple: it serves one index.html and needs no fallback rules.
 export function routeFromHash(hash: string): Route {
   const path = baseOf(hash.replace(/^#/, "") || "/");
+  if (import.meta.env.DEV && path === "/components") return "/components";
   if (path.startsWith(RESET_PREFIX) && path.length > RESET_PREFIX.length) return "/reset";
   if (path.startsWith(SERVER_PREFIX) && path.length > SERVER_PREFIX.length) return "/server";
   return known.find((r) => r === path) ?? "/";
