@@ -134,6 +134,8 @@ type Hub struct {
 	// by the hub's own service and the per-request services of remote nodes.
 	appsOps      *apps.Ops
 	appsPolicyMu sync.Mutex
+	appsBusy     atomic.Bool
+	featuresMu   sync.Mutex
 	// pluginInstaller installs, updates and removes plugins (internal/store).
 	pluginInstaller *pluginstore.Installer
 	// updatePolicyFile is where the hub reads the update policy to check a
@@ -577,7 +579,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -845,6 +847,9 @@ type Deps struct {
 	// digest (POST /api/apps/automated/image, #1183). May be nil: the real
 	// registries are read.
 	AppsImages AppsImageResolver
+	// Features serves GET/PUT /api/settings/features (#1138).
+	Features    FeaturesControl
+	FeatureBusy featureBusyChecker
 	// Version is the version the hub was built with. The enrollment answer
 	// carries it when it is a release, so a new agent installs the same one.
 	Version string
@@ -964,6 +969,7 @@ func apiRoutes(d Deps) []route {
 		}
 		return d.Auth.RequireStepUp(next)
 	}
+	feat := featuresAPI{ctrl: d.Features, busy: d.FeatureBusy}
 	routes := []route{
 		{pattern: "GET /api/agents", handler: need(auth.PermServersRead, agentsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
@@ -1069,6 +1075,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "PATCH /api/alerts/rules/{condition}", handler: need(auth.PermAlertsManage, auth.RequireJSON(http.HandlerFunc(al.setRule))), needsAuth: true},
 		{pattern: "POST /api/alerts/{id}/acknowledge", handler: need(auth.PermAlertsAcknowledge, auth.RequireJSON(http.HandlerFunc(al.acknowledge))), needsAuth: true},
 		{pattern: "POST /api/database/check", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(dbc.run))), needsAuth: true},
+		{pattern: "GET /api/settings/features", handler: http.HandlerFunc(feat.get), needsAuth: true},
+		{pattern: "PUT /api/settings/features", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(http.HandlerFunc(feat.put)))), needsAuth: true},
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}

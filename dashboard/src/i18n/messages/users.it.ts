@@ -172,6 +172,9 @@ export const usersIt: Record<keyof typeof users, string> = {
     "Prendere in carico un allarme: dire che qualcuno lo ha visto",
   "users.perm.settings.view":
     "Vedere le impostazioni di sistema dell'hub: funzioni, rete, database e metriche",
+  "users.perm.core.configure":
+    "Cambiare le impostazioni dell'hub e gli interruttori delle funzioni (richiede di nuovo la password)",
+  "users.event.features_changed": "interruttori delle funzioni cambiati",
   "users.perm.terminal.open":
     "Aprire un terminale su un server dal browser, sui server che hanno attivato l'accesso SSH",
   "users.perm.alerts.manage":

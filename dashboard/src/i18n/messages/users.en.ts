@@ -168,6 +168,9 @@ export const users = {
     "Acknowledge an alert: say that someone has seen it",
   "users.perm.settings.view":
     "See the system settings of the hub: features, network, database and metrics",
+  "users.perm.core.configure":
+    "Change hub-wide settings and feature switches (asks for the password again)",
+  "users.event.features_changed": "feature switches changed",
   "users.perm.terminal.open":
     "Open a terminal on a server from the browser, on the servers that turned SSH access on",
   "users.perm.alerts.manage":
