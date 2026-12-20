@@ -21,6 +21,7 @@ import { StepUp } from "./StepUp";
 import { TwoFactor } from "./TwoFactor";
 import { Button, Hint, Notice, Field, Input } from "./components";
 import { getPasskey, PasskeyUnsupportedError } from "./passkeys";
+import { clearSessionCache, isUnreachableError, markRestoredFromCache, readSessionCache, writeSessionCache } from "./sessionCache";
 
 type State =
   | { kind: "loading" }
@@ -53,7 +54,10 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
   const [state, setState] = useState<State>({ kind: "loading" });
   // Kept aside so that a session that ends still offers the passkey button.
   const [passkeysOn, setPasskeysOn] = useState(false);
-  const expired = useCallback(() => setState({ kind: "login", passkeys: passkeysOn }), [passkeysOn]);
+  const expired = useCallback(() => {
+    clearSessionCache();
+    setState({ kind: "login", passkeys: passkeysOn });
+  }, [passkeysOn]);
 
   // loadMe asks who is signed in, for the start and after a login (to learn
   // whether the user still has to set up two-factor authentication).
@@ -61,11 +65,22 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
     fetchMe(signal).then(
       (me) => {
         const next = stateOf(me);
+        if (next.kind === "ready") writeSessionCache("me", me);
+        else clearSessionCache();
         if (next.kind === "login") setPasskeysOn(next.passkeys);
         setState(next.kind === "ready" && keep ? { ...next, ...keep } : next);
       },
       (err: unknown) => {
         if (signal?.aborted) return;
+        if (isUnreachableError(err)) {
+          const cached = readSessionCache<Me>("me");
+          if (cached?.user) {
+            markRestoredFromCache();
+            const next = stateOf(cached);
+            setState(next.kind === "ready" && keep ? { ...next, ...keep } : next);
+            return;
+          }
+        }
         setState({ kind: "error", message: err instanceof Error ? err.message : String(err) });
       },
     );
@@ -103,6 +118,7 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
           try {
             await logout();
           } finally {
+            clearSessionCache();
             setState({ kind: "login", passkeys: passkeysOn });
           }
         },

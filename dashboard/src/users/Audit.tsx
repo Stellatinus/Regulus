@@ -49,7 +49,8 @@ export function Audit() {
     [account, group, needle, t],
   );
   const load = useCallback((signal: AbortSignal) => fetchAudit(AUDIT_PAGE, signal, query), [query]);
-  const [entries, reload] = useApiList(load);
+  const isDefaultQuery = !account && group === "all" && !needle;
+  const [entries, reload] = useApiList(load, isDefaultQuery ? "activity" : undefined);
   // Older pages, appended by "Load more". They belong to the first page that
   // preceded them (`base`) and count for nothing once a new query or a refresh
   // replaces it.
