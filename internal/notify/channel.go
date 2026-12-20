@@ -23,10 +23,14 @@ const (
 	// an administrator turns it on: no channel made before it existed has it
 	// (SEC-1, UPD-4).
 	EventAutomations = "automations"
+	// EventFailover is an out-of-band redundancy or failover message (#112, #1149).
+	EventFailover = "failover"
 )
 
 // KnownEvent reports whether e is a kind of event a channel may take.
-func KnownEvent(e string) bool { return e == EventAlerts || e == EventAutomations }
+func KnownEvent(e string) bool {
+	return e == EventAlerts || e == EventAutomations || e == EventFailover
+}
 
 // Security of the connection to the mail server.
 const (

@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -222,26 +221,14 @@ func (d *Dispatcher) handle(ctx context.Context, t task) {
 
 // deliver sends the task's message through the channel once.
 func (d *Dispatcher) deliver(ctx context.Context, c Channel, t task) error {
-	now := d.now()
-	switch c.Kind {
-	case KindEmail:
-		text, ok := t.msg.Texts[c.Language]
-		if !ok {
-			text = t.msg.Texts[LangEN]
-		}
-		return sendEmail(ctx, *c.Email, d.tls, text.Subject, text.Body, t.msg.Event, now)
-	case KindWebhook:
-		body, err := json.Marshal(map[string]any{
-			"id": t.id, "event": t.msg.Event, "kind": t.msg.Kind, "sent_at": now.UTC().Format(time.RFC3339), "data": t.msg.Payload,
-		})
-		if err != nil {
-			return err
-		}
-		return postWebhook(ctx, d.client, *c.Webhook, t.msg.Event, t.id, body, now)
-	case KindNtfy:
-		return postNtfy(ctx, d.client, *c.Ntfy, c.Language, t.msg)
+	if c.Kind == KindWebhook && c.Webhook != nil {
+		return newWebhookProvider(*c.Webhook, d.client, d.now).sendDelivery(ctx, t.msg, t.id)
 	}
-	return nil
+	p := c.Provider(d.client, d.tls, d.now)
+	if p == nil {
+		return nil
+	}
+	return p.Send(ctx, t.msg, c.Language)
 }
 
 // TestTimeout bounds a test message: a mail server or a receiver that does not

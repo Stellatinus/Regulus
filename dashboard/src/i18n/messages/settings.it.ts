@@ -179,6 +179,7 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.notify.events": "Messaggi che questo canale riceve",
   "settings.notify.event.alerts": "Avvisi",
   "settings.notify.event.automations": "Automazioni (l'azione notifica)",
+  "settings.notify.event.failover": "Failover (ridondanza fuori banda)",
   "settings.notify.eventNone": "Scegli almeno un tipo di messaggio.",
   "settings.notify.minimalLabel": "Testo minimo: niente nome del server né dettagli",
   "settings.notify.mode.intro": "Scegli come configurare il canale.",

@@ -8,10 +8,15 @@
 // event it takes, so alerts can go to a mailing list and a failover message to
 // a phone.
 //
-// The kinds of event a channel takes are alerts and automations (the `notify`
-// action, #1171: AutomationMessage and Dispatcher.SendAutomation); the detail
-// of an automation message is never logged and a minimal ntfy channel shows
-// none of it.
+// The kinds of event a channel takes are alerts, automations (the `notify`
+// action, #1171: AutomationMessage and Dispatcher.SendAutomation; the detail
+// is never logged and a minimal ntfy channel shows none of it), and failover
+// (#112, #1149: FailoverMessage, in English and Italian).
+//
+// Providers implement the Provider interface (Send and Health, where Health
+// never contains a host or secret) and optionally Receiver (Receive, returning
+// incoming commands with a provider-verified sender identity). The built-in
+// email, webhook and ntfy channels implement Provider.
 //
 // What it does: stores the channels with their secrets encrypted with a key
 // derived from secret.key (Store); takes a Message from the hub without ever
@@ -23,5 +28,6 @@
 // do), write the text of a message (the sender gives a subject and a body in
 // each language), keep the queue across a restart (a message waiting for a
 // retry is lost when the hub stops; the alert it is about is not), follow
-// redirects of a webhook, or offer an HTTP API (the hub does).
+// redirects of a webhook, authenticate incoming override commands (the hub's
+// failover handler does), or offer an HTTP API (the hub does).
 package notify
