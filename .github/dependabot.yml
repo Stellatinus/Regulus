@@ -19,6 +19,12 @@ updates:
       # typescript-eslint supports TypeScript <6.1 only; revisit when it supports newer releases.
       - dependency-name: typescript
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # xterm 6 dropped the canvas renderer, and @xterm/addon-canvas (used by the terminal) only supports xterm 5;
+      # moving to xterm 6 is a change of the terminal's renderer, not a dependency bump.
+      - dependency-name: "@xterm/xterm"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@xterm/addon-fit"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
