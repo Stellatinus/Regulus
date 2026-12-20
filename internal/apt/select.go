@@ -48,9 +48,11 @@ func (h Helper) checkSelected(ctx context.Context, requested []string) ([]string
 	if err != nil {
 		return nil, refuse(CodeFailed, "apt-mark showhold failed", "op", OpUpgradeSelected, "detail", lastLine(string(holdOut)))
 	}
-	upgradable := map[string]bool{}
+	upgradable := map[string]string{}
 	for _, u := range ParseUpgradable(string(listOut)) {
-		upgradable[u.Name] = true
+		if ValidName(u.Name) && !Protected(u.Name) {
+			upgradable[u.Name] = u.Name
+		}
 	}
 	held := map[string]bool{}
 	for _, n := range ParseHolds(string(holdOut)) {
@@ -59,10 +61,17 @@ func (h Helper) checkSelected(ctx context.Context, requested []string) ([]string
 	var names []string
 	for _, n := range requested {
 		base, _, _ := strings.Cut(n, ":")
-		if !ValidName(n) || Protected(n) || (!upgradable[n] && !upgradable[base]) || held[n] || held[base] {
+		if !ValidName(n) || Protected(n) || held[n] || held[base] {
 			return nil, refuse(CodeUnknownPackage, "a chosen package is not installed and upgradable on this machine", "package", clean(n, 80))
 		}
-		names = append(names, n)
+		canonical, ok := upgradable[n]
+		if !ok {
+			canonical, ok = upgradable[base]
+		}
+		if !ok {
+			return nil, refuse(CodeUnknownPackage, "a chosen package is not installed and upgradable on this machine", "package", clean(n, 80))
+		}
+		names = append(names, canonical)
 	}
 	names = sortedUnique(names)
 

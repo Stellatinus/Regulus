@@ -56,17 +56,18 @@ func TestSelectedRefusesWhatIsNotInTheReading(t *testing.T) {
 		hold  string
 		code  string
 	}{
-		"not upgradable":   {[]string{"curl"}, "", CodeUnknownPackage},
-		"one bad of two":   {[]string{"libssl3", "curl"}, "", CodeUnknownPackage},
-		"held":             {[]string{"libssl3"}, "libssl3\n", CodeUnknownPackage},
-		"an option":        {[]string{"--force-yes"}, "", CodeUnknownPackage},
-		"a shell":          {[]string{"libssl3;reboot"}, "", CodeUnknownPackage},
-		"with a space":     {[]string{"libssl3 curl"}, "", CodeUnknownPackage},
-		"a new package":    {[]string{"nginx"}, "", CodeUnknownPackage},
-		"regulus":          {[]string{"regulus"}, "", CodeUnknownPackage},
-		"regulus any arch": {[]string{"regulus:arm64"}, "", CodeUnknownPackage},
-		"nothing":          {nil, "", CodeNothingSelected},
-		"too many":         {make([]string, MaxSelected+1), "", CodeInvalidRequest},
+		"not upgradable":      {[]string{"curl"}, "", CodeUnknownPackage},
+		"not upgradable arch": {[]string{"curl:amd64"}, "", CodeUnknownPackage},
+		"one bad of two":      {[]string{"libssl3", "curl"}, "", CodeUnknownPackage},
+		"held":                {[]string{"libssl3"}, "libssl3\n", CodeUnknownPackage},
+		"an option":           {[]string{"--force-yes"}, "", CodeUnknownPackage},
+		"a shell":             {[]string{"libssl3;reboot"}, "", CodeUnknownPackage},
+		"with a space":        {[]string{"libssl3 curl"}, "", CodeUnknownPackage},
+		"a new package":       {[]string{"nginx"}, "", CodeUnknownPackage},
+		"regulus":             {[]string{"regulus"}, "", CodeUnknownPackage},
+		"regulus any arch":    {[]string{"regulus:arm64"}, "", CodeUnknownPackage},
+		"nothing":             {nil, "", CodeNothingSelected},
+		"too many":            {make([]string, MaxSelected+1), "", CodeInvalidRequest},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
