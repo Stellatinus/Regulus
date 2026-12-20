@@ -123,6 +123,7 @@ export const core = {
   "hub.error.database_check_unavailable": "This hub cannot check its database from here.",
   "hub.error.disk_health_unknown": "The hub has no health record of this disk.",
   "hub.error.maintenance": "The hub is in maintenance while it moves its database: changes are refused until it is done.",
+  "hub.error.hub_demoted": "Another hub holds the active-hub lock of this database: this hub is read-only and refuses changes.",
   "hub.error.migration_unavailable": "Moving the database is not available on this hub.",
   "hub.error.migration_busy": "A move of the database is already in progress.",
   "hub.error.migration_checks_failed": "A check failed: nothing was copied. Run the checks to see which.",

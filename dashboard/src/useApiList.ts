@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "./api";
 import { useSession } from "./session";
+import { clearSessionCache, isUnreachableError, markRestoredFromCache, readSessionCache, writeSessionCache } from "./sessionCache";
 
 // `stale` is set on a ready list when the last reading failed: the items are
 // the last ones received, kept on screen (#692).
@@ -10,9 +11,9 @@ export type ListState<T> = { kind: "loading" } | { kind: "error"; message: strin
 // answer tells the session the login has ended. A reading that fails keeps
 // the items already shown, marked stale, instead of replacing them with an
 // error: a lost connection or a restarting hub must not wipe what the
-// administrator was reading (#692). The error replaces the list only when there
-// is nothing to keep, or when the list asked for is another one (a new query).
-export function useApiList<T>(load: (signal: AbortSignal) => Promise<T[]>): [ListState<T>, () => void] {
+// administrator was reading (#692). When cacheKey is given, the last good list
+// is also kept in sessionStorage for reloads while the hub is down (#903).
+export function useApiList<T>(load: (signal: AbortSignal) => Promise<T[]>, cacheKey?: string): [ListState<T>, () => void] {
   const session = useSession();
   const expired = session?.expired;
   const [state, setState] = useState<ListState<T>>({ kind: "loading" });
@@ -24,19 +25,33 @@ export function useApiList<T>(load: (signal: AbortSignal) => Promise<T[]>): [Lis
     const sameList = shown.current === load;
     shown.current = load;
     load(controller.signal).then(
-      (items) => setState({ kind: "ready", items }),
+      (items) => {
+        if (cacheKey) writeSessionCache(cacheKey, items);
+        setState({ kind: "ready", items });
+      },
       (err: unknown) => {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 401) {
+          clearSessionCache();
           expired?.();
           return;
         }
         const message = err instanceof Error ? err.message : String(err);
-        setState((prev) => (prev.kind === "ready" && sameList ? { ...prev, stale: message } : { kind: "error", message }));
+        setState((prev) => {
+          if (prev.kind === "ready" && sameList) return { ...prev, stale: message };
+          if (cacheKey && isUnreachableError(err)) {
+            const cached = readSessionCache<T[]>(cacheKey);
+            if (cached) {
+              markRestoredFromCache();
+              return { kind: "ready", items: cached, stale: message };
+            }
+          }
+          return { kind: "error", message };
+        });
       },
     );
     return () => controller.abort();
-  }, [load, round, expired]);
+  }, [load, round, expired, cacheKey]);
 
   return [state, useCallback(() => setRound((n) => n + 1), [])];
 }

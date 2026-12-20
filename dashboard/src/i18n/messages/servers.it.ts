@@ -126,6 +126,9 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.add.replaceAfter":
     "se il server raggiunge l'hub con un altro nome. L'impronta della CA permette al server di verificare che sta parlando con questo hub prima di inviare il token.",
   "servers.add.alreadyInstalled": "Regulus è già installato su quel server? Registra ed esegui l'agente con:",
+  "servers.add.hubAddress": "Indirizzo dell'hub",
+  "servers.add.expires": "Scadenza del token",
+  "servers.add.fingerprint": "Impronta CA",
 
   "servers.pending.title": "Token di registrazione in attesa",
   "servers.pending.intro": "Questi token non sono ancora stati usati. Annulla quello condiviso per errore: un server che lo prova viene rifiutato.",

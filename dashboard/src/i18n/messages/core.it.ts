@@ -124,6 +124,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.database_check_unavailable": "Questo hub non può controllare il suo database da qui.",
   "hub.error.disk_health_unknown": "L'hub non ha dati sulla salute di questo disco.",
   "hub.error.maintenance": "L'hub è in manutenzione mentre sposta il database: le modifiche sono rifiutate finché non ha finito.",
+  "hub.error.hub_demoted": "Un altro hub detiene il blocco di hub attivo su questo database: questo hub è in sola lettura e rifiuta le modifiche.",
   "hub.error.migration_unavailable": "Lo spostamento del database non è disponibile su questo hub.",
   "hub.error.migration_busy": "Uno spostamento del database è già in corso.",
   "hub.error.migration_checks_failed": "Un controllo non è riuscito: non è stato copiato nulla. Esegui i controlli per vedere quale.",

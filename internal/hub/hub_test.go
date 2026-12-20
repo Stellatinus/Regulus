@@ -244,3 +244,39 @@ func TestSecondHubOnTheSameDataDirectoryFails(t *testing.T) {
 	}
 	_ = again.Close()
 }
+
+// #1043 (NODE-2): a demoted hub serves read-only status and refuses every
+// write under /api/ with 503 hub_demoted.
+func TestDemotedHubRefusesWrites(t *testing.T) {
+	demoted := true
+	h := NewHandler(Deps{UI: fstest.MapFS{}, Demoted: func() bool { return demoted }})
+
+	if rec := get(t, h, "/api/database"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"demoted":true`) {
+		t.Fatalf("GET /api/database while demoted = %d %s; want 200 with demoted:true", rec.Code, rec.Body.String())
+	}
+
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodPost, "/api/auth/login"},
+		{http.MethodPost, "/api/auth/logout"},
+		{http.MethodPut, "/api/layout"},
+		{http.MethodPatch, "/api/agents/a1"},
+		{http.MethodDelete, "/api/agents/a1"},
+	} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(tc.method, tc.path, nil))
+		if rec.Code != http.StatusServiceUnavailable {
+			t.Errorf("%s %s while demoted = %d, want 503", tc.method, tc.path, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), `"code":"hub_demoted"`) {
+			t.Errorf("%s %s body = %s, want code hub_demoted", tc.method, tc.path, rec.Body.String())
+		}
+	}
+
+	demoted = false
+	if got := strings.TrimSpace(get(t, h, "/api/database").Body.String()); got != `{"ok":true}` {
+		t.Errorf("GET /api/database after demotion cleared = %s, want {\"ok\":true}", got)
+	}
+}
