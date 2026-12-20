@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { revokeEnrollmentToken, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
-import { ConfirmButton, CopyIconButton, Notice, Input } from "../components";
+import { ConfirmButton, CopyIconButton, Notice, Input, Textarea } from "../components";
 import { errorMessage, type ListState } from "../useApiList";
 
 // PendingTokens lists the enrollment tokens nobody has used yet, so one that
@@ -65,13 +65,17 @@ export function PendingTokens({
 // square icon button. Where the browser cannot copy (the clipboard API needs
 // HTTPS or localhost) the way to do it by hand is a line of its own under the
 // command, in the warning colour (#427).
-export function CommandBox({ label, copyLabel, command }: { label: string; copyLabel: string; command: string }) {
+export function CommandBox({ label, copyLabel, command, wrap }: { label: string; copyLabel: string; command: string; wrap?: boolean }) {
   const t = useT();
   const [manual, setManual] = useState(false);
   return (
     <div className="command-box">
       <p className="command">
-        <Input readOnly value={command} aria-label={label} onFocus={(e) => e.target.select()} mono />
+        {wrap ? (
+          <Textarea readOnly rows={3} className="command-wrap" value={command} aria-label={label} onFocus={(e) => e.target.select()} mono />
+        ) : (
+          <Input readOnly value={command} aria-label={label} onFocus={(e) => e.target.select()} mono />
+        )}
         <CopyIconButton text={command} label={copyLabel} copiedLabel={t("servers.add.copied")} onResult={(ok) => setManual(!ok)} />
       </p>
       {manual && (

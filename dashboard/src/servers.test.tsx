@@ -392,6 +392,17 @@ describe("ServersPage", () => {
       expect(await screen.findByText("Copied")).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
+
+    it("wraps commands and shows hub address, token expiry and CA fingerprint separately (#431)", async () => {
+      await openWithCommand();
+      expect(screen.getByLabelText("Install command").tagName).toBe("TEXTAREA");
+      expect(screen.getByLabelText("Agent command").tagName).toBe("TEXTAREA");
+      expect(screen.getByText("Hub address")).toBeInTheDocument();
+      expect(screen.getByText(`${window.location.hostname}:7443`)).toBeInTheDocument();
+      expect(screen.getByText("Token expires")).toBeInTheDocument();
+      expect(screen.getByText("CA fingerprint")).toBeInTheDocument();
+      expect(screen.getByText("sha256:abcd")).toBeInTheDocument();
+    });
   });
 
   it("shows nothing about tokens when none is pending", async () => {
