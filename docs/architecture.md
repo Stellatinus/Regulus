@@ -185,7 +185,7 @@ flowchart LR
 
 ### Persistent metrics history (#387, #405: storage, flush and pruning; #416: the API and the longer chart ranges)
 
-Today the history is **in memory for one hour** and is lost at every restart, including the restart of an update. This design keeps more, on both database backends, without making the live path slower. The raw reports and the one-hour charts do not change.
+Originally the history was **in memory for one hour** and was lost at every restart, including the restart of an update. Persistent storage (#405, #416) keeps more, on both database backends, without making the live path slower. The raw reports and the one-hour charts do not change.
 
 - **Two stored tiers of buckets, no raw reports.** The hub already averages reports into buckets of a `step` (#320). It now also writes the *completed* buckets to the database: a **1-minute** tier (default retention **3 days**) and a **15-minute** tier (default **90 days**), both settings. A bucket row holds the series a chart needs: CPU, load 1, memory and swap in use, network receive and send rates, the highest disk usage of the server, and the number of reports it averaged. Per-disk history (SMART, bytes written) is **not** here: it has its own tables (#149).
 - **One write a minute.** The hub keeps the minute being filled in memory and, when it completes, writes the buckets of **all agents in one transaction** (a batch insert). That is one write transaction a minute whatever the number of agents, which a single SQLite writer (#219) takes easily; the 15-minute tier is written from the 1-minute buckets, not from the reports.

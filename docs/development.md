@@ -136,9 +136,7 @@ It starts a hub (SQLite, built-in agent off, the real 10 s agent intervals), con
 | every 10 s (the real default, 20 reports/s) for 60 s | 1.4% | 2.3 / 5.8 / 69 ms | 0.19 / 0.64 / 30 ms | 4.2 KiB per agent after 60 s |
 | every 1 s (ten times the real load, 200 reports/s) for 30 s | 4.4% | 2.4 / 5.1 / 7.3 ms | 0.22 / 0.55 / 2.1 ms | 4.2 KiB per agent after 30 s |
 
-The CPU figure includes the simulated agents and dashboards, so the hub's own share is lower. Nothing was dropped and every call answered 200.
-
-**What this does not measure**, and so what must not be claimed from it: a real network and TLS between agents and hub (the agents use the in-process transport); the WebSocket stream the dashboard really uses (its fan-out to 20 browsers); the database (the metrics history is in memory, and only the Servers and settings data touch it); the browser, where the cost of redrawing 200 servers is: the React profile with 50 or more agents is not done; and memory per connected agent: the process heap in the run is dominated by the 2 MiB of buffers the in-process transport allocates per connection, so it says nothing about a real connection. What the run does support is that the hub's own CPU and the latency of the two API calls are small at 200 agents, ten times the real report rate included. "Tested with" in the documents means this run only. A load run over real TLS connections (several machines, or a loopback listener with the agent binary) and the browser measurements stay open in #234.
+The CPU figure includes the simulated agents and dashboards, so the hub's own share is lower. Nothing was dropped and every call answered 200. "Tested with" in the documents means this run only. The load run over real TLS connections and WebSockets was moved to #370 (below; #234 was closed in favour of #370).
 
 ## Load test over real connections (#370)
 

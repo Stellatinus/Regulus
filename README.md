@@ -51,7 +51,7 @@ Ubuntu Server LTS (22.04, 24.04 and 26.04, amd64 and arm64) is the reference pla
 3. **Phase 3**: separate agent and hub, protocol versioning, updates (manual, download-only or automatic).
 4. **Phase 4**: plugins.
 
-Third-party plugins come after the plugin system is stable. Work is tracked in the [issues](https://github.com/Stellatinus/Regulus/issues), grouped in milestones M1 to M6; [docs/decisions.md](docs/decisions/project/releases/2026-11-28-roadmap-phases-milestones.md) maps them to the phases.
+Third-party plugins come after the plugin system is stable. Work is tracked in the [issues](https://github.com/Stellatinus/Regulus/issues), grouped in milestones M1 to M7 and Backlog; [the roadmap](docs/decisions/project/releases/2026-11-28-roadmap-phases-milestones.md) maps them to the phases.
 
 ## Quick install (Ubuntu Server)
 

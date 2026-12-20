@@ -21,33 +21,33 @@ Rejected for the first version: a public Access port on every node, and a mandat
 
 ## 2. Scope and permissions ([#153](https://github.com/Stellatinus/Regulus/issues/153))
 
-*Status: not designed.* What the phone may do that the web may not; relation to users and roles; step-up for risky actions.
+*Status: designed ([0153-access-scope-permissions.md](decisions/access/design/0153-access-scope-permissions.md)).* What the phone may do that the web may not; relation to users and roles; step-up for risky actions.
 
 ## 3. Identity ([#154](https://github.com/Stellatinus/Regulus/issues/154))
 
-*Status: not designed.* Device key, enrollment by QR code, revocation of a lost phone, certificate renewal, threat model.
+*Status: designed ([0154-access-identity.md](decisions/access/design/0154-access-identity.md)).* Device key, enrollment by QR code, revocation of a lost phone, certificate renewal, threat model.
 
 Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-kinds-every-certificate-hub-ca-says-what.md)): a device certificate from the hub CA carries the kind `regulus:device:<id>`, the agent listener refuses it, and the Access service must accept **only** that kind, so an agent certificate is never taken for a phone and the other way round. The threat model of #154 starts from this.
 
 ## 4. Reachability and the gateway ([#155](https://github.com/Stellatinus/Regulus/issues/155), [#161](https://github.com/Stellatinus/Regulus/issues/161), [#162](https://github.com/Stellatinus/Regulus/issues/162))
 
-*Status: direction above, not designed.* Address list, the relay's exposure analysis, local discovery, optional overlay. The gateway's capabilities: relay (first version), notifications (second), authentication (later, separate design).
+*Status: designed ([0155-access-reachability.md](decisions/access/design/0155-access-reachability.md), [0161-access-gateway.md](decisions/access/design/0161-access-gateway.md), [0162-access-local-network.md](decisions/access/design/0162-access-local-network.md)).* Address list, the relay's exposure analysis, local discovery, optional overlay. The gateway's capabilities: relay (first version), notifications (second), authentication (later, separate design).
 
 ## 5. Protocol and authorization ([#156](https://github.com/Stellatinus/Regulus/issues/156))
 
-*Status: not designed.* A separate `AccessService`, terminated at the hub; approvals; versioning (apps update on their own schedule).
+*Status: designed ([0156-access-protocol-authorization.md](decisions/access/design/0156-access-protocol-authorization.md)).* A separate `AccessService`, terminated at the hub; approvals; versioning (apps update on their own schedule).
 
 ## 6. Notifications ([#157](https://github.com/Stellatinus/Regulus/issues/157))
 
-*Status: partly decided (2026-12-04), see [notifications.md](notifications.md#the-relay-and-ntfy-724-direction-of-2026-12-04).* The hub is a relay: nodes and apps ask it to notify and never hold a token; topics are random and secret; the first test uses the standard ntfy app (text readable by the ntfy server), and Regulus' own app is where end-to-end encryption and approvals from a notification come (not designed). Events, quiet hours and approvals are still open. One provider of the out-of-band channel of #112.
+*Status: designed ([0157-access-notifications.md](decisions/access/design/0157-access-notifications.md)); see [notifications.md](notifications.md#the-relay-and-ntfy-724-direction-of-2026-12-04).* The hub is a relay: nodes and apps ask it to notify and never hold a token; topics are random and secret; the first test uses the standard ntfy app (text readable by the ntfy server), and Regulus' own app is where end-to-end encryption and approvals from a notification come. One provider of the out-of-band channel of #112.
 
 ## 7. Operating when the active hub is down ([#158](https://github.com/Stellatinus/Regulus/issues/158))
 
-*Status: not designed.* With a gateway and a **redundant hub** (#103), the phone reaches whichever hub is active, so promotion and failover from the phone become possible. Without a redundant hub there is nobody to connect to, and that case is out of the first version. Must not create a second active hub (#108).
+*Status: designed ([0158-access-without-hub.md](decisions/access/design/0158-access-without-hub.md)).* With a gateway and a **redundant hub** (#103), the phone reaches whichever hub is active, so promotion and failover from the phone become possible. Without a redundant hub there is nobody to connect to, and that case is out of the first version. Must not create a second active hub (#108).
 
 ## 8. The app ([#159](https://github.com/Stellatinus/Regulus/issues/159))
 
-*Status: not designed.* Stack (Kotlin and Compose proposed), repository layout, signing, distribution, English and Italian.
+*Status: designed ([0159-access-app.md](decisions/access/design/0159-access-app.md)).* Stack (Kotlin and Compose proposed), repository layout, signing, distribution, English and Italian.
 
 ## 9. Operations
 
