@@ -3194,3 +3194,14 @@ export const userPictureUrl = (username: string, version?: number) =>
 // The most the hub keeps of a picture (internal/auth, MaxPictureBytes): the
 // page says so before it sends a file that is certainly too large.
 export const MAX_PICTURE_BYTES = 256 * 1024;
+
+export interface AppsBindSettings {
+  bind_address: string;
+}
+
+export const getAppsBindAddress = (signal?: AbortSignal) =>
+  request<AppsBindSettings>("GET", "/api/settings/apps-bind", undefined, signal);
+
+export const setAppsBindAddress = (bind_address: string) =>
+  request<AppsBindSettings>("PUT", "/api/settings/apps-bind", { bind_address });
+

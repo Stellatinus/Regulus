@@ -35,3 +35,9 @@ All need `storage.migrate` (`admin` only by default). The console uses the same 
 - `POST /api/database/migration/switch`, **step-up**: prepares the switch of a verified copy and answers the state with `switch_command` (`sudo regulus db switch`), which an administrator runs on the hub's machine; `409` `migration_not_verified` without a verified copy.
 - `404` `migration_unavailable` when the hub has no migration (a test build). While a move runs, every other request that changes something (any method but `GET`, `HEAD` and `OPTIONS`) is `503` with the code `maintenance` and `Retry-After: 30`, except sign-out and `/api/account/reauth`. `GET /api/database` adds `"maintenance": true` while it lasts.
 - Audit events: `database_migration_started`, `database_migration_verified`, `database_migration_failed`, `database_migration_cancelled`, `database_switch_prepared`, and `database_moved` at the next hub start after a switch made from the command line or the console.
+
+## Default app port bind address (#988)
+
+- `GET /api/settings/apps-bind` (`settings.view` or `apps.manage`): returns `{"bind_address": "127.0.0.1"}` (the default host bind address for published app ports).
+- `PUT /api/settings/apps-bind` (`apps.manage`, **step-up**): validates and saves `{"bind_address": "<ip>"}` (IPv4 or IPv6 literal) and applies it to newly installed apps whose ports do not already specify a bind address.
+

@@ -382,4 +382,11 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.auto.delay3d": "Dopo 3 giorni",
   "settings.auto.delay7d": "Dopo 7 giorni",
   "settings.config.lock": "Modificabile dal file di configurazione",
+  "settings.appsBind.title": "Indirizzo predefinito per le porte delle app",
+  "settings.appsBind.desc": "Indirizzo IP host usato in modo predefinito quando si installano app le cui porte non specificano un indirizzo di bind (ad esempio 127.0.0.1 solo locale, o un IP LAN/Tailscale).",
+  "settings.appsBind.label": "Indirizzo di bind predefinito",
+  "settings.appsBind.hint": "Indirizzo IPv4 o IPv6 (predefinito: 127.0.0.1).",
+  "settings.appsBind.save": "Salva",
+  "settings.appsBind.saved": "Indirizzo di bind predefinito salvato ({addr}).",
+  "settings.appsBind.noPermission": "Cambiare l'indirizzo di bind predefinito richiede il permesso di gestire le app.",
 };
