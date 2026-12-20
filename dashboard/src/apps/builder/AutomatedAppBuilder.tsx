@@ -2,7 +2,7 @@ import type { Agent } from "../../api";
 import { useT } from "../../i18n";
 import { CheckResult } from "../../AppsShared";
 import type { AutomatedMeta } from "../../automatedApps";
-import { Button, PageHeader } from "../../components";
+import { Button, PageHeader, SegmentedTabs } from "../../components";
 import { DocumentView } from "./DocumentView";
 import { SettingsCards } from "./SettingsCards";
 import { SourceStep } from "./SourceStep";
@@ -43,14 +43,19 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
       />
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
-        <div className="segmented-tabs" role="group" aria-label={t("apps.automated.view")}>
-          <Button className="seg-tab" aria-current={view === "ui" ? "page" : undefined} onClick={() => b.setView("ui")}>
-            {t("apps.automated.view.ui")}
-          </Button>
-          <Button className="seg-tab" aria-current={view === "doc" ? "page" : undefined} disabled={!analysis} onClick={() => void b.showDocument()}>
-            {t("apps.automated.view.doc")}
-          </Button>
-        </div>
+        <SegmentedTabs
+          kind="buttons"
+          label={t("apps.automated.view")}
+          value={view}
+          onChange={(id) => {
+            if (id === "ui") b.setView("ui");
+            else void b.showDocument();
+          }}
+          items={[
+            { id: "ui", label: t("apps.automated.view.ui") },
+            { id: "doc", label: t("apps.automated.view.doc"), disabled: !analysis },
+          ]}
+        />
       </div>
 
       <div className="builder-shell">
