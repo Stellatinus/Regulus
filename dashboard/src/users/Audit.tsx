@@ -205,12 +205,11 @@ export function Audit() {
       )}
       {entries.kind === "loading" && <p>{t("users.loading")}</p>}
       {entries.kind === "error" && <Notice kind="error">{t("users.audit.loadFailed", { message: entries.message })}</Notice>}
-      {entries.kind === "ready" && entries.items.length === 0 && !(account || group !== "all" || needle) && <p>{t("users.audit.empty")}</p>}
-      {entries.kind === "ready" && entries.items.length === 0 && (account || group !== "all" || needle) && <p>{t("users.audit.noMatch")}</p>}
-      {entries.kind === "ready" && shown.length > 0 && (
+      {entries.kind === "ready" && (
         <Table
           rows={shown}
           rowKey={(a) => String(a.id)}
+          empty={account || group !== "all" || needle ? t("users.audit.noMatch") : t("users.audit.empty")}
           columns={[
             { key: "when", header: t("users.audit.when"), render: (a) => formatAgo(a.at, undefined, t) },
             { key: "who", header: t("users.audit.who"), render: (a) => a.actor || "–" },

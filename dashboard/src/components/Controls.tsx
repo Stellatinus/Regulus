@@ -44,6 +44,7 @@ export interface SelectOption {
   value: string | number;
   label: string | number;
   disabled?: boolean;
+  lang?: string;
 }
 
 export type SelectProps = Omit<ComponentProps<"select">, "children"> & Look & { options?: SelectOption[]; children?: ReactNode };
@@ -55,7 +56,7 @@ export function Select({ options, children, mono, compact, width, className, ...
   return (
     <select {...props} {...wired} className={look("form-select", { mono, compact, width }, className)}>
       {options?.map((o) => (
-        <option key={o.value} value={o.value} disabled={o.disabled}>
+        <option key={o.value} value={o.value} disabled={o.disabled} lang={o.lang}>
           {o.label}
         </option>
       ))}

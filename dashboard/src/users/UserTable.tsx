@@ -7,20 +7,12 @@ import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
 
-// RoleOptions lists the roles of an account's select, keeping a role that has
+// roleOptions lists the roles of an account's select, keeping a role that has
 // since been removed from the list so it still shows.
-export function RoleOptions({ roles, current }: { roles: RoleInfo[]; current?: Role }) {
+export function roleOptions(roles: RoleInfo[], current?: Role): { value: string; label: string }[] {
   const names = roles.map((r) => r.name);
   if (current && !names.includes(current)) names.push(current);
-  return (
-    <>
-      {names.map((n) => (
-        <option key={n} value={n}>
-          {n}
-        </option>
-      ))}
-    </>
-  );
+  return names.map((n) => ({ value: n, label: n }));
 }
 
 // ProfileDialog shows what the hub knows about another account: its role and
@@ -187,9 +179,8 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
                   value={u.role}
                   disabled={u.username === self}
                   onChange={(e) => void run(() => updateUser(u.username, { role: e.target.value as Role }))}
-                >
-                  <RoleOptions roles={roles} current={u.role} />
-                </Select>
+                  options={roleOptions(roles, u.role)}
+                />
               ),
             },
             {
