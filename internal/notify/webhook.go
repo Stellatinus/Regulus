@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -56,6 +57,17 @@ func httpClient(base *http.Client) *http.Client {
 	c.Timeout = webhookTimeout
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &c
+}
+
+// sendWebhookMessage marshals a Message and delivers it as a signed webhook.
+func sendWebhookMessage(ctx context.Context, client *http.Client, w WebhookConfig, m Message, delivery string, now time.Time) error {
+	body, err := json.Marshal(map[string]any{
+		"id": delivery, "event": m.Event, "kind": m.Kind, "sent_at": now.UTC().Format(time.RFC3339), "data": m.Payload,
+	})
+	if err != nil {
+		return err
+	}
+	return postWebhook(ctx, client, w, m.Event, delivery, body, now)
 }
 
 // postWebhook sends one signed message. Any answer but 2xx is an error; the
