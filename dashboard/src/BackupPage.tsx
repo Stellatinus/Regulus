@@ -4,6 +4,7 @@ import {
   downloadKeptBackup,
   getBackupStatus,
   restoreKeptBackup,
+  restoreUploadedBackup,
   runBackupNow,
   setBackupSchedule,
   type BackupStatus,
@@ -127,7 +128,7 @@ function KeptBackups() {
   const [keep, setKeep] = useState(7);
   const [passphrase, setPassphrase] = useState("");
   const [again, setAgain] = useState("");
-  const [restoring, setRestoring] = useState<KeptBackup | null>(null);
+  const [restoring, setRestoring] = useState<KeptBackup | "upload" | null>(null);
 
   const apply = useCallback((st: BackupStatus) => {
     setStatus(st);
@@ -302,8 +303,15 @@ function KeptBackups() {
           />
         )}
         <Hint>{t("settings.backupKept.copyOff")}</Hint>
+        {mayRestore && (
+          <p className="row-actions">
+            <Button disabled={status.restore_pending} onClick={() => setRestoring("upload")}>
+              {t("settings.backupKept.restoreFromFile")}
+            </Button>
+          </p>
+        )}
       </Card>
-      {restoring && <RestoreDialog file={restoring} onClose={() => setRestoring(null)} />}
+      {restoring && <RestoreDialog file={restoring === "upload" ? null : restoring} onClose={() => setRestoring(null)} />}
     </>
   );
 }
@@ -334,24 +342,31 @@ async function waitForHub(): Promise<void> {
   window.location.reload();
 }
 
-// RestoreDialog is the confirmation of a restore (#651): what is lost, the
-// passphrase when the stored one does not open the file, and a word to type.
-// Once the hub accepted, it says that the hub is restarting and waits for it.
-export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: KeptBackup; onClose: () => void; wait?: () => Promise<void> }) {
+// RestoreDialog is the confirmation of a restore (#651, #937): what is lost,
+// an optional uploaded .rgb file when file is null, the passphrase when the
+// stored one does not open the file, and a word to type. Once the hub accepted,
+// it says that the hub is restarting and waits for it.
+export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: KeptBackup | null; onClose: () => void; wait?: () => Promise<void> }) {
   const t = useT();
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState("");
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [restarting, setRestarting] = useState(false);
   const word = t("settings.backupKept.confirmWord");
-  const made = new Date(file.created_at).toLocaleString();
+  const made = file ? new Date(file.created_at).toLocaleString() : "";
 
   const restore = async () => {
+    if (!file && !uploadedFile) return;
     setError("");
     setBusy(true);
     try {
-      await restoreKeptBackup(file.name, passphrase);
+      if (file) {
+        await restoreKeptBackup(file.name, passphrase);
+      } else if (uploadedFile) {
+        await restoreUploadedBackup(uploadedFile, passphrase);
+      }
       setRestarting(true);
       void wait();
     } catch (err) {
@@ -367,7 +382,11 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
       footer={
         restarting ? undefined : (
           <p className="row-actions">
-            <Button variant="danger" disabled={busy || typed.trim().toLowerCase() !== word.toLowerCase()} onClick={() => void restore()}>
+            <Button
+              variant="danger"
+              disabled={busy || (!file && !uploadedFile) || typed.trim().toLowerCase() !== word.toLowerCase()}
+              onClick={() => void restore()}
+            >
               {t("settings.backupKept.restoreConfirm")}
             </Button>
             <Button onClick={onClose}>{t("settings.backupKept.cancel")}</Button>
@@ -381,13 +400,22 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
         </Notice>
       ) : (
         <>
-          <p>{t("settings.backupKept.restoreIntro", { made })}</p>
+          <p>{file ? t("settings.backupKept.restoreIntro", { made }) : t("settings.backupKept.restoreUploadIntro")}</p>
           <ul>
-            <li>{t("settings.backupKept.loseAfter", { made })}</li>
+            <li>{file ? t("settings.backupKept.loseAfter", { made }) : t("settings.backupKept.loseAfterUpload")}</li>
             <li>{t("settings.backupKept.loseEnrolled")}</li>
             <li>{t("settings.backupKept.loseSessions")}</li>
             <li>{t("settings.backupKept.keptPrevious")}</li>
           </ul>
+          {!file && (
+            <Field label={t("settings.backupKept.restoreFileLabel")} hint={t("settings.backupKept.restoreFileHint")}>
+              <Input
+                type="file"
+                accept=".rgb"
+                onChange={(e) => setUploadedFile(e.currentTarget.files?.[0] ?? null)}
+              />
+            </Field>
+          )}
           <Field label={t("settings.backupKept.restorePassphrase")} hint={t("settings.backupKept.restorePassphraseHint")}>
             <Input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
           </Field>

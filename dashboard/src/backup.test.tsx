@@ -186,5 +186,50 @@ describe("Settings → Backup: kept backups and the restore (#651)", () => {
     renderBackup(creator);
     expect(await screen.findByRole("button", { name: /^Download regulus-backup-pre-update/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Restore regulus-backup/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore from a file" })).not.toBeInTheDocument();
+  });
+
+  it("uploads an .rgb file and asks for confirmation before restoring (#937)", async () => {
+    let called = "";
+    let sentForm: FormData | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string, init?: RequestInit) => {
+        called = path;
+        sentForm = init?.body instanceof FormData ? init.body : null;
+        return Promise.resolve({
+          ok: true,
+          status: 202,
+          headers: new Headers({ "Content-Type": "application/json" }),
+          json: () => Promise.resolve({ state: "restarting", backup_created_at: "2026-01-01T00:00:00Z", backup_version: "1.0.0" }),
+        });
+      }),
+    );
+    const wait = vi.fn(() => Promise.resolve());
+    render(
+      <SessionContext.Provider value={{ user: admin, signOut: () => Promise.resolve(), expired: vi.fn() }}>
+        <RestoreDialog file={null} onClose={vi.fn()} wait={wait} />
+      </SessionContext.Provider>,
+    );
+    const user = userEvent.setup();
+    const go = screen.getByRole("button", { name: "Restore and restart the hub" });
+    expect(go).toBeDisabled();
+
+    await user.type(screen.getByLabelText("Type restore to confirm"), "restore");
+    // Still disabled until a file is chosen.
+    expect(go).toBeDisabled();
+
+    const rgb = new File(["backup-bytes"], "offsite.rgb", { type: "application/octet-stream" });
+    await user.upload(screen.getByLabelText("Backup file (.rgb)"), rgb);
+    await user.type(screen.getByLabelText("Passphrase of this file"), "secret-passphrase");
+    expect(go).toBeEnabled();
+
+    await user.click(go);
+    expect(await screen.findByText(/The hub is restarting/)).toBeInTheDocument();
+    expect(called).toBe("/api/backups/restore");
+    expect(sentForm).not.toBeNull();
+    expect(sentForm!.get("passphrase")).toBe("secret-passphrase");
+    expect((sentForm!.get("file") as File).name).toBe("offsite.rgb");
+    expect(wait).toHaveBeenCalledOnce();
   });
 });

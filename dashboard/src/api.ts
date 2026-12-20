@@ -341,6 +341,7 @@ const HUB_ERROR_CODES = new Set([
   "backup_wrong_passphrase",
   "backup_schema_newer",
   "backup_invalid",
+  "backup_too_large",
   "restore_pending",
   "restore_not_now",
   "restore_standby",
@@ -502,6 +503,7 @@ async function request<T>(
   skipReauth = false,
 ): Promise<T> {
   let res: Response;
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const sendsBody =
     body !== undefined || (method !== "GET" && method !== "HEAD");
   try {
@@ -512,8 +514,8 @@ async function request<T>(
       // The hub refuses a state-changing request that is not JSON
       // (auth.RequireJSON, 415), even one with no data to send: a body-less
       // POST, PUT, PATCH or DELETE therefore sends an empty object (#699).
-      headers: sendsBody ? { "Content-Type": "application/json" } : undefined,
-      body: sendsBody ? JSON.stringify(body ?? {}) : undefined,
+      headers: sendsBody && !isForm ? { "Content-Type": "application/json" } : undefined,
+      body: sendsBody ? (isForm ? (body as FormData) : JSON.stringify(body ?? {})) : undefined,
     });
   } catch (err) {
     // An abort is the caller's doing, not a failure to report.
@@ -1335,6 +1337,19 @@ export const restoreKeptBackup = (name: string, passphrase: string) =>
     `/api/backups/${encodeURIComponent(name)}/restore`,
     { passphrase },
   );
+
+// restoreUploadedBackup uploads an .rgb file and asks the hub to restore it
+// (backup.restore, step-up). The hub answers 202 and restarts; every session ends.
+export const restoreUploadedBackup = (file: File, passphrase: string) => {
+  const form = new FormData();
+  form.append("passphrase", passphrase);
+  form.append("file", file);
+  return request<{ state: string; backup_created_at: string; backup_version: string }>(
+    "POST",
+    "/api/backups/restore",
+    form,
+  );
+};
 
 // One API token (GET /api/tokens): never with its secret, which only the answer
 // that creates it carries (#406, #417).

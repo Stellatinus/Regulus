@@ -1501,6 +1501,39 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Not a kept backup (code backup_not_found)." }
+  /api/backups/restore:
+    post:
+      x-regulus-permission:
+        - backup.restore
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Restore a backup file uploaded from the dashboard; the hub restarts (needs backup.restore and a recent proof of the password)
+      description: |
+        #937, docs/backup.md. Like restoring a kept backup, but the encrypted
+        .rgb file comes in the request. The upload is size-capped and streamed
+        to a temporary file, which is removed afterwards. The file is decrypted
+        and checked while the hub runs; nothing changes if that fails. Then the
+        hub answers 202, stops, restores in its restore mode and starts again
+        in the same process. Every session ends.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: "The .rgb backup file." }
+                passphrase: { type: string, maxLength: 1024, description: "The passphrase the backup was encrypted with." }
+      responses:
+        "202": { description: "{state: restarting, backup_created_at, backup_version}." }
+        "400": { description: "Code backup_wrong_passphrase, backup_schema_newer or backup_invalid." }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: "Kept backups are not available (code backup_not_found)." }
+        "409": { description: "Code backup_busy, restore_pending, restore_not_now or restore_standby." }
+        "413": { description: "The file is too large (code backup_too_large)." }
   /api/backups/{name}/restore:
     post:
       x-regulus-permission:

@@ -24,7 +24,10 @@ type KeptBackups interface {
 	RunBackup(ctx context.Context) (backup.StoredFile, error)
 	OpenKeptBackup(name string) (*os.File, error)
 	RequestRestore(ctx context.Context, by, name, passphrase string) (backup.Manifest, error)
+	RequestRestoreUpload(ctx context.Context, by, name, passphrase string, in io.Reader) (backup.Manifest, error)
 }
+
+const maxBackupUploadBytes = 512 << 20
 
 const (
 	codeBackupNotFound      = "backup_not_found"
@@ -33,6 +36,7 @@ const (
 	codeBackupWrongPass     = "backup_wrong_passphrase"
 	codeBackupSchemaNewer   = "backup_schema_newer"
 	codeBackupInvalid       = "backup_invalid"
+	codeBackupTooLarge      = "backup_too_large"
 	codeRestorePending      = "restore_pending"
 	codeRestoreNotNow       = "restore_not_now"
 	codeRestoreNotActiveHub = "restore_standby"
@@ -40,7 +44,7 @@ const (
 
 func backupKeptCodes() []string {
 	return []string{codeBackupNotFound, codeBackupNoPassphrase, codeBackupScheduleBad, codeBackupWrongPass, codeBackupSchemaNewer,
-		codeBackupInvalid, codeRestorePending, codeRestoreNotNow, codeRestoreNotActiveHub}
+		codeBackupInvalid, codeBackupTooLarge, codeRestorePending, codeRestoreNotNow, codeRestoreNotActiveHub}
 }
 
 func (b *backupHandlers) keptOr404(w http.ResponseWriter) (KeptBackups, bool) {
@@ -200,6 +204,120 @@ func (b *backupHandlers) restore(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if !isRestoreInputError(err) {
 			b.log.Warn("a restore was refused", "err", err)
+		}
+		b.keptError(w, err)
+		return
+	}
+	writeJSONBody(w, http.StatusAccepted, map[string]any{
+		"state": "restarting", "backup_created_at": m.CreatedAt, "backup_version": m.HubVersion,
+	})
+}
+
+// restoreUpload is POST /api/backups/restore: a restore from an uploaded .rgb
+// file (#937), size-capped and streamed to a temporary file so the hub does not
+// hold the whole archive in memory.
+func (b *backupHandlers) restoreUpload(w http.ResponseWriter, r *http.Request) {
+	b.restoreUploadWithLimit(w, r, maxBackupUploadBytes)
+}
+
+func (b *backupHandlers) restoreUploadWithLimit(w http.ResponseWriter, r *http.Request, limit int64) {
+	k, ok := b.keptOr404(w)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
+	mr, err := r.MultipartReader()
+	if err != nil {
+		writeJSONErrorCode(w, http.StatusBadRequest, "the upload must be multipart/form-data", codeBackupInvalid)
+		return
+	}
+	var passphrase string
+	var tmp *os.File
+	var filename string
+	var fileSize int64
+	defer func() {
+		if tmp != nil {
+			name := tmp.Name()
+			_ = tmp.Close()
+			_ = os.Remove(name)
+		}
+	}()
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				writeJSONErrorCode(w, http.StatusRequestEntityTooLarge, "the uploaded backup file is too large", codeBackupTooLarge)
+				return
+			}
+			writeJSONErrorCode(w, http.StatusBadRequest, "the uploaded request could not be read", codeBackupInvalid)
+			return
+		}
+		switch part.FormName() {
+		case "passphrase":
+			raw, err := io.ReadAll(io.LimitReader(part, int64(maxBackupPassphrase)+1))
+			_ = part.Close()
+			if err != nil {
+				var maxErr *http.MaxBytesError
+				if errors.As(err, &maxErr) {
+					writeJSONErrorCode(w, http.StatusRequestEntityTooLarge, "the uploaded backup file is too large", codeBackupTooLarge)
+					return
+				}
+				writeJSONErrorCode(w, http.StatusBadRequest, "the uploaded request could not be read", codeBackupInvalid)
+				return
+			}
+			if len(raw) > maxBackupPassphrase {
+				writeJSONErrorCode(w, http.StatusBadRequest, "the passphrase is too long", codePassphraseShort)
+				return
+			}
+			passphrase = string(raw)
+		case "file":
+			if tmp != nil {
+				_ = part.Close()
+				writeJSONErrorCode(w, http.StatusBadRequest, "send one backup file only", codeBackupInvalid)
+				return
+			}
+			filename = part.FileName()
+			f, err := os.CreateTemp("", "regulus-restore-upload-*.rgb")
+			if err != nil {
+				_ = part.Close()
+				b.log.Error("creating temp file for backup upload", "err", err)
+				writeJSONErrorCode(w, http.StatusInternalServerError, "the backup could not be made: see the hub's log", codeBackupFailed)
+				return
+			}
+			tmp = f
+			n, err := io.Copy(tmp, part)
+			_ = part.Close()
+			if err != nil {
+				var maxErr *http.MaxBytesError
+				if errors.As(err, &maxErr) {
+					writeJSONErrorCode(w, http.StatusRequestEntityTooLarge, "the uploaded backup file is too large", codeBackupTooLarge)
+					return
+				}
+				writeJSONErrorCode(w, http.StatusBadRequest, "the uploaded backup could not be read", codeBackupInvalid)
+				return
+			}
+			fileSize = n
+		default:
+			_ = part.Close()
+		}
+	}
+	if tmp == nil || fileSize == 0 {
+		writeJSONErrorCode(w, http.StatusBadRequest, "choose a .rgb backup file to restore", codeBackupInvalid)
+		return
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		b.log.Error("rewinding uploaded backup", "err", err)
+		writeJSONErrorCode(w, http.StatusInternalServerError, "the backup could not be made: see the hub's log", codeBackupFailed)
+		return
+	}
+	m, err := k.RequestRestoreUpload(r.Context(), storeActor(r), filename, passphrase, tmp)
+	if err != nil {
+		if !isRestoreInputError(err) {
+			b.log.Warn("an uploaded restore was refused", "err", err)
 		}
 		b.keptError(w, err)
 		return

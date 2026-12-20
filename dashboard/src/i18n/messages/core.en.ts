@@ -138,6 +138,7 @@ export const core = {
   "hub.error.backup_wrong_passphrase": "The passphrase does not open this backup.",
   "hub.error.backup_schema_newer": "This backup was made by a newer version of Regulus: update the hub first.",
   "hub.error.backup_invalid": "The file is not a whole Regulus backup.",
+  "hub.error.backup_too_large": "This backup file is larger than the hub accepts.",
   "hub.error.restore_pending": "A restore is already waiting for the hub to restart.",
   "hub.error.restore_not_now": "An update is being installed: restore after it ends.",
   "hub.error.restore_standby": "This hub is not the active hub of its database: restore from the active one.",

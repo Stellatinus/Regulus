@@ -139,6 +139,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.backup_wrong_passphrase": "La passphrase non apre questo backup.",
   "hub.error.backup_schema_newer": "Questo backup è stato fatto da una versione più recente di Regulus: aggiorna prima l'hub.",
   "hub.error.backup_invalid": "Il file non è un backup di Regulus integro.",
+  "hub.error.backup_too_large": "Questo file di backup è più grande di quanto l'hub accetti.",
   "hub.error.restore_pending": "Un ripristino attende già il riavvio dell'hub.",
   "hub.error.restore_not_now": "È in corso l'installazione di un aggiornamento: ripristina quando è finita.",
   "hub.error.restore_standby": "Questo hub non è l'hub attivo del suo database: ripristina da quello attivo.",
