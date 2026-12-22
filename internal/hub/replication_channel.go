@@ -21,8 +21,8 @@ import (
 	"time"
 
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -138,9 +138,9 @@ func newPromotionTokenStore() *promotionTokenStore {
 }
 
 var (
-	errPromotionCap       = errors.New("too many pending promotion tokens")
-	errPromotionInvalid   = errors.New("invalid, expired, or mismatched promotion token")
-	errPromotionBadInput  = errors.New("agent_id, token, and key_fingerprint are required")
+	errPromotionCap      = errors.New("too many pending promotion tokens")
+	errPromotionInvalid  = errors.New("invalid, expired, or mismatched promotion token")
+	errPromotionBadInput = errors.New("agent_id, token, and key_fingerprint are required")
 )
 
 func (s *promotionTokenStore) Register(agentID, token, keyFingerprint string, now time.Time) error {
