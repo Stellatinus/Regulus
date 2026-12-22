@@ -46,7 +46,7 @@ const (
 	ErrNodeOffline            = "node_offline"
 	ErrNodeTooOld             = "agent_too_old"
 	ErrWorkloadsOptInRequired = "workloads_opt_in_required"
-	ErrPureHubRefused          = "pure_hub_refused"
+	ErrPureHubRefused         = "pure_hub_refused"
 )
 
 // Error is a refusal with a stable code. For a refusal by the validator Check

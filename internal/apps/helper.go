@@ -57,21 +57,21 @@ const (
 
 // Codes of a Result's message (`apps.msg.<code>` in the dashboard).
 const (
-	CodeFailed           = "apps_failed"             // op, detail
-	CodeInvalidRequest   = "apps_invalid_request"    //
-	CodeUnknownOp        = "apps_unknown_op"         // op
-	CodeNotSupported     = "apps_not_supported"      // distro
-	CodeRuntimeNotReady  = "apps_runtime_not_ready"  // missing
-	CodeComposeMissing   = "apps_compose_missing"    //
-	CodeDaemonDown       = "apps_daemon_down"        //
-	CodeManifest         = "apps_manifest"           // code, detail
-	CodeAlreadyInstalled = "apps_already_installed"  // app
-	CodeNotInstalled     = "apps_not_installed"      // app
-	CodeBadID            = "apps_bad_id"             // app
-	CodeUnsafeDir        = "apps_unsafe_dir"         // app
-	CodeTimeout          = "apps_timeout"            // op
-	CodeNotVerified      = "apps_not_verified"       // detail
-	CodeChecksum         = "apps_checksum"           // detail
+	CodeFailed                 = "apps_failed"             // op, detail
+	CodeInvalidRequest         = "apps_invalid_request"    //
+	CodeUnknownOp              = "apps_unknown_op"         // op
+	CodeNotSupported           = "apps_not_supported"      // distro
+	CodeRuntimeNotReady        = "apps_runtime_not_ready"  // missing
+	CodeComposeMissing         = "apps_compose_missing"    //
+	CodeDaemonDown             = "apps_daemon_down"        //
+	CodeManifest               = "apps_manifest"           // code, detail
+	CodeAlreadyInstalled       = "apps_already_installed"  // app
+	CodeNotInstalled           = "apps_not_installed"      // app
+	CodeBadID                  = "apps_bad_id"             // app
+	CodeUnsafeDir              = "apps_unsafe_dir"         // app
+	CodeTimeout                = "apps_timeout"            // op
+	CodeNotVerified            = "apps_not_verified"       // detail
+	CodeChecksum               = "apps_checksum"           // detail
 	CodeUpdateRolledBack       = "apps_update_rolled_back" // app, from, to, reason
 	CodeCustomApp              = "apps_custom_app"         // app
 	CodeWorkloadsOptInRequired = "apps_workloads_opt_in_required"
