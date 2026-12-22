@@ -86,6 +86,7 @@ export function Specs({ agent, online, loadAvg, section = "overview" }: { agent:
       {rows.map((r) => (
         <div className="spec-row" key={r.key}>
           <span className="spec-key">{r.key}</span>
+          {/* A row may carry the colour of its series (data). */}
           <span className="spec-val" style={r.color ? { color: r.color } : undefined}>
             {r.value}
           </span>

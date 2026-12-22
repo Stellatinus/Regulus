@@ -11,6 +11,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |
 | `RowMenu` | a table row's actions behind a three-dot button, at any width |
+| `NativeDialog` | a form in the browser's own modal dialog (top layer), only for what must sit above every window: the step-up (#425); `labelledBy`, `onClose`, `onSubmit` |
 | `Table` | a data table: columns, rows, `data-label`s, one card per row on narrow screens, `actions` (RowActions), `empty` |
 | `CopyButton`, `CopyIconButton`, `copyText` | copy a value |
 | `PanelBoundary` | keep an error inside one panel |
@@ -47,4 +48,38 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `Availability` | why a feature the person may use cannot be used now (`state` unavailable, with `reason` and `action`), or a partly built one locked and labelled (`state` alpha, beta; children are drawn disabled); `inline` next to a control. The rule is `access.ts`: without the permission nothing is drawn (UX-3) |
 | `SecurityMeter` | the state line of the security card, with a switch |
 
-`guard.test.ts` fails when a page writes by hand a card, a hint, an alert line, a page header, a status badge, a table, tabs, a dialog button row, a `<label>`, an `<input>`, a `<select>` or a `<textarea>`.
+## Snippets
+
+```tsx
+<PageHeader title={t("x.title")} subtitle={t("x.subtitle")} actions={<Button variant="primary">{t("x.add")}</Button>} />
+
+<Card as="section" variant="panel" headingId="x-heading" title={t("x.title")} mt={16}>
+  <Hint>{t("x.hint")}</Hint>
+  <FormGrid>
+    <Field label={t("x.name")} required><Input value={name} onChange={onName} /></Field>
+    <Field label={t("x.kind")}><Select options={kinds} value={kind} onChange={onKind} /></Field>
+  </FormGrid>
+  {error && <Notice kind="error">{error}</Notice>}
+  <Row actions as="p">
+    <Button type="submit" busy={busy}>{t("x.save")}</Button>
+  </Row>
+</Card>
+
+<Table rows={rows} rowKey={(r) => r.id} columns={columns} empty={t("x.empty")} />
+
+<Dialog title={t("x.confirm")} onClose={close} onConfirm={apply} submitLabel={t("x.yes")} cancelLabel={t("x.no")} />
+
+<Row justify="between" align="center" gap={8} wrap>
+  <Text tone="muted" small>{t("x.note")}</Text>
+  <StatusBadge state="ok">{t("x.on")}</StatusBadge>
+</Row>
+```
+
+The gallery (`#/components` in development, `examples.tsx`) shows every component rendered.
+
+## What enforces the rule
+
+- ESLint (`eslint-components-first.js`, `make lint`): a page does not write `<button>`, `<input>`, `<select>`, `<textarea>`, `<label>`, `<table>` or `<dialog>`, nor a class a component owns (`panel`, `note`, `callout`, `notice`, `settings-card`, `row-actions`, ...), and an inline style needs a comment that says why.
+- `guard.test.ts` (`make test`): no card, hint, alert line, page header, status badge, table, tabs, dialog row or form control written by hand.
+- `readme.test.ts`: every export of `index.ts` is named here and in `docs/design-system.md`.
+- `gallery.test.tsx`: every component has an example.

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { fetchCertificates, type CertificateEnd, type Certificates } from "./api";
 import { useT } from "./i18n";
 import { useCan } from "./session";
+import { Notice } from "./components";
 
 const REFRESH_MS = 10 * 60 * 1000;
 
@@ -33,7 +34,7 @@ export function CertificateBanner() {
   const hasCA = certs.warnings.some((w) => w.kind === "ca");
   const hasAgent = certs.warnings.some((w) => w.kind === "agent");
   return (
-    <div className="notice warn" role="status" aria-labelledby="cert-warning-title">
+    <Notice kind="warn" box role="status" aria-labelledby="cert-warning-title">
       <p>
         <strong id="cert-warning-title">{t("servers.certs.title")}</strong>
       </p>
@@ -44,7 +45,7 @@ export function CertificateBanner() {
       </ul>
       {hasAgent && <p>{t("servers.certs.renewAgent")}</p>}
       {hasCA && <p>{t("servers.certs.renewCA")}</p>}
-    </div>
+    </Notice>
   );
 }
 

@@ -6,7 +6,7 @@ import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
 import { canOpen } from "./access";
 import { registry as defaultRegistry } from "./widgets";
 import { bentoSize, CORE_GROUP, widgetDescription, widgetTitle, type WidgetDefinition, type WidgetRegistry } from "./widgets/registry";
-import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption } from "./components";
+import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption, Row } from "./components";
 
 interface Props {
   registry?: WidgetRegistry;
@@ -155,7 +155,7 @@ function Picker({
       onClose={onClose}
       footer={
         confirming ? (
-          <p className="row-actions">
+          <Row actions as="p">
             <span>{t("servers.dashboard.confirmReset")}</span>
             <Button
               variant="danger"
@@ -167,14 +167,14 @@ function Picker({
               {t("servers.dashboard.yesReset")}
             </Button>
             <Button onClick={() => setConfirming(false)}>{t("servers.dashboard.cancel")}</Button>
-          </p>
+          </Row>
         ) : (
-          <p className="row-actions">
+          <Row actions as="p">
             <Button onClick={() => setConfirming(true)}>{t("servers.dashboard.reset")}</Button>
             <Button variant="cta" onClick={onClose}>
               {t("servers.dashboard.done")}
             </Button>
-          </p>
+          </Row>
         )
       }
     >

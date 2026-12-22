@@ -61,6 +61,7 @@ export function StepBar({ progress, label }: { progress: StoreProgress | null; l
         aria-valuetext={text}
         className={`progress-track${failed ? " failed" : known ? "" : " indeterminate"}`}
       >
+        {/* The width is the computed percent. */}
         <div className="progress-fill mesh" style={failed ? { width: "100%" } : known ? { width: `${progress.percent}%` } : undefined} />
       </div>
     </div>

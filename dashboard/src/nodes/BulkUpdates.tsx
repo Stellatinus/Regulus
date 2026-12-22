@@ -21,7 +21,7 @@ import { rolloutMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
-import { Button, Field, Notice, ProgressBar, Select, Text } from "../components";
+import { Button, Field, Notice, ProgressBar, Select, Text, Row } from "../components";
 import { errorMessage } from "../useApiList";
 import { ApplyConfirm } from "../updates/ApplyConfirm";
 import { ApplyDialog } from "../updates/ApplyDialog";
@@ -29,6 +29,9 @@ import { MESH_PHASE } from "../updates/MeshCard";
 import { aptCount, runMessage, type ServerRow } from "../updates/rows";
 import { IDLE_POLL_MS, LEVELS_DOC_URL, POLL_MS } from "../updates/shared";
 import { WaitingServers } from "../updates/WaitingServers";
+
+// Over 300 lines on purpose: the apt and Mesh plans, their confirm dialogs and the
+// progress of the job read the state of one hook, useBulkUpdates.
 
 // Actions on several nodes at once, from the Nodes page (#883). It does what the
 // per-server cards of Settings, Mesh updates did, for the nodes ticked in the
@@ -617,14 +620,14 @@ export function BulkStatus({ bulk }: { bulk: Bulk }) {
           )}
         </>
       )}
-      <p className="row-actions">
+      <Row actions as="p">
         {bulk.running && (
           <Button disabled={bulk.busy} onClick={bulk.stop}>
             {t("bulk.stop")}
           </Button>
         )}
         {bulk.finished && <Button onClick={bulk.dismiss}>{t("bulk.dismiss")}</Button>}
-      </p>
+      </Row>
     </div>
   );
 }

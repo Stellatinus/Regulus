@@ -88,7 +88,7 @@ export function StoreRequestDialog({ meta, onClose }: { meta: AutomatedMeta; onC
         <Notice kind="info" box as="p" role="note" flush>
           {t("apps.store.sendsNothing")}
         </Notice>
-        {copied && <p role="status" className="hint">{t("apps.store.copied")}</p>}
+        {copied && <Hint role="status">{t("apps.store.copied")}</Hint>}
       </div>
     </DetailsDialog>
   );

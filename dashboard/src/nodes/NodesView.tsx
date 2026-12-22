@@ -3,11 +3,14 @@ import type { Agent } from "../api";
 import { agentRole, displayName, needsUpdate } from "../AgentList";
 import { useT, type MessageKey } from "../i18n";
 import { NODE_TYPES, NodeIcon, nodeTypeDef, useNodeTypes, type NodeTypeId } from "../nodeTypes";
-import { BulkBar, Button, icons, Input, Dot, Box, Text } from "../components";
+import { BulkBar, Button, icons, Input, Dot, Box, Text, EmptyState } from "../components";
 import { useCan } from "../session";
 import { Topology } from "../NodesTopology";
 import { BulkActions, BulkStatus, useBulkUpdates } from "./BulkUpdates";
 import { CompactView, GridView } from "./NodeViews";
+
+// Over 300 lines on purpose: one control bar and its three views share the search, the
+// filters and the chosen view.
 
 // The Nodes page of the design system v3: one control bar (search, how many
 // nodes are shown, filter, three views) and the nodes as cards, as a compact
@@ -323,14 +326,17 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
         ) : view === "topology" ? (
           <Topology agents={agents} matches={activeFilters === 0 && !filters.search.trim() ? null : matches} typeOf={typeOf} />
         ) : shown.length === 0 && agents.length > 0 ? (
-          <div className="empty-state">
-            <div className="empty-icon">{viewIcon(<><circle cx="9" cy="9" r="5.5" /><path d="M13.5 13.5L17 17" /></>)}</div>
+          <EmptyState
+            icon={viewIcon(<><circle cx="9" cy="9" r="5.5" /><path d="M13.5 13.5L17 17" /></>)}
+            action={
+              <Button onClick={() => setFilters(NO_FILTERS)}>
+                {t("nodes.filter.reset")}
+              </Button>
+            }
+          >
             <Text as="div" size={14} weight={600}>{t("nodes.empty.title")}</Text>
             <Text as="div" className="empty-body">{t("nodes.empty.body")}</Text>
-            <Button onClick={() => setFilters(NO_FILTERS)}>
-              {t("nodes.filter.reset")}
-            </Button>
-          </div>
+          </EmptyState>
         ) : view === "compact" ? (
           <CompactView agents={shown} typeOf={typeOf} select={select} />
         ) : (

@@ -1,6 +1,6 @@
 import { type AptScope, type AptServer, type AptStatus } from "../api";
 import { useT } from "../i18n";
-import { Button, DetailsDialog, Text, Notice } from "../components";
+import { Button, DetailsDialog, Text, Notice, Row } from "../components";
 import { ServerRow, aptCount } from "./rows";
 
 // How many packages a confirmation lists for one server.
@@ -50,7 +50,7 @@ export function ApplyDialog({
       )}
       onClose={onCancel}
       footer={
-        <p className="row-actions">
+        <Row actions as="p">
           <Button
             disabled={busy || !ok}
             onClick={() => onApply(work.map((r) => r.id))}
@@ -62,7 +62,7 @@ export function ApplyDialog({
           <Button onClick={onCancel}>
             {t("updates.apt.confirm.cancel")}
           </Button>
-        </p>
+        </Row>
       }
     >
       <p>

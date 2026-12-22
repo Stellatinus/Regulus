@@ -40,6 +40,7 @@ import {
   Layer,
   LogViewer,
   Modal,
+  NativeDialog,
   Notice,
   PageHeader,
   PanelBoundary,
@@ -76,12 +77,30 @@ export interface ComponentExample {
 
 const noop = () => {};
 
+function NativeDialogPreview() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open Native Dialog</Button>
+      {open && (
+        <Layer>
+          <NativeDialog labelledBy="ex-native" onClose={() => setOpen(false)} onSubmit={(e) => { e.preventDefault(); setOpen(false); }}>
+            <h2 id="ex-native">Native dialog</h2>
+            <Button type="submit">OK</Button>
+          </NativeDialog>
+        </Layer>
+      )}
+    </>
+  );
+}
+
 function DialogsPreview() {
   const [open, setOpen] = useState(false);
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
       <Button onClick={() => setOpen(true)}>Open Dialog Preview</Button>
       <DialogActions><Button onClick={noop}>Action</Button></DialogActions>
+      <NativeDialogPreview />
       {open && (
         <Layer>
           <Modal labelId="ex-modal" onClose={() => setOpen(false)}>
@@ -247,7 +266,7 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
   },
   {
     name: "Dialogs & Modals",
-    exports: ["Dialog", "DialogActions", "Modal", "DetailsDialog", "Layer"],
+    exports: ["Dialog", "DialogActions", "Modal", "DetailsDialog", "Layer", "NativeDialog"],
     render: () => <DialogsPreview />,
   },
   {

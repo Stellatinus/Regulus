@@ -1,4 +1,4 @@
-/* ---------- step-up dialog (StepUp.tsx) ---------- */
+/* ---------- the native modal dialog (NativeDialog: the step-up) ---------- */
 dialog.modal::backdrop {
   background: var(--scrim);
   backdrop-filter: blur(var(--modal-blur));

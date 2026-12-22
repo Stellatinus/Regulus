@@ -19,6 +19,9 @@ import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import type { Session } from "./session";
 
+// Over 300 lines on purpose: the disk list, the usage ranking and the one dialog of a
+// disk, which share the status words and the formats.
+
 function statusVariant(status: DiskLifecycleStatus): "ok" | "warn" | "failed" | "off" {
   switch (status) {
     case "active":

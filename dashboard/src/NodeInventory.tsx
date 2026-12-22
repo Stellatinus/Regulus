@@ -15,6 +15,9 @@ import { formatAgo, formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { Button, EmptyState, FactList, Input, Notice, PanelBoundary, StatusBadge, Table, Text } from "./components";
 
+// Over 300 lines on purpose: one view per section of the same snapshot, all with the same
+// table and note helpers.
+
 type Section = "network" | "hardware" | "drivers" | "users" | "config";
 const SECTIONS: Section[] = ["network", "hardware", "drivers", "users", "config"];
 

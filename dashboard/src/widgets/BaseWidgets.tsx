@@ -1,6 +1,6 @@
 import { RangedChart } from "./RangedChart";
 import { useT } from "../i18n";
-import { Table, Notice } from "../components";
+import { Table, Notice, FactList } from "../components";
 import { formatBytes, formatDuration, formatPercent, formatRate } from "../format";
 import type { MetricsPoint } from "../api";
 import { countedInterfaces } from "../networkInterfaces";
@@ -63,14 +63,7 @@ export function SystemWidget(props: WidgetProps) {
         if (summary) rows.push([t("servers.fact.metrics"), summary]);
         return (
           <>
-            <dl className="facts">
-              {rows.map(([name, value]) => (
-                <div key={name}>
-                  <dt>{name}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <FactList items={rows.map(([name, value]) => ({ key: String(name), name, value }))} />
             {agent.container && <Notice kind="info" look="note" role="none">{t("servers.widget.containerNote", { name: agent.container })}</Notice>}
           </>
         );

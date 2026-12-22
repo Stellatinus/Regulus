@@ -73,11 +73,11 @@ export function FormGrid({ children }: { children: ReactNode }) {
 }
 
 // Hint is the small grey text under a control.
-export function Hint({ id, flush, children }: { id?: string; flush?: boolean; children: ReactNode }) {
+export function Hint({ id, flush, as: As = "p", role, children }: { id?: string; flush?: boolean; as?: "p" | "span" | "div"; role?: "status" | "note"; children: ReactNode }) {
   return (
-    <p id={id} className="hint" style={flush ? { margin: 0 } : undefined}>
+    <As id={id} role={role} className="hint" style={flush ? { margin: 0 } : undefined}>
       {children}
-    </p>
+    </As>
   );
 }
 

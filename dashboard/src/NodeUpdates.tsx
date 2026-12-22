@@ -39,6 +39,9 @@ import { MeshCard } from "./updates/MeshCard";
 import type { ServerRow } from "./updates/rows";
 import { errorMessage } from "./useApiList";
 
+// Over 300 lines on purpose: the node's Updates part. The job, its polling and the package
+// choice are one state that the apt card, its steps and its dialogs read.
+
 const POLL_MS = 2000;
 const IDLE_POLL_MS = 5000;
 const HUB_ID = "local";
@@ -443,6 +446,7 @@ function AptSteps({
       {running && (
         <div className="update-progress-box">
           <div className={live ? "progress-track" : "progress-track indeterminate"}>
+            {/* The width is the computed percent. */}
             <div
               className="progress-fill"
               style={live ? { background: "var(--accent-apt)", width: `${percent}%` } : { background: "var(--accent-apt)" }}

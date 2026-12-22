@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { disableTwoFactor, renewRecoveryCodes, type TwoFactorStatus } from "../../api";
-import { Button, Field, Input, Notice, SecurityMeter, Switch, Text } from "../../components";
+import { Button, Field, Input, Notice, SecurityMeter, Switch, Text, Row } from "../../components";
 import { useT } from "../../i18n";
 import { errorMessage } from "../../useApiList";
 
@@ -75,12 +75,12 @@ export function Enabled({
         </Notice>
       )}
       {action === "" ? (
-        <p className="row-actions">
+        <Row actions as="p">
           <Button onClick={() => setAction("renew")}>
             {t("account.twoFactor.makeNew")}
           </Button>
           {status.mandatory && <Text tone="muted">{t("account.twoFactor.cannotTurnOff")}</Text>}
-        </p>
+        </Row>
       ) : (
         <form onSubmit={(e) => void submit(e)}>
           <p>
@@ -96,14 +96,14 @@ export function Enabled({
             <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
           </Field>
           {error && <Notice kind="error">{error}</Notice>}
-          <p className="row-actions">
+          <Row actions as="p">
             <Button type="submit" disabled={busy}>
               {action === "renew" ? t("account.twoFactor.makeNew") : t("account.twoFactor.turnOffShort")}
             </Button>
             <Button onClick={close}>
               {t("account.twoFactor.cancel")}
             </Button>
-          </p>
+          </Row>
         </form>
       )}
     </>

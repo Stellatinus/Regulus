@@ -8,7 +8,7 @@ import { useT, type MessageKey } from "./i18n";
 import type { Translator } from "./widgets/registry";
 import { isLimited } from "./limits";
 import { nodeTypeDef, useNodeTypes } from "./nodeTypes";
-import { Notice, StatusBadge, Table, Text } from "./components";
+import { Notice, StatusBadge, Table, Text, Row } from "./components";
 
 const REFRESH_MS = 5000;
 
@@ -157,13 +157,13 @@ function StatusCounts({ agents }: { agents: Agent[] }) {
   const counts = order.map((s) => [s, agents.filter((a) => a.status === s).length] as const).filter(([, n]) => n > 0);
   if (agents.length < 2) return null;
   return (
-    <span className="row-actions" aria-label={t("servers.list.counts")}>
+    <Row actions as="span" aria-label={t("servers.list.counts")}>
       {counts.map(([s, n]) => (
         <StatusBadge state={s}>
           {n} {t(STATUS_LABEL[s])}
         </StatusBadge>
       ))}
-    </span>
+    </Row>
   );
 }
 

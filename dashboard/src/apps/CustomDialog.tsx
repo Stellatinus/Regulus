@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { checkCustomApp, installCustomApp, type AppsCheck } from "../api";
 import { useT } from "../i18n";
-import { Button, Dialog, Field, Input, Textarea, Text } from "../components";
+import { Button, Dialog, Field, Input, Textarea, Text, Notice, Hint } from "../components";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, NAME_RE, NoAnswer, withDeadline } from "../AppsShared";
 
 export function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: () => void; onInstalled: (name: string) => void }) {
@@ -47,7 +47,7 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
       className="apps-custom-dialog"
       error={
         error && (
-          <div role="alert" className="notice error">
+          <Notice kind="error" box role="alert">
             <p>{error.text}</p>
             {error.output && (
               <details>
@@ -55,7 +55,7 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
                 <Text as="pre" mono>{error.output}</Text>
               </details>
             )}
-          </div>
+          </Notice>
         )
       }
       footer={
@@ -75,13 +75,13 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
       <Field label={t("apps.custom.name")}>
         <Input value={name} onChange={(e) => setName(e.target.value)} spellCheck={false} autoComplete="off" aria-describedby="apps-name-hint" disabled={working !== null} />
       </Field>
-      <p id="apps-name-hint" className="hint">
+      <Hint id="apps-name-hint">
         {t("apps.custom.nameHint")}
-      </p>
+      </Hint>
       <Field label={t("apps.custom.compose")}>
         <Textarea mono rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} disabled={working !== null} />
       </Field>
-      {checked && !fresh && <p role="status" className="hint">{t("apps.custom.edited")}</p>}
+      {checked && !fresh && <Hint role="status">{t("apps.custom.edited")}</Hint>}
       {result && <CheckResult t={t} result={result} />}
     </Dialog>
   );

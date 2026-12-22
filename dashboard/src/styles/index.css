@@ -34,7 +34,7 @@
 @import "../users/account-cell.css";
 @import "../components/Copy.css";
 @import "../RootBoundary.css";
-@import "../auth/StepUp.css";
+@import "../components/NativeDialog.css";
 @import "../components/LogViewer.css";
 @import "../components/TitleActions.css";
 @import "../components/Copy.box.css";

@@ -115,9 +115,9 @@ export function PluginsPage() {
         (!state.data.hub.enabled ? (
           <p>{t("plugins.hub.off")}</p>
         ) : state.data.hub.problem ? (
-          <p className="notice error">
+          <Notice kind="error" box as="p" role="none">
             {t("plugins.hub.problem", { problem: state.data.hub.problem })}
-          </p>
+          </Notice>
         ) : state.data.hub.plugins.length === 0 ? (
           <p>
             {t("plugins.hub.none")}{" "}
@@ -183,9 +183,9 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
         </div>
       )}
       {notice && (
-        <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "notice error" : "muted"}>
+        <Notice kind={notice.kind === "error" ? "error" : "info"} box={notice.kind === "error"} look={notice.kind === "error" ? undefined : "muted"} as="p">
           {notice.text}
-        </p>
+        </Notice>
       )}
       <PluginGrid plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
       {asking && (

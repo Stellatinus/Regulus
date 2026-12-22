@@ -176,7 +176,33 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 - **No data and no strings in a component.** Pages fetch; texts come as props or through `useT()`.
 - **Forms are `Field` + `Input`/`Select`/`Textarea`/`Checkbox`/`Radio`** (V4 `.form-field`, `.form-label`, `.form-input`, `.form-select`, `.form-grid-2`, in `components/Field.css`). A page never writes `<label>`, `<input>`, `<select>` or `<textarea>`, and a control's width is a prop (`width="auto"`, `"narrow"`), not an inline style.
 - **Tabs and switches:** `SegmentedTabs` (`kind` links, buttons or tabs; `compact`) is the one segmented bar: Services and Admin tabs, the theme switch, the node window tabs (#851). The terminals' tab bar stays its own.
-- The list of components, with when to use each, is in `components/README.md` (#834).
+- A page's markup that is not a component yet becomes one, or a variant of one, in the same pull request. `make lint` refuses what a component already is ([what enforces the rule](../dashboard/src/components/README.md#what-enforces-the-rule)).
+
+| Component | When to use it |
+|---|---|
+| `Button` | every button (variants, sizes) |
+| `Card`, `PageHeader` | a titled block (Settings, panel); the head of a page or a panel |
+| `Box`, `Row`, `Stack` | spacing and placing, instead of inline styles |
+| `Text`, `Dot`, `Hint` | a toned or monospace piece of text, its coloured dot, the grey line under a control |
+| `Field`, `FormGrid`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | every form |
+| `SettingRow`, `Switch`, `PickList` | a Settings row, an on/off, ticking items of a list |
+| `Notice`, `Availability`, `SecurityMeter` | how a request ended or what to know; why a feature is off or locked; the security state line |
+| `StatusBadge`, `Tag` | every badge; a label on a piece of the interface (soon, locked) |
+| `Table`, `RowActions`, `RowMenu` | a data table and the actions of a row |
+| `Dialog`, `DialogActions`, `Modal`, `DetailsDialog`, `NativeDialog`, `Layer`, `useModal` | a question or form over the page; its buttons; a custom dialog; full details; the step-up's top layer; the layer and state they use |
+| `ConfirmButton` | a destructive action that asks in place |
+| `CopyButton`, `CopyIconButton`, `copyText` | copying a value |
+| `SegmentedTabs` | tabs and few-way choices |
+| `EmptyState`, `FactList`, `CatalogIcon` | an empty list; name and value rows; the icon of a catalog item |
+| `Avatar`, `ProfileHero`, `ChoiceCard`, `ChoiceGrid` | a person's picture and settings head; options drawn as cards |
+| `WelcomeHero`, `BentoGrid`, `BentoCard`, `WidgetGroup`, `WidgetOption` | the dashboard |
+| `SelectBox`, `BulkBar`, `ProgressBar` | group actions and progress |
+| `FlowCard`, `FlowList`, `FlowStrip`, `FlowChip`, `FlowArrow`, `FlowCanvas`, `FlowNode`, `FlowConnector`, `EditorShell`, `EditorAside`, `EditorPanel`, `EditorBar`, `StepCard` | automations and editors |
+| `LogViewer` | the last lines of a log |
+| `PanelBoundary` | keeping an error inside one panel |
+| `useMediaQuery`, `NARROW`, `icons` | following a media query; the inline icons |
+
+The variants and props of each are in `components/README.md` (#834).
 
 ## Where the CSS is
 

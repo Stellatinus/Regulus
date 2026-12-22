@@ -2,7 +2,7 @@ import type { Agent } from "../../api";
 import { useT } from "../../i18n";
 import { CheckResult } from "../../AppsShared";
 import type { AutomatedMeta } from "../../automatedApps";
-import { Button, PageHeader, SegmentedTabs, Text, Row } from "../../components";
+import { Button, PageHeader, SegmentedTabs, Text, Row, Hint, Notice } from "../../components";
 import { DocumentView } from "./DocumentView";
 import { SettingsCards } from "./SettingsCards";
 import { SourceStep } from "./SourceStep";
@@ -78,13 +78,13 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
       </div>
 
       {missing.length > 0 && analysis && (
-        <p role="status" className="hint">
+        <Hint role="status">
           {t("apps.automated.missing", { list: missing.map((r) => r.key).join(", ") })}
-        </p>
+        </Hint>
       )}
       {result && <CheckResult t={t} result={result} />}
       {error && (
-        <div role="alert" className="notice error">
+        <Notice kind="error" box role="alert">
           <p>{error.text}</p>
           {error.output && (
             <details>
@@ -92,7 +92,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
               <Text as="pre" mono>{error.output}</Text>
             </details>
           )}
-        </div>
+        </Notice>
       )}
     </section>
   );

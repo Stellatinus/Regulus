@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, updateStoreApp, type Agent, type AppsOverview, type StoreApp, type StoreAppInstallation, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Dialog, Hint, Radio, StatusBadge, Text, CatalogIcon } from "./components";
+import { Button, Dialog, Hint, Radio, StatusBadge, Text, CatalogIcon, Notice } from "./components";
+
+// Over 300 lines on purpose: the app cards and the dialogs that install and update them
+// share the choice of server and the refusal texts.
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
 // apps index and lists what this hub can install; Install and Update ask the hub,
@@ -338,7 +341,7 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
             ))}
           </ul>
         )}
-        {targets && !chosen && <p role="alert" className="notice error">{t("store.apps.target.none")}</p>}
+        {targets && !chosen && <Notice kind="error" box as="p" role="alert">{t("store.apps.target.none")}</Notice>}
       </div>
     </Dialog>
   );

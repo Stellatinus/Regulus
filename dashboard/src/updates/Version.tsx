@@ -2,7 +2,7 @@ import { type UpdateChannel, type UpdateStatus } from "../api";
 import { formatAgo, formatBytes } from "../format";
 import { applyMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, Notice, Text } from "../components";
+import { Button, Card, Notice, Text, Row } from "../components";
 import { formatIndexDetail } from "./shared";
 import { ApplyConfirm } from "./ApplyConfirm";
 import { useVersionActions } from "./useVersionActions";
@@ -265,7 +265,7 @@ export function Version({
         </Notice>
       )}
 
-      <p className="row-actions">
+      <Row actions as="p">
         {status.update_available && latest && !downloaded && !status.policy_refusal && (
           <Button
             onClick={onDownload}
@@ -282,7 +282,7 @@ export function Version({
             {t("updates.action.install", { version: staged.version })}
           </Button>
         )}
-      </p>
+      </Row>
       {actions.confirming && staged && status.apply_available && (
         <ApplyConfirm
           title={t("updates.confirm.title", { version: staged.version })}

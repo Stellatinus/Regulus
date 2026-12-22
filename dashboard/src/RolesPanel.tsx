@@ -74,7 +74,7 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
                 <div>
                   <strong>{r.name}</strong>
                   {r.builtin && t("users.roles.builtIn")}
-                  {r.description && <div className="hint">{roleText(t, r.name, r.builtin, r.description)}</div>}
+                  {r.description && <Hint as="div">{roleText(t, r.name, r.builtin, r.description)}</Hint>}
                 </div>
               ),
             },
@@ -107,7 +107,7 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
                     {t("users.roles.edit", { name: r.name })}
                   </Button>
                   {r.users > 0 ? (
-                    <span className="hint">{t("users.roles.inUse", { count: r.users })}</span>
+                    <Hint as="span">{t("users.roles.inUse", { count: r.users })}</Hint>
                   ) : (
                     <ConfirmButton
                       label={t("users.roles.delete", { name: r.name })}
@@ -137,7 +137,7 @@ export function RolesPanel({ roles, permissions, onChanged }: Props) {
                   {t("users.roles.edit", { name: details.name })}
                 </Button>
                 {details.users > 0 ? (
-                  <span className="hint">{t("users.roles.inUse", { count: details.users })}</span>
+                  <Hint as="span">{t("users.roles.inUse", { count: details.users })}</Hint>
                 ) : (
                   <ConfirmButton
                     label={t("users.roles.delete", { name: details.name })}
@@ -257,7 +257,7 @@ function RoleForm({
         {permissions.map((p) => (
           <Checkbox key={p.id} variant="check" checked={granted.has(p.id)} onChange={() => { toggle(p.id); setError(""); }}
             label={<><span>
-                          {p.id} <span className="hint">{permissionText(t, p.id, p.description)}</span>
+                          {p.id} <Hint as="span">{permissionText(t, p.id, p.description)}</Hint>
                         </span></>}
           />
         ))}

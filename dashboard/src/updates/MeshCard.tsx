@@ -6,6 +6,9 @@ import { ApplyConfirm } from "./ApplyConfirm";
 import { formatAgo } from "../format";
 import { ServerRow } from "./rows";
 
+// Over 300 lines on purpose: the card and its progress bar share the table of the
+// rollout's phases.
+
 // MeshCard is the one card of Regulus Mesh. In the node window it is also the
 // card of the hub's own release (#912): the release was a second card with its
 // own Check now, Download and Install, and it was a duplicate. The hub looks

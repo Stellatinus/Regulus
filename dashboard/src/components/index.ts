@@ -9,6 +9,7 @@ export { Table, type TableColumn } from "./Table";
 export { copyText, CopyIconButton, CopyButton } from "./Copy";
 export { useModal, Layer, Modal, DetailsDialog } from "./Modal";
 export { Dialog, DialogActions, type DialogProps } from "./Dialog";
+export { NativeDialog } from "./NativeDialog";
 export { icons } from "./icons";
 export { Button, type ButtonVariant } from "./Button";
 export { Card } from "./Card";

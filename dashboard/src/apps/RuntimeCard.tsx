@@ -1,6 +1,6 @@
 import { type AppsRuntime, type AppsRuntimeOp } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Dialog, DialogActions, Text } from "../components";
+import { Button, Dialog, DialogActions, Text, Notice } from "../components";
 
 // `op` is an install of the runtime that the hub keeps for the machine (#796):
 // while it runs the card says so and offers nothing; when it failed it says why.
@@ -33,7 +33,7 @@ export function RuntimeCard({ rt, op, opFailedText, disabled, busy, onInstall, o
       <span className="ws-section-title">{t("apps.runtime.title")}</span>
       <p>{text}</p>
       {installing && <Text as="p" tone="muted" role="status">{t(`apps.runtime.step.${op?.step === "waiting_for_helper" ? "waiting_for_helper" : "working"}` as MessageKey)}</Text>}
-      {op?.state === "failed" && !installing && <p role="alert" className="notice error">{t("apps.runtime.opFailed", { text: opFailedText ?? op.message ?? "" })}</p>}
+      {op?.state === "failed" && !installing && <Notice kind="error" box as="p" role="alert">{t("apps.runtime.opFailed", { text: opFailedText ?? op.message ?? "" })}</Notice>}
       {op?.state === "done" && !rt.ready && rt.installed && rt.compose && !rt.checked && <Text as="p" tone="muted">{t("apps.runtime.opDone")}</Text>}
       {canInstall && !rt.install.supported && <Text as="p" tone="muted">{t("apps.runtime.unsupported", { distro: rt.install.distro || "?" })}</Text>}
       <DialogActions>

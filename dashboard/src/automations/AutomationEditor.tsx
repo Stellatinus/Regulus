@@ -46,6 +46,8 @@ import {
 } from "./model";
 import { useNodes } from "./useNodes";
 
+// Over 300 lines on purpose: one form over one draft: every step reads and edits it.
+
 const FORM_ID = "automation-editor-form";
 
 // The visual editor (V4 "Editor Visuale Automazioni"): the fields at the left, the flow at the

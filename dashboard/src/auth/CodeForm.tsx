@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { loginTwoFactor, type LoginResult } from "../api";
-import { Button, Field, Hint, Input, Notice } from "../components";
+import { Button, Field, Hint, Input, Notice, Row } from "../components";
 import { useT } from "../i18n";
 import { useSubmit } from "./useSubmit";
 
@@ -24,14 +24,14 @@ export function CodeForm({ pending, onDone, onBack }: { pending: string; onDone:
       </Field>
       <Hint>{t("auth.code.hint")}</Hint>
       {error && <Notice kind="error">{error}</Notice>}
-      <p className="row-actions">
+      <Row actions as="p">
         <Button type="submit" disabled={busy}>
           {t("auth.code.verify")}
         </Button>
         <Button onClick={onBack}>
           {t("auth.code.back")}
         </Button>
-      </p>
+      </Row>
     </form>
   );
 }

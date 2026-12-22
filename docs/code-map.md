@@ -113,7 +113,7 @@ Not in the size table (each file is small); where the pieces are, so a newcomer 
 
 ## Dashboard layout (2026-12-08, #825)
 
-`dashboard/src/components/` holds the shared pieces (see its README and [design-system.md](design-system.md), "Components"); `dashboard/src/settings/` holds the small tabs of Settings; the pages stay in `dashboard/src/`. `ui.tsx` and `icons.tsx` no longer exist: import from `./components`.
+`dashboard/src/components/` holds the shared pieces (see its README and [design-system.md](design-system.md), "Components"; `dashboard/eslint-components-first.js` makes `make lint` refuse a page that redraws one, #861); `dashboard/src/settings/` holds the small tabs of Settings; the pages stay in `dashboard/src/`. `ui.tsx` and `icons.tsx` no longer exist: import from `./components`.
 
 `dashboard/src/updates/` holds the Updates area, one file per screen (the hub's update, the host check, the rollout, the servers' apt and Mesh cards; #832). Each stylesheet sits next to what uses it (#860): a component's in `components/`, an area's in its folder, the tokens, base elements, phone and responsive layout in `dashboard/src/styles/`. `styles/index.css` is the one ordered list of them all; `test-css.ts` makes a test fail when a file is not listed. See [design-system.md](design-system.md), "Where the CSS is".
 

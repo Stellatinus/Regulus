@@ -7,6 +7,9 @@ import { useSession } from "./session";
 import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Checkbox, Input, Field, Dialog, StatusBadge, Text } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
+// Over 300 lines on purpose: the token list and the two dialogs that make and edit a token
+// share the permissions and the states of a token.
+
 // The state of a token, from its own fields: the hub keeps an ended token in
 // the list for 30 days (TokenRetention), then deletes it (#417).
 function stateOf(tk: ApiToken, now = Date.now()): "revoked" | "expired" | "active" {
@@ -98,7 +101,7 @@ export function ApiTokens() {
         <a href="#/settings/api">
           {t("account.tokens.reference")}
         </a>{" "}
-        <span className="hint">{t("account.tokens.referenceHint")}</span>
+        <Hint as="span">{t("account.tokens.referenceHint")}</Hint>
       </p>
       {secret && (
         <Notice kind="warn" look="callout" role="alert" as="div">
