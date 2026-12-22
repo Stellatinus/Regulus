@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -218,13 +219,13 @@ func RecordChange(ctx context.Context, tx *sql.Tx, opts RecordOptions, change Ch
 		return nil
 	}
 
-	keyBytes, err := json.Marshal(change.RowKey)
+	keyBytes, err := marshalRow(change.RowKey)
 	if err != nil {
 		return fmt.Errorf("marshal row key: %w", err)
 	}
 	var imageStr string
 	if change.Op == ReplicationOpUpsert {
-		imgBytes, err := json.Marshal(change.RowImage)
+		imgBytes, err := marshalRow(change.RowImage)
 		if err != nil {
 			return fmt.Errorf("marshal row image: %w", err)
 		}
@@ -422,8 +423,8 @@ func ApplyReplicationEntries(ctx context.Context, db *sql.DB, entries []Replicat
 		if !ok || !class.ShouldReplicate() {
 			return fmt.Errorf("cannot apply entry for non-replicated table %q", e.Table)
 		}
-		var pk map[string]any
-		if err := json.Unmarshal([]byte(e.RowKey), &pk); err != nil {
+		pk, err := unmarshalRow(e.RowKey)
+		if err != nil {
 			return fmt.Errorf("unmarshal row key for %s seq %d: %w", e.Table, e.Seq, err)
 		}
 		pkCols := slices.Sorted(maps.Keys(pk))
@@ -444,8 +445,8 @@ func ApplyReplicationEntries(ctx context.Context, db *sql.DB, entries []Replicat
 				return fmt.Errorf("apply delete on %s seq %d: %w", e.Table, e.Seq, err)
 			}
 		case ReplicationOpUpsert:
-			var img map[string]any
-			if err := json.Unmarshal([]byte(e.RowImage), &img); err != nil {
+			img, err := unmarshalRow(e.RowImage)
+			if err != nil {
 				return fmt.Errorf("unmarshal row image for %s seq %d: %w", e.Table, e.Seq, err)
 			}
 			cols := slices.Sorted(maps.Keys(img))
@@ -478,6 +479,60 @@ func ApplyReplicationEntries(ctx context.Context, db *sql.DB, entries []Replicat
 		}
 	}
 	return tx.Commit()
+}
+
+// bytesKey marks a []byte value in a row key or image. JSON has no bytes type,
+// and a column value is never an object, so the mark cannot be mistaken.
+const bytesKey = "$bytes"
+
+// marshalRow encodes the columns of a row for replication_log.
+func marshalRow(row map[string]any) ([]byte, error) {
+	out := make(map[string]any, len(row))
+	for col, v := range row {
+		if b, ok := v.([]byte); ok {
+			v = nil // a nil slice is NULL
+			if b != nil {
+				v = map[string][]byte{bytesKey: b}
+			}
+		}
+		out[col] = v
+	}
+	return json.Marshal(out)
+}
+
+// unmarshalRow is the inverse of marshalRow. Integers keep all their digits.
+func unmarshalRow(s string) (map[string]any, error) {
+	d := json.NewDecoder(strings.NewReader(s))
+	d.UseNumber()
+	var row map[string]any
+	if err := d.Decode(&row); err != nil {
+		return nil, err
+	}
+	for col, v := range row {
+		switch x := v.(type) {
+		case json.Number:
+			if n, err := x.Int64(); err == nil {
+				row[col] = n
+				continue
+			}
+			f, err := x.Float64()
+			if err != nil {
+				return nil, fmt.Errorf("column %s: %w", col, err)
+			}
+			row[col] = f
+		case map[string]any:
+			enc, ok := x[bytesKey].(string)
+			if !ok {
+				return nil, fmt.Errorf("column %s: unexpected object", col)
+			}
+			b, err := base64.StdEncoding.DecodeString(enc)
+			if err != nil {
+				return nil, fmt.Errorf("column %s: %w", col, err)
+			}
+			row[col] = b
+		}
+	}
+	return row, nil
 }
 
 // ReplicatedTableSums computes the order-independent row count and checksum

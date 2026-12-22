@@ -1,10 +1,14 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"maps"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -301,5 +305,68 @@ func TestReplicationLogReplicaMatchesSourceChecksums(t *testing.T) {
 		if err := SameSum(srcSums[i], dstSums[i]); err != nil {
 			t.Error(err)
 		}
+	}
+}
+
+// A row image is JSON: bytes and integers above 2^53 must reach the replica as
+// they are in the source.
+func TestReplicationKeepsBytesAndLargeIntegers(t *testing.T) {
+	ctx := context.Background()
+	src := openTestSQLite(t, "source")
+	dst := openTestSQLite(t, "replica")
+	now := time.Unix(1700000000, 0).UTC()
+	stamp := now.Format(time.RFC3339)
+	const userID = int64(1)<<53 + 1
+	picture := []byte{0x89, 'P', 'N', 'G', 0x00, 0xff}
+
+	if err := PairReplicationPeer(ctx, src, "hub-standby", now); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := src.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	record := func(table string, key, image map[string]any) {
+		t.Helper()
+		cols := slices.Sorted(maps.Keys(image))
+		args := make([]any, len(cols))
+		marks := make([]string, len(cols))
+		for i, c := range cols {
+			args[i], marks[i] = image[c], "?"
+		}
+		q := `INSERT INTO ` + table + ` (` + strings.Join(cols, ", ") + `) VALUES (` + strings.Join(marks, ", ") + `)`
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+		if err := RecordChange(ctx, tx, RecordOptions{Term: 1, Now: now}, Change{Table: table, Op: ReplicationOpUpsert, RowKey: key, RowImage: image}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("users", map[string]any{"id": userID}, map[string]any{
+		"id": userID, "username": "ada", "password_hash": "x", "role": "admin", "created_at": stamp,
+	})
+	record("user_profiles", map[string]any{"user_id": userID}, map[string]any{
+		"user_id": userID, "picture": picture, "picture_type": "image/png", "updated_at": stamp,
+	})
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := ReadReplicationLog(ctx, src, 0, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ApplyReplicationEntries(ctx, dst, entries); err != nil {
+		t.Fatal(err)
+	}
+	var gotID int64
+	var got []byte
+	if err := dst.QueryRowContext(ctx, `SELECT user_id, picture FROM user_profiles`).Scan(&gotID, &got); err != nil {
+		t.Fatal(err)
+	}
+	if gotID != userID || !bytes.Equal(got, picture) {
+		t.Fatalf("replica has user_id %d and picture %q, want %d and %q", gotID, got, userID, picture)
 	}
 }
