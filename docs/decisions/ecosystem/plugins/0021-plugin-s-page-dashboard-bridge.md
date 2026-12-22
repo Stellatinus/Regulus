@@ -1,10 +1,10 @@
 # A plugin's page in the dashboard, and the bridge (#21, #261, minimal, 2026-11-26)
 
 - **Status:** partly done
-- **Issues:** #21, #261
-- **Date:** 2026-11-26
-- **Principles:** SEC-11, ECO-2, ARCH-6, ECO-8
-- **Contradicts:** SEC-11 and ECO-4: the plugin-side check is only "the manifest asked for it", no administrator approves it (being rewritten in #1019); UX-3: the tab is shown to people without the permission (being rewritten in #1020)
+- **Issues:** #21, #261, #1019
+- **Date:** 2026-11-26 (enforcement added in #1019, 2026-12-21)
+- **Principles:** SEC-11, ECO-2, ECO-4, ARCH-6, ECO-8, SEC-12
+- **Contradicts:** UX-3: the tab is shown to people without the permission (being rewritten in #1020)
 - **Moved from:** `docs/decisions.md`, "A plugin's page in the dashboard, and the bridge (#21, #261, minimal, 2026-11-26)" (#990)
 
 Written when the first real plugin (Disks, regulus-plugins#10) needed a tab in the node window and a way to read the core's disk data. **Proposals for the maintainer to review**, built because the first plugin needs them; each is small to change now and expensive once a second plugin depends on it.
@@ -18,3 +18,6 @@ Written when the first real plugin (Disks, regulus-plugins#10) needed a tab in t
 - **Not done:** rate limits on the bridge, per-plugin approval of permissions, a tab for people without the permission being hidden (they see the tab and the plugin shows the refusal), widgets on the Dashboard grid, modules that import other files.
 
 **Since (checked 2026-12-14):** built as written above (`internal/plugin/ui.go`, `internal/plugin/bridge.go`; [Plugins](../../../plugins/README.md) lists it as "minimal version implemented"), still a proposal the maintainer has not reviewed. The bridge has five operations now: `inventory.disks`, `inventory.disk_moves`, `inventory.disk_layers`, `inventory.disk_health` and `inventory.disk_health_history`, all needing `inventory.read`.
+
+**Enforcement (#1019, 2026-12-21):** `SourceRecord` now supports `approved_permissions` (add-only, UPD-4), and `plugin.CheckPermission` enforces on every bridge call (`POST /api/plugins/{id}/call`, both core and `plugin.*` operations) that the manifest requests the permission and, when `approved_permissions` is recorded in `source.json`, that the administrator approved it (ECO-2, ECO-4, SEC-11). Every refused call returns HTTP 403 (`plugin_permission_not_requested` or `plugin_permission_not_approved`) and writes a `plugin_permission_denied` audit entry with the plugin id, operation, permission name and reason code (never parameter values, SEC-12).
+

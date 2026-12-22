@@ -22,13 +22,14 @@ const (
 	codePluginUnsafeModule  = "plugin_unsafe_module"
 	codePluginOpUnknown     = "plugin_op_unknown"
 	codePluginNotRequested  = "plugin_permission_not_requested"
+	codePluginNotApproved   = "plugin_permission_not_approved"
 	codePluginForbidden     = "plugin_forbidden"
 	codePluginBadParams     = "plugin_bad_params"
 	codePluginOpUnavailable = "plugin_op_unavailable"
 )
 
 func pluginUICodes() []string {
-	return []string{codePluginNotFound, codePluginNoUI, codePluginUnsafeModule, codePluginOpUnknown, codePluginNotRequested, codePluginForbidden, codePluginBadParams, codePluginOpUnavailable}
+	return []string{codePluginNotFound, codePluginNoUI, codePluginUnsafeModule, codePluginOpUnknown, codePluginNotRequested, codePluginNotApproved, codePluginForbidden, codePluginBadParams, codePluginOpUnavailable}
 }
 
 // PluginCaller forwards plugin.* bridge operations to a running hub plugin.
@@ -189,8 +190,7 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 		writeJSONErrorCode(w, http.StatusNotFound, "unknown operation", codePluginOpUnknown)
 		return
 	}
-	if perm := op.PluginPermission(u.Manifest.ID); !u.Manifest.Requests(perm) {
-		writeJSONErrorCode(w, http.StatusForbidden, "the plugin does not request the permission "+perm, codePluginNotRequested)
+	if perm := op.PluginPermission(u.Manifest.ID); !p.checkPluginPermission(w, r, u.Manifest, req.Op, perm) {
 		return
 	}
 	if p.auth != nil {
@@ -373,6 +373,30 @@ func badParams(w http.ResponseWriter) {
 	writeJSONErrorCode(w, http.StatusBadRequest, "the parameters of the operation are not valid", codePluginBadParams)
 }
 
+func (p pluginUI) checkPluginPermission(w http.ResponseWriter, r *http.Request, m plugin.Manifest, op, perm string) bool {
+	err := plugin.CheckPermission(p.dir, m, perm)
+	if err == nil {
+		return true
+	}
+	reason := codePluginNotRequested
+	msg := "the plugin does not request the permission " + perm
+	if errors.Is(err, plugin.ErrPermissionNotApproved) {
+		reason = codePluginNotApproved
+		msg = "the permission " + perm + " has not been approved by an administrator"
+	}
+	p.auditDenied(r, m.ID, op, perm, reason)
+	writeJSONErrorCode(w, http.StatusForbidden, msg, reason)
+	return false
+}
+
+func (p pluginUI) auditDenied(r *http.Request, pluginID, op, perm, reason string) {
+	if p.auth == nil {
+		return
+	}
+	u, _ := auth.UserFrom(r.Context())
+	p.auth.RecordCode(r.Context(), u.Username, auth.EventPluginPermissionDenied, pluginID, reason, auth.CodePluginPermissionDenied, "op", op, "permission", perm, "reason", reason)
+}
+
 func (p pluginUI) callPlugin(w http.ResponseWriter, r *http.Request, m plugin.Manifest, req callRequest) {
 	suffix := "read"
 	corePerm := auth.PermServersRead
@@ -381,8 +405,7 @@ func (p pluginUI) callPlugin(w http.ResponseWriter, r *http.Request, m plugin.Ma
 		corePerm = auth.PermPluginsManage
 	}
 	perm := m.ID + "." + suffix
-	if !m.Requests(perm) {
-		writeJSONErrorCode(w, http.StatusForbidden, "the plugin does not request the permission "+perm, codePluginNotRequested)
+	if !p.checkPluginPermission(w, r, m, req.Op, perm) {
 		return
 	}
 	if p.auth != nil {

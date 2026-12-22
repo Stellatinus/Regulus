@@ -1,6 +1,18 @@
 package plugin
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
+
+var (
+	// ErrPermissionNotRequested is returned when a plugin calls an operation
+	// whose permission its manifest does not request.
+	ErrPermissionNotRequested = errors.New("plugin permission not requested")
+	// ErrPermissionNotApproved is returned when a plugin calls an operation
+	// whose permission an administrator has not approved (ECO-4, #1019).
+	ErrPermissionNotApproved = errors.New("plugin permission not approved")
+)
 
 // Op is one thing a plugin's page may ask the hub for through the bridge
 // (POST /api/plugins/{id}/call, #261). The list is fixed in the core: a plugin
@@ -39,9 +51,7 @@ func LookupOp(name string) (Op, bool) {
 // PluginPermission is the id of the permission the plugin must request.
 func (o Op) PluginPermission(pluginID string) string { return pluginID + "." + o.Permission }
 
-// Requests reports whether the manifest asks for the permission. This is what
-// the plugin REQUESTED: an administrator does not approve it when installing
-// yet (#61).
+// Requests reports whether the manifest asks for the permission.
 func (m Manifest) Requests(permission string) bool {
 	for _, p := range m.Permissions {
 		if strings.EqualFold(p.ID, permission) {
@@ -49,6 +59,35 @@ func (m Manifest) Requests(permission string) bool {
 		}
 	}
 	return false
+}
+
+// Allows reports whether the manifest requests permission AND permission is in
+// the administrator's approved list (ECO-4, SEC-1).
+func (m Manifest) Allows(permission string, approved []string) bool {
+	if !m.Requests(permission) {
+		return false
+	}
+	for _, a := range approved {
+		if strings.EqualFold(a, permission) {
+			return true
+		}
+	}
+	return false
+}
+
+// CheckPermission enforces that m requests permission and, when source.json
+// records approved_permissions, that the administrator approved it (#1019,
+// ECO-2, ECO-4, SEC-11).
+func CheckPermission(pluginsDir string, m Manifest, permission string) error {
+	if !m.Requests(permission) {
+		return ErrPermissionNotRequested
+	}
+	if approved, hasApproval := ApprovedPermissionsFor(pluginsDir, m.ID); hasApproval {
+		if !m.Allows(permission, approved) {
+			return ErrPermissionNotApproved
+		}
+	}
+	return nil
 }
 
 // BridgeNeeds is the permission of the core that a person needs to use what the

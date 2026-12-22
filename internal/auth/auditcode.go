@@ -92,6 +92,8 @@ const (
 	CodeDiskHealthRead = "disk_health_read" // what: server or disk, device
 	// Disk usage (#151): a read of per-disk I/O, per-service I/O or space.
 	CodeDiskUsageRead = "disk_usage_read" // what: server, disk or ranking
+	// Plugin Host API permission denial (#1019, ECO-2, ECO-4).
+	CodePluginPermissionDenied = "plugin_permission_denied" // op, permission, reason
 	// Moving the database (#124).
 	CodeDatabaseMigration         = "database_migration"          // from, to
 	CodeDatabaseMigrationVerified = "database_migration_verified" // from, to, rows, tables

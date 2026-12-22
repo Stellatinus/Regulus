@@ -33,11 +33,12 @@ const (
 // the one before it (kept on disk for a rollback, #517) and the checksum of
 // the package that was unpacked.
 type SourceRecord struct {
-	Source      string    `json:"source"`
-	Version     string    `json:"version"`
-	Previous    string    `json:"previous,omitempty"`
-	SHA256      string    `json:"sha256,omitempty"`
-	InstalledAt time.Time `json:"installed_at"`
+	Source              string    `json:"source"`
+	Version             string    `json:"version"`
+	Previous            string    `json:"previous,omitempty"`
+	SHA256              string    `json:"sha256,omitempty"`
+	ApprovedPermissions []string  `json:"approved_permissions"`
+	InstalledAt         time.Time `json:"installed_at"`
 }
 
 const maxSourceRecord = 16 << 10
@@ -60,6 +61,18 @@ func ReadSourceRecord(pluginDir string) (SourceRecord, bool) {
 		return SourceRecord{}, false
 	}
 	return r, true
+}
+
+// ApprovedPermissionsFor returns the permissions approved by an administrator
+// for the installed plugin id in pluginsDir. hasApproval is true when
+// source.json explicitly records approved_permissions (including an empty list,
+// which denies every permission).
+func ApprovedPermissionsFor(pluginsDir, id string) (perms []string, hasApproval bool) {
+	rec, ok := ReadSourceRecord(filepath.Join(pluginsDir, id))
+	if !ok || rec.ApprovedPermissions == nil {
+		return nil, false
+	}
+	return rec.ApprovedPermissions, true
 }
 
 // WriteSourceRecord writes the record atomically, readable by everyone (the
