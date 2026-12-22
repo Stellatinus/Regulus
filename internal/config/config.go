@@ -99,6 +99,9 @@ type Config struct {
 	Updates       Updates        `yaml:"updates"`
 	Prometheus    Prometheus     `yaml:"prometheus"`
 	Features      FeaturesConfig `yaml:"features"`
+	// Workloads is the node-local opt-in to hosting container workloads (SEC-2);
+	// off by default (SEC-1). A pure hub never hosts workloads (NODE-1).
+	Workloads bool `yaml:"workloads"`
 }
 
 // FeaturesConfig holds optional configuration-file overrides for the hub's
@@ -595,6 +598,9 @@ type Agent struct {
 	// PluginsDir, when set, is the directory of the plugins this agent runs
 	// (docs/plugins/runtime.md). Empty: no plugin is run.
 	PluginsDir string `yaml:"plugins_dir"`
+	// Workloads is the node-local opt-in to hosting container workloads (SEC-2);
+	// off by default (SEC-1).
+	Workloads bool `yaml:"workloads"`
 	// EnrollOnly enrolls and exits without connecting. The installer uses it
 	// to enroll as the service user before the service starts. Command line
 	// only.

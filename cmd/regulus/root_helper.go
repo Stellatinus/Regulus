@@ -5,12 +5,17 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
+	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -25,6 +30,7 @@ func runRootHelper(args []string) int {
 	hubDataDir := fs.String("data-dir", "/var/lib/regulus", "the hub's data directory")
 	agentDataDir := fs.String("agent-data-dir", "/var/lib/regulus-agent", "the agent's data directory")
 	stateDir := fs.String("state-dir", "/var/lib/regulus-update", "root-owned state directory for update lock and rollback copy")
+	appsDir := fs.String("apps-dir", apps.DefaultAppsDir, "root-owned apps directory")
 	binary := fs.String("binary", "", "the executable to replace on update (default: this executable)")
 	policyFile := fs.String("policy", update.PolicyFile, "local update policy file")
 	if err := fs.Parse(args); err != nil {
@@ -61,6 +67,42 @@ func runRootHelper(args []string) int {
 		PolicyFile:   *policyFile,
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
+	})
+	avHub := &store.AppVerifier{
+		DataDir:  *hubDataDir,
+		StateDir: *stateDir,
+		Verifier: store.SigstoreVerifier{Trust: update.PublicTrust(filepath.Join(*stateDir, "tuf"))},
+		Version:  version,
+	}
+	avAgent := &store.AppVerifier{
+		DataDir:  *agentDataDir,
+		StateDir: *stateDir,
+		Verifier: store.SigstoreVerifier{Trust: update.PublicTrust(filepath.Join(*stateDir, "tuf"))},
+		Version:  version,
+	}
+	apps.RegisterHelperOps(srv, apps.HelperConfig{
+		HubDataDir:   *hubDataDir,
+		AgentDataDir: *agentDataDir,
+		AppsDir:      *appsDir,
+		StateDir:     *stateDir,
+		VerifyStore: func(ctx context.Context, source, id, ver string) (string, string, error) {
+			if _, err := os.Stat(filepath.Join(*agentDataDir, "apps-apply")); err == nil {
+				return avAgent.VerifyStagedApp(ctx, source, id, ver)
+			}
+			return avHub.VerifyStagedApp(ctx, source, id, ver)
+		},
+		WorkloadsAllowed: func(role string) bool {
+			if role == "agent" {
+				cfg, err := config.LoadAgent([]string{"-config", "/etc/regulus/agent.yaml"}, os.Getenv, io.Discard)
+				return err == nil && cfg.Workloads
+			}
+			cfg, err := config.Load([]string{"-config", "/etc/regulus/config.yaml"}, os.Getenv, io.Discard)
+			return err == nil && cfg.Workloads
+		},
+		PureHub: func() bool {
+			st, ok, err := noderole.NewStore(*hubDataDir).Load()
+			return err == nil && ok && noderole.IsHubRole(st.Role) && st.PureHub
+		},
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

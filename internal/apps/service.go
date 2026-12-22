@@ -2,12 +2,15 @@ package apps
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
 // Audit events of the apps (docs/apps.md, "Lifecycle").
@@ -40,8 +43,10 @@ const (
 	ErrUpdateRolledBack      = "update_rolled_back"
 	// ErrNodeOffline: the node is not connected. ErrNodeTooOld: its agent does
 	// not know apps (or is kept only to be updated).
-	ErrNodeOffline = "node_offline"
-	ErrNodeTooOld  = "agent_too_old"
+	ErrNodeOffline            = "node_offline"
+	ErrNodeTooOld             = "agent_too_old"
+	ErrWorkloadsOptInRequired = "workloads_opt_in_required"
+	ErrPureHubRefused          = "pure_hub_refused"
 )
 
 // Error is a refusal with a stable code. For a refusal by the validator Check
@@ -105,6 +110,15 @@ type Service struct {
 	// of this service's node. Both may be unset (nothing is kept).
 	Ops  *Ops
 	Node string
+	// HelperSocket is the Unix socket of the unified root helper (#1009);
+	// empty uses roothelper.DefaultSocketPath when available.
+	HelperSocket string
+	// HelperRole is "hub" or "agent" when calling the unified root helper.
+	HelperRole string
+	// CheckWorkloads, when set, enforces SEC-2 (local workloads opt-in) and
+	// NODE-1 (pure_hub refusal) on the hub/service side before calling the
+	// helper.
+	CheckWorkloads func(op string) error
 
 	mu sync.Mutex
 }
@@ -185,7 +199,17 @@ func (s *Service) unit() string {
 	return helperUnit
 }
 
+func (s *Service) helperSocket() string {
+	if s.HelperSocket != "" {
+		return s.HelperSocket
+	}
+	return roothelper.DefaultSocketPath
+}
+
 func (s *Service) helperState() string {
+	if roothelper.Available(s.helperSocket()) {
+		return "ready"
+	}
 	dirs := s.UnitDirs
 	if len(dirs) == 0 {
 		dirs = []string{"/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system"}
@@ -517,6 +541,11 @@ func (s *Service) Execute(ctx context.Context, by string, req Request) (Result, 
 }
 
 func (s *Service) ask(ctx context.Context, by string, req Request) (Result, error) {
+	if s.CheckWorkloads != nil && req.Op != OpRefresh {
+		if err := s.CheckWorkloads(req.Op); err != nil {
+			return Result{}, err
+		}
+	}
 	if s.Read != nil && s.Send != nil {
 		return s.Send(ctx, by, req)
 	}
@@ -538,6 +567,47 @@ func (s *Service) ask(ctx context.Context, by string, req Request) (Result, erro
 			return Result{}, errf(ErrHelperFailed, "cannot stage store app: %v", err)
 		}
 		req.Manifest = ""
+	}
+	if sock := s.helperSocket(); roothelper.Available(sock) {
+		wait := s.Wait
+		if wait == 0 {
+			wait = 10 * time.Minute
+		}
+		c := roothelper.NewClient(sock)
+		c.Timeout = wait
+		resp, err := c.Call(ctx, req.Op, req.App, AppHelperArgs{
+			Role:        s.HelperRole,
+			Custom:      req.Custom,
+			Source:      req.Source,
+			Version:     req.Version,
+			Manifest:    req.Manifest,
+			DeleteData:  req.DeleteData,
+			RequestedBy: by,
+		})
+		if err != nil {
+			return Result{}, errf(ErrHelperFailed, "root helper call failed: %v", err)
+		}
+		var res Result
+		if len(resp.Data) > 0 {
+			_ = json.Unmarshal(resp.Data, &res)
+		}
+		if resp.OK {
+			return res, nil
+		}
+		e := &Error{Code: ErrHelperFailed, Msg: resp.Message, Helper: res.Code, Args: res.Args, Output: res.Output}
+		if res.Code == CodeRuntimeNotReady {
+			e.Code, e.Missing = ErrRuntimeMissing, []string{res.Args["missing"]}
+		}
+		if res.Code == CodeUpdateRolledBack {
+			e.Code = ErrUpdateRolledBack
+		}
+		if res.Code == CodeWorkloadsOptInRequired {
+			e.Code = ErrWorkloadsOptInRequired
+		}
+		if res.Code == CodePureHubRefused {
+			e.Code = ErrPureHubRefused
+		}
+		return res, e
 	}
 	req.ID, req.RequestedBy, req.RequestedAt = NewID(), by, time.Now().UTC()
 	if err := WriteRequest(dir, req); err != nil {

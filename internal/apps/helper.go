@@ -72,8 +72,10 @@ const (
 	CodeTimeout          = "apps_timeout"            // op
 	CodeNotVerified      = "apps_not_verified"       // detail
 	CodeChecksum         = "apps_checksum"           // detail
-	CodeUpdateRolledBack = "apps_update_rolled_back" // app, from, to, reason
-	CodeCustomApp        = "apps_custom_app"         // app
+	CodeUpdateRolledBack       = "apps_update_rolled_back" // app, from, to, reason
+	CodeCustomApp              = "apps_custom_app"         // app
+	CodeWorkloadsOptInRequired = "apps_workloads_opt_in_required"
+	CodePureHubRefused         = "apps_pure_hub_refused"
 )
 
 const (
@@ -255,6 +257,12 @@ type Helper struct {
 	// Chown changes the owner of a path; nil uses os.Chown. The tests replace
 	// it because they do not run as root.
 	Chown func(path string, uid, gid int) error
+	// WorkloadsAllowed reports whether the node locally opted in to hosting
+	// workloads (SEC-2); nil allows when called from legacy path-unit tests.
+	WorkloadsAllowed func() bool
+	// PureHub reports whether this node is a pure hub (NODE-1), which never
+	// hosts workloads.
+	PureHub func() bool
 }
 
 func (h Helper) now() time.Time {
@@ -304,6 +312,17 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 	if !present {
 		return Result{}, ErrNoRequest
 	}
+	if !valid {
+		res := Result{ID: req.ID, Op: clean(req.Op, 40), StartedAt: h.now(), At: h.now(), Outcome: OutcomeFailed, Code: CodeInvalidRequest, Message: "the apps request could not be read; it was removed"}
+		_ = writeResult(h.Dir, res)
+		return res, errors.New(res.Message)
+	}
+	return h.ApplyRequest(ctx, req)
+}
+
+// ApplyRequest validates and executes a single apps Request without reading
+// request.json; it is called by Apply and by the unified root helper (#1009).
+func (h Helper) ApplyRequest(ctx context.Context, req Request) (Result, error) {
 	res := Result{ID: req.ID, Op: clean(req.Op, 40), StartedAt: h.now()}
 	finish := func(oe *opError) (Result, error) {
 		res.At = h.now()
@@ -324,14 +343,19 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 		_ = writeResult(h.Dir, res)
 		return res, errors.New(oe.msg)
 	}
-	if !valid {
-		return finish(failf(CodeInvalidRequest, "the apps request could not be read; it was removed"))
-	}
 	if !ValidOp(req.Op) {
 		return finish(failf(CodeUnknownOp, "this operation is not one the helper runs", "op", clean(req.Op, 40)))
 	}
 	if !filepath.IsAbs(h.AppsDir) {
 		return finish(failf(CodeUnsafeDir, "the apps directory must be an absolute path"))
+	}
+	if req.Op != OpRefresh {
+		if h.PureHub != nil && h.PureHub() {
+			return finish(failf(CodePureHubRefused, "a pure hub does not host workloads"))
+		}
+		if h.WorkloadsAllowed != nil && !h.WorkloadsAllowed() {
+			return finish(failf(CodeWorkloadsOptInRequired, "this node has not opted in to hosting workloads locally"))
+		}
 	}
 	res.Outcome, res.At = OutcomeRunning, h.now()
 	if err := writeResult(h.Dir, res); err != nil {
