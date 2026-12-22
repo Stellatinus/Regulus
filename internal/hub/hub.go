@@ -155,6 +155,7 @@ type Hub struct {
 	// agentServerTune, if set, registers more services on the agent listener
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune func(*grpc.Server)
+	promotionTokens *promotionTokenStore
 
 	// The hub's own backups (#651, backup_schedule.go): backupSem lets one
 	// backup or restore run at a time; restartReq asks Serve to stop for the
@@ -271,23 +272,24 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 
 	h := &Hub{
-		cfg:            cfg,
-		auth:           authn,
-		fleet:          fleet.New(db, ca, authn).ReadFrom(store.Read),
-		log:            log,
-		db:             db,
-		store:          store,
-		unlockDir:      unlockDir,
-		ui:             ui,
-		agents:         newAgentServer(log),
-		stats:          &Stats{},
-		transport:      inproc.New(),
-		startedAt:      time.Now(),
-		agentKeepalive: defaultAgentKeepalive(),
-		backupSem:      make(chan struct{}, 1),
-		restartReq:     make(chan struct{}, 1),
-		backupTick:     time.Minute,
-		restartDelay:   time.Second,
+		cfg:             cfg,
+		auth:            authn,
+		fleet:           fleet.New(db, ca, authn).ReadFrom(store.Read),
+		log:             log,
+		db:              db,
+		store:           store,
+		unlockDir:       unlockDir,
+		ui:              ui,
+		agents:          newAgentServer(log),
+		promotionTokens: newPromotionTokenStore(),
+		stats:           &Stats{},
+		transport:       inproc.New(),
+		startedAt:       time.Now(),
+		agentKeepalive:  defaultAgentKeepalive(),
+		backupSem:       make(chan struct{}, 1),
+		restartReq:      make(chan struct{}, 1),
+		backupTick:      time.Minute,
+		restartDelay:    time.Second,
 	}
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
@@ -333,6 +335,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.renew = func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error) {
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
+	h.agents.pairReplication = h.pairReplication
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)
@@ -579,7 +582,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -703,6 +706,7 @@ func (h *Hub) serveAgents(addr string) (stop func(), err error) {
 	srv := grpc.NewServer(h.agentServerOptions(tlsConfig)...)
 	agentv1.RegisterAgentServiceServer(srv, h.agents)
 	agentv1.RegisterEnrollmentServiceServer(srv, enrollServer{hub: h})
+	agentv1.RegisterReplicationServiceServer(srv, replicationServer{hub: h})
 	if h.agentServerTune != nil {
 		h.agentServerTune(srv)
 	}
@@ -814,6 +818,8 @@ type Deps struct {
 	// Inventory serves the inventory of the servers (#62, inventory.system).
 	// May be nil: the endpoints then answer 404.
 	Inventory InventoryControl
+	// RedundancyPair registers a candidate hub's promotion token (#1073).
+	RedundancyPair func(ctx context.Context, by, agentID, token, keyFingerprint string) error
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -1047,6 +1053,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "PATCH /api/agents/{id}", handler: need(auth.PermServersManage, auth.RequireJSON(http.HandlerFunc(f.rename))), needsAuth: true},
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
+		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},
 		{pattern: "GET /api/updates", handler: need(auth.PermCoreUpdate, http.HandlerFunc(u.status)), needsAuth: true},
 		{pattern: "PUT /api/updates/settings", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.settings)))), needsAuth: true},
 		{pattern: "POST /api/updates/check", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(u.check))), needsAuth: true},

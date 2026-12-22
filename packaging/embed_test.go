@@ -55,6 +55,7 @@ func TestEmbeddedUnitsAreThePackagesFiles(t *testing.T) {
 		"regulus-agent-smart.service":  "ExecStart=/usr/bin/regulus smart-read --data-dir /var/lib/regulus-agent\n",
 		"regulus-helper.socket":        "ListenStream=/run/regulus/helper.sock",
 		"regulus-helper.service":       "ExecStart=/usr/bin/regulus root-helper",
+		"regulus-plugin@.service":      "StateDirectory=regulus-plugins/%i",
 	} {
 		got, err := Units.ReadFile(name)
 		if err != nil {

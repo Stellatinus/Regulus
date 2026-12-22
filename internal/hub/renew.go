@@ -43,3 +43,12 @@ func (s *agentServer) RenewCertificate(ctx context.Context, req *agentv1.RenewCe
 		return nil, status.Error(codes.Internal, "cannot renew the certificate")
 	}
 }
+
+// PairReplication exchanges a single-use promotion token for a hub-delegation
+// intermediate and a replication channel certificate (#1073).
+func (s *agentServer) PairReplication(ctx context.Context, req *agentv1.PairReplicationRequest) (*agentv1.PairReplicationResponse, error) {
+	if s.pairReplication == nil {
+		return nil, status.Error(codes.FailedPrecondition, "replication pairing is not available")
+	}
+	return s.pairReplication(ctx, req)
+}

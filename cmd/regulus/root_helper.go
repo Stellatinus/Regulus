@@ -73,6 +73,11 @@ func runRootHelper(args []string) int {
 	plugin.RegisterPureHubOps(srv, plugin.PureHubHelperConfig{
 		PluginsDir: *pluginsDir,
 	})
+	plugin.RegisterHelperOps(srv, plugin.HelperConfig{
+		PluginsDir:  *pluginsDir,
+		RunDir:      filepath.Join(*hubDataDir, "plugins-run"),
+		CoreVersion: version,
+	})
 	avHub := &store.AppVerifier{
 		DataDir:  *hubDataDir,
 		StateDir: *stateDir,
