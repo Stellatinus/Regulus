@@ -2931,6 +2931,41 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/plugins/{id}/pure-hub-approval:
+    post:
+      x-regulus-permission: [plugins.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [plugins]
+      summary: Approve or revoke a plugin for running on a pure hub (needs plugins.manage + step-up)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approved]
+              properties:
+                approved: { type: boolean }
+      responses:
+        "200":
+          description: Updated pure-hub plugin approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, approved]
+                properties:
+                  id: { type: string }
+                  approved: { type: boolean }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/plugins/{id}/call:
     post:
       x-regulus-permission: []
@@ -3887,6 +3922,31 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/hub/pure-hub:
+    post:
+      x-regulus-permission: [core.configure]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [settings]
+      summary: Switch the hub's pure-hub mode (needs core.configure + step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pure_hub]
+              properties:
+                pure_hub: { type: boolean }
+      responses:
+        "200":
+          description: Updated pure-hub state.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/layout:
     get:
       x-regulus-permission: []

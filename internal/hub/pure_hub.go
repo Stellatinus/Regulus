@@ -165,15 +165,15 @@ func (h *Hub) SetPureHub(ctx context.Context, pure bool) (PureHubSwitchResult, e
 	if err != nil {
 		if errors.Is(err, noderole.ErrHasWorkloads) {
 			return PureHubSwitchResult{
-				PureHub:     cur.PureHub,
-				Workloads:   workloads,
-				TargetNodes: targets,
-			}, &PureHubError{
-				Code:        CodeRoleHasWorkloads,
-				Msg:         "cannot switch hub to pure while workloads exist",
-				Workloads:   workloads,
-				TargetNodes: targets,
-			}
+					PureHub:     cur.PureHub,
+					Workloads:   workloads,
+					TargetNodes: targets,
+				}, &PureHubError{
+					Code:        CodeRoleHasWorkloads,
+					Msg:         "cannot switch hub to pure while workloads exist",
+					Workloads:   workloads,
+					TargetNodes: targets,
+				}
 		}
 		return PureHubSwitchResult{}, err
 	}
