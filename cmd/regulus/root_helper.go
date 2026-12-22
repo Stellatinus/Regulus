@@ -70,6 +70,9 @@ func runRootHelper(args []string) int {
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
 	})
+	plugin.RegisterPureHubOps(srv, plugin.PureHubHelperConfig{
+		PluginsDir: *pluginsDir,
+	})
 	plugin.RegisterHelperOps(srv, plugin.HelperConfig{
 		PluginsDir:  *pluginsDir,
 		RunDir:      filepath.Join(*hubDataDir, "plugins-run"),

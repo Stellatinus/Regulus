@@ -72,6 +72,7 @@ type PluginJSON struct {
 	Homepage        string         `json:"homepage"`
 	Kind            string         `json:"kind,omitempty"`
 	Audience        string         `json:"audience"`
+	PureHubAllowed  bool           `json:"pure_hub_allowed,omitempty"`
 	Installed       *InstalledJSON `json:"installed"`
 	Latest          *string        `json:"latest"`
 	Versions        []VersionJSON  `json:"versions"`

@@ -97,6 +97,12 @@ type Manifest struct {
 	// checks them before installing, updating, removing and starting a plugin;
 	// how one plugin calls what another provides is not designed yet (#261).
 	Needs []Need `yaml:"needs"`
+	// PureHubAllowed declares that this plugin is a core infrastructure module
+	// eligible to run on a pure hub when approved by an administrator (#1076).
+	PureHubAllowed bool `yaml:"pure_hub_allowed"`
+	// MemoryLimit declares the systemd MemoryMax ceiling (e.g. "128M", "1G")
+	// enforced when running on a pure hub (#1076).
+	MemoryLimit string `yaml:"memory_limit"`
 }
 
 // Need is one capability a plugin needs from another.
@@ -376,7 +382,17 @@ func (m Manifest) Validate() error {
 			return fmt.Errorf("needs %q, which this plugin provides itself: it cannot satisfy its own need", n.Capability)
 		}
 	}
+	if m.MemoryLimit != "" && !ValidMemoryLimit(m.MemoryLimit) {
+		return fmt.Errorf("memory_limit %q must be a positive size with unit K, M or G (for example 128M)", m.MemoryLimit)
+	}
 	return nil
+}
+
+var memLimitRE = regexp.MustCompile(`^[1-9][0-9]*[KMG]$`)
+
+// ValidMemoryLimit reports whether s is a valid systemd memory ceiling (e.g. "128M", "1G").
+func ValidMemoryLimit(s string) bool {
+	return memLimitRE.MatchString(s)
 }
 
 func (t NodeTab) validate() error {

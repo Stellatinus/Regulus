@@ -316,6 +316,7 @@ export const apps = {
   "apps.error.helper.apps_checksum": "The downloaded app package did not match the signed index checksum.",
   "apps.error.helper.apps_update_rolled_back": "Update to {to} did not become healthy ({reason}); restored {from}.",
   "apps.error.helper.apps_custom_app": "Custom apps cannot be updated from the Store.",
+  "apps.error.pure_hub_workload_refused": "A pure hub hosts no user workloads.",
   "apps.error.helper.apps_workloads_opt_in_required": "Workloads are not enabled locally on this node.",
   "apps.error.helper.apps_pure_hub_refused": "Apps cannot be run on a pure hub.",
   "apps.error.workloads_opt_in_required": "Workloads are not enabled locally on this node.",
