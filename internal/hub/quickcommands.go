@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Limits of a user's quick commands.
@@ -226,12 +227,19 @@ func readQuickCommands(ctx context.Context, q quickQuerier, userID int64) (list 
 // replaceQuickCommands writes the list (ids must be set, or are made here for
 // the empty ones) and the marker row, in the caller's transaction.
 func replaceQuickCommands(ctx context.Context, tx *sql.Tx, userID int64, commands []QuickCommand) ([]QuickCommand, error) {
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "terminal_quick_commands", []string{"user_id", "id"}, `user_id = ?`, userID); err != nil {
+		return nil, fmt.Errorf("save quick commands: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM terminal_quick_commands WHERE user_id = ?`, userID); err != nil {
 		return nil, fmt.Errorf("save quick commands: %w", err)
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	nowTime := time.Now()
+	now := nowTime.UTC().Format(time.RFC3339Nano)
 	const insert = `INSERT INTO terminal_quick_commands (user_id, id, position, name, steps_json, stop_on_error, report_result, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
 	if _, err := tx.ExecContext(ctx, insert, userID, quickSeedID, -1, "", "[]", 1, 1, now); err != nil {
+		return nil, fmt.Errorf("save quick commands: %w", err)
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: nowTime}, "terminal_quick_commands", map[string]any{"user_id": userID, "id": quickSeedID}); err != nil {
 		return nil, fmt.Errorf("save quick commands: %w", err)
 	}
 	out := make([]QuickCommand, len(commands))
@@ -256,6 +264,9 @@ func replaceQuickCommands(ctx context.Context, tx *sql.Tx, userID int64, command
 			report = 1
 		}
 		if _, err := tx.ExecContext(ctx, insert, userID, c.ID, i, c.Name, string(steps), stop, report, now); err != nil {
+			return nil, fmt.Errorf("save quick commands: %w", err)
+		}
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: nowTime}, "terminal_quick_commands", map[string]any{"user_id": userID, "id": c.ID}); err != nil {
 			return nil, fmt.Errorf("save quick commands: %w", err)
 		}
 		out[i] = c

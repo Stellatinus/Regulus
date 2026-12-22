@@ -12,6 +12,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"strings"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Audit events recorded when a server is forgotten (#652). Neither carries a
@@ -104,6 +106,9 @@ func (s *Service) Forget(ctx context.Context, by, id, confirmName string, detach
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: s.now()}, "agents", map[string]any{"id": id}); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return err

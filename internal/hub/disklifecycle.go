@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Lifecycle statuses of a disk (#150). "not_seen" is recorded automatically
@@ -383,15 +384,22 @@ func (h *Hub) UpdateDiskLifecycle(ctx context.Context, key, actor string, upd Di
 		key, curStatus, purchaseDate, priceCents, currency, warrantyEnd, notes, retiredAt, now, actor); err != nil {
 		return err
 	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "disk_metadata", map[string]any{"identity_key": key}); err != nil {
+		return err
+	}
 
 	evType := "metadata_updated"
 	if curStatus != prevStatus {
 		evType = curStatus
 	}
-	if _, err := tx.ExecContext(ctx, `
+	var eventID int64
+	if err := tx.QueryRowContext(ctx, `
 		INSERT INTO disk_events (at, identity_key, event, actor, note)
-		VALUES (?, ?, ?, ?, ?)`,
-		now, key, evType, actor, strings.TrimSpace(upd.Note)); err != nil {
+		VALUES (?, ?, ?, ?, ?) RETURNING id`,
+		now, key, evType, actor, strings.TrimSpace(upd.Note)).Scan(&eventID); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "disk_events", map[string]any{"id": eventID}); err != nil {
 		return err
 	}
 	return tx.Commit()

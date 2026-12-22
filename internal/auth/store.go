@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"sync/atomic"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Role is the name of a built-in or custom role (see permissions.go).
@@ -81,8 +83,13 @@ func (s store) countUsers(ctx context.Context) (int, error) {
 // createFirstAdmin inserts the admin only if there is no user yet, in a single
 // statement, so two concurrent setups cannot both succeed.
 func (s store) createFirstAdmin(ctx context.Context, username, hash string, now time.Time) (User, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return User{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var id int64
-	err := s.db.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`INSERT INTO users (username, password_hash, role, created_at)
 		 SELECT CAST(? AS TEXT), CAST(? AS TEXT), 'admin', CAST(? AS TEXT) WHERE NOT EXISTS (SELECT 1 FROM users)
 		 RETURNING id`,
@@ -92,6 +99,12 @@ func (s store) createFirstAdmin(ctx context.Context, username, hash string, now 
 	}
 	if err != nil {
 		return User{}, fmt.Errorf("create admin: %w", err)
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "users", map[string]any{"id": id}); err != nil {
+		return User{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return User{}, err
 	}
 	return User{ID: id, Username: username, Role: RoleAdmin, CreatedAt: now.UTC()}, nil
 }
@@ -124,14 +137,21 @@ type sessionRecord struct {
 
 func (s store) createSession(ctx context.Context, tokenHash string, userID int64, now, expires, reauthUntil time.Time, c Client) error {
 	at := now.UTC().Format(timeLayout)
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO sessions (token_hash, user_id, created_at, expires_at, remote_addr, user_agent, last_used_at, reauth_at, reauth_until)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		tokenHash, userID, at, expires.UTC().Format(timeLayout), c.Remote, c.UserAgent, at, at, reauthUntil.UTC().Format(timeLayout))
-	if err != nil {
+		tokenHash, userID, at, expires.UTC().Format(timeLayout), c.Remote, c.UserAgent, at, at, reauthUntil.UTC().Format(timeLayout)); err != nil {
 		return fmt.Errorf("create session: %w", err)
 	}
-	return nil
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "sessions", map[string]any{"token_hash": tokenHash}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // sessionUser returns the user of a session that has not expired, and its
@@ -173,7 +193,12 @@ func (s store) sessionUser(ctx context.Context, tokenHash string, now time.Time)
 // markReauth records that the user of the session proved the password again
 // and until when that proof lasts.
 func (s store) markReauth(ctx context.Context, tokenHash string, now, until time.Time) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE sessions SET reauth_at = ?, reauth_until = ? WHERE token_hash = ?`,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE sessions SET reauth_at = ?, reauth_until = ? WHERE token_hash = ?`,
 		now.UTC().Format(timeLayout), until.UTC().Format(timeLayout), tokenHash)
 	if err != nil {
 		return fmt.Errorf("record re-authentication: %w", err)
@@ -181,12 +206,28 @@ func (s store) markReauth(ctx context.Context, tokenHash string, now, until time
 	if n, err := res.RowsAffected(); err == nil && n == 0 {
 		return ErrUnauthenticated
 	}
-	return nil
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "sessions", map[string]any{"token_hash": tokenHash}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s store) deleteSession(ctx context.Context, tokenHash string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, tokenHash)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, tokenHash)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "sessions", map[string]any{"token_hash": tokenHash}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // sessionOwner returns the account of a login session, or 0 when there is no
@@ -204,6 +245,16 @@ func (s store) deleteExpiredSessions(ctx context.Context, now time.Time) error {
 	if s.isFrozen() {
 		return nil
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.UTC().Format(timeLayout))
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{Now: now}, "sessions", []string{"token_hash"}, `expires_at <= ?`, now.UTC().Format(timeLayout)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.UTC().Format(timeLayout)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
