@@ -238,7 +238,6 @@ check_not "a removed listen line stays removed on a reinstall (#397)" test -e $c
 
 # --- an upgrade from the latest published release
 dpkg -P regulus >/dev/null
-rm -rf /var/lib/regulus
 dpkg -i "$latest" >/dev/null
 old_version=$(dpkg-query -W -f '${Version}' regulus)
 check "the package under test ($new_version) is newer than the latest release ($old_version)" \
