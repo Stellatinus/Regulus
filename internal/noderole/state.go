@@ -355,3 +355,38 @@ func EnsureStateFile(dataDir string) (created bool, err error) {
 	}
 	return true, nil
 }
+
+// ApplyHubState persists the role, pure_hub, term, and ordered hub list
+// received from the hub in Welcome or Command.UpdateClusterState (#1071).
+// A stale term (term < current term) is refused (NODE-2).
+func (s *Store) ApplyHubState(role Role, pureHub bool, term uint64, hubs []HubEndpoint) (State, error) {
+	if role == "" {
+		return State{}, errors.New("role is required")
+	}
+	if !role.Known() {
+		return State{}, fmt.Errorf("%w: %q", ErrUnknownRole, role)
+	}
+	if pureHub && !IsHubRole(role) {
+		return State{}, ErrPureHubNotAllowed
+	}
+	cur, _, err := s.Load()
+	if err != nil {
+		return State{}, err
+	}
+	if cur.Term > 0 && term < cur.Term {
+		return State{}, fmt.Errorf("%w: got %d, have %d", ErrStaleTerm, term, cur.Term)
+	}
+	next := cur.Clone()
+	next.Role = role
+	next.PureHub = pureHub
+	if term > next.Term {
+		next.Term = term
+	}
+	if hubs != nil {
+		next.Hubs = append([]HubEndpoint(nil), hubs...)
+	}
+	if err := s.Save(next); err != nil {
+		return State{}, err
+	}
+	return next, nil
+}
