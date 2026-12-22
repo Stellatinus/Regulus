@@ -7355,7 +7355,7 @@ var File_regulus_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x1cregulus/agent/v1/agent.proto\x12\x10regulus.agent.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"z\n" +
+	"\x1cregulus/agent/v1/agent.proto\x12\x10regulus.agent.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"regulus/agent/v1/replication.proto\"z\n" +
 	"\rTunnelRequest\x122\n" +
 	"\x04open\x18\x01 \x01(\v2\x1c.regulus.agent.v1.TunnelOpenH\x00R\x04open\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04data\x12\x16\n" +
@@ -7990,12 +7990,13 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x17UPDATE_FILE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13UPDATE_FILE_ARCHIVE\x10\x01\x12\x19\n" +
 	"\x15UPDATE_FILE_CHECKSUMS\x10\x02\x12\x16\n" +
-	"\x12UPDATE_FILE_BUNDLE\x10\x032\xeb\x02\n" +
+	"\x12UPDATE_FILE_BUNDLE\x10\x032\xd3\x03\n" +
 	"\fAgentService\x12K\n" +
 	"\aConnect\x12\x1e.regulus.agent.v1.AgentMessage\x1a\x1c.regulus.agent.v1.HubMessage(\x010\x01\x12R\n" +
 	"\vFetchUpdate\x12$.regulus.agent.v1.FetchUpdateRequest\x1a\x1b.regulus.agent.v1.FileChunk0\x01\x12i\n" +
 	"\x10RenewCertificate\x12).regulus.agent.v1.RenewCertificateRequest\x1a*.regulus.agent.v1.RenewCertificateResponse\x12O\n" +
-	"\x06Tunnel\x12\x1f.regulus.agent.v1.TunnelRequest\x1a .regulus.agent.v1.TunnelResponse(\x010\x01B\xca\x01\n" +
+	"\x06Tunnel\x12\x1f.regulus.agent.v1.TunnelRequest\x1a .regulus.agent.v1.TunnelResponse(\x010\x01\x12f\n" +
+	"\x0fPairReplication\x12(.regulus.agent.v1.PairReplicationRequest\x1a).regulus.agent.v1.PairReplicationResponseB\xca\x01\n" +
 	"\x14com.regulus.agent.v1B\n" +
 	"AgentProtoP\x01ZDgithub.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1;agentv1\xa2\x02\x03RAX\xaa\x02\x10Regulus.Agent.V1\xca\x02\x10Regulus\\Agent\\V1\xe2\x02\x1cRegulus\\Agent\\V1\\GPBMetadata\xea\x02\x12Regulus::Agent::V1b\x06proto3"
 
@@ -8105,6 +8106,8 @@ var file_regulus_agent_v1_agent_proto_goTypes = []any{
 	nil,                              // 88: regulus.agent.v1.CommandResult.ArgsEntry
 	(*timestamppb.Timestamp)(nil),    // 89: google.protobuf.Timestamp
 	(*durationpb.Duration)(nil),      // 90: google.protobuf.Duration
+	(*PairReplicationRequest)(nil),   // 91: regulus.agent.v1.PairReplicationRequest
+	(*PairReplicationResponse)(nil),  // 92: regulus.agent.v1.PairReplicationResponse
 }
 var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	4,   // 0: regulus.agent.v1.TunnelRequest.open:type_name -> regulus.agent.v1.TunnelOpen
@@ -8217,12 +8220,14 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	82,  // 107: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
 	7,   // 108: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
 	2,   // 109: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
-	33,  // 110: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
-	83,  // 111: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
-	8,   // 112: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
-	3,   // 113: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
-	110, // [110:114] is the sub-list for method output_type
-	106, // [106:110] is the sub-list for method input_type
+	91,  // 110: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
+	33,  // 111: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
+	83,  // 112: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
+	8,   // 113: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
+	3,   // 114: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
+	92,  // 115: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
+	111, // [111:116] is the sub-list for method output_type
+	106, // [106:111] is the sub-list for method input_type
 	106, // [106:106] is the sub-list for extension type_name
 	106, // [106:106] is the sub-list for extension extendee
 	0,   // [0:106] is the sub-list for field type_name
@@ -8233,6 +8238,7 @@ func file_regulus_agent_v1_agent_proto_init() {
 	if File_regulus_agent_v1_agent_proto != nil {
 		return
 	}
+	file_regulus_agent_v1_replication_proto_init()
 	file_regulus_agent_v1_agent_proto_msgTypes[0].OneofWrappers = []any{
 		(*TunnelRequest_Open)(nil),
 		(*TunnelRequest_Data)(nil),
