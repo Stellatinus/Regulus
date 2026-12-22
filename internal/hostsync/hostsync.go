@@ -113,6 +113,9 @@ var (
 // pluginUnits are the files of the plugin store's helper.
 var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service"}
 
+// helperUnits are the files of the unified Go root helper (#60, #1013).
+var helperUnits = []string{"regulus-helper.socket", "regulus-helper.service"}
+
 func run(ctx context.Context, name string, args ...string) error {
 	out, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
 	if err != nil {
@@ -189,6 +192,9 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 		if sc.all {
 			syncNodeState(o, false, note, fail)
 		}
+	}
+	if isHub || isAgent {
+		syncUnits(ctx, o, sc, helperUnits, true, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }
