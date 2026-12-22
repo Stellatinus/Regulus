@@ -120,6 +120,10 @@ type AgentInfo struct {
 	// NodeRole is the role assigned to this node by the hub registry when
 	// SupportsClusterState is true; empty ("not reported") for older agents.
 	NodeRole string
+	// FailoverCapable is true when the agent reported in Hello that it
+	// verifies signed hub announcements and delegation revocations (#1074).
+	// False when the agent did not report it (older release).
+	FailoverCapable bool
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -692,6 +696,7 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 			UpdateOnly:           updateOnly,
 			UpdateResult:         hello.GetUpdateResult(),
 			SupportsClusterState: hello.GetSupportsClusterState(),
+			FailoverCapable:      hello.GetFailoverCapable(),
 		},
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),
