@@ -16,6 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/CodexCircle/Regulus/internal/nodeaccess"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 )
 
 // Options say where things are; Defaults is what a package installs.
@@ -175,6 +176,9 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 		syncApt(ctx, o, sc, appsHubUnits, note, fail)
 		syncDataDir(ctx, o, sc, true, note, fail)
 		syncUnits(ctx, o, sc, smartHubUnits, false, note, fail)
+		if sc.all {
+			syncNodeState(o, true, note, fail)
+		}
 	}
 	if isAgent {
 		syncApt(ctx, o, sc, aptAgentUnits, note, fail)
@@ -182,8 +186,36 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 		syncApt(ctx, o, sc, appsAgentUnits, note, fail)
 		syncDataDir(ctx, o, sc, false, note, fail)
 		syncUnits(ctx, o, sc, smartAgentUnits, false, note, fail)
+		if sc.all {
+			syncNodeState(o, false, note, fail)
+		}
 	}
 	return changes, errors.Join(errs...)
+}
+
+// syncNodeState creates node-state.json in the node's data directory when
+// missing (#1069, UPD-1) and leaves an existing file untouched (UPD-6).
+func syncNodeState(o Options, hub bool, note func(string, ...any), fail func(error)) {
+	dir := dataDirOf(o, hub)
+	if hub {
+		dir = hubDataDir(o)
+	}
+	if !validDataDir(dir) {
+		return
+	}
+	// Only initialize when the data directory already exists so unit tests with
+	// synthetic default paths do not touch /var/lib/regulus on the host.
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		return
+	}
+	created, err := noderole.EnsureStateFile(dir)
+	if err != nil {
+		fail(fmt.Errorf("node state: %w", err))
+		return
+	}
+	if created {
+		note("wrote %s", filepath.Join(dir, noderole.StateFileName))
+	}
 }
 
 // syncApt puts the units of a root helper (the system packages' one, #451, or
