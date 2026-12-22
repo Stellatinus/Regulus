@@ -16,14 +16,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/credentials"
+	"google.golang.org/grpc/peer"
 	"google.golang.org/grpc/status"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -139,9 +140,9 @@ func newPromotionTokenStore() *promotionTokenStore {
 }
 
 var (
-	errPromotionCap       = errors.New("too many pending promotion tokens")
-	errPromotionInvalid   = errors.New("invalid, expired, or mismatched promotion token")
-	errPromotionBadInput  = errors.New("agent_id, token, and key_fingerprint are required")
+	errPromotionCap      = errors.New("too many pending promotion tokens")
+	errPromotionInvalid  = errors.New("invalid, expired, or mismatched promotion token")
+	errPromotionBadInput = errors.New("agent_id, token, and key_fingerprint are required")
 )
 
 func (s *promotionTokenStore) Register(agentID, token, keyFingerprint string, now time.Time) error {
@@ -518,9 +519,17 @@ func toProtoChecksums(sums []storage.TableSum) []*agentv1.TableChecksum {
 
 func dbTypeFor(db *sql.DB) string {
 	if db != nil {
-		drv := strings.ToLower(fmt.Sprintf("%T", db.Driver()))
-		if strings.Contains(drv, "pgx") || strings.Contains(drv, "postgres") || strings.Contains(drv, "pq") {
-			return storage.TypePostgres
+		t := reflect.TypeOf(db.Driver())
+		for t != nil && t.Kind() == reflect.Ptr {
+			t = t.Elem()
+		}
+		if t != nil {
+			pkg := strings.ToLower(t.PkgPath())
+			name := strings.ToLower(t.Name())
+			if strings.Contains(pkg, "pgx") || strings.Contains(pkg, "postgres") || strings.Contains(pkg, "/pq") ||
+				strings.Contains(name, "pgx") || strings.Contains(name, "postgres") {
+				return storage.TypePostgres
+			}
 		}
 	}
 	return storage.TypeSQLite

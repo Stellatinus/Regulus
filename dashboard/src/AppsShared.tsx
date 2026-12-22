@@ -25,6 +25,8 @@ const ERROR_CODES = new Set([
   "node_offline",
   "agent_too_old",
   "node_not_found",
+  "workloads_opt_in_required",
+  "pure_hub_refused",
   // The reading of a GitHub repository for an automated app (#811).
   "github_url_invalid",
   "github_not_found",
@@ -50,6 +52,8 @@ const HELPER_CODES = new Set([
   "apps_checksum",
   "apps_update_rolled_back",
   "apps_custom_app",
+  "apps_workloads_opt_in_required",
+  "apps_pure_hub_refused",
 ]);
 
 // appsErrorText is the text of a refusal of the apps in the language of the
