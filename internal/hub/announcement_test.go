@@ -19,10 +19,10 @@ type readinessTestSource struct {
 	enrolled []fleet.Agent
 }
 
-func (s readinessTestSource) Agents() []AgentInfo                              { return s.agents }
-func (s readinessTestSource) StaleAfter() time.Duration                        { return time.Minute }
-func (s readinessTestSource) Metrics(string) ([]MetricsSample, bool)           { return nil, false }
-func (s readinessTestSource) Subscribe() (<-chan []byte, func())               { return nil, func() {} }
+func (s readinessTestSource) Agents() []AgentInfo                             { return s.agents }
+func (s readinessTestSource) StaleAfter() time.Duration                       { return time.Minute }
+func (s readinessTestSource) Metrics(string) ([]MetricsSample, bool)          { return nil, false }
+func (s readinessTestSource) Subscribe() (<-chan []byte, func())              { return nil, func() {} }
 func (s readinessTestSource) Registry(context.Context) ([]fleet.Agent, error) { return s.enrolled, nil }
 
 func TestFailoverReadinessEndpoint(t *testing.T) {
