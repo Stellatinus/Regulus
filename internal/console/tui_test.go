@@ -418,7 +418,7 @@ func TestEnvironmentOverrideIsFlagged(t *testing.T) {
 		return ""
 	}
 	m := New(Options{System: sys, ConfigFile: "testdata/config.yaml", Unicode: true})
-	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 44})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 48})
 	m = settle(t, next.(Model), next.(Model).collect())
 	m = sendKey(t, m, rune1('2'))
 	view := m.View()

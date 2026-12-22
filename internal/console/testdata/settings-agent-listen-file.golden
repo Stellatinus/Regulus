@@ -32,14 +32,14 @@ Regulus v0.3.0  Hub ● running
    prometheus.enabled     false                      default
    prometheus.token       (empty)                    default
    public_url             (empty)                    default
+   features.plugins       (empty)                    default
+   features.apps          (empty)                    default
+   features.automations   (empty)                    default
    console.tui            true                       default
 
  agent_listen  default: (empty)
  Address where remote agents connect (gRPC over TLS); empty keeps remote agents off
  The hub reads it at start: restart it to apply.
-
-
-
 
 
 
