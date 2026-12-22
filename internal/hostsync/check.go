@@ -100,6 +100,9 @@ func repairable(isHub, isAgent bool) []string {
 		names = append(names, appsAgentUnits...)
 		names = append(names, smartAgentUnits...)
 	}
+	if isHub || isAgent {
+		names = append(names, helperUnits...)
+	}
 	return names
 }
 

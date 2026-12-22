@@ -16,7 +16,7 @@ func TestEveryUnitFileIsEmbedded(t *testing.T) {
 	}
 	n := 0
 	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".service") && !strings.HasSuffix(e.Name(), ".path") {
+		if !strings.HasSuffix(e.Name(), ".service") && !strings.HasSuffix(e.Name(), ".path") && !strings.HasSuffix(e.Name(), ".socket") {
 			continue
 		}
 		n++
@@ -53,6 +53,8 @@ func TestEmbeddedUnitsAreThePackagesFiles(t *testing.T) {
 		"regulus-smart.service":        "ExecStart=/usr/bin/regulus smart-read --data-dir /var/lib/regulus\n",
 		"regulus-agent-smart.path":     "PathExists=/var/lib/regulus-agent/smart-read/request.json",
 		"regulus-agent-smart.service":  "ExecStart=/usr/bin/regulus smart-read --data-dir /var/lib/regulus-agent\n",
+		"regulus-helper.socket":        "ListenStream=/run/regulus/helper.sock",
+		"regulus-helper.service":       "ExecStart=/usr/bin/regulus root-helper",
 	} {
 		got, err := Units.ReadFile(name)
 		if err != nil {

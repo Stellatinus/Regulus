@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
 // Repairing what an update left behind (units, directories, settings that this
@@ -167,7 +169,19 @@ func (m *Manager) RequestHostRepair(ctx context.Context, by string, ids []string
 		return Status{}, err
 	}
 	req := ApplyRequest{Action: ActionHostRepair, Items: ids, RequestedBy: by, RequestedAt: m.opts.Now().UTC()}
-	if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
+	if sock := m.helperSocket(); roothelper.Available(sock) {
+		resp, err := roothelper.NewClient(sock).Call(ctx, OpUpdateHostRepair, "", HostRepairHelperArgs{
+			Role:        "hub",
+			Items:       ids,
+			RequestedBy: by,
+		})
+		if err != nil {
+			return Status{}, err
+		}
+		if !resp.OK {
+			return Status{}, fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+	} else if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
 		return Status{}, err
 	}
 	m.audit(ctx, by, EventHostRepairRequested, "host", fmt.Sprintf("%d items", len(ids)))

@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -92,6 +93,19 @@ func (a *agent) stageUpdate(ctx context.Context, au *agentv1.ApplyUpdate) error 
 	}
 	if err := os.MkdirAll(applyDir, 0o700); err != nil {
 		return err
+	}
+	if roothelper.Available(roothelper.DefaultSocketPath) {
+		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, update.OpUpdateApply, staged.Version, update.UpdateHelperArgs{
+			Role:        "agent",
+			RequestedBy: "hub",
+		})
+		if err != nil {
+			return err
+		}
+		if !resp.OK {
+			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+		return nil
 	}
 	return update.WriteRequest(applyDir, update.ApplyRequest{Version: staged.Version, RequestedBy: "hub", RequestedAt: time.Now().UTC()})
 }
