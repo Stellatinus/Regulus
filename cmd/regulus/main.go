@@ -70,6 +70,8 @@ func main() {
 		os.Exit(runAgent(os.Args[2:]))
 	case "update-apply":
 		os.Exit(runUpdateApply(os.Args[2:]))
+	case "root-helper":
+		os.Exit(runRootHelper(os.Args[2:]))
 	case "plugin-apply":
 		os.Exit(runPluginApply(os.Args[2:]))
 	case "apt-apply":
