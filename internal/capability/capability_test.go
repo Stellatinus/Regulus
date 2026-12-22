@@ -51,9 +51,9 @@ func TestPresetSpecifics(t *testing.T) {
 		denies  []capability.Permission
 		comment string
 	}{
-		{capability.Compute, []capability.Capability{capability.Workloads, capability.PluginRuntime, capability.PrivilegedActions},
-			[]capability.Capability{capability.BackupStorage, capability.Relay},
-			[]capability.Permission{capability.EgressNetwork}, []capability.Permission{capability.InboundListener, capability.ReceiveBackups}, "standard machine"},
+		{capability.Compute, []capability.Capability{capability.PluginRuntime},
+			[]capability.Capability{capability.BackupStorage, capability.Relay, capability.Workloads, capability.PrivilegedActions},
+			[]capability.Permission{capability.EgressNetwork}, []capability.Permission{capability.InboundListener, capability.ReceiveBackups, capability.UsePrivilegedActs}, "standard machine without local opt-in"},
 		{capability.Backup, []capability.Capability{capability.BackupStorage},
 			[]capability.Capability{capability.Workloads, capability.Relay, capability.PrivilegedActions},
 			[]capability.Permission{capability.ReceiveBackups}, []capability.Permission{capability.EgressNetwork, capability.InboundListener}, "hub only"},
@@ -131,7 +131,7 @@ func TestResolveOneBinaryAnyMachine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !a.Has(capability.BackupStorage) || !a.Allows(capability.ReceiveBackups) || !a.Has(capability.Workloads) {
+	if !a.Has(capability.BackupStorage) || !a.Allows(capability.ReceiveBackups) || a.Has(capability.Workloads) || !slices.Contains(a.Withheld, capability.Workloads) {
 		t.Errorf("unexpected result: %v", a)
 	}
 	if !slices.IsSorted(a.Capabilities) || len(slices.Compact(slices.Clone(a.Capabilities))) != len(a.Capabilities) {
@@ -172,7 +172,7 @@ func TestResolveRefusals(t *testing.T) {
 		{"unknown permission allowed", capability.Compute, capability.Override{Allow: []capability.Permission{"root"}}, nil, capability.ErrUnknown},
 		{"unknown permission denied", capability.Compute, capability.Override{Deny: []capability.Permission{""}}, nil, capability.ErrUnknown},
 		{"unknown name in the allow list", capability.Gateway, capability.Override{}, []capability.Capability{"gateway"}, capability.ErrUnknown},
-		{"allow list names a capability without consent", capability.Gateway, capability.Override{}, []capability.Capability{capability.Workloads}, capability.ErrNoConsentNeeded},
+		{"allow list names a capability without consent", capability.Gateway, capability.Override{}, []capability.Capability{capability.PluginRuntime}, capability.ErrNoConsentNeeded},
 	}
 	for _, c := range cases {
 		if _, err := capability.Resolve(c.preset, c.o, c.allowed); !errors.Is(err, c.want) {
@@ -182,21 +182,45 @@ func TestResolveRefusals(t *testing.T) {
 }
 
 func TestNeedsConsent(t *testing.T) {
-	for _, c := range []capability.Capability{capability.Relay, capability.Notifications, capability.Authentication} {
+	for _, c := range []capability.Capability{capability.PrivilegedActions, capability.Workloads, capability.Relay, capability.Notifications, capability.Authentication} {
 		if !capability.NeedsConsent(c) {
 			t.Errorf("%s should need the machine's consent", c)
 		}
 	}
-	for _, c := range []capability.Capability{capability.Report, capability.SelfUpdate, capability.BackupStorage, capability.Workloads} {
+	for _, c := range []capability.Capability{capability.Report, capability.SelfUpdate, capability.Inventory, capability.BackupStorage, capability.PluginRuntime} {
 		if capability.NeedsConsent(c) {
 			t.Errorf("%s should not need the machine's consent", c)
 		}
 	}
 }
 
+func TestConsentClassCoversKnownAndRefusesUnknown(t *testing.T) {
+	for _, c := range []capability.Capability{
+		capability.Report, capability.SelfUpdate, capability.Inventory,
+	} {
+		cls, err := capability.ConsentClassOf(c)
+		if err != nil || cls != capability.ClassDefaultOn {
+			t.Errorf("%s: got (%q, %v), want %q", c, cls, err, capability.ClassDefaultOn)
+		}
+	}
+	for _, c := range []capability.Capability{
+		capability.PrivilegedActions, capability.Workloads, capability.Relay, capability.Notifications, capability.Authentication,
+	} {
+		cls, err := capability.ConsentClassOf(c)
+		if err != nil || cls != capability.ClassTwoKey {
+			t.Errorf("%s: got (%q, %v), want %q", c, cls, err, capability.ClassTwoKey)
+		}
+	}
+	if _, err := capability.ConsentClassOf("not-a-capability"); !errors.Is(err, capability.ErrUnknown) {
+		t.Errorf("unknown capability: got %v, want ErrUnknown", err)
+	}
+}
+
 func TestPermissionNeedsConsent(t *testing.T) {
-	if !capability.PermissionNeedsConsent(capability.InboundListener) {
-		t.Error("inbound-listener should need the machine's consent")
+	for _, p := range []capability.Permission{capability.InboundListener, capability.UsePrivilegedActs} {
+		if !capability.PermissionNeedsConsent(p) {
+			t.Errorf("%s should need the machine's consent", p)
+		}
 	}
 	for _, p := range []capability.Permission{capability.ReachHub, capability.EgressNetwork, capability.ReceiveBackups} {
 		if capability.PermissionNeedsConsent(p) {

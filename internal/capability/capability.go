@@ -1,21 +1,23 @@
-// Package capability is the draft data model for what an agent machine does
+// Package capability is the data model for what an agent machine does
 // (its capabilities) and what it may reach or use (its permissions), with the
 // defaults of each preset (compute, backup, gateway, development) and the rules
 // for overriding them per machine. Issues #169 (capabilities), #170
 // (permissions) and #168 (the development preset) design it; the intended use
 // is described in docs/node-types.md and docs/node-type-changes.md.
 //
-// It models the two keys of exposure (#317): what changes what a machine
-// exposes (NeedsConsent, PermissionNeedsConsent) is in an Assignment only when
-// the hub assigns it and the machine's own allow list agrees; otherwise it is
-// listed as Withheld, never reported by Has or Allows. Unknown names are
-// refused.
+// It enforces the two keys of SEC-2 (#317, #1018): privileged-actions,
+// workloads, relay, authentication (and notifications) are in an Assignment
+// only when the hub grants them and the machine's own allow list opts in;
+// otherwise they are listed as Withheld, never reported by Has or Allows.
+// Report, inventory and self-update are on by default (#169). Unknown names are
+// refused (SEC-1).
 //
 // It does not touch the database, the protocol, the HTTP API or any running
-// code: nothing calls it yet, and it reads no allow list itself (the caller
-// passes the one the machine reported). Only the consent rule is recorded in
-// docs/decisions/fleet/node-model/0317-capabilities-consent-part-model-audit-issue.md (#317). These are not the user permissions of internal/auth (what a
-// person may do on the hub). Names are provisional.
+// code: it reads no allow list itself (the caller passes the one the machine
+// reported). Recorded in
+// docs/decisions/fleet/node-model/0317-capabilities-consent-part-model-audit-issue.md (#317, #1018).
+// These are not the user permissions of internal/auth (what a person may do on
+// the hub).
 package capability
 
 import (
@@ -133,24 +135,72 @@ type Override struct {
 	Deny    []Permission
 }
 
-// NeedsConsent reports whether turning c on also needs the machine's own
-// consent (its allow list, empty by default), because it changes what the
-// machine exposes. The hub alone must not be able to make a server open a port
-// (#160, #164).
-func NeedsConsent(c Capability) bool {
-	switch c {
-	case Relay, Notifications, Authentication:
-		return true
-	}
-	return false
+// ConsentClass classifies how a capability is activated under SEC-1 and SEC-2.
+type ConsentClass string
+
+const (
+	// ClassDefaultOn capabilities are on by default on every node (#169).
+	ClassDefaultOn ConsentClass = "default-on"
+	// ClassTwoKey capabilities require both a hub grant and a local opt-in on
+	// the node (SEC-2: privileged-actions, workloads, relay, authentication,
+	// and notifications).
+	ClassTwoKey ConsentClass = "two-key"
+	// ClassHubAssigned capabilities are controlled by the node's preset and
+	// hub override without a separate exposure/root opt-in.
+	ClassHubAssigned ConsentClass = "hub-assigned"
+)
+
+// consentTable is the single source of truth mapping every known capability to
+// its consent class (#1018, SEC-1, SEC-2).
+var consentTable = map[Capability]ConsentClass{
+	Report:            ClassDefaultOn,
+	Inventory:         ClassDefaultOn,
+	SelfUpdate:        ClassDefaultOn,
+	PrivilegedActions: ClassTwoKey,
+	Workloads:         ClassTwoKey,
+	Relay:             ClassTwoKey,
+	Authentication:    ClassTwoKey,
+	Notifications:     ClassTwoKey,
+	PluginRuntime:     ClassHubAssigned,
+	BackupStorage:     ClassHubAssigned,
 }
 
-// PermissionNeedsConsent reports whether p changes what the machine exposes.
-// The allow list names capabilities only, so such a permission is effective
-// only while at least one capability that needs consent is effective (it was
-// assigned and allowed): accepting connections is for a relay, notifications
-// or authentication, never on the hub's word alone.
-func PermissionNeedsConsent(p Permission) bool { return p == InboundListener }
+// ConsentClassOf returns the consent class of c, or ErrUnknown if c is not a
+// known capability (SEC-1).
+func ConsentClassOf(c Capability) (ConsentClass, error) {
+	cls, ok := consentTable[c]
+	if !ok {
+		return "", fmt.Errorf("%w: capability %q", ErrUnknown, c)
+	}
+	return cls, nil
+}
+
+// NeedsConsent reports whether turning c on needs the machine's own local
+// opt-in as well as the hub's grant (SEC-2, #1018): privileged-actions,
+// workloads, relay, authentication, and notifications.
+func NeedsConsent(c Capability) bool {
+	return consentTable[c] == ClassTwoKey
+}
+
+// PermissionNeedsConsent reports whether p requires the node's local opt-in.
+// InboundListener follows the access-gateway capabilities (relay,
+// notifications, authentication); UsePrivilegedActs follows privileged-actions.
+func PermissionNeedsConsent(p Permission) bool {
+	return p == InboundListener || p == UsePrivilegedActs
+}
+
+func permissionSatisfied(p Permission, effectiveCaps []Capability) bool {
+	switch p {
+	case InboundListener:
+		return slices.Contains(effectiveCaps, Relay) ||
+			slices.Contains(effectiveCaps, Notifications) ||
+			slices.Contains(effectiveCaps, Authentication)
+	case UsePrivilegedActs:
+		return slices.Contains(effectiveCaps, PrivilegedActions)
+	default:
+		return true
+	}
+}
 
 var defaults = map[Preset]Assignment{
 	Compute: {
@@ -262,20 +312,18 @@ func Resolve(p Preset, o Override, allowed []Capability) (Assignment, error) {
 
 	// The machine's key.
 	var a Assignment
-	exposed := false
 	for _, c := range caps {
 		switch {
 		case !NeedsConsent(c):
 			a.Capabilities = append(a.Capabilities, c)
 		case slices.Contains(allowed, c):
 			a.Capabilities = append(a.Capabilities, c)
-			exposed = true
 		default:
 			a.Withheld = append(a.Withheld, c)
 		}
 	}
 	for _, perm := range perms {
-		if PermissionNeedsConsent(perm) && !exposed {
+		if PermissionNeedsConsent(perm) && !permissionSatisfied(perm, a.Capabilities) {
 			a.WithheldPermissions = append(a.WithheldPermissions, perm)
 			continue
 		}
