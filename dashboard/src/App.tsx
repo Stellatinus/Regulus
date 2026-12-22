@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { AuthFrame, AuthGate } from "./AuthGate";
+import { AuthFrame, AuthGate } from "./auth";
 import { DatabaseBanner } from "./DatabaseBanner";
 import { LiveProvider } from "./live";
 import { ResetPage } from "./ResetPage";
