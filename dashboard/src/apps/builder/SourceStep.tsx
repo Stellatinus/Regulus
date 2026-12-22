@@ -23,18 +23,20 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
           <Input type="text" value={name} placeholder="my-app" spellCheck={false} autoComplete="off" aria-invalid={name !== "" && !nameOK} aria-describedby="auto-name-hint" onChange={(e) => b.setName(e.target.value)} />
         </Field>
         <Field id="auto-node" label={t("apps.automated.node")}>
-          <Select value={b.target} onChange={(e) => b.setTarget(e.target.value)} disabled={servers.length < 2}>
-            {servers.length === 0 && <option value="">{t("apps.node.hub", { name: "hub" })}</option>}
-            {servers.map((s) => {
-              const isHub = s.role === "hub";
-              const label = s.name || s.hostname || s.id;
-              return (
-                <option key={s.id} value={isHub ? "" : s.id}>
-                  {isHub ? t("apps.node.hub", { name: label }) : label}
-                </option>
-              );
-            })}
-          </Select>
+          <Select
+            value={b.target}
+            onChange={(e) => b.setTarget(e.target.value)}
+            disabled={servers.length < 2}
+            options={
+              servers.length === 0
+                ? [{ value: "", label: t("apps.node.hub", { name: "hub" }) }]
+                : servers.map((s) => {
+                    const isHub = s.role === "hub";
+                    const label = s.name || s.hostname || s.id;
+                    return { value: isHub ? "" : s.id, label: isHub ? t("apps.node.hub", { name: label }) : label };
+                  })
+            }
+          />
         </Field>
       </FormGrid>
       <p id="auto-name-hint" className="hint" style={{ margin: 0 }}>

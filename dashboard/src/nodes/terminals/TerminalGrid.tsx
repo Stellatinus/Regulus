@@ -1,7 +1,7 @@
 import type { Agent, QuickCommand } from "../../api";
 import { useT } from "../../i18n";
 import type { Layout, ViewMode } from "./terminalLayout";
-import { Button } from "../../components";
+import { Button, EmptyState } from "../../components";
 import { TerminalSession } from "./TerminalSession";
 
 interface Props {
@@ -65,15 +65,20 @@ export function TerminalGrid({ agent, layout, made, shown, mainCount, selectedId
         })}
         {layout.terms.length === 0 && (
           <div className="term-empty" role="status">
-            <p>{t("nodes.terminal.tabs.empty")}</p>
-            <Button variant="cta" disabled={adding} onClick={onAdd}>
-              {t("nodes.terminal.tabs.new")}
-            </Button>
+            <EmptyState
+              action={
+                <Button variant="cta" disabled={adding} onClick={onAdd}>
+                  {t("nodes.terminal.tabs.new")}
+                </Button>
+              }
+            >
+              {t("nodes.terminal.tabs.empty")}
+            </EmptyState>
           </div>
         )}
         {layout.terms.length > 0 && mainCount === 0 && (
           <div className="term-empty" role="status">
-            <p>{t("nodes.terminal.tabs.allParked")}</p>
+            <EmptyState>{t("nodes.terminal.tabs.allParked")}</EmptyState>
           </div>
         )}
       </div>

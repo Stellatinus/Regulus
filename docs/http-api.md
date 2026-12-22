@@ -41,3 +41,8 @@ All need `storage.migrate` (`admin` only by default). The console uses the same 
 - `GET /api/settings/features` (any signed-in user): returns `{plugins, apps, automations}`, each with `{enabled, source, reason?}` where `source` is `default`, `database`, or `file`. Absent keys are seeded once on first read (on if plugins or apps are already installed, otherwise the default).
 - `PUT /api/settings/features` (`core.configure`, **step-up**): partial JSON body (`{"apps": true}`), unknown keys refused (`400 unknown_feature`). Refused with `409 set_in_file` when overridden in `config.yaml` (`features.*`) or `REGULUS_FEATURES_*`, and `409 busy` while a plugin or app install/update is in progress. Writes `features_changed` to the audit log with only the changed switch names.
 
+## Default app port bind address (#988)
+
+- `GET /api/settings/apps-bind` (`settings.view` or `apps.manage`): returns `{"bind_address": "127.0.0.1"}` (the default host bind address for published app ports).
+- `PUT /api/settings/apps-bind` (`apps.manage`, **step-up**): validates and saves `{"bind_address": "<ip>"}` (IPv4 or IPv6 literal) and applies it to newly installed apps whose ports do not already specify a bind address.
+

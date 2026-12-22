@@ -278,6 +278,7 @@ func (c *Collector) pciDevices(s *section) []*agentv1.InventoryDevice {
 		}
 		return nil
 	}
+	pciIDs := c.loadIDs("/usr/share/misc/pci.ids", "/usr/share/hwdata/pci.ids")
 	var out []*agentv1.InventoryDevice
 	for _, e := range entries {
 		if len(out) >= maxDevices {
@@ -295,6 +296,16 @@ func (c *Collector) pciDevices(s *section) []*agentv1.InventoryDevice {
 			DeviceId: cut(strings.TrimPrefix(c.read(base+"/device"), "0x")),
 			Class:    cut(class),
 			Driver:   cut(c.readlinkBase(base + "/driver")),
+		}
+		d.Vendor, d.Product = pciIDs.lookup(d.VendorId, d.DeviceId)
+		if d.Vendor == "" || d.Product == "" {
+			uv, up := c.udevNames("+pci:" + e.Name())
+			if d.Vendor == "" {
+				d.Vendor = uv
+			}
+			if d.Product == "" {
+				d.Product = up
+			}
 		}
 		d.ClassName = "other"
 		if len(class) >= 2 {
@@ -345,6 +356,7 @@ func (c *Collector) usbDevices(s *section) []*agentv1.InventoryDevice {
 			ifClass[dev] = cl
 		}
 	}
+	usbIDs := c.loadIDs("/usr/share/misc/usb.ids", "/usr/share/hwdata/usb.ids")
 	var out []*agentv1.InventoryDevice
 	for _, e := range entries {
 		if strings.Contains(e.Name(), ":") {
@@ -372,6 +384,15 @@ func (c *Collector) usbDevices(s *section) []*agentv1.InventoryDevice {
 			Product:  cut(c.read(base + "/product")),
 			Serial:   cut(c.read(base + "/serial")),
 			Driver:   cut(ifDriver[e.Name()]),
+		}
+		if d.Vendor == "" || d.Product == "" {
+			uv, up := usbIDs.lookup(d.VendorId, d.DeviceId)
+			if d.Vendor == "" {
+				d.Vendor = uv
+			}
+			if d.Product == "" {
+				d.Product = up
+			}
 		}
 		d.ClassName = "other"
 		if n, ok := usbClassNames[strings.ToLower(class)]; ok {

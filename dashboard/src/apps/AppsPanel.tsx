@@ -237,17 +237,16 @@ export function AppsPanel() {
       <NoDockerNotice nodes={nodes} servers={servers} onOpen={chooseNode} />
       {servers.length > 1 && (
         <Field layout="inline" label={t("apps.node.label")}>
-          <Select value={node} onChange={(e) => chooseNode(e.target.value)} disabled={working}>
-            {servers.map((s) => {
+          <Select
+            value={node}
+            onChange={(e) => chooseNode(e.target.value)}
+            disabled={working}
+            options={servers.map((s) => {
               const isHub = s.role === "hub";
               const label = s.name || s.hostname || s.id;
-              return (
-                <option key={s.id} value={isHub ? "" : s.id}>
-                  {isHub ? t("apps.node.hub", { name: label }) : label}
-                </option>
-              );
+              return { value: isHub ? "" : s.id, label: isHub ? t("apps.node.hub", { name: label }) : label };
             })}
-          </Select>
+          />
         </Field>
       )}
       {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}

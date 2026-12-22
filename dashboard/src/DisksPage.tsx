@@ -163,12 +163,11 @@ export function DisksPage({ user }: { user: Session["user"] }) {
 
         {loading ? (
           <p className="muted">{t("servers.disksPage.loading")}</p>
-        ) : shown.length === 0 ? (
-          <p className="muted">{t("servers.disksPage.empty")}</p>
         ) : (
           <Table
             rows={shown}
             rowKey={(d) => d.key}
+            empty={t("servers.disksPage.empty")}
             columns={[
               {
                 key: "disk",

@@ -78,6 +78,7 @@ export function NotificationsSettings() {
             <li key={c.id}>
               <strong>{c.name}</strong> · {t(`settings.notify.kind.${c.kind}`)} · {t(c.enabled ? "settings.notify.on" : "settings.notify.off")}
               {c.events.includes("automations") && <> · {t("settings.notify.event.automations")}</>}
+              {c.events.includes("failover") && <> · {t("settings.notify.event.failover")}</>}
               {c.ntfy?.minimal && <> · {t("settings.notify.minimal")}</>}
               <DialogActions>
                 <Button

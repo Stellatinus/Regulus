@@ -579,7 +579,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -840,6 +840,8 @@ type Deps struct {
 	Apps AppsNodes
 	// AppsPolicy persists per-app update confirmation settings (#845).
 	AppsPolicy AppsPolicyStore
+	// AppsBind serves GET/PUT /api/settings/apps-bind (#988).
+	AppsBind AppsBindControl
 	// AppsSource reads a public GitHub repository for an automated app
 	// (POST /api/apps/automated/analyze). May be nil: the real GitHub is used.
 	AppsSource AppsAnalyzer
@@ -970,6 +972,7 @@ func apiRoutes(d Deps) []route {
 		return d.Auth.RequireStepUp(next)
 	}
 	feat := featuresAPI{ctrl: d.Features, busy: d.FeatureBusy}
+	ab := appsBindAPI{ctrl: d.AppsBind}
 	routes := []route{
 		{pattern: "GET /api/agents", handler: need(auth.PermServersRead, agentsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
@@ -1019,7 +1022,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/automated/image", handler: need(auth.PermAppsManage, auth.RequireJSON(appsImageHandler(d.AppsImages)))},
 		{pattern: "POST /api/apps/automated/render", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRenderHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom/check", handler: need(auth.PermAppsManage, auth.RequireJSON(appsCheckHandler(d.Apps)))},
-		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsCustomInstallHandler(d.Apps))))},
+		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsCustomInstallWithBind(d.Apps, d.AppsBind))))},
 		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStart)))},
 		{pattern: "POST /api/apps/{id}/stop", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStop)))},
 		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpRestart)))},
@@ -1077,6 +1080,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/database/check", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(dbc.run))), needsAuth: true},
 		{pattern: "GET /api/settings/features", handler: http.HandlerFunc(feat.get), needsAuth: true},
 		{pattern: "PUT /api/settings/features", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(http.HandlerFunc(feat.put)))), needsAuth: true},
+		{pattern: "GET /api/settings/apps-bind", handler: needAny([]string{auth.PermSettingsView, auth.PermAppsManage}, http.HandlerFunc(ab.get)), needsAuth: true},
+		{pattern: "PUT /api/settings/apps-bind", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ab.put)))), needsAuth: true},
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
