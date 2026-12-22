@@ -20,6 +20,12 @@ const (
 	KindAgent Kind = "agent"
 	// KindHub is the certificate the agent listener shows to agents.
 	KindHub Kind = "hub"
+	// KindHubDelegation is the intermediate CA certificate issued by the
+	// cluster root to a redundant hub (#107, #1072). Path length is 0.
+	KindHubDelegation Kind = "hub-delegation"
+	// KindReplication is the client certificate of the hub-to-redundant
+	// replication channel (#107, #1072).
+	KindReplication Kind = "replication"
 	// KindDevice is reserved for the device certificate of Regulus Access
 	// (#154, not designed). Nothing issues it today; it exists so that the
 	// agent listener's refusal of any other kind can be tested.
@@ -33,9 +39,11 @@ const kindScheme = "regulus"
 // certificate, including those issued before kinds existed.
 const legacyAgentOrganization = "Regulus agent"
 
-func (k Kind) isClient() bool { return k == KindAgent || k == KindDevice }
+func (k Kind) isClient() bool { return k == KindAgent || k == KindDevice || k == KindReplication }
 
-func (k Kind) known() bool { return k.isClient() || k == KindHub }
+func (k Kind) hasID() bool { return k.isClient() || k == KindHubDelegation }
+
+func (k Kind) known() bool { return k.isClient() || k == KindHub || k == KindHubDelegation }
 
 func kindURI(k Kind, id string) *url.URL {
 	if id == "" {
@@ -114,7 +122,7 @@ func kindOf(c *x509.Certificate) (kind Kind, legacy, ok bool) {
 	if !kind.known() {
 		return "", false, false
 	}
-	if kind.isClient() {
+	if kind.hasID() {
 		if !hasID || id != c.Subject.CommonName {
 			return "", false, false
 		}
