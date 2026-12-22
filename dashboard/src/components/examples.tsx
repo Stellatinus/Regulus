@@ -2,11 +2,13 @@ import { useState, type ReactNode } from "react";
 import {
   Availability,
   Avatar,
+  Box,
   BentoCard,
   BentoGrid,
   BulkBar,
   Button,
   Card,
+  CatalogIcon,
   Checkbox,
   ChoiceCard,
   ChoiceGrid,
@@ -16,6 +18,7 @@ import {
   DetailsDialog,
   Dialog,
   DialogActions,
+  Dot,
   EditorAside,
   EditorBar,
   EditorPanel,
@@ -44,6 +47,7 @@ import {
   ProfileHero,
   ProgressBar,
   Radio,
+  Row,
   RowActions,
   RowMenu,
   SecurityMeter,
@@ -51,11 +55,13 @@ import {
   Select,
   SelectBox,
   SettingRow,
+  Stack,
   StatusBadge,
   StepCard,
   Switch,
   Table,
   Tag,
+  Text,
   Textarea,
   WelcomeHero,
   WidgetGroup,
@@ -351,6 +357,22 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
         ]}
         empty="No logs"
       />
+    ),
+  },
+  {
+    name: "Layout & Text",
+    exports: ["Box", "Row", "Stack", "Text", "Dot", "CatalogIcon"],
+    render: () => (
+      <Stack gap={8}>
+        <Row gap={8} align="center">
+          <Dot color="var(--accent-mesh)" />
+          <Text mono>web-1</Text>
+          <Text tone="muted" small>a quiet note</Text>
+        </Row>
+        <Box mt={4}>
+          <CatalogIcon name="Disks" color="#38bdf8" />
+        </Box>
+      </Stack>
     ),
   },
 ];

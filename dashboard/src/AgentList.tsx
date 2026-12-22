@@ -8,7 +8,7 @@ import { useT, type MessageKey } from "./i18n";
 import type { Translator } from "./widgets/registry";
 import { isLimited } from "./limits";
 import { nodeTypeDef, useNodeTypes } from "./nodeTypes";
-import { Notice, StatusBadge, Table } from "./components";
+import { Notice, StatusBadge, Table, Text } from "./components";
 
 const REFRESH_MS = 5000;
 
@@ -84,7 +84,7 @@ export function AgentList({ refreshMs = REFRESH_MS, heading = true, onUnauthoriz
     <section aria-labelledby="agents-heading">
       {heading ? (
         <div className="page-title">
-          <h2 id="agents-heading" style={{ margin: 0 }}>{t("servers.list.heading")}</h2>
+          <Text as="h2" id="agents-heading" flush>{t("servers.list.heading")}</Text>
           {state.kind === "ready" && <StatusCounts agents={state.agents} />}
           {actions && <span className="title-actions">{actions}</span>}
         </div>
@@ -185,7 +185,7 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
               <a href={serverHref(a.id)} className="mono">
                 {displayName(a)}
               </a>
-              {a.name && a.hostname && a.name !== a.hostname ? <span className="muted"> {a.hostname}</span> : null}
+              {a.name && a.hostname && a.name !== a.hostname ? <Text tone="muted"> {a.hostname}</Text> : null}
             </span>
           ),
         },
@@ -201,8 +201,8 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
           header: t("servers.list.version"),
           render: (a) => (
             <span>
-              <span className="mono">{a.version || "-"}</span>
-              {versionNote(a, t) && <span className="muted"> {versionNote(a, t)}</span>}
+              <Text mono>{a.version || "-"}</Text>
+              {versionNote(a, t) && <Text tone="muted"> {versionNote(a, t)}</Text>}
             </span>
           ),
         },
@@ -212,7 +212,7 @@ function AgentTable({ agents, counts }: { agents: Agent[]; counts: boolean }) {
           render: (a) => (
             <span>
               <StatusBadge state={a.status}>{statusLabel(a, t)}</StatusBadge>
-              {isLimited(a) && <span className="muted"> {t("servers.metrics.limited")}</span>}
+              {isLimited(a) && <Text tone="muted"> {t("servers.metrics.limited")}</Text>}
             </span>
           ),
         },

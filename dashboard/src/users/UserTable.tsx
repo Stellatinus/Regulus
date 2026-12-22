@@ -2,7 +2,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { createReset, deleteUser, displayName, fetchUserProfile, removeUserPicture, saveUserProfile, userPictureUrl, fetchUsers, resetUserTwoFactor, updateUser, type PasswordReset, type Profile, type Role, type RoleInfo, type User } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Avatar, Button, ConfirmButton, DetailsDialog, Dialog, Field, FormGrid, FactList, Input, Notice, RowMenu, StatusBadge, Table, useModal, Select, icons } from "../components";
+import { Avatar, Button, ConfirmButton, DetailsDialog, Dialog, Field, FormGrid, FactList, Input, Notice, RowMenu, StatusBadge, Table, useModal, Select, icons, Text, Box } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { NewUserForm, ResetLink } from "./NewUserForm";
 import { PlusButton } from "./PlusButton";
@@ -139,10 +139,10 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
 
   return (
     <>
-      <div className="panel-head">
+      <Box className="panel-head">
         <h3>{t("users.title")}</h3>
         <PlusButton label={t("users.add.title")} triggerRef={add.trigger} onOpen={add.show} />
-      </div>
+      </Box>
       {users.kind === "loading" && <p>{t("users.loading")}</p>}
       {users.kind === "error" && <Notice kind="error">{t("users.loadFailed", { message: users.message })}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
@@ -163,7 +163,7 @@ export function UserTable({ self, roles }: { self: string; roles: RoleInfo[] }) 
                     <span>
                       {name}
                       {u.username === self && t("users.you")}
-                      {name !== u.username && <span className="mono muted"> @{u.username}</span>}
+                      {name !== u.username && <Text tone="muted" mono> @{u.username}</Text>}
                     </span>
                   </span>
                 );

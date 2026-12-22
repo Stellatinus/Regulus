@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, can, controlApp, fetchAgents, fetchApps, fetchAppsRuntimes, installAppsRuntime, refreshApps, removeApp, setAppUpdatePolicy, updateStoreApp, type Agent, type AppsApp, type AppsNodeRuntime, type AppsOverview } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
-import { Button, Dialog, DialogActions, Notice, PageHeader, Select, Field, StatusBadge } from "../components";
+import { Button, Dialog, DialogActions, Notice, PageHeader, Select, Field, StatusBadge, Text } from "../components";
 import { useConnection } from "../live";
 import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
@@ -267,14 +267,14 @@ export function AppsPanel() {
               onRefresh={() => void refresh()}
             />
           )}
-          {working && busy !== "refresh" && !busy?.startsWith("policy:") && <p role="status" aria-busy="true" className="muted">{t("apps.working")}</p>}
+          {working && busy !== "refresh" && !busy?.startsWith("policy:") && <Text as="p" tone="muted" role="status" aria-busy="true">{t("apps.working")}</Text>}
           {notice && (
             <div role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "notice error" : "notice"}>
               <p>{notice.text}</p>
               {notice.output && (
                 <details>
                   <summary>{t("apps.error.output")}</summary>
-                  <pre className="mono">{notice.output}</pre>
+                  <Text as="pre" mono>{notice.output}</Text>
                 </details>
               )}
             </div>

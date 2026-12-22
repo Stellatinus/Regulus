@@ -13,7 +13,7 @@ import {
 import { useSession } from "./session";
 import { formatAgo, formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
-import { Button, EmptyState, FactList, Input, Notice, PanelBoundary, StatusBadge, Table } from "./components";
+import { Button, EmptyState, FactList, Input, Notice, PanelBoundary, StatusBadge, Table, Text } from "./components";
 
 type Section = "network" | "hardware" | "drivers" | "users" | "config";
 const SECTIONS: Section[] = ["network", "hardware", "drivers", "users", "config"];
@@ -150,7 +150,7 @@ function SectionNotes({ sec }: { sec?: InventorySection }) {
               subject: n.subject ?? "",
               why: NOTE_CODES.includes(n.code ?? "") ? t(`servers.inventory.code.${n.code}` as MessageKey) : (n.code ?? ""),
             })}
-            {n.detail ? <span className="mono"> ({n.detail})</span> : null}
+            {n.detail ? <Text mono> ({n.detail})</Text> : null}
           </li>
         ))}
       </ul>
@@ -193,10 +193,10 @@ function NetworkView({ snap }: { snap: InventorySnapshot }) {
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.state"), t("servers.inventory.col.addresses"), t("servers.inventory.col.mac"), t("servers.inventory.col.mtu"), t("servers.inventory.col.speed"), t("servers.inventory.col.driver")]}
         rows={(n.interfaces ?? []).map((i) => [
-          <span className="mono">{i.name}</span>,
+          <Text mono>{i.name}</Text>,
           <StatusBadge state={i.state === "up" ? "ok" : i.state === "down" ? "off" : "warn"}>{dash(i.state)}</StatusBadge>,
-          <span className="mono">{(i.addresses ?? []).join(" ")}</span>,
-          <span className="mono">{i.mac}</span>,
+          <Text mono>{(i.addresses ?? []).join(" ")}</Text>,
+          <Text mono>{i.mac}</Text>,
           i.mtu,
           i.speed_mbps ? `${i.speed_mbps} Mbit/s` : "",
           i.driver || i.kind,
@@ -205,12 +205,12 @@ function NetworkView({ snap }: { snap: InventorySnapshot }) {
       <Sub>{t("servers.inventory.routes")}</Sub>
       <Rows
         head={[t("servers.inventory.col.destination"), t("servers.inventory.col.gateway"), t("servers.inventory.col.interface"), t("servers.inventory.col.metric")]}
-        rows={(n.routes ?? []).map((r) => [<span className="mono">{r.destination}</span>, <span className="mono">{r.gateway}</span>, r.interface, r.metric ?? 0])}
+        rows={(n.routes ?? []).map((r) => [<Text mono>{r.destination}</Text>, <Text mono>{r.gateway}</Text>, r.interface, r.metric ?? 0])}
       />
       <Sub>{t("servers.inventory.listeners")}</Sub>
       <Rows
         head={[t("servers.inventory.col.protocol"), t("servers.inventory.col.address"), t("servers.inventory.col.port"), t("servers.inventory.col.process"), t("servers.inventory.col.user")]}
-        rows={(n.listeners ?? []).map((l) => [l.protocol, <span className="mono">{l.address}</span>, l.port, l.process ? `${l.process} (${l.pid})` : t("servers.inventory.notReadable"), l.user])}
+        rows={(n.listeners ?? []).map((l) => [l.protocol, <Text mono>{l.address}</Text>, l.port, l.process ? `${l.process} (${l.pid})` : t("servers.inventory.notReadable"), l.user])}
       />
     </>
   );
@@ -218,9 +218,9 @@ function NetworkView({ snap }: { snap: InventorySnapshot }) {
 
 function deviceRows(list: InventoryDevice[] | undefined) {
   return (list ?? []).map((d) => [
-    <span className="mono">{d.slot}</span>,
+    <Text mono>{d.slot}</Text>,
     d.class_name,
-    [d.vendor, d.product].filter(Boolean).join(" ") || <span className="mono">{`${d.vendor_id}:${d.device_id}`}</span>,
+    [d.vendor, d.product].filter(Boolean).join(" ") || <Text mono>{`${d.vendor_id}:${d.device_id}`}</Text>,
     d.driver,
   ]);
 }
@@ -257,11 +257,11 @@ function HardwareView({ snap }: { snap: InventorySnapshot }) {
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.model"), t("servers.inventory.col.size"), t("servers.inventory.col.filesystem"), t("servers.inventory.col.mount")]}
         rows={(h.block_devices ?? []).map((b) => [
-          <span className="mono">{b.type === "part" ? `└ ${b.name}` : b.name}</span>,
+          <Text mono>{b.type === "part" ? `└ ${b.name}` : b.name}</Text>,
           b.model,
           num(b.size_bytes) ? formatBytes(num(b.size_bytes)) : "",
           b.filesystem,
-          <span className="mono">{b.mountpoint}</span>,
+          <Text mono>{b.mountpoint}</Text>,
         ])}
       />
       <Sub>{t("servers.inventory.pci")}</Sub>
@@ -286,7 +286,7 @@ function DriversView({ snap }: { snap: InventorySnapshot }) {
         head={[t("servers.inventory.col.bus"), t("servers.inventory.col.slot"), t("servers.inventory.col.device"), t("servers.inventory.col.driver"), t("servers.inventory.col.version"), t("servers.inventory.col.firmware")]}
         rows={devices.map((x) => [
           x.bus,
-          <span className="mono">{x.slot}</span>,
+          <Text mono>{x.slot}</Text>,
           x.description,
           x.driver ? x.driver : <StatusBadge state="warn">{t("servers.inventory.noDriver")}</StatusBadge>,
           x.driver_version,
@@ -297,7 +297,7 @@ function DriversView({ snap }: { snap: InventorySnapshot }) {
       <Sub>{t("servers.inventory.modules", { count: (d.modules ?? []).length })}</Sub>
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.size"), t("servers.inventory.col.usedBy"), t("servers.inventory.col.version")]}
-        rows={(d.modules ?? []).map((m) => [<span className="mono">{m.name}</span>, formatBytes(num(m.size_bytes)), m.used_by ?? 0, m.version])}
+        rows={(d.modules ?? []).map((m) => [<Text mono>{m.name}</Text>, formatBytes(num(m.size_bytes)), m.used_by ?? 0, m.version])}
       />
     </>
   );
@@ -314,7 +314,7 @@ function UsersView({ snap }: { snap: InventorySnapshot }) {
       <Sub>{t("servers.inventory.privileged")}</Sub>
       <Rows
         head={[t("servers.inventory.col.group"), t("servers.inventory.col.members")]}
-        rows={(u.groups ?? []).filter((g) => g.privilege).map((g) => [<span className="mono">{g.name}</span>, (g.members ?? []).join(", ")])}
+        rows={(u.groups ?? []).filter((g) => g.privilege).map((g) => [<Text mono>{g.name}</Text>, (g.members ?? []).join(", ")])}
         empty={t("servers.inventory.noPrivileged")}
       />
       <div className="ws-section-head">
@@ -326,10 +326,10 @@ function UsersView({ snap }: { snap: InventorySnapshot }) {
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.uid"), t("servers.inventory.col.home"), t("servers.inventory.col.shell"), t("servers.inventory.col.groups"), t("servers.inventory.col.locked"), t("servers.inventory.col.lastLogin")]}
         rows={users.map((x) => [
-          <span className="mono">{x.name}</span>,
+          <Text mono>{x.name}</Text>,
           x.uid ?? 0,
-          <span className="mono">{x.home}</span>,
-          <span className="mono">{x.shell}</span>,
+          <Text mono>{x.home}</Text>,
+          <Text mono>{x.shell}</Text>,
           (x.groups ?? []).join(", "),
           x.locked === "unknown" || !x.locked ? t("servers.inventory.lockedUnknown") : x.locked,
           x.last_login ? `${new Date(x.last_login).toLocaleString()}${x.last_login_from ? ` · ${x.last_login_from}` : ""}` : "",
@@ -338,7 +338,7 @@ function UsersView({ snap }: { snap: InventorySnapshot }) {
       <Sub>{t("servers.inventory.groups")}</Sub>
       <Rows
         head={[t("servers.inventory.col.group"), t("servers.inventory.col.gid"), t("servers.inventory.col.members")]}
-        rows={(u.groups ?? []).filter((g) => (g.members ?? []).length > 0).map((g) => [<span className="mono">{g.name}</span>, g.gid ?? 0, (g.members ?? []).join(", ")])}
+        rows={(u.groups ?? []).filter((g) => (g.members ?? []).length > 0).map((g) => [<Text mono>{g.name}</Text>, g.gid ?? 0, (g.members ?? []).join(", ")])}
       />
     </>
   );
@@ -367,7 +367,7 @@ function ConfigView({ snap }: { snap: InventorySnapshot }) {
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.state"), t("servers.inventory.col.enabled"), t("servers.inventory.col.description")]}
         rows={(c.services ?? []).map((s) => [
-          <span className="mono">{s.name}</span>,
+          <Text mono>{s.name}</Text>,
           <StatusBadge state={s.active === "active" ? "ok" : s.active === "failed" ? "failed" : "off"}>{[s.active, s.sub].filter(Boolean).join(" / ")}</StatusBadge>,
           s.enabled,
           s.description,
@@ -377,8 +377,8 @@ function ConfigView({ snap }: { snap: InventorySnapshot }) {
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.schedule"), t("servers.inventory.col.user"), t("servers.inventory.col.program")]}
         rows={[
-          ...(c.timers ?? []).map((x) => [<span className="mono">{x.name}</span>, x.next ? t("servers.inventory.nextRun", { when: new Date(x.next).toLocaleString() }) : x.active, "", <span className="mono">{x.unit}</span>]),
-          ...(c.cron ?? []).map((x) => [<span className="mono">{x.source}</span>, <span className="mono">{x.schedule}</span>, x.user, <span className="mono">{x.program}</span>]),
+          ...(c.timers ?? []).map((x) => [<Text mono>{x.name}</Text>, x.next ? t("servers.inventory.nextRun", { when: new Date(x.next).toLocaleString() }) : x.active, "", <Text mono>{x.unit}</Text>]),
+          ...(c.cron ?? []).map((x) => [<Text mono>{x.source}</Text>, <Text mono>{x.schedule}</Text>, x.user, <Text mono>{x.program}</Text>]),
         ]}
       />
       <Sub>{t("servers.inventory.sshd")}</Sub>
@@ -390,7 +390,7 @@ function ConfigView({ snap }: { snap: InventorySnapshot }) {
       <Sub>{t("servers.inventory.mounts")}</Sub>
       <Rows
         head={[t("servers.inventory.col.mount"), t("servers.inventory.col.device"), t("servers.inventory.col.filesystem"), t("servers.inventory.col.options")]}
-        rows={(c.mounts ?? []).map((m) => [<span className="mono">{m.mountpoint}</span>, <span className="mono">{m.device}</span>, m.fstype, <span className="mono">{m.options}</span>])}
+        rows={(c.mounts ?? []).map((m) => [<Text mono>{m.mountpoint}</Text>, <Text mono>{m.device}</Text>, m.fstype, <Text mono>{m.options}</Text>])}
       />
       <Sub>{t("servers.inventory.sysctl")}</Sub>
       {c.sysctl && Object.keys(c.sysctl).length > 0 ? (
@@ -402,7 +402,7 @@ function ConfigView({ snap }: { snap: InventorySnapshot }) {
         <h4 className="ws-section-title">{t("servers.inventory.packages", { count: c.packages_total ?? 0 })}</h4>
         <Input type="search" aria-label={t("servers.inventory.filter")} placeholder={t("servers.inventory.filter")} value={pkgFilter} onChange={(e) => setPkgFilter(e.target.value)} />
       </div>
-      <Rows head={[t("servers.inventory.col.name"), t("servers.inventory.col.version"), t("servers.inventory.col.arch")]} rows={pkgs.map((p) => [<span className="mono">{p.name}</span>, <span className="mono">{p.version}</span>, p.arch])} />
+      <Rows head={[t("servers.inventory.col.name"), t("servers.inventory.col.version"), t("servers.inventory.col.arch")]} rows={pkgs.map((p) => [<Text mono>{p.name}</Text>, <Text mono>{p.version}</Text>, p.arch])} />
     </>
   );
 }

@@ -10,6 +10,7 @@ const THEMES: { id: ThemeStyle; name: MessageKey; desc: MessageKey; bg: string; 
   { id: "slate", name: "settings.theme.slate", desc: "settings.theme.slateDesc", bg: "#161b24", card: "#1f2531", accent: "#10b981" },
 ];
 
+// A miniature of a theme: the inline colours are data of that theme, not tokens of the current one.
 function Mockup({ bg, card, accent }: { bg: string; card: string; accent: string }) {
   return (
     <div className="theme-mockup" style={{ background: bg }} aria-hidden="true">

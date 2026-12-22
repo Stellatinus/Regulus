@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { checkCustomApp, installCustomApp, type AppsCheck } from "../api";
 import { useT } from "../i18n";
-import { Button, Dialog, Field, Input, Textarea } from "../components";
+import { Button, Dialog, Field, Input, Textarea, Text } from "../components";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, CheckResult, NAME_RE, NoAnswer, withDeadline } from "../AppsShared";
 
 export function CustomDialog({ node, onClose, onInstalled }: { node: string; onClose: () => void; onInstalled: (name: string) => void }) {
@@ -52,7 +52,7 @@ export function CustomDialog({ node, onClose, onInstalled }: { node: string; onC
             {error.output && (
               <details>
                 <summary>{t("apps.error.output")}</summary>
-                <pre className="mono">{error.output}</pre>
+                <Text as="pre" mono>{error.output}</Text>
               </details>
             )}
           </div>

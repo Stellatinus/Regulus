@@ -2,6 +2,7 @@ import { type StoreProgress } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { stepText } from "./errors";
 import { ActionNotice, Working } from "./logic";
+import { Text } from "../components";
 
 // ActionStatus says what the running action is, with a progress bar and the
 // current step (#530), or how the last one ended. bar is false when the bar is
@@ -26,9 +27,9 @@ export function ActionStatus({ working, notice, progress, bar = true }: { workin
     );
   if (!notice) return null;
   return notice.kind === "error" ? (
-    <p role="alert" className="offline-banner" style={{ marginBottom: 16 }}>
+    <Text as="p" role="alert" className="offline-banner" mb={16}>
       {notice.text}
-    </p>
+    </Text>
   ) : (
     <p role="status" className="store-note">
       {notice.text}
@@ -49,7 +50,7 @@ export function StepBar({ progress, label }: { progress: StoreProgress | null; l
     <div className="update-progress-box">
       <div className="update-progress-meta">
         <span aria-live="polite">{text}</span>
-        {known && <span className="mono">{progress.percent}%</span>}
+        {known && <Text mono>{progress.percent}%</Text>}
       </div>
       <div
         role="progressbar"

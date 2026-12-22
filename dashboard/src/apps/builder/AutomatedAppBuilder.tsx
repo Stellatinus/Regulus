@@ -2,7 +2,7 @@ import type { Agent } from "../../api";
 import { useT } from "../../i18n";
 import { CheckResult } from "../../AppsShared";
 import type { AutomatedMeta } from "../../automatedApps";
-import { Button, PageHeader, SegmentedTabs } from "../../components";
+import { Button, PageHeader, SegmentedTabs, Text, Row } from "../../components";
 import { DocumentView } from "./DocumentView";
 import { SettingsCards } from "./SettingsCards";
 import { SourceStep } from "./SourceStep";
@@ -31,18 +31,18 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
         title={t("apps.automated.title")}
         subtitle={t("apps.automated.subtitle")}
         actions={
-        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <Row align="center" gap={8} wrap>
           <Button variant="action" disabled={working === "install"} onClick={onClose}>
             {t("apps.automated.back")}
           </Button>
           <Button variant="cta" disabled={!b.canInstall} aria-busy={working === "install"} onClick={() => void b.install()}>
             {working === "install" ? t("apps.automated.installing") : t("apps.automated.install")}
           </Button>
-        </div>
+        </Row>
         }
       />
 
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
+      <Row justify="end" gap={12} wrap mb={18}>
         <SegmentedTabs
           kind="buttons"
           label={t("apps.automated.view")}
@@ -56,7 +56,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
             { id: "doc", label: t("apps.automated.view.doc"), disabled: !analysis },
           ]}
         />
-      </div>
+      </Row>
 
       <div className="builder-shell">
         <SourceStep b={b} servers={servers} />
@@ -65,10 +65,10 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
           {view === "ui" ? (
             <>
               <div>
-                <strong style={{ fontSize: 13.5 }}>{t("apps.automated.settings")}</strong>
-                <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{t("apps.automated.settings.hint")}</div>
+                <Text as="strong" size={13.5}>{t("apps.automated.settings")}</Text>
+                <Text as="div" className="editor-note">{t("apps.automated.settings.hint")}</Text>
               </div>
-              {!analysis && <p className="muted">{t("apps.automated.empty")}</p>}
+              {!analysis && <Text as="p" tone="muted">{t("apps.automated.empty")}</Text>}
               {analysis && <SettingsCards b={b} />}
             </>
           ) : (
@@ -89,7 +89,7 @@ export function AutomatedAppBuilder({ node, servers, onClose, onInstalled }: { n
           {error.output && (
             <details>
               <summary>{t("apps.error.output")}</summary>
-              <pre className="mono">{error.output}</pre>
+              <Text as="pre" mono>{error.output}</Text>
             </details>
           )}
         </div>

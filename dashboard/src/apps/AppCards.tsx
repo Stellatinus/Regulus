@@ -1,6 +1,6 @@
 import { type AppsApp } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, DialogActions, Hint, SettingRow, StatusBadge, Switch } from "../components";
+import { Button, Card, DialogActions, Hint, SettingRow, StatusBadge, Switch, Text } from "../components";
 import { loadAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { portText } from "../AppsShared";
 
@@ -84,11 +84,11 @@ export function AppCards({
             {a.update_available && a.update_confirm && <Hint>{t("apps.update.confirmNeeded")}</Hint>}
             {!a.update_available && a.update_digest_notice && <Hint>{t("apps.update.digestNotice", { version: a.version ?? "" })}</Hint>}
             {ports.length > 0 && (
-              <div className="mono muted">
+              <Text as="div" tone="muted" mono>
                 {ports.map((p) => (
                   <div key={`${p.service}${portText(p)}`}>{portText(p)}</div>
                 ))}
-              </div>
+              </Text>
             )}
             {!a.custom && onToggleUpdateConfirm && (
               <SettingRow

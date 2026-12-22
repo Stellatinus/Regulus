@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, StatusBadge } from "../components";
+import { Button, StatusBadge, Text, Notice, Dot } from "../components";
 import { ApplyConfirm } from "./ApplyConfirm";
 import { formatAgo } from "../format";
 import { ServerRow } from "./rows";
@@ -236,7 +236,7 @@ export function MeshCard({
       <div className="update-card-head">
         <div>
           <div className="update-title-row">
-            <span className="dot-indicator" style={{ background: "#8b5cf6" }} />
+            <Dot color="#8b5cf6" />
             <span className="update-title">{t("updates.mesh.title")}</span>
             {pill}
           </div>
@@ -251,15 +251,15 @@ export function MeshCard({
       {note}
       {hubDialog}
       {mixed && (
-        <p role="status" className="note warn">
+        <Notice kind="warn" look="note">
           {t("updates.mesh.mixed")}
-        </p>
+        </Notice>
       )}
       {!row.isHub && <MeshProgress agentId={row.id} rollout={rollout} reportedVersion={row.version} />}
       {lowers && (
-        <div className="note warn">
+        <Notice kind="warn" look="note" role="none" as="div">
           <p>{t("updates.mesh.lowers", { level: lowers.level })}</p>
-        </div>
+        </Notice>
       )}
       {confirming && target !== null && (
         <ApplyConfirm
@@ -316,7 +316,7 @@ export function MeshProgress({ agentId, rollout, reportedVersion }: { agentId: s
     <div className="update-progress-box" role="status" aria-label={t("updates.mesh.progress")}>
       <div className="update-progress-meta">
         <span>{t(`updates.agent.${mine.status}` as MessageKey)}</span>
-        <span className="mono">{pct}%</span>
+        <Text mono>{pct}%</Text>
       </div>
       <div
         className={`progress-track${failed ? " failed" : ""}`}
@@ -325,6 +325,7 @@ export function MeshProgress({ agentId, rollout, reportedVersion }: { agentId: s
         aria-valuemax={100}
         aria-valuenow={pct}
       >
+        {/* The width is the computed percent. */}
         <div className="progress-fill" style={{ width: `${pct}%`, background: "var(--accent-mesh)" }} />
       </div>
       {failed && mine.message && <p className="update-desc">{mine.message}</p>}

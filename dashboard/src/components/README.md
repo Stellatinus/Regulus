@@ -17,14 +17,17 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `useMediaQuery`, `NARROW` | follow a media query |
 | `icons` | the inline icon set |
 
-| `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, action-danger, cta; `busy` |
-| `Card` | a Settings block: `title`, `description`, `variant` plain or ruled, `stack`, `as` section/div/form |
+| `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, action-danger, cta, bare (the caller's class draws it); `size` short, mini, icon; `tone` rose; `busy` |
+| `Card` | a block with a title: `title`, `description`, `variant` plain or ruled (Settings) or panel (the bordered group of the console's pages, `actions` at the right of the title), `stack`, `as` section/div/form |
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`; `look="v4"` draws it as the V4 file does: actions centred, 20 px title) |
 | `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
 | `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data; `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
 | `SettingRow`, `Switch` | a Settings row and its on/off switch (`tone="ok"`: green when on, the V4 switch of a list row) |
 | `PickList` | a list to tick some items from: search box, shortcuts (`shortcuts`: label and the ids it ticks), clear, one ticked row per item (`items`, `selected`, `onChange`); no data, every label comes as a prop (the apt card's "choose packages") |
-| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card` |
+| `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card`, `look` note or callout, `role` to change or drop the role |
+| `Box`, `Row`, `Stack` | spacing instead of inline styles: a plain block (`mt`, `mb`, `shrink`), things side by side (`gap`, `align`, `justify`, `wrap`; `actions` for a row of buttons), things one under the other (`gap`, `columns`) |
+| `Text`, `Dot` | a piece of text with a `tone`, `mono`, `small`, `size`, `weight`; the coloured dot before a heading |
+| `CatalogIcon` | the tinted first letter of a catalog item |
 | `StatusBadge` | every badge: `variant` status (dot and word, `state`), soft (a quiet neutral label in the text font: a source, V4 `.upd-pill.ok`), pill (tinted word, `tone` ok/warn/crit/mesh/apt/neutral, or `state` with a dot), tag (neutral monospace: a package, a permission; `onClick` makes it a button), role (a node type's colour) |
 | `FactList` | name and value rows |
 | `EmptyState` | what a list shows when it is empty (`title` for the bold line over the grey one) |

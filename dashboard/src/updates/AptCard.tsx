@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type AptRun, type AptScope, type AptServer } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, PickList, StatusBadge } from "../components";
+import { Button, PickList, StatusBadge, Text, Dot } from "../components";
 import { ServerRow, runMessage } from "./rows";
 
 // How many package names a card shows before "+N more".
@@ -84,7 +84,7 @@ export function AptCard({
       <div className="update-card-head">
         <div>
           <div className="update-title-row">
-            <span className="dot-indicator" style={{ background: "#06b6d4" }} />
+            <Dot color="#06b6d4" />
             <span className="update-title">{t("updates.apt.title")}</span>
             {pill}
             {ready && ready.security > 0 && (
@@ -192,9 +192,9 @@ export function AptCard({
         />
       )}
       {choosing && selectable && ready && ready.upgradable > tags.length && (
-        <p className="muted">
+        <Text as="p" tone="muted">
           {t("updates.apt.select.limit", { count: tags.length })}
-        </p>
+        </Text>
       )}
       {!(choosing && selectable) && shown.length > 0 && (
         <div
@@ -240,6 +240,7 @@ export function AptCard({
             </span>
           </div>
           <div className="progress-track indeterminate">
+            {/* The bar of an unknown percent, in the colour of apt. */}
             <div className="progress-fill" style={{ background: "#06b6d4" }} />
           </div>
         </div>

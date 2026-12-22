@@ -1,6 +1,6 @@
 import { type AptScope, type AptServer, type AptStatus } from "../api";
 import { useT } from "../i18n";
-import { Button, DetailsDialog } from "../components";
+import { Button, DetailsDialog, Text, Notice } from "../components";
 import { ServerRow, aptCount } from "./rows";
 
 // How many packages a confirmation lists for one server.
@@ -71,17 +71,17 @@ export function ApplyDialog({
           : t("updates.apt.confirm.intro", { count: work.length })}
       </p>
       {maintenance && !maintenance.open && (
-        <p role="status" className="note warn">
+        <Notice kind="warn" look="note">
           {t("updates.apt.confirm.outsideWindow", {
             start: maintenance.start,
             end: maintenance.end,
           })}
-        </p>
+        </Notice>
       )}
       {skipped > 0 && (
-        <p className="muted">
+        <Text as="p" tone="muted">
           {t("updates.apt.confirm.skipped", { count: skipped })}
-        </p>
+        </Text>
       )}
       {usable.map((r) => {
         const info = aptOf(r.id);
@@ -96,27 +96,27 @@ export function ApplyDialog({
           <div key={r.id}>
             <h4>{r.name}</h4>
             {n === 0 ? (
-              <p className="muted">
+              <Text as="p" tone="muted">
                 {t("updates.apt.confirm.nothing", { name: r.name })}
-              </p>
+              </Text>
             ) : (
               <>
                 {!info?.fresh && (
-                  <p role="alert" className="note warn">
+                  <Notice kind="warn" look="note" role="alert">
                     {t("updates.apt.confirm.stale", { name: r.name })}
-                  </p>
+                  </Notice>
                 )}
-                <p className="muted">
+                <Text as="p" tone="muted">
                   {t(
                     scope === "selected"
                       ? "updates.apt.confirm.dryRunSelected"
                       : "updates.apt.confirm.dryRun",
                     { name: r.name },
                   )}
-                </p>
+                </Text>
                 <ul className="apt-dry-run" aria-label={r.name}>
                   {list.slice(0, DIALOG_SHOWN).map((p) => (
-                    <li key={p.name} className="mono">
+                    <Text as="li" mono key={p.name}>
                       {t("updates.apt.confirm.package", {
                         name: p.name,
                         old: p.old_version,
@@ -125,14 +125,14 @@ export function ApplyDialog({
                       {p.security
                         ? ` (${t("updates.apt.confirm.security")})`
                         : ""}
-                    </li>
+                    </Text>
                   ))}
                   {n > Math.min(list.length, DIALOG_SHOWN) && (
-                    <li className="muted">
+                    <Text as="li" tone="muted">
                       {t("updates.apt.more", {
                         count: n - Math.min(list.length, DIALOG_SHOWN),
                       })}
-                    </li>
+                    </Text>
                   )}
                 </ul>
               </>

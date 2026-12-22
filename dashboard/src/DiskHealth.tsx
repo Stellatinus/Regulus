@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, fetchAgentSmart, fetchDiskSmartHistory, type Disk, type SmartAgent, type SmartDisk, type SmartHistory, type SmartPoint } from "./api";
 import { Chart } from "./Chart";
-import { Button, Notice, StatusBadge, Table, type StatusState } from "./components";
+import { Button, Notice, StatusBadge, Table, type StatusState, Text } from "./components";
 import { formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { useSession } from "./session";
@@ -160,7 +160,7 @@ export function DiskHealth({ serverId, disks }: { serverId: string; disks: Disk[
               render: (d) => (
                 <>
                   {verdictBadge(d, t)}
-                  {d.status !== "ok" && d.message ? <span className="muted"> {d.message}</span> : null}
+                  {d.status !== "ok" && d.message ? <Text tone="muted"> {d.message}</Text> : null}
                 </>
               ),
             },
@@ -223,17 +223,17 @@ export function DiskHealthHistory({ diskKey, device }: { diskKey: string; device
   return (
     <section className="disk-health-history" aria-label={t("servers.health.historyOf", { device })}>
       <h4>{t("servers.health.historyOf", { device })}</h4>
-      <p className="muted">
+      <Text as="p" tone="muted">
         {t("servers.health.historyNote", { samples: h.total, days: h.retention_days })}
         {h.thinned ? ` ${t("servers.health.thinned", { points: h.points.length })}` : ""}
-      </p>
+      </Text>
       {h.points.length < 2 ? (
         <p>{t("servers.health.historyShort")}</p>
       ) : (
         charts.map((c) => (
           <div key={c.metric} className="disk-health-chart">
             <h5>
-              {t(c.label)} <span className="muted mono">{c.metric === "bytes_written" ? "" : h.sources[c.metric]}</span>
+              {t(c.label)} <Text tone="muted" mono>{c.metric === "bytes_written" ? "" : h.sources[c.metric]}</Text>
             </h5>
             <Chart
               title={t(c.label)}

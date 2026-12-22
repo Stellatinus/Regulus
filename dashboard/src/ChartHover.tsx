@@ -87,6 +87,7 @@ export function ChartHover({ samples, title, className, children }: { samples: H
       </span>
       {at && (
         <>
+          {/* The cursor, the marks and the tip sit where the pointer is: computed. */}
           <span className="chart-cursor" style={{ left: `${at.x * 100}%` }} aria-hidden="true" />
           {at.marks.map((m, n) => (
             <span key={n} className="chart-mark" style={{ left: `${at.x * 100}%`, top: `${m.y * 100}%`, ...(m.color ? { background: m.color } : {}) }} aria-hidden="true" />

@@ -4,7 +4,7 @@ import { formatAgo } from "./format";
 import { permissionText } from "./hubTexts";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Checkbox, Input, Field, Dialog, StatusBadge } from "./components";
+import { Button, Card, ConfirmButton, CopyButton, Hint, Notice, Table, Checkbox, Input, Field, Dialog, StatusBadge, Text } from "./components";
 import { errorMessage, useApiList } from "./useApiList";
 
 // The state of a token, from its own fields: the hub keeps an ended token in
@@ -101,24 +101,24 @@ export function ApiTokens() {
         <span className="hint">{t("account.tokens.referenceHint")}</span>
       </p>
       {secret && (
-        <div role="alert" className="callout">
+        <Notice kind="warn" look="callout" role="alert" as="div">
           <strong>{t("account.tokens.secretTitle")}</strong>
           <Hint>{t("account.tokens.secretHint")}</Hint>
-          <code className="mono wrap" data-testid="token-secret">
+          <Text as="code" mono className="wrap" data-testid="token-secret">
             {secret.token}
-          </code>
+          </Text>
           <p>
             <CopyButton text={secret.token} label={t("account.tokens.copy")} copiedLabel={t("account.tokens.copied")} />{" "}
             <Button onClick={() => setSecret(null)}>{t("account.tokens.done")}</Button>
           </p>
           <Hint>{t("account.tokens.usage")}</Hint>
-          <code className="mono wrap" data-testid="token-curl">
+          <Text as="code" mono className="wrap" data-testid="token-curl">
             {curlLine}
-          </code>
+          </Text>
           <p>
             <CopyButton text={curlLine} label={t("account.tokens.copyCurl")} copiedLabel={t("account.tokens.copied")} />
           </p>
-        </div>
+        </Notice>
       )}
       {manage && own && (
         <Checkbox labelClassName="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} label={t("account.tokens.all")} />

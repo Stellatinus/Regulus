@@ -1,4 +1,5 @@
 // The one import path of the shared components: import { Modal } from "./components".
+export { CatalogIcon } from "./CatalogIcon";
 export { PanelBoundary } from "./PanelBoundary";
 export { useMediaQuery, NARROW } from "./useMediaQuery";
 export { ConfirmButton } from "./ConfirmButton";
@@ -11,6 +12,7 @@ export { Dialog, DialogActions, type DialogProps } from "./Dialog";
 export { icons } from "./icons";
 export { Button, type ButtonVariant } from "./Button";
 export { Card } from "./Card";
+export { Box, Row, Stack, Text, Dot, type TextTone, type SpaceProps } from "./Layout";
 export { PageHeader } from "./PageHeader";
 export { Field, FormGrid, Hint, SettingRow, Switch } from "./Field";
 export { Input, Select, Textarea, Checkbox, Radio, type SelectOption } from "./Controls";

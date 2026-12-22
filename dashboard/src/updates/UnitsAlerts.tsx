@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, can, dismissAlert, fetchAlerts, type Alert } from "../api";
-import { Button, CopyButton, Notice } from "../components";
+import { Button, CopyButton, Notice, Text } from "../components";
 import { useT, type MessageKey } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
@@ -98,9 +98,9 @@ export function UnitsAlerts({ subject }: { subject?: string }) {
           <summary>{t("updates.alert.history", { count: closed.length })}</summary>
           {closed.map((a) => (
             <div key={a.id}>
-              <p className="muted">
+              <Text as="p" tone="muted">
                 {new Date(a.opened_at).toLocaleString()}: {ending(a)}
-              </p>
+              </Text>
               {text(a)}
             </div>
           ))}

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { displayName } from "../AgentList";
 import { forgetAgent, type Agent } from "../api";
-import { Dialog, Field, Input } from "../components";
+import { Dialog, Field, Input, Text } from "../components";
 import { useT } from "../i18n";
 import { errorMessage } from "../useApiList";
 
@@ -51,7 +51,7 @@ export function ForgetNode({ agent, onClose, onDone }: { agent: Agent; onClose: 
       <Field label={t("servers.server.forgetTypeName", { name })}>
         <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
       </Field>
-      <p className="muted">{t("servers.server.forgetBody")}</p>
+      <Text as="p" tone="muted">{t("servers.server.forgetBody")}</Text>
     </Dialog>
   );
 }

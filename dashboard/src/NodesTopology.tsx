@@ -5,7 +5,7 @@ import { useT } from "./i18n";
 import { NodeIcon, nodeTypeDef, type NodeTypeId } from "./nodeTypes";
 import { serverHref } from "./route";
 import { computeTopologyLayout, TOPO } from "./topology";
-import { Button } from "./components";
+import { Button, Dot } from "./components";
 
 const MIN_SCALE = 0.32;
 const MAX_SCALE = 1.65;
@@ -126,6 +126,7 @@ export function Topology({
     <div
       ref={wrapper}
       className={`topology-wrapper${dragging ? " dragging" : ""}`}
+      // The grid moves with the map: computed from the pan.
       style={{ backgroundPosition: `${v.panX}px ${v.panY}px, center center` }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -134,7 +135,7 @@ export function Topology({
       onPointerLeave={endPointer}
     >
       <div className="topo-badge-title">
-        <span className="dot-indicator" style={{ background: "var(--accent-mesh)" }} />
+        <Dot color="var(--accent-mesh)" />
         <span>{t("nodes.topology.hint")}</span>
       </div>
       <div className="topo-controls">
@@ -150,6 +151,7 @@ export function Topology({
         </Button>
       </div>
 
+      {/* Pan and zoom are computed. */}
       <div className="topo-world" style={{ transform: `translate(${v.panX}px, ${v.panY}px) scale(${v.scale})` }}>
         <svg className="topo-svg-layer" fill="none" aria-hidden="true">
           <defs>
@@ -177,6 +179,7 @@ export function Topology({
             } else if (edge.kind === "gateway") stroke = "rgba(45,212,191,0.46)";
             const direct = hover !== null && (edge.from === hover || edge.to === hover);
             const pulse = edge.kind === "gateway" ? "#2dd4bf" : "#a78bfa";
+            // Computed style: the edges away from the hovered node fade.
             return (
               <g key={edge.id} style={{ opacity: hover === null || direct ? 1 : 0.15 }}>
                 <path id={edge.id} d={edge.d} stroke={stroke} strokeWidth={direct ? 2.5 : failover ? 1.9 : 1.55} strokeDasharray={dash} strokeLinecap="round" strokeLinejoin="round" className={cls} />
@@ -191,6 +194,7 @@ export function Topology({
             );
           })}
         </svg>
+        {/* Positions on the map (these labels and the nodes below) are computed by the layout. */}
         {layout.failoverLabels.map((l, i) => (
           <div key={i} className="failover-label" style={{ left: l.x, top: l.y }}>
             {t("nodes.topology.failover")}
@@ -208,6 +212,7 @@ export function Topology({
               className={`topo-node${dimmed ? " dimmed" : ""}`}
               href={serverHref(a.id)}
               aria-label={t("nodes.open", { name: displayName(a) })}
+              // Position and size come from the layout (computed).
               style={{ left: pos.x, top: pos.y, width: TOPO.NODE_W, height: TOPO.NODE_H }}
               draggable={false}
               onMouseEnter={() => setHover(a.id)}
@@ -225,6 +230,7 @@ export function Topology({
                 <div className="topo-node-info">
                   <div className="topo-node-title-row">
                     <span className="topo-node-name">{displayName(a)}</span>
+                    {/* The colour follows whether the node is live (computed). */}
                     <span className={`status-dot ${a.status}`} style={{ color: live(a) ? "var(--ok)" : "var(--crit)" }} title={a.status} />
                   </div>
                   <div className="topo-node-role">{t(nodeTypeDef(type).label)}</div>

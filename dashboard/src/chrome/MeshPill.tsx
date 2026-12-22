@@ -37,6 +37,7 @@ export function MeshPill() {
     text = longOutage ? t("live.failed") : connection === "connecting" ? t("live.connecting") : t("live.lost");
     title = t("live.title");
   }
+  // --sev is the computed colour of the state.
   return (
     <a className="mesh-pill" href="#/servers" title={title} role="status" style={{ "--sev": sev } as CSSProperties}>
       <span className="pulse-dot" aria-hidden="true" />

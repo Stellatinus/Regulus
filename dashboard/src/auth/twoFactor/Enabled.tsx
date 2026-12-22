@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { disableTwoFactor, renewRecoveryCodes, type TwoFactorStatus } from "../../api";
-import { Button, Field, Input, Notice, SecurityMeter, Switch } from "../../components";
+import { Button, Field, Input, Notice, SecurityMeter, Switch, Text } from "../../components";
 import { useT } from "../../i18n";
 import { errorMessage } from "../../useApiList";
 
@@ -70,16 +70,16 @@ export function Enabled({
         {t("account.twoFactor.codesLeft")} <strong>{status.recovery_codes_left}</strong>
       </p>
       {status.recovery_codes_left <= FEW_CODES_LEFT && (
-        <p role="alert" className="note warn">
+        <Notice kind="warn" look="note" role="alert">
           {t("account.twoFactor.runningOut")}
-        </p>
+        </Notice>
       )}
       {action === "" ? (
         <p className="row-actions">
           <Button onClick={() => setAction("renew")}>
             {t("account.twoFactor.makeNew")}
           </Button>
-          {status.mandatory && <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>}
+          {status.mandatory && <Text tone="muted">{t("account.twoFactor.cannotTurnOff")}</Text>}
         </p>
       ) : (
         <form onSubmit={(e) => void submit(e)}>

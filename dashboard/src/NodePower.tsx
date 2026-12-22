@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Availability, Button, Dialog, Field, Input, Checkbox, StatusBadge } from "./components";
+import { Availability, Button, Dialog, Field, Input, Checkbox, StatusBadge, Text, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";
@@ -127,14 +127,14 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
       submitDisabled={!ready}
     >
           {power?.reboot_required && (
-            <p role="status" className="note warn">
+            <Notice kind="warn" look="note">
               {t("nodes.power.rebootRequiredBody")}
-            </p>
+            </Notice>
           )}
           {power?.window && !power.window.open && (
-            <p role="status" className="note warn">
+            <Notice kind="warn" look="note">
               {t("nodes.power.outsideWindow", { start: power.window.start, end: power.window.end })}
-            </p>
+            </Notice>
           )}
           {power?.apps_reported ? (
             (power.apps?.length ?? 0) > 0 ? (
@@ -147,12 +147,12 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
                 </ul>
               </div>
             ) : (
-              <p className="muted">{t("nodes.power.noApps")}</p>
+              <Text as="p" tone="muted">{t("nodes.power.noApps")}</Text>
             )
           ) : (
-            <p className="muted">{t("nodes.power.appsNotReported")}</p>
+            <Text as="p" tone="muted">{t("nodes.power.appsNotReported")}</Text>
           )}
-          {isHub && <p className="muted">{t("nodes.power.hubLast")}</p>}
+          {isHub && <Text as="p" tone="muted">{t("nodes.power.hubLast")}</Text>}
           {shutdown && (
             <Field label={t("nodes.power.typeName", { name })}>
               <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
@@ -161,7 +161,7 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
           {isHub && (
             <Checkbox labelClassName="check-row" checked={hubOk} onChange={(e) => setHubOk(e.target.checked)} label={<><span>{t("nodes.power.hubWarning")}</span></>} />
           )}
-          <p className="muted">{t("nodes.power.password")}</p>
+          <Text as="p" tone="muted">{t("nodes.power.password")}</Text>
     </Dialog>
   );
 }

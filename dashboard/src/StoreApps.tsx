@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, updateStoreApp, type Agent, type AppsOverview, type StoreApp, type StoreAppInstallation, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Dialog, Hint, Radio, StatusBadge } from "./components";
+import { Button, Dialog, Hint, Radio, StatusBadge, Text, CatalogIcon } from "./components";
 
 // The apps of the Regulus Store (regulus-apps, #774): the hub reads the signed
 // apps index and lists what this hub can install; Install and Update ask the hub,
@@ -126,9 +126,7 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
               <div>
                 <div className="catalog-head">
                   <div className="catalog-identity">
-                    <div className="catalog-icon" aria-hidden="true" style={{ background: "#f59e0b1a", borderColor: "#f59e0b44", color: "#f59e0b" }}>
-                      {title(a).slice(0, 1).toUpperCase()}
-                    </div>
+                    <CatalogIcon name={title(a)} color="#f59e0b" />
                     <div>
                       <h3 className="catalog-name">{title(a)}</h3>
                       <div className="catalog-sub">{v ? `v${v.version} · ${a.source}` : `${t("store.apps.noVersion")} · ${a.source}`}</div>
@@ -334,7 +332,7 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
               <li key={x.id}>
                 <Radio name="store-app-target" value={x.id} checked={chosen?.id === x.id} disabled={!!x.why} onChange={() => setPicked(x.id)}
                   label={<>{x.hub ? t("apps.node.hub", { name: x.label }) : x.label}
-                                    {x.why && <span className="muted"> — {t(x.why, { name: x.label, version: x.installedVersion ?? "" })}</span>}</>}
+                                    {x.why && <Text tone="muted"> — {t(x.why, { name: x.label, version: x.installedVersion ?? "" })}</Text>}</>}
                 />
               </li>
             ))}

@@ -5,7 +5,7 @@ import { partName, type Part } from "../limits";
 import { lastSeen } from "../live";
 import { useLiveAgent, type LiveAgent } from "../live";
 import type { WidgetProps } from "./registry";
-import { Select } from "../components";
+import { Select, Notice } from "../components";
 
 interface Props extends WidgetProps {
   children: (live: LiveAgent) => ReactNode;
@@ -36,14 +36,14 @@ export function AgentView({ config, setConfig, children }: Props) {
         />
       )}
       {stale && (
-        <p role="status" className="note warn">
+        <Notice kind="warn" look="note">
           {t("servers.widget.staleNote", { ago: formatAgo(new Date(lastSeen(agent)).toISOString(), undefined, t) })}
-        </p>
+        </Notice>
       )}
       {connection === "offline" && (
-        <p role="status" className="note warn">
+        <Notice kind="warn" look="note">
           {t("servers.widget.connectionLost")}
-        </p>
+        </Notice>
       )}
       {children(view)}
     </div>
@@ -60,5 +60,5 @@ export function Waiting() {
 // read on its server (#230), instead of zeros or an empty chart.
 export function NotAvailable({ part }: { part: Part }) {
   const t = useT();
-  return <p className="note">{t("servers.widget.notAvailable", { part: partName(part, t) })}</p>;
+  return <Notice kind="info" look="note" role="none">{t("servers.widget.notAvailable", { part: partName(part, t) })}</Notice>;
 }

@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { SelectBox } from "../components";
+import { SelectBox, Box } from "../components";
 import type { Agent } from "../api";
 import { displayName, lastContact, needsUpdate, statusLabel, versionNote } from "../AgentList";
 import { StatusBadge } from "../components";
@@ -94,10 +94,10 @@ export function GridView({ agents, typeOf, select }: { agents: Agent[]; typeOf: 
                   <div className={`card-logo role-icon-box role-${type}`}>
                     <NodeIcon type={type} size={23} />
                   </div>
-                  <div style={{ minWidth: 0 }}>
+                  <Box shrink>
                     <div className="card-name">{displayName(a)}</div>
                     {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
-                  </div>
+                  </Box>
                 </div>
                 <StatusPill agent={a} />
               </div>
@@ -134,10 +134,10 @@ export function CompactView({ agents, typeOf, select }: { agents: Agent[]; typeO
               <div className={`row-logo role-icon-box role-${type}`}>
                 <NodeIcon type={type} size={19} />
               </div>
-              <div style={{ minWidth: 0 }}>
+              <Box shrink>
                 <div className="card-name">{displayName(a)}</div>
                 {subtitle(a) && <div className="card-sub">{subtitle(a)}</div>}
-              </div>
+              </Box>
             </div>
             <div>
               <StatusBadge variant="role" role={type}>{t(nodeTypeDef(type).label)}</StatusBadge>
