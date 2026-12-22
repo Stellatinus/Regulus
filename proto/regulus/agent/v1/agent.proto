@@ -20,6 +20,7 @@ package regulus.agent.v1;
 
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "regulus/agent/v1/replication.proto";
 
 service AgentService {
   // Connect is the only RPC: a persistent stream carrying everything that
@@ -60,6 +61,13 @@ service AgentService {
   // Added without a new version; an older hub answers UNIMPLEMENTED and an
   // older agent answers "unsupported command" to OpenTunnel.
   rpc Tunnel(stream TunnelRequest) returns (stream TunnelResponse);
+
+  // PairReplication exchanges a single-use promotion token (#105, #1073) for
+  // a hub-delegation intermediate and a replication channel client certificate.
+  // The caller must present an enrolled agent certificate whose agent_id
+  // matches the token, and whose delegation CSR key matches the pinned
+  // key fingerprint.
+  rpc PairReplication(PairReplicationRequest) returns (PairReplicationResponse);
 }
 
 // TunnelRequest is a message from the agent on a tunnel.
