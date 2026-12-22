@@ -99,6 +99,15 @@ type Config struct {
 	Updates       Updates        `yaml:"updates"`
 	Prometheus    Prometheus     `yaml:"prometheus"`
 	Features      FeaturesConfig `yaml:"features"`
+	Plugins       PluginsConfig  `yaml:"plugins"`
+}
+
+// PluginsConfig configures plugin runtime isolation (#1125, #267).
+type PluginsConfig struct {
+	// Isolation controls how hub plugins are run: "" / "systemd" (default,
+	// each plugin in regulus-plugin@<id>.service under its own user via the
+	// root helper) or "none" (legacy in-process/direct exec, insecure).
+	Isolation string `yaml:"isolation"`
 }
 
 // FeaturesConfig holds optional configuration-file overrides for the hub's

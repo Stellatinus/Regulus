@@ -35,6 +35,7 @@ func fastPlugins(t *testing.T) Option {
 		s.StartTimeout, s.HealthEvery, s.HealthTimeout = 5*time.Second, 50*time.Millisecond, time.Second
 		s.MinBackoff, s.MaxBackoff, s.StableAfter = 20*time.Millisecond, 50*time.Millisecond, time.Hour
 		s.MaxRestarts, s.RestartWindow, s.Grace = 2, time.Minute, 2*time.Second
+		s.Isolation = "none"
 	})
 }
 

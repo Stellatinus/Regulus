@@ -14,6 +14,7 @@ import (
 var units = fstest.MapFS{
 	"regulus-plugin-apply.path":    {Data: []byte("[Path]\n")},
 	"regulus-plugin-apply.service": {Data: []byte("[Service]\n")},
+	"regulus-plugin@.service":      {Data: []byte("[Service]\n")},
 	"regulus-apt.path":             {Data: []byte("[Path]\n")},
 	"regulus-apt.service":          {Data: []byte("[Service]\n")},
 	"regulus-agent-apt.path":       {Data: []byte("[Path]\n")},
@@ -152,7 +153,7 @@ func TestAnOldInstallationGetsTheHelper(t *testing.T) {
 			t.Errorf("the disk health helper must stay off, ran %q", c)
 		}
 	}
-	if len(changes) != 21 { // the units (2), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them, the disk health units (2), the unified root helper units (2) and enabling socket
+	if len(changes) != 22 { // the units (3), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them, the disk health units (2), the unified root helper units (2) and enabling socket
 		t.Errorf("changes = %v", changes)
 	}
 }
