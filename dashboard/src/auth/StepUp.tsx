@@ -10,9 +10,9 @@ import {
   CODE_REQUIRED,
   reauthenticate,
   setReauthHandler,
-} from "./api";
-import { useT } from "./i18n";
-import { Button, Hint, Layer, Notice, Field, Input, Select } from "./components";
+} from "../api";
+import { useT } from "../i18n";
+import { Button, Hint, Layer, Notice, Field, Input, Select } from "../components";
 
 const DURATION_PRESETS = [300, 900, 1800, 3600, 14400, 28800, 43200] as const;
 

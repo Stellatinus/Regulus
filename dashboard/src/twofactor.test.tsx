@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { TwoFactorStatus, User } from "./api";
 import { SessionContext } from "./session";
-import { TwoFactor } from "./TwoFactor";
+import { TwoFactor } from "./auth";
 import { UsersPage } from "./users";
 import { ADMIN_PERMISSIONS, VIEWER_PERMISSIONS } from "./test-users";
 

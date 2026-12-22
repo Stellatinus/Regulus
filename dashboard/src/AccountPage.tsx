@@ -3,7 +3,7 @@ import { can, changePassword, fetchSessions, revokeSession, type SessionInfo } f
 import { ApiTokens } from "./ApiTokens";
 import { useSession } from "./session";
 import { formatAgo } from "./format";
-import { TwoFactor } from "./TwoFactor";
+import { TwoFactor } from "./auth";
 import { Passkeys } from "./Passkeys";
 import { useT } from "./i18n";
 import { LanguageSelect, ThemeSwitch } from "./Appearance";
