@@ -3,6 +3,7 @@ import { addWidget, moveWidget, orderOf, removeWidget, setWidgetConfig, type Das
 import { useT } from "./i18n";
 import { useCan, useSession } from "./session";
 import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
+import { canOpen } from "./access";
 import { registry as defaultRegistry } from "./widgets";
 import { bentoSize, CORE_GROUP, widgetDescription, widgetTitle, type WidgetDefinition, type WidgetRegistry } from "./widgets/registry";
 import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption } from "./components";
@@ -19,7 +20,9 @@ interface Props {
 export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   const t = useT();
   const session = useSession();
-  const canEdit = useCan("layout.edit");
+  // Every widget shows servers: without servers.read they are not drawn (UX-3).
+  const seesServers = canOpen(session?.user, "nodes");
+  const canEdit = useCan("layout.edit") && seesServers;
   const { loaded, saveState, update, reset } = useDashboardLayout(registry, {
     saveDelayMs,
     onUnauthorized: session?.expired,
@@ -64,7 +67,7 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
         }
       />
 
-      {layout.widgets.length === 0 ? (
+      {!seesServers ? null : layout.widgets.length === 0 ? (
         <EmptyState>
           {t("servers.dashboard.empty")}
         </EmptyState>

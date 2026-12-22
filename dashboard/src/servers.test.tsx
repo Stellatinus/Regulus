@@ -452,13 +452,15 @@ describe("ServersPage", () => {
     expect(screen.queryByRole("button", { name: "Turn off remote agents" })).not.toBeInTheDocument();
   });
 
-  it("tells a viewer that remote agents are off, without the form", async () => {
+  it("draws nothing about remote agents for a viewer (UX-3)", async () => {
     mockHub({
       "GET /api/agents?all=true": () => ({ data: [] }),
       "GET /api/agents/listener": () => ({ data: { enabled: false, ca_fingerprint: "sha256:f", editable: true } }),
     });
     renderAs(viewer, <ServersPage />);
-    expect(await screen.findByRole("heading", { name: "Remote agents are off" })).toBeInTheDocument();
+    await screen.findByRole("searchbox");
+    await act(async () => {});
+    expect(screen.queryByRole("heading", { name: "Remote agents are off" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Turn on remote agents" })).not.toBeInTheDocument();
   });
 

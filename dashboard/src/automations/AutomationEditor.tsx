@@ -13,6 +13,7 @@ import {
   FormGrid,
   Hint,
   Input,
+  Availability,
   Notice,
   PageHeader,
   Select,
@@ -110,9 +111,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
           </DialogActions>
         }
       />
-      <Notice kind="warn" box>
-        {t("automations.draftNotice")}
-      </Notice>
+      <Availability state="alpha" reason={t("automations.draftNotice")} />
       {tried && bad.length > 0 && <Notice kind="error">{t("automations.editor.problems")}</Notice>}
       <EditorShell id={FORM_ID} onSubmit={submit}>
         <EditorPanel>

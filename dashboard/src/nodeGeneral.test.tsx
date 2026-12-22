@@ -562,14 +562,15 @@ describe("the bar of parts of the node window", () => {
     expect(await screen.findByText("Real-time telemetry")).toBeInTheDocument();
   });
 
-  it("draws the File editor off, with a note that says why", async () => {
+  it("draws the File editor locked as alpha, with a note that says why", async () => {
     const u = userEvent.setup();
     await openWindow(web);
     await u.click(screen.getByRole("tab", { name: "File editor" }));
     expect(screen.getByRole("button", { name: "Upload" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Download" })).toBeDisabled();
     expect(screen.getByText("No file open")).toBeInTheDocument();
-    expect(screen.getByText("0 items")).toBeInTheDocument();
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    expect(screen.queryByText("0 items")).not.toBeInTheDocument();
   });
 });
 
@@ -675,12 +676,12 @@ describe("the terminal part of the node window", () => {
     expect(screen.getByRole("button", { name: "Nuovo terminale" })).toBeDisabled();
   });
 
-  it("gives a role without the terminal permission a note and no terminal, and never asks for the SSH state", async () => {
+  it("draws no terminal part for a role without terminal.open, and never asks for the SSH state", async () => {
     ssh = { state: "on" };
-    const operator: User = { ...admin, role: "operator", permissions: ADMIN_PERMISSIONS };
-    await open(operator);
-    expect(screen.getByText("Your role has no access to the terminal")).toBeInTheDocument();
-    expect(screen.getByText("No access")).toBeInTheDocument();
+    const operator: User = { ...admin, role: "operator", permissions: ADMIN_PERMISSIONS.filter((p) => p !== "terminal.open") };
+    await openWindow(web, [web], operator);
+    expect(screen.queryByRole("tab", { name: "SSH terminal" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "File editor" })).not.toBeInTheDocument();
     expect(document.querySelector(".term-tabs")).toBeNull();
     const fetched = (fetch as unknown as { mock: { calls: string[][] } }).mock.calls.map((c) => c[0]);
     expect(fetched.some((p) => p.endsWith("/ssh"))).toBe(false);

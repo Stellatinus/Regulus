@@ -16,7 +16,7 @@ From the node window an administrator can **restart** or **shut down** the serve
 - **One server is restarted at a time.** While another server is restarting, the Restart button of every other server is disabled with the reason `another_restart`; Shut down stays available.
 - The hub's **own server** (the built-in agent, id `local`) asks a second time, with a checkbox that says the dashboard will stop answering while it is down. It is **restarted last**: while another server is restarting, its Restart button is disabled with the reason `hub_last` (#452).
 - After the command is accepted the node shows **Waiting for the server**, **Shutting down** or **Off** instead of *Offline*, on its card and in its window. A restart that has not brought the node back after **10 minutes** shows *Did not come back*, with the reason in the tooltip, and the alert for a lost node applies again.
-- A connected node that cannot take the command has the buttons disabled, with the reason as the tooltip: `no_helper` (the root helper is not installed there), `agent_too_old`, `update_only`, `disabled`, `busy`, `update_running`.
+- A node that is not connected, or cannot take the command, has the buttons disabled with the reason in words next to them (UX-3; a revoked node has none). Reasons of a connected node: `no_helper` (the root helper is not installed there), `agent_too_old`, `update_only`, `disabled`, `busy`, `update_running`.
 
 ## How it works
 

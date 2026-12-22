@@ -70,7 +70,7 @@ The maintainer requires that the node refuses a restart or shut down when its lo
 - Every `power` request needs a recent proof of the password (**step-up**, #279; [authentication.md](authentication.md)). An API token can never step up, so it can never restart or shut down a node (SEC-4).
 - The confirmation dialog **names the node** and requires that name typed exactly for **every restart and every shut down** (today only shut down asks for the name). Outside the maintenance window it still says so without blocking (#452).
 - **The hub's own server** (built-in agent, id `local`): the confirmation adds the strong warning **"The dashboard will go offline during the reboot."** and still requires the typed node name and step-up; the old second checkbox is replaced by this typed confirmation. It remains **restarted last** (`hub_last`) while another server is restarting.
-- **Permission:** a person without `servers.power` sees no buttons; a node that is not connected has none; the disabled reasons of today stay and add `not_allowed`.
+- **Permission:** a person without `servers.power` sees no buttons; a node that is not connected has them disabled with the reason (UX-3, #1020); the disabled reasons of today stay and add `not_allowed`.
 
 ## 6. Outcomes that outlive the hub
 

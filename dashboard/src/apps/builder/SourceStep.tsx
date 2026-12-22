@@ -1,6 +1,6 @@
 import type { Agent, AutomatedAnalysis } from "../../api";
 import { useT, type MessageKey } from "../../i18n";
-import { Button, Field, FormGrid, Input, Notice, Select } from "../../components";
+import { Button, Availability, Field, FormGrid, Input, Notice, Select } from "../../components";
 import type { Builder } from "./useBuilder";
 
 // The left column of the builder: the name, the server, the repository with
@@ -102,13 +102,11 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
       )}
 
       {/* Hybrid mode: drawn by the design, not active (the build-or-release question, #815). */}
-      <div className="alpha-overlay-box" aria-disabled="true">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 13, color: "var(--ink)" }}>{t("apps.automated.hybrid")}</strong>
-          <span className="alpha-pill">{t("apps.automated.hybrid.pill")}</span>
-        </div>
-        <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 10 }}>{t("apps.automated.hybrid.body")}</div>
+      <div className="alpha-overlay-box">
+        <strong style={{ fontSize: 13, color: "var(--ink)" }}>{t("apps.automated.hybrid")}</strong>
+        <Availability state="alpha" reason={`${t("apps.automated.hybrid.pill")}. ${t("apps.automated.hybrid.body")}`} />
         {analysis?.components.some((c) => c.image_resolution?.status === "no_image") && <Notice kind="warn">{t("apps.automated.hybrid.noImage")}</Notice>}
+        <fieldset className="availability-locked" disabled>
         <FormGrid>
           <Field label={t("apps.automated.hybrid.image")}>
             <Input mono type="text" disabled placeholder="ghcr.io/org/app:latest" tabIndex={-1} />
@@ -117,6 +115,7 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
             <Input mono type="text" disabled placeholder="v1.0.0-stable" tabIndex={-1} />
           </Field>
         </FormGrid>
+        </fieldset>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+  Availability,
   Avatar,
   BentoCard,
   BentoGrid,
@@ -168,6 +169,17 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
           <StatusBadge state="offline">Offline</StatusBadge>
           <Tag variant="lock">Locked</Tag>
         </div>
+      </div>
+    ),
+  },
+  {
+    name: "Availability",
+    exports: ["Availability"],
+    render: () => (
+      <div style={{ display: "grid", gap: 8 }}>
+        <Availability state="unavailable" reason="Switched off in Settings." />
+        <Availability state="alpha" reason="Partly built." />
+        <Availability state="beta" reason="Partly built." />
       </div>
     ),
   },

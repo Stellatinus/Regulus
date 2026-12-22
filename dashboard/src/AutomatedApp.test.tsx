@@ -93,7 +93,7 @@ describe("the builder of an automated app", () => {
     renderPanel();
     await openBuilder();
     expect(screen.getByRole("note")).toHaveTextContent("Only public repositories are supported for now.");
-    expect(screen.getByText(/ALPHA · not active yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Not active yet/)).toBeInTheDocument();
     expect(fn.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === "POST")).toEqual([]);
   });
 
@@ -162,7 +162,7 @@ describe("the builder of an automated app", () => {
     await analyzeRepo();
     expect(screen.getByText(/No release image: this project only builds/)).toBeInTheDocument();
     expect(screen.getByText(/Not available for this project: it publishes no image/)).toBeInTheDocument();
-    expect(screen.getByText(/ALPHA · not active yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Not active yet/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create and install the app" })).toBeDisabled();
   });
 

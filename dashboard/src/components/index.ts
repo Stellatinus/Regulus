@@ -21,6 +21,7 @@ export { FactList } from "./FactList";
 export { EmptyState } from "./EmptyState";
 export { SegmentedTabs, type SegmentedItem } from "./SegmentedTabs";
 export { Tag, type TagVariant } from "./Tag";
+export { Availability, type AvailabilityState, type AvailabilityProps } from "./Availability";
 export { Avatar, ProfileHero } from "./Avatar";
 export { ChoiceCard, ChoiceGrid } from "./ChoiceCard";
 export { SecurityMeter } from "./SecurityMeter";

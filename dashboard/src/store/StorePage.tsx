@@ -4,7 +4,7 @@ import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
 import { StoreApps, STORE_APPS_PERMISSION, offeredApp } from "../StoreApps";
 import { errorMessage } from "../useApiList";
-import { Button, Notice, Input } from "../components";
+import { Availability, Button, Notice, Input } from "../components";
 import { ActionConfirm } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
 import { Detail } from "./Detail";
@@ -140,7 +140,10 @@ export function StorePage() {
     return () => controller.abort();
   }, [expired, reload]);
 
-  const plugins = useMemo(() => (state.kind === "ready" ? state.data.plugins : []), [state]);
+  // What the person may not use is not drawn (UX-3): plugins need
+  // plugins.manage, apps apps.manage. The hub refuses either way (SEC-10).
+  const canApps = can(session?.user, STORE_APPS_PERMISSION);
+  const plugins = useMemo(() => (state.kind === "ready" && canPlugins ? state.data.plugins : []), [state, canPlugins]);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     // The Updates view is gone (#534): a plugin with an update stays reachable
@@ -156,7 +159,7 @@ export function StorePage() {
   }, [plugins, query, downloaded, kind]);
   // The apps of the store (#774) follow the search and the Downloaded switch;
   // the kinds are the plugins' own, so choosing one leaves the apps out.
-  const apps = useMemo(() => (state.kind === "ready" ? (state.data.apps ?? []) : []), [state]);
+  const apps = useMemo(() => (state.kind === "ready" && canApps ? (state.data.apps ?? []) : []), [state, canApps]);
   const updates = useMemo(() => {
     const appUpdates = apps.filter((a) => {
       const v = offeredApp(a);
@@ -195,29 +198,19 @@ export function StorePage() {
   // An install cannot work on a hub without its root helper or without
   // plugins_dir: say so before the administrator tries (#524).
   const installerState = state.data.installer?.state ?? "ready";
-  const canInstall = can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "ready";
-  const showNoPluginsPerm = !can(session?.user, STORE_INSTALL_PERMISSION) && (!can(session?.user, STORE_APPS_PERMISSION) || plugins.length > 0);
+  const canInstall = canPlugins && installerState === "ready";
   const detail = plugins.find((p) => p.id === open);
 
   return (
     <div className="store">
       {!detail && <ActionStatus working={current} notice={notice} progress={shownProgress} bar={!shown.some((p) => p.id === current?.id)} />}
       <SourceList sources={sources} />
-      {showNoPluginsPerm && <p className="store-note">{t("store.noPermission", { permission: STORE_INSTALL_PERMISSION })}</p>}
-      {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "helper_missing" && (
-        <p role="alert" className="store-note">
-          {t("store.helperMissing")}
-        </p>
-      )}
-      {can(session?.user, STORE_INSTALL_PERMISSION) && installerState === "plugins_off" && (
-        <p role="alert" className="store-note">
-          {t("store.pluginsOff")}
-        </p>
-      )}
+      {canPlugins && installerState === "helper_missing" && <Availability state="unavailable" urgent reason={t("store.helperMissing")} />}
+      {canPlugins && installerState === "plugins_off" && <Availability state="unavailable" urgent reason={t("store.pluginsOff")} />}
       {sources.length === 0 ? (
         <Empty title={t("store.empty.noSources.title")} body={t("store.empty.noSources.body")} />
       ) : plugins.length === 0 && apps.length === 0 ? (
-        <Empty title={t("store.empty.noPlugins.title")} body={t("store.empty.noPlugins.body")} />
+        <Empty title={t(canPlugins ? "store.empty.noPlugins.title" : "store.empty.noApps.title")} body={t(canPlugins ? "store.empty.noPlugins.body" : "store.empty.noApps.body")} />
       ) : (
         <>
           <div className="store-toolbar">
@@ -239,7 +232,7 @@ export function StorePage() {
             </div>
             {/* The design's category pills: the kinds, and the Downloaded switch (#534) drawn as one more pill. */}
             <div className="store-cat-pills" role="group" aria-label={t("store.kind.all")}>
-              {["all", ...KINDS, "other"].map((k) => (
+              {(canPlugins ? ["all", ...KINDS, "other"] : []).map((k) => (
                 <Button key={k} className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
                   {t(`store.kind.${k}` as MessageKey)}
                 </Button>
@@ -280,7 +273,7 @@ export function StorePage() {
                 <StoreApps
                   apps={shownApps}
                   appNodes={state.data.app_nodes}
-                  canInstall={can(session?.user, STORE_APPS_PERMISSION)}
+                  canInstall={canApps}
                   onChanged={() => setReload((n) => n + 1)}
                 />
               )}

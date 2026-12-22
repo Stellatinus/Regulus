@@ -69,16 +69,15 @@ export function SecuritySettings() {
             <strong>{t(on ? "settings.security.http.state.on" : "settings.security.http.state.off")}</strong>
           </Notice>
           {on && <Hint>{t("settings.security.http.warnOn")}</Hint>}
-          {!canChange && <Hint>{t("settings.security.http.noPermission")}</Hint>}
-          {on ? (
-            <Button disabled={!canChange || busy} onClick={() => void change(false)}>
+          {canChange && (on ? (
+            <Button disabled={busy} onClick={() => void change(false)}>
               {t("settings.security.http.disable")}
             </Button>
           ) : (
-            <Button variant="danger" disabled={!canChange} onClick={() => setStep(1)}>
+            <Button variant="danger" onClick={() => setStep(1)}>
               {t("settings.security.http.enable")}
             </Button>
-          )}
+          ))}
         </>
       )}
 

@@ -2,15 +2,15 @@ import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
 import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
-import { Button, Dialog, Field, Input, Checkbox, StatusBadge } from "./components";
+import { Availability, Button, Dialog, Field, Input, Checkbox, StatusBadge } from "./components";
 import { errorMessage } from "./useApiList";
 
 type Action = "restart" | "shutdown";
 
 // PowerButtons are the Restart and Shut down buttons of the node window (#705),
-// between the pencil and the X. A node that is not connected gets none: nothing
-// could receive the command (docs/node-power.md). A connected node that cannot
-// take them (no helper, an old agent) gets them disabled, with the reason.
+// between the pencil and the X, drawn only for servers.power. A node that
+// cannot take them now (not connected, no helper, an old agent) gets them
+// disabled with the reason in words (UX-3); a revoked one gets none.
 export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: () => void }) {
   const t = useT();
   const [power, setPower] = useState<NodePower | null>(null);
@@ -24,14 +24,18 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
     return () => c.abort();
   }, [agent.id, connected, agent.power_state]);
 
-  if (!connected) return null;
-  const available = power?.available === true;
-  const why = !available && power?.reason ? t(`nodes.power.reason.${power.reason}` as never) : "";
-  const restartBlocked = power?.restart_blocked;
+  if (agent.status === "revoked") return null;
+  const available = connected && power?.available === true;
+  const reason = !connected ? "offline" : !available ? power?.reason : undefined;
+  const why = reason ? t(`nodes.power.reason.${reason}` as never) : "";
+  const restartBlocked = connected ? power?.restart_blocked : undefined;
   const restartWhy = restartBlocked ? t(`nodes.power.reason.${restartBlocked}` as never) : why;
+  const shownWhy = why || (restartBlocked ? restartWhy : "");
+  const whyId = `power-why-${agent.id}`;
   return (
     <>
-      {power?.reboot_required && (
+      {shownWhy && <Availability inline state="unavailable" id={whyId} reason={shownWhy} />}
+      {connected && power?.reboot_required && (
         <StatusBadge variant="pill" tone="warn" title={t("nodes.power.rebootRequiredHint")}>
           {t("nodes.power.rebootRequired")}
         </StatusBadge>
@@ -40,6 +44,7 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         className="node-power node-power-restart"
         aria-label={t("nodes.power.restart")}
         title={restartWhy || t("nodes.power.restart")}
+        aria-describedby={restartWhy ? whyId : undefined}
         disabled={!available || !!restartBlocked}
         onClick={() => setAsking("restart")}
       >
@@ -51,6 +56,7 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         className="node-power node-power-shutdown"
         aria-label={t("nodes.power.shutdown")}
         title={why || t("nodes.power.shutdown")}
+        aria-describedby={why ? whyId : undefined}
         disabled={!available}
         onClick={() => setAsking("shutdown")}
       >

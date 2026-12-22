@@ -128,8 +128,8 @@ describe("Settings, Security", () => {
     mockHub({ "GET /api/settings/terminal-http": () => ({ data: { terminal_over_http: false } }) });
     const viewer: User = { ...admin, role: "operator", permissions: ["settings.view"] };
     renderAs(<SettingsPage />, viewer);
-    expect(await screen.findByRole("button", { name: /Enable terminal over HTTP/ })).toBeDisabled();
-    expect(screen.getByText("Only an administrator can change this.")).toBeInTheDocument();
+    expect(await screen.findByText("Off: the terminal needs HTTPS.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Enable terminal over HTTP/ })).not.toBeInTheDocument();
   });
 });
 

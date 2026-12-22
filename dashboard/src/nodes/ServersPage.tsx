@@ -7,7 +7,7 @@ import { enableRemoteAgents, fetchAgentListener, type AgentListener } from "../a
 import { useT } from "../i18n";
 import { useRoster } from "../live";
 import { useCan } from "../session";
-import { Button, Notice, Field, Input } from "../components";
+import { Availability, Button, Notice, Field, Input } from "../components";
 import { errorMessage } from "../useApiList";
 import { AddServer } from "./AddServer";
 
@@ -74,7 +74,7 @@ function Servers({ agents }: { agents: AgentsValue }) {
           belowControls={canAdd && adding ? <AddServer onAdded={reload} onClose={() => setAdding(false)} /> : undefined}
         />
       )}
-      {off && <RemoteAgentsOff listener={listener} canManage={canManage} onEnabled={setListener} />}
+      {off && canManage && <RemoteAgentsOff listener={listener} onEnabled={setListener} />}
       {route === "/server" && <ServerPage />}
     </section>
   );
@@ -102,11 +102,9 @@ const DEFAULT_AGENT_PORT = 8443;
 
 function RemoteAgentsOff({
   listener,
-  canManage,
   onEnabled,
 }: {
   listener: AgentListener;
-  canManage: boolean;
   onEnabled: (l: AgentListener) => void;
 }) {
   const t = useT();
@@ -133,7 +131,7 @@ function RemoteAgentsOff({
     <section className="panel" aria-labelledby="remote-agents-heading">
       <h3 id="remote-agents-heading">{t("servers.remoteOff.title")}</h3>
       <p>{t("servers.remoteOff.intro")}</p>
-      {canManage && listener.editable ? (
+      {listener.editable ? (
         <form onSubmit={(e) => void turnOn(e)}>
           <Field label={t("servers.remoteOff.portLabel")}>
             <Input value={port} onChange={(e) => setPort(e.target.value.trim())} inputMode="numeric" autoComplete="off" />
@@ -146,7 +144,7 @@ function RemoteAgentsOff({
           <p className="muted">{t("servers.remoteOff.turnOnNote")}</p>
         </form>
       ) : (
-        <p className="muted">{t("servers.remoteOff.askAdmin")}</p>
+        <Availability state="unavailable" reason={t("servers.remoteOff.inConfig")} />
       )}
     </section>
   );

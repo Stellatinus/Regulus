@@ -3,8 +3,7 @@
 - **Status:** decided
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-02
-- **Principles:** SEC-11, UX-3, SEC-6, ENG-7
-- **Contradicts:** UX-3, a role without `terminal.open` sees a note instead of nothing (being rewritten in #1020)
+- **Principles:** SEC-11, UX-3, SEC-10, SEC-6, ENG-7
 - **Moved from:** `docs/decisions.md`, "The terminals of the node window: canvas renderer, OSC 777 chains and sessions that are never remounted (2026-12-02)" (#990)
 
 Choices made while building the dashboard side of the web terminal ([node-access.md](../../../node-access.md), #236), open to correction:
@@ -14,4 +13,4 @@ Choices made while building the dashboard side of the web terminal ([node-access
 - **A terminal is never remounted.** One component per terminal, kept in creation order; position on screen is CSS only (grid, `order`, `hidden`). Reordering, parking in the dock, restoring and changing the view therefore keep the WebSocket and the xterm instance. A hidden terminal cannot be measured, so the fit runs from a `ResizeObserver` when it comes back.
 - **Only the layout is kept in the browser** (names, order, view, parked set, selected tab, per node), never a session: a reload shows closed terminals with *Open again*. At most 8 terminals per node window (a choice; the hub's own limit is `max_sessions` on the node). Shared view is for 2 to 4 terminals, single above, and always single at 640 px or less.
 - **The step-up dialog is drawn in its own layer.** The node window makes the rest of the page inert, and the dialog lived in that page, so a password could not be typed when the terminal asked for it from inside the window. `StepUp` now renders in a `Layer` of its own.
-- **The terminal part needs `terminal.open`.** A role without it sees a note, not a hidden tab, so the feature can be found; the dashboard does not read the SSH state for it.
+- **The terminal part needs `terminal.open`.** A role without it does not see the tab at all (UX-3, #1020; before, it saw a note); the dashboard does not read the SSH state for it, and the hub refuses its requests (SEC-10). The one rule is in [what the dashboard draws](../../security/web/0621-dashboard-shows-only-what-person-can-use.md).
