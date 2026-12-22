@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // ErrNotFound is the answer for a channel that does not exist.
@@ -178,6 +180,9 @@ func (s *Store) Create(ctx context.Context, c Channel, by string) (Channel, erro
 	if _, err := tx.ExecContext(ctx, `UPDATE notify_channels SET secrets = ? WHERE id = ?`, sealed, id); err != nil {
 		return Channel{}, err
 	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: s.now()}, "notify_channels", map[string]any{"id": id}); err != nil {
+		return Channel{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return Channel{}, err
 	}
@@ -227,22 +232,41 @@ func (s *Store) Update(ctx context.Context, c Channel, by string) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx,
+	now := s.now()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after a commit
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE notify_channels SET name = ?, enabled = ?, events = ?, language = ?, config = ?, secrets = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
-		strings.TrimSpace(c.Name), b2i(c.Enabled), eventsOf(c), c.Language, string(cfg), sealed, s.now().UTC().Format(timeLayout), by, c.ID)
-	return nameError(err)
+		strings.TrimSpace(c.Name), b2i(c.Enabled), eventsOf(c), c.Language, string(cfg), sealed, now.UTC().Format(timeLayout), by, c.ID); err != nil {
+		return nameError(err)
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "notify_channels", map[string]any{"id": c.ID}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Delete removes a channel.
 func (s *Store) Delete(ctx context.Context, id int64) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM notify_channels WHERE id = ?`, id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after a commit
+	res, err := tx.ExecContext(ctx, `DELETE FROM notify_channels WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: s.now()}, "notify_channels", map[string]any{"id": id}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 const columns = `id, name, kind, enabled, events, language, config, secrets`

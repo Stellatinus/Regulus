@@ -11,6 +11,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/diskid"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // The physical disks an agent reports are matched to a known identity here
@@ -118,6 +119,26 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 
 	// This server no longer contests what it does not report now; the loop
 	// below contests again what it still reports.
+	var uncontested []string
+	if active, err := storage.ShouldRecordReplication(ctx, tx); err != nil {
+		return err
+	} else if active {
+		r, err := tx.QueryContext(ctx, `SELECT identity_key FROM disks WHERE contested_by = ?`, agentID)
+		if err != nil {
+			return err
+		}
+		for r.Next() {
+			var k string
+			if err := r.Scan(&k); err != nil {
+				_ = r.Close()
+				return err
+			}
+			uncontested = append(uncontested, k)
+		}
+		if err := r.Close(); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE disks SET contested_by = '' WHERE contested_by = ?`, agentID); err != nil {
 		return err
 	}
@@ -138,6 +159,7 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 		return err
 	}
 	nowPresent := map[string]bool{}
+	opts := storage.RecordOptions{Now: at}
 	for i, d := range reported {
 		id := ids[i]
 		key := id.Key
@@ -160,17 +182,28 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 			if _, err := tx.ExecContext(ctx, `UPDATE disks SET contested_by = ? WHERE identity_key = ?`, agentID, key); err != nil {
 				return err
 			}
+			if err := storage.RecordRowUpsert(ctx, tx, opts, "disks", map[string]any{"identity_key": key}); err != nil {
+				return err
+			}
 			continue
 		}
 		if known && id.Identifiable() && prevAgent != agentID {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO disk_moves (at, identity_key, from_agent, to_agent) VALUES (?, ?, ?, ?)`,
-				stamp, key, prevAgent, agentID); err != nil {
+			var moveID int64
+			if err := tx.QueryRowContext(ctx,
+				`INSERT INTO disk_moves (at, identity_key, from_agent, to_agent) VALUES (?, ?, ?, ?) RETURNING id`,
+				stamp, key, prevAgent, agentID).Scan(&moveID); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO disk_events (at, identity_key, event, agent_id, from_agent, to_agent) VALUES (?, ?, 'moved', ?, ?, ?)`,
-				stamp, key, agentID, prevAgent, agentID); err != nil {
+			if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_moves", map[string]any{"id": moveID}); err != nil {
+				return err
+			}
+			var eventID int64
+			if err := tx.QueryRowContext(ctx,
+				`INSERT INTO disk_events (at, identity_key, event, agent_id, from_agent, to_agent) VALUES (?, ?, 'moved', ?, ?, ?) RETURNING id`,
+				stamp, key, agentID, prevAgent, agentID).Scan(&eventID); err != nil {
+				return err
+			}
+			if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_events", map[string]any{"id": eventID}); err != nil {
 				return err
 			}
 		}
@@ -198,8 +231,15 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 					`INSERT INTO disk_metadata (identity_key, status) VALUES (?, 'active') ON CONFLICT (identity_key) DO NOTHING`, key); err != nil {
 					return err
 				}
-				if _, err := tx.ExecContext(ctx,
-					`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'first_seen', ?)`, stamp, key, agentID); err != nil {
+				if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_metadata", map[string]any{"identity_key": key}); err != nil {
+					return err
+				}
+				var eventID int64
+				if err := tx.QueryRowContext(ctx,
+					`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'first_seen', ?) RETURNING id`, stamp, key, agentID).Scan(&eventID); err != nil {
+					return err
+				}
+				if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_events", map[string]any{"id": eventID}); err != nil {
 					return err
 				}
 			} else if prevPresent == 0 && prevAgent == agentID {
@@ -207,8 +247,15 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 					`UPDATE disk_metadata SET status = 'active' WHERE identity_key = ? AND status = 'not_seen'`, key); err != nil {
 					return err
 				}
-				if _, err := tx.ExecContext(ctx,
-					`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'seen', ?)`, stamp, key, agentID); err != nil {
+				if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_metadata", map[string]any{"identity_key": key}); err != nil {
+					return err
+				}
+				var eventID int64
+				if err := tx.QueryRowContext(ctx,
+					`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'seen', ?) RETURNING id`, stamp, key, agentID).Scan(&eventID); err != nil {
+					return err
+				}
+				if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_events", map[string]any{"id": eventID}); err != nil {
 					return err
 				}
 			}
@@ -222,8 +269,15 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 			`INSERT INTO disk_metadata (identity_key, status) VALUES (?, 'not_seen') ON CONFLICT (identity_key) DO UPDATE SET status = CASE WHEN disk_metadata.status = 'active' THEN 'not_seen' ELSE disk_metadata.status END`, k); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'not_seen', ?)`, stamp, k, agentID); err != nil {
+		if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_metadata", map[string]any{"identity_key": k}); err != nil {
+			return err
+		}
+		var eventID int64
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'not_seen', ?) RETURNING id`, stamp, k, agentID).Scan(&eventID); err != nil {
+			return err
+		}
+		if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_events", map[string]any{"id": eventID}); err != nil {
 			return err
 		}
 	}
@@ -255,7 +309,21 @@ func (h *Hub) recordDisks(ctx context.Context, agentID string, reported []*agent
 	}
 	// A disk that cannot be identified is only tracked where it is: when its
 	// slot is gone, so is the record.
+	if err := storage.RecordWhereDeletes(ctx, tx, opts, "disks", []string{"identity_key"}, `agent_id = ? AND identifiable = 0 AND present = 0`, agentID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM disks WHERE agent_id = ? AND identifiable = 0 AND present = 0`, agentID); err != nil {
+		return err
+	}
+	for _, k := range uncontested {
+		if err := storage.RecordRowUpsert(ctx, tx, opts, "disks", map[string]any{"identity_key": k}); err != nil {
+			return err
+		}
+	}
+	if err := storage.RecordWhereUpserts(ctx, tx, opts, "disks", []string{"identity_key"}, `agent_id = ?`, agentID); err != nil {
+		return err
+	}
+	if err := storage.RecordWhereDeletes(ctx, tx, opts, "disk_moves", []string{"id"}, `id <= (SELECT MAX(id) FROM disk_moves) - ?`, maxMoves); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM disk_moves WHERE id <= (SELECT MAX(id) FROM disk_moves) - ?`, maxMoves); err != nil {

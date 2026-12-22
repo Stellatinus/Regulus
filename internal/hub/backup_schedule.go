@@ -105,9 +105,19 @@ func (h *Hub) setting(ctx context.Context, key string) (string, bool, error) {
 }
 
 func (h *Hub) putSetting(ctx context.Context, key, value string) error {
-	_, err := h.db.ExecContext(ctx,
-		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
-	return err
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "settings", map[string]any{"key": key}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (h *Hub) backupSchedule(ctx context.Context) (BackupSchedule, error) {
