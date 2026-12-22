@@ -134,7 +134,7 @@ func TestReplicationInitialSnapshotIncrementalResyncChecksumsAndRestarts(t *test
 	if !errors.Is(err, ErrResyncNeeded) {
 		t.Fatalf("expected ErrResyncNeeded on log gap, got %v", err)
 	}
-	seq, err = client.ResyncSnapshot(ctx, standbyDB)
+	_, err = client.ResyncSnapshot(ctx, standbyDB)
 	if err != nil {
 		t.Fatalf("gap ResyncSnapshot: %v", err)
 	}

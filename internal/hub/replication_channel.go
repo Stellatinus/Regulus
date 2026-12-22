@@ -520,7 +520,7 @@ func toProtoChecksums(sums []storage.TableSum) []*agentv1.TableChecksum {
 func dbTypeFor(db *sql.DB) string {
 	if db != nil {
 		t := reflect.TypeOf(db.Driver())
-		for t != nil && t.Kind() == reflect.Ptr {
+		for t != nil && t.Kind() == reflect.Pointer {
 			t = t.Elem()
 		}
 		if t != nil {
