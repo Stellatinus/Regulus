@@ -1,6 +1,6 @@
 import type { Agent, AutomatedAnalysis } from "../../api";
 import { useT, type MessageKey } from "../../i18n";
-import { Button, Availability, Field, FormGrid, Input, Notice, Select } from "../../components";
+import { Button, Availability, Field, FormGrid, Input, Notice, Select, Text, Hint, Row } from "../../components";
 import type { Builder } from "./useBuilder";
 
 // The left column of the builder: the name, the server, the repository with
@@ -39,20 +39,20 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
           />
         </Field>
       </FormGrid>
-      <p id="auto-name-hint" className="hint" style={{ margin: 0 }}>
+      <Hint id="auto-name-hint" flush>
         {t("apps.custom.nameHint")}
-      </p>
+      </Hint>
       <Field id="auto-desc" label={t("apps.automated.description")}>
         <Input type="text" value={b.description} placeholder={t("apps.automated.description.hint")} onChange={(e) => b.setDescription(e.target.value)} />
       </Field>
 
       <div className="editor-step-card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-          <strong style={{ fontSize: 13 }}>{t("apps.automated.github")}</strong>
-          <Button variant="cta" style={{ height: 31, padding: "0 11px" }} disabled={busy || repo.trim() === ""} aria-busy={working === "analyze"} onClick={() => void b.analyze()}>
+        <Row align="center" justify="between" gap={8} wrap>
+          <Text as="strong" size={13}>{t("apps.automated.github")}</Text>
+          <Button variant="cta" size="short" disabled={busy || repo.trim() === ""} aria-busy={working === "analyze"} onClick={() => void b.analyze()}>
             {working === "analyze" ? t("apps.automated.analyzing") : t("apps.automated.analyze")}
           </Button>
-        </div>
+        </Row>
         <Field id="auto-repo" label={t("apps.automated.url")}>
           <Input mono type="text" value={repo} placeholder="https://github.com/owner/project" spellCheck={false} autoComplete="off" onChange={(e) => b.setRepo(e.target.value)} />
         </Field>
@@ -64,27 +64,27 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
             <Input mono type="text" value={b.folder} placeholder={t("apps.automated.folder.hint")} spellCheck={false} onChange={(e) => b.setFolder(e.target.value)} />
           </Field>
         </FormGrid>
-        <p role="note" className="notice" style={{ margin: 0 }}>
+        <Notice kind="info" box as="p" role="note" flush>
           <strong>{t("apps.automated.publicOnly")}</strong> {t("apps.automated.publicOnly.body")}
-        </p>
+        </Notice>
       </div>
 
       {analysis && (
         <div className="editor-step-card" aria-label={t("apps.automated.found")}>
           <span className="form-label">{t("apps.automated.found")}</span>
-          <p className="muted" style={{ margin: 0, fontSize: 12 }}>
+          <Text as="p" tone="muted" size={12} flush>
             {t("apps.automated.source", { repo: `${analysis.source.owner}/${analysis.source.repo}`, ref: analysis.source.ref, files: analysis.source.files.join(", ") })}
-          </p>
+          </Text>
           <ul className="automated-components">
             {analysis.components.map((c) => (
               <li key={c.service}>
-                <strong className="mono">{c.service}</strong>
-                {c.image ? <span className="mono"> · {c.image}</span> : <span className="muted"> · {t("apps.automated.noImage")}</span>}
-                <span className="muted">
+                <Text as="strong" mono>{c.service}</Text>
+                {c.image ? <Text mono> · {c.image}</Text> : <Text tone="muted"> · {t("apps.automated.noImage")}</Text>}
+                <Text tone="muted">
                   {" "}
                   · {t("apps.automated.counts", { ports: c.ports.length, volumes: c.volumes.length })}
                   {c.depends_on.length > 0 ? ` · ${t("apps.automated.dependsOn", { list: c.depends_on.join(", ") })}` : ""}
-                </span>
+                </Text>
               </li>
             ))}
           </ul>
@@ -103,7 +103,7 @@ export function SourceStep({ b, servers }: { b: Builder; servers: Agent[] }) {
 
       {/* Hybrid mode: drawn by the design, not active (the build-or-release question, #815). */}
       <div className="alpha-overlay-box">
-        <strong style={{ fontSize: 13, color: "var(--ink)" }}>{t("apps.automated.hybrid")}</strong>
+        <Text as="strong" size={13} tone="ink">{t("apps.automated.hybrid")}</Text>
         <Availability state="alpha" reason={`${t("apps.automated.hybrid.pill")}. ${t("apps.automated.hybrid.body")}`} />
         {analysis?.components.some((c) => c.image_resolution?.status === "no_image") && <Notice kind="warn">{t("apps.automated.hybrid.noImage")}</Notice>}
         <fieldset className="availability-locked" disabled>

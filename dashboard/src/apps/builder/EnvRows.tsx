@@ -1,5 +1,5 @@
 import { useT } from "../../i18n";
-import { Button, Checkbox, Input } from "../../components";
+import { Button, Checkbox, Input, Text } from "../../components";
 import type { Row } from "./helpers";
 
 // The small controls every settings row of the builder shares: the flag for
@@ -15,7 +15,7 @@ export function PrivateFlag({ row, patch }: { row: Row; patch: (id: string, chan
 export function RemoveButton({ row, remove }: { row: Row; remove: (r: Row) => void }) {
   const t = useT();
   return (
-    <Button variant="action" style={{ padding: "4px 7px", color: "var(--rose-ink)" }} aria-label={t("apps.automated.remove", { name: row.key || row.id })} onClick={() => remove(row)}>
+    <Button variant="action" size="icon" tone="rose" aria-label={t("apps.automated.remove", { name: row.key || row.id })} onClick={() => remove(row)}>
       ✕
     </Button>
   );
@@ -36,5 +36,5 @@ export function DescribeInput({ row, patch }: { row: Row; patch: (id: string, ch
 }
 
 export function ServiceLabel({ row, multi }: { row: Row; multi: boolean }) {
-  return multi && row.service ? <span className="muted"> · {row.service}</span> : null;
+  return multi && row.service ? <Text tone="muted"> · {row.service}</Text> : null;
 }

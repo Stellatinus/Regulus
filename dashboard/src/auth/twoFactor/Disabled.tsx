@@ -51,9 +51,9 @@ export function Disabled({ mandatory, onEnabled }: { mandatory: boolean; onEnabl
           control={<Switch id="two-factor-switch" label={t("account.twoFactor.switch")} checked={asked || mandatory} onChange={(on) => setAsked(on)} />}
         />
         {mandatory ? (
-          <p role="status" className="note warn">
+          <Notice kind="warn" look="note">
             {t("account.twoFactor.mandatoryNotice")}
-          </p>
+          </Notice>
         ) : (
           <p>{t("account.twoFactor.intro")}</p>
         )}

@@ -3,7 +3,7 @@ import { displayName, lastContact, statusLabel } from "../AgentList";
 import { can, fetchPluginUIs, PLUGINS_CHANGED_EVENT, type Agent, type PluginUI } from "../api";
 import { useSession } from "../session";
 import { FILES_PERMISSION } from "../access";
-import { Button, SegmentedTabs, StatusBadge } from "../components";
+import { Button, SegmentedTabs, StatusBadge, Text, Box } from "../components";
 import { daysLeft } from "../CertificateBanner";
 import { General } from "./general";
 import { PowerButtons } from "../NodePower";
@@ -114,7 +114,7 @@ export function NodeWindow({
           <div className={`node-logo role-icon-box role-${type}`}>
             <NodeIcon type={type} size={28} />
           </div>
-          <div style={{ minWidth: 0 }}>
+          <Box shrink>
             <div className="node-title-row">
               <h2 id="server-heading" className="node-name">
                 {displayName(agent)}
@@ -131,15 +131,15 @@ export function NodeWindow({
             <div className="node-sub-row">
               {agent.hostname && (
                 <>
-                  <span className="mono">{agent.hostname}</span>
+                  <Text mono>{agent.hostname}</Text>
                   <span aria-hidden="true">·</span>
                 </>
               )}
               <span>
-                {t("servers.fact.lastContact")}: <strong style={{ color: "var(--ink)", fontWeight: 500 }}>{lastContact(agent, t)}</strong>
+                {t("servers.fact.lastContact")}: <Text as="strong" tone="ink" weight={500}>{lastContact(agent, t)}</Text>
               </span>
             </div>
-          </div>
+          </Box>
         </div>
         <div className="node-head-right">
           <Button className="node-edit" aria-label={t("nodes.edit.open")} title={t("nodes.edit.open")} onClick={() => setEditing(true)}>

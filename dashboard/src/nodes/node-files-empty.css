@@ -1,0 +1,148 @@
+/* The empty state of the file editor. */
+.code-editor-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px;
+  color: var(--faint);
+  text-align: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.code-editor-empty strong {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.node-access-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.edit-dialog {
+  width: min(520px, 92vw);
+  max-height: 88vh;
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  border-radius: 20px;
+  box-shadow: var(--shadow-pop);
+}
+
+.edit-dialog h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.type-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.type-option:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+
+.type-option[aria-pressed="true"] {
+  background: var(--line);
+  border-color: var(--line-3);
+  color: var(--ink);
+}
+
+.type-option .role-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dialog-actions.flush {
+  margin-top: 0;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.settings-row p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-row label {
+  margin: 0;
+  color: var(--ink);
+}
+
+input.switch[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--line-2);
+  border: 1px solid var(--line-2);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease;
+}
+
+input.switch[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: transform 0.18s ease;
+}
+
+input.switch[type="checkbox"]:checked {
+  background: var(--accent-mesh);
+  border-color: var(--accent-mesh);
+}
+
+input.switch[type="checkbox"]:checked::after {
+  transform: translateX(18px);
+  background: #fff;
+}

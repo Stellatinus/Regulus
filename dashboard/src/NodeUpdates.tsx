@@ -27,7 +27,7 @@ import {
 } from "./api";
 import { needsUpdate, versionNote } from "./AgentList";
 import { formatAgo } from "./format";
-import { Button, Notice, StatusBadge } from "./components";
+import { Button, Notice, StatusBadge, Text, Dot } from "./components";
 import { useT } from "./i18n";
 import { useConnection } from "./live";
 import { useSession } from "./session";
@@ -38,6 +38,9 @@ import { AptCard } from "./updates/AptCard";
 import { MeshCard } from "./updates/MeshCard";
 import type { ServerRow } from "./updates/rows";
 import { errorMessage } from "./useApiList";
+
+// Over 300 lines on purpose: the node's Updates part. The job, its polling and the package
+// choice are one state that the apt card, its steps and its dialogs read.
 
 const POLL_MS = 2000;
 const IDLE_POLL_MS = 5000;
@@ -443,6 +446,7 @@ function AptSteps({
       {running && (
         <div className="update-progress-box">
           <div className={live ? "progress-track" : "progress-track indeterminate"}>
+            {/* The width is the computed percent. */}
             <div
               className="progress-fill"
               style={live ? { background: "var(--accent-apt)", width: `${percent}%` } : { background: "var(--accent-apt)" }}
@@ -470,16 +474,16 @@ function AptSteps({
               : "updated";
           return (
             <li key={p.name} className={`apt-step ${state}`}>
-              <span className="mono">{p.name}</span>
-              <span className="muted mono">
+              <Text mono>{p.name}</Text>
+              <Text tone="muted" mono>
                 {p.old_version} → {p.new_version}
-              </span>
+              </Text>
               <span className="apt-step-state">{t(`nodes.updates.steps.${state}` as "nodes.updates.steps.waiting")}</span>
             </li>
           );
         })}
         {packages.length > shown.length && (
-          <li className="muted">{t("updates.apt.more", { count: packages.length - shown.length })}</li>
+          <Text as="li" tone="muted">{t("updates.apt.more", { count: packages.length - shown.length })}</Text>
         )}
       </ul>
       {mine?.status === "failed" && <p role="alert" className="update-desc">{mine.message}</p>}
@@ -567,7 +571,7 @@ function SystemCard({
       <div className="update-card-head">
         <div>
           <div className="update-title-row">
-            <span className="dot-indicator" style={{ background: "var(--accent-ubuntu)" }} />
+            <Dot color="var(--accent-ubuntu)" />
             <span className="update-title">{t("nodes.updates.system.title")}</span>
             {rebootRequired ? <StatusBadge variant="pill" tone="warn">{t("updates.apt.pill.reboot")}</StatusBadge> : <StatusBadge variant="pill" tone="ok">{system || "?"}</StatusBadge>}
           </div>
@@ -610,7 +614,7 @@ function ReadOnly({ agent, online }: { agent: Agent; online: boolean }) {
           <div className="update-card-head">
             <div>
               <div className="update-title-row">
-                <span className="dot-indicator" style={{ background: "var(--accent-mesh)" }} />
+                <Dot color="var(--accent-mesh)" />
                 <span className="update-title">{t("nodes.updates.mesh")}</span>
                 <StatusBadge variant="pill" tone={behind ? "mesh" : "ok"}>{agent.version || t("nodes.badge.noVersion")}</StatusBadge>
               </div>

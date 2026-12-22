@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { HostCheck, needsInstaller, useUpdateStatus } from "../updates";
 import { fetchUpdates, repairHost } from "../api";
-import { Button, Card, Notice } from "../components";
+import { Button, Card, Notice, Text } from "../components";
 import { useT } from "../i18n";
 
 // InstallTab is "Installation check" of Settings, in Regulus system: what this
@@ -33,9 +33,9 @@ export function InstallTab() {
     >
       {error && <Notice kind="error">{error}</Notice>}
       {checkedAt && !busy && !error && (
-        <p className="muted" role="status">
+        <Text as="p" tone="muted" role="status">
           {t("settings.check.at", { time: checkedAt.toLocaleTimeString() })}
-        </p>
+        </Text>
       )}
       {status === null && !error && <Notice kind="info">{t("updates.loading")}</Notice>}
       {status !== null && !hasFindings && (

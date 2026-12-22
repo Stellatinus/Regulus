@@ -46,6 +46,7 @@ export function TerminalGrid({ agent, layout, made, shown, mainCount, selectedId
               className={`term-pane${id === selectedId && view === "shared" && shown.length > 1 ? " active" : ""}`}
               hidden={!visible}
               data-terminal={tm.name}
+              // The place of a terminal in the grid is computed from the view.
               style={visible ? { order: at, gridColumn: view === "shared" && shown.length === 3 && at === 2 ? "1 / -1" : undefined } : undefined}
               onMouseDown={() => onSelect(id)}
             >

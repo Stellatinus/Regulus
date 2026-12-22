@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { disableTwoFactor, renewRecoveryCodes, type TwoFactorStatus } from "../../api";
-import { Button, Field, Input, Notice, SecurityMeter, Switch } from "../../components";
+import { Button, Field, Input, Notice, SecurityMeter, Switch, Text, Row } from "../../components";
 import { useT } from "../../i18n";
 import { errorMessage } from "../../useApiList";
 
@@ -70,17 +70,17 @@ export function Enabled({
         {t("account.twoFactor.codesLeft")} <strong>{status.recovery_codes_left}</strong>
       </p>
       {status.recovery_codes_left <= FEW_CODES_LEFT && (
-        <p role="alert" className="note warn">
+        <Notice kind="warn" look="note" role="alert">
           {t("account.twoFactor.runningOut")}
-        </p>
+        </Notice>
       )}
       {action === "" ? (
-        <p className="row-actions">
+        <Row actions as="p">
           <Button onClick={() => setAction("renew")}>
             {t("account.twoFactor.makeNew")}
           </Button>
-          {status.mandatory && <span className="muted">{t("account.twoFactor.cannotTurnOff")}</span>}
-        </p>
+          {status.mandatory && <Text tone="muted">{t("account.twoFactor.cannotTurnOff")}</Text>}
+        </Row>
       ) : (
         <form onSubmit={(e) => void submit(e)}>
           <p>
@@ -96,14 +96,14 @@ export function Enabled({
             <Input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="one-time-code" />
           </Field>
           {error && <Notice kind="error">{error}</Notice>}
-          <p className="row-actions">
+          <Row actions as="p">
             <Button type="submit" disabled={busy}>
               {action === "renew" ? t("account.twoFactor.makeNew") : t("account.twoFactor.turnOffShort")}
             </Button>
             <Button onClick={close}>
               {t("account.twoFactor.cancel")}
             </Button>
-          </p>
+          </Row>
         </form>
       )}
     </>

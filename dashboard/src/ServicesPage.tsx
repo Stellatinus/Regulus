@@ -5,7 +5,7 @@ import { PluginsPage } from "./PluginsPage";
 import { StorePage } from "./store";
 import { useTab } from "./route";
 import { useCan } from "./session";
-import { Availability, SegmentedTabs } from "./components";
+import { Availability, PageHeader, SegmentedTabs } from "./components";
 
 // ServicesPage is the Services section of the dock: what runs on the mesh for
 // you (plugins, and later apps) and the store to get more. Two tabs, in the
@@ -34,21 +34,23 @@ export function ServicesPage() {
   );
   return (
     <section aria-labelledby="services-heading">
-      <div className="section-header services-header">
-        <div>
-          <h2 id="services-heading">{t("services.title")}</h2>
-          <p>{t("services.subtitle")}</p>
-        </div>
-        <SegmentedTabs
-          kind="links"
-          label={t("services.tabs")}
-          value={store ? "store" : "installed"}
-          items={[
-            { id: "installed", label: t("services.tab.installed"), href: "#/plugins" },
-            { id: "store", label: t("services.tab.store"), href: "#/plugins/store" },
-          ]}
-        />
-      </div>
+      <PageHeader
+        className="services-header"
+        id="services-heading"
+        title={t("services.title")}
+        subtitle={t("services.subtitle")}
+        actions={
+          <SegmentedTabs
+            kind="links"
+            label={t("services.tabs")}
+            value={store ? "store" : "installed"}
+            items={[
+              { id: "installed", label: t("services.tab.installed"), href: "#/plugins" },
+              { id: "store", label: t("services.tab.store"), href: "#/plugins/store" },
+            ]}
+          />
+        }
+      />
       {store ? (
         <StorePage />
       ) : (

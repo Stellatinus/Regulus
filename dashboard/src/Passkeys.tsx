@@ -88,9 +88,9 @@ export function Passkeys() {
       {load.kind === "ready" && load.status.available && (
         <>
           {load.status.requires_passkey && (
-            <p className="note warn">
+            <Notice kind="warn" look="note" role="none">
               {load.status.passkeys.length === 0 ? t("account.passkeys.required") : t("account.passkeys.requiredKeep")}
-            </p>
+            </Notice>
           )}
           {load.status.passkeys.length === 0 ? (
             <p>{t("account.passkeys.empty")}</p>

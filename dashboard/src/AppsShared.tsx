@@ -1,5 +1,6 @@
 import { ApiError, apiErrorText, type AppsCheck, type AppsFinding, type AppsVolumeUse } from "./api";
 import { useT, type MessageKey } from "./i18n";
+import { Notice, Text } from "./components";
 
 // What the Apps panel and the builder of automated apps share: how long to wait for
 // the helper, the texts of a refusal and of a finding, and the result of a check.
@@ -117,9 +118,9 @@ export function volumeText(t: T, v: AppsVolumeUse): string {
 export function CheckResult({ t, result }: { t: T; result: AppsCheck }) {
   return (
     <div className="apps-check">
-      <p role="status" className={result.ok ? "" : "notice error"}>
+      <Notice kind={result.ok ? "success" : "error"} box={!result.ok} as="p" role="status">
         {result.ok ? t("apps.custom.accepted") : t("apps.custom.refused")}
-      </p>
+      </Notice>
       {result.findings.length > 0 && (
         <ul className="apps-findings">
           {result.findings.map((f, i) => (
@@ -132,7 +133,7 @@ export function CheckResult({ t, result }: { t: T; result: AppsCheck }) {
       {result.ok && (
         <>
           <p>{t("apps.custom.willRun")}</p>
-          <dl className="mono">
+          <Text as="dl" mono>
             <dt>{t("apps.custom.images")}</dt>
             <dd>{result.summary.images.join(", ")}</dd>
             <dt>{t("apps.custom.ports")}</dt>
@@ -143,7 +144,7 @@ export function CheckResult({ t, result }: { t: T; result: AppsCheck }) {
                 <dd>{result.summary.volumes.map((v) => volumeText(t, v)).join("; ")}</dd>
               </>
             )}
-          </dl>
+          </Text>
         </>
       )}
     </div>

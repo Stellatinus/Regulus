@@ -7,7 +7,7 @@ import { enableRemoteAgents, fetchAgentListener, type AgentListener } from "../a
 import { useT } from "../i18n";
 import { useRoster } from "../live";
 import { useCan } from "../session";
-import { Availability, Button, Notice, Field, Input } from "../components";
+import { Availability, Button, Notice, Field, Input, Text, Card } from "../components";
 import { errorMessage } from "../useApiList";
 import { AddServer } from "./AddServer";
 
@@ -128,24 +128,23 @@ function RemoteAgentsOff({
   };
 
   return (
-    <section className="panel" aria-labelledby="remote-agents-heading">
-      <h3 id="remote-agents-heading">{t("servers.remoteOff.title")}</h3>
+    <Card as="section" variant="panel" headingId="remote-agents-heading" title={t("servers.remoteOff.title")}>
       <p>{t("servers.remoteOff.intro")}</p>
       {listener.editable ? (
         <form onSubmit={(e) => void turnOn(e)}>
           <Field label={t("servers.remoteOff.portLabel")}>
             <Input value={port} onChange={(e) => setPort(e.target.value.trim())} inputMode="numeric" autoComplete="off" />
           </Field>
-          {!valid && <p className="muted">{t("servers.remoteOff.portHint")}</p>}
+          {!valid && <Text as="p" tone="muted">{t("servers.remoteOff.portHint")}</Text>}
           {error && <Notice kind="error">{error}</Notice>}
           <Button type="submit" disabled={busy || !valid}>
             {t("servers.remoteOff.turnOn")}
           </Button>
-          <p className="muted">{t("servers.remoteOff.turnOnNote")}</p>
+          <Text as="p" tone="muted">{t("servers.remoteOff.turnOnNote")}</Text>
         </form>
       ) : (
         <Availability state="unavailable" reason={t("servers.remoteOff.inConfig")} />
       )}
-    </section>
+    </Card>
   );
 }

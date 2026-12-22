@@ -1,0 +1,9 @@
+/* The picture of an account in its profile dialog. */
+.profile-picture {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin-top: 12px;
+  border-radius: 50%;
+  object-fit: cover;
+}

@@ -1,21 +1,29 @@
 // @ts-expect-error the dashboard has no Node type definitions; vitest runs in Node
 import { readdirSync, readFileSync } from "node:fs";
 
-// folderCss is the files of a folder in the order of its index.css. It fails when
-// a file in the folder is not imported (it would never load) or an import has no file.
-function folderCss(dir: string): string {
-  const index = readFileSync(`${dir}/index.css`, "utf8") as string;
-  const imported = [...index.matchAll(/@import "\.\/([\w-]+\.css)";/g)].map((m) => m[1]);
-  const present = (readdirSync(dir) as string[]).filter((f) => f.endsWith(".css") && f !== "index.css").sort();
-  if (JSON.stringify([...imported].sort()) !== JSON.stringify(present)) {
-    throw new Error(`${dir}/index.css imports ${imported.join(", ")} but the folder has ${present.join(", ")}`);
+// The stylesheets of the dashboard in the order they load: the imports of
+// src/styles/index.css, which has two parts (the shared styles, then the shell,
+// the nodes and the pages). It fails when a .css file anywhere under src/ is not
+// imported (it would never load) or an import has no file. fonts.css is loaded
+// by main.tsx on its own.
+const SECOND_PART = "/* == The shell";
+
+function part(n: 0 | 1): string {
+  const index = readFileSync("src/styles/index.css", "utf8") as string;
+  const imports = (text: string) => [...text.matchAll(/@import "([^"]+\.css)";/g)].map((m) => new URL(m[1], "file:///src/styles/").pathname.slice(1));
+  const imported = imports(index);
+  const present = (readdirSync("src", { recursive: true }) as string[])
+    .filter((f) => f.endsWith(".css") && f !== "fonts.css" && f !== "styles/index.css")
+    .map((f) => `src/${f}`);
+  const missing = present.filter((f) => !imported.includes(f));
+  const gone = imported.filter((f) => !present.includes(f));
+  if (missing.length || gone.length) {
+    throw new Error(`src/styles/index.css: not imported: ${missing.join(", ") || "none"}; imported but not there: ${gone.join(", ") || "none"}`);
   }
-  return imported.map((f) => readFileSync(`${dir}/${f}`, "utf8") as string).join("\n");
+  const at = index.indexOf(SECOND_PART);
+  if (at < 0) throw new Error("src/styles/index.css: the line between its two parts is gone");
+  return imports(n === 0 ? index.slice(0, at) : index.slice(at)).map((f) => readFileSync(f, "utf8") as string).join("\n");
 }
 
-// shellCss is the whole of what used to be shell.css: the files of src/shell/.
-export const shellCss = (): string => folderCss("src/shell");
-
-// stylesCss is the whole of what used to be styles.css: the tokens, the base
-// elements and the shared pieces of src/styles/.
-export const stylesCss = (): string => folderCss("src/styles");
+export const stylesCss = (): string => part(0);
+export const shellCss = (): string => part(1);

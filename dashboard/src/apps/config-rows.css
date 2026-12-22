@@ -1,0 +1,65 @@
+/* The key and value rows of the app builder. */
+.config-kv-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.config-field .form-input.describe {
+  height: 32px;
+  font-size: 11.5px;
+}
+
+.personal-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.alpha-overlay-box {
+  position: relative;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(245, 158, 11, 0.32);
+  opacity: 0.56;
+  filter: saturate(0.7);
+  pointer-events: none;
+  user-select: none;
+}
+
+.alpha-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(245, 158, 11, 0.36);
+  color: var(--amber-ink);
+  font-family: var(--f-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.config-kv-row .form-input {
+  height: 34px;
+  font-size: 11.5px;
+}

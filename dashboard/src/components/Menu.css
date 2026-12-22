@@ -1,0 +1,42 @@
+/* The items and dividers of a menu. */
+.menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 0;
+  background: none;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--hover);
+}
+
+.menu-item svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.menu-item.danger,
+.menu-item.danger svg {
+  color: var(--crit);
+}
+
+.menu-item.danger:hover {
+  background: color-mix(in srgb, var(--crit) 12%, transparent);
+}
+
+.menu-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 6px 4px;
+}

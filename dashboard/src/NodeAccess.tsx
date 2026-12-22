@@ -4,7 +4,7 @@ import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api"
 import { useT } from "./i18n";
 import { useCan } from "./session";
 import { TerminalsPart } from "./nodes/terminals";
-import { Availability, Button, StatusBadge, type StatusState } from "./components";
+import { Availability, Button, StatusBadge, type StatusState, Text, Box, Row } from "./components";
 
 // The SSH terminal and the File editor of the node window, drawn as design
 // v3.2 draws them (buildNodeSshTabHtml and buildNodeFilesTabHtml in
@@ -161,10 +161,10 @@ function HttpsCard({ recheck, canSettings }: { recheck: ReactNode; canSettings: 
       <Button disabled aria-describedby="terminal-https-reason" title={t("nodes.terminal.card.httpsReason")}>
         {t("nodes.terminal.tabs.new")}
       </Button>
-      <span id="terminal-https-reason" className="muted">
+      <Text tone="muted" id="terminal-https-reason">
         {" "}
         {t("nodes.terminal.card.httpsReason")}
-      </span>
+      </Text>
     </StateCard>
   );
 }
@@ -195,8 +195,8 @@ export function FilesPart({ agent }: { agent: Agent }) {
           </div>
           <div className="upload-dropzone">
             <div>
-              <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("nodes.files.upload")}</div>
-              <div style={{ fontSize: 11, color: "var(--faint)" }}>{t("nodes.files.uploadNote")}</div>
+              <Text as="div" tone="ink" weight={600}>{t("nodes.files.upload")}</Text>
+              <Text as="div" tone="faint" size={11}>{t("nodes.files.uploadNote")}</Text>
             </div>
             <Button variant="cta" disabled>
               {t("nodes.files.uploadButton")}
@@ -205,20 +205,20 @@ export function FilesPart({ agent }: { agent: Agent }) {
         </div>
         <div className="file-editor-panel">
           <div className="file-panel-head">
-            <div style={{ minWidth: 0 }}>
-              <span className="mono" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
+            <Box shrink>
+              <Text mono size={12.5} weight={600} tone="ink">
                 {t("nodes.files.select")}
-              </span>
-              <div style={{ fontSize: 11, color: "var(--faint)", marginTop: 2 }}>{t("nodes.files.hint")}</div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              </Text>
+              <Text as="div" tone="faint" size={11} mt={2}>{t("nodes.files.hint")}</Text>
+            </Box>
+            <Row align="center" gap={8}>
               <Button variant="action" disabled>
                 {t("nodes.files.download")}
               </Button>
-            </div>
+            </Row>
           </div>
           <div className="code-editor-empty">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" style={{ opacity: 0.55 }} aria-hidden="true" focusable="false">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.55" aria-hidden="true" focusable="false">
               <path d="M3 6.5A2 2 0 0 1 5 4.5h4.2l1.8 2h8A2 2 0 0 1 21 8.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11Z" />
             </svg>
             <strong>{t("nodes.files.none")}</strong>

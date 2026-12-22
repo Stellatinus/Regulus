@@ -13,6 +13,9 @@ import { SourceList } from "./SourceList";
 import { ANSWER_DEADLINE_MS, PROGRESS_IDLE_POLL_MS, PROGRESS_POLL_MS, storeErrorText, withDeadline } from "./errors";
 import { Action, ActionNotice, KINDS, NoAnswer, STORE_INSTALL_PERMISSION, State, Working, hasUpdate, kindOf, needsApproval, offered, useDownloaded } from "./logic";
 
+// Over 300 lines on purpose: the search, the filters and the running action are one state
+// over the same list.
+
 // StorePage is the Regulus Store: the plugins the hub's sources offer, read
 // from GET /api/store. It shows only what the hub returns. Install, update and
 // remove ask the hub, which runs them through its root helper; what it answers

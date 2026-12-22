@@ -1,0 +1,5 @@
+/* ---------- widgets ---------- */
+.agent-view > select {
+  width: auto;
+  margin-bottom: 0.5rem;
+}

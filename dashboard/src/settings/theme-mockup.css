@@ -1,0 +1,36 @@
+.theme-mockup {
+  height: 68px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+}
+.theme-mockup .dots {
+  display: flex;
+  gap: 4px;
+}
+.theme-mockup .dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  opacity: 0.7;
+}
+.theme-mockup .panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.theme-mockup .pane {
+  height: 26px;
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--line-2);
+}
+.theme-mockup .pane b {
+  display: block;
+  height: 4px;
+  border-radius: 3px;
+}

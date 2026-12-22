@@ -2,11 +2,13 @@ import { useState, type ReactNode } from "react";
 import {
   Availability,
   Avatar,
+  Box,
   BentoCard,
   BentoGrid,
   BulkBar,
   Button,
   Card,
+  CatalogIcon,
   Checkbox,
   ChoiceCard,
   ChoiceGrid,
@@ -16,6 +18,7 @@ import {
   DetailsDialog,
   Dialog,
   DialogActions,
+  Dot,
   EditorAside,
   EditorBar,
   EditorPanel,
@@ -37,6 +40,7 @@ import {
   Layer,
   LogViewer,
   Modal,
+  NativeDialog,
   Notice,
   PageHeader,
   PanelBoundary,
@@ -44,6 +48,7 @@ import {
   ProfileHero,
   ProgressBar,
   Radio,
+  Row,
   RowActions,
   RowMenu,
   SecurityMeter,
@@ -51,11 +56,13 @@ import {
   Select,
   SelectBox,
   SettingRow,
+  Stack,
   StatusBadge,
   StepCard,
   Switch,
   Table,
   Tag,
+  Text,
   Textarea,
   WelcomeHero,
   WidgetGroup,
@@ -70,12 +77,30 @@ export interface ComponentExample {
 
 const noop = () => {};
 
+function NativeDialogPreview() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open Native Dialog</Button>
+      {open && (
+        <Layer>
+          <NativeDialog labelledBy="ex-native" onClose={() => setOpen(false)} onSubmit={(e) => { e.preventDefault(); setOpen(false); }}>
+            <h2 id="ex-native">Native dialog</h2>
+            <Button type="submit">OK</Button>
+          </NativeDialog>
+        </Layer>
+      )}
+    </>
+  );
+}
+
 function DialogsPreview() {
   const [open, setOpen] = useState(false);
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
       <Button onClick={() => setOpen(true)}>Open Dialog Preview</Button>
       <DialogActions><Button onClick={noop}>Action</Button></DialogActions>
+      <NativeDialogPreview />
       {open && (
         <Layer>
           <Modal labelId="ex-modal" onClose={() => setOpen(false)}>
@@ -241,7 +266,7 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
   },
   {
     name: "Dialogs & Modals",
-    exports: ["Dialog", "DialogActions", "Modal", "DetailsDialog", "Layer"],
+    exports: ["Dialog", "DialogActions", "Modal", "DetailsDialog", "Layer", "NativeDialog"],
     render: () => <DialogsPreview />,
   },
   {
@@ -351,6 +376,22 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
         ]}
         empty="No logs"
       />
+    ),
+  },
+  {
+    name: "Layout & Text",
+    exports: ["Box", "Row", "Stack", "Text", "Dot", "CatalogIcon"],
+    render: () => (
+      <Stack gap={8}>
+        <Row gap={8} align="center">
+          <Dot color="var(--accent-mesh)" />
+          <Text mono>web-1</Text>
+          <Text tone="muted" small>a quiet note</Text>
+        </Row>
+        <Box mt={4}>
+          <CatalogIcon name="Disks" color="#38bdf8" />
+        </Box>
+      </Stack>
     ),
   },
 ];

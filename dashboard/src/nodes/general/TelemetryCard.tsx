@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import type { MetricCard } from "../../telemetry";
 import { caption, netValue, readings, type Latest } from "./readings";
 import { Sparkline } from "./Sparkline";
+import { Text } from "../../components";
 
 const CARD_LABEL = { cpu: "nodes.metric.cpu", ram: "nodes.metric.ram", disk: "nodes.metric.disk", net: "nodes.metric.net" } as const;
 
@@ -25,7 +26,7 @@ export function TelemetryCard({ card, agent, online, latest }: { card: MetricCar
       </div>
       <div className="telemetry-sub">
         <span>{caption(card, agent, latest, t)}</span>
-        {card.urgent && online ? <span style={{ color: "var(--warn)" }}>{t("nodes.metric.high")}</span> : <span>{t("nodes.metric.live")}</span>}
+        {card.urgent && online ? <Text tone="warn">{t("nodes.metric.high")}</Text> : <span>{t("nodes.metric.live")}</span>}
       </div>
     </div>
   );

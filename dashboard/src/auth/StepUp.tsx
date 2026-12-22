@@ -3,7 +3,6 @@ import {
   useRef,
   useState,
   type FormEvent,
-  type KeyboardEvent,
 } from "react";
 import {
   ApiError,
@@ -12,7 +11,7 @@ import {
   setReauthHandler,
 } from "../api";
 import { useT } from "../i18n";
-import { Button, Hint, Layer, Notice, Field, Input, Select } from "../components";
+import { Button, Hint, Layer, Notice, Field, Input, Select, Row, NativeDialog } from "../components";
 
 const DURATION_PRESETS = [300, 900, 1800, 3600, 14400, 28800, 43200] as const;
 
@@ -58,7 +57,6 @@ export function StepUp({
     promise: Promise<boolean>;
     resolve: (ok: boolean) => void;
   } | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   // The element that had the focus when the dialog opened gets it back.
   const opener = useRef<HTMLElement | null>(null);
   const showDuration = stepUpMaxSeconds === 0 || stepUpMaxSeconds > 300;
@@ -100,29 +98,6 @@ export function StepUp({
     if (back?.isConnected) back.focus();
   };
 
-  // Tab and Shift+Tab stay inside the dialog; Escape closes it.
-  const keys = (e: KeyboardEvent<HTMLDialogElement>) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      finish(false);
-      return;
-    }
-    if (e.key !== "Tab" || !dialog.current) return;
-    const items = Array.from(
-      dialog.current.querySelectorAll<HTMLElement>("input, select, button"),
-    ).filter((el) => !(el as HTMLInputElement).disabled);
-    if (items.length === 0) return;
-    const first = items[0];
-    const last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -148,77 +123,55 @@ export function StepUp({
     );
   };
 
-  // A native modal dialog goes in the browser's top layer, above every other
-  // element whatever its z-index, and above a modal dialog opened earlier (the
-  // store's detail window, for one): a div with a z-index of its own was
-  // covered by it, and the password could not be typed.
-  useEffect(() => {
-    const d = dialog.current;
-    if (!open || !d || d.open) return;
-    if (typeof d.showModal === "function") d.showModal();
-    else d.setAttribute("open", ""); // no top layer to use (an old browser, jsdom)
-    d.querySelector<HTMLInputElement>("input")?.focus();
-  }, [open]);
-
   if (!open) return null;
   // In a Layer of its own: a window opened before it (the node window, for the
   // terminal) makes the rest of the page inert, and the dialog must stay usable.
   return (
     <Layer>
-      <dialog
-        className="modal"
-        aria-labelledby="step-up-heading"
-        ref={dialog}
-        onKeyDown={keys}
-        onCancel={(e) => {
-          e.preventDefault(); // Escape: finish() closes it
-          finish(false);
-        }}
-      >
-        <form onSubmit={submit}>
-          <h2 id="step-up-heading">{t("auth.stepUp.title")}</h2>
-          <p>{t("auth.stepUp.intro")}</p>
-          <Field label={t("auth.stepUp.password")} required>
-            <Input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              autoFocus
-            />
-          </Field>
-          {askCode && (
-            <>
-              <Field label={t("auth.stepUp.code")} required>
-                <Input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  autoComplete="one-time-code"
-                />
-              </Field>
-              <Hint>{t("auth.stepUp.codeHint")}</Hint>
-            </>
-          )}
-          {showDuration && (
-            <Field label={t("auth.stepUp.duration")}>
-              <Select
-                value={duration}
-                onChange={(e) => setSelectedDuration(e.target.value)}
-                options={durationOptions(stepUpMaxSeconds, t)}
+      {/* The browser's own dialog, above every other element and any dialog opened earlier (the store's detail window): a div with a z-index of its own was covered by it, and the password could not be typed. */}
+      <NativeDialog labelledBy="step-up-heading" onClose={() => finish(false)} onSubmit={submit}>
+        <h2 id="step-up-heading">{t("auth.stepUp.title")}</h2>
+        <p>{t("auth.stepUp.intro")}</p>
+        <Field label={t("auth.stepUp.password")} required>
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            autoFocus
+          />
+        </Field>
+        {askCode && (
+          <>
+            <Field label={t("auth.stepUp.code")} required>
+              <Input
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                autoComplete="one-time-code"
               />
             </Field>
-          )}
-          {error && <Notice kind="error">{error}</Notice>}
-          <p className="row-actions">
-            <Button variant="primary" type="submit" disabled={busy}>
-              {t("auth.stepUp.confirm")}
-            </Button>
-            <Button onClick={() => finish(false)}>
-              {t("auth.stepUp.cancel")}
-            </Button>
-          </p>
-        </form>
-      </dialog>
+            <Hint>{t("auth.stepUp.codeHint")}</Hint>
+          </>
+        )}
+        {showDuration && (
+          <Field label={t("auth.stepUp.duration")}>
+            <Select
+              value={duration}
+              onChange={(e) => setSelectedDuration(e.target.value)}
+              options={durationOptions(stepUpMaxSeconds, t)}
+            />
+          </Field>
+        )}
+        {error && <Notice kind="error">{error}</Notice>}
+        <Row actions as="p">
+          <Button variant="primary" type="submit" disabled={busy}>
+            {t("auth.stepUp.confirm")}
+          </Button>
+          <Button onClick={() => finish(false)}>
+            {t("auth.stepUp.cancel")}
+          </Button>
+        </Row>
+      </NativeDialog>
     </Layer>
   );
 }

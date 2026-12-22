@@ -157,9 +157,9 @@ export function AuthGate({ children }: { children: (session: Session) => ReactNo
 function RecoveryNotice({ left, onClose }: { left: number; onClose: () => void }) {
   const t = useT();
   return (
-    <p role="status" className="note warn">
+    <Notice kind="warn" look="note">
       {t(left === 1 ? "auth.recovery.one" : "auth.recovery.many", { count: left })}{" "}
       <Button onClick={onClose}>{t("auth.recovery.dismiss")}</Button>
-    </p>
+    </Notice>
   );
 }

@@ -1,0 +1,7 @@
+.switch-wrap {
+  display: inline-flex;
+}
+input.switch[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Card, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState } from "./components";
+import { Button, Card, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -46,7 +46,7 @@ const STATE_HINT: Record<string, MessageKey> = {
   unmet: "plugins.state.unmetHint",
 };
 
-// The badge colour of a state (styles.css .status.*).
+// The badge colour of a state (components/StatusBadge.css .status.*).
 const STATE_CLASS: Record<string, StatusState> = {
   starting: "warn",
   running: "ok",
@@ -115,9 +115,9 @@ export function PluginsPage() {
         (!state.data.hub.enabled ? (
           <p>{t("plugins.hub.off")}</p>
         ) : state.data.hub.problem ? (
-          <p className="notice error">
+          <Notice kind="error" box as="p" role="none">
             {t("plugins.hub.problem", { problem: state.data.hub.problem })}
-          </p>
+          </Notice>
         ) : state.data.hub.plugins.length === 0 ? (
           <p>
             {t("plugins.hub.none")}{" "}
@@ -178,14 +178,14 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
     <>
       {removing && (
         <div role="status" aria-busy="true">
-          <p className="muted">{t("store.working.remove", { name: removing })}</p>
-          <p className="muted">{stepText(t, progress)}</p>
+          <Text as="p" tone="muted">{t("store.working.remove", { name: removing })}</Text>
+          <Text as="p" tone="muted">{stepText(t, progress)}</Text>
         </div>
       )}
       {notice && (
-        <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "notice error" : "muted"}>
+        <Notice kind={notice.kind === "error" ? "error" : "info"} box={notice.kind === "error"} look={notice.kind === "error" ? undefined : "muted"} as="p">
           {notice.text}
-        </p>
+        </Notice>
       )}
       <PluginGrid plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
       {asking && (
@@ -198,7 +198,7 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
           submitLabel={t("store.confirmRemove.yes", { name: asking.id })}
           onConfirm={() => void remove(asking)}
         >
-          <p className="muted">{t("plugins.remove.refusal")}</p>
+          <Text as="p" tone="muted">{t("plugins.remove.refusal")}</Text>
         </Dialog>
       )}
     </>
@@ -214,20 +214,20 @@ function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
         const hintKey = STATE_HINT[p.state];
         const hint = hintKey ? t(hintKey) : "";
         return (
-          <Card key={p.id} as="section" headingId={`plugin-${p.id}`} title={<span className="mono">{p.id}</span>}>
-            <div className="mono muted">{t("plugins.column.version")}: {p.version || "–"}</div>
+          <Card key={p.id} as="section" headingId={`plugin-${p.id}`} title={<Text mono>{p.id}</Text>}>
+            <Text as="div" tone="muted" mono>{t("plugins.column.version")}: {p.version || "–"}</Text>
             <StatusBadge state={STATE_CLASS[p.state] ?? "off"} title={hint || undefined}>
               {label ? t(label) : p.state}
             </StatusBadge>
-            <div className="muted">
+            <Text as="div" tone="muted">
               {t("plugins.column.restarts")}: {p.restarts}
               {" · "}
               {t("plugins.column.since")}: {p.since ? formatAgo(p.since, undefined, t) : "–"}
-            </div>
+            </Text>
             {p.last_error && (
               <>
                 <div className="wrap">
-                  <span className="muted">{t("plugins.column.lastError")}: </span>
+                  <Text tone="muted">{t("plugins.column.lastError")}: </Text>
                   <span>{p.last_error}</span>
                 </div>
                 <Hint>{t("plugins.ownWords")}</Hint>

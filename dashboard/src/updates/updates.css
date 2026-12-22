@@ -1,0 +1,74 @@
+/* ---------- Updates page: the design's per-server stack, with apt (#451) ----------
+   .updates-stack, .update-card and .update-run-btn are the design's (above);
+   these are the cyan APT variant, the package tags' row, and the bar that ticks servers. */
+.update-run-btn.apt {
+  background: color-mix(in srgb, var(--accent-apt) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-apt) 34%, transparent);
+  color: color-mix(in srgb, var(--accent-apt) 50%, var(--ink));
+}
+
+.update-run-btn.apt:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-apt) 24%, transparent);
+}
+
+/* Three buttons, three colours, so they do not read as the same action:
+   refresh the list = violet, upgrade all = blue (the apt accent), security only = yellow
+   like the "security" tag beside the title. */
+.update-run-btn.apt-refresh {
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.36);
+  color: var(--violet-ink-2);
+}
+
+.update-run-btn.apt-refresh:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.28);
+}
+
+.update-run-btn.apt-security {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 34%, transparent);
+  color: var(--warn);
+}
+
+.update-run-btn.apt-security:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--warn) 26%, transparent);
+}
+
+.update-run-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.update-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.tag-row {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.update-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.update-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.update-server {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

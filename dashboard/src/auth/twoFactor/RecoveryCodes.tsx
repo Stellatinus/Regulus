@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Checkbox, copyText } from "../../components";
+import { Button, Checkbox, copyText, Row, Hint } from "../../components";
 import { useT } from "../../i18n";
 
 // RecoveryCodes shows the codes once. They are the way back in when the phone
@@ -38,18 +38,18 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
           </li>
         ))}
       </ul>
-      <p className="row-actions">
+      <Row actions as="p">
         <Button onClick={copy}>
           {copied ? t("account.recovery.copied") : t("account.recovery.copy")}
         </Button>
         <Button onClick={download}>
           {t("account.recovery.download")}
         </Button>
-      </p>
+      </Row>
       {manual && (
-        <p role="status" className="hint">
+        <Hint role="status">
           {t("ui.copyManual")}
-        </p>
+        </Hint>
       )}
       <Checkbox variant="check" label={t("account.recovery.saved")} checked={saved} onChange={(e) => setSaved(e.target.checked)} />
       <Button disabled={!saved} onClick={onDone}>

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { createUser, type PasswordReset, type Role, type RoleInfo } from "../api";
 import { useT } from "../i18n";
-import { Button, CopyButton, Dialog, Field, Input, Select } from "../components";
+import { Button, CopyButton, Dialog, Field, Input, Select, Card, Row } from "../components";
 import { errorMessage } from "../useApiList";
 import { roleOptions } from "./UserTable";
 
@@ -12,17 +12,16 @@ export function ResetLink({ reset, onClose }: { reset: PasswordReset; onClose: (
   const link = `${window.location.origin}${window.location.pathname}#/reset/${reset.token}`;
 
   return (
-    <div className="panel" role="status" aria-label={t("users.resetLink.label", { name: reset.username })}>
-      <h3>{t("users.resetLink.label", { name: reset.username })}</h3>
+    <Card variant="panel" role="status" aria-label={t("users.resetLink.label", { name: reset.username })} title={t("users.resetLink.label", { name: reset.username })}>
       <p>{t("users.resetLink.text", { name: reset.username, expires: new Date(reset.expires_at).toLocaleString() })}</p>
       <Input readOnly value={link} aria-label={t("users.resetLink.input")} onFocus={(e) => e.target.select()} />
-      <p className="row-actions">
+      <Row actions as="p">
         <CopyButton text={link} label={t("users.resetLink.copy")} copiedLabel={t("users.resetLink.copied")} />
         <Button onClick={onClose}>
           {t("users.resetLink.done")}
         </Button>
-      </p>
-    </div>
+      </Row>
+    </Card>
   );
 }
 

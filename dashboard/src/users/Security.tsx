@@ -8,7 +8,7 @@ import {
   type TwoFactorPolicy,
 } from "../api";
 import { useT } from "../i18n";
-import { Button, Checkbox, Field, Hint, Notice, Select } from "../components";
+import { Button, Checkbox, Field, Hint, Notice, Select, Card, Row } from "../components";
 import { errorMessage } from "../useApiList";
 
 const STEP_UP_OPTIONS = [300, 900, 1800, 3600, 14400, 28800, 43200, 0] as const;
@@ -83,8 +83,7 @@ export function Security({ roles = [] }: { roles?: RoleInfo[] }) {
   if (!stepUpValues.includes(currentStepUp)) stepUpValues.unshift(currentStepUp);
 
   return (
-    <section aria-labelledby="security-heading" className="panel">
-      <h3 id="security-heading">{t("users.security.title")}</h3>
+    <Card as="section" variant="panel" headingId="security-heading" title={t("users.security.title")}>
       {error && <Notice kind="error">{error}</Notice>}
       {settings && (
         <>
@@ -118,7 +117,7 @@ export function Security({ roles = [] }: { roles?: RoleInfo[] }) {
                     />
                   ))}
                 </div>
-                <div className="row-actions">
+                <Row actions>
                   <Button
                     disabled={!settings.two_factor_available || settings.two_factor_policy === "all"}
                     onClick={() => void change({ two_factor_policy: "all" })}
@@ -131,7 +130,7 @@ export function Security({ roles = [] }: { roles?: RoleInfo[] }) {
                   >
                     {t("users.security.selectNone")}
                   </Button>
-                </div>
+                </Row>
               </>
             ) : (
               <Select
@@ -162,6 +161,6 @@ export function Security({ roles = [] }: { roles?: RoleInfo[] }) {
           </Field>
         </>
       )}
-    </section>
+    </Card>
   );
 }

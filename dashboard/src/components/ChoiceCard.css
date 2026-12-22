@@ -1,0 +1,48 @@
+.choice-grid {
+  display: grid;
+  gap: 12px;
+}
+.choice-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choice-card-wrap {
+  display: block;
+  min-width: 0;
+}
+.choice-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 14px;
+  text-align: left;
+  border-radius: 13px;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.choice-card strong {
+  font-size: 13px;
+}
+.choice-card span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.choice-card:hover:not(:disabled) {
+  border-color: var(--line-2);
+  background: var(--surface-2);
+}
+.choice-card.selected {
+  border-color: color-mix(in srgb, var(--accent-mesh) 52%, transparent);
+  background: color-mix(in srgb, var(--accent-mesh) 10%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-mesh) 20%, transparent);
+}
+.choice-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

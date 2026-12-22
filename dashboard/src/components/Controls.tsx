@@ -7,7 +7,7 @@ import { useFieldControl } from "./Field";
 // (the hint and the error) and its required and invalid state from the Field;
 // outside one it is a plain control, named by `aria-label`.
 //
-// Look: the V4 classes .form-input and .form-select (styles.css). A control that
+// Look: the V4 classes .form-input and .form-select (components/Field.css). A control that
 // is not full width says so with `width` (auto: as wide as its content; narrow:
 // at most 16rem) and one in a dense row with `compact`; `mono` is for a code,
 // a path, a URL.
