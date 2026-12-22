@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 )
@@ -39,10 +40,11 @@ var ErrNotEnrolled = errors.New("the agent is not enrolled")
 // Credentials identify an enrolled agent to the hub and tell it which hub to
 // trust.
 type Credentials struct {
-	AgentID string
-	Key     *ecdsa.PrivateKey
-	CertDER []byte
-	CADER   []byte
+	AgentID  string
+	Key      *ecdsa.PrivateKey
+	CertDER  []byte
+	CADER    []byte
+	StateDir string
 
 	// mu guards Key and CertDER once the agent runs: a renewal replaces the
 	// pair (renew.go) while connections made later present the new one.
@@ -84,7 +86,7 @@ func LoadCredentials(dir string) (*Credentials, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse agent certificate: %w", err)
 	}
-	c := &Credentials{AgentID: cert.Subject.CommonName, Key: key, CertDER: certBlock.Bytes, CADER: caBlock.Bytes}
+	c := &Credentials{AgentID: cert.Subject.CommonName, Key: key, CertDER: certBlock.Bytes, CADER: caBlock.Bytes, StateDir: dir}
 	c.useNext(dir)
 	return c, nil
 }
@@ -164,7 +166,14 @@ func Enroll(ctx context.Context, hubAddr, fingerprint, token, version, dir strin
 // about 15 minutes later. opts are added after these (a later option wins);
 // tests use them to shorten the keepalive.
 func (c *Credentials) Dial(hubAddr string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
-	tlsCfg, err := pki.PinnedClientTLS(pki.Fingerprint(c.CADER), nil)
+	var tlsCfg *tls.Config
+	var err error
+	if c.StateDir != "" {
+		store := noderole.NewStore(c.StateDir)
+		tlsCfg, err = pki.PinnedClientTLSWithRevocation(pki.Fingerprint(c.CADER), nil, store.IsDelegationRevoked)
+	} else {
+		tlsCfg, err = pki.PinnedClientTLS(pki.Fingerprint(c.CADER), nil)
+	}
 	if err != nil {
 		return nil, err
 	}

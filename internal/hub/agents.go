@@ -120,6 +120,10 @@ type AgentInfo struct {
 	// NodeRole is the role assigned to this node by the hub registry when
 	// SupportsClusterState is true; empty ("not reported") for older agents.
 	NodeRole string
+	// FailoverCapable is true when the agent reported in Hello that it
+	// verifies signed hub announcements and delegation revocations (#1074).
+	// False when the agent did not report it (older release).
+	FailoverCapable bool
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -176,6 +180,8 @@ type agentServer struct {
 	history *metricsHistory
 	// renew, when set, gives an agent a new certificate (RenewCertificate, #128).
 	renew func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error)
+	// pairReplication exchanges a promotion token for delegation + replication certs (#1073).
+	pairReplication func(ctx context.Context, req *agentv1.PairReplicationRequest) (*agentv1.PairReplicationResponse, error)
 	// sshEnrolled, when set, stores the SSH access an agent handed over and
 	// returns the public key to confirm to it; sshOff is told that an agent
 	// reports its SSH access off (nodessh.go). Neither is called for an
@@ -692,6 +698,7 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 			UpdateOnly:           updateOnly,
 			UpdateResult:         hello.GetUpdateResult(),
 			SupportsClusterState: hello.GetSupportsClusterState(),
+			FailoverCapable:      hello.GetFailoverCapable(),
 		},
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),

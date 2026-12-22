@@ -121,6 +121,9 @@ type Options struct {
 	// DiskUsage turns on per-disk kernel I/O counters, per-service cgroup v2
 	// I/O accounting, and approximate service directory space (diskusage.go, #151).
 	DiskUsage DiskUsageOptions
+	// PinnedCAFingerprint is the SHA-256 fingerprint of the cluster root CA,
+	// used to verify signed hub announcements and delegation revocations.
+	PinnedCAFingerprint string
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -358,6 +361,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		System:               a.system,
 		UpdateResult:         reported,
 		SupportsClusterState: true,
+		FailoverCapable:      true,
 	}}}); err != nil && !errors.Is(err, io.EOF) {
 		return false, err
 	} // on EOF the stream was closed by the hub: Recv below returns the reason
@@ -390,9 +394,17 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		a.id = welcome.GetAgentId()
 	}
 	updateOnly := welcome.GetUpdateOnly()
-	if !updateOnly && welcome.GetRole() != "" {
-		if err := a.applyClusterState(welcome.GetRole(), welcome.GetPureHub(), welcome.GetTerm(), welcome.GetHubs()); err != nil {
-			a.log.Warn("refused cluster state in Welcome", "err", err)
+	if !updateOnly {
+		if len(welcome.GetRevocations()) > 0 {
+			a.applyRevocations(welcome.GetRevocations())
+		}
+		if ann := welcome.GetAnnouncement(); ann != nil {
+			a.applySignedAnnouncement(ann)
+		}
+		if welcome.GetRole() != "" {
+			if err := a.applyClusterState(welcome.GetRole(), welcome.GetPureHub(), welcome.GetTerm(), welcome.GetHubs()); err != nil {
+				a.log.Warn("refused cluster state in Welcome", "err", err)
+			}
 		}
 	}
 	if updateOnly {
@@ -590,9 +602,15 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 				replayTick = nil
 			}
 		case msg := <-msgs:
+			if rev := msg.GetRevocation(); rev != nil {
+				a.applyRevocations([]*agentv1.SignedDelegationRevocation{rev})
+			}
+			if ann := msg.GetAnnouncement(); ann != nil {
+				a.applySignedAnnouncement(ann)
+			}
 			cmd := msg.GetCommand()
 			if cmd == nil {
-				continue // nothing else is defined for the hub to send after Welcome
+				continue
 			}
 			if au, ok := cmd.GetKind().(*agentv1.Command_ApplyUpdate); ok {
 				// Fetching takes a while; heartbeats go on meanwhile.
@@ -833,4 +851,53 @@ func (a *agent) applyClusterState(role string, pureHub bool, term uint64, pbHubs
 	}
 	_, err := noderole.NewStore(a.opts.StateDir).ApplyHubState(noderole.Role(role), pureHub, term, hubs)
 	return err
+}
+
+func (a *agent) applyRevocations(pbRevs []*agentv1.SignedDelegationRevocation) {
+	if a.opts.StateDir == "" || a.opts.PinnedCAFingerprint == "" || len(pbRevs) == 0 {
+		return
+	}
+	store := noderole.NewStore(a.opts.StateDir)
+	now := time.Now()
+	var valid []noderole.RevokedDelegation
+	for _, r := range pbRevs {
+		rev, err := pki.VerifyDelegationRevocation(&pki.SignedDelegationRevocation{
+			Payload:     r.GetPayload(),
+			Signature:   r.GetSignature(),
+			RootCertDER: r.GetRootCertDer(),
+		}, a.opts.PinnedCAFingerprint, now)
+		if err != nil {
+			a.log.Warn("refused delegation revocation", "err", err)
+			continue
+		}
+		valid = append(valid, noderole.RevokedDelegation{
+			SerialHex: rev.SerialHex,
+			Term:      rev.Term,
+		})
+	}
+	if len(valid) == 0 {
+		return
+	}
+	if _, err := store.ApplyRevocations(valid); err != nil {
+		a.log.Warn("could not store delegation revocations", "err", err)
+	}
+}
+
+func (a *agent) applySignedAnnouncement(pbAnn *agentv1.SignedHubAnnouncement) {
+	if a.opts.StateDir == "" || a.opts.PinnedCAFingerprint == "" || pbAnn == nil {
+		return
+	}
+	store := noderole.NewStore(a.opts.StateDir)
+	ann, err := pki.VerifyHubAnnouncement(&pki.SignedHubAnnouncement{
+		Payload:   pbAnn.GetPayload(),
+		Signature: pbAnn.GetSignature(),
+		Chain:     pbAnn.GetChain(),
+	}, a.opts.PinnedCAFingerprint, store.IsDelegationRevoked, time.Now())
+	if err != nil {
+		a.log.Warn("refused signed hub announcement", "err", err)
+		return
+	}
+	if _, err := store.ApplyHubAnnouncement(ann.Term, ann.HubID, ann.Addresses); err != nil {
+		a.log.Warn("refused hub announcement state update", "term", ann.Term, "hub_id", ann.HubID, "err", err)
+	}
 }

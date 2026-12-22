@@ -313,6 +313,10 @@ export const users = {
   "users.event.user_deleted": "user deleted",
   "users.event.user_disabled": "user disabled",
   "users.event.user_enabled": "user enabled",
+  "users.event.replication_token_registered": "promotion token registered",
+  "users.event.replication_paired": "redundant hub paired",
+  "users.event.replication_credentials_rotated":
+    "replication credentials rotated",
 
   // #354: the fixed forms of the detail of an audit entry.
   "users.detail.role": "role {role}",

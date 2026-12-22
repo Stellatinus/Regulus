@@ -156,6 +156,7 @@ type Hub struct {
 	// agentServerTune, if set, registers more services on the agent listener
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune func(*grpc.Server)
+	promotionTokens *promotionTokenStore
 
 	// The hub's own backups (#651, backup_schedule.go): backupSem lets one
 	// backup or restore run at a time; restartReq asks Serve to stop for the
@@ -272,23 +273,24 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 
 	h := &Hub{
-		cfg:            cfg,
-		auth:           authn,
-		fleet:          fleet.New(db, ca, authn).ReadFrom(store.Read),
-		log:            log,
-		db:             db,
-		store:          store,
-		unlockDir:      unlockDir,
-		ui:             ui,
-		agents:         newAgentServer(log),
-		stats:          &Stats{},
-		transport:      inproc.New(),
-		startedAt:      time.Now(),
-		agentKeepalive: defaultAgentKeepalive(),
-		backupSem:      make(chan struct{}, 1),
-		restartReq:     make(chan struct{}, 1),
-		backupTick:     time.Minute,
-		restartDelay:   time.Second,
+		cfg:             cfg,
+		auth:            authn,
+		fleet:           fleet.New(db, ca, authn).ReadFrom(store.Read),
+		log:             log,
+		db:              db,
+		store:           store,
+		unlockDir:       unlockDir,
+		ui:              ui,
+		agents:          newAgentServer(log),
+		promotionTokens: newPromotionTokenStore(),
+		stats:           &Stats{},
+		transport:       inproc.New(),
+		startedAt:       time.Now(),
+		agentKeepalive:  defaultAgentKeepalive(),
+		backupSem:       make(chan struct{}, 1),
+		restartReq:      make(chan struct{}, 1),
+		backupTick:      time.Minute,
+		restartDelay:    time.Second,
 	}
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
@@ -334,6 +336,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.renew = func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error) {
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
+	h.agents.pairReplication = h.pairReplication
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)
@@ -578,7 +581,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -702,6 +705,7 @@ func (h *Hub) serveAgents(addr string) (stop func(), err error) {
 	srv := grpc.NewServer(h.agentServerOptions(tlsConfig)...)
 	agentv1.RegisterAgentServiceServer(srv, h.agents)
 	agentv1.RegisterEnrollmentServiceServer(srv, enrollServer{hub: h})
+	agentv1.RegisterReplicationServiceServer(srv, replicationServer{hub: h})
 	if h.agentServerTune != nil {
 		h.agentServerTune(srv)
 	}
@@ -813,6 +817,8 @@ type Deps struct {
 	// Inventory serves the inventory of the servers (#62, inventory.system).
 	// May be nil: the endpoints then answer 404.
 	Inventory InventoryControl
+	// RedundancyPair registers a candidate hub's promotion token (#1073).
+	RedundancyPair func(ctx context.Context, by, agentID, token, keyFingerprint string) error
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -820,6 +826,8 @@ type Deps struct {
 	// from (GET /api/plugins/ui, the pages and the bridge). Empty: none.
 	PluginsDir   string
 	PluginCaller PluginCaller
+	// PureHub enforces pure-hub workload and plugin restrictions (#1076).
+	PureHub PureHubPolicy
 	// Store reads the plugin store's sources (GET /api/store). May be nil: the
 	// page then shows no source and no plugin.
 	Store StoreSource
@@ -1003,7 +1011,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "PUT /api/me/quick-commands", handler: need(auth.PermTerminalOpen, auth.RequireJSON(http.HandlerFunc(qc.put)))},
 		{pattern: "GET /api/store", handler: needAny([]string{auth.PermPluginsManage, auth.PermAppsManage}, storeHandler(d.Store, d.StoreInstaller))},
 		{pattern: "GET /api/store/progress", handler: need(auth.PermPluginsManage, storeProgressHandler(d.StoreInstaller))},
-		{pattern: "POST /api/store/plugins/{id}/install", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeInstallHandler(d.StoreInstaller))))},
+		{pattern: "POST /api/store/plugins/{id}/install", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(withPureHubPluginCheck(d.PureHub, d.Store, storeInstallHandler(d.StoreInstaller)))))},
 		{pattern: "POST /api/store/plugins/{id}/update", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeUpdateHandler(d.StoreInstaller))))},
 		{pattern: "GET /api/store/plugins/{id}/diagnosis", handler: need(auth.PermPluginsManage, storeDiagnosisHandler(d.StoreInstaller))},
 		{pattern: "POST /api/store/plugins/{id}/repair", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRepairHandler(d.StoreInstaller))))},
@@ -1011,23 +1019,25 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storePinHandler(d.StoreInstaller)))},
 		{pattern: "DELETE /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storeUnpinHandler(d.StoreInstaller)))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
-		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppInstallHandler(d.StoreApps, d.Apps))))},
+		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, storeAppInstallHandler(d.StoreApps, d.Apps)))))},
 		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat))},
 		{pattern: "GET /api/apps/runtimes", handler: need(auth.PermAppsManage, appsRuntimesHandler(d.Apps))},
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps, policy, cat)))},
-		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRuntimeInstallHandler(d.Apps))))},
+		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsRuntimeInstallHandler(d.Apps)))))},
 		{pattern: "POST /api/apps/automated/analyze", handler: need(auth.PermAppsManage, auth.RequireJSON(appsAnalyzeHandler(d.AppsSource)))},
 		{pattern: "POST /api/apps/automated/image", handler: need(auth.PermAppsManage, auth.RequireJSON(appsImageHandler(d.AppsImages)))},
 		{pattern: "POST /api/apps/automated/render", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRenderHandler(d.Apps)))},
 		{pattern: "POST /api/apps/custom/check", handler: need(auth.PermAppsManage, auth.RequireJSON(appsCheckHandler(d.Apps)))},
-		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsCustomInstallWithBind(d.Apps, d.AppsBind))))},
-		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStart)))},
+		{pattern: "POST /api/apps/custom", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsCustomInstallWithBind(d.Apps, d.AppsBind)))))},
+		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpStart))))},
 		{pattern: "POST /api/apps/{id}/stop", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStop)))},
-		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpRestart)))},
+		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpRestart))))},
 		{pattern: "PUT /api/apps/{id}/update-policy", handler: need(auth.PermAppsManage, auth.RequireJSON(appsUpdatePolicyHandler(d.Apps, policy, cat, auditApps)))},
 		{pattern: "DELETE /api/apps/{id}", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRemoveHandler(d.Apps, policy))))},
 		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins))},
+		{pattern: "POST /api/hub/pure-hub", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(pureHubSwitchHandler(d.PureHub))))},
+		{pattern: "POST /api/plugins/{id}/pure-hub-approval", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(pureHubPluginApprovalHandler(d.PureHub))))},
 		{pattern: "GET /api/plugins/ui", handler: http.HandlerFunc(pui.list)},
 		{pattern: "GET /api/plugins/{id}/ui", handler: http.HandlerFunc(pui.page)},
 		{pattern: "GET /api/plugins/{id}/module", handler: http.HandlerFunc(pui.module)},
@@ -1042,6 +1052,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "PATCH /api/agents/{id}", handler: need(auth.PermServersManage, auth.RequireJSON(http.HandlerFunc(f.rename))), needsAuth: true},
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
+		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},
 		{pattern: "GET /api/updates", handler: need(auth.PermCoreUpdate, http.HandlerFunc(u.status)), needsAuth: true},
 		{pattern: "PUT /api/updates/settings", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.settings)))), needsAuth: true},
 		{pattern: "POST /api/updates/check", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(u.check))), needsAuth: true},
@@ -1083,6 +1094,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/settings/apps-bind", handler: needAny([]string{auth.PermSettingsView, auth.PermAppsManage}, http.HandlerFunc(ab.get)), needsAuth: true},
 		{pattern: "PUT /api/settings/apps-bind", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ab.put)))), needsAuth: true},
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
+		{pattern: "GET /api/redundancy/readiness", handler: need(auth.PermSettingsView, redundancyReadinessHandler(d.Agents))},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {

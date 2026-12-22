@@ -165,6 +165,17 @@ func (in *Installer) Apply(ctx context.Context) (ApplyResult, error) {
 	if req.Action == ActionHostRepair {
 		return ApplyResult{}, in.acceptRepair(dir, req)
 	}
+	return in.ApplyRequest(ctx, req)
+}
+
+// ApplyRequest installs the staged release named in req without reading
+// request.json; it is called by Apply and by the unified root helper (#1013).
+func (in *Installer) ApplyRequest(ctx context.Context, req ApplyRequest) (ApplyResult, error) {
+	in.defaults()
+	dir := ApplyDir(in.DataDir)
+	if req.Action == ActionHostRepair {
+		return ApplyResult{}, in.acceptRepair(dir, req)
+	}
 
 	res := ApplyResult{Version: req.Version, RequestedBy: req.RequestedBy, At: in.Now().UTC()}
 	finish := func(outcome string, err error) (ApplyResult, error) {

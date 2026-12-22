@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+// Hub-to-redundant-hub replication channel (#107, #1073).
+//
+// Served on the agent listener (no new port) and gated by the certificate
+// kind "replication" (SEC-1: off until a redundant hub is paired; any other
+// certificate kind is refused before anything else).
+package regulus.agent.v1;
+
+service ReplicationService {
+  // Ping verifies channel liveness and reports the active hub's id, term,
+  // and latest replication_log sequence number.
+  rpc Ping(ReplicationPingRequest) returns (ReplicationPingResponse);
+
+  // RotateCredentials renews the redundant hub's delegation intermediate and
+  // replication channel certificate over the existing channel (#107).
+  rpc RotateCredentials(RotateCredentialsRequest) returns (RotateCredentialsResponse);
+
+  // PullLog fetches a bounded batch of replication_log entries after after_seq
+  // and acknowledges entries up to ack_seq.
+  rpc PullLog(PullLogRequest) returns (PullLogResponse);
+
+  // Snapshot streams a consistent point-in-time snapshot of all replicated
+  // tables at sequence N in bounded chunks, ending with per-table checksums
+  // (#1083).
+  rpc Snapshot(SnapshotRequest) returns (stream SnapshotChunk);
+
+  // Checksums returns the active hub's per-table row counts and checksums at
+  // a consistent sequence N for periodic verification (#1083).
+  rpc Checksums(ChecksumsRequest) returns (ChecksumsResponse);
+}
+
+message PairReplicationRequest {
+  string token = 1;
+  bytes delegation_csr_der = 2;
+  bytes replication_csr_der = 3;
+}
+
+message PairReplicationResponse {
+  string hub_id = 1;
+  uint64 term = 2;
+  bytes delegation_cert_der = 3;
+  bytes replication_cert_der = 4;
+  bytes ca_cert_der = 5;
+}
+
+message ReplicationPingRequest {
+  string hub_id = 1;
+}
+
+message ReplicationPingResponse {
+  string hub_id = 1;
+  uint64 term = 2;
+  int64 head_seq = 3;
+}
+
+message RotateCredentialsRequest {
+  bytes delegation_csr_der = 1;
+  bytes replication_csr_der = 2;
+}
+
+message RotateCredentialsResponse {
+  bytes delegation_cert_der = 1;
+  bytes replication_cert_der = 2;
+  bytes ca_cert_der = 3;
+}
+
+message PullLogRequest {
+  int64 after_seq = 1;
+  int32 limit = 2;
+  int64 ack_seq = 3;
+}
+
+message PullLogResponse {
+  repeated ReplicationLogEntry entries = 1;
+  bool resync_needed = 2;
+  string resync_reason = 3;
+  uint64 term = 4;
+}
+
+message ReplicationLogEntry {
+  int64 seq = 1;
+  string table = 2;
+  string op = 3;
+  string row_key = 4;
+  string row_image = 5;
+  int64 term = 6;
+  int32 schema_version = 7;
+  int64 byte_size = 8;
+  string created_at = 9;
+}
+
+message SnapshotRequest {}
+
+message TableChecksum {
+  string table = 1;
+  int64 rows = 2;
+  string checksum = 3;
+}
+
+message SnapshotChunk {
+  int64 seq = 1;
+  int32 schema_version = 2;
+  string table = 3;
+  repeated bytes rows_json = 4;
+  repeated TableChecksum checksums = 5;
+  bool done = 6;
+}
+
+message ChecksumsRequest {}
+
+message ChecksumsResponse {
+  int64 seq = 1;
+  repeated TableChecksum checksums = 2;
+}

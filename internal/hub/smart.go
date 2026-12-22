@@ -13,6 +13,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/diskid"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // The S.M.A.R.T. health of the disks (#149, docs/disk-health.md). An agent
@@ -239,6 +240,9 @@ func (h *Hub) recordSmart(ctx context.Context, agentID string, rep *agentv1.Smar
 		agentID, rep.GetState(), int64(rep.GetSmartVersion()), rep.GetMessage(), now); err != nil {
 		return err
 	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "smart_agents", map[string]any{"agent_id": agentID}); err != nil {
+		return err
+	}
 	if rep.GetState() == "ok" {
 		interval := h.smartInterval()
 		// Readings drift by seconds; a tenth of the interval keeps a sample
@@ -279,6 +283,9 @@ func (h *Hub) recordSmart(ctx context.Context, agentID string, rep *agentv1.Smar
 					last_sample = excluded.last_sample`,
 				key, agentID, p.GetDevice(), p.GetVendor(), p.GetModel(), p.GetTransport(), int64(size), d.GetStatus(), d.GetProtocol(),
 				d.GetVerdict(), d.GetMessage(), int64(d.GetLogicalBlockSize()), string(valuesJSON), now, last); err != nil {
+				return err
+			}
+			if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "smart_disks", map[string]any{"identity_key": key}); err != nil {
 				return err
 			}
 		}

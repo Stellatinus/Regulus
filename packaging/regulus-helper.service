@@ -1,0 +1,12 @@
+[Unit]
+Description=Regulus unified root helper
+Documentation=https://github.com/Stellatinus/Regulus
+Requires=regulus-helper.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/regulus root-helper
+NoNewPrivileges=true
+UMask=0077
+Restart=on-failure
+RestartSec=2s

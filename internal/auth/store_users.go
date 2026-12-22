@@ -79,8 +79,13 @@ func (s store) listUsersWithProfiles(ctx context.Context) ([]UserListing, error)
 }
 
 func (s store) createUser(ctx context.Context, username, hash string, role Role, now time.Time) (User, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return User{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var id int64
-	err := s.db.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?) RETURNING id`,
 		username, hash, string(role), now.UTC().Format(timeLayout)).Scan(&id)
 	if err != nil {
@@ -89,21 +94,41 @@ func (s store) createUser(ctx context.Context, username, hash string, role Role,
 		}
 		return User{}, fmt.Errorf("create user: %w", err)
 	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "users", map[string]any{"id": id}); err != nil {
+		return User{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return User{}, err
+	}
 	return User{ID: id, Username: username, Role: role, CreatedAt: now.UTC()}, nil
 }
 
 // changeUser runs an UPDATE or DELETE on one user and tells apart an unknown
 // user (ErrUserNotFound) from a refused change (ErrLastAdmin).
-func (s store) changeUser(ctx context.Context, id int64, query string, args ...any) error {
-	res, err := s.db.ExecContext(ctx, query, args...)
+func (s store) changeUser(ctx context.Context, id int64, isDelete bool, query string, args ...any) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n > 0 {
-		return nil
+		if isDelete {
+			if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "users", map[string]any{"id": id}); err != nil {
+				return err
+			}
+		} else {
+			if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "users", map[string]any{"id": id}); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
 	}
 	var one int
-	err = s.db.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id = ?`, id).Scan(&one)
+	err = tx.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id = ?`, id).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrUserNotFound
 	}
@@ -115,25 +140,38 @@ func (s store) changeUser(ctx context.Context, id int64, query string, args ...a
 
 func (s store) setRole(ctx context.Context, id int64, role Role) error {
 	if role == RoleAdmin {
-		return s.changeUser(ctx, id, `UPDATE users SET role = 'admin' WHERE id = ?`, id)
+		return s.changeUser(ctx, id, false, `UPDATE users SET role = 'admin' WHERE id = ?`, id)
 	}
-	return s.changeUser(ctx, id, `UPDATE users SET role = ? WHERE id = ? AND `+removesAnAdmin, string(role), id)
+	return s.changeUser(ctx, id, false, `UPDATE users SET role = ? WHERE id = ? AND `+removesAnAdmin, string(role), id)
 }
 
 func (s store) setDisabled(ctx context.Context, id int64, disabled bool) error {
 	if !disabled {
-		return s.changeUser(ctx, id, `UPDATE users SET disabled = 0 WHERE id = ?`, id)
+		return s.changeUser(ctx, id, false, `UPDATE users SET disabled = 0 WHERE id = ?`, id)
 	}
-	return s.changeUser(ctx, id, `UPDATE users SET disabled = 1 WHERE id = ? AND `+removesAnAdmin, id)
+	return s.changeUser(ctx, id, false, `UPDATE users SET disabled = 1 WHERE id = ? AND `+removesAnAdmin, id)
 }
 
 func (s store) deleteUser(ctx context.Context, id int64) error {
-	return s.changeUser(ctx, id, `DELETE FROM users WHERE id = ? AND `+removesAnAdmin, id)
+	return s.changeUser(ctx, id, true, `DELETE FROM users WHERE id = ? AND `+removesAnAdmin, id)
 }
 
 func (s store) setPassword(ctx context.Context, id int64, hash string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "users", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s store) passwordHash(ctx context.Context, id int64) (string, error) {
@@ -145,8 +183,18 @@ func (s store) passwordHash(ctx context.Context, id int64) (string, error) {
 // deleteSessionsOf ends every session of the user except the one whose token
 // hash is keep (which may be empty).
 func (s store) deleteSessionsOf(ctx context.Context, userID int64, keep string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?`, userID, keep)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "sessions", []string{"token_hash"}, `user_id = ? AND token_hash <> ?`, userID, keep); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?`, userID, keep); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // sessionIDLen is how much of the token hash identifies a session in the API.
@@ -198,15 +246,24 @@ func (s store) deleteSessionByID(ctx context.Context, userID int64, id string) e
 	if len(id) != sessionIDLen {
 		return ErrSessionNotFound
 	}
-	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM sessions WHERE user_id = ? AND substr(token_hash, 1, ?) = ?`, userID, sessionIDLen, id)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	defer func() { _ = tx.Rollback() }()
+	var tokenHash string
+	err = tx.QueryRowContext(ctx,
+		`DELETE FROM sessions WHERE user_id = ? AND substr(token_hash, 1, ?) = ? RETURNING token_hash`, userID, sessionIDLen, id).Scan(&tokenHash)
+	if errors.Is(err, sql.ErrNoRows) {
 		return ErrSessionNotFound
 	}
-	return nil
+	if err != nil {
+		return err
+	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "sessions", map[string]any{"token_hash": tokenHash}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // touchSession records that the session was used, at most once a minute.
@@ -214,9 +271,23 @@ func (s store) touchSession(ctx context.Context, tokenHash string, now time.Time
 	if s.isFrozen() {
 		return
 	}
-	_, _ = s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
 		`UPDATE sessions SET last_used_at = ? WHERE token_hash = ? AND last_used_at < ?`,
 		now.UTC().Format(timeLayout), tokenHash, now.Add(-sessionTouchEvery).UTC().Format(timeLayout))
+	if err != nil {
+		return
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "sessions", map[string]any{"token_hash": tokenHash}); err != nil {
+			return
+		}
+	}
+	_ = tx.Commit()
 }
 
 // AuditEntry is one recorded account event.
@@ -238,10 +309,21 @@ type AuditEntry struct {
 // addAudit writes one event. It never deletes anything: old events are removed
 // by pruneAudit, on a timer (see audit.go).
 func (s store) addAudit(ctx context.Context, e AuditEntry) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO audit_log (at, actor, event, target, remote, detail, detail_code, detail_args) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		e.At.UTC().Format(timeLayout), e.Actor, e.Event, e.Target, e.Remote, e.Detail, e.Code, encodeArgs(e.Args))
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var id int64
+	if err := tx.QueryRowContext(ctx,
+		`INSERT INTO audit_log (at, actor, event, target, remote, detail, detail_code, detail_args) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		e.At.UTC().Format(timeLayout), e.Actor, e.Event, e.Target, e.Remote, e.Detail, e.Code, encodeArgs(e.Args)).Scan(&id); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: e.At}, "audit_log", map[string]any{"id": id}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // AuditFilter narrows the audit log (#565). The zero value matches everything.

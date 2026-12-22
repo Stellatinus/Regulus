@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // What the audit log keeps. Time decides what is old; the two counts only
@@ -51,7 +53,15 @@ func IsUnauthenticatedEvent(event string) bool {
 // each class beyond its budget. The queries read ids, which only grow, so
 // "the newest N" is "the ids above the id of the N+1th newest".
 func (s store) pruneAudit(ctx context.Context, before time.Time) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM audit_log WHERE at < ?`, before.UTC().Format(timeLayout)); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "audit_log", []string{"id"}, `at < ?`, before.UTC().Format(timeLayout)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM audit_log WHERE at < ?`, before.UTC().Format(timeLayout)); err != nil {
 		return err
 	}
 	marks := strings.TrimSuffix(strings.Repeat("?, ", len(unauthenticatedEvents)), ", ")
@@ -72,13 +82,18 @@ func (s store) pruneAudit(ctx context.Context, before time.Time) error {
 		{"NOT IN", maxAuditRows},
 	} {
 		// The first list of marks is the outer DELETE's, the second the subquery's.
-		q := `DELETE FROM audit_log WHERE event ` + class.in + ` (` + marks + `) AND id <= COALESCE(` +
+		where := `event ` + class.in + ` (` + marks + `) AND id <= COALESCE(` +
 			`(SELECT id FROM audit_log WHERE event ` + class.in + ` (` + marks + `) ORDER BY id DESC LIMIT 1 OFFSET ?), 0)`
-		if _, err := s.db.ExecContext(ctx, q, args(class.limit)...); err != nil {
+		a := args(class.limit)
+		if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "audit_log", []string{"id"}, where, a...); err != nil {
+			return err
+		}
+		q := `DELETE FROM audit_log WHERE ` + where
+		if _, err := tx.ExecContext(ctx, q, a...); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 // PruneAudit applies the retention of the audit log. Run calls it on a timer.

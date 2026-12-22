@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/pki"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 const (
@@ -198,12 +199,27 @@ func (s *Service) CreateToken(ctx context.Context, by, name string, ttl time.Dur
 	}
 	now := s.now()
 	expires = now.Add(ttl)
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM enrollment_tokens WHERE expires_at <= ?`, ts(now)); err != nil {
+	hash := hashToken(token)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return "", time.Time{}, err
 	}
-	if _, err := s.db.ExecContext(ctx,
+	defer func() { _ = tx.Rollback() }()
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{Now: now}, "enrollment_tokens", []string{"token_hash"}, `expires_at <= ?`, ts(now)); err != nil {
+		return "", time.Time{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM enrollment_tokens WHERE expires_at <= ?`, ts(now)); err != nil {
+		return "", time.Time{}, err
+	}
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO enrollment_tokens (token_hash, name, created_at, expires_at, created_by) VALUES (?, ?, ?, ?, ?)`,
-		hashToken(token), name, ts(now), ts(expires), by); err != nil {
+		hash, name, ts(now), ts(expires), by); err != nil {
+		return "", time.Time{}, err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "enrollment_tokens", map[string]any{"token_hash": hash}); err != nil {
+		return "", time.Time{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return "", time.Time{}, err
 	}
 	s.record(ctx, by, EventTokenCreated, name, "valid for "+ttl.String())
@@ -255,14 +271,26 @@ func (s *Service) RevokeToken(ctx context.Context, by, id string) error {
 	if len(id) != idLen || strings.Trim(id, "0123456789abcdef") != "" {
 		return ErrTokenNotFound
 	}
-	var name string
-	err := s.db.QueryRowContext(ctx,
-		`DELETE FROM enrollment_tokens WHERE substr(token_hash, 1, ?) = ? AND expires_at > ? RETURNING name`,
-		idLen, id, ts(s.now())).Scan(&name)
+	now := s.now()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var tokenHash, name string
+	err = tx.QueryRowContext(ctx,
+		`DELETE FROM enrollment_tokens WHERE substr(token_hash, 1, ?) = ? AND expires_at > ? RETURNING token_hash, name`,
+		idLen, id, ts(now)).Scan(&tokenHash, &name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrTokenNotFound
 	}
 	if err != nil {
+		return err
+	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: now}, "enrollment_tokens", map[string]any{"token_hash": tokenHash}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	s.record(ctx, by, EventTokenRevoked, name, "token "+id)
@@ -337,9 +365,15 @@ func (s *Service) Enroll(ctx context.Context, remote, token string, csrDER []byt
 	} else if n != 1 {
 		return invalid()
 	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: now}, "enrollment_tokens", map[string]any{"token_hash": hash}); err != nil {
+		return Enrolled{}, err
+	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO agents (id, name, hostname, created_at, enrolled_from, cert_serial, cert_not_after) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		id, name, hostname, ts(now), remote, serial, ts(leaf.NotAfter)); err != nil {
+		return Enrolled{}, err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "agents", map[string]any{"id": id}); err != nil {
 		return Enrolled{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -448,7 +482,12 @@ func (s *Service) Renew(ctx context.Context, id, serial string, notAfter time.Ti
 	// the current one, or, when an answer never arrived and the agent asks
 	// again with the certificate it still has, the previous one (within the
 	// overlap): it is then the only one the agent is known to hold.
-	res, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Renewed{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
 		`UPDATE agents SET cert_prev_serial = ?, cert_prev_until = ?, cert_serial = ?, cert_not_after = ?
 		 WHERE id = ? AND revoked_at IS NULL AND (cert_serial = ? OR (cert_prev_serial = ? AND cert_prev_until > ?))`,
 		serial, ts(now.Add(RenewOverlap)), newSerial, ts(leaf.NotAfter), id, serial, serial, ts(now))
@@ -457,6 +496,12 @@ func (s *Service) Renew(ctx context.Context, id, serial string, notAfter time.Ti
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return Renewed{}, ErrRevoked
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "agents", map[string]any{"id": id}); err != nil {
+		return Renewed{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Renewed{}, err
 	}
 	s.record(ctx, "", EventCertRenewed, id, "until "+leaf.NotAfter.UTC().Format("2006-01-02"))
 	return Renewed{CertificateDER: certDER, NotAfter: leaf.NotAfter}, nil
@@ -468,34 +513,62 @@ func (s *Service) Renew(ctx context.Context, id, serial string, notAfter time.Ti
 // can run on every connection.
 func (s *Service) CertificateSeen(ctx context.Context, id, serial string, notAfter time.Time) error {
 	end := ts(notAfter)
-	// The agent connected with the certificate of its last renewal: the one it
-	// replaced is not needed any more (#128).
-	if _, err := s.db.ExecContext(ctx,
-		`UPDATE agents SET cert_prev_serial = NULL, cert_prev_until = NULL WHERE id = ? AND cert_serial = ? AND cert_prev_serial IS NOT NULL`,
-		id, serial); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx,
+	defer func() { _ = tx.Rollback() }()
+	// The agent connected with the certificate of its last renewal: the one it
+	// replaced is not needed any more (#128).
+	res1, err := tx.ExecContext(ctx,
+		`UPDATE agents SET cert_prev_serial = NULL, cert_prev_until = NULL WHERE id = ? AND cert_serial = ? AND cert_prev_serial IS NOT NULL`,
+		id, serial)
+	if err != nil {
+		return err
+	}
+	res2, err := tx.ExecContext(ctx,
 		`UPDATE agents SET cert_not_after = ? WHERE id = ? AND cert_serial = ? AND (cert_not_after IS NULL OR cert_not_after <> ?)`,
 		end, id, serial, end)
-	return err
+	if err != nil {
+		return err
+	}
+	n1, _ := res1.RowsAffected()
+	n2, _ := res2.RowsAffected()
+	if n1 > 0 || n2 > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: s.now()}, "agents", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Revoke makes the agent unable to connect again. It does not close a
 // connection that is open: the hub does that.
 func (s *Service) Revoke(ctx context.Context, by, id string) error {
-	res, err := s.db.ExecContext(ctx,
-		`UPDATE agents SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, ts(s.now()), id)
+	now := s.now()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
+		`UPDATE agents SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, ts(now), id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		var one int
-		err := s.db.QueryRowContext(ctx, `SELECT 1 FROM agents WHERE id = ?`, id).Scan(&one)
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM agents WHERE id = ?`, id).Scan(&one)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
 		return err // nil: it was revoked already
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "agents", map[string]any{"id": id}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	s.record(ctx, by, EventAgentRevoked, id, "")
 	return nil
@@ -540,11 +613,24 @@ func (s *Service) Agents(ctx context.Context) ([]Agent, error) {
 // reported about itself. An id that is not an enrolled agent (the built-in
 // agent) is ignored.
 func (s *Service) Seen(ctx context.Context, id, version, hostname, osVersion string, at time.Time) error {
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
 		`UPDATE agents SET last_seen_at = ?, version = ?, hostname = CASE WHEN ? <> '' THEN ? ELSE hostname END,
 		 os_version = CASE WHEN ? <> '' THEN ? ELSE os_version END WHERE id = ?`,
 		ts(at), version, hostname, hostname, osVersion, osVersion, id)
-	return err
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "agents", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Rename sets the name shown for an agent; an empty name goes back to the
@@ -554,12 +640,23 @@ func (s *Service) Rename(ctx context.Context, by, id, name string) error {
 	if err != nil {
 		return err
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE agents SET name = ? WHERE id = ?`, name, id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE agents SET name = ? WHERE id = ?`, name, id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: s.now()}, "agents", map[string]any{"id": id}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	s.record(ctx, by, EventAgentRenamed, id, name)
 	return nil

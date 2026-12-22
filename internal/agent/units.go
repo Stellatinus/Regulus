@@ -15,6 +15,7 @@ import (
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -168,7 +169,19 @@ func (a *agent) stageRepair(ctx context.Context, hr *agentv1.HostRepair) error {
 		return err
 	}
 	req := update.ApplyRequest{Action: update.ActionHostRepair, Items: slices.Clone(ids), RequestedBy: by, RequestedAt: time.Now().UTC()}
-	if err := update.WriteRequest(applyDir, req); err != nil {
+	if roothelper.Available(roothelper.DefaultSocketPath) {
+		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, update.OpUpdateHostRepair, "", update.HostRepairHelperArgs{
+			Role:        "agent",
+			Items:       slices.Clone(ids),
+			RequestedBy: by,
+		})
+		if err != nil {
+			return err
+		}
+		if !resp.OK {
+			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+	} else if err := update.WriteRequest(applyDir, req); err != nil {
 		return err
 	}
 	// The next reading and heartbeat show what the helper did.

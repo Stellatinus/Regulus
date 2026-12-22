@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Purpose is the purpose of the secret box that seals the private keys: the
@@ -101,15 +102,26 @@ func (s *Store) Save(ctx context.Context, agentID string, c Checked) error {
 	if err != nil {
 		return err
 	}
-	now := s.now().UTC().Format(timeLayout)
-	_, err = s.db.ExecContext(ctx,
+	nowTime := s.now()
+	now := nowTime.UTC().Format(timeLayout)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO node_ssh (agent_id, username, public_key, private_key_enc, host_key, port, state, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, 'on', ?, ?)
 		 ON CONFLICT (agent_id) DO UPDATE SET username = excluded.username, public_key = excluded.public_key,
 		   private_key_enc = excluded.private_key_enc, host_key = excluded.host_key, port = excluded.port,
 		   state = 'on', updated_at = excluded.updated_at`,
-		agentID, c.Username, c.PublicKey, sealed, c.HostKey, c.Port, now, now)
-	return err
+		agentID, c.Username, c.PublicKey, sealed, c.HostKey, c.Port, now, now); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: nowTime}, "node_ssh", map[string]any{"agent_id": agentID}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 const infoColumns = `agent_id, username, public_key, host_key, port, state, created_at, updated_at`
@@ -166,24 +178,46 @@ func (s *Store) SetState(ctx context.Context, agentID, state string) error {
 	if state != StateOn && state != StateOff {
 		return fmt.Errorf("unknown state %q", state)
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE node_ssh SET state = ?, updated_at = ? WHERE agent_id = ?`,
-		state, s.now().UTC().Format(timeLayout), agentID)
+	now := s.now()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE node_ssh SET state = ?, updated_at = ? WHERE agent_id = ?`,
+		state, now.UTC().Format(timeLayout), agentID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotFound
 	}
-	return nil
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "node_ssh", map[string]any{"agent_id": agentID}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Delete removes the stored access of a node, and reports whether there was
 // one.
 func (s *Store) Delete(ctx context.Context, agentID string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM node_ssh WHERE agent_id = ?`, agentID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM node_ssh WHERE agent_id = ?`, agentID)
 	if err != nil {
 		return false, err
 	}
 	n, _ := res.RowsAffected()
+	if n > 0 {
+		if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: s.now()}, "node_ssh", map[string]any{"agent_id": agentID}); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
 	return n > 0, nil
 }
