@@ -55,13 +55,15 @@ smoke:
 # End-to-end test of a hub and a remote agent, each the real binary (built
 # with -race by the test) in its own process, over the mTLS agent listener.
 # It needs no dashboard build. See internal/e2e and docs/development.md. One
-# test downloads the previous published release's agent (see
-# TestAgentOfAnOlderRelease); it skips, saying why, when it cannot. The same
+# test downloads the previous published release's agent, verified like a hub
+# verifies a release (see TestAgentOfAnOlderRelease); it skips, saying why, when
+# it cannot. The same
 # release's hub is run on a database migrated by this source (TestPreviousRelease
 # ServesOnTheCurrentSchema, #383), on SQLite and, with REGULUS_TEST_DATABASE_URL,
 # on PostgreSQL. TestUpdateOfAnOlderAgentOverMTLS (#384) applies the newer
-# published release to the older one's agent through a rollout; it skips, saying
-# why, with fewer than two releases or when the old agent cannot verify the new one.
+# published release to older agents through a rollout and installs it with the
+# old binary's own update-apply, which needs root or sudo -n (see
+# docs/development.md); it skips, saying why, with fewer than two releases.
 e2e:
 	REGULUS_E2E=1 go test -race -count=1 -timeout 10m -v ./internal/e2e/
 

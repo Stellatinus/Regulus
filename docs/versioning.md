@@ -71,7 +71,7 @@ The root helper of version N writes `pending.json`. After a power cut, the helpe
 - **The update contract stays at 1** and the update-only negotiation is tested (`internal/protocol`). The hub admits a too-old agent only for the update and takes it to its own version (`internal/hub`).
 - **An unknown command** sent to an agent is answered "unsupported command", not a crash (`internal/protocol/contract_test.go`).
 
-The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of the same build over mTLS and checks that a Hello with a newer or older protocol version is refused with the reason. Not checked yet: a real binary of an older release against a new hub; it needs a published release to download in the test.
+The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of the same build over mTLS and checks that a Hello with a newer or older protocol version is refused with the reason. It also runs the published binaries of older releases against a hub of this source: connected as `behind` and as update-only, and updated over the stream (#341, see [development](development.md#end-to-end-test-hub-and-remote-agent)).
 
 ## System packages (#451)
 
