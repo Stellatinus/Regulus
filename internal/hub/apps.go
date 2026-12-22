@@ -228,13 +228,10 @@ func appsCheckHandler(n AppsNodes) http.HandlerFunc {
 	}
 }
 
-// appsCustomInstallHandler serves POST /api/apps/custom with {"name",
-// "compose"}: it installs the administrator's own file. It waits for the
-// helper (an image can take minutes to pull).
-func appsCustomInstallHandler(n AppsNodes) http.HandlerFunc {
-	return appsCustomInstallWithBind(n, nil)
-}
-
+// appsCustomInstallWithBind serves POST /api/apps/custom with {"name",
+// "compose"}: it installs the administrator's own file, applying the default
+// host bind address when bind is set. It waits for the helper (an image can
+// take minutes to pull).
 func appsCustomInstallWithBind(n AppsNodes, bind AppsBindControl) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		m, ok := appsManager(w, r, n)
