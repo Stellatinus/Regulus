@@ -415,3 +415,42 @@ func TestAptHelperRespectsTheAdministratorAndIsIdempotent(t *testing.T) {
 		t.Errorf("enabled again what an administrator disabled: %v", r.calls)
 	}
 }
+
+func TestSyncNodeState(t *testing.T) {
+	r := newRig(t)
+	dataDir := filepath.Join(r.dir, "data")
+	if err := os.MkdirAll(dataDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	r.o.HubDataDir = dataDir
+	// Populate the default units referenced by syncDataDir so Sync completes.
+	m := fstest.MapFS{}
+	for k, v := range units {
+		m[k] = v
+	}
+	m["regulus-update.path"] = &fstest.MapFile{Data: []byte("[Path]\nPathExists=/var/lib/regulus/update/request.json\n")}
+	m["regulus-update.service"] = &fstest.MapFile{Data: []byte("[Service]\nExecStart=/usr/bin/regulus --data-dir=/var/lib/regulus\n")}
+	r.o.Units = m
+
+	changes, err := Sync(context.Background(), r.o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantPath := filepath.Join(dataDir, "node-state.json")
+	if _, err := os.Stat(wantPath); err != nil {
+		t.Fatalf("node-state.json was not created: %v (changes=%v)", err, changes)
+	}
+	// Second run is silent and preserves whatever content the node stored.
+	custom := []byte(`{"schema_version":1,"role":"hub","term":9}` + "\n")
+	if err := os.WriteFile(wantPath, custom, 0o640); err != nil {
+		t.Fatal(err)
+	}
+	changes, err = Sync(context.Background(), r.o)
+	if err != nil || len(changes) != 0 {
+		t.Fatalf("second run: changes=%v err=%v", changes, err)
+	}
+	got, err := os.ReadFile(wantPath)
+	if err != nil || string(got) != string(custom) {
+		t.Fatalf("existing node-state.json was modified: %q (err=%v)", got, err)
+	}
+}
