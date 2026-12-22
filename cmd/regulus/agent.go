@@ -17,6 +17,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/logging"
+	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/smart"
 	"github.com/CodexCircle/Regulus/internal/store"
@@ -94,7 +95,14 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	defer func() { _ = conn.Close() }()
 
 	log.Info("starting agent", "version", version, "agent", creds.AgentID, "hub", cfg.Hub)
-	opts := agent.Options{Version: version, ID: creds.AgentID, Log: log, SSHHandoffDir: cfg.DataDir, StateDir: cfg.DataDir}
+	opts := agent.Options{
+		Version:             version,
+		ID:                  creds.AgentID,
+		Log:                 log,
+		SSHHandoffDir:       cfg.DataDir,
+		StateDir:            cfg.DataDir,
+		PinnedCAFingerprint: pki.Fingerprint(creds.CADER),
+	}
 	// A renewed certificate and its new key become the ones on disk once the
 	// hub has accepted the agent with them (#653).
 	opts.Connected = func() {
