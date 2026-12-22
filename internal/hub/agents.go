@@ -651,7 +651,8 @@ func (s *agentServer) logReportProblem(sess *session, msg string) {
 	s.log.Warn(msg, "agent", sess.info.ID)
 }
 
-// markLegacy records that the agent connected with a legacy certificate.
+// clusterStateFor is what agentID is told about the cluster. Without a registry
+// every node is in a new group, at term 1 (0108).
 func (s *agentServer) clusterStateFor(agentID string) (role string, pureHub bool, term uint64, hubs []*agentv1.HubEndpoint) {
 	if s.clusterState != nil {
 		return s.clusterState(agentID)
@@ -662,6 +663,7 @@ func (s *agentServer) clusterStateFor(agentID string) (role string, pureHub bool
 	return "agent", false, 1, nil
 }
 
+// markLegacy records that the agent connected with a legacy certificate.
 func (s *agentServer) markLegacy(sess *session) {
 	s.mu.Lock()
 	sess.info.LegacyCert = true

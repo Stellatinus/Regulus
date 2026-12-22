@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -224,5 +225,7 @@ func TestAgentPersistsWelcomeAndUpdateClusterStateCommand(t *testing.T) {
 	}
 
 	cancel()
-	<-done
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Errorf("agent.Run: %v", err)
+	}
 }
