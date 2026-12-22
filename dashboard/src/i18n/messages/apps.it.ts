@@ -316,4 +316,5 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.error.helper.apps_checksum": "Il pacchetto dell'app scaricato non corrisponde al checksum dell'indice firmato.",
   "apps.error.helper.apps_update_rolled_back": "L'aggiornamento alla {to} non è diventato sano ({reason}); ripristinata la {from}.",
   "apps.error.helper.apps_custom_app": "Le app personalizzate non si aggiornano dallo Store.",
+  "apps.error.pure_hub_workload_refused": "Un pure hub non ospita carichi utente.",
 };

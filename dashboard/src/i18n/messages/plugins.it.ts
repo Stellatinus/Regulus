@@ -38,4 +38,6 @@ export const pluginsIt: Record<keyof typeof plugins, string> = {
   "plugins.state.incompatibleHint": "Non funziona con questa versione di Regulus e non viene mai avviato.",
   "plugins.state.invalidHint": "Questa directory non è un plugin utilizzabile e non viene mai avviata: correggila o rimuovila, poi riavvia Regulus.",
   "plugins.state.unmetHint": "Richiede una capacità che nessun plugin installato fornisce, quindi non viene avviato.",
+  "plugins.error.pure_hub_plugin_not_allowed": "Questo plugin non è consentito o non è approvato su un pure hub.",
+  "plugins.error.role_has_workloads": "Impossibile rendere puro questo hub finché esistono carichi.",
 };

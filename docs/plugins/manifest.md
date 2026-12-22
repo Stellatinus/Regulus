@@ -108,6 +108,11 @@ Each permission has an `id` that starts with the plugin id and a dot (`docker.co
 
 Permissions in the manifest are a **request**. They will become permissions that an administrator can give to roles, like the core's (#61), when plugins are installed from the dashboard (regulus-plugins#1). **Nothing enforces them yet:** a plugin can do whatever the user it runs as can do. See [Runtime](runtime.md), "Security".
 
+### Pure hub (`pure_hub_allowed` and `memory_limit`)
+
+- `pure_hub_allowed` (boolean, default `false`): declares that the plugin is a core infrastructure module eligible to run on a [pure hub](../decisions/redundancy/degraded/0111-agent-without-hub-and-workloads-on-hubs.md). It is a request, not a grant: on a pure hub an administrator must still approve the plugin per hub before it can be installed or started (ECO-4).
+- `memory_limit` (optional string, e.g. `128M`, `1G`): declares the memory ceiling enforced for the plugin on a pure hub via the unified root helper (`MemoryMax=`). Must be a positive integer followed by `K`, `M`, or `G`.
+
 ### The agent component
 
 Plugins run on hubs only ([ECO-2](../principles.md), #496, #566), so `components.agent` is never started. What the validator does depends on whether the manifest is new (decision of 2026-12-16, #1060, [file](../decisions/ecosystem/plugins/1060-plugin-manifest-agent-component-refused-when-new.md)):

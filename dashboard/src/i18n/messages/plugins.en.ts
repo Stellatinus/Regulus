@@ -37,4 +37,6 @@ export const plugins = {
   "plugins.state.incompatibleHint": "It does not work with this version of Regulus and is never started.",
   "plugins.state.invalidHint": "This directory is not a usable plugin and is never started: fix or remove it, then restart Regulus.",
   "plugins.state.unmetHint": "It needs a capability that no installed plugin provides, so it is not started.",
+  "plugins.error.pure_hub_plugin_not_allowed": "This plugin is not allowed or not approved on a pure hub.",
+  "plugins.error.role_has_workloads": "Cannot switch this hub to pure while workloads exist.",
 } as const;
