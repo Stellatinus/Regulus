@@ -253,6 +253,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.plugin_unsafe_module": "La pagina del plugin non può essere mostrata: il suo codice potrebbe uscire dal proprio riquadro.",
   "hub.error.plugin_op_unknown": "Il plugin ha chiesto qualcosa che Regulus non offre ai plugin.",
   "hub.error.plugin_permission_not_requested": "Il plugin non ha richiesto il permesso che serve a questo.",
+  "hub.error.plugin_permission_not_approved": "Un amministratore non ha approvato il permesso che serve a questo.",
   "hub.error.plugin_forbidden": "Non hai il permesso che serve a questo.",
   "hub.error.plugin_bad_params": "Il plugin ha inviato parametri non validi.",
   "hub.error.plugin_op_unavailable": "Questi dati non sono disponibili su questo hub.",

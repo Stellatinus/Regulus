@@ -280,3 +280,51 @@ func TestEveryBridgeOperationNamesARealPermissionAndIsRun(t *testing.T) {
 		}
 	}
 }
+
+func TestBridgeEnforcesApprovedPermissionsAndAuditsDenials(t *testing.T) {
+	h := startHub(t)
+	recordDisks(t, h, "a", time.Now(), sata("sda", "SECRET-SERIAL"))
+	dir := t.TempDir()
+	installUI(t, dir, disksManifest, "export {}", false)
+	// Explicit empty approved_permissions list: denies disks.read even though requested.
+	if err := plugin.WriteSourceRecord(filepath.Join(dir, "disks"), plugin.SourceRecord{
+		Source:              "official",
+		Version:             "0.1.0",
+		ApprovedPermissions: []string{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	admin := uiAPI(t, h, auth.RoleAdmin, dir)
+	rec := admin.do("POST", "/api/plugins/disks/call", map[string]any{"op": "inventory.disks", "params": map[string]string{"node": "a"}})
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), codePluginNotApproved) {
+		t.Fatalf("expected unapproved denial, got %d %s", rec.Code, rec.Body.String())
+	}
+	entries, err := h.auth.Audit(t.Context(), 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundAudit := false
+	for _, e := range entries {
+		if e.Event == auth.EventPluginPermissionDenied && e.Target == "disks" {
+			foundAudit = true
+			break
+		}
+	}
+	if !foundAudit {
+		t.Fatalf("expected %s audit entry, got %+v", auth.EventPluginPermissionDenied, entries)
+	}
+
+	// Approving disks.read allows the call to proceed.
+	if err := plugin.WriteSourceRecord(filepath.Join(dir, "disks"), plugin.SourceRecord{
+		Source:              "official",
+		Version:             "0.1.0",
+		ApprovedPermissions: []string{"disks.read"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rec = admin.do("POST", "/api/plugins/disks/call", map[string]any{"op": "inventory.disks", "params": map[string]string{"node": "a"}})
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "SECRET-SERIAL") {
+		t.Fatalf("expected approved call to succeed, got %d %s", rec.Code, rec.Body.String())
+	}
+}

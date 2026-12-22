@@ -265,6 +265,7 @@ const HUB_ERROR_CODES = new Set([
   "plugin_unsafe_module",
   "plugin_op_unknown",
   "plugin_permission_not_requested",
+  "plugin_permission_not_approved",
   "plugin_forbidden",
   "plugin_bad_params",
   "plugin_op_unavailable",

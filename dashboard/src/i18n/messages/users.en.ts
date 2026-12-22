@@ -440,4 +440,6 @@ export const users = {
   "users.detail.code.node_ssh_disabled": "account {account}",
   "users.detail.code.api_token_rate_limited":
     "too many failed token checks from this address",
+  "users.detail.code.plugin_permission_denied":
+    "{op} needs {permission} ({reason})",
 } as const;
