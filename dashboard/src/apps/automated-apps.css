@@ -1,0 +1,14 @@
+/* ---------- Automated apps: the app builder and the Store request ----------
+   Components of regulus-console-v4.html ("Crea Nuova App Custom", "Proponi al
+   Regulus Store"): .builder-shell, .editor-panel, .editor-step-card,
+   .config-kv-row, .personal-flag, .alpha-overlay-box, .alpha-pill,
+   .console-box and .issue-modal. The design's --text-primary, --text-secondary,
+   --text-muted, --bg-surface, --bg-deep and --border-subtle are this
+   dashboard's --ink, --muted, --faint, --surface, --surface-deep and --line
+   (#812, #813). */
+.builder-shell {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 20px;
+  align-items: start;
+}

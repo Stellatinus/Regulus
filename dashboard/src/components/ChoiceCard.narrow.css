@@ -1,0 +1,7 @@
+@media (max-width: 760px) {
+  .field-grid,
+  .choice-grid.cols-3,
+  .choice-grid.cols-2 {
+    grid-template-columns: 1fr;
+  }
+}

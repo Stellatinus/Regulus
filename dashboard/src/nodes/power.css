@@ -1,0 +1,68 @@
+/* Restart and Shut down in the node window (#705): orange and red, between the
+   pencil and the X. */
+.node-power,
+button.node-power {
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+.node-power-restart {
+  color: var(--warn);
+}
+.node-power-shutdown {
+  color: var(--crit);
+}
+.node-power-restart:hover:not(:disabled) {
+  border-color: var(--warn);
+}
+.node-power-shutdown:hover:not(:disabled) {
+  border-color: var(--crit);
+}
+.node-power:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.power-confirm-restart {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.power-confirm-shutdown {
+  color: var(--crit);
+  border-color: var(--crit);
+}
+
+/* The package list of an apt update in the node window (NodeUpdates.tsx). */
+.apt-steps {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.apt-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-deep);
+  font-size: 12px;
+}
+.apt-step-state {
+  font-size: 11px;
+  color: var(--muted);
+}
+.apt-step.updated .apt-step-state {
+  color: var(--green-ink);
+}
+.apt-step.stayed .apt-step-state {
+  color: var(--amber-ink);
+}

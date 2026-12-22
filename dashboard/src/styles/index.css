@@ -1,22 +1,107 @@
-/* The dashboard's tokens, base elements and shared pieces, in the order they must load (the cascade depends on it).
-   The shell, the nodes and the pages are in ../shell/index.css, which loads after this. */
-@import "./tokens.css"; /* The colour tokens: dark (default), light for the system preference, light for an explicit choice. */
-@import "./base.css"; /* Reset, typography and the base element rules (button, input, select, label...). */
-@import "./auth.css"; /* Sign in, setup and reset screens. */
-@import "./page.css"; /* Page title, page frame, scrim and reduced motion. */
-@import "./panels.css"; /* Panels and the dashboard blocks. */
-@import "./status.css"; /* Status badges: colour and a word. */
-@import "./chips.css"; /* Chips (permissions). */
-@import "./notices.css"; /* Notices and the inline confirmation of a destructive action. */
-@import "./lists.css"; /* Accounts and lists. */
-@import "./widgets.css"; /* Widgets. */
-@import "./charts.css"; /* Charts. */
-@import "./tables.css"; /* Tables, and the narrow-screen cards. */
-@import "./updates.css"; /* Updates. */
-@import "./db-state.css"; /* Database state banner. */
-@import "./row-actions.css"; /* Row actions menu on narrow screens. */
-@import "./command.css"; /* Read-only command with a Copy button. */
-@import "./error-boundary.css"; /* Last-resort error screen (RootBoundary). */
-@import "./step-up.css"; /* Step-up dialog (StepUp.tsx). */
-@import "./log-viewer.css"; /* The log viewer: last lines and a follow switch. */
-@import "./settings-card.css"; /* Title-row action, copyable command, settings card additions. */
+/* Every stylesheet of the dashboard, in the order it must load: the cascade depends on it
+   (docs/design-system.md, "Where the CSS is"). Each file sits next to what uses it; this is the only
+   place that orders them. A file that is not listed here never loads, and a test fails.
+   Tokens and base elements first; styles/phone.css after what it overrides. */
+@import "./tokens.css";
+@import "./base.css";
+@import "../components/Button.css";
+@import "./focus.css";
+@import "../components/Field.css";
+@import "./helpers.css";
+@import "../auth/auth.css";
+@import "./page.css";
+@import "../components/Card.panel.css";
+@import "../components/Widget.css";
+@import "../components/StatusBadge.css";
+@import "../RolesPanel.css";
+@import "../components/Notice.css";
+@import "../components/ConfirmButton.css";
+@import "../components/Layout.css";
+@import "../users/profile.css";
+@import "../nodes/server-lists.css";
+@import "../components/Layout.one-offs.css";
+@import "../widgets/widgets.css";
+@import "../components/Notice.note.css";
+@import "../widgets/stat.css";
+@import "../components/FactList.css";
+@import "../components/Meter.css";
+@import "../widgets/kpi.css";
+@import "../components/Chart.css";
+@import "../components/Table.css";
+@import "../updates/states.css";
+@import "../DatabaseBanner.css";
+@import "../components/RowActions.css";
+@import "../users/account-cell.css";
+@import "../components/Copy.css";
+@import "../RootBoundary.css";
+@import "../auth/StepUp.css";
+@import "../components/LogViewer.css";
+@import "../components/TitleActions.css";
+@import "../components/Copy.box.css";
+@import "../components/Card.css";
+@import "../apps/installed.css";
+/* == The shell, the nodes and the pages: everything above is shared and loads first. == */
+@import "../chrome/notch.css";
+@import "../components/FloatingMenu.css";
+@import "../chrome/account-menu.css";
+@import "../components/Menu.css";
+@import "../chrome/main-dock.css";
+@import "../components/ControlBar.css";
+@import "../components/StatusBadge.types.css";
+@import "../components/StatusBadge.badge.css";
+@import "../nodes/nodes-views.css";
+@import "../components/EmptyState.css";
+@import "../components/Bulk.css";
+@import "../nodes/nodes-tick.css";
+@import "../NodesTopology.css";
+@import "../components/Modal.backdrop.css";
+@import "../nodes/node-window.css";
+@import "../components/Section.css";
+@import "../nodes/node-window-panes.css";
+@import "../components/Bulk.progress.css";
+@import "../nodes/telemetry.css";
+@import "../components/Dot.css";
+@import "../components/UpdateCard.css";
+@import "../components/SpecsPanel.css";
+@import "../nodes/disks-pane.css";
+@import "../nodes/terminals/terminals.css";
+@import "../nodes/node-files.css";
+@import "../components/Button.action.css";
+@import "../nodes/node-files-empty.css";
+@import "../components/PageHeader.css";
+@import "../settings/shell.css";
+@import "../components/Card.settings.css";
+@import "./responsive.css";
+@import "../components/Availability.css";
+@import "../components/Flow.css";
+@import "../ServicesPage.css";
+@import "../components/SegmentedTabs.css";
+@import "../components/Catalog.css";
+@import "../PluginFrame.css";
+@import "../components/Card.head.css";
+@import "../users/admin.css";
+@import "../components/SegmentedTabs.variants.css";
+@import "../components/ChartHover.css";
+@import "../components/Modal.css";
+@import "./phone.css";
+@import "../updates/updates.css";
+@import "../components/Field.tick.css";
+@import "../nodes/power.css";
+@import "../components/PickList.css";
+@import "../apps/automated-apps.css";
+@import "../components/Flow.editor.css";
+@import "../apps/config-rows.css";
+@import "../StoreRequest.css";
+@import "../apps/automated-apps-narrow.css";
+@import "../components/Tag.css";
+@import "../components/Avatar.css";
+@import "../components/FieldGrid.css";
+@import "../components/ChoiceCard.css";
+@import "../settings/theme-mockup.css";
+@import "../components/SecurityMeter.css";
+@import "../components/Field.switch.css";
+@import "../components/ChoiceCard.narrow.css";
+@import "../components/Card.actions.css";
+@import "../components/Hero.css";
+@import "../components/Bento.css";
+@import "../components/WidgetOption.css";

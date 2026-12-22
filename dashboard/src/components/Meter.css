@@ -1,0 +1,44 @@
+.disks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+}
+
+.disk-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem 1rem;
+  font-size: 13px;
+}
+
+.disk-head strong {
+  font-family: var(--f-mono);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.disk-head span {
+  color: var(--muted);
+  font-family: var(--f-mono);
+  font-size: 12px;
+}
+
+.meter {
+  height: 6px;
+  margin-top: 0.3rem;
+  background: var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.meter > div {
+  height: 100%;
+  background: var(--ink);
+}
+
+.meter.full > div {
+  background: var(--crit);
+}

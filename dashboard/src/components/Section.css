@@ -1,0 +1,23 @@
+/* The head of a section of a window or page (ws-section-head): node window, Store, node inventory. */
+.ws-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.ws-section-head .ws-section-title {
+  margin: 0;
+}
+
+.ws-section-title {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--faint);
+  margin: 0 0 12px;
+}

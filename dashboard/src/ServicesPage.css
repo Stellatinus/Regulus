@@ -1,0 +1,23 @@
+/* ---------- Regulus Store, as design v3.2 draws it (#576) ----------
+   Components of regulus-console-v3.2.html: .section-header with .segmented-tabs,
+   .store-toolbar with .search-box and .store-cat-pills (.filter-chip),
+   .catalog-grid of .catalog-card (.catalog-icon, .type-badge, .prereq-block,
+   .catalog-footer, .install-btn). */
+.section-header.services-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.section-header.services-header p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.section-header.services-header {
+  align-items: center;
+  margin-bottom: 22px;
+}

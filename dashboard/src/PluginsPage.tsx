@@ -46,7 +46,7 @@ const STATE_HINT: Record<string, MessageKey> = {
   unmet: "plugins.state.unmetHint",
 };
 
-// The badge colour of a state (styles.css .status.*).
+// The badge colour of a state (components/StatusBadge.css .status.*).
 const STATE_CLASS: Record<string, StatusState> = {
   starting: "warn",
   running: "ok",
