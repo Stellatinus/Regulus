@@ -316,4 +316,8 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.error.helper.apps_checksum": "Il pacchetto dell'app scaricato non corrisponde al checksum dell'indice firmato.",
   "apps.error.helper.apps_update_rolled_back": "L'aggiornamento alla {to} non è diventato sano ({reason}); ripristinata la {from}.",
   "apps.error.helper.apps_custom_app": "Le app personalizzate non si aggiornano dallo Store.",
+  "apps.error.helper.apps_workloads_opt_in_required": "I carichi di lavoro non sono abilitati localmente su questo nodo.",
+  "apps.error.helper.apps_pure_hub_refused": "Le app non possono essere eseguite su un pure hub.",
+  "apps.error.workloads_opt_in_required": "I carichi di lavoro non sono abilitati localmente su questo nodo.",
+  "apps.error.pure_hub_refused": "Le app non possono essere eseguite su un pure hub.",
 };
