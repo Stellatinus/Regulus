@@ -20,6 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Everything about the token's form and limits.
@@ -183,12 +185,26 @@ func (s store) createToken(ctx context.Context, userID int64, name, note, prefix
 	if expires != nil {
 		exp = expires.UTC().Format(timeLayout)
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var id int64
-	err := s.db.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`INSERT INTO api_tokens (user_id, name, note, prefix, token_hash, permissions, created_at, expires_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
 		userID, name, note, prefix, hash, strings.Join(perms, ","), now.UTC().Format(timeLayout), exp).Scan(&id)
-	return id, err
+	if err != nil {
+		return 0, err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "api_tokens", map[string]any{"id": id}); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return id, nil
 }
 
 // countTokens is how many tokens of the user are still usable.
@@ -274,30 +290,100 @@ func (s store) touchToken(ctx context.Context, id int64, now time.Time, ip strin
 	if s.isFrozen() {
 		return
 	}
-	_, _ = s.db.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?`, now.UTC().Format(timeLayout), ip, id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE api_tokens SET last_used_at = ?, last_used_ip = ? WHERE id = ?`, now.UTC().Format(timeLayout), ip, id)
+	if err != nil {
+		return
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "api_tokens", map[string]any{"id": id}); err != nil {
+			return
+		}
+	}
+	_ = tx.Commit()
 }
 
 func (s store) revokeToken(ctx context.Context, id int64, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, now.UTC().Format(timeLayout), id)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, now.UTC().Format(timeLayout), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "api_tokens", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s store) updateToken(ctx context.Context, id int64, name, note string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET name = ?, note = ? WHERE id = ?`, name, note, id)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE api_tokens SET name = ?, note = ? WHERE id = ?`, name, note, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "api_tokens", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s store) expireToken(ctx context.Context, id int64, when time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)`, when.UTC().Format(timeLayout), id, when.UTC().Format(timeLayout))
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE api_tokens SET expires_at = ? WHERE id = ? AND (expires_at IS NULL OR expires_at > ?)`, when.UTC().Format(timeLayout), id, when.UTC().Format(timeLayout))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: when}, "api_tokens", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s store) revokeAllTokens(ctx context.Context, userID int64, now time.Time) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now.UTC().Format(timeLayout), userID)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `UPDATE api_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`, now.UTC().Format(timeLayout), userID)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		if err := storage.RecordWhereUpserts(ctx, tx, storage.RecordOptions{Now: now}, "api_tokens", []string{"id"}, `user_id = ? AND revoked_at = ?`, userID, now.UTC().Format(timeLayout)); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 // TokenRetention is how long a token that ended (revoked, or past its expiry)
@@ -310,12 +396,27 @@ const TokenRetention = 30 * 24 * time.Hour
 // There are at most 50 usable tokens per user, so one statement is enough.
 func (s store) pruneTokens(ctx context.Context, before time.Time) (int64, error) {
 	cut := before.UTC().Format(timeLayout)
-	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM api_tokens WHERE (revoked_at IS NOT NULL AND revoked_at < ?) OR (expires_at IS NOT NULL AND expires_at < ?)`, cut, cut)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer func() { _ = tx.Rollback() }()
+	where := `(revoked_at IS NOT NULL AND revoked_at < ?) OR (expires_at IS NOT NULL AND expires_at < ?)`
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "api_tokens", []string{"id"}, where, cut, cut); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM api_tokens WHERE `+where, cut, cut)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 // PruneTokens deletes the tokens that ended more than TokenRetention ago. Run

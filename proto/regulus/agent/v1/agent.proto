@@ -499,7 +499,25 @@ message HubMessage {
     Welcome welcome = 1;
     Reject reject = 2;
     Command command = 3;
+    SignedHubAnnouncement announcement = 4;
+    SignedDelegationRevocation revocation = 5;
   }
+}
+
+// SignedHubAnnouncement carries a hub-signed statement announcing a hub
+// change (term, hub_id, addresses) with its certificate chain (#107, #1074).
+message SignedHubAnnouncement {
+  bytes payload = 1;
+  bytes signature = 2;
+  repeated bytes chain = 3;
+}
+
+// SignedDelegationRevocation carries a root-signed statement revoking a
+// hub-delegation intermediate certificate by serial (#107, #1074).
+message SignedDelegationRevocation {
+  bytes payload = 1;
+  bytes signature = 2;
+  bytes root_cert_der = 3;
 }
 
 // Hello is the first message of every stream: it registers the agent.
@@ -527,6 +545,10 @@ message Hello {
   // Welcome.term, Welcome.hubs and Command.update_cluster_state (#1071).
   // An older agent sends false (unset) and receives none of them.
   bool supports_cluster_state = 7;
+  // True when the agent supports hub delegation certificates and verifies
+  // signed hub announcements and revocations (#1074). An older agent leaves
+  // this false and is shown as "not failover-capable" (UX-2).
+  bool failover_capable = 8;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.
@@ -602,6 +624,10 @@ message Welcome {
   // Ordered list of hubs (active hub first, then redundant hubs), each with
   // its hub_id and address, never a CA fingerprint (#107, #1071).
   repeated HubEndpoint hubs = 34;
+  // Root-signed delegation revocation statements (#107, #1074).
+  repeated SignedDelegationRevocation revocations = 35;
+  // Optional signed hub announcement for the current term (#1074).
+  SignedHubAnnouncement announcement = 36;
 }
 
 // HubEndpoint identifies one hub in the ordered cluster hub list. It carries

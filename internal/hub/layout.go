@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // maxLayoutBytes bounds the layout a user can store.
@@ -40,11 +41,22 @@ func (h *Hub) Layout(ctx context.Context, userID int64) (json.RawMessage, time.T
 
 // SetLayout implements LayoutStore.
 func (h *Hub) SetLayout(ctx context.Context, userID int64, layout json.RawMessage) error {
-	_, err := h.db.ExecContext(ctx,
+	now := time.Now()
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("save layout: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO dashboard_layouts (user_id, layout, updated_at) VALUES (?, ?, ?)
 		 ON CONFLICT (user_id) DO UPDATE SET layout = excluded.layout, updated_at = excluded.updated_at`,
-		userID, string(layout), time.Now().UTC().Format(time.RFC3339Nano))
-	if err != nil {
+		userID, string(layout), now.UTC().Format(time.RFC3339Nano)); err != nil {
+		return fmt.Errorf("save layout: %w", err)
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "dashboard_layouts", map[string]any{"user_id": userID}); err != nil {
+		return fmt.Errorf("save layout: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("save layout: %w", err)
 	}
 	return nil

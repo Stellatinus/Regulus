@@ -101,19 +101,21 @@ func (s store) createRole(ctx context.Context, r roleRow, now time.Time) error {
 		}
 		return err
 	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "roles", map[string]any{"name": string(r.name)}); err != nil {
+		return err
+	}
 	if err := putPermissions(ctx, tx, r.name, r.permissions); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-type execer interface {
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-func putPermissions(ctx context.Context, tx execer, role Role, perms []string) error {
+func putPermissions(ctx context.Context, tx *sql.Tx, role Role, perms []string) error {
 	for _, p := range perms {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO role_permissions (role, permission) VALUES (?, ?)`, string(role), p); err != nil {
+			return err
+		}
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "role_permissions", map[string]any{"role": string(role), "permission": p}); err != nil {
 			return err
 		}
 	}
@@ -128,6 +130,11 @@ func (s store) updateRole(ctx context.Context, old Role, next roleRow) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if old != next.name {
+		if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "role_permissions", []string{"role", "permission"}, `role = ?`, string(old)); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE roles SET name = ?, description = ? WHERE name = ?`,
 		string(next.name), next.description, string(old)); err != nil {
 		if storage.IsUniqueViolation(err) {
@@ -135,7 +142,23 @@ func (s store) updateRole(ctx context.Context, old Role, next roleRow) error {
 		}
 		return err
 	}
+	if old != next.name {
+		if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "roles", map[string]any{"name": string(old)}); err != nil {
+			return err
+		}
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "roles", map[string]any{"name": string(next.name)}); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE users SET role = ? WHERE role = ?`, string(next.name), string(old)); err != nil {
+		return err
+	}
+	if old != next.name {
+		if err := storage.RecordWhereUpserts(ctx, tx, storage.RecordOptions{}, "users", []string{"id"}, `role = ?`, string(next.name)); err != nil {
+			return err
+		}
+	}
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "role_permissions", []string{"role", "permission"}, `role = ?`, string(next.name)); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM role_permissions WHERE role = ?`, string(next.name)); err != nil {
@@ -161,12 +184,18 @@ func (s store) deleteRole(ctx context.Context, name Role) (inUse int, err error)
 	if inUse > 0 {
 		return inUse, nil
 	}
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "role_permissions", []string{"role", "permission"}, `role = ?`, string(name)); err != nil {
+		return 0, err
+	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM roles WHERE name = ?`, string(name))
 	if err != nil {
 		return 0, err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return 0, ErrRoleNotFound
+	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "roles", map[string]any{"name": string(name)}); err != nil {
+		return 0, err
 	}
 	return 0, tx.Commit()
 }

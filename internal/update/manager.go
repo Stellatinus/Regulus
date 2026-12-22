@@ -24,6 +24,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Mode decides what the hub does when a newer release exists.
@@ -1260,9 +1261,19 @@ func (m *Manager) get(ctx context.Context, key string) (string, bool, error) {
 }
 
 func (m *Manager) put(ctx context.Context, key, value string) error {
-	_, err := m.opts.DB.ExecContext(ctx,
-		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
-	return err
+	tx, err := m.opts.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "settings", map[string]any{"key": key}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // load reads the saved state once.

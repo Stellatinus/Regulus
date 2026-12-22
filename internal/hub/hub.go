@@ -1087,6 +1087,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/settings/apps-bind", handler: needAny([]string{auth.PermSettingsView, auth.PermAppsManage}, http.HandlerFunc(ab.get)), needsAuth: true},
 		{pattern: "PUT /api/settings/apps-bind", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ab.put)))), needsAuth: true},
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
+		{pattern: "GET /api/redundancy/readiness", handler: need(auth.PermSettingsView, redundancyReadinessHandler(d.Agents))},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {

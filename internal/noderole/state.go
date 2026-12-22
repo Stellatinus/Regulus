@@ -62,17 +62,39 @@ type JournalEntry struct {
 	StartedAt  time.Time  `json:"started_at"`
 }
 
+// RevokedDelegation records a root-revoked hub-delegation intermediate serial (#1074).
+type RevokedDelegation struct {
+	SerialHex string `json:"serial_hex"`
+	Term      uint64 `json:"term"`
+}
+
+// MaxRevokedDelegations bounds the number of revoked delegation serials kept by
+// an agent (ENG-6). Over the cap, newcomers are refused rather than evicting
+// existing entries.
+const MaxRevokedDelegations = 64
+
+var (
+	// ErrRevocationCap is returned when adding a delegation revocation would
+	// exceed MaxRevokedDelegations (ENG-6).
+	ErrRevocationCap = errors.New("revocation list cap reached: refusing newcomer")
+	// ErrTermConflict is returned when an announcement carries the same term as
+	// the node's current term but names a different hub id (NODE-2).
+	ErrTermConflict = errors.New("same term with a different hub id")
+)
+
 // State is the node's persisted state record. Unknown JSON fields are ignored
 // on read (UPD-4) and missing fields take their zero value.
 type State struct {
-	SchemaVersion uint32        `json:"schema_version,omitempty"`
-	Role          Role          `json:"role,omitempty"`
-	PureHub       bool          `json:"pure_hub,omitempty"`
-	ReadOnly      bool          `json:"read_only,omitempty"`
-	Term          uint64        `json:"term,omitempty"`
-	Candidate     *Candidate    `json:"candidate,omitempty"`
-	Hubs          []HubEndpoint `json:"hubs,omitempty"`
-	Journal       *JournalEntry `json:"journal,omitempty"`
+	SchemaVersion      uint32              `json:"schema_version,omitempty"`
+	Role               Role                `json:"role,omitempty"`
+	PureHub            bool                `json:"pure_hub,omitempty"`
+	ReadOnly           bool                `json:"read_only,omitempty"`
+	Term               uint64              `json:"term,omitempty"`
+	ActiveHubID        string              `json:"active_hub_id,omitempty"`
+	Candidate          *Candidate          `json:"candidate,omitempty"`
+	Hubs               []HubEndpoint       `json:"hubs,omitempty"`
+	RevokedDelegations []RevokedDelegation `json:"revoked_delegations,omitempty"`
+	Journal            *JournalEntry       `json:"journal,omitempty"`
 }
 
 // Clone returns a deep copy of s.
@@ -84,6 +106,9 @@ func (s State) Clone() State {
 	}
 	if s.Hubs != nil {
 		out.Hubs = append([]HubEndpoint(nil), s.Hubs...)
+	}
+	if s.RevokedDelegations != nil {
+		out.RevokedDelegations = append([]RevokedDelegation(nil), s.RevokedDelegations...)
 	}
 	if s.Journal != nil {
 		j := *s.Journal
@@ -385,6 +410,100 @@ func (s *Store) ApplyHubState(role Role, pureHub bool, term uint64, hubs []HubEn
 	if hubs != nil {
 		next.Hubs = append([]HubEndpoint(nil), hubs...)
 	}
+	if err := s.Save(next); err != nil {
+		return State{}, err
+	}
+	return next, nil
+}
+
+// IsDelegationRevoked reports whether serialHex is in the persisted revocation list.
+func (s *Store) IsDelegationRevoked(serialHex string) bool {
+	if serialHex == "" {
+		return false
+	}
+	st, ok, err := s.Load()
+	if err != nil || !ok {
+		return false
+	}
+	for _, r := range st.RevokedDelegations {
+		if r.SerialHex == serialHex {
+			return true
+		}
+	}
+	return false
+}
+
+// ApplyRevocations adds any new revocation entries to the bounded list and
+// persists atomically. Over MaxRevokedDelegations, newcomers are refused with
+// ErrRevocationCap (ENG-6).
+func (s *Store) ApplyRevocations(revs []RevokedDelegation) (int, error) {
+	if len(revs) == 0 {
+		return 0, nil
+	}
+	cur, _, err := s.Load()
+	if err != nil {
+		return 0, err
+	}
+	next := cur.Clone()
+	seen := make(map[string]bool, len(next.RevokedDelegations))
+	for _, r := range next.RevokedDelegations {
+		seen[r.SerialHex] = true
+	}
+	added := 0
+	for _, r := range revs {
+		if r.SerialHex == "" || seen[r.SerialHex] {
+			continue
+		}
+		if len(next.RevokedDelegations) >= MaxRevokedDelegations {
+			if added > 0 {
+				if err := s.Save(next); err != nil {
+					return added, err
+				}
+			}
+			return added, ErrRevocationCap
+		}
+		next.RevokedDelegations = append(next.RevokedDelegations, r)
+		seen[r.SerialHex] = true
+		added++
+	}
+	if added == 0 {
+		return 0, nil
+	}
+	if err := s.Save(next); err != nil {
+		return 0, err
+	}
+	return added, nil
+}
+
+// ApplyHubAnnouncement validates the term check on a verified hub announcement
+// and persists the new term, active hub id, and ordered hub list atomically
+// (#1074, NODE-2). Replayed or lower-term announcements are refused (ErrStaleTerm);
+// an equal-term announcement naming a different hub id is refused (ErrTermConflict).
+func (s *Store) ApplyHubAnnouncement(term uint64, hubID string, addresses []string) (State, error) {
+	if term == 0 || hubID == "" || len(addresses) == 0 {
+		return State{}, errors.New("term, hub_id, and addresses are required")
+	}
+	cur, _, err := s.Load()
+	if err != nil {
+		return State{}, err
+	}
+	if term == cur.Term && cur.ActiveHubID != "" && cur.ActiveHubID != hubID {
+		return State{}, fmt.Errorf("%w: term %d has hub %q, got %q", ErrTermConflict, term, cur.ActiveHubID, hubID)
+	}
+	if term <= cur.Term {
+		return State{}, fmt.Errorf("%w: got %d, highest seen %d", ErrStaleTerm, term, cur.Term)
+	}
+	next := cur.Clone()
+	next.Term = term
+	next.ActiveHubID = hubID
+	updated := make([]HubEndpoint, 0, 1+len(cur.Hubs))
+	updated = append(updated, HubEndpoint{ID: hubID, Address: addresses[0]})
+	for _, ep := range cur.Hubs {
+		if ep.ID != hubID {
+			updated = append(updated, ep)
+		}
+	}
+	next.Hubs = updated
 	if err := s.Save(next); err != nil {
 		return State{}, err
 	}
