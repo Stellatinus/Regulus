@@ -314,12 +314,16 @@ jobs:
         if: needs.changes.outputs.skip_backend != 'true'
         run: goreleaser release --snapshot --clean --skip=publish,sign,sbom,announce
       # Install, reinstall, upgrade, remove and purge the real .deb in a plain
-      # container, and look at the user, the modes and the files (#400).
+      # container, and look at the user, the modes and the files (#400). The
+      # upgrades start from published releases, downloaded and verified (#1048);
+      # no stand-in is allowed here.
       - name: Install, upgrade, remove and purge the .deb
         if: needs.changes.outputs.skip_backend != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # read-only, to list the releases
         run: |
           deb=$(ls dist/regulus_*_linux_amd64.deb)
-          docker run --rm -v "$PWD":/src:ro "${{ matrix.image }}" \
+          docker run --rm -e GITHUB_TOKEN -v "$PWD":/src:ro "${{ matrix.image }}" \
             sh /src/scripts/test-package.sh "/src/$deb"
 
   scripts:
