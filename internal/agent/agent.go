@@ -20,6 +20,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/inventory"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
@@ -350,12 +351,13 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	a.resetUnitsReported()
 	a.resetInventory()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
-		ProtocolVersion:    protocol.Version,
-		MinProtocolVersion: protocol.MinSupported,
-		AgentVersion:       a.opts.Version,
-		AgentId:            a.id,
-		System:             a.system,
-		UpdateResult:       reported,
+		ProtocolVersion:      protocol.Version,
+		MinProtocolVersion:   protocol.MinSupported,
+		AgentVersion:         a.opts.Version,
+		AgentId:              a.id,
+		System:               a.system,
+		UpdateResult:         reported,
+		SupportsClusterState: true,
 	}}}); err != nil && !errors.Is(err, io.EOF) {
 		return false, err
 	} // on EOF the stream was closed by the hub: Recv below returns the reason
@@ -388,6 +390,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		a.id = welcome.GetAgentId()
 	}
 	updateOnly := welcome.GetUpdateOnly()
+	if !updateOnly && welcome.GetRole() != "" {
+		if err := a.applyClusterState(welcome.GetRole(), welcome.GetPureHub(), welcome.GetTerm(), welcome.GetHubs()); err != nil {
+			a.log.Warn("refused cluster state in Welcome", "err", err)
+		}
+	}
 	if updateOnly {
 		a.log.Warn("connected to the hub only to be updated: this agent is too old for it", "agent", a.id, "protocol_version", welcome.GetProtocolVersion(), "notice", welcome.GetNotice())
 	} else {
@@ -626,6 +633,18 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 					return true, sendErr(err)
 				}
 				continue
+			case *agentv1.Command_UpdateClusterState:
+				if !updateOnly {
+					res := &agentv1.CommandResult{CommandId: cmd.GetId(), Success: true}
+					if err := a.applyClusterState(k.UpdateClusterState.GetRole(), k.UpdateClusterState.GetPureHub(), k.UpdateClusterState.GetTerm(), k.UpdateClusterState.GetHubs()); err != nil {
+						res.Success = false
+						res.Error = err.Error()
+					}
+					if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
+						return true, sendErr(err)
+					}
+					continue
+				}
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
 				switch {
@@ -799,4 +818,19 @@ func intervalOr(d, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	return d
+}
+
+func (a *agent) applyClusterState(role string, pureHub bool, term uint64, pbHubs []*agentv1.HubEndpoint) error {
+	if a.opts.StateDir == "" {
+		return nil
+	}
+	hubs := make([]noderole.HubEndpoint, len(pbHubs))
+	for i, h := range pbHubs {
+		hubs[i] = noderole.HubEndpoint{
+			ID:      h.GetHubId(),
+			Address: h.GetAddress(),
+		}
+	}
+	_, err := noderole.NewStore(a.opts.StateDir).ApplyHubState(noderole.Role(role), pureHub, term, hubs)
+	return err
 }

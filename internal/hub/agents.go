@@ -114,6 +114,12 @@ type AgentInfo struct {
 	// Inventory is what the agent said about its inventory on this
 	// connection (inventory.go); not Reported from an agent older than #62.
 	Inventory InventoryReport
+	// SupportsClusterState is true when the agent reported in Hello that it
+	// understands Welcome.role, pure_hub, term and hubs (#1071).
+	SupportsClusterState bool
+	// NodeRole is the role assigned to this node by the hub registry when
+	// SupportsClusterState is true; empty ("not reported") for older agents.
+	NodeRole string
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -187,6 +193,10 @@ type agentServer struct {
 	// session ends (false): what the hub remembers about a stop it was asked
 	// for follows it (power.go). It must not block.
 	connChanged func(agentID string, connected bool)
+
+	// clusterState, when set, returns the node role, pure_hub, term and ordered
+	// hub list for agentID (#1071).
+	clusterState func(agentID string) (role string, pureHub bool, term uint64, hubs []*agentv1.HubEndpoint)
 
 	// maintenance is set while the hub moves its database (#124): new
 	// streams are refused with Unavailable and the open ones were ended, so
@@ -384,6 +394,16 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 	}
 	if w := s.replayWindowFor(); w > 0 && !updateOnly {
 		welcome.ReplayWindow = durationpb.New(w)
+	}
+	if hello.GetSupportsClusterState() && !updateOnly {
+		role, pureHub, term, hubs := s.clusterStateFor(id)
+		welcome.Role = role
+		welcome.PureHub = pureHub
+		welcome.Term = term
+		welcome.Hubs = hubs
+		s.mu.Lock()
+		sess.info.NodeRole = role
+		s.mu.Unlock()
 	}
 	if updateOnly {
 		welcome.UpdateOnly = true
@@ -631,6 +651,18 @@ func (s *agentServer) logReportProblem(sess *session, msg string) {
 	s.log.Warn(msg, "agent", sess.info.ID)
 }
 
+// clusterStateFor is what agentID is told about the cluster. Without a registry
+// every node is in a new group, at term 1 (0108).
+func (s *agentServer) clusterStateFor(agentID string) (role string, pureHub bool, term uint64, hubs []*agentv1.HubEndpoint) {
+	if s.clusterState != nil {
+		return s.clusterState(agentID)
+	}
+	if agentID == BuiltinAgentID {
+		return "hub", false, 1, nil
+	}
+	return "agent", false, 1, nil
+}
+
 // markLegacy records that the agent connected with a legacy certificate.
 func (s *agentServer) markLegacy(sess *session) {
 	s.mu.Lock()
@@ -650,15 +682,16 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 	sess := &session{
 		liveFrom: connected.Unix() / 60 * 60,
 		info: AgentInfo{
-			ID:              id,
-			Version:         hello.GetAgentVersion(),
-			System:          hello.GetSystem(),
-			RemoteAddr:      remoteAddr,
-			ConnectedAt:     connected,
-			ProtocolVersion: negotiated,
-			Compat:          compat,
-			UpdateOnly:      updateOnly,
-			UpdateResult:    hello.GetUpdateResult(),
+			ID:                   id,
+			Version:              hello.GetAgentVersion(),
+			System:               hello.GetSystem(),
+			RemoteAddr:           remoteAddr,
+			ConnectedAt:          connected,
+			ProtocolVersion:      negotiated,
+			Compat:               compat,
+			UpdateOnly:           updateOnly,
+			UpdateResult:         hello.GetUpdateResult(),
+			SupportsClusterState: hello.GetSupportsClusterState(),
 		},
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),
@@ -815,6 +848,9 @@ func (s *agentServer) sendCommand(ctx context.Context, agentID string, cmd *agen
 		default:
 			return nil, ErrUpdateOnly
 		}
+	}
+	if _, isCluster := cmd.GetKind().(*agentv1.Command_UpdateClusterState); isCluster && !sess.info.SupportsClusterState {
+		return nil, status.Error(codes.FailedPrecondition, "agent does not support cluster state updates")
 	}
 	out := &agentv1.Command{Id: id, Kind: cmd.GetKind()}
 	select {

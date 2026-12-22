@@ -523,6 +523,10 @@ message Hello {
   // an older hub ignores it, an older agent does not send it and the hub then
   // falls back to the rule by versions and time.
   UpdateResult update_result = 6;
+  // True when the agent understands Welcome.role, Welcome.pure_hub,
+  // Welcome.term, Welcome.hubs and Command.update_cluster_state (#1071).
+  // An older agent sends false (unset) and receives none of them.
+  bool supports_cluster_state = 7;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.
@@ -588,6 +592,24 @@ message Welcome {
   // nor send them, or an older hub would take them for live reports. Added in
   // protocol 1 without a new version.
   google.protobuf.Duration replay_window = 30;
+  // Node role assigned by the hub registry ("agent", "hub", "hub-redundant";
+  // empty when not sent to an older agent). (#104, #1071)
+  string role = 31;
+  // Whether the node is a pure hub (only valid for hub roles). (#104, #1071)
+  bool pure_hub = 32;
+  // Current cluster term from the active hub. (#104, #1071)
+  uint64 term = 33;
+  // Ordered list of hubs (active hub first, then redundant hubs), each with
+  // its hub_id and address, never a CA fingerprint (#107, #1071).
+  repeated HubEndpoint hubs = 34;
+}
+
+// HubEndpoint identifies one hub in the ordered cluster hub list. It carries
+// only the hub's id and address, never a CA fingerprint (agents keep pinning
+// the cluster root CA, #107).
+message HubEndpoint {
+  string hub_id = 1;
+  string address = 2;
 }
 
 // Reject refuses the agent; the hub closes the stream right after.
@@ -1126,7 +1148,19 @@ message Command {
     // after 20. An older agent answers "unsupported command"; the hub sends it
     // only to an agent that reported OsReleaseState.supported.
     OsReleaseCheck os_release_check = 21;
+    // Push updated role, pure_hub, term and ordered hub list while connected
+    // (#1071). Sent only to agents that reported Hello.supports_cluster_state.
+    UpdateClusterState update_cluster_state = 22;
   }
+}
+
+// UpdateClusterState carries updated node role and cluster topology from the
+// active hub to a connected agent (#1071).
+message UpdateClusterState {
+  string role = 1;
+  bool pure_hub = 2;
+  uint64 term = 3;
+  repeated HubEndpoint hubs = 4;
 }
 
 // OsReleaseCheck asks the agent to run "do-release-upgrade -c" and report
