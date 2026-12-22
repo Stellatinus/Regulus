@@ -27,13 +27,30 @@ const (
 // audit records an event. A failure to record it is logged and does not stop
 // the action it describes.
 func (s *Service) audit(ctx context.Context, actor, event, target, detail string) {
+	s.auditClipped(ctx, actor, event, target, detail, maxAuditDetail)
+}
+
+// maxAuditDetail is how much of a detail is kept; maxAuditText is for a text
+// that must be read again in full, such as a command to run (#691).
+const (
+	maxAuditDetail = 200
+	maxAuditText   = 4000
+)
+
+// RecordText is RecordCode for a detail that must be kept in full. The text is
+// written by the hub: no secret may be in it (SEC-12).
+func (s *Service) RecordText(ctx context.Context, actor, event, target, detail, code string, kv ...string) {
+	s.auditClipped(WithCode(ctx, code, kv...), actor, event, target, detail, maxAuditText)
+}
+
+func (s *Service) auditClipped(ctx context.Context, actor, event, target, detail string, maxDetail int) {
 	e := AuditEntry{
 		At:     s.now(),
 		Actor:  clip(actor, 64),
 		Event:  event,
 		Target: clip(target, 64),
 		Remote: clientFrom(ctx).Remote,
-		Detail: clip(detail, 200),
+		Detail: clip(detail, maxDetail),
 	}
 	e.Code, e.Args = codeFrom(ctx)
 	if err := s.store.addAudit(ctx, e); err != nil {

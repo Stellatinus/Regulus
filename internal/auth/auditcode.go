@@ -62,6 +62,11 @@ const (
 	CodeAlertResolved     = "alert_resolved"     // condition, server, reason: recovered, subject_gone or rule_disabled
 	CodeAlertAcknowledged = "alert_acknowledged" // condition, server
 	CodeAlertRuleChanged  = "alert_rule_changed" // condition, enabled, threshold, critical, duration, severity
+	// The units an update left behind (#691): the text in full.
+	CodeAlertUnitsOpened    = "alert_units_opened"    // server, units, command
+	CodeAlertUnitsResolved  = "alert_units_resolved"  // server, reason, units, command
+	CodeAlertUnitsDismissed = "alert_units_dismissed" // server, units, command
+	CodeAlertDismissed      = "alert_dismissed"       // condition, server
 	// A delivery channel (#650): channel, kind and, for a change, the names of the fields.
 	CodeAlertChannelCreated    = "alert_channel_created"
 	CodeAlertChannelChanged    = "alert_channel_changed" // fields

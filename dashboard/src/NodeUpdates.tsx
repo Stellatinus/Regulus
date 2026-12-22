@@ -32,6 +32,7 @@ import { useT } from "./i18n";
 import { useConnection } from "./live";
 import { useSession } from "./session";
 import { ApplyDialog } from "./updates/ApplyDialog";
+import { UnitsAlerts } from "./updates/UnitsAlerts";
 import { UnitsCard } from "./updates/UnitsCard";
 import { AptCard } from "./updates/AptCard";
 import { MeshCard } from "./updates/MeshCard";
@@ -341,6 +342,7 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
           onInstallUpdate={(lower) => void release(() => applyUpdate(lower))}
           onDownloadAndInstall={downloadAndInstall}
         />
+        <UnitsAlerts subject={agent.id === HUB_ID || agent.role === "hub" ? "hub:units" : `agent:${agent.id}:units`} />
         {showUnits && (
           <UnitsCard
             agent={unitsAgent}

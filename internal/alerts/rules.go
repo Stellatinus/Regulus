@@ -18,11 +18,14 @@ const (
 	CertificateEnding Condition = "certificate_ending"
 	UpdateFailed      Condition = "update_failed"
 	HubLockLost       Condition = "hub_lock_lost"
+	// UnitsBehind: units of this version that an update did not put on a
+	// machine (#691). Its text is in the args: units and command.
+	UnitsBehind Condition = "units_behind"
 )
 
 // Conditions lists them in the order of the design.
 func Conditions() []Condition {
-	return []Condition{AgentOffline, DiskFull, MemoryHigh, CPUHigh, CertificateEnding, UpdateFailed, HubLockLost}
+	return []Condition{AgentOffline, DiskFull, MemoryHigh, CPUHigh, CertificateEnding, UpdateFailed, HubLockLost, UnitsBehind}
 }
 
 // Severity says how urgent an alert is.
@@ -129,5 +132,8 @@ func DefaultRules() []Rule {
 		{Condition: CertificateEnding, Enabled: true, Threshold: 30, CriticalThreshold: 7, Severity: Warning},
 		{Condition: UpdateFailed, Enabled: true, Severity: Warning},
 		{Condition: HubLockLost, Enabled: true, Severity: Critical},
+		// At once: the text must be kept even when the machine is put right a
+		// moment later.
+		{Condition: UnitsBehind, Enabled: true, Severity: Warning},
 	}
 }

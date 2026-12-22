@@ -1791,6 +1791,29 @@ export const saveUpdateSettings = (
       : { mode, channel, check_every_minutes: checkEveryMinutes },
   );
 
+// An alert the hub raised (GET /api/alerts, docs/alerts.md): the fields the
+// dashboard reads. args hold what its text is built from.
+export interface Alert {
+  id: number;
+  condition: string;
+  subject: string;
+  subject_name: string;
+  state: "open" | "acknowledged" | "resolved";
+  severity: "warning" | "critical";
+  args?: Record<string, string>;
+  opened_at: string;
+  resolved_at: string | null;
+  resolve_reason?: string;
+  // When you dismissed it; other people's dismissals are not yours.
+  dismissed_at?: string;
+}
+
+export const fetchAlerts = (signal?: AbortSignal) =>
+  request<Alert[]>("GET", "/api/alerts?state=all&limit=200", undefined, signal);
+
+export const dismissAlert = (id: number) =>
+  request<Alert>("POST", `/api/alerts/${id}/dismiss`, {});
+
 export const checkForUpdates = () =>
   request<UpdateStatus>("POST", "/api/updates/check", {});
 

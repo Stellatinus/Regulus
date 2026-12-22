@@ -27,7 +27,7 @@ type Change struct {
 	// Previous is the severity before an Escalated change.
 	Previous Severity
 	// Reason is why a Resolved alert resolved (ReasonRecovered,
-	// ReasonSubjectGone, ReasonRuleOff).
+	// ReasonSubjectGone, ReasonRuleOff, ReasonReplaced).
 	Reason string
 }
 
@@ -142,6 +142,38 @@ func (e *Engine) Acknowledge(ctx context.Context, id int64, by string) (Alert, e
 	return a, nil
 }
 
+// Get returns one alert.
+func (e *Engine) Get(ctx context.Context, id int64) (Alert, error) { return e.store.get(ctx, id) }
+
+// Dismiss hides an alert that is not resolved for one user; the alert itself
+// stays as it is, and the others still see it (#690). Dismissing twice keeps
+// the first time.
+func (e *Engine) Dismiss(ctx context.Context, id int64, by string) (Alert, error) {
+	a, err := e.store.get(ctx, id)
+	if err != nil {
+		return Alert{}, err
+	}
+	if a.State == StateResolved {
+		return a, ErrNotOpen
+	}
+	if err := e.store.dismiss(ctx, id, by, e.now()); err != nil {
+		return Alert{}, err
+	}
+	all, err := e.store.dismissals(ctx, by)
+	if err != nil {
+		return Alert{}, err
+	}
+	if t, ok := all[id]; ok {
+		a.DismissedAt = &t
+	}
+	return a, nil
+}
+
+// Dismissals returns when the user dismissed each alert they dismissed.
+func (e *Engine) Dismissals(ctx context.Context, by string) (map[int64]time.Time, error) {
+	return e.store.dismissals(ctx, by)
+}
+
 func (e *Engine) send(ctx context.Context, c Change) {
 	if e.notify != nil {
 		e.notify.Notify(ctx, c)
@@ -228,6 +260,13 @@ func (e *Engine) Evaluate(ctx context.Context, snap Snapshot) error {
 			sev = f.level
 		}
 		a, exists := byKey[k]
+		if exists && f.replaces(a) {
+			if err := e.resolve(ctx, a, ReasonReplaced, now); err != nil {
+				return err
+			}
+			delete(byKey, k)
+			exists = false
+		}
 		if !exists {
 			na := Alert{
 				Condition: f.condition, Subject: f.subject, SubjectName: f.name, AgentID: f.agentID, Severity: sev,

@@ -48,6 +48,7 @@ export const ALERT_CONDITIONS: { id: string; label: MessageKey }[] = [
   { id: "certificate_ending", label: "automations.alertCondition.certificateEnding" },
   { id: "update_failed", label: "automations.alertCondition.updateFailed" },
   { id: "hub_lock_lost", label: "automations.alertCondition.hubLockLost" },
+  { id: "units_behind", label: "automations.alertCondition.unitsBehind" },
 ];
 
 export const JOBS: { id: string; label: MessageKey }[] = [

@@ -29,6 +29,7 @@ func forgetCodes() []string { return []string{codeAgentNotRevoked, codeForgetNam
 // they are deleted with it. Every statement takes the id of the server.
 var forgetDeletes = []string{
 	`DELETE FROM metric_buckets WHERE agent_id = ?`,
+	`DELETE FROM alert_dismissals WHERE alert_id IN (SELECT id FROM alerts WHERE agent_id = ?)`,
 	`DELETE FROM alerts WHERE agent_id = ?`,
 	`DELETE FROM node_ssh WHERE agent_id = ?`,
 	`DELETE FROM agent_inventory WHERE agent_id = ?`,
