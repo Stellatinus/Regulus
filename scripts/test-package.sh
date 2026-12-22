@@ -98,6 +98,13 @@ standin() {
 	chmod 0755 "$root/usr/lib/regulus/update-recover"
 	cp "$src/packaging/config.yaml" "$root/etc/regulus/config.yaml"
 	chmod 0640 "$root/etc/regulus/config.yaml"
+	# The real package ships it as root:regulus, by name: dpkg looks the group
+	# up when it unpacks, after preinst has made it. The group is here only for
+	# dpkg-deb to record its name.
+	made_group=false
+	getent group regulus >/dev/null 2>&1 || { groupadd --system regulus && made_group=true; }
+	chown -R root:root "$root"
+	chgrp regulus "$root/etc/regulus/config.yaml"
 	echo /etc/regulus/config.yaml >"$root/DEBIAN/conffiles"
 	for s in preinst:preinstall postinst:postinstall prerm:preremove postrm:postremove; do
 		cp "$src/packaging/scripts/${s#*:}.sh" "$root/DEBIAN/${s%%:*}"
@@ -111,7 +118,8 @@ Maintainer: test <test@example.invalid>
 Depends: adduser
 Description: stand-in for the Regulus package
 EOF
-	dpkg-deb --root-owner-group -b "$root" "$2" >/dev/null
+	dpkg-deb -b "$root" "$2" >/dev/null
+	[ "$made_group" = false ] || groupdel regulus
 }
 
 real=false
