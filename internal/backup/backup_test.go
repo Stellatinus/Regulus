@@ -298,7 +298,8 @@ func TestRestoreMigratesForwardAndRefusesANewerSchema(t *testing.T) {
 			"smart_agents", "smart_disks", "smart_samples", // schemas 28 (#62) and 29 (#149)
 			"passkey_ceremonies", "user_passkeys", // schema 31 (#50)
 			"disk_metadata", "disk_events", // schema 33 (#150)
-			"disk_usage_agents", "disk_io_totals", "disk_io_samples", "service_io_totals", "service_io_samples", "service_disk_space": // schema 34 (#151)
+			"disk_usage_agents", "disk_io_totals", "disk_io_samples", "service_io_totals", "service_io_samples", "service_disk_space", // schema 34 (#151)
+			"replication_log", "replication_peers", "replication_state": // schema 35 (#1082)
 		case "agents":
 			old = append(old, dropColumns(tb, "cert_prev_serial", "cert_prev_until")) // schema 22 (#128)
 		default:
