@@ -647,6 +647,10 @@ func ApplyReplicationEntries(ctx context.Context, db *sql.DB, entries []Replicat
 			return fmt.Errorf("unknown replication op %q at seq %d", e.Op, e.Seq)
 		}
 	}
+	highest := entries[len(entries)-1].Seq
+	if _, err := tx.ExecContext(ctx, `INSERT INTO replication_state (id, resync_needed, reason, last_applied_seq) VALUES (1, 0, '', ?) ON CONFLICT (id) DO UPDATE SET last_applied_seq = excluded.last_applied_seq`, highest); err != nil {
+		return fmt.Errorf("update replication cursor: %w", err)
+	}
 	return tx.Commit()
 }
 

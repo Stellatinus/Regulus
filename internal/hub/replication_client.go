@@ -11,6 +11,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -25,6 +26,11 @@ import (
 	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
+// ErrResyncNeeded is returned by PullAndApply when the active hub indicates
+// that incremental log entries are no longer sufficient and a snapshot resync
+// is required (#1083).
+var ErrResyncNeeded = errors.New("replication resync needed")
+
 // ReplicationClientOptions configures the redundant hub's client channel to
 // the active hub (#1073). Zero values fall back to protocol defaults.
 type ReplicationClientOptions struct {
@@ -33,6 +39,7 @@ type ReplicationClientOptions struct {
 	MinBackoff       time.Duration
 	MaxBackoff       time.Duration
 	PollInterval     time.Duration
+	ChecksumInterval time.Duration
 }
 
 func (o ReplicationClientOptions) withDefaults() ReplicationClientOptions {
@@ -50,6 +57,9 @@ func (o ReplicationClientOptions) withDefaults() ReplicationClientOptions {
 	}
 	if o.PollInterval <= 0 {
 		o.PollInterval = time.Second
+	}
+	if o.ChecksumInterval <= 0 {
+		o.ChecksumInterval = 10 * time.Minute
 	}
 	return o
 }
@@ -193,6 +203,9 @@ func (c *ReplicationClient) PullAndApply(ctx context.Context, dst *sql.DB, after
 	if err != nil {
 		return afterSeq, 0, err
 	}
+	if resp.GetResyncNeeded() {
+		return afterSeq, 0, fmt.Errorf("%w: %s", ErrResyncNeeded, resp.GetResyncReason())
+	}
 	pbEntries := resp.GetEntries()
 	if len(pbEntries) == 0 {
 		return afterSeq, 0, nil
@@ -223,6 +236,120 @@ func (c *ReplicationClient) PullAndApply(ctx context.Context, dst *sql.DB, after
 		return highest, len(entries), err
 	}
 	return highest, len(entries), nil
+}
+
+// ResyncSnapshot streams a full consistent snapshot at sequence N from the
+// active hub, verifies its checksums in a staging database before touching dst
+// (ENG-5), replaces dst atomically, and acknowledges sequence N.
+func (c *ReplicationClient) ResyncSnapshot(ctx context.Context, dst *sql.DB) (int64, error) {
+	cl, err := c.client()
+	if err != nil {
+		return 0, err
+	}
+	stream, err := cl.Snapshot(ctx, &agentv1.SnapshotRequest{})
+	if err != nil {
+		return 0, err
+	}
+	var batches []storage.SnapshotBatch
+	var expectedSums []storage.TableSum
+	var snapSeq int64
+	var done bool
+	for {
+		chunk, err := stream.Recv()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return 0, err
+		}
+		snapSeq = chunk.GetSeq()
+		if chunk.GetDone() {
+			done = true
+			for _, cs := range chunk.GetChecksums() {
+				expectedSums = append(expectedSums, storage.TableSum{
+					Name:     cs.GetTable(),
+					Rows:     cs.GetRows(),
+					Checksum: cs.GetChecksum(),
+				})
+			}
+			continue
+		}
+		rows := make([]map[string]any, 0, len(chunk.GetRowsJson()))
+		for _, raw := range chunk.GetRowsJson() {
+			row, err := storage.UnmarshalSnapshotRow(raw)
+			if err != nil {
+				return 0, fmt.Errorf("decode snapshot row on %s: %w", chunk.GetTable(), err)
+			}
+			rows = append(rows, row)
+		}
+		batches = append(batches, storage.SnapshotBatch{
+			Seq:           chunk.GetSeq(),
+			SchemaVersion: int(chunk.GetSchemaVersion()),
+			Table:         chunk.GetTable(),
+			Rows:          rows,
+		})
+	}
+	if !done {
+		return 0, errors.New("incomplete snapshot stream: missing final chunk")
+	}
+	if err := storage.ApplyReplicatedSnapshot(ctx, dst, dbTypeFor(dst), batches, expectedSums, snapSeq); err != nil {
+		return 0, err
+	}
+	if snapSeq > 0 {
+		if _, err := cl.PullLog(ctx, &agentv1.PullLogRequest{
+			AfterSeq: snapSeq,
+			Limit:    1,
+			AckSeq:   snapSeq,
+		}); err != nil {
+			return snapSeq, err
+		}
+	}
+	return snapSeq, nil
+}
+
+// VerifyChecksums compares dst's replicated table checksums against the active
+// hub's checksums at the same sequence number.
+func (c *ReplicationClient) VerifyChecksums(ctx context.Context, dst *sql.DB) (bool, string, error) {
+	cl, err := c.client()
+	if err != nil {
+		return false, "", err
+	}
+	resp, err := cl.Checksums(ctx, &agentv1.ChecksumsRequest{})
+	if err != nil {
+		return false, "", err
+	}
+	targetSeq := resp.GetSeq()
+	curSeq, err := storage.ReadReplicationCursor(ctx, dst)
+	if err != nil {
+		return false, "", err
+	}
+	for curSeq < targetSeq {
+		nextSeq, applied, err := c.PullAndApply(ctx, dst, curSeq)
+		if err != nil {
+			return false, "", err
+		}
+		curSeq = nextSeq
+		if applied == 0 {
+			break
+		}
+	}
+	if curSeq != targetSeq {
+		return false, fmt.Sprintf("sequence mismatch: local %d != remote %d", curSeq, targetSeq), nil
+	}
+	localSums, err := storage.ReplicatedTableSums(ctx, dst, dbTypeFor(dst))
+	if err != nil {
+		return false, "", err
+	}
+	remoteSums := make([]storage.TableSum, 0, len(resp.GetChecksums()))
+	for _, cs := range resp.GetChecksums() {
+		remoteSums = append(remoteSums, storage.TableSum{
+			Name:     cs.GetTable(),
+			Rows:     cs.GetRows(),
+			Checksum: cs.GetChecksum(),
+		})
+	}
+	ok, reason := storage.ChecksumsMatch(localSums, remoteSums)
+	return ok, reason, nil
 }
 
 // RotateIfDue renews the delegation intermediate and replication client
@@ -303,8 +430,16 @@ func (c *ReplicationClient) DelegationCertSerial() (string, error) {
 // keepalive/RPC errors and reconnecting with exponential back-off.
 func (c *ReplicationClient) Run(ctx context.Context, dst *sql.DB, onDisconnect, onReconnect func()) error {
 	var afterSeq int64
+	var initialized bool
+	if dst != nil {
+		if cur, err := storage.ReadReplicationCursor(ctx, dst); err == nil && cur > 0 {
+			afterSeq = cur
+			initialized = true
+		}
+	}
 	backoff := c.opts.MinBackoff
 	wasDown := false
+	lastChecksum := time.Now()
 
 	for ctx.Err() == nil {
 		pctx, pcancel := context.WithTimeout(ctx, 5*time.Second)
@@ -337,9 +472,30 @@ func (c *ReplicationClient) Run(ctx context.Context, dst *sql.DB, onDisconnect, 
 			}
 		}
 		if dst != nil {
-			nextSeq, _, err := c.PullAndApply(ctx, dst, afterSeq)
-			if err == nil {
-				afterSeq = nextSeq
+			if !initialized {
+				if snapSeq, err := c.ResyncSnapshot(ctx, dst); err == nil {
+					afterSeq = snapSeq
+					initialized = true
+					lastChecksum = time.Now()
+				}
+			} else {
+				nextSeq, _, err := c.PullAndApply(ctx, dst, afterSeq)
+				if errors.Is(err, ErrResyncNeeded) {
+					if snapSeq, rerr := c.ResyncSnapshot(ctx, dst); rerr == nil {
+						afterSeq = snapSeq
+						lastChecksum = time.Now()
+					}
+				} else if err == nil {
+					afterSeq = nextSeq
+					if time.Since(lastChecksum) >= c.opts.ChecksumInterval {
+						lastChecksum = time.Now()
+						if ok, _, cerr := c.VerifyChecksums(ctx, dst); cerr == nil && !ok {
+							if snapSeq, rerr := c.ResyncSnapshot(ctx, dst); rerr == nil {
+								afterSeq = snapSeq
+							}
+						}
+					}
+				}
 			}
 		}
 		select {

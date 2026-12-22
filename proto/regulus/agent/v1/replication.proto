@@ -19,6 +19,15 @@ service ReplicationService {
   // PullLog fetches a bounded batch of replication_log entries after after_seq
   // and acknowledges entries up to ack_seq.
   rpc PullLog(PullLogRequest) returns (PullLogResponse);
+
+  // Snapshot streams a consistent point-in-time snapshot of all replicated
+  // tables at sequence N in bounded chunks, ending with per-table checksums
+  // (#1083).
+  rpc Snapshot(SnapshotRequest) returns (stream SnapshotChunk);
+
+  // Checksums returns the active hub's per-table row counts and checksums at
+  // a consistent sequence N for periodic verification (#1083).
+  rpc Checksums(ChecksumsRequest) returns (ChecksumsResponse);
 }
 
 message PairReplicationRequest {
@@ -79,4 +88,28 @@ message ReplicationLogEntry {
   int32 schema_version = 7;
   int64 byte_size = 8;
   string created_at = 9;
+}
+
+message SnapshotRequest {}
+
+message TableChecksum {
+  string table = 1;
+  int64 rows = 2;
+  string checksum = 3;
+}
+
+message SnapshotChunk {
+  int64 seq = 1;
+  int32 schema_version = 2;
+  string table = 3;
+  repeated bytes rows_json = 4;
+  repeated TableChecksum checksums = 5;
+  bool done = 6;
+}
+
+message ChecksumsRequest {}
+
+message ChecksumsResponse {
+  int64 seq = 1;
+  repeated TableChecksum checksums = 2;
 }

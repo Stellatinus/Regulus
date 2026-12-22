@@ -615,6 +615,274 @@ func (x *ReplicationLogEntry) GetCreatedAt() string {
 	return ""
 }
 
+type SnapshotRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotRequest) Reset() {
+	*x = SnapshotRequest{}
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotRequest) ProtoMessage() {}
+
+func (x *SnapshotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotRequest.ProtoReflect.Descriptor instead.
+func (*SnapshotRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_replication_proto_rawDescGZIP(), []int{9}
+}
+
+type TableChecksum struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Table         string                 `protobuf:"bytes,1,opt,name=table,proto3" json:"table,omitempty"`
+	Rows          int64                  `protobuf:"varint,2,opt,name=rows,proto3" json:"rows,omitempty"`
+	Checksum      string                 `protobuf:"bytes,3,opt,name=checksum,proto3" json:"checksum,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TableChecksum) Reset() {
+	*x = TableChecksum{}
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TableChecksum) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TableChecksum) ProtoMessage() {}
+
+func (x *TableChecksum) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TableChecksum.ProtoReflect.Descriptor instead.
+func (*TableChecksum) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_replication_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *TableChecksum) GetTable() string {
+	if x != nil {
+		return x.Table
+	}
+	return ""
+}
+
+func (x *TableChecksum) GetRows() int64 {
+	if x != nil {
+		return x.Rows
+	}
+	return 0
+}
+
+func (x *TableChecksum) GetChecksum() string {
+	if x != nil {
+		return x.Checksum
+	}
+	return ""
+}
+
+type SnapshotChunk struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	SchemaVersion int32                  `protobuf:"varint,2,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Table         string                 `protobuf:"bytes,3,opt,name=table,proto3" json:"table,omitempty"`
+	RowsJson      [][]byte               `protobuf:"bytes,4,rep,name=rows_json,json=rowsJson,proto3" json:"rows_json,omitempty"`
+	Checksums     []*TableChecksum       `protobuf:"bytes,5,rep,name=checksums,proto3" json:"checksums,omitempty"`
+	Done          bool                   `protobuf:"varint,6,opt,name=done,proto3" json:"done,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SnapshotChunk) Reset() {
+	*x = SnapshotChunk{}
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SnapshotChunk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SnapshotChunk) ProtoMessage() {}
+
+func (x *SnapshotChunk) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SnapshotChunk.ProtoReflect.Descriptor instead.
+func (*SnapshotChunk) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_replication_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SnapshotChunk) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *SnapshotChunk) GetSchemaVersion() int32 {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return 0
+}
+
+func (x *SnapshotChunk) GetTable() string {
+	if x != nil {
+		return x.Table
+	}
+	return ""
+}
+
+func (x *SnapshotChunk) GetRowsJson() [][]byte {
+	if x != nil {
+		return x.RowsJson
+	}
+	return nil
+}
+
+func (x *SnapshotChunk) GetChecksums() []*TableChecksum {
+	if x != nil {
+		return x.Checksums
+	}
+	return nil
+}
+
+func (x *SnapshotChunk) GetDone() bool {
+	if x != nil {
+		return x.Done
+	}
+	return false
+}
+
+type ChecksumsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChecksumsRequest) Reset() {
+	*x = ChecksumsRequest{}
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChecksumsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChecksumsRequest) ProtoMessage() {}
+
+func (x *ChecksumsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChecksumsRequest.ProtoReflect.Descriptor instead.
+func (*ChecksumsRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_replication_proto_rawDescGZIP(), []int{12}
+}
+
+type ChecksumsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Seq           int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	Checksums     []*TableChecksum       `protobuf:"bytes,2,rep,name=checksums,proto3" json:"checksums,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChecksumsResponse) Reset() {
+	*x = ChecksumsResponse{}
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChecksumsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChecksumsResponse) ProtoMessage() {}
+
+func (x *ChecksumsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_replication_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChecksumsResponse.ProtoReflect.Descriptor instead.
+func (*ChecksumsResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_replication_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ChecksumsResponse) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ChecksumsResponse) GetChecksums() []*TableChecksum {
+	if x != nil {
+		return x.Checksums
+	}
+	return nil
+}
+
 var File_regulus_agent_v1_replication_proto protoreflect.FileDescriptor
 
 const file_regulus_agent_v1_replication_proto_rawDesc = "" +
@@ -662,11 +930,29 @@ const file_regulus_agent_v1_replication_proto_rawDesc = "" +
 	"\x0eschema_version\x18\a \x01(\x05R\rschemaVersion\x12\x1b\n" +
 	"\tbyte_size\x18\b \x01(\x03R\bbyteSize\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\t \x01(\tR\tcreatedAt2\xaf\x02\n" +
+	"created_at\x18\t \x01(\tR\tcreatedAt\"\x11\n" +
+	"\x0fSnapshotRequest\"U\n" +
+	"\rTableChecksum\x12\x14\n" +
+	"\x05table\x18\x01 \x01(\tR\x05table\x12\x12\n" +
+	"\x04rows\x18\x02 \x01(\x03R\x04rows\x12\x1a\n" +
+	"\bchecksum\x18\x03 \x01(\tR\bchecksum\"\xce\x01\n" +
+	"\rSnapshotChunk\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12%\n" +
+	"\x0eschema_version\x18\x02 \x01(\x05R\rschemaVersion\x12\x14\n" +
+	"\x05table\x18\x03 \x01(\tR\x05table\x12\x1b\n" +
+	"\trows_json\x18\x04 \x03(\fR\browsJson\x12=\n" +
+	"\tchecksums\x18\x05 \x03(\v2\x1f.regulus.agent.v1.TableChecksumR\tchecksums\x12\x12\n" +
+	"\x04done\x18\x06 \x01(\bR\x04done\"\x12\n" +
+	"\x10ChecksumsRequest\"d\n" +
+	"\x11ChecksumsResponse\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12=\n" +
+	"\tchecksums\x18\x02 \x03(\v2\x1f.regulus.agent.v1.TableChecksumR\tchecksums2\xd7\x03\n" +
 	"\x12ReplicationService\x12[\n" +
 	"\x04Ping\x12(.regulus.agent.v1.ReplicationPingRequest\x1a).regulus.agent.v1.ReplicationPingResponse\x12l\n" +
 	"\x11RotateCredentials\x12*.regulus.agent.v1.RotateCredentialsRequest\x1a+.regulus.agent.v1.RotateCredentialsResponse\x12N\n" +
-	"\aPullLog\x12 .regulus.agent.v1.PullLogRequest\x1a!.regulus.agent.v1.PullLogResponseB\xd0\x01\n" +
+	"\aPullLog\x12 .regulus.agent.v1.PullLogRequest\x1a!.regulus.agent.v1.PullLogResponse\x12P\n" +
+	"\bSnapshot\x12!.regulus.agent.v1.SnapshotRequest\x1a\x1f.regulus.agent.v1.SnapshotChunk0\x01\x12T\n" +
+	"\tChecksums\x12\".regulus.agent.v1.ChecksumsRequest\x1a#.regulus.agent.v1.ChecksumsResponseB\xd0\x01\n" +
 	"\x14com.regulus.agent.v1B\x10ReplicationProtoP\x01ZDgithub.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1;agentv1\xa2\x02\x03RAX\xaa\x02\x10Regulus.Agent.V1\xca\x02\x10Regulus\\Agent\\V1\xe2\x02\x1cRegulus\\Agent\\V1\\GPBMetadata\xea\x02\x12Regulus::Agent::V1b\x06proto3"
 
 var (
@@ -681,7 +967,7 @@ func file_regulus_agent_v1_replication_proto_rawDescGZIP() []byte {
 	return file_regulus_agent_v1_replication_proto_rawDescData
 }
 
-var file_regulus_agent_v1_replication_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_regulus_agent_v1_replication_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_regulus_agent_v1_replication_proto_goTypes = []any{
 	(*PairReplicationRequest)(nil),    // 0: regulus.agent.v1.PairReplicationRequest
 	(*PairReplicationResponse)(nil),   // 1: regulus.agent.v1.PairReplicationResponse
@@ -692,20 +978,31 @@ var file_regulus_agent_v1_replication_proto_goTypes = []any{
 	(*PullLogRequest)(nil),            // 6: regulus.agent.v1.PullLogRequest
 	(*PullLogResponse)(nil),           // 7: regulus.agent.v1.PullLogResponse
 	(*ReplicationLogEntry)(nil),       // 8: regulus.agent.v1.ReplicationLogEntry
+	(*SnapshotRequest)(nil),           // 9: regulus.agent.v1.SnapshotRequest
+	(*TableChecksum)(nil),             // 10: regulus.agent.v1.TableChecksum
+	(*SnapshotChunk)(nil),             // 11: regulus.agent.v1.SnapshotChunk
+	(*ChecksumsRequest)(nil),          // 12: regulus.agent.v1.ChecksumsRequest
+	(*ChecksumsResponse)(nil),         // 13: regulus.agent.v1.ChecksumsResponse
 }
 var file_regulus_agent_v1_replication_proto_depIdxs = []int32{
-	8, // 0: regulus.agent.v1.PullLogResponse.entries:type_name -> regulus.agent.v1.ReplicationLogEntry
-	2, // 1: regulus.agent.v1.ReplicationService.Ping:input_type -> regulus.agent.v1.ReplicationPingRequest
-	4, // 2: regulus.agent.v1.ReplicationService.RotateCredentials:input_type -> regulus.agent.v1.RotateCredentialsRequest
-	6, // 3: regulus.agent.v1.ReplicationService.PullLog:input_type -> regulus.agent.v1.PullLogRequest
-	3, // 4: regulus.agent.v1.ReplicationService.Ping:output_type -> regulus.agent.v1.ReplicationPingResponse
-	5, // 5: regulus.agent.v1.ReplicationService.RotateCredentials:output_type -> regulus.agent.v1.RotateCredentialsResponse
-	7, // 6: regulus.agent.v1.ReplicationService.PullLog:output_type -> regulus.agent.v1.PullLogResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	8,  // 0: regulus.agent.v1.PullLogResponse.entries:type_name -> regulus.agent.v1.ReplicationLogEntry
+	10, // 1: regulus.agent.v1.SnapshotChunk.checksums:type_name -> regulus.agent.v1.TableChecksum
+	10, // 2: regulus.agent.v1.ChecksumsResponse.checksums:type_name -> regulus.agent.v1.TableChecksum
+	2,  // 3: regulus.agent.v1.ReplicationService.Ping:input_type -> regulus.agent.v1.ReplicationPingRequest
+	4,  // 4: regulus.agent.v1.ReplicationService.RotateCredentials:input_type -> regulus.agent.v1.RotateCredentialsRequest
+	6,  // 5: regulus.agent.v1.ReplicationService.PullLog:input_type -> regulus.agent.v1.PullLogRequest
+	9,  // 6: regulus.agent.v1.ReplicationService.Snapshot:input_type -> regulus.agent.v1.SnapshotRequest
+	12, // 7: regulus.agent.v1.ReplicationService.Checksums:input_type -> regulus.agent.v1.ChecksumsRequest
+	3,  // 8: regulus.agent.v1.ReplicationService.Ping:output_type -> regulus.agent.v1.ReplicationPingResponse
+	5,  // 9: regulus.agent.v1.ReplicationService.RotateCredentials:output_type -> regulus.agent.v1.RotateCredentialsResponse
+	7,  // 10: regulus.agent.v1.ReplicationService.PullLog:output_type -> regulus.agent.v1.PullLogResponse
+	11, // 11: regulus.agent.v1.ReplicationService.Snapshot:output_type -> regulus.agent.v1.SnapshotChunk
+	13, // 12: regulus.agent.v1.ReplicationService.Checksums:output_type -> regulus.agent.v1.ChecksumsResponse
+	8,  // [8:13] is the sub-list for method output_type
+	3,  // [3:8] is the sub-list for method input_type
+	3,  // [3:3] is the sub-list for extension type_name
+	3,  // [3:3] is the sub-list for extension extendee
+	0,  // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_regulus_agent_v1_replication_proto_init() }
@@ -719,7 +1016,7 @@ func file_regulus_agent_v1_replication_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_agent_v1_replication_proto_rawDesc), len(file_regulus_agent_v1_replication_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -28,6 +28,8 @@ const (
 	ReplicationService_Ping_FullMethodName              = "/regulus.agent.v1.ReplicationService/Ping"
 	ReplicationService_RotateCredentials_FullMethodName = "/regulus.agent.v1.ReplicationService/RotateCredentials"
 	ReplicationService_PullLog_FullMethodName           = "/regulus.agent.v1.ReplicationService/PullLog"
+	ReplicationService_Snapshot_FullMethodName          = "/regulus.agent.v1.ReplicationService/Snapshot"
+	ReplicationService_Checksums_FullMethodName         = "/regulus.agent.v1.ReplicationService/Checksums"
 )
 
 // ReplicationServiceClient is the client API for ReplicationService service.
@@ -43,6 +45,13 @@ type ReplicationServiceClient interface {
 	// PullLog fetches a bounded batch of replication_log entries after after_seq
 	// and acknowledges entries up to ack_seq.
 	PullLog(ctx context.Context, in *PullLogRequest, opts ...grpc.CallOption) (*PullLogResponse, error)
+	// Snapshot streams a consistent point-in-time snapshot of all replicated
+	// tables at sequence N in bounded chunks, ending with per-table checksums
+	// (#1083).
+	Snapshot(ctx context.Context, in *SnapshotRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SnapshotChunk], error)
+	// Checksums returns the active hub's per-table row counts and checksums at
+	// a consistent sequence N for periodic verification (#1083).
+	Checksums(ctx context.Context, in *ChecksumsRequest, opts ...grpc.CallOption) (*ChecksumsResponse, error)
 }
 
 type replicationServiceClient struct {
@@ -83,6 +92,35 @@ func (c *replicationServiceClient) PullLog(ctx context.Context, in *PullLogReque
 	return out, nil
 }
 
+func (c *replicationServiceClient) Snapshot(ctx context.Context, in *SnapshotRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[SnapshotChunk], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &ReplicationService_ServiceDesc.Streams[0], ReplicationService_Snapshot_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[SnapshotRequest, SnapshotChunk]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type ReplicationService_SnapshotClient = grpc.ServerStreamingClient[SnapshotChunk]
+
+func (c *replicationServiceClient) Checksums(ctx context.Context, in *ChecksumsRequest, opts ...grpc.CallOption) (*ChecksumsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChecksumsResponse)
+	err := c.cc.Invoke(ctx, ReplicationService_Checksums_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ReplicationServiceServer is the server API for ReplicationService service.
 // All implementations must embed UnimplementedReplicationServiceServer
 // for forward compatibility.
@@ -96,6 +134,13 @@ type ReplicationServiceServer interface {
 	// PullLog fetches a bounded batch of replication_log entries after after_seq
 	// and acknowledges entries up to ack_seq.
 	PullLog(context.Context, *PullLogRequest) (*PullLogResponse, error)
+	// Snapshot streams a consistent point-in-time snapshot of all replicated
+	// tables at sequence N in bounded chunks, ending with per-table checksums
+	// (#1083).
+	Snapshot(*SnapshotRequest, grpc.ServerStreamingServer[SnapshotChunk]) error
+	// Checksums returns the active hub's per-table row counts and checksums at
+	// a consistent sequence N for periodic verification (#1083).
+	Checksums(context.Context, *ChecksumsRequest) (*ChecksumsResponse, error)
 	mustEmbedUnimplementedReplicationServiceServer()
 }
 
@@ -114,6 +159,12 @@ func (UnimplementedReplicationServiceServer) RotateCredentials(context.Context, 
 }
 func (UnimplementedReplicationServiceServer) PullLog(context.Context, *PullLogRequest) (*PullLogResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PullLog not implemented")
+}
+func (UnimplementedReplicationServiceServer) Snapshot(*SnapshotRequest, grpc.ServerStreamingServer[SnapshotChunk]) error {
+	return status.Error(codes.Unimplemented, "method Snapshot not implemented")
+}
+func (UnimplementedReplicationServiceServer) Checksums(context.Context, *ChecksumsRequest) (*ChecksumsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Checksums not implemented")
 }
 func (UnimplementedReplicationServiceServer) mustEmbedUnimplementedReplicationServiceServer() {}
 func (UnimplementedReplicationServiceServer) testEmbeddedByValue()                            {}
@@ -190,6 +241,35 @@ func _ReplicationService_PullLog_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ReplicationService_Snapshot_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(SnapshotRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(ReplicationServiceServer).Snapshot(m, &grpc.GenericServerStream[SnapshotRequest, SnapshotChunk]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type ReplicationService_SnapshotServer = grpc.ServerStreamingServer[SnapshotChunk]
+
+func _ReplicationService_Checksums_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChecksumsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ReplicationServiceServer).Checksums(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ReplicationService_Checksums_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ReplicationServiceServer).Checksums(ctx, req.(*ChecksumsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ReplicationService_ServiceDesc is the grpc.ServiceDesc for ReplicationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -209,7 +289,17 @@ var ReplicationService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "PullLog",
 			Handler:    _ReplicationService_PullLog_Handler,
 		},
+		{
+			MethodName: "Checksums",
+			Handler:    _ReplicationService_Checksums_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "Snapshot",
+			Handler:       _ReplicationService_Snapshot_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "regulus/agent/v1/replication.proto",
 }
