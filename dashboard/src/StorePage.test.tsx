@@ -488,13 +488,12 @@ describe("StorePage", () => {
     );
   });
 
-  it("does not let a role without the permission install", async () => {
-    const u = userEvent.setup();
+  it("draws no plugin for a role without plugins.manage (UX-3)", async () => {
     mock({ "GET /api/store": { body: catalog } });
-    renderPage(user(VIEWER_PERMISSIONS));
-    expect(await screen.findByText(/needs the plugins\.manage permission/)).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "Information about Disks" }));
-    expect(await screen.findByRole("button", { name: "Install 0.1.0", hidden: true })).toBeDisabled();
+    renderPage(user([...VIEWER_PERMISSIONS, "apps.manage"]));
+    await screen.findByText("No app is offered");
+    expect(screen.queryByRole("button", { name: "Information about Disks" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/plugins\.manage/)).not.toBeInTheDocument();
   });
 
   it("says plainly when an index is expired or not usable", async () => {

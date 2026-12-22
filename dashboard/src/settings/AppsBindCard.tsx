@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { can, getAppsBindAddress, setAppsBindAddress } from "../api";
-import { Button, Card, Hint, Input, Notice, SettingRow } from "../components";
+import { Button, Card, FactList, Input, Notice, SettingRow } from "../components";
 import { useT } from "../i18n";
 import { useSession } from "../session";
 
@@ -51,24 +51,28 @@ export function AppsBindCard() {
 
   return (
     <Card as="section" variant="ruled" title={t("settings.appsBind.title")} description={t("settings.appsBind.desc")}>
-      {!canManage && <Hint>{t("settings.appsBind.noPermission")}</Hint>}
       {error && <Notice kind="error">{error}</Notice>}
       {notice && <Notice kind="success">{notice}</Notice>}
-      <form onSubmit={(e) => void submit(e)}>
-        <SettingRow id="apps-bind-address" label={t("settings.appsBind.label")} hint={t("settings.appsBind.hint")}>
-          <Input
-            id="apps-bind-address"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            disabled={!loaded || !canManage || busy}
-            spellCheck={false}
-            autoComplete="off"
-          />
-          <Button type="submit" disabled={!loaded || !canManage || busy}>
-            {t("settings.appsBind.save")}
-          </Button>
-        </SettingRow>
-      </form>
+      {/* Without apps.manage the value is read, with no control (UX-3). */}
+      {canManage ? (
+        <form onSubmit={(e) => void submit(e)}>
+          <SettingRow id="apps-bind-address" label={t("settings.appsBind.label")} hint={t("settings.appsBind.hint")}>
+            <Input
+              id="apps-bind-address"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              disabled={!loaded || busy}
+              spellCheck={false}
+              autoComplete="off"
+            />
+            <Button type="submit" disabled={!loaded || busy}>
+              {t("settings.appsBind.save")}
+            </Button>
+          </SettingRow>
+        </form>
+      ) : (
+        loaded && <FactList mono items={[{ key: "bind", name: t("settings.appsBind.label"), value }]} />
+      )}
     </Card>
   );
 }

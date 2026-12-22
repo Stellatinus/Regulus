@@ -17,7 +17,6 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.pluginsOff":
     "I plugin sono disattivati su questo hub: plugins_dir non è impostato nella configurazione. Esegui sudo regulus host-sync sulla macchina dell'hub, oppure imposta plugins_dir su una cartella di proprietà di root.",
   "store.error.noAnswer": "L'hub non ha risposto in tempo. La modifica potrebbe essere ancora in corso o non essere stata fatta: controlla l'elenco prima di riprovare.",
-  "store.noPermission": "Per installare plugin serve il permesso {permission}. Puoi sfogliare il catalogo, ma non installare.",
   "store.sources": "Sorgenti",
   "store.source.ok": "Indice verificato",
   "store.source.error": "Indice non utilizzabile",
@@ -31,6 +30,8 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.empty.noSources.body": "Lo store non ha dove leggere i plugin. Le sorgenti si impostano nel file di configurazione dell'hub.",
   "store.empty.noPlugins.title": "Nessun plugin offerto",
   "store.empty.noPlugins.body": "Le sorgenti sono raggiungibili, ma nessuna elenca un plugin che questo hub possa installare.",
+  "store.empty.noApps.title": "Nessuna app disponibile",
+  "store.empty.noApps.body": "Le sorgenti sono raggiungibili, ma nessuna elenca un’app che questo hub possa installare.",
   "store.empty.noMatch": "Nessun plugin corrisponde alla ricerca e ai filtri.",
   "store.empty.nothingDownloaded": "Nessun plugin scaricato finora.",
   "store.card.version": "Versione {version}",

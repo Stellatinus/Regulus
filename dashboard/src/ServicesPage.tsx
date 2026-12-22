@@ -4,7 +4,8 @@ import { AppsPanel } from "./apps";
 import { PluginsPage } from "./PluginsPage";
 import { StorePage } from "./store";
 import { useTab } from "./route";
-import { SegmentedTabs } from "./components";
+import { useCan } from "./session";
+import { Availability, SegmentedTabs } from "./components";
 
 // ServicesPage is the Services section of the dock: what runs on the mesh for
 // you (plugins, and later apps) and the store to get more. Two tabs, in the
@@ -19,6 +20,18 @@ export function ServicesPage() {
   const [plugins] = useFeature("plugins");
   const [apps] = useFeature("apps");
   const store = tab === "store";
+  // Each half is drawn only for who may use it; a half switched off says so and
+  // how to switch it on (UX-3).
+  const canPlugins = useCan("plugins.manage");
+  const canApps = useCan("apps.manage");
+  const canSettings = useCan("settings.view");
+  const off = (reason: string) => (
+    <Availability
+      state="unavailable"
+      reason={reason}
+      action={canSettings ? <a href="#/settings/features">{t("services.openFeatures")}</a> : <span>{t("services.askAdmin")}</span>}
+    />
+  );
   return (
     <section aria-labelledby="services-heading">
       <div className="section-header services-header">
@@ -40,15 +53,8 @@ export function ServicesPage() {
         <StorePage />
       ) : (
         <>
-          {plugins ? (
-            <PluginsPage />
-          ) : (
-            <div className="placeholder-pane">
-              <p>{t("services.pluginsOff")}</p>
-              <a href="#/settings/features">{t("services.openFeatures")}</a>
-            </div>
-          )}
-          {apps && <AppsPanel />}
+          {canPlugins && (plugins ? <PluginsPage /> : off(t("services.pluginsOff")))}
+          {canApps && (apps ? <AppsPanel /> : off(t("services.appsOff")))}
         </>
       )}
     </section>

@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import { Dashboard } from "../Dashboard";
 import { useTab, type Route } from "../route";
-import { can } from "../api";
+import { canOpen } from "../access";
 import type { Session } from "../session";
 import { adminTabsOf } from "./AdminTabs";
 
@@ -18,9 +18,10 @@ const ServicesPage = lazy(() => import("../ServicesPage").then((m) => ({ default
 
 export function Page({ route, user }: { route: Route; user: Session["user"] }) {
   const tab = useTab();
-  if (route === "/disks" && !can(user, "inventory.read")) route = "/";
-  if (route === "/plugins" && !can(user, "plugins.manage") && !can(user, "apps.manage")) route = "/";
-  if (route === "/automations" && !can(user, "settings.view")) route = "/";
+  if ((route === "/servers" || route === "/server") && !canOpen(user, "nodes")) route = "/";
+  if (route === "/disks" && !canOpen(user, "disks")) route = "/";
+  if (route === "/plugins" && !canOpen(user, "services")) route = "/";
+  if (route === "/automations" && !canOpen(user, "automations")) route = "/";
   if (route === "/users" && adminTabsOf(user).length === 0) route = "/";
   switch (route) {
     case "/servers":

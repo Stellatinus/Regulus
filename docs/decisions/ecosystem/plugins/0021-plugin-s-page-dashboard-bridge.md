@@ -3,8 +3,7 @@
 - **Status:** partly done
 - **Issues:** #21, #261, #1019
 - **Date:** 2026-11-26 (enforcement added in #1019, 2026-12-21)
-- **Principles:** SEC-11, ECO-2, ECO-4, ARCH-6, ECO-8, SEC-12
-- **Contradicts:** UX-3: the tab is shown to people without the permission (being rewritten in #1020)
+- **Principles:** SEC-11, SEC-10, UX-3, ECO-2, ECO-4, ARCH-6, ECO-8, SEC-12
 - **Moved from:** `docs/decisions.md`, "A plugin's page in the dashboard, and the bridge (#21, #261, minimal, 2026-11-26)" (#990)
 
 Written when the first real plugin (Disks, regulus-plugins#10) needed a tab in the node window and a way to read the core's disk data. **Proposals for the maintainer to review**, built because the first plugin needs them; each is small to change now and expensive once a second plugin depends on it.
@@ -15,9 +14,10 @@ Written when the first real plugin (Disks, regulus-plugins#10) needed a tab in t
 - **The narrower wins.** An operation needs the plugin's manifest to **request** `<id>.read` **and** the person to hold the core permission (`inventory.read`). Neither alone is enough (SEC-11), so a viewer still never sees a serial number through a plugin. Honest limit: an administrator does not approve a plugin's permissions on install yet (#61), so the plugin-side check is only "the manifest asked for it".
 - **Why not the host API of #261 now.** Designing what a plugin *program* may call (storage, the audit log, the agent connection) needs a second plugin to show what is common; Disks is only a reader of core data. This is the smallest thing that makes the first plugin real, and it does not close the larger design.
 - **The core's panel hides when the plugin's tab exists**, so no one sees the same disks twice, and **comes back when the plugin is removed**. The data, the tables and the routes do not move ([Disks](../../../disks.md), "Becoming a plugin"). The check is the plugin id and tab id `disks`: a hard-coded rule for the first plugin, to be replaced by a general "replaces" notion if a second core panel becomes a plugin.
-- **Not done:** rate limits on the bridge, per-plugin approval of permissions, a tab for people without the permission being hidden (they see the tab and the plugin shows the refusal), widgets on the Dashboard grid, modules that import other files.
+- **Not done:** rate limits on the bridge, per-plugin approval of permissions, widgets on the Dashboard grid, modules that import other files.
 
 **Since (checked 2026-12-14):** built as written above (`internal/plugin/ui.go`, `internal/plugin/bridge.go`; [Plugins](../../../plugins/README.md) lists it as "minimal version implemented"), still a proposal the maintainer has not reviewed. The bridge has five operations now: `inventory.disks`, `inventory.disk_moves`, `inventory.disk_layers`, `inventory.disk_health` and `inventory.disk_health_history`, all needing `inventory.read`.
 
 **Enforcement (#1019, 2026-12-21):** `SourceRecord` now supports `approved_permissions` (add-only, UPD-4), and `plugin.CheckPermission` enforces on every bridge call (`POST /api/plugins/{id}/call`, both core and `plugin.*` operations) that the manifest requests the permission and, when `approved_permissions` is recorded in `source.json`, that the administrator approved it (ECO-2, ECO-4, SEC-11). Every refused call returns HTTP 403 (`plugin_permission_not_requested` or `plugin_permission_not_approved`) and writes a `plugin_permission_denied` audit entry with the plugin id, operation, permission name and reason code (never parameter values, SEC-12).
 
+**Tabs and permission (#629, checked in #1020):** the node tab of a plugin is not drawn for a person without the core permission it needs (UX-3), and the hub refuses the calls anyway (SEC-10).

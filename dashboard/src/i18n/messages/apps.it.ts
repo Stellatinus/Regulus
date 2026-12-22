@@ -183,7 +183,7 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.automated.dependsOn": "richiede {list}",
   "apps.automated.notes": "Cosa è stato cambiato",
   "apps.automated.hybrid": "Modalità ibrida: impostazioni di GitHub e immagine di release",
-  "apps.automated.hybrid.pill": "ALPHA · non ancora attiva",
+  "apps.automated.hybrid.pill": "Non ancora attiva",
   "apps.automated.hybrid.body": "Usa le impostazioni di GitHub ma scarica l'immagine già pronta del progetto invece di costruirla qui.",
   "apps.automated.hybrid.image": "Indirizzo dell'immagine o della release",
   "apps.automated.hybrid.tag": "Tag della release",

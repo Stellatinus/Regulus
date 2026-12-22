@@ -192,12 +192,8 @@ describe("the Nodes page", () => {
     const parts = within(dialog).getByRole("tablist", { name: "What to show of the node" });
     expect(within(parts).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
 
-    await user.click(within(parts).getByRole("tab", { name: "SSH terminal" }));
-    expect(within(parts).getByRole("tab", { name: "SSH terminal" })).toHaveAttribute("aria-selected", "true");
-    // This user's role has no terminal permission: a note, no terminal (the
-    // states of the terminal itself are in nodeGeneral.test.tsx).
-    expect(within(dialog).getByText("Your role has no access to the terminal")).toBeInTheDocument();
-    expect(within(dialog).queryByText("Real-time telemetry")).not.toBeInTheDocument();
+    // The states of the terminal itself are in nodeGeneral.test.tsx.
+    expect(within(parts).getByRole("tab", { name: "SSH terminal" })).toBeInTheDocument();
 
     await user.click(within(parts).getByRole("tab", { name: "File editor" }));
     expect(within(dialog).getByText(/designed \(#237\) but not built yet/)).toBeInTheDocument();
@@ -205,6 +201,18 @@ describe("the Nodes page", () => {
 
     await user.click(within(parts).getByRole("tab", { name: "General" }));
     expect(within(dialog).getByText("Real-time telemetry")).toBeInTheDocument();
+  });
+
+  it("draws neither the terminal nor the file editor without terminal.open (UX-3)", async () => {
+    mockHub([hub, base]);
+    window.location.hash = "#/servers/web1/terminal";
+    renderPage(<ServersPage />, { ...admin, permissions: ADMIN_PERMISSIONS.filter((p) => p !== "terminal.open") });
+
+    const dialog = await screen.findByRole("dialog", { name: /Web/ });
+    const parts = within(dialog).getByRole("tablist", { name: "What to show of the node" });
+    expect(within(parts).queryByRole("tab", { name: "SSH terminal" })).not.toBeInTheDocument();
+    expect(within(parts).queryByRole("tab", { name: "File editor" })).not.toBeInTheDocument();
+    expect(within(parts).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("makes the page behind the node window inert while it is open, and gives it back when it closes (#611)", async () => {

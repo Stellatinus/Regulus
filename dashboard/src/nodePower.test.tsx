@@ -53,12 +53,19 @@ afterEach(() => {
 });
 
 describe("restart and shut down buttons (#705)", () => {
-  it("are not offered for a node that is not connected", () => {
+  it("are disabled, with the reason, for a node that is not connected (UX-3)", () => {
     mockHub({ available: true });
     show({ ...node, status: "offline" });
-    expect(screen.queryByRole("button", { name: "Restart the server" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Shut down the server" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Restart the server" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Shut down the server" })).toBeDisabled();
+    expect(screen.getByText(/works again when it reconnects/)).toBeInTheDocument();
     expect(calls).toHaveLength(0);
+  });
+
+  it("are not drawn for a revoked node", () => {
+    mockHub({ available: true });
+    show({ ...node, status: "revoked" });
+    expect(screen.queryByRole("button", { name: "Restart the server" })).toBeNull();
   });
 
   it("are disabled, with the reason, when the node cannot take them", async () => {

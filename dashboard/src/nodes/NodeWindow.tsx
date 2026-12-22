@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { displayName, lastContact, statusLabel } from "../AgentList";
 import { can, fetchPluginUIs, PLUGINS_CHANGED_EVENT, type Agent, type PluginUI } from "../api";
 import { useSession } from "../session";
+import { FILES_PERMISSION } from "../access";
 import { Button, SegmentedTabs, StatusBadge } from "../components";
 import { daysLeft } from "../CertificateBanner";
 import { General } from "./general";
@@ -92,8 +93,9 @@ export function NodeWindow({
     ...(can(session?.user, "inventory.system")
       ? [{ id: "inventory" as Part, tab: "inventory", label: "nodes.part.inventory" as MessageKey, icon: <><rect x="4" y="3" width="12" height="14" rx="1.6" /><path strokeLinecap="round" d="M7 7h6M7 10h6M7 13h4" /></> }]
       : []),
-    { id: "terminal", tab: "terminal", label: "nodes.part.terminal", icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> },
-    { id: "files", tab: "files", label: "nodes.part.files", icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> },
+    // A part the person may not use is not drawn at all (UX-3).
+    ...(can(session?.user, "terminal.open") ? [{ id: "terminal" as Part, tab: "terminal", label: "nodes.part.terminal" as MessageKey, icon: <><rect x="3" y="4" width="14" height="12" rx="2" /><path strokeLinecap="round" strokeLinejoin="round" d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></> }] : []),
+    ...(can(session?.user, FILES_PERMISSION) ? [{ id: "files" as Part, tab: "files", label: "nodes.part.files" as MessageKey, icon: <path strokeLinejoin="round" d="M3 5.5A1.5 1.5 0 0 1 4.5 4h3.6l1.5 1.7h5.9A1.5 1.5 0 0 1 17 7.2v7.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 14.5v-9Z" /> }] : []),
   ];
   // An unknown part in the address opens General, not an empty window.
   const part: Part = (() => {
@@ -101,7 +103,7 @@ export function NodeWindow({
     const plugin = pluginTabs.find((p) => tabOf(p) === hashTab);
     if (plugin) return `plugin:${plugin.id}` as Part;
     if (hashTab === "inventory" && can(session?.user, "inventory.system")) return "inventory";
-    return hashTab === "terminal" || hashTab === "files" ? hashTab : "general";
+    return parts.find((p) => p.tab === hashTab)?.id ?? "general";
   })();
 
   const certDays = agent.cert_not_after ? daysLeft(agent.cert_not_after) : null;

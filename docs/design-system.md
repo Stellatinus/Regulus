@@ -111,7 +111,7 @@ The **SSH terminal** part keeps the shell of v3.2 (`.ssh-shell`: the three dots,
 | **View switch** | At the right of the bar, from two terminals up to four: **Shared** (all in view: two side by side, three or four in a grid of 2 x 2, the third of three across the second row) or **Single** (only the selected tab, filling the area). The default is shared for two and single for three or more; above four terminals, and at 640 px or less, the view is single and the switch is not drawn. |
 | **Quick commands** | A button at the far right of the bar opens the editor (commands, steps, stop on error, save). Each terminal's quick-command bar shows the commands as chips; a chain shows its progress on the chip (*2/3*) and a **Stop** button. |
 | **Dock** (`.term-dock`) | A strip under the area, drawn only when a terminal is parked or a tab is being dragged. A tab dropped on it, or sent with the arrow, becomes a small titled chip; the chip has a button that brings it back up and shows an activity dot when the parked terminal prints. A parked terminal keeps its session. Not to be confused with the dock of the shell (the bar of sections at the bottom of the page). |
-| **State card** | While SSH access is not usable the part shows the state, not the terminals: off on the node (with the command to enable it), key missing, agent too old, or the role has no access (the permission `terminal.open`). The pill says the same in one word. |
+| **State card** | While SSH access is not usable the part shows the state, not the terminals: off on the node (with the command to enable it), key missing, or agent too old (without the permission `terminal.open` the tab is not drawn at all, UX-3). The pill says the same in one word. |
 
 A terminal's own states are in the pill: *Confirming* (the password dialog), *Connecting*, *Live*, *Closed*; a closed one says why and has **Open again**.
 
@@ -165,6 +165,8 @@ The new Dashboard, the corrected Settings screens the maintainer is still testin
 - **Several terminals** (#612): the SSH terminal part holds one or more terminals. One takes the whole width and height of the part; two are side by side, half each; three or more show a bar of tabs on top and the chosen one takes the whole part; on a phone (640 px and narrower) one at a time with the same bar, also for two. A **+** adds one, an **×** in its title bar closes it; closing the last leaves "No terminal is open" and an add button. The layout is the `data-layout` (`one`, `two`, `many`) of `.terminals`. What `buildNodeSshTabHtml` does not draw: the bar, the split and the close button. The terminal is still off (no node access, #236, #237), so a terminal holds the layout only; each will be its own session on the node (#52). Tested in jsdom (the layouts and the close); the CSS at desktop and 390 px was **not** seen in a browser.
 
 ## Components
+
+**What is drawn** (UX-3, [the one rule](decisions/security/web/0621-dashboard-shows-only-what-person-can-use.md)): without the permission nothing; allowed but off, `Availability state="unavailable"` with the reason and how to enable it; partly built, `Availability state="alpha"` or `"beta"` with its controls locked. Do not write a "you have no permission" note.
 
 The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everything the interface repeats is a component in `dashboard/src/components/`, and each single piece of a screen is a component too.** Import from `./components`.
 

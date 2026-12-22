@@ -66,12 +66,17 @@ export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { ag
       cancelLabel={t("ui.cancel")}
       submitLabel={t("nodes.edit.save")}
     >
-          <Field label={t("servers.server.nameLabel")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
-          </Field>
-          <p className="muted" style={{ marginTop: -6 }}>
-            {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
-          </p>
+          {/* The name is for servers.manage; without it the field is not drawn (UX-3). */}
+          {canManage && (
+            <>
+              <Field label={t("servers.server.nameLabel")}>
+                <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
+              </Field>
+              <p className="muted" style={{ marginTop: -6 }}>
+                {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
+              </p>
+            </>
+          )}
           <span className="ws-section-title">{t("nodes.edit.type")}</span>
           {fixed ? (
             <p className="muted">{t("nodes.edit.typeFixed")}</p>

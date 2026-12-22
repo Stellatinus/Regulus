@@ -4,7 +4,7 @@ import { DryRunReport } from "./automations/DryRunReport";
 import { ACTIONS, ALERT_CONDITIONS, JOBS, TRIGGERS, actionOption, blankAutomation, dryRun, loadAutomations, saveAutomations, type Automation } from "./automations/model";
 import { useNodes } from "./automations/useNodes";
 import { useT } from "./i18n";
-import { Button, ConfirmButton, Dialog, EmptyState, FlowArrow, FlowCard, FlowChip, FlowList, FlowStrip, Notice, PageHeader, StatusBadge, Switch, Tag, icons } from "./components";
+import { Availability, Button, ConfirmButton, Dialog, EmptyState, FlowArrow, FlowCard, FlowChip, FlowList, FlowStrip, PageHeader, StatusBadge, Switch, Tag, icons } from "./components";
 
 export { loadAutomations };
 
@@ -68,9 +68,7 @@ export function AutomationsPage() {
           </Button>
         }
       />
-      <Notice kind="warn" box>
-        {t("automations.draftNotice")}
-      </Notice>
+      <Availability state="alpha" reason={t("automations.draftNotice")} />
       {list.length === 0 ? (
         <EmptyState icon={icons.automations} title={t("automations.empty.title")}>
           {t("automations.empty.body")}
