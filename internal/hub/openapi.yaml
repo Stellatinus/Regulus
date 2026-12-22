@@ -4837,6 +4837,49 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/settings/apps-bind:
+    get:
+      x-regulus-permission:
+        - settings.view
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [settings]
+      summary: Read default host bind address for published app ports (needs settings.view or apps.manage)
+      responses:
+        "200":
+          description: The default bind address.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bind_address]
+                properties:
+                  bind_address: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [settings]
+      summary: Set default host bind address for published app ports (needs apps.manage and step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bind_address]
+              properties:
+                bind_address: { type: string }
+      responses:
+        "200":
+          description: Updated bind address.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/settings/security:
     get:
       x-regulus-permission:

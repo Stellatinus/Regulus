@@ -211,6 +211,7 @@ export const users = {
   "users.event.app_updated": "app updated",
   "users.event.app_update_rolled_back": "app update rolled back",
   "users.event.app_update_policy_changed": "app update confirmation changed",
+  "users.event.apps_bind_address_changed": "default app port bind address changed",
   "users.event.backup_created": "backup created",
   "users.event.backup_downloaded": "backup downloaded",
   "users.event.backup_failed": "backup failed",

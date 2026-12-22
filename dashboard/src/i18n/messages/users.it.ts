@@ -214,6 +214,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.app_updated": "app aggiornata",
   "users.event.app_update_rolled_back": "aggiornamento app ripristinato",
   "users.event.app_update_policy_changed": "conferma aggiornamento app cambiata",
+  "users.event.apps_bind_address_changed": "indirizzo predefinito delle porte delle app cambiato",
   "users.event.api_token_auth_failed": "verifica del token API fallita",
   "users.event.api_token_changed": "token API modificato",
   "users.event.api_token_created": "token API creato",

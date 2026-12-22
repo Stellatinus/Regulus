@@ -381,4 +381,11 @@ export const settings = {
   "settings.auto.delay3d": "After 3 days",
   "settings.auto.delay7d": "After 7 days",
   "settings.config.lock": "Edit in the configuration file",
+  "settings.appsBind.title": "Default app port bind address",
+  "settings.appsBind.desc": "Host IP address used by default when installing apps whose ports do not specify a bind address (for example 127.0.0.1 for local only, or a LAN/Tailscale IP).",
+  "settings.appsBind.label": "Default bind address",
+  "settings.appsBind.hint": "IPv4 or IPv6 address (default: 127.0.0.1).",
+  "settings.appsBind.save": "Save",
+  "settings.appsBind.saved": "Default bind address saved ({addr}).",
+  "settings.appsBind.noPermission": "Changing the default bind address requires the permission to manage apps.",
 } as const;

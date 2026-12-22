@@ -19,6 +19,7 @@ import { DatabaseTab } from "./settings/DatabaseTab";
 import { FeaturesTab } from "./settings/FeaturesTab";
 import { LabTab } from "./settings/LabTab";
 import { NodeViewCard } from "./settings/NodeViewCard";
+import { AppsBindCard } from "./settings/AppsBindCard";
 
 // SettingsPage is behind "Settings" in the account menu: a list of categories
 // on the left and the chosen one on the right (design system V4). The address
@@ -71,6 +72,7 @@ const ITEMS: Item[] = [
           ]}
         />
         <RemoteAgentsSettings />
+        <AppsBindCard />
       </>
     ) },
   { id: "security", label: "settings.cat.security", group: "system", redesign: true, permission: "settings.view", icon: svg(<><path d="M10 3l6 2.3v4.4c0 3.6-2.5 6.2-6 7.3-3.5-1.1-6-3.7-6-7.3V5.3L10 3z" /><path d="M7.5 10l1.8 1.8 3.4-3.6" /></>), render: () => <SecuritySettings /> },
