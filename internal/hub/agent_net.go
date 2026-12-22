@@ -146,9 +146,18 @@ func (h *Hub) authorizeAgent(ctx context.Context) (context.Context, error) {
 }
 
 // requireAgent is the stream interceptor of the network listener: a stream
-// needs the certificate of an agent that was enrolled and not revoked.
-func (h *Hub) requireAgent(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
-	ctx, err := h.authorizeAgent(ss.Context())
+// needs the certificate of an agent that was enrolled and not revoked (or a
+// replication certificate for ReplicationService).
+func (h *Hub) requireAgent(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	var (
+		ctx context.Context
+		err error
+	)
+	if isReplicationMethod(info.FullMethod) {
+		ctx, err = h.authorizeReplication(ss.Context())
+	} else {
+		ctx, err = h.authorizeAgent(ss.Context())
+	}
 	if err != nil {
 		return err
 	}
@@ -165,8 +174,15 @@ var openUnaryMethods = map[string]bool{
 
 // requireAgentUnary is the unary interceptor of the network listener: only
 // the calls in openUnaryMethods work without the certificate of an enrolled
-// agent.
+// agent; ReplicationService calls require a paired replication certificate.
 func (h *Hub) requireAgentUnary(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
+	if isReplicationMethod(info.FullMethod) {
+		rctx, err := h.authorizeReplication(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return handler(rctx, req)
+	}
 	if openUnaryMethods[info.FullMethod] {
 		return handler(ctx, req)
 	}

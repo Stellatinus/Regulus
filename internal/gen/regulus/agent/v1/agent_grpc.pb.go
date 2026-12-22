@@ -40,6 +40,7 @@ const (
 	AgentService_FetchUpdate_FullMethodName      = "/regulus.agent.v1.AgentService/FetchUpdate"
 	AgentService_RenewCertificate_FullMethodName = "/regulus.agent.v1.AgentService/RenewCertificate"
 	AgentService_Tunnel_FullMethodName           = "/regulus.agent.v1.AgentService/Tunnel"
+	AgentService_PairReplication_FullMethodName  = "/regulus.agent.v1.AgentService/PairReplication"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -81,6 +82,12 @@ type AgentServiceClient interface {
 	// Added without a new version; an older hub answers UNIMPLEMENTED and an
 	// older agent answers "unsupported command" to OpenTunnel.
 	Tunnel(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[TunnelRequest, TunnelResponse], error)
+	// PairReplication exchanges a single-use promotion token (#105, #1073) for
+	// a hub-delegation intermediate and a replication channel client certificate.
+	// The caller must present an enrolled agent certificate whose agent_id
+	// matches the token, and whose delegation CSR key matches the pinned
+	// key fingerprint.
+	PairReplication(ctx context.Context, in *PairReplicationRequest, opts ...grpc.CallOption) (*PairReplicationResponse, error)
 }
 
 type agentServiceClient struct {
@@ -146,6 +153,16 @@ func (c *agentServiceClient) Tunnel(ctx context.Context, opts ...grpc.CallOption
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_TunnelClient = grpc.BidiStreamingClient[TunnelRequest, TunnelResponse]
 
+func (c *agentServiceClient) PairReplication(ctx context.Context, in *PairReplicationRequest, opts ...grpc.CallOption) (*PairReplicationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PairReplicationResponse)
+	err := c.cc.Invoke(ctx, AgentService_PairReplication_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -185,6 +202,12 @@ type AgentServiceServer interface {
 	// Added without a new version; an older hub answers UNIMPLEMENTED and an
 	// older agent answers "unsupported command" to OpenTunnel.
 	Tunnel(grpc.BidiStreamingServer[TunnelRequest, TunnelResponse]) error
+	// PairReplication exchanges a single-use promotion token (#105, #1073) for
+	// a hub-delegation intermediate and a replication channel client certificate.
+	// The caller must present an enrolled agent certificate whose agent_id
+	// matches the token, and whose delegation CSR key matches the pinned
+	// key fingerprint.
+	PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -206,6 +229,9 @@ func (UnimplementedAgentServiceServer) RenewCertificate(context.Context, *RenewC
 }
 func (UnimplementedAgentServiceServer) Tunnel(grpc.BidiStreamingServer[TunnelRequest, TunnelResponse]) error {
 	return status.Error(codes.Unimplemented, "method Tunnel not implemented")
+}
+func (UnimplementedAgentServiceServer) PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PairReplication not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -271,6 +297,24 @@ func _AgentService_Tunnel_Handler(srv interface{}, stream grpc.ServerStream) err
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type AgentService_TunnelServer = grpc.BidiStreamingServer[TunnelRequest, TunnelResponse]
 
+func _AgentService_PairReplication_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PairReplicationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PairReplication(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PairReplication_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PairReplication(ctx, req.(*PairReplicationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -281,6 +325,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RenewCertificate",
 			Handler:    _AgentService_RenewCertificate_Handler,
+		},
+		{
+			MethodName: "PairReplication",
+			Handler:    _AgentService_PairReplication_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

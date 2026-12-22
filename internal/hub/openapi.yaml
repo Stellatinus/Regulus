@@ -5244,6 +5244,38 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/redundancy/pair:
+    post:
+      x-regulus-permission: [servers.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [nodes]
+      summary: Register a promotion token for pairing a redundant hub (needs servers.manage + step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent_id, token, key_fingerprint]
+              properties:
+                agent_id: { type: string }
+                token: { type: string }
+                key_fingerprint: { type: string }
+      responses:
+        "200":
+          description: Promotion token registered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /api/redundancy/readiness:
     get:
       x-regulus-permission: [settings.view]

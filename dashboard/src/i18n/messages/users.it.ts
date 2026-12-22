@@ -322,6 +322,10 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.user_deleted": "utente eliminato",
   "users.event.user_disabled": "utente disabilitato",
   "users.event.user_enabled": "utente abilitato",
+  "users.event.replication_token_registered": "token di promozione registrato",
+  "users.event.replication_paired": "hub ridondante associato",
+  "users.event.replication_credentials_rotated":
+    "credenziali di replica ruotate",
 
   // #354: the fixed forms of the detail of an audit entry.
   "users.detail.role": "ruolo {role}",
