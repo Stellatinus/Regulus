@@ -25,6 +25,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/Stellatinus/Regulus/sdk"
 	pluginv1 "github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1"
 )
@@ -107,6 +108,13 @@ type Supervisor struct {
 	// last error of a plugin changed, outside the supervisor's lock (the
 	// hub pushes it on its live stream). It must not block.
 	OnChange func()
+	// HelperSocket is the Unix socket of the unified root helper (#1125);
+	// empty uses roothelper.DefaultSocketPath.
+	HelperSocket string
+	// Isolation controls how plugins are started: "" or "systemd" uses the
+	// root helper's regulus-plugin@.service unit; "none" falls back to direct
+	// exec as the hub's user with a warning.
+	Isolation string
 
 	mu      sync.Mutex
 	status  map[string]*Status
@@ -280,15 +288,60 @@ func (s *Supervisor) run(ctx context.Context, f Found, prog *Program) {
 	}
 }
 
+func (s *Supervisor) helperSocket() string {
+	if s.HelperSocket != "" {
+		return s.HelperSocket
+	}
+	return roothelper.DefaultSocketPath
+}
+
 // once runs the plugin until it stops, fails a check or ctx ends. It always
 // leaves no process behind.
 func (s *Supervisor) once(ctx context.Context, f Found, prog *Program, log *slog.Logger) error {
 	m := f.Manifest
+	socket := filepath.Join(s.RunDir, m.ID+".sock")
+
+	if s.Isolation != "none" {
+		sock := s.helperSocket()
+		if !roothelper.Available(sock) {
+			return fmt.Errorf("plugin isolation requires the unified root helper (%s); set plugins.isolation: none in config.yaml only to override", sock)
+		}
+		client := roothelper.NewClient(sock)
+		resp, err := client.Call(ctx, OpPluginStart, m.ID, nil)
+		if err != nil {
+			return fmt.Errorf("root helper plugin.start: %w", err)
+		}
+		if !resp.OK {
+			return fmt.Errorf("root helper plugin.start: %s: %s", resp.Code, resp.Message)
+		}
+		defer func() {
+			stopCtx, cancel := context.WithTimeout(context.Background(), s.Grace)
+			defer cancel()
+			_, _ = client.Call(stopCtx, OpPluginStop, m.ID, nil)
+		}()
+
+		proc := &process{done: make(chan struct{})}
+		conn, err := s.connect(ctx, socket, proc)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = conn.Close() }()
+		pc := pluginv1.NewPluginServiceClient(conn)
+		if err := s.check(ctx, pc, m); err != nil {
+			return err
+		}
+		s.set(m, func(st *Status) { st.State, st.LastError = StateRunning, "" })
+		s.setSocket(m.ID, socket)
+		defer s.setSocket(m.ID, "")
+		log.Info("plugin running via systemd unit")
+		return s.watch(ctx, pc, proc)
+	}
+
+	log.Warn("plugins.isolation=none: running plugin without systemd user isolation (insecure)")
 	exe, err := resolveCommand(f.Dir, prog.Command)
 	if err != nil {
 		return err
 	}
-	socket := filepath.Join(s.RunDir, m.ID+".sock")
 	_ = os.Remove(socket)
 	defer func() { _ = os.Remove(socket) }()
 

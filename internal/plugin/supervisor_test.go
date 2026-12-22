@@ -117,6 +117,7 @@ func startSupervisor(t *testing.T, root string, mutate ...func(*Supervisor)) *ru
 	t.Cleanup(func() { _ = os.RemoveAll(run) })
 	s := &Supervisor{
 		Dir: root, RunDir: run, DataDir: t.TempDir(), Role: RoleAgent, CoreVersion: "0.3.0",
+		Isolation:    "none",
 		Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 		StartTimeout: 5 * time.Second, HealthEvery: 50 * time.Millisecond, HealthTimeout: time.Second,
 		MinBackoff: 20 * time.Millisecond, MaxBackoff: 50 * time.Millisecond, StableAfter: time.Hour,

@@ -110,8 +110,9 @@ var (
 	smartAgentUnits = []string{"regulus-agent-smart.path", "regulus-agent-smart.service"}
 )
 
-// pluginUnits are the files of the plugin store's helper.
-var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service"}
+// pluginUnits are the files of the plugin store's helper and the isolated
+// plugin template unit (#1125).
+var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service", "regulus-plugin@.service"}
 
 // helperUnits are the files of the unified Go root helper (#60, #1013).
 var helperUnits = []string{"regulus-helper.socket", "regulus-helper.service"}

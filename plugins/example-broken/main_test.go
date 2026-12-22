@@ -119,6 +119,7 @@ func TestThePlatformShowsEachWayOfBreakingAndRecovers(t *testing.T) {
 		}
 		s := &plugin.Supervisor{
 			Dir: root, RunDir: sock, DataDir: data, Role: plugin.RoleHub, CoreVersion: "0.3.0",
+			Isolation:    "none",
 			Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 			StartTimeout: 600 * time.Millisecond, HealthEvery: 40 * time.Millisecond, HealthTimeout: 100 * time.Millisecond, HealthFailures: 2,
 			MinBackoff: 10 * time.Millisecond, MaxBackoff: 20 * time.Millisecond, StableAfter: time.Hour,

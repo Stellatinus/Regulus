@@ -14,6 +14,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/noderole"
+	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -30,6 +31,7 @@ func runRootHelper(args []string) int {
 	hubDataDir := fs.String("data-dir", "/var/lib/regulus", "the hub's data directory")
 	agentDataDir := fs.String("agent-data-dir", "/var/lib/regulus-agent", "the agent's data directory")
 	stateDir := fs.String("state-dir", "/var/lib/regulus-update", "root-owned state directory for update lock and rollback copy")
+	pluginsDir := fs.String("plugins-dir", "/usr/local/lib/regulus/plugins", "root-owned plugins directory")
 	appsDir := fs.String("apps-dir", apps.DefaultAppsDir, "root-owned apps directory")
 	binary := fs.String("binary", "", "the executable to replace on update (default: this executable)")
 	policyFile := fs.String("policy", update.PolicyFile, "local update policy file")
@@ -67,6 +69,11 @@ func runRootHelper(args []string) int {
 		PolicyFile:   *policyFile,
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
+	})
+	plugin.RegisterHelperOps(srv, plugin.HelperConfig{
+		PluginsDir:  *pluginsDir,
+		RunDir:      filepath.Join(*hubDataDir, "plugins-run"),
+		CoreVersion: version,
 	})
 	avHub := &store.AppVerifier{
 		DataDir:  *hubDataDir,
