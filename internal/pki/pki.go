@@ -1,12 +1,13 @@
 // Package pki is the small certificate authority of the hub. It signs the
-// client certificates of enrolled agents and the certificate the hub shows
-// them, and gives the agents what they need to trust the hub without a public
-// certificate: they pin the fingerprint of the CA. Every certificate it issues
-// carries a kind (kind.go) and each service accepts only its own; agent
+// client certificates of enrolled agents, replication channel certificates,
+// hub-delegation intermediates (delegation.go), and the certificate the hub
+// shows them, and gives the agents what they need to trust the hub without a
+// public certificate: they pin the fingerprint of the CA. Every certificate it
+// issues carries a kind (kind.go) and each service accepts only its own; agent
 // certificates of older hubs, which have none, are still accepted as agents.
 // agent.go holds what the agent side needs (generating its key and the TLS
-// configuration that pins the CA fingerprint). Which agents exist, their
-// tokens and their revocation are in package fleet.
+// configuration that pins the CA fingerprint, including delegated hubs). Which
+// agents exist, their tokens and their revocation are in package fleet.
 package pki
 
 import (
@@ -40,10 +41,12 @@ const (
 	clockSkew = 5 * time.Minute
 )
 
-// CA is the hub's certificate authority.
+// CA is the hub's certificate authority (either the cluster root or a
+// delegated intermediate CA).
 type CA struct {
 	cert *x509.Certificate
 	key  *ecdsa.PrivateKey
+	root *x509.Certificate // non-nil when this CA is a hub-delegation intermediate
 }
 
 // LoadOrCreate loads the CA stored in dir (ca.crt and ca.key), or creates it
@@ -99,7 +102,7 @@ func createCA(dir, certPath, keyPath string, now time.Time) (*CA, error) {
 		KeyUsage:              x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
 		BasicConstraintsValid: true,
 		IsCA:                  true,
-		MaxPathLenZero:        true,
+		MaxPathLen:            1,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
 	if err != nil {
@@ -192,7 +195,11 @@ func (ca *CA) ServerCertificate(now time.Time, hosts ...string) (tls.Certificate
 	if err != nil {
 		return tls.Certificate{}, err
 	}
-	return tls.Certificate{Certificate: [][]byte{der, ca.cert.Raw}, PrivateKey: key}, nil
+	chain := [][]byte{der, ca.cert.Raw}
+	if ca.root != nil {
+		chain = append(chain, ca.root.Raw)
+	}
+	return tls.Certificate{Certificate: chain, PrivateKey: key}, nil
 }
 
 // SignClient issues the client certificate of an agent from a certificate
@@ -210,6 +217,9 @@ func (ca *CA) SignClient(csrDER []byte, agentID string, now time.Time) (certDER 
 func (ca *CA) IssueClient(csrDER []byte, kind Kind, id string, now time.Time) (certDER []byte, serialHex string, err error) {
 	if !kind.isClient() {
 		return nil, "", fmt.Errorf("not a client certificate kind: %q", kind)
+	}
+	if ca.root != nil && kind != KindAgent {
+		return nil, "", fmt.Errorf("a delegated hub may only issue %q client certificates, not %q", KindAgent, kind)
 	}
 	if !validID(id) {
 		return nil, "", fmt.Errorf("invalid certificate id %q", id)
@@ -261,7 +271,11 @@ func (ca *CA) IssueClient(csrDER []byte, kind Kind, id string, now time.Time) (c
 // services decide which calls need an identity (see ClientIdentity).
 func (ca *CA) ServerTLS(cert tls.Certificate) *tls.Config {
 	pool := x509.NewCertPool()
-	pool.AddCert(ca.cert)
+	if ca.root != nil {
+		pool.AddCert(ca.root)
+	} else {
+		pool.AddCert(ca.cert)
+	}
 	return &tls.Config{
 		MinVersion:   tls.VersionTLS13,
 		Certificates: []tls.Certificate{cert},
@@ -318,6 +332,24 @@ func AgentIdentity(state tls.ConnectionState) (Identity, bool, error) {
 	id, ok := ClientIdentity(state)
 	if !ok || id.Kind != KindAgent {
 		return Identity{}, true, ErrNotAgent
+	}
+	return id, true, nil
+}
+
+// ErrNotReplication is returned by ReplicationIdentity for a verified
+// certificate that is not a replication channel certificate.
+var ErrNotReplication = errors.New("this certificate is not a replication certificate")
+
+// ReplicationIdentity is ClientIdentity for the hub-to-redundant replication
+// service: it returns false when no verified certificate was presented, and
+// ErrNotReplication when one was but it is not of kind KindReplication.
+func ReplicationIdentity(state tls.ConnectionState) (Identity, bool, error) {
+	if len(state.VerifiedChains) == 0 || len(state.VerifiedChains[0]) == 0 {
+		return Identity{}, false, nil
+	}
+	id, ok := ClientIdentity(state)
+	if !ok || id.Kind != KindReplication {
+		return Identity{}, true, ErrNotReplication
 	}
 	return id, true, nil
 }
