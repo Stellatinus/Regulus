@@ -16,10 +16,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/peer"
@@ -418,6 +420,18 @@ func (s replicationServer) PullLog(ctx context.Context, req *agentv1.PullLogRequ
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "read replication status: %v", err)
 	}
+	resyncNeeded := st.ResyncNeeded
+	resyncReason := st.ResyncReason
+	if !resyncNeeded {
+		gap, gapReason, err := storage.DetectLogGap(ctx, s.hub.db, req.GetAfterSeq())
+		if err != nil {
+			return nil, status.Errorf(codes.Internal, "detect replication log gap: %v", err)
+		}
+		if gap {
+			resyncNeeded = true
+			resyncReason = gapReason
+		}
+	}
 	entries, err := storage.ReadReplicationLog(ctx, s.hub.db, req.GetAfterSeq(), limit)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "read replication log: %v", err)
@@ -438,8 +452,85 @@ func (s replicationServer) PullLog(ctx context.Context, req *agentv1.PullLogRequ
 	}
 	return &agentv1.PullLogResponse{
 		Entries:      out,
-		ResyncNeeded: st.ResyncNeeded,
-		ResyncReason: st.ResyncReason,
+		ResyncNeeded: resyncNeeded,
+		ResyncReason: resyncReason,
 		Term:         s.hub.currentTerm(),
 	}, nil
+}
+
+func (s replicationServer) Snapshot(_ *agentv1.SnapshotRequest, stream grpc.ServerStreamingServer[agentv1.SnapshotChunk]) error {
+	ctx := stream.Context()
+	if _, ok := replicationIdentityFrom(ctx); !ok {
+		return status.Error(codes.PermissionDenied, "replication certificate required")
+	}
+	_, _, err := storage.ExportReplicatedSnapshot(ctx, s.hub.db, dbTypeFor(s.hub.db), storage.DefaultSnapshotChunkRows, func(b storage.SnapshotBatch) error {
+		chunk := &agentv1.SnapshotChunk{
+			Seq:           b.Seq,
+			SchemaVersion: int32(b.SchemaVersion),
+			Table:         b.Table,
+			Done:          b.Done,
+		}
+		if len(b.Rows) > 0 {
+			chunk.RowsJson = make([][]byte, 0, len(b.Rows))
+			for _, row := range b.Rows {
+				raw, err := storage.MarshalSnapshotRow(row)
+				if err != nil {
+					return err
+				}
+				chunk.RowsJson = append(chunk.RowsJson, raw)
+			}
+		}
+		if len(b.Checksums) > 0 {
+			chunk.Checksums = toProtoChecksums(b.Checksums)
+		}
+		return stream.Send(chunk)
+	})
+	if err != nil {
+		return status.Errorf(codes.Internal, "export snapshot: %v", err)
+	}
+	return nil
+}
+
+func (s replicationServer) Checksums(ctx context.Context, _ *agentv1.ChecksumsRequest) (*agentv1.ChecksumsResponse, error) {
+	if _, ok := replicationIdentityFrom(ctx); !ok {
+		return nil, status.Error(codes.PermissionDenied, "replication certificate required")
+	}
+	seq, sums, err := storage.ReadReplicatedChecksums(ctx, s.hub.db, dbTypeFor(s.hub.db))
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "read checksums: %v", err)
+	}
+	return &agentv1.ChecksumsResponse{
+		Seq:       seq,
+		Checksums: toProtoChecksums(sums),
+	}, nil
+}
+
+func toProtoChecksums(sums []storage.TableSum) []*agentv1.TableChecksum {
+	out := make([]*agentv1.TableChecksum, len(sums))
+	for i, s := range sums {
+		out[i] = &agentv1.TableChecksum{
+			Table:    s.Name,
+			Rows:     s.Rows,
+			Checksum: s.Checksum,
+		}
+	}
+	return out
+}
+
+func dbTypeFor(db *sql.DB) string {
+	if db != nil {
+		t := reflect.TypeOf(db.Driver())
+		for t != nil && t.Kind() == reflect.Pointer {
+			t = t.Elem()
+		}
+		if t != nil {
+			pkg := strings.ToLower(t.PkgPath())
+			name := strings.ToLower(t.Name())
+			if strings.Contains(pkg, "pgx") || strings.Contains(pkg, "postgres") || strings.Contains(pkg, "/pq") ||
+				strings.Contains(name, "pgx") || strings.Contains(name, "postgres") {
+				return storage.TypePostgres
+			}
+		}
+	}
+	return storage.TypeSQLite
 }
