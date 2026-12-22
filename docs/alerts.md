@@ -26,6 +26,7 @@ Defaults are **quiet**: a condition fires only after it has held for a while, an
 | `certificate_ending` | the CA, the listener or an agent certificate ends within the period | 30 days; 7 days is critical | warning, critical | the dates of #245 |
 | `update_failed` | a rollout failed for a server, or an update was rolled back | at once | warning | rollout state and helper result |
 | `hub_lock_lost` | this hub lost the active-hub lock to another | at once | critical | the PostgreSQL lock (#217) |
+| `units_behind` | units of this version are missing or different on the hub or on an agent (#691, [updates](updates.md#the-alert-for-units-left-behind-691)) | at once, closed after 1 minute of matching | warning | the hub's own unit comparison, the agents' unit reports |
 | `node_link_degraded` | the network path between a node and this hub is bad (loss ≥ 5 %, or RTT ≥ 150 ms, or jitter ≥ 50 ms) | off by default; opens after 3 consecutive bad *scheduled* probes, resolves after 2 good ones | warning | the stored link quality probes ([link-quality.md](link-quality.md), #478; agreed, not built) |
 
 CPU and memory are off by default because a busy server is not a broken one; an administrator who wants them turns them on with a threshold and a period (for example 95% for 30 minutes). A server that is offline raises only `agent_offline`: the other conditions of a server that is not reporting are not evaluated, so one outage is one alert. `node_link_degraded` is part of the design agreed in #478 and not built: it is about the node-to-hub path only (not the internet), and a probe requested by hand never opens or resolves it.
@@ -65,6 +66,8 @@ An alert is a **trigger** of an automation: `alert.opened` and `alert.resolved` 
 Alerts are evaluated by the hub, so a hub that is down raises none: that is exactly the case of #112 (out-of-band channel and manual override), which belongs to the redundant hub design and is not solved here. What alerts do cover: a redundant hub that takes over (#103) evaluates the same rules from the same database, so a failover loses at most the time of the takeover; and `hub_lock_lost` tells the administrator that the active hub changed. For a single hub, the advice in this page is an external check of `/healthz` (any uptime monitor) or a Prometheus alert on `up` (see [Metrics for Prometheus](metrics.md)).
 
 ## Permissions and audit
+
+A user can **dismiss** an alert that has not resolved (`POST /api/alerts/{id}/dismiss`, `alerts.read`): it is hidden for that user only (#690). `units_behind` is listed, acknowledged and dismissed only with `core.update` (404 without it). Its audit entries hold the units and the command in full.
 
 - `alerts.read`: see the alerts and the rules (viewer, operator and admin by default).
 - `alerts.acknowledge`: acknowledge an alert (operator and admin).

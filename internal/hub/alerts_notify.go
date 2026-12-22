@@ -51,10 +51,12 @@ var conditionTitle = map[string]map[alerts.Condition]string{
 	notify.LangEN: {
 		alerts.AgentOffline: "Server offline", alerts.DiskFull: "Disk full", alerts.MemoryHigh: "Memory high", alerts.CPUHigh: "CPU high",
 		alerts.CertificateEnding: "Certificate ending", alerts.UpdateFailed: "Update failed", alerts.HubLockLost: "Active hub changed",
+		alerts.UnitsBehind: "Units left behind by an update",
 	},
 	notify.LangIT: {
 		alerts.AgentOffline: "Server non raggiungibile", alerts.DiskFull: "Disco pieno", alerts.MemoryHigh: "Memoria alta", alerts.CPUHigh: "CPU alta",
 		alerts.CertificateEnding: "Certificato in scadenza", alerts.UpdateFailed: "Aggiornamento non riuscito", alerts.HubLockLost: "Hub attivo cambiato",
+		alerts.UnitsBehind: "Unità non aggiornate",
 	},
 }
 
@@ -69,8 +71,8 @@ var kindWord = map[string]map[alerts.Kind]string{
 }
 
 var reasonWord = map[string]map[string]string{
-	notify.LangEN: {alerts.ReasonRecovered: "the condition is over", alerts.ReasonSubjectGone: "the server is gone", alerts.ReasonRuleOff: "the rule was turned off"},
-	notify.LangIT: {alerts.ReasonRecovered: "la condizione è rientrata", alerts.ReasonSubjectGone: "il server non c'è più", alerts.ReasonRuleOff: "la regola è stata disattivata"},
+	notify.LangEN: {alerts.ReasonRecovered: "the condition is over", alerts.ReasonSubjectGone: "the server is gone", alerts.ReasonRuleOff: "the rule was turned off", alerts.ReasonReplaced: "replaced by a newer alert"},
+	notify.LangIT: {alerts.ReasonRecovered: "la condizione è rientrata", alerts.ReasonSubjectGone: "il server non c'è più", alerts.ReasonRuleOff: "la regola è stata disattivata", alerts.ReasonReplaced: "sostituito da un allarme più recente"},
 }
 
 // alertText writes the subject and the body in one language. The arguments are
@@ -110,6 +112,10 @@ func alertText(lang string, c alerts.Change) notify.Text {
 		line(fmt.Sprintf(pick("The certificate ends in %s days (%s).", "Il certificato scade tra %s giorni (%s)."), a.Args["days"], a.Args["not_after"]))
 	case alerts.UpdateFailed:
 		line(fmt.Sprintf(pick("The update to %s did not work: %s", "L'aggiornamento a %s non è riuscito: %s"), a.Args["version"], a.Args["message"]))
+	case alerts.UnitsBehind:
+		line(fmt.Sprintf(pick("These units are not the ones of this version: %s", "Queste unità non sono quelle di questa versione: %s"), a.Args["units"]))
+		line(pick("Run on that machine:", "Esegui su quella macchina:"))
+		line(a.Args["command"])
 	case alerts.HubLockLost:
 		line(pick("Another hub holds the active-hub lock: this one stopped its timers.", "Un altro hub ha il lock dell'hub attivo: questo ha fermato i suoi timer."))
 	}

@@ -121,6 +121,17 @@ export const updates = {
   "updates.settings.channelAlpha": "Alpha (every release, alphas included)",
 
   "updates.rollout.behindLabel": "Servers behind",
+  "updates.alert.title": "Units left behind by an update",
+  "updates.alert.units": "On {server}, these units are not the ones of this version: {units}",
+  "updates.alert.run": "Run on that machine:",
+  "updates.alert.copy": "Copy the command",
+  "updates.alert.dismiss": "Dismiss",
+  "updates.alert.hub": "the hub",
+  "updates.alert.history": "Closed notices ({count})",
+  "updates.alert.dismissed": "You dismissed it.",
+  "updates.alert.recovered": "The hub closed it: the units match again.",
+  "updates.alert.replaced": "The hub closed it: a newer notice replaced it.",
+  "updates.alert.closed": "The hub closed it.",
   "updates.host.label": "Units to refresh",
   "updates.host.itemsIntro":
     "This version needs the following on this server and it is not there. Repair creates it from here; nothing that exists is changed.",

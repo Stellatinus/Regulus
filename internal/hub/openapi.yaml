@@ -1155,6 +1155,32 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "The alert is not open: acknowledged already, or resolved (code alert_not_open)." }
+  /api/alerts/{id}/dismiss:
+    post:
+      x-regulus-permission:
+        - alerts.read
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Dismiss an alert for yourself (needs alerts.read)
+      description: >-
+        Hides an alert that has not resolved for the user who asks, and for
+        nobody else; the alert stays as it is while its cause does. An alert
+        about units left behind also needs core.update (404 without it). Audited
+        (`alert_dismissed`), with the units and the command in full for that
+        alert. Send `{}` as the body.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: The alert, with dismissed_at.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Alert" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "The alert has resolved (code alert_not_open)." }
   /api/alerts/channels:
     get:
       x-regulus-permission:
@@ -6330,10 +6356,10 @@ components:
       required: [id, condition, subject, subject_name, state, severity, value, opened_at, updated_at, last_notified_at, acknowledged_at, resolved_at]
       properties:
         id: { type: integer }
-        condition: { type: string, description: "agent_offline, disk_full, memory_high, cpu_high, certificate_ending, update_failed or hub_lock_lost" }
+        condition: { type: string, description: "agent_offline, disk_full, memory_high, cpu_high, certificate_ending, update_failed, hub_lock_lost or units_behind (only with core.update)" }
         subject:
           type: string
-          description: "agent:<id>, agent:<id>:disk:<mount>, agent:<id>:update, cert:ca, cert:listener, cert:agent:<id> or hub"
+          description: "agent:<id>, agent:<id>:disk:<mount>, agent:<id>:update, cert:ca, cert:listener, cert:agent:<id>, hub, hub:units or agent:<id>:units"
         subject_name: { type: string }
         agent_id: { type: string }
         state: { type: string, enum: [open, acknowledged, resolved] }
@@ -6346,7 +6372,8 @@ components:
         acknowledged_at: { type: [string, "null"], format: date-time }
         acknowledged_by: { type: string }
         resolved_at: { type: [string, "null"], format: date-time }
-        resolve_reason: { type: string, description: "recovered, subject_gone or rule_disabled" }
+        resolve_reason: { type: string, description: "recovered, subject_gone, rule_disabled or replaced" }
+        dismissed_at: { type: string, format: date-time, description: "When the user who asks dismissed it; absent when they did not." }
     AlertChannel:
       type: object
       required: [id, name, kind, enabled, events, language]

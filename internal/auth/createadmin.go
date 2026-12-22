@@ -98,6 +98,7 @@ const (
 	EventAlertOpened       = "alert_opened"
 	EventAlertResolved     = "alert_resolved"
 	EventAlertAcknowledged = "alert_acknowledged"
+	EventAlertDismissed    = "alert_dismissed"
 	EventAlertRuleChanged  = "alert_rule_changed"
 	// EventAlertChannelChanged: a delivery channel was made, changed, deleted or
 	// tested (#650). The detail names the fields that changed, never a secret.

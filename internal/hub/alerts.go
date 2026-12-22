@@ -34,8 +34,11 @@ func (h *Hub) alertLog() alerts.Notifier {
 		if c.Kind == alerts.Resolved {
 			level = h.log.Info
 		}
-		level("alert "+string(c.Kind), "condition", a.Condition, "subject", a.Subject, "name", a.SubjectName,
-			"severity", a.Severity, "id", a.ID, "reason", c.Reason)
+		args := []any{"condition", a.Condition, "subject", a.Subject, "name", a.SubjectName, "severity", a.Severity, "id", a.ID, "reason", c.Reason}
+		if a.Condition == alerts.UnitsBehind {
+			args = append(args, "units", a.Args["units"], "command", a.Args["command"])
+		}
+		level("alert "+string(c.Kind), args...)
 	})
 }
 
@@ -54,6 +57,10 @@ func (h *Hub) Alerts() *alerts.Engine { return h.alerts }
 func (h *Hub) alertSnapshot(ctx context.Context, now time.Time) (alerts.Snapshot, error) {
 	snap := alerts.Snapshot{Now: now, HubLockLost: h.demoted.Load()}
 
+	if u, known := h.hubUnitsCheck(ctx); known {
+		snap.Units = append(snap.Units, u)
+	}
+
 	connected := map[string]AgentInfo{}
 	for _, a := range h.agents.agents() {
 		connected[a.ID] = a
@@ -68,6 +75,12 @@ func (h *Hub) alertSnapshot(ctx context.Context, now time.Time) (alerts.Snapshot
 		if info, ok := connected[id]; ok {
 			a.Connected = true
 			h.fillUsage(&a, info, now, fresh)
+			// The built-in agent's units are the hub's, compared above.
+			if id != BuiltinAgentID {
+				if u, known := agentUnitsCheck(info, name); known {
+					snap.Units = append(snap.Units, u)
+				}
+			}
 		}
 		snap.Agents = append(snap.Agents, a)
 	}

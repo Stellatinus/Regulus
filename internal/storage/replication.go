@@ -62,6 +62,7 @@ var tableClasses = map[string]TableClass{
 	"password_resets":         ClassReplicated,
 	"alert_rules":             ClassReplicated,
 	"alerts":                  ClassReplicated,
+	"alert_dismissals":        ClassReplicated,
 	"audit_log":               ClassReplicated,
 	"dashboard_layouts":       ClassReplicated,
 	"terminal_quick_commands": ClassReplicated,
