@@ -454,4 +454,3 @@ func TestSyncNodeState(t *testing.T) {
 		t.Fatalf("existing node-state.json was modified: %q (err=%v)", got, err)
 	}
 }
-
