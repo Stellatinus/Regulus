@@ -69,7 +69,11 @@ const nodeTab = (name) => async (page) => {
   await page.getByRole("tab", { name }).click(); // by role: the class of the tabs changed in #851
 };
 
+// `signedOut` pages are opened without a session: the sign-in form, and (with
+// `fresh`, photographed before the admin exists) the first-run setup page.
 export const PAGES = [
+  { id: "setup", route: "#/", signedOut: true, fresh: true },
+  { id: "sign-in", route: "#/", signedOut: true },
   { id: "dashboard", route: "#/" },
   { id: "nodes", route: "#/servers" },
   { id: "node-general", route: "#/servers", steps: openNode },
@@ -83,6 +87,8 @@ export const PAGES = [
   { id: "admin-activity", route: "#/users/activity" },
   { id: "updates", route: "#/updates" },
   { id: "account", route: "#/account" },
+  // The form that sets up two-factor; the step with the QR code is random, so not photographed.
+  { id: "account-two-factor", route: "#/account", steps: (p) => p.getByRole("switch", { name: "Two-factor authentication" }).click() },
   ...["account", "appearance", "lab", "features", "network", "security", "notifications", "database", "metrics", "backup", "updates"].map(settings),
   { id: "nodes-filter-panel", route: "#/servers", steps: (p) => p.getByRole("button", { name: "Filter", exact: true }).click() },
   { id: "nodes-add-panel", route: "#/servers", steps: (p) => p.getByRole("button", { name: "Add a server", exact: true }).click() },
@@ -226,7 +232,19 @@ async function capture(o) {
   const log = [];
   const hub = await startHub();
   const browser = await chromium.launch({ executablePath: process.env.REGULUS_BROWSER || undefined });
+  const shootAll = async (wanted, state) => {
+    for (const vp of o.viewports) {
+      for (const theme of o.themes) {
+        for (const page of wanted) {
+          const name = shotName(page, vp, theme);
+          log.push(await shoot(browser, hub, page.signedOut ? undefined : state, page, vp, theme, join(o.dir, `${name}.png`)));
+        }
+      }
+    }
+  };
   try {
+    // The setup page exists only while there is no admin.
+    await shootAll(pages.filter((p) => p.fresh));
     // The admin is made through the setup page, then ONE agent is enrolled: with
     // two, the cards swap places between runs.
     const setup = await browser.newContext({ baseURL: hub.base, bypassCSP: true, reducedMotion: "reduce" });
@@ -245,14 +263,7 @@ async function capture(o) {
     const state = await setup.storageState();
     await setup.close();
 
-    for (const vp of o.viewports) {
-      for (const theme of o.themes) {
-        for (const page of pages) {
-          const name = shotName(page, vp, theme);
-          log.push(await shoot(browser, hub, state, page, vp, theme, join(o.dir, `${name}.png`)));
-        }
-      }
-    }
+    await shootAll(pages.filter((p) => !p.fresh), state);
   } finally {
     await browser.close();
     await hub.cleanup();
@@ -277,7 +288,8 @@ async function shoot(browser, hub, state, page, vpName, theme, file) {
     await p.goto("/");
     await p.evaluate((h) => { location.hash = h; }, page.route);
     await p.addStyleTag({ content: FREEZE_CSS });
-    await p.getByRole("link", { name: "Nodes" }).first().waitFor({ timeout: 30000 });
+    const shown = page.signedOut ? p.locator("main.auth form") : p.getByRole("link", { name: "Nodes" }).first();
+    await shown.waitFor({ timeout: 30000 });
     // The agent is online before the first page is photographed.
     if (page.route === "#/servers") await p.getByRole("link", { name: /^Open the node / }).first().waitFor({ timeout: 30000 });
     try {
