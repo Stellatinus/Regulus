@@ -108,6 +108,7 @@ func (h *Hub) launchPlugins(ctx context.Context) (stop func()) {
 		DataDir:     filepath.Join(h.cfg.DataDir, "plugins-data"),
 		Role:        plugin.RoleHub,
 		CoreVersion: h.version,
+		Isolation:   h.cfg.Plugins.Isolation,
 		Log:         h.log.With("component", "plugins"),
 		OnChange:    func() { h.agents.events.publish(hubPluginsChanged) },
 	}
