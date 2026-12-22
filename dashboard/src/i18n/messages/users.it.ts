@@ -454,4 +454,6 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.node_ssh_disabled": "account {account}",
   "users.detail.code.api_token_rate_limited":
     "troppe verifiche di token fallite da questo indirizzo",
+  "users.detail.code.plugin_permission_denied":
+    "{op} richiede {permission} ({reason})",
 };

@@ -328,4 +328,3 @@ func TestBridgeEnforcesApprovedPermissionsAndAuditsDenials(t *testing.T) {
 		t.Fatalf("expected approved call to succeed, got %d %s", rec.Code, rec.Body.String())
 	}
 }
-
