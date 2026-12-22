@@ -30,6 +30,8 @@ var units = fstest.MapFS{
 	"regulus-smart.service":        {Data: []byte("[Service]\n")},
 	"regulus-agent-smart.path":     {Data: []byte("[Path]\n")},
 	"regulus-agent-smart.service":  {Data: []byte("[Service]\n")},
+	"regulus-helper.socket":        {Data: []byte("[Socket]\n")},
+	"regulus-helper.service":       {Data: []byte("[Service]\n")},
 }
 
 type rig struct {
@@ -150,7 +152,7 @@ func TestAnOldInstallationGetsTheHelper(t *testing.T) {
 			t.Errorf("the disk health helper must stay off, ran %q", c)
 		}
 	}
-	if len(changes) != 18 { // the units (2), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them, the disk health units (2)
+	if len(changes) != 21 { // the units (2), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them, the disk health units (2), the unified root helper units (2) and enabling socket
 		t.Errorf("changes = %v", changes)
 	}
 }
@@ -225,6 +227,7 @@ func TestAUnitFromThePackageIsNotCopied(t *testing.T) {
 	_ = os.MkdirAll(pkg, 0o755)
 	all := append(append(append([]string{}, pluginUnits...), aptHubUnits...), powerHubUnits...)
 	all = append(append(all, appsHubUnits...), smartHubUnits...)
+	all = append(all, helperUnits...)
 	for _, name := range all {
 		_ = os.WriteFile(filepath.Join(pkg, name), []byte("from the package\n"), 0o644)
 	}
@@ -386,7 +389,7 @@ func TestAnAgentGetsTheAptHelper(t *testing.T) {
 	if r.called("systemctl enable --now regulus-agent-smart.path") {
 		t.Error("the disk health helper must stay off until the administrator turns it on")
 	}
-	if len(changes) != 11 { // two units and enabling the path, for the apt, the power and the apps helper; two units, off, for disk health
+	if len(changes) != 14 { // two units and enabling the path, for the apt, the power and the apps helper; two units, off, for disk health; two units and enabling socket for unified root helper
 		t.Errorf("changes = %v", changes)
 	}
 	// Nothing of the hub's: no plugins directory, no setting, no restart.

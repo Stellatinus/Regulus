@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
 // Mode decides what the hub does when a newer release exists.
@@ -493,6 +494,10 @@ type Options struct {
 	// ApplyDir is the directory shared with the root helper (see ApplyDir);
 	// empty when installing from the dashboard is turned off.
 	ApplyDir string
+	// HelperSocket is the Unix socket of the unified root helper (#1013);
+	// empty uses roothelper.DefaultSocketPath when available, falling back to
+	// WriteRequest for older installations before host-sync.
+	HelperSocket string
 	// HostDrift, when set, says which systemd units on this machine are not
 	// the ones this version ships (#254). It only reads. It is asked at most
 	// every host-drift interval and only while installing from the dashboard
@@ -1388,7 +1393,18 @@ func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Stat
 		}
 	}
 	req := ApplyRequest{Version: st.Staged.Version, RequestedBy: by, RequestedAt: m.opts.Now().UTC()}
-	if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
+	if sock := m.helperSocket(); roothelper.Available(sock) {
+		resp, err := roothelper.NewClient(sock).Call(ctx, OpUpdateApply, req.Version, UpdateHelperArgs{
+			Role:        "hub",
+			RequestedBy: by,
+		})
+		if err != nil {
+			return Status{}, err
+		}
+		if !resp.OK {
+			return Status{}, fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+	} else if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
 		return Status{}, err
 	}
 	if low != nil {
@@ -1398,6 +1414,13 @@ func (m *Manager) Apply(ctx context.Context, by string, opts ApplyOptions) (Stat
 	m.audit(auth.WithCode(ctx, auth.CodeFromVersion, "version", m.opts.Version), by, EventApplyRequested, req.Version, fmt.Sprintf("from %s", m.opts.Version))
 	m.opts.Log.Info("update requested", "version", req.Version, "by", by)
 	return m.Status(ctx)
+}
+
+func (m *Manager) helperSocket() string {
+	if m.opts.HelperSocket != "" {
+		return m.opts.HelperSocket
+	}
+	return roothelper.DefaultSocketPath
 }
 
 // syncApply records the helper's result in the audit log once, and forgets the

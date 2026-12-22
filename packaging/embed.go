@@ -13,5 +13,5 @@ import "embed"
 // compares with the installed ones to tell an administrator when an update
 // from the dashboard left them behind (internal/hostsync, UnitDrift, #254).
 //
-//go:embed *.service *.path
+//go:embed *.service *.path *.socket
 var Units embed.FS

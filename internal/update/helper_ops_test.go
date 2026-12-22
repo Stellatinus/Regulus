@@ -1,0 +1,109 @@
+package update
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/CodexCircle/Regulus/internal/roothelper"
+)
+
+func startUpdateHelperServer(t *testing.T, cfg HelperConfig) string {
+	t.Helper()
+	sock := filepath.Join(t.TempDir(), "helper.sock")
+	srv := roothelper.NewServer(roothelper.Options{
+		SocketPath:  sock,
+		AllowedUIDs: []uint32{uint32(os.Getuid())},
+	})
+	RegisterHelperOps(srv, cfg)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	go func() { _ = srv.ListenAndServe(ctx) }()
+	for !roothelper.Available(sock) {
+		if ctx.Err() != nil {
+			t.Fatal("server did not start")
+		}
+	}
+	return sock
+}
+
+func TestHelperOpsRejectsInvalidInputs(t *testing.T) {
+	dir := t.TempDir()
+	sock := startUpdateHelperServer(t, HelperConfig{
+		HubDataDir: dir,
+		StateDir:   filepath.Join(dir, "state"),
+		SyncApply:  true,
+	})
+	c := roothelper.NewClient(sock)
+	ctx := context.Background()
+
+	// Invalid version in update.apply.
+	resp, err := c.Call(ctx, OpUpdateApply, "not-a-version", UpdateHelperArgs{Role: "hub"})
+	if err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	if resp.OK || resp.Code != roothelper.CodeInvalidRequest {
+		t.Fatalf("got ok=%v code=%q, want invalid_request", resp.OK, resp.Code)
+	}
+
+	// Invalid role in update.apply.
+	resp, err = c.Call(ctx, OpUpdateApply, "1.2.3", UpdateHelperArgs{Role: "other"})
+	if err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	if resp.OK || resp.Code != roothelper.CodeInvalidRequest {
+		t.Fatalf("got ok=%v code=%q, want invalid_request", resp.OK, resp.Code)
+	}
+
+	// Empty items in update.host-repair.
+	resp, err = c.Call(ctx, OpUpdateHostRepair, "", HostRepairHelperArgs{Role: "hub", Items: nil})
+	if err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	if resp.OK || resp.Code != roothelper.CodeInvalidRequest {
+		t.Fatalf("got ok=%v code=%q, want invalid_request", resp.OK, resp.Code)
+	}
+}
+
+func TestHelperOpsHostRepairAndRecover(t *testing.T) {
+	dir := t.TempDir()
+	var repaired []string
+	sock := startUpdateHelperServer(t, HelperConfig{
+		HubDataDir: dir,
+		StateDir:   filepath.Join(dir, "state"),
+		RepairHost: func(_ context.Context, items []string) ([]string, error) {
+			repaired = append([]string(nil), items...)
+			return []string{"wrote unit:regulus-helper.socket"}, nil
+		},
+	})
+	c := roothelper.NewClient(sock)
+	ctx := context.Background()
+
+	resp, err := c.Call(ctx, OpUpdateHostRepair, "", HostRepairHelperArgs{
+		Role:        "hub",
+		Items:       []string{"unit:regulus-helper.socket"},
+		RequestedBy: "admin",
+	})
+	if err != nil {
+		t.Fatalf("Call host-repair: %v", err)
+	}
+	if !resp.OK {
+		t.Fatalf("host-repair failed: %s: %s", resp.Code, resp.Message)
+	}
+	if len(repaired) != 1 || repaired[0] != "unit:regulus-helper.socket" {
+		t.Fatalf("repaired=%v, want [unit:regulus-helper.socket]", repaired)
+	}
+	hr, ok := ReadHostRepair(ApplyDir(dir))
+	if !ok || hr.State != RepairDone {
+		t.Fatalf("ReadHostRepair: ok=%v state=%q", ok, hr.State)
+	}
+
+	resp, err = c.Call(ctx, OpUpdateRecover, "", UpdateHelperArgs{Role: "hub"})
+	if err != nil {
+		t.Fatalf("Call recover: %v", err)
+	}
+	if !resp.OK {
+		t.Fatalf("recover failed: %s: %s", resp.Code, resp.Message)
+	}
+}
