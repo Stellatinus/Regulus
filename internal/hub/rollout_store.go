@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 const (
@@ -24,10 +26,20 @@ const (
 const msgHubRestarted = "the hub restarted before the result was known"
 
 func (h *Hub) saveSetting(ctx context.Context, key, value string) error {
-	_, err := h.db.ExecContext(ctx,
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		key, value)
-	return err
+		key, value); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "settings", map[string]any{"key": key}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (h *Hub) loadSetting(ctx context.Context, key string) (string, bool, error) {

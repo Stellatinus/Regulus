@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // The listener for remote agents is turned on either by the configuration
@@ -194,11 +195,29 @@ func (h *Hub) DisableAgents(ctx context.Context, by string) (AgentListener, erro
 	h.listenerCertEnd.Store(time.Time{})
 	h.listener.mu.Unlock()
 
-	if _, err := h.db.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, settingAgentListen); err != nil {
+	if err := h.deleteSetting(ctx, settingAgentListen); err != nil {
 		h.log.Error("forgetting the agent listener", "err", err)
 	}
 	h.auth.RecordCode(ctx, by, EventAgentsListenerOff, "agents", "remote agents turned off", auth.CodeAgentsOff, "servers", strconv.Itoa(disconnected))
 	return h.AgentListener(ctx)
+}
+
+func (h *Hub) deleteSetting(ctx context.Context, key string) error {
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, key)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "settings", map[string]any{"key": key}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (h *Hub) savedAgentListen(ctx context.Context) (string, error) {
@@ -211,10 +230,7 @@ func (h *Hub) savedAgentListen(ctx context.Context) (string, error) {
 }
 
 func (h *Hub) saveAgentListen(ctx context.Context, addr string) error {
-	_, err := h.db.ExecContext(ctx,
-		`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-		settingAgentListen, addr)
-	return err
+	return h.saveSetting(ctx, settingAgentListen, addr)
 }
 
 // listenerHandlers serve GET and PUT /api/agents/listener.

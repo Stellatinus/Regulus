@@ -271,6 +271,175 @@ func RecordChange(ctx context.Context, tx *sql.Tx, opts RecordOptions, change Ch
 	return nil
 }
 
+// ShouldRecordReplication reports whether tx should record changes to
+// replication_log (at least one paired peer exists and resync_needed is 0).
+func ShouldRecordReplication(ctx context.Context, tx *sql.Tx) (bool, error) {
+	var peers int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM replication_peers`).Scan(&peers); err != nil {
+		return false, fmt.Errorf("count replication peers: %w", err)
+	}
+	if peers == 0 {
+		return false, nil
+	}
+	var resync int
+	err := tx.QueryRowContext(ctx, `SELECT resync_needed FROM replication_state WHERE id = 1`).Scan(&resync)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, fmt.Errorf("read replication state: %w", err)
+	}
+	return resync == 0, nil
+}
+
+// RecordRowUpsert reads the current row for pk from table inside tx and
+// appends an upsert entry to replication_log. If no paired peer exists, or
+// resync_needed is set, or the row does not exist, it returns nil.
+func RecordRowUpsert(ctx context.Context, tx *sql.Tx, opts RecordOptions, table string, pk map[string]any) error {
+	class, ok := ClassifyTable(table)
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrUnclassifiedTable, table)
+	}
+	if !class.ShouldReplicate() {
+		return nil
+	}
+	if len(pk) == 0 {
+		return fmt.Errorf("replication upsert for %s requires RowKey", table)
+	}
+	active, err := ShouldRecordReplication(ctx, tx)
+	if err != nil || !active {
+		return err
+	}
+
+	pkCols := slices.Sorted(maps.Keys(pk))
+	where := make([]string, len(pkCols))
+	args := make([]any, len(pkCols))
+	for i, col := range pkCols {
+		where[i] = quoteIdent(col) + " = ?"
+		args[i] = pk[col]
+	}
+	q := `SELECT * FROM ` + quoteIdent(table) + ` WHERE ` + strings.Join(where, " AND ")
+	rows, err := tx.QueryContext(ctx, q, args...)
+	if err != nil {
+		return fmt.Errorf("read row for replication (%s): %w", table, err)
+	}
+	cols, err := rows.Columns()
+	if err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("columns for replication (%s): %w", table, err)
+	}
+	if !rows.Next() {
+		err := rows.Err()
+		_ = rows.Close()
+		return err
+	}
+	vals := make([]any, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	if err := rows.Scan(ptrs...); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("scan row for replication (%s): %w", table, err)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	_ = rows.Close()
+
+	image := make(map[string]any, len(cols))
+	for i, col := range cols {
+		image[col] = vals[i]
+	}
+	return RecordChange(ctx, tx, opts, Change{
+		Table:    table,
+		Op:       ReplicationOpUpsert,
+		RowKey:   pk,
+		RowImage: image,
+	})
+}
+
+// RecordRowDelete appends a delete entry for pk on table inside tx.
+func RecordRowDelete(ctx context.Context, tx *sql.Tx, opts RecordOptions, table string, pk map[string]any) error {
+	return RecordChange(ctx, tx, opts, Change{
+		Table:  table,
+		Op:     ReplicationOpDelete,
+		RowKey: pk,
+	})
+}
+
+// RecordWhereUpserts records an upsert entry for every row in table matching
+// whereSQL (or all rows if whereSQL is empty).
+func RecordWhereUpserts(ctx context.Context, tx *sql.Tx, opts RecordOptions, table string, pkCols []string, whereSQL string, args ...any) error {
+	pks, err := selectPKsForReplication(ctx, tx, table, pkCols, whereSQL, args...)
+	if err != nil || len(pks) == 0 {
+		return err
+	}
+	for _, pk := range pks {
+		if err := RecordRowUpsert(ctx, tx, opts, table, pk); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// RecordWhereDeletes records a delete entry for every row in table matching
+// whereSQL (or all rows if whereSQL is empty). Must be called before DELETE.
+func RecordWhereDeletes(ctx context.Context, tx *sql.Tx, opts RecordOptions, table string, pkCols []string, whereSQL string, args ...any) error {
+	pks, err := selectPKsForReplication(ctx, tx, table, pkCols, whereSQL, args...)
+	if err != nil || len(pks) == 0 {
+		return err
+	}
+	for _, pk := range pks {
+		if err := RecordRowDelete(ctx, tx, opts, table, pk); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func selectPKsForReplication(ctx context.Context, tx *sql.Tx, table string, pkCols []string, whereSQL string, args ...any) ([]map[string]any, error) {
+	class, ok := ClassifyTable(table)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrUnclassifiedTable, table)
+	}
+	if !class.ShouldReplicate() {
+		return nil, nil
+	}
+	if len(pkCols) == 0 {
+		return nil, fmt.Errorf("replication select for %s requires pkCols", table)
+	}
+	active, err := ShouldRecordReplication(ctx, tx)
+	if err != nil || !active {
+		return nil, err
+	}
+	q := `SELECT ` + quoteList(pkCols) + ` FROM ` + quoteIdent(table)
+	if whereSQL != "" {
+		q += ` WHERE ` + whereSQL
+	}
+	rows, err := tx.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("select pks for replication (%s): %w", table, err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var out []map[string]any
+	for rows.Next() {
+		vals := make([]any, len(pkCols))
+		ptrs := make([]any, len(pkCols))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, fmt.Errorf("scan pks for replication (%s): %w", table, err)
+		}
+		pk := make(map[string]any, len(pkCols))
+		for i, col := range pkCols {
+			pk[col] = vals[i]
+		}
+		out = append(out, pk)
+	}
+	return out, rows.Err()
+}
+
 // PairReplicationPeer registers a paired redundant hub so changes begin being
 // recorded in replication_log.
 func PairReplicationPeer(ctx context.Context, db *sql.DB, hubID string, now time.Time) error {

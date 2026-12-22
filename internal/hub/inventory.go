@@ -23,6 +23,8 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -198,7 +200,12 @@ func (h *Hub) storeInventory(ctx context.Context, agentID string, snap *agentv1.
 	if ts := snap.GetCollectedAt(); ts.IsValid() {
 		collected = ts.AsTime()
 	}
-	_, err = h.db.ExecContext(ctx, `
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO agent_inventory (agent_id, inventory_version, fingerprint, trigger_kind, collected_at, received_at, size_bytes, snapshot_json)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (agent_id) DO UPDATE SET
@@ -206,8 +213,13 @@ func (h *Hub) storeInventory(ctx context.Context, agentID string, snap *agentv1.
 			collected_at = excluded.collected_at, received_at = excluded.received_at, size_bytes = excluded.size_bytes,
 			snapshot_json = excluded.snapshot_json`,
 		agentID, int64(snap.GetInventoryVersion()), snap.GetFingerprint(), cutTrigger(snap.GetTrigger()),
-		collected.UTC().Format(time.RFC3339Nano), at.UTC().Format(time.RFC3339Nano), int64(proto.Size(snap)), string(body))
-	return err
+		collected.UTC().Format(time.RFC3339Nano), at.UTC().Format(time.RFC3339Nano), int64(proto.Size(snap)), string(body)); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "agent_inventory", map[string]any{"agent_id": agentID}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func cutTrigger(t string) string {

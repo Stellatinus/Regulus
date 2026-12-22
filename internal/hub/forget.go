@@ -15,6 +15,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/fleet"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Codes of the answers of the forget endpoint (the dashboard words them).
@@ -88,13 +89,24 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 	// A disk that cannot be identified is tracked on this server only: it is
 	// removed with its history.
 	for _, t := range forgetSlotTables {
+		if class, ok := storage.ClassifyTable(t); ok && class.ShouldReplicate() {
+			pkCol := "identity_key"
+			if t == "disk_events" {
+				pkCol = "id"
+			}
+			if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, t, []string{pkCol}, `identity_key LIKE ?`, slotPrefix); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM `+t+` WHERE identity_key LIKE ?`, slotPrefix); err != nil {
 			return err
 		}
 	}
 	// The disks that can be identified were on this server: they are not seen
 	// anywhere now, which is what the log of a disk that disappeared says.
-	stamp := time.Now().UTC().Format(time.RFC3339)
+	now := time.Now()
+	stamp := now.UTC().Format(time.RFC3339)
+	opts := storage.RecordOptions{Now: now}
 	rows, err := tx.QueryContext(ctx, `SELECT identity_key FROM disks WHERE agent_id = ? AND identifiable = 1 AND present = 1`, id)
 	if err != nil {
 		return err
@@ -112,12 +124,22 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 		return err
 	}
 	for _, k := range keys {
-		if _, err := tx.ExecContext(ctx,
-			`UPDATE disk_metadata SET status = 'not_seen' WHERE identity_key = ? AND status = 'active'`, k); err != nil {
+		res, err := tx.ExecContext(ctx,
+			`UPDATE disk_metadata SET status = 'not_seen' WHERE identity_key = ? AND status = 'active'`, k)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'not_seen', ?)`, stamp, k, detached); err != nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_metadata", map[string]any{"identity_key": k}); err != nil {
+				return err
+			}
+		}
+		var eventID int64
+		if err := tx.QueryRowContext(ctx,
+			`INSERT INTO disk_events (at, identity_key, event, agent_id) VALUES (?, ?, 'not_seen', ?) RETURNING id`, stamp, k, detached).Scan(&eventID); err != nil {
+			return err
+		}
+		if err := storage.RecordRowUpsert(ctx, tx, opts, "disk_events", map[string]any{"id": eventID}); err != nil {
 			return err
 		}
 	}
@@ -126,6 +148,33 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 	}
 	for _, q := range forgetDetached {
 		if _, err := tx.ExecContext(ctx, q, detached, id); err != nil {
+			return err
+		}
+	}
+	for _, d := range []struct {
+		table, pk, where string
+	}{
+		{"disks", "identity_key", `agent_id = ?`},
+		{"disk_events", "id", `agent_id = ?`},
+		{"disk_events", "id", `from_agent = ?`},
+		{"disk_events", "id", `to_agent = ?`},
+		{"disk_moves", "id", `from_agent = ?`},
+		{"disk_moves", "id", `to_agent = ?`},
+		{"smart_disks", "identity_key", `agent_id = ?`},
+	} {
+		if err := storage.RecordWhereUpserts(ctx, tx, opts, d.table, []string{d.pk}, d.where, detached); err != nil {
+			return err
+		}
+	}
+	for _, del := range []struct {
+		table, pk string
+	}{
+		{"alerts", "id"},
+		{"node_ssh", "agent_id"},
+		{"agent_inventory", "agent_id"},
+		{"smart_agents", "agent_id"},
+	} {
+		if err := storage.RecordWhereDeletes(ctx, tx, opts, del.table, []string{del.pk}, `agent_id = ?`, id); err != nil {
 			return err
 		}
 	}
@@ -166,8 +215,10 @@ func forgetAppsPolicy(ctx context.Context, tx *sql.Tx, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `UPDATE settings SET value = ? WHERE key = ?`, string(b), settingAppsUpdatePolicy)
-	return err
+	if _, err := tx.ExecContext(ctx, `UPDATE settings SET value = ? WHERE key = ?`, string(b), settingAppsUpdatePolicy); err != nil {
+		return err
+	}
+	return storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "settings", map[string]any{"key": settingAppsUpdatePolicy})
 }
 
 // forget is the handler of POST /api/agents/{id}/forget.

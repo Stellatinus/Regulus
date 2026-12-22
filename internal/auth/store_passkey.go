@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // passkeyRow is one stored passkey.
@@ -82,65 +84,139 @@ func (s store) insertPasskey(ctx context.Context, row passkeyRow) error {
 	if !row.lastUsedAt.IsZero() {
 		lastUse = row.lastUsedAt.UTC().Format(timeLayout)
 	}
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO user_passkeys (id, user_id, name, credential, sign_count, transports, created_at, last_used_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		row.id, row.userID, row.name, string(row.credential), row.signCount, row.transports, row.createdAt.UTC().Format(timeLayout), lastUse)
-	if err != nil {
+		row.id, row.userID, row.name, string(row.credential), row.signCount, row.transports, row.createdAt.UTC().Format(timeLayout), lastUse); err != nil {
 		return fmt.Errorf("save passkey: %w", err)
 	}
-	return nil
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "user_passkeys", map[string]any{"id": row.id}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // usePasskey records a successful sign-in and the new sign counter.
 func (s store) usePasskey(ctx context.Context, id string, signCount int64, credential []byte, now time.Time) error {
-	_, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
 		`UPDATE user_passkeys SET sign_count = ?, credential = ?, last_used_at = ? WHERE id = ?`,
 		signCount, string(credential), now.UTC().Format(timeLayout), id)
-	return err
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "user_passkeys", map[string]any{"id": id}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // deletePasskey removes one passkey of a user; false if there was none.
 func (s store) deletePasskey(ctx context.Context, userID int64, id string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM user_passkeys WHERE id = ? AND user_id = ?`, id, userID)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `DELETE FROM user_passkeys WHERE id = ? AND user_id = ?`, id, userID)
 	if err != nil {
 		return false, err
 	}
 	n, _ := res.RowsAffected()
+	if n > 0 {
+		if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{}, "user_passkeys", map[string]any{"id": id}); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
 	return n > 0, nil
 }
 
 // deletePasskeysOf removes every passkey of a user (a password reset, which
 // must also take away a passkey that someone else registered).
 func (s store) deletePasskeysOf(ctx context.Context, userID int64) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM user_passkeys WHERE user_id = ?`, userID)
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	defer func() { _ = tx.Rollback() }()
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "user_passkeys", []string{"id"}, `user_id = ?`, userID); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM user_passkeys WHERE user_id = ?`, userID)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return n, nil
 }
 
 // putCeremony stores a ceremony in progress.
 func (s store) putCeremony(ctx context.Context, tokenHash, kind string, userID int64, session []byte, expires, now time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
 	// Housekeeping: a ceremony that nobody finished is never read again.
-	_, _ = s.db.ExecContext(ctx, `DELETE FROM passkey_ceremonies WHERE expires_at <= ?`, now.UTC().Format(timeLayout))
-	_, err := s.db.ExecContext(ctx,
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{Now: now}, "passkey_ceremonies", []string{"token_hash"}, `expires_at <= ?`, now.UTC().Format(timeLayout)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM passkey_ceremonies WHERE expires_at <= ?`, now.UTC().Format(timeLayout)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO passkey_ceremonies (token_hash, kind, user_id, session, expires_at) VALUES (?, ?, ?, ?, ?)`,
-		tokenHash, kind, userID, string(session), expires.UTC().Format(timeLayout))
-	return err
+		tokenHash, kind, userID, string(session), expires.UTC().Format(timeLayout)); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "passkey_ceremonies", map[string]any{"token_hash": tokenHash}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // takeCeremony reads and removes a ceremony; it is used once. An unknown or
 // expired one returns ErrPasskeyCeremony.
 func (s store) takeCeremony(ctx context.Context, tokenHash string, now time.Time) (kind string, userID int64, session []byte, err error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", 0, nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
 	var expires string
-	err = s.db.QueryRowContext(ctx,
+	err = tx.QueryRowContext(ctx,
 		`DELETE FROM passkey_ceremonies WHERE token_hash = ? RETURNING kind, user_id, session, expires_at`,
 		tokenHash).Scan(&kind, &userID, &session, &expires)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", 0, nil, ErrPasskeyCeremony
 	}
 	if err != nil {
+		return "", 0, nil, err
+	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: now}, "passkey_ceremonies", map[string]any{"token_hash": tokenHash}); err != nil {
+		return "", 0, nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return "", 0, nil, err
 	}
 	exp, perr := time.Parse(timeLayout, expires)
