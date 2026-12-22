@@ -23,6 +23,9 @@ const (
 	PermRolesManage   = "roles.manage"
 	PermAuditRead     = "audit.read"
 	PermCoreUpdate    = "core.update"
+	// PermCoreConfigure: change hub-wide settings and feature switches
+	// (#474, #1138). Admin only by default; every change needs step-up.
+	PermCoreConfigure = "core.configure"
 	// PermInventoryRead: what identifies hardware (serial numbers, WWNs).
 	PermInventoryRead = "inventory.read"
 	// PermInventoryManage: edit disk lifecycle status (retired, failed),
@@ -124,6 +127,7 @@ var catalogue = []Permission{
 	{PermAppsManage, "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps on the hub's machine"},
 	{PermStorageMigrate, "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
+	{PermCoreConfigure, "Change hub-wide settings and feature switches"},
 }
 
 // Permissions returns every permission the hub knows, in a stable order.

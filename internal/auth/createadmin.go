@@ -105,6 +105,8 @@ const (
 	// EventAlertDeliveryFailed: a message about an alert could not be delivered
 	// to a channel after its last try (#414).
 	EventAlertDeliveryFailed = "alert_delivery_failed"
+	// EventFeaturesChanged: hub feature switches were changed (#1138).
+	EventFeaturesChanged = "features_changed"
 	// EventAppsBindChanged: default app port bind address was changed (#988).
 	EventAppsBindChanged = "apps_bind_address_changed"
 	// SystemActor is the actor of an event nobody did: the hub's own evaluation.

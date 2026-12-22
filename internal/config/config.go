@@ -98,6 +98,15 @@ type Config struct {
 	Console       Console        `yaml:"console"`
 	Updates       Updates        `yaml:"updates"`
 	Prometheus    Prometheus     `yaml:"prometheus"`
+	Features      FeaturesConfig `yaml:"features"`
+}
+
+// FeaturesConfig holds optional configuration-file overrides for the hub's
+// feature switches (#474, #1138). A nil pointer means the hub database decides.
+type FeaturesConfig struct {
+	Plugins     *bool `yaml:"plugins"`
+	Apps        *bool `yaml:"apps"`
+	Automations *bool `yaml:"automations"`
 }
 
 // MinMetricsTokenLength is the shortest accepted prometheus.token: the token is
@@ -395,6 +404,22 @@ func LoadWith(name string, args []string, getenv func(string) string, output io.
 			return Config{}, fmt.Errorf("invalid configuration: REGULUS_BUILTIN_AGENT %q is not a boolean", v)
 		}
 		cfg.BuiltinAgent = b
+	}
+	for _, f := range []struct {
+		env string
+		to  **bool
+	}{
+		{"REGULUS_FEATURES_PLUGINS", &cfg.Features.Plugins},
+		{"REGULUS_FEATURES_APPS", &cfg.Features.Apps},
+		{"REGULUS_FEATURES_AUTOMATIONS", &cfg.Features.Automations},
+	} {
+		if v := getenv(f.env); v != "" {
+			b, err := strconv.ParseBool(v)
+			if err != nil {
+				return Config{}, fmt.Errorf("invalid configuration: %s %q is not a boolean", f.env, v)
+			}
+			*f.to = &b
+		}
 	}
 	if v := getenv("REGULUS_METRICS_INTERVAL"); v != "" {
 		d, err := time.ParseDuration(v)

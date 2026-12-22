@@ -4837,6 +4837,54 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/settings/features:
+    get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [settings]
+      summary: Read hub-wide feature switches (Plugins, Apps, Automations)
+      responses:
+        "200":
+          description: Current state and source (`default`, `database`, or `file`) of each feature switch.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  plugins: { $ref: "#/components/schemas/FeatureState" }
+                  apps: { $ref: "#/components/schemas/FeatureState" }
+                  automations: { $ref: "#/components/schemas/FeatureState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      x-regulus-permission:
+        - core.configure
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [settings]
+      summary: Update hub-wide feature switches (needs core.configure and step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                plugins: { type: boolean }
+                apps: { type: boolean }
+                automations: { type: boolean }
+      responses:
+        "200":
+          description: Updated feature switches.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: Set in configuration file (`set_in_file`) or an operation is in progress (`busy`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/settings/apps-bind:
     get:
       x-regulus-permission:
@@ -6202,6 +6250,13 @@ components:
         recovery_codes:
           type: array
           items: { type: string }
+    FeatureState:
+      type: object
+      required: [enabled, source]
+      properties:
+        enabled: { type: boolean }
+        source: { type: string, enum: [default, database, file] }
+        reason: { type: string }
     SecuritySettings:
       type: object
       required: [two_factor_policy, two_factor_roles, two_factor_available, passkey_policy, passkeys_available, step_up_max_seconds]

@@ -74,6 +74,9 @@ func Settings() []Setting {
 		{Key: "prometheus.enabled", Env: "REGULUS_PROMETHEUS_ENABLED", Description: "Serve GET /metrics in the Prometheus text format (the hub's figures and each server's latest); needs prometheus.token", Choices: []string{"true", "false"}, Restart: true},
 		{Key: "prometheus.token", Env: "REGULUS_PROMETHEUS_TOKEN", Description: "Bearer token a Prometheus scrape sends, at least 32 characters; read only from the environment (/etc/regulus/regulus.env), never shown or written to the configuration file", Restart: true, Secret: true},
 		{Key: "public_url", Env: "REGULUS_PUBLIC_URL", Description: "Public address of the dashboard, such as https://hub.example.com; passkeys use it as their relying party and are tied to it. Must be HTTPS, or HTTP on localhost; empty turns passkeys off. Changing it invalidates the passkeys already registered", Restart: true, quote: true},
+		{Key: "features.plugins", Env: "REGULUS_FEATURES_PLUGINS", Description: "Override the hub's Plugins feature switch from the configuration file; when set, the dashboard switch is locked", Choices: []string{"true", "false"}, Restart: true},
+		{Key: "features.apps", Env: "REGULUS_FEATURES_APPS", Description: "Override the hub's Apps feature switch from the configuration file; when set, the dashboard switch is locked", Choices: []string{"true", "false"}, Restart: true},
+		{Key: "features.automations", Env: "REGULUS_FEATURES_AUTOMATIONS", Description: "Override the hub's Automations feature switch from the configuration file; when set, the dashboard switch is locked", Choices: []string{"true", "false"}, Restart: true},
 		{Key: "console.tui", Description: "Open the full-screen console when running `regulus` in a terminal", Choices: []string{"true", "false"}},
 	}
 }
@@ -132,6 +135,21 @@ func (c Config) Get(key string) (string, bool) {
 		return c.Database.Schema, true
 	case "builtin_agent":
 		return strconv.FormatBool(c.BuiltinAgent), true
+	case "features.plugins":
+		if c.Features.Plugins != nil {
+			return strconv.FormatBool(*c.Features.Plugins), true
+		}
+		return "", true
+	case "features.apps":
+		if c.Features.Apps != nil {
+			return strconv.FormatBool(*c.Features.Apps), true
+		}
+		return "", true
+	case "features.automations":
+		if c.Features.Automations != nil {
+			return strconv.FormatBool(*c.Features.Automations), true
+		}
+		return "", true
 	case "metrics_interval":
 		return c.MetricsInterval.String(), true
 	case "metrics_budget":
@@ -241,7 +259,8 @@ func normalize(key, raw string) (string, *SettingError) {
 		return "", settingErr("", ErrPasswordInFile, "REGULUS_PROMETHEUS_TOKEN")
 	case "updates.github_token":
 		return "", settingErr("", ErrPasswordInFile, "REGULUS_UPDATES_GITHUB_TOKEN")
-	case "builtin_agent", "console.tui", "updates.check", "updates.apply", "prometheus.enabled":
+	case "builtin_agent", "console.tui", "updates.check", "updates.apply", "prometheus.enabled",
+		"features.plugins", "features.apps", "features.automations":
 		b, err := strconv.ParseBool(v)
 		if err != nil {
 			return "", settingErr("", ErrBool)

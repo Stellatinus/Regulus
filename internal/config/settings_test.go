@@ -94,7 +94,7 @@ func TestEveryKeyHasAGetterAndANormalizer(t *testing.T) {
 			t.Errorf("%s has no getter", s.Key)
 			continue
 		}
-		if s.Key == "agent_listen" || s.Key == "updates.check_every" || s.Secret {
+		if s.Key == "agent_listen" || s.Key == "updates.check_every" || strings.HasPrefix(s.Key, "features.") || s.Secret {
 			continue // empty by default; a secret is never set through Normalize
 		}
 		if got, err := Normalize(s.Key, v); err != nil || got != v {
@@ -139,7 +139,7 @@ func TestSetFileKeepsCommentsAndOtherLines(t *testing.T) {
 	}
 	for _, e := range entries {
 		wantOrigin := OriginFile
-		if e.Key == "agent_listen" || e.Key == "plugins_dir" || e.Key == "updates.check_every" || e.Key == "console.tui" || strings.HasPrefix(e.Key, "database.") || strings.HasPrefix(e.Key, "prometheus.") || e.Key == "updates.github_token" {
+		if e.Key == "agent_listen" || e.Key == "plugins_dir" || e.Key == "updates.check_every" || e.Key == "console.tui" || strings.HasPrefix(e.Key, "database.") || strings.HasPrefix(e.Key, "prometheus.") || strings.HasPrefix(e.Key, "features.") || e.Key == "updates.github_token" {
 			wantOrigin = OriginDefault
 		}
 		if e.Origin != wantOrigin {
