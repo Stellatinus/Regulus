@@ -55,6 +55,6 @@ Through an ordinary update: the hub applies migration 0028 (`agent_inventory`) w
 
 - A root helper for the facts that need a grant (above).
 - Driver updates from the dashboard, a speed test (a plugin), and the disk health, temperatures and fans of "More statistics", which belong to the disk health work (#149).
-- History of snapshots and a diff between two of them; names of PCI and USB devices from a database of ids.
-- `lastlog2` and `wtmpdb` systems (where `/var/log/lastlog` is gone) show no last login.
+- History of snapshots and a diff between two of them (#952).
+- `lastlog2` (`/var/lib/lastlog/lastlog2.db`), `wtmpdb` (`/var/lib/wtmpdb/wtmp.db`), and `pci.ids` / `usb.ids` lookups are read alongside `/var/log/lastlog` and sysfs (#953). A revoked server's `agent_inventory` row stays while archived and is deleted when the server is forgotten (`fleet.Forget`, #652).
 - Nothing of this has run on a real machine as the unprivileged `regulus` user; the tests run on fake machines and on the build machine as root.

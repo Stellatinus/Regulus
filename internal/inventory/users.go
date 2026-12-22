@@ -126,6 +126,14 @@ func (c *Collector) users(s *section, pw passwdDB) *agentv1.InventoryUsers {
 	} else if lastErr != nil && !errors.Is(lastErr, fs.ErrNotExist) {
 		s.fileErr("last_login", "/var/log/lastlog", lastErr)
 	}
+	ll2, ll2Err := c.readLastlog2()
+	if ll2Err != nil && !errors.Is(ll2Err, fs.ErrNotExist) {
+		s.fileErr("last_login", "/var/lib/lastlog/lastlog2.db", ll2Err)
+	}
+	wtmp, wtmpErr := c.readWtmpdb()
+	if wtmpErr != nil && !errors.Is(wtmpErr, fs.ErrNotExist) {
+		s.fileErr("last_login", "/var/lib/wtmpdb/wtmp.db", wtmpErr)
+	}
 
 	for _, e := range pw.entries {
 		if len(out.Users) >= maxUsers {
@@ -153,6 +161,15 @@ func (c *Collector) users(s *section, pw passwdDB) *agentv1.InventoryUsers {
 			if at, from, ok := last.read(e.uid); ok {
 				u.LastLogin = timestamppb.New(at)
 				u.LastLoginFrom = from
+			}
+		}
+		if u.LastLogin == nil {
+			if rec, ok := ll2[e.name]; ok {
+				u.LastLogin = timestamppb.New(rec.at)
+				u.LastLoginFrom = rec.from
+			} else if rec, ok := wtmp[e.name]; ok {
+				u.LastLogin = timestamppb.New(rec.at)
+				u.LastLoginFrom = rec.from
 			}
 		}
 		out.Users = append(out.Users, u)
