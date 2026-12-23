@@ -594,6 +594,9 @@ message SystemInfo {
   // figures read from /proc may be the host's (docs/remote-agents.md).
   // Added in protocol 1 without a new version: an older hub ignores it.
   string container = 8;
+  // Non-loopback hardware MAC addresses reported by the agent for Wake-on-LAN
+  // (#706). Empty from an older agent (UPD-2).
+  repeated string mac_addresses = 9;
 }
 
 // Welcome accepts the agent and configures the stream.
@@ -1185,7 +1188,17 @@ message Command {
     // Push updated role, pure_hub, term and ordered hub list while connected
     // (#1071). Sent only to agents that reported Hello.supports_cluster_state.
     UpdateClusterState update_cluster_state = 22;
+    // Send a Wake-on-LAN magic packet on the local network on behalf of the
+    // hub (#706, ARCH-5).
+    WakeOnLan wake_on_lan = 23;
   }
+}
+
+// WakeOnLan asks a connected neighbour agent to broadcast a magic packet for
+// mac_address (#706).
+message WakeOnLan {
+  string mac_address = 1;
+  string broadcast = 2;
 }
 
 // UpdateClusterState carries updated node role and cluster topology from the

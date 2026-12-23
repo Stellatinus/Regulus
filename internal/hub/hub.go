@@ -373,7 +373,14 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.rollout = newRolloutState()
 	h.apt = newAptState()
 	h.power = newPowerState()
-	h.agents.connChanged = h.power.connChanged
+	h.agents.connChanged = func(id string, connected bool) {
+		h.power.connChanged(id, connected)
+		if connected {
+			if info, ok := h.agentInfo(id); ok && info.System != nil {
+				h.power.setMACs(id, info.System.GetMacAddresses())
+			}
+		}
+	}
 	stager := &update.Stager{
 		Dir:      filepath.Join(cfg.DataDir, "updates"),
 		Verifier: ver,
@@ -992,6 +999,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}/power", handler: need(auth.PermServersRead, http.HandlerFunc(pw.status))},
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/shutdown", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerShutdown))))), needsAuth: true},
+		{pattern: "POST /api/agents/{id}/wake", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.wake())))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/units/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(un.repair)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/os-release/check", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(osr.check))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/inventory", handler: need(auth.PermInventorySystem, http.HandlerFunc(inv.get))},

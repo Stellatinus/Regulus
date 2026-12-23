@@ -28,10 +28,10 @@ import (
 const (
 	PowerRestart  = "restart"
 	PowerShutdown = "shutdown"
+	PowerWake     = "wake"
 )
 
-// States of a node that was asked to stop, as GET /api/agents/{id}/power says
-// them.
+// States of a node that was asked to stop, or whose connection is lost (#705, #706).
 const (
 	// PowerRestarting: the command was accepted and the node has not come back.
 	PowerRestarting = "restarting"
@@ -42,10 +42,20 @@ const (
 	// PowerRestartTimeout: a restart did not bring the node back within
 	// restartLimit; the alert for a lost node applies again.
 	PowerRestartTimeout = "restart_timeout"
+	// PowerConnectingFailed: not connected, but the hub's listener saw a
+	// failed mTLS/connection attempt from this node (#706).
+	PowerConnectingFailed = "connecting_failed"
+	// PowerNotHeard: not connected and nothing heard from it, without a
+	// planned shutdown (#706). Shown as "not known", never "off" (UX-2).
+	PowerNotHeard = "not_heard"
 )
 
 // restartLimit is how long a restart may take before the hub says it timed out.
 const restartLimit = 10 * time.Minute
+
+// connFailureWindow is how long a failed listener attempt keeps the node in
+// connecting_failed before falling back to not_heard.
+const connFailureWindow = 5 * time.Minute
 
 // Why a node cannot be restarted or shut down, as a code (also the `reason` of
 // the answer of GET /api/agents/{id}/power). Empty means it can.
@@ -77,12 +87,16 @@ const (
 	codePowerName          = "power_name_mismatch"
 	codePowerHubConfirm    = "power_hub_confirm_required"
 	codePowerFailed        = "power_failed"
+	codePowerNotOff        = "power_not_off"
+	codePowerNoMAC         = "power_no_mac"
+	codePowerNoNeighbour   = "power_no_neighbour"
 )
 
 func powerCodes() []string {
 	return []string{
 		codePowerUnavailable, codePowerOffline, codePowerUpdateOnly, codePowerTooOld, codePowerNoHelper,
 		codePowerDisabled, codePowerBusy, codePowerUpdateRunning, codePowerName, codePowerHubConfirm, codePowerFailed,
+		codePowerNotOff, codePowerNoMAC, codePowerNoNeighbour,
 	}
 }
 
@@ -170,6 +184,9 @@ type PowerControl interface {
 	// Power checks a request and sends the command, and returns when the node's
 	// helper accepted it (or the connection went away after the command was sent).
 	Power(ctx context.Context, req PowerRequest) error
+	// Wake sends a Wake-on-LAN magic packet for an off node via a connected
+	// neighbour agent (#706, ARCH-5).
+	Wake(ctx context.Context, id, user string) error
 	// PowerDenied records a request the permission or step-up check refused.
 	PowerDenied(r *http.Request, reason string)
 }
@@ -184,17 +201,81 @@ type plannedStop struct {
 	Gone bool
 }
 
-// powerState is what the hub remembers: the stops it was asked for, and the
-// nodes with a command running. It is in memory: it ends with the hub, which
-// is also the end of the hub's own server's restart (docs/node-power.md).
+type connFailure struct {
+	Reason string
+	At     time.Time
+}
+
+const maxConnFailures = 1024
+
+// powerState is what the hub remembers: the stops it was asked for, recent
+// failed listener attempts, known MAC addresses, and nodes with a command
+// running.
 type powerState struct {
-	mu      sync.Mutex
-	planned map[string]*plannedStop
-	busy    map[string]bool
+	mu           sync.Mutex
+	planned      map[string]*plannedStop
+	busy         map[string]bool
+	connFailures map[string]connFailure
+	macs         map[string][]string
 }
 
 func newPowerState() *powerState {
-	return &powerState{planned: map[string]*plannedStop{}, busy: map[string]bool{}}
+	return &powerState{
+		planned:      map[string]*plannedStop{},
+		busy:         map[string]bool{},
+		connFailures: map[string]connFailure{},
+		macs:         map[string][]string{},
+	}
+}
+
+func (p *powerState) noteConnFailure(id, reason string, now time.Time) {
+	if id == "" {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.connFailures) >= maxConnFailures {
+		// Evict expired entries first, then oldest if still full (ENG-6).
+		for k, v := range p.connFailures {
+			if now.Sub(v.At) > connFailureWindow {
+				delete(p.connFailures, k)
+			}
+		}
+		if len(p.connFailures) >= maxConnFailures {
+			return
+		}
+	}
+	p.connFailures[id] = connFailure{Reason: reason, At: now}
+}
+
+func (p *powerState) connFailureFor(id string, now time.Time) (connFailure, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f, ok := p.connFailures[id]
+	if !ok || now.Sub(f.At) > connFailureWindow {
+		return connFailure{}, false
+	}
+	return f, true
+}
+
+func (p *powerState) setMACs(id string, addrs []string) {
+	if id == "" || len(addrs) == 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	cp := make([]string, len(addrs))
+	copy(cp, addrs)
+	p.macs[id] = cp
+}
+
+func (p *powerState) macFor(id string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if list := p.macs[id]; len(list) > 0 {
+		return list[0]
+	}
+	return ""
 }
 
 // stopFor is the planned stop of a node, as a copy.
@@ -212,6 +293,9 @@ func (p *powerState) stopFor(id string) (plannedStop, bool) {
 func (p *powerState) connChanged(id string, connected bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if connected {
+		delete(p.connFailures, id)
+	}
 	s, ok := p.planned[id]
 	if !ok {
 		return
@@ -273,11 +357,17 @@ func (h *Hub) plannedStop(id string, now time.Time) bool {
 
 // PlannedState implements plannedSource.
 func (h *Hub) PlannedState(id string) (state, by string, at time.Time, ok bool) {
-	s, found := h.power.stopFor(id)
-	if !found {
+	now := time.Now()
+	if s, found := h.power.stopFor(id); found {
+		return plannedState(s, h.agents.connected(id), now), s.By, s.At, true
+	}
+	if h.agents.connected(id) {
 		return "", "", time.Time{}, false
 	}
-	return plannedState(s, h.agents.connected(id), time.Now()), s.By, s.At, true
+	if f, found := h.power.connFailureFor(id, now); found {
+		return PowerConnectingFailed, f.Reason, f.At, true
+	}
+	return PowerNotHeard, "", time.Time{}, true
 }
 
 // PowerStatus implements PowerControl.
@@ -478,6 +568,45 @@ func (h *Hub) markPlanned(req PowerRequest) {
 	h.term.closeAgent(req.NodeID, closeNodeGone)
 }
 
+// Wake implements PowerControl: sends a Wake-on-LAN magic packet for an off
+// node through a connected neighbour agent (#706, ARCH-5).
+func (h *Hub) Wake(ctx context.Context, id, user string) error {
+	if !h.knownAgent(ctx, id) {
+		return ErrAgentNotFound
+	}
+	st, _, _, _ := h.PlannedState(id)
+	if st != PowerOff {
+		return &PowerRefusal{Status: http.StatusConflict, Code: codePowerNotOff, Msg: "only a node that is off can be switched on", Audit: "not_off"}
+	}
+	mac := h.power.macFor(id)
+	if mac == "" {
+		return &PowerRefusal{Status: http.StatusConflict, Code: codePowerNoMAC, Msg: "this node has not reported a MAC address yet", Audit: "no_mac"}
+	}
+	var neighbour string
+	for _, a := range h.Agents() {
+		if a.ID != id && h.agents.connected(a.ID) && !a.UpdateOnly {
+			neighbour = a.ID
+			break
+		}
+	}
+	if neighbour == "" {
+		return &PowerRefusal{Status: http.StatusConflict, Code: codePowerNoNeighbour, Msg: "no connected neighbour agent is available to send Wake-on-LAN", Audit: "no_neighbour"}
+	}
+	h.auth.RecordCode(ctx, user, "node_wake_requested", id, "wake via "+neighbour, auth.CodeNodePowerRequested, "action", PowerWake)
+	cctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	res, err := h.agents.sendCommand(cctx, neighbour, &agentv1.Command{
+		Kind: &agentv1.Command_WakeOnLan{WakeOnLan: &agentv1.WakeOnLan{MacAddress: mac}},
+	})
+	if err != nil {
+		return &PowerRefusal{Status: http.StatusBadGateway, Code: codePowerFailed, Msg: err.Error(), Audit: "wake_failed"}
+	}
+	if !res.GetSuccess() {
+		return &PowerRefusal{Status: http.StatusBadGateway, Code: codePowerFailed, Msg: res.GetError(), Audit: "wake_failed"}
+	}
+	return nil
+}
+
 // nodeNameMatches reports whether typed is the name the dashboard shows for the
 // node: the name an administrator gave it, else its host name, else its id.
 func (h *Hub) nodeNameMatches(ctx context.Context, id, typed string) bool {
@@ -617,6 +746,32 @@ func (pr powerRoutes) do(action string) http.HandlerFunc {
 			writeInternal(w)
 		default:
 			writeJSONBody(w, http.StatusAccepted, map[string]string{"action": action, "state": map[string]string{PowerRestart: PowerRestarting, PowerShutdown: PowerShuttingDown}[action]})
+		}
+	}
+}
+
+// wake serves POST /api/agents/{id}/wake (#706).
+func (pr powerRoutes) wake() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if pr.p == nil {
+			pr.unavailable(w)
+			return
+		}
+		if f, ok := r.Context().Value(reachedKey{}).(*atomic.Bool); ok {
+			f.Store(true)
+		}
+		user, _ := auth.UserFrom(r.Context())
+		err := pr.p.Wake(r.Context(), r.PathValue("id"), user.Username)
+		var refusal *PowerRefusal
+		switch {
+		case errors.Is(err, ErrAgentNotFound):
+			writeJSONErrorCode(w, http.StatusNotFound, "agent not found", codeAgentNotFound)
+		case errors.As(err, &refusal):
+			writeJSONErrorCode(w, refusal.Status, refusal.Msg, refusal.Code)
+		case err != nil:
+			writeInternal(w)
+		default:
+			writeJSONBody(w, http.StatusAccepted, map[string]string{"action": PowerWake, "state": PowerOff})
 		}
 	}
 }

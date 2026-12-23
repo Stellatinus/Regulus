@@ -663,6 +663,18 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 					}
 					continue
 				}
+			case *agentv1.Command_WakeOnLan:
+				if !updateOnly {
+					res := &agentv1.CommandResult{CommandId: cmd.GetId(), Success: true}
+					if err := sendWakeOnLan(k.WakeOnLan.GetMacAddress(), k.WakeOnLan.GetBroadcast()); err != nil {
+						res.Success = false
+						res.Error = err.Error()
+					}
+					if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
+						return true, sendErr(err)
+					}
+					continue
+				}
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
 				switch {

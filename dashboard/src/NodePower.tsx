@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { displayName } from "./AgentList";
-import { fetchNodePower, restartNode, shutDownNode, type Agent, type NodePower } from "./api";
+import { fetchNodePower, restartNode, shutDownNode, wakeNode, type Agent, type NodePower } from "./api";
 import { useT } from "./i18n";
 import { Availability, Button, Dialog, Field, Input, Checkbox, StatusBadge, Text, Notice } from "./components";
 import { errorMessage } from "./useApiList";
 
-type Action = "restart" | "shutdown";
+type Action = "restart" | "shutdown" | "wake";
 
 // PowerButtons are the Restart and Shut down buttons of the node window (#705),
 // between the pencil and the X, drawn only for servers.power. A node that
@@ -64,6 +64,16 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
           <path d="M10 3v7M5.6 5.6a6 6 0 1 0 8.8 0" />
         </svg>
       </Button>
+      {agent.power_state === "off" && (
+        <Button
+          className="node-power node-power-wake"
+          aria-label={t("nodes.power.wake")}
+          title={t("nodes.power.wake")}
+          onClick={() => setAsking("wake")}
+        >
+          {t("nodes.power.wake")}
+        </Button>
+      )}
       {asking && (
         <PowerDialog
           agent={agent}
@@ -93,7 +103,8 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const shutdown = action === "shutdown";
-  const ready = (!shutdown || typed === name) && (!isHub || hubOk);
+  const wake = action === "wake";
+  const ready = wake || ((!shutdown || typed === name) && (!isHub || hubOk));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -101,7 +112,8 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
     setError("");
     setBusy(true);
     try {
-      if (shutdown) await shutDownNode(agent.id, typed, hubOk);
+      if (wake) await wakeNode(agent.id);
+      else if (shutdown) await shutDownNode(agent.id, typed, hubOk);
       else await restartNode(agent.id, hubOk);
       onDone();
     } catch (err) {
@@ -113,8 +125,8 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
 
   return (
     <Dialog
-      title={t(shutdown ? "nodes.power.shutdownTitle" : "nodes.power.restartTitle", { name })}
-      description={t(shutdown ? "nodes.power.shutdownBody" : "nodes.power.restartBody")}
+      title={t(wake ? "nodes.power.wakeTitle" : shutdown ? "nodes.power.shutdownTitle" : "nodes.power.restartTitle", { name })}
+      description={t(wake ? "nodes.power.wakeBody" : shutdown ? "nodes.power.shutdownBody" : "nodes.power.restartBody")}
       role="alertdialog"
       zIndex={95}
       onClose={onClose}
@@ -122,8 +134,8 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
       busy={busy}
       error={error}
       cancelLabel={t("ui.cancel")}
-      submitClassName={shutdown ? "power-confirm-shutdown" : "power-confirm-restart"}
-      submitLabel={t(shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
+      submitClassName={wake ? "power-confirm-wake" : shutdown ? "power-confirm-shutdown" : "power-confirm-restart"}
+      submitLabel={t(wake ? "nodes.power.wakeYes" : shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
       submitDisabled={!ready}
     >
           {power?.reboot_required && (
