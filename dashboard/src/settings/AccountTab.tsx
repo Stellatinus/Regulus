@@ -177,7 +177,7 @@ export function AccountTab() {
         name={fullName || username}
         badge={<Tag variant="role">{user?.role}</Tag>}
         line={`@${username}`}
-        note={t("settings.profile.timezone", { zone: browserZone() })}
+        note={profile?.timezone ? t("settings.profile.timezoneSaved", { zone: profile.timezone }) : t("settings.profile.timezone", { zone: browserZone() })}
         actions={
           <>
             <Input ref={file} type="file" accept="image/png,image/jpeg" hidden aria-label={t("settings.profile.choosePhoto")} onChange={(e) => void choose(e.target.files?.[0])} />

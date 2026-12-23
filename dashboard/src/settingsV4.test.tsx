@@ -217,10 +217,12 @@ describe("Settings of design V4", () => {
     expect(screen.getAllByText("To redesign").length).toBeGreaterThan(0);
   });
 
-  it("has a Time zone tab that says it is not developed", () => {
+  it("has an interactive Time zone tab with IANA selection and quiet hours", () => {
     renderAt("#/settings/timezone");
-    expect(screen.getByText(/This whole part is not developed yet/)).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Time zone of your account" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Time zone of your account" })).toBeEnabled();
+    expect(screen.getByLabelText("Quiet hours start")).toBeEnabled();
+    expect(screen.getByLabelText("Quiet hours end")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save time zone" })).toBeEnabled();
   });
 
   // #866: the three dark themes and the density work, and are kept in this browser.

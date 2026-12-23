@@ -19,10 +19,12 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/storage"
 )
@@ -62,10 +64,12 @@ var (
 type Settings struct {
 	Mode    Mode    `json:"mode"`
 	Channel Channel `json:"channel"`
-	// WindowStart and WindowEnd ("15:04", the hub's local time) bound when the
-	// automatic mode may install. They may cross midnight.
-	WindowStart string `json:"window_start,omitempty"`
-	WindowEnd   string `json:"window_end,omitempty"`
+	// WindowStart and WindowEnd ("15:04") bound when the automatic mode may
+	// install. They may cross midnight and are interpreted in WindowTimezone
+	// (or the hub's local time when WindowTimezone is empty, #865).
+	WindowStart    string `json:"window_start,omitempty"`
+	WindowEnd      string `json:"window_end,omitempty"`
+	WindowTimezone string `json:"window_timezone,omitempty"`
 	// CheckEveryMinutes is how often the hub asks the release server, in whole
 	// minutes; 0 keeps the interval the hub already has (#686).
 	CheckEveryMinutes int `json:"check_every_minutes,omitempty"`
@@ -82,18 +86,17 @@ func minutesOf(s string) (int, bool) {
 	return t.Hour()*60 + t.Minute(), true
 }
 
-// InWindow reports whether the time falls inside the maintenance window.
+// InWindow reports whether the time falls inside the maintenance window using
+// WindowTimezone (falling back to time.Local when empty) and standard IANA DST
+// rules (#865).
 func (s Settings) InWindow(now time.Time) bool {
-	start, ok1 := minutesOf(s.WindowStart)
-	end, ok2 := minutesOf(s.WindowEnd)
-	if !ok1 || !ok2 || start == end {
-		return false
+	loc := time.Local
+	if tz := strings.TrimSpace(s.WindowTimezone); tz != "" && tz != "Local" {
+		if l, err := time.LoadLocation(tz); err == nil {
+			loc = l
+		}
 	}
-	n := now.Hour()*60 + now.Minute()
-	if start < end {
-		return n >= start && n < end
-	}
-	return n >= start || n < end
+	return notify.InDailyWindow(now, loc, s.WindowStart, s.WindowEnd)
 }
 
 // settingsError is the explanation of settings that cannot be saved. It is an
@@ -108,7 +111,7 @@ func (e *settingsError) Args() map[string]any { return nil }
 
 // SettingsErrorCodes are the codes of settingsError, for the test that checks
 // the dashboard has a text for each.
-var SettingsErrorCodes = []string{"update_mode_invalid", "update_window_required", "update_channel_invalid", "update_interval_invalid", "update_interval_locked"}
+var SettingsErrorCodes = []string{"update_mode_invalid", "update_window_required", "update_timezone_invalid", "update_channel_invalid", "update_interval_invalid", "update_interval_locked"}
 
 // Validate reports whether the settings can be saved.
 func (s Settings) Validate() error {
@@ -120,6 +123,14 @@ func (s Settings) Validate() error {
 		end, ok2 := minutesOf(s.WindowEnd)
 		if !ok1 || !ok2 || start == end {
 			return &settingsError{"update_window_required", "the automatic mode needs a maintenance window, two different times such as 03:00 and 05:00"}
+		}
+	}
+	if tz := strings.TrimSpace(s.WindowTimezone); tz != "" {
+		if tz == "Local" || strings.ContainsAny(tz, "\r\n\x00") || len(tz) > 64 {
+			return &settingsError{"update_timezone_invalid", "this is not a valid IANA time zone"}
+		}
+		if _, err := time.LoadLocation(tz); err != nil {
+			return &settingsError{"update_timezone_invalid", "this is not a valid IANA time zone"}
 		}
 	}
 	if !s.Channel.Valid() {
@@ -155,11 +166,12 @@ type Status struct {
 	ReleaseBuild bool `json:"release_build"`
 	// ChecksEnabled is false when updates.check is off: the hub never contacts
 	// the release server.
-	ChecksEnabled bool    `json:"checks_enabled"`
-	Mode          Mode    `json:"mode"`
-	Channel       Channel `json:"channel"`
-	WindowStart   string  `json:"window_start,omitempty"`
-	WindowEnd     string  `json:"window_end,omitempty"`
+	ChecksEnabled  bool    `json:"checks_enabled"`
+	Mode           Mode    `json:"mode"`
+	Channel        Channel `json:"channel"`
+	WindowStart    string  `json:"window_start,omitempty"`
+	WindowEnd      string  `json:"window_end,omitempty"`
+	WindowTimezone string  `json:"window_timezone,omitempty"`
 	// Platform is the build of the release this hub would download.
 	Platform string `json:"platform"`
 
@@ -420,6 +432,7 @@ const (
 	keyState   = "update.state"
 	keyWinFrom = "update.window_start"
 	keyWinTo   = "update.window_end"
+	keyWinTZ   = "update.window_timezone"
 	// keyEvery is how often the hub asks the release server, in minutes, when
 	// the dashboard chose an interval, and keyFrom the moment it was saved: the
 	// count starts there (#686).
@@ -799,6 +812,9 @@ func (m *Manager) Settings(ctx context.Context) (Settings, error) {
 	if s.WindowEnd, _, err = m.get(ctx, keyWinTo); err != nil {
 		return s, err
 	}
+	if s.WindowTimezone, _, err = m.get(ctx, keyWinTZ); err != nil {
+		return s, err
+	}
 	every, _ := m.checkEvery(ctx)
 	s.CheckEveryMinutes = int(every / time.Minute)
 	return s, nil
@@ -817,6 +833,9 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 		// Keep the window the administrator chose before.
 		if cur, err := m.Settings(ctx); err == nil {
 			s.WindowStart, s.WindowEnd = cur.WindowStart, cur.WindowEnd
+			if s.WindowTimezone == "" {
+				s.WindowTimezone = cur.WindowTimezone
+			}
 		}
 	}
 	old, err := m.Settings(ctx)
@@ -842,6 +861,9 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 		return Status{}, err
 	}
 	if err := m.put(ctx, keyWinTo, s.WindowEnd); err != nil {
+		return Status{}, err
+	}
+	if err := m.put(ctx, keyWinTZ, strings.TrimSpace(s.WindowTimezone)); err != nil {
 		return Status{}, err
 	}
 	if newEvery {
@@ -899,6 +921,7 @@ func (m *Manager) Status(ctx context.Context) (Status, error) {
 		Channel:        set.Channel,
 		WindowStart:    set.WindowStart,
 		WindowEnd:      set.WindowEnd,
+		WindowTimezone: set.WindowTimezone,
 		Platform:       m.opts.GOOS + "/" + m.opts.GOARCH,
 		CheckError:     m.state.CheckError,
 		Checking:       m.checking,

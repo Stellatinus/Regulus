@@ -55,12 +55,22 @@ func TestProfileOfOneself(t *testing.T) {
 		t.Fatalf("partial change = %+v, %v", p, err)
 	}
 
+	p, err = s.UpdateProfile(ctx, admin, admin, ProfileChange{Timezone: ptr("Europe/Rome"), QuietStart: ptr("22:00"), QuietEnd: ptr("06:00")})
+	if err != nil || p.Timezone != "Europe/Rome" || p.QuietStart != "22:00" || p.QuietEnd != "06:00" {
+		t.Fatalf("timezone save = %+v, %v", p, err)
+	}
+
 	for name, c := range map[string]ProfileChange{
-		"a name that is too long": {FirstName: ptr(strings.Repeat("a", MaxNameRunes+1))},
-		"a control character":     {LastName: ptr("Love\x00lace")},
-		"no at sign":              {Email: ptr("ada.example.org")},
-		"a display name":          {Email: ptr("Ada <ada@example.org>")},
-		"no domain dot":           {Email: ptr("ada@localhost")},
+		"a name that is too long":    {FirstName: ptr(strings.Repeat("a", MaxNameRunes+1))},
+		"a control character":        {LastName: ptr("Love\x00lace")},
+		"no at sign":                 {Email: ptr("ada.example.org")},
+		"a display name":             {Email: ptr("Ada <ada@example.org>")},
+		"no domain dot":              {Email: ptr("ada@localhost")},
+		"invalid timezone":           {Timezone: ptr("Mars/Olympus")},
+		"local timezone refused":     {Timezone: ptr("Local")},
+		"same quiet hours":           {QuietStart: ptr("22:00"), QuietEnd: ptr("22:00")},
+		"half quiet hours":           {QuietStart: ptr("22:00"), QuietEnd: ptr("")},
+		"malformed quiet hours":      {QuietStart: ptr("25:00"), QuietEnd: ptr("06:00")},
 	} {
 		if _, err := s.UpdateProfile(ctx, admin, admin, c); !isInputError(err) {
 			t.Errorf("%s: err = %v, want an input error", name, err)
