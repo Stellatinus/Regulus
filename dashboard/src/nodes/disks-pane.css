@@ -1,0 +1,6 @@
+/* The disks pane of the node window. */
+.node-disks-panel .panel {
+  border: 0;
+  background: none;
+  padding: 0;
+}

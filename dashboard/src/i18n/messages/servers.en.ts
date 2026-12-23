@@ -105,7 +105,6 @@ export const servers = {
   "servers.remoteOff.turnOn": "Turn on remote agents",
   "servers.remoteOff.turnOnNote":
     "The hub starts listening at once and keeps it after a restart. Open this port in the firewall towards the servers you want to manage.",
-  "servers.remoteOff.askAdmin": "Someone who manages servers can turn them on here.",
 
   // Adding a server. "instructions" is used when the hub has no release
   // version; its wording (no comma after Regulus) is the one the page had
@@ -509,4 +508,5 @@ export const servers = {
   "servers.disksPage.usage.status.permission_denied": "Permission denied",
   "servers.disksPage.usage.status.not_found": "Not found",
   "servers.disksPage.usage.status.partial": "Approximate (partial)",
+  "servers.remoteOff.inConfig": "The configuration file of the hub sets agent_listen: change it there and restart the hub.",
 } as const;

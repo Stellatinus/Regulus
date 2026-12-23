@@ -1,4 +1,5 @@
 import { useT } from "../i18n";
+import { canOpen } from "../access";
 import type { Session } from "../session";
 import { AccountMenu } from "./AccountMenu";
 import { MeshPill } from "./MeshPill";
@@ -44,7 +45,7 @@ export function Notch({ user, signOut }: Pick<Session, "user" | "signOut">) {
               </span>
               <span className="brand-name">{t("app.brand").toUpperCase()}</span>
             </a>
-            <MeshPill />
+            {canOpen(user, "nodes") && <MeshPill />}
             <AccountMenu user={user} signOut={signOut} />
           </div>
           <Fillet side="right" />

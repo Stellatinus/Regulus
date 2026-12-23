@@ -8,6 +8,7 @@ import { errorMessage } from "../useApiList";
 import { Notice } from "../components";
 import { AutoUpdateCard } from "../settings/AutoUpdateCard";
 import { Settings } from "./UpdateSettings";
+import { UnitsAlerts } from "./UnitsAlerts";
 import { UnitsCard } from "./UnitsCard";
 import { Version } from "./Version";
 import { POLL_MS } from "./shared";
@@ -148,6 +149,7 @@ export function UpdatesPage() {
 
   return (
     <>
+      <UnitsAlerts />
       {error && (
         <Notice kind="error" card>
           {error}

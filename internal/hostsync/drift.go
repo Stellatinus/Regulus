@@ -60,6 +60,9 @@ type Drift struct {
 // Any reports whether there is anything to tell.
 func (d Drift) Any() bool { return len(d.Differ) > 0 || len(d.Missing) > 0 }
 
+// AgentUnitNames are the units an agent's check can name.
+func AgentUnitNames() []string { return slices.Clone(agentUnits) }
+
 // UnitDrift compares the units this version ships (o.Units) with the installed
 // ones. It only reads, needs no privilege, and writes nothing: rewriting a unit
 // as root would put a copy in /etc/systemd/system that shadows the package's

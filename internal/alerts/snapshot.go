@@ -23,6 +23,29 @@ type Snapshot struct {
 	UpdateFailures []UpdateFailure
 	// HubLockLost is true while another hub holds the active-hub lock.
 	HubLockLost bool
+	// Units are the machines whose units are known now. A machine that is not
+	// listed keeps its alert: unknown is not "they match".
+	Units []UnitsCheck
+}
+
+// UnitsCheck is what is known about the units of one machine.
+type UnitsCheck struct {
+	// AgentID is empty for the hub's own units.
+	AgentID string
+	Name    string
+	// Units are the names of the units that are not this version's, separated
+	// by ", "; empty when they all are.
+	Units string
+	// Command is what an administrator runs on that machine; one per line.
+	Command string
+	Version string
+}
+
+func (u UnitsCheck) subject() string {
+	if u.AgentID == "" {
+		return "hub:units"
+	}
+	return "agent:" + u.AgentID + ":units"
 }
 
 // Agent is one server.

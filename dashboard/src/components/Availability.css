@@ -1,0 +1,4 @@
+/* Availability (UX-3): why a feature is off, and a locked alpha or beta one. */
+.availability { margin-bottom: 12px; }
+.availability-inline { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); }
+.availability-locked { border: 0; margin: 0; padding: 0; min-width: 0; display: contents; }

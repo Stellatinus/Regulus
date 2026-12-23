@@ -1,0 +1,89 @@
+/* The card of an update and the offline banner: node window, Updates, Store. */
+.updates-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.update-card {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.update-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.update-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.update-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.update-desc {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.update-run-btn {
+  min-height: 0;
+  padding: 7px 13px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.update-run-btn.mesh {
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.36);
+  color: var(--violet-ink-2);
+}
+
+.update-run-btn.mesh:hover {
+  background: rgba(139, 92, 246, 0.28);
+}
+
+.offline-banner {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  color: var(--rose-ink);
+  font-size: 12px;
+}
+
+.offline-banner p {
+  margin: 0;
+}
+
+.offline-banner p + p {
+  margin-top: 4px;
+}
+
+.offline-banner.warn {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.28);
+  color: var(--amber-ink);
+}
+
+.offline-banner .muted {
+  color: inherit;
+  opacity: 0.8;
+}

@@ -3,9 +3,10 @@ import { addWidget, moveWidget, orderOf, removeWidget, setWidgetConfig, type Das
 import { useT } from "./i18n";
 import { useCan, useSession } from "./session";
 import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
+import { canOpen } from "./access";
 import { registry as defaultRegistry } from "./widgets";
 import { bentoSize, CORE_GROUP, widgetDescription, widgetTitle, type WidgetDefinition, type WidgetRegistry } from "./widgets/registry";
-import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption } from "./components";
+import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption, Row } from "./components";
 
 interface Props {
   registry?: WidgetRegistry;
@@ -19,7 +20,9 @@ interface Props {
 export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   const t = useT();
   const session = useSession();
-  const canEdit = useCan("layout.edit");
+  // Every widget shows servers: without servers.read they are not drawn (UX-3).
+  const seesServers = canOpen(session?.user, "nodes");
+  const canEdit = useCan("layout.edit") && seesServers;
   const { loaded, saveState, update, reset } = useDashboardLayout(registry, {
     saveDelayMs,
     onUnauthorized: session?.expired,
@@ -64,7 +67,7 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
         }
       />
 
-      {layout.widgets.length === 0 ? (
+      {!seesServers ? null : layout.widgets.length === 0 ? (
         <EmptyState>
           {t("servers.dashboard.empty")}
         </EmptyState>
@@ -152,7 +155,7 @@ function Picker({
       onClose={onClose}
       footer={
         confirming ? (
-          <p className="row-actions">
+          <Row actions as="p">
             <span>{t("servers.dashboard.confirmReset")}</span>
             <Button
               variant="danger"
@@ -164,14 +167,14 @@ function Picker({
               {t("servers.dashboard.yesReset")}
             </Button>
             <Button onClick={() => setConfirming(false)}>{t("servers.dashboard.cancel")}</Button>
-          </p>
+          </Row>
         ) : (
-          <p className="row-actions">
+          <Row actions as="p">
             <Button onClick={() => setConfirming(true)}>{t("servers.dashboard.reset")}</Button>
             <Button variant="cta" onClick={onClose}>
               {t("servers.dashboard.done")}
             </Button>
-          </p>
+          </Row>
         )
       }
     >

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { can, fetchTerminalHTTP, saveTerminalHTTP } from "./api";
 import { useT } from "./i18n";
 import { useSession } from "./session";
-import { Button, Dialog, Hint, Notice, Field, Input } from "./components";
+import { Button, Dialog, Hint, Notice, Field, Input, Card } from "./components";
 import { errorMessage } from "./useApiList";
 
 // The word to type in the second confirmation.
@@ -57,8 +57,7 @@ export function SecuritySettings() {
   };
 
   return (
-    <section className="panel" aria-labelledby="security-http-heading">
-      <h3>{t("settings.security.title")}</h3>
+    <Card as="section" variant="panel" aria-labelledby="security-http-heading" title={t("settings.security.title")}>
       <Hint>{t("settings.security.desc")}</Hint>
       <h4 id="security-http-heading">{t("settings.security.http.title")}</h4>
       <p>{t("settings.security.http.body")}</p>
@@ -69,16 +68,15 @@ export function SecuritySettings() {
             <strong>{t(on ? "settings.security.http.state.on" : "settings.security.http.state.off")}</strong>
           </Notice>
           {on && <Hint>{t("settings.security.http.warnOn")}</Hint>}
-          {!canChange && <Hint>{t("settings.security.http.noPermission")}</Hint>}
-          {on ? (
-            <Button disabled={!canChange || busy} onClick={() => void change(false)}>
+          {canChange && (on ? (
+            <Button disabled={busy} onClick={() => void change(false)}>
               {t("settings.security.http.disable")}
             </Button>
           ) : (
-            <Button variant="danger" disabled={!canChange} onClick={() => setStep(1)}>
+            <Button variant="danger" onClick={() => setStep(1)}>
               {t("settings.security.http.enable")}
             </Button>
-          )}
+          ))}
         </>
       )}
 
@@ -105,6 +103,6 @@ export function SecuritySettings() {
           </Field>
         </Dialog>
       )}
-    </section>
+    </Card>
   );
 }

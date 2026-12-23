@@ -1,0 +1,279 @@
+/* Shell, nodes page, node window and mesh map of the design system v3
+   (docs/design-system.md). Colours come from the tokens in styles.css. */
+
+body {
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% -6%, color-mix(in srgb, var(--ink) 4%, transparent), transparent 72%),
+    radial-gradient(ellipse 55% 32% at 50% 106%, rgba(139, 92, 246, 0.05), transparent 70%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+/* ---------- the notch (top) ---------- */
+.top-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.top-frame-line {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--line) 18%, var(--line) 82%, transparent 100%);
+}
+
+.notch-wrapper {
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.notch-shell {
+  --fillet: 28px; /* the height and width of each curve: the outline joins them here */
+  display: flex;
+  align-items: flex-start;
+  pointer-events: auto;
+  max-width: 100%;
+}
+
+.notch-fillet {
+  width: var(--fillet);
+  height: var(--fillet);
+  flex-shrink: 0;
+  color: var(--notch-bg);
+  display: block;
+}
+
+.notch-fillet.left {
+  margin-right: -1px;
+}
+
+.notch-fillet.right {
+  margin-left: -1px;
+}
+
+/* The notch is ONE shape: the two curves (SVG, a fill and a stroke along their
+   curved edge) and the centre. The centre has no border of its own: its side
+   and bottom lines are the ::before below, which starts where the curves end
+   (the top --fillet of the sides is masked away), so the outline runs
+   curve, side, bottom, side, curve once, never twice over the same pixels and
+   never beside a curve. A border on the centre ran along the full height next
+   to the curves and showed as a vertical seam (#491). */
+.organic-notch {
+  position: relative;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 10px 26px;
+  background: linear-gradient(180deg, var(--notch-bg) 0%, var(--notch-bg-2) 100%);
+  /* Transparent, not none: the box keeps its size and the background reaches
+     the edge, which sits under the outline. */
+  border: 1px solid transparent;
+  border-top-width: 0;
+  border-radius: 0 0 26px 26px;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.6), inset 0 -1px 0 var(--line);
+  min-width: 0;
+}
+
+.organic-notch::before {
+  content: "";
+  position: absolute;
+  inset: 0 -1px -1px;
+  border: 1px solid var(--line);
+  border-bottom-color: var(--line-2);
+  border-radius: inherit;
+  pointer-events: none;
+  mask-image: linear-gradient(#000, #000);
+  mask-size: 100% calc(100% - var(--fillet));
+  mask-position: bottom;
+  mask-repeat: no-repeat;
+}
+
+/* On a phone the bar spans the window, with no curves and no side lines (see
+   phone.css): there is no join, so the plain bottom border is enough. */
+@media (max-width: 680px) {
+  .organic-notch {
+    border-bottom-color: var(--line-2);
+  }
+
+  .organic-notch::before {
+    display: none;
+  }
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  flex-shrink: 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--hover);
+  border: 1px solid var(--line-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+}
+
+.mesh-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  --sev: var(--ok);
+  background: color-mix(in srgb, var(--sev) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sev) 28%, transparent);
+  color: var(--sev);
+  font-family: var(--f-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pulse-dot,
+.live-state i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: subtlePulse 2.6s ease-in-out infinite;
+}
+
+.live-state i {
+  background: var(--sev, var(--muted));
+}
+
+@keyframes subtlePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
+.live-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sev, var(--muted));
+  white-space: nowrap;
+}
+
+.notch-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  text-decoration: none;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.notch-icon-btn:hover,
+.notch-icon-btn[aria-current="page"] {
+  color: var(--ink);
+  border-color: var(--line-2);
+  background: var(--hover);
+}
+
+.account-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.account-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.account-btn:hover:not(:disabled) {
+  border-color: var(--line-2);
+}
+
+.account-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2c3345 0%, #191d28 100%);
+  border: 1px solid var(--line-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #eef0f5;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.account-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.account-name {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.account-role {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.account-chevron {
+  display: grid;
+  color: var(--muted);
+  transition: transform 0.2s ease;
+}
+
+.account-btn[aria-expanded="true"] .account-chevron {
+  transform: rotate(180deg);
+}

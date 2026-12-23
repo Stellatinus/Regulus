@@ -99,7 +99,6 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.remoteOff.turnOn": "Attiva gli agenti remoti",
   "servers.remoteOff.turnOnNote":
     "L'hub si mette subito in ascolto e lo resta anche dopo un riavvio. Apri questa porta nel firewall verso i server che vuoi gestire.",
-  "servers.remoteOff.askAdmin": "Chi gestisce i server può attivarli da qui.",
 
   "servers.add.title": "Aggiungi un server",
   "servers.add.nameLabel": "Nome (facoltativo)",
@@ -493,4 +492,5 @@ export const serversIt: Record<keyof typeof servers, string> = {
   "servers.disksPage.usage.status.permission_denied": "Permesso negato",
   "servers.disksPage.usage.status.not_found": "Non trovata",
   "servers.disksPage.usage.status.partial": "Approssimativo (parziale)",
+  "servers.remoteOff.inConfig": "Il file di configurazione dell’hub imposta agent_listen: cambialo lì e riavvia l’hub.",
 };

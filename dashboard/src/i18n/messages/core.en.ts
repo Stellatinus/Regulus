@@ -30,6 +30,9 @@ export const core = {
   "nav.accountOf": "Account: {name} ({role})",
 
   "ui.cancel": "Cancel",
+  "ui.state.unavailable": "Unavailable",
+  "ui.state.alpha": "Alpha",
+  "ui.state.beta": "Beta",
   "ui.close": "Close",
   "ui.actions": "Actions",
   "ui.actionsFor": "Actions for {name}",

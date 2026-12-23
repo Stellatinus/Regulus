@@ -17,7 +17,10 @@ func useTestDatabase(t *testing.T, cfg *config.Config) {
 		cfg.Database.Host = ""
 		return
 	}
-	if !storagetest.Postgres() {
+	// A configuration that already has a schema keeps it: the schema is dropped
+	// when the test that first asked for it ends, so a hub restarted in a
+	// subtest finds the rows of the one before it (#691).
+	if !storagetest.Postgres() || cfg.Database.Schema != "" {
 		return
 	}
 	s := storagetest.Config(t, cfg.DataDir)

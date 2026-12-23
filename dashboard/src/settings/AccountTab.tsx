@@ -15,7 +15,7 @@ import {
   uploadPicture,
   type Profile,
 } from "../api";
-import { Avatar, Button, Card, Field, Hint, Input, Modal, Notice, ProfileHero, Tag } from "../components";
+import { Avatar, Button, Card, Field, Hint, Input, Modal, Notice, ProfileHero, Tag, Row } from "../components";
 import { useT } from "../i18n";
 import { useSession } from "../session";
 
@@ -246,12 +246,12 @@ export function AccountTab() {
                 {confirmError}
               </Notice>
             )}
-            <p className="row-actions">
+            <Row actions as="p">
               <Button type="submit" busy={busy}>
                 {t("auth.stepUp.confirm")}
               </Button>
               <Button onClick={cancelConfirm}>{t("auth.stepUp.cancel")}</Button>
-            </p>
+            </Row>
           </form>
         </Modal>
       )}

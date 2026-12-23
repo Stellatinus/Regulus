@@ -1,0 +1,23 @@
+/* ---------- panels and dashboard ---------- */
+.panel {
+  margin-top: 12px;
+  max-width: 44rem;
+  padding: calc(14px * var(--density, 1)) calc(16px * var(--density, 1));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.panel h3,
+.panel > h2 {
+  margin-top: 0;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+section.panel {
+  max-width: none;
+}

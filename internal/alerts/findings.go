@@ -23,6 +23,12 @@ type finding struct {
 	since time.Time
 }
 
+// replaces reports that the text of an alert that is not resolved is no longer
+// what is true: for the units, the names or the command changed.
+func (f finding) replaces(a Alert) bool {
+	return f.condition == UnitsBehind && (a.Args["units"] != f.args["units"] || a.Args["command"] != f.args["command"])
+}
+
 func key(c Condition, subject string) string { return string(c) + "\x00" + subject }
 
 func (f finding) key() string { return key(f.condition, f.subject) }
@@ -131,9 +137,25 @@ func findings(rules map[Condition]Rule, s Snapshot) (out []finding, skipped func
 		out = append(out, finding{condition: HubLockLost, subject: "hub", name: "hub", level: r.Severity, args: map[string]string{}})
 	}
 
+	checked := map[string]bool{}
+	if r, ok := on(UnitsBehind); ok {
+		for _, u := range s.Units {
+			checked[u.subject()] = true
+			if u.Units == "" {
+				continue
+			}
+			out = append(out, finding{
+				condition: UnitsBehind, subject: u.subject(), name: u.Name, agentID: u.AgentID, level: r.Severity,
+				args: map[string]string{"server": u.Name, "units": u.Units, "command": u.Command, "version": u.Version},
+			})
+		}
+	}
+
 	skipped = func(c Condition, subject string) bool {
 		// Only the conditions that read a report wait for the server to report.
 		switch c {
+		case UnitsBehind:
+			return !checked[subject]
 		case DiskFull, MemoryHigh, CPUHigh:
 			return notReporting[agentOfSubject(subject)]
 		}

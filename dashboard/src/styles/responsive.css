@@ -1,0 +1,131 @@
+@media (max-width: 960px) {
+  .settings-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-sidebar {
+    position: static;
+  }
+}
+
+@media (max-width: 1180px) {
+  .servers-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .servers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .node-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .files-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .organic-notch {
+    gap: 12px;
+    padding: 9px 14px;
+  }
+
+  .notch-fillet,
+  .account-meta,
+  .live-state,
+  .brand-name {
+    display: none;
+  }
+
+  .main-container {
+    padding: 80px 14px 108px;
+  }
+
+  .servers-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .control-bar {
+    flex-wrap: wrap;
+  }
+
+  .search-box {
+    flex-basis: 100%;
+  }
+
+  .counter-label,
+  .filter-btn-label,
+  .dock-label,
+  .shortcut-kbd {
+    display: none;
+  }
+
+  .filter-popover {
+    width: 296px;
+    right: auto;
+    left: 0;
+  }
+
+  /* No fixed height on a phone (#617): the window follows the visible area (dvh
+     is the area without the browser bars) and its body scrolls inside, so the
+     header and the close control always stay in view. */
+  .node-window {
+    width: 96vw;
+    height: auto;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    min-height: 0;
+  }
+
+  .node-window .node-body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .node-head,
+  .node-body {
+    padding: 16px;
+  }
+
+  .telemetry-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .node-tabs-bar {
+    padding: 10px 16px;
+  }
+
+  .type-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topology-wrapper {
+    height: 480px;
+  }
+}
+
+/* A phone on its side: little height, so the header gives room to the body. */
+@media (max-height: 520px) {
+  .node-window {
+    height: 96dvh;
+    max-height: calc(100dvh - 8px);
+  }
+
+  .node-head {
+    padding: 10px 16px;
+  }
+
+  .node-logo {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.node-window:focus,
+.node-window:focus-visible {
+  outline: none;
+}

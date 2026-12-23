@@ -1,6 +1,6 @@
 import { type UpdateStatus } from "../api";
 import { useT } from "../i18n";
-import { Button, Notice } from "../components";
+import { Button, Notice, Text } from "../components";
 
 // needsInstaller says whether some unit needs install.sh because the Repair
 // button cannot make it (#254): the hub says which it can (internal/hostsync).
@@ -56,9 +56,10 @@ export function HostCheck({
     repair?.state === "failed" ||
     items.some((i) => isDataDirItem(i.id) && i.status === "missing");
   return (
-    <div
-      role="status"
-      className="note warn"
+    <Notice
+      kind="warn"
+      look="note"
+      as="div"
       aria-label={t("updates.host.label")}
     >
       {host && <p>{t("updates.host.intro")}</p>}
@@ -89,13 +90,13 @@ export function HostCheck({
                     {t("updates.host.repair")}
                   </Button>
                 ) : (
-                  <span className="muted">
+                  <Text tone="muted">
                     {isDataDirItem(i.id) && i.status === "missing"
                       ? t("updates.host.dataDirSync")
                       : isDataDirItem(i.id)
                         ? ""
                         : t("updates.host.notFixable")}
-                  </span>
+                  </Text>
                 )}
               </li>
             ))}
@@ -109,7 +110,7 @@ export function HostCheck({
             </Button>
           )}
           {fixable.length > 0 && (
-            <p className="muted">{t("updates.host.repairNote")}</p>
+            <Text as="p" tone="muted">{t("updates.host.repairNote")}</Text>
           )}
         </>
       )}
@@ -151,6 +152,6 @@ export function HostCheck({
           </pre>
         </>
       )}
-    </div>
+    </Notice>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createEnrollment, fetchEnrollmentTokens, type Enrollment, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
 import { useRoster } from "../live";
-import { Button, Notice, FactList, Field, Input, Select } from "../components";
+import { Button, Notice, FactList, Field, Input, Select, Text, Card } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { CommandBox, PendingTokens } from "./PendingTokens";
 
@@ -100,16 +100,17 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
 
   const host = window.location.hostname;
   return (
-    <section
+    <Card
+      as="section"
+      variant="panel"
       id="add-server-panel"
-      className="panel"
       aria-labelledby="add-server-heading"
       onKeyDown={(e) => {
         if (e.key === "Escape") onClose();
       }}
     >
       <div className="page-title">
-        <h3 id="add-server-heading" style={{ margin: 0 }}>{t("servers.add.title")}</h3>
+        <Text as="h3" id="add-server-heading" flush>{t("servers.add.title")}</Text>
         <span className="title-actions">
           <Button onClick={onClose}>
             {t("servers.add.close")}
@@ -133,12 +134,12 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
         </Button>
       </form>
       {gone && (
-        <p role="status" className="muted">
+        <Text as="p" tone="muted" role="status">
           {t("servers.add.tokenGone")}
-        </p>
+        </Text>
       )}
       {grant && (
-        <div role="status" aria-label={t("servers.add.tokenLabel")} className="notice">
+        <Notice kind="info" box aria-label={t("servers.add.tokenLabel")}>
           <p>
             <strong>{t("servers.add.shownOnce")}</strong>
           </p>
@@ -148,9 +149,9 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
               : t("servers.add.instructions", { expires: new Date(grant.expires_at).toLocaleString() })}
           </p>
           <CommandBox label={t("servers.add.installCommand")} copyLabel={t("servers.add.copyInstall")} command={installCommand(grant, host)} wrap />
-          <p className="muted">
+          <Text as="p" tone="muted">
             {t("servers.add.replaceBefore")} <code>{host}</code> {t("servers.add.replaceAfter")}
-          </p>
+          </Text>
           <p>{t("servers.add.alreadyInstalled")}</p>
           <CommandBox label={t("servers.add.agentCommand")} copyLabel={t("servers.add.copyAgent")} command={agentCommand(grant, host)} wrap />
           <FactList
@@ -160,7 +161,7 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
               { key: "fingerprint", name: t("servers.add.fingerprint"), value: <code>{grant.ca_fingerprint}</code> },
             ]}
           />
-        </div>
+        </Notice>
       )}
       <PendingTokens
         state={pending}
@@ -174,7 +175,7 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
           }
         }}
       />
-    </section>
+    </Card>
   );
 }
 

@@ -32,14 +32,13 @@ const RULES: [string, RegExp][] = [
   ["a pill, tag or role badge written by hand: use <StatusBadge variant>", /className=\{?[`"](status-pill|upd-pill|pkg-tag|badge-role|role-pill)[ "`$]/],
   ["tabs written by hand: use <SegmentedTabs>", /className="(node-tabs-list|seg)"|<nav className="segmented-tabs"/],
   ["a dialog button row written by hand: use <DialogActions> or <Dialog>", /className="dialog-actions/],
-  // StepUp keeps its own native <dialog> in its own layer (#425, StepUp.tsx).
-  ["a native <dialog> written by hand: use <Dialog> or <Modal>", /<dialog[ >]/],
+  ["a native <dialog> written by hand: use <Dialog>, <Modal> or <NativeDialog>", /<dialog[ >]/],
 ];
 
 describe("components first", () => {
   for (const [why, re] of RULES) {
     it(`no page has ${why}`, () => {
-      const bad = files(SRC).filter((f) => !f.endsWith("StepUp.tsx") && re.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1));
+      const bad = files(SRC).filter((f) => re.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1));
       expect(bad, `${why}\n${bad.join("\n")}`).toEqual([]);
     });
   }

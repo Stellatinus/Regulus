@@ -152,18 +152,25 @@ describe("the apps of the Store (#774)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not be downloaded/);
   });
 
-  it("offers no Install without apps.manage, and none for an app that is installed or cannot run here", async () => {
+  it("offers no Install for an app that is installed or cannot run here", async () => {
     const blocked: StoreApp = { ...ntfy, id: "old", title: { en: "Old", it: "Old" }, latest: null, versions: [{ ...ntfy.versions[0], compatible: false, incompatible_reason: "it needs Regulus >=9.0.0; this is 0.7.0" }] };
     const have: StoreApp = { ...ntfy, id: "have", title: { en: "Have", it: "Have" }, installed: { version: "0.1.0-alpha.1" } };
     mock({ "GET /api/store": { body: catalog([ntfy, blocked, have]) } });
-    renderPage(user(ADMIN_PERMISSIONS.filter((p) => p !== "apps.manage")));
+    renderPage();
     await screen.findByRole("heading", { name: "ntfy" });
-    expect(screen.getByRole("button", { name: "Install: ntfy" })).toBeDisabled();
-    expect(screen.getByText(/needs the apps\.manage permission/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install: ntfy" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Install: Old" })).toBeDisabled();
     expect(screen.getByText(/it needs Regulus >=9\.0\.0/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Install: Have" })).not.toBeInTheDocument();
     expect(screen.getByText(/Installed 0\.1\.0-alpha\.1/)).toBeInTheDocument();
+  });
+
+  it("draws no app without apps.manage (UX-3)", async () => {
+    mock({ "GET /api/store": { body: catalog([ntfy]) } });
+    renderPage(user(ADMIN_PERMISSIONS.filter((p) => p !== "apps.manage")));
+    await screen.findByText("No plugin is offered");
+    expect(screen.queryByRole("heading", { name: "ntfy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Install: ntfy" })).not.toBeInTheDocument();
   });
 
   it("follows the search and the Downloaded switch, and is not there for an older hub", async () => {

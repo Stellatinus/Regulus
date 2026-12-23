@@ -10,7 +10,7 @@ import {
   revokeAgent,
   updateUser,
 } from "./api";
-import { StepUp } from "./StepUp";
+import { StepUp } from "./auth";
 
 interface Call {
   method: string;

@@ -1,0 +1,9 @@
+/* Admin (#514): the heading row with a + at its right, and Recent activity's toolbar. */
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.panel-head h3 { margin: 0; }

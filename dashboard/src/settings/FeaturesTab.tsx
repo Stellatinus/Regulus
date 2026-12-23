@@ -1,4 +1,4 @@
-import { Card, SettingRow, Switch } from "../components";
+import { Availability, Card, SettingRow, Switch } from "../components";
 import { FEATURES, useFeature, type Feature } from "../features";
 import { useT, type MessageKey } from "../i18n";
 
@@ -13,9 +13,12 @@ function FeatureRow({ feature }: { feature: Feature }) {
   const [on, set] = useFeature(feature);
   const id = `feature-${feature}`;
   return (
-    <SettingRow id={id} label={t(FEATURE_TEXT[feature].label)} hint={t(FEATURE_TEXT[feature].hint)}>
-      <Switch id={id} checked={on} onChange={set} />
-    </SettingRow>
+    <>
+      <SettingRow id={id} label={t(FEATURE_TEXT[feature].label)} hint={t(FEATURE_TEXT[feature].hint)}>
+        <Switch id={id} checked={on} onChange={set} />
+      </SettingRow>
+      {!on && <Availability inline state="unavailable" reason={t("settings.feature.off")} />}
+    </>
   );
 }
 

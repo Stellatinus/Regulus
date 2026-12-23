@@ -40,7 +40,6 @@ import (
 	"github.com/CodexCircle/Regulus/internal/storage"
 	pluginstore "github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
-	"github.com/CodexCircle/Regulus/packaging"
 )
 
 // ReleaseRepo is the repository the hub reads releases from.
@@ -65,6 +64,8 @@ type Hub struct {
 	notifyOpts  []notify.Option
 	notifyStore *notify.Store
 	alertEvery  time.Duration
+	// changeHostOptions is WithHostOptions.
+	changeHostOptions func(*hostsync.Options)
 	// nodessh keeps the SSH keys the nodes handed over; term is the SSH
 	// terminal (nodessh.go, terminal.go).
 	nodessh *nodessh.Store
@@ -413,9 +414,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		// What an update from the dashboard leaves behind: units of the new
 		// version that the package did not put on this machine (#254).
 		HostDrift: func() update.HostDrift {
-			o := hostsync.Defaults(packaging.Units)
-			// The directory this hub really uses, which the helper's units must watch (#378).
-			o.HubDataDir = cfg.DataDir
+			o := h.hostOptions()
 			d := hostsync.UnitDrift(o)
 			out := update.HostDrift{Differ: d.Differ, Missing: d.Missing}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -1087,6 +1086,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/alerts/channels/{id}/test", handler: need(auth.PermAlertsManage, stepUp(auth.RequireJSON(http.HandlerFunc(ch.test)))), needsAuth: true},
 		{pattern: "GET /api/alerts/rules", handler: need(auth.PermAlertsRead, http.HandlerFunc(al.rules)), needsAuth: true},
 		{pattern: "PATCH /api/alerts/rules/{condition}", handler: need(auth.PermAlertsManage, auth.RequireJSON(http.HandlerFunc(al.setRule))), needsAuth: true},
+		{pattern: "POST /api/alerts/{id}/dismiss", handler: need(auth.PermAlertsRead, auth.RequireJSON(http.HandlerFunc(al.dismiss))), needsAuth: true},
 		{pattern: "POST /api/alerts/{id}/acknowledge", handler: need(auth.PermAlertsAcknowledge, auth.RequireJSON(http.HandlerFunc(al.acknowledge))), needsAuth: true},
 		{pattern: "POST /api/database/check", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(dbc.run))), needsAuth: true},
 		{pattern: "GET /api/settings/features", handler: http.HandlerFunc(feat.get), needsAuth: true},

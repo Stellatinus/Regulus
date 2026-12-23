@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, can, controlApp, fetchAgents, fetchApps, fetchAppsRuntimes, installAppsRuntime, refreshApps, removeApp, setAppUpdatePolicy, updateStoreApp, type Agent, type AppsApp, type AppsNodeRuntime, type AppsOverview } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
-import { Button, Dialog, DialogActions, Notice, PageHeader, Select, Field, StatusBadge } from "../components";
+import { Button, Dialog, DialogActions, Notice, PageHeader, Select, Field, StatusBadge, Text } from "../components";
 import { useConnection } from "../live";
 import { AutomatedAppBuilder } from "./builder";
 import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
@@ -13,6 +13,9 @@ import { NoDockerNotice } from "./NoDockerNotice";
 import { CustomDialog } from "./CustomDialog";
 import { RemoveDialog } from "./RemoveDialog";
 import { RuntimeCard, RuntimeConfirm } from "./RuntimeCard";
+
+// Over 300 lines on purpose: the runtime, the installed apps and their actions follow one
+// loaded state and one running operation.
 
 // The Apps panel of the Services page (#740): the container runtime (Docker),
 // the installed apps with Start, Stop, Restart and Remove, and a custom app
@@ -250,12 +253,12 @@ export function AppsPanel() {
         </Field>
       )}
       {state.kind === "loading" && <Notice kind="success">{t("apps.loading")}</Notice>}
-      {state.kind === "error" && <p role="alert" className="notice error">{t("apps.loadError", { message: state.message })}</p>}
+      {state.kind === "error" && <Notice kind="error" box as="p" role="alert">{t("apps.loadError", { message: state.message })}</Notice>}
       {data && (
         <>
-          {data.helper === "helper_missing" && <p role="alert" className="notice error">{t(node ? "apps.helperMissingNode" : "apps.helperMissing")}</p>}
-          {data.helper === "node_offline" && <p role="alert" className="notice error">{t("apps.error.node_offline")}</p>}
-          {data.helper === "agent_too_old" && <p role="alert" className="notice error">{t("apps.error.agent_too_old")}</p>}
+          {data.helper === "helper_missing" && <Notice kind="error" box as="p" role="alert">{t(node ? "apps.helperMissingNode" : "apps.helperMissing")}</Notice>}
+          {data.helper === "node_offline" && <Notice kind="error" box as="p" role="alert">{t("apps.error.node_offline")}</Notice>}
+          {data.helper === "agent_too_old" && <Notice kind="error" box as="p" role="alert">{t("apps.error.agent_too_old")}</Notice>}
           {rt && (
             <RuntimeCard
               rt={rt}
@@ -267,17 +270,17 @@ export function AppsPanel() {
               onRefresh={() => void refresh()}
             />
           )}
-          {working && busy !== "refresh" && !busy?.startsWith("policy:") && <p role="status" aria-busy="true" className="muted">{t("apps.working")}</p>}
+          {working && busy !== "refresh" && !busy?.startsWith("policy:") && <Text as="p" tone="muted" role="status" aria-busy="true">{t("apps.working")}</Text>}
           {notice && (
-            <div role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "notice error" : "notice"}>
+            <Notice kind={notice.kind === "error" ? "error" : "info"} box>
               <p>{notice.text}</p>
               {notice.output && (
                 <details>
                   <summary>{t("apps.error.output")}</summary>
-                  <pre className="mono">{notice.output}</pre>
+                  <Text as="pre" mono>{notice.output}</Text>
                 </details>
               )}
-            </div>
+            </Notice>
           )}
           {data.apps.length === 0 ? (
             <p>{t("apps.list.empty")}</p>

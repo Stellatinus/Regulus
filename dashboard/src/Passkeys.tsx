@@ -11,7 +11,7 @@ import {
 } from "./api";
 import { formatAgo } from "./format";
 import { useT } from "./i18n";
-import { Button, Card, Field, Input, Notice, Table } from "./components";
+import { Availability, Button, Card, Field, Input, Notice, Table } from "./components";
 import { useSession } from "./session";
 import { errorMessage } from "./useApiList";
 import { createPasskey, PasskeyUnsupportedError } from "./passkeys";
@@ -83,16 +83,14 @@ export function Passkeys() {
       {load.kind === "loading" && <p>{t("account.loading")}</p>}
       {load.kind === "error" && <Notice kind="error">{t("account.passkeys.loadError", { message: load.message })}</Notice>}
       {load.kind === "ready" && !load.status.available && (
-        <p className="note warn">
-          {t("account.passkeys.unavailable")}
-        </p>
+        <Availability state="unavailable" reason={t("account.passkeys.unavailable")} />
       )}
       {load.kind === "ready" && load.status.available && (
         <>
           {load.status.requires_passkey && (
-            <p className="note warn">
+            <Notice kind="warn" look="note" role="none">
               {load.status.passkeys.length === 0 ? t("account.passkeys.required") : t("account.passkeys.requiredKeep")}
-            </p>
+            </Notice>
           )}
           {load.status.passkeys.length === 0 ? (
             <p>{t("account.passkeys.empty")}</p>

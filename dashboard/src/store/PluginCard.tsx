@@ -1,6 +1,6 @@
 import { type StoreProgress, type StorePlugin } from "../api";
 import { useLanguage, useT, type MessageKey } from "../i18n";
-import { Button } from "../components";
+import { Button, CatalogIcon } from "../components";
 import { StepBar } from "./ActionStatus";
 import { UnmetNeeds } from "./ActionConfirm";
 import { Action, Working, hasUpdate, kindOf, offered, unmetOf } from "./logic";
@@ -15,13 +15,8 @@ export function Channel({ channel }: { channel: string }) {
 // The colour of the icon of a plugin, by kind (the design colours each item).
 const KIND_COLOR: Record<string, string> = { manager: "#38bdf8", integration: "#10b981", feature: "#a78bfa", other: "#9aa3b5" };
 
-export function CatalogIcon({ plugin: p }: { plugin: StorePlugin }) {
-  const color = KIND_COLOR[kindOf(p)];
-  return (
-    <div className="catalog-icon" aria-hidden="true" style={{ background: `${color}1a`, borderColor: `${color}44`, color }}>
-      {(p.name || p.id).slice(0, 1).toUpperCase()}
-    </div>
-  );
+export function PluginIcon({ plugin: p }: { plugin: StorePlugin }) {
+  return <CatalogIcon name={p.name || p.id} color={KIND_COLOR[kindOf(p)]} />;
 }
 
 export function PluginCard({
@@ -58,11 +53,11 @@ export function PluginCard({
   return (
     <li className="catalog-card" aria-busy={mine ? true : undefined}>
       {/* The whole card opens the description (#618): one real button, empty and stretched over the card by CSS, so the keyboard and screen readers get a control named after the item, and the i of before is gone. The actions sit above it. */}
-      <button type="button" className="catalog-open" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} />
+      <Button variant="bare" className="catalog-open" onClick={onOpen} aria-label={t("store.card.info", { name: p.name })} />
       <div>
         <div className="catalog-head">
           <div className="catalog-identity">
-            <CatalogIcon plugin={p} />
+            <PluginIcon plugin={p} />
             <div>
               <h3 className="catalog-name">{p.name}</h3>
               <div className="catalog-sub">{v ? `v${v.version} · ${p.source}` : `${t("store.card.noVersion")} · ${p.source}`}</div>

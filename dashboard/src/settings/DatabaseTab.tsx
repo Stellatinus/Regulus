@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError, checkDatabase, type DatabaseCheck, type DatabaseCheckLine } from "../api";
-import { Button, Card, FactList, Notice, StatusBadge } from "../components";
+import { Button, Card, FactList, Notice, StatusBadge, Text } from "../components";
 import { useT, type MessageKey } from "../i18n";
 import { useCan, useSession } from "../session";
 import { errorMessage } from "../useApiList";
@@ -76,9 +76,9 @@ export function DatabaseTab() {
         )}
         {result?.kind === "error" && <Notice kind="error">{result.message}</Notice>}
         {result && !busy && (
-          <p className="muted" role="status">
+          <Text as="p" tone="muted" role="status">
             {t("settings.check.at", { time: result.at.toLocaleTimeString() })}
-          </p>
+          </Text>
         )}
       </Card>
       {canMigrate && <DatabaseMigration />}

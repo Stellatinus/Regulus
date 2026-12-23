@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, parseRetryAfter } from "./api";
-import { AuthGate, authErrorText, BUSY_RETRIES } from "./AuthGate";
+import { AuthGate, authErrorText, BUSY_RETRIES } from "./auth";
 import { translate, type MessageKey } from "./i18n";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>

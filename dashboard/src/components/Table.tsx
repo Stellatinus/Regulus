@@ -18,7 +18,7 @@ export type TableColumn<R> = {
 };
 
 // Table is the one data table: a header row, one row per item and, below 48rem
-// (NARROW, styles.css), one card per row. `actions` adds a last column whose
+// (NARROW, Table.css), one card per row. `actions` adds a last column whose
 // header is visually hidden and whose cell holds the row's RowActions (a menu on
 // narrow screens; a row whose render gives nothing has an empty cell); `empty`
 // is shown instead of the table when there are no rows. `cards={false}` is for

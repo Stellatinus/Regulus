@@ -2,7 +2,7 @@ import { type UpdateChannel, type UpdateStatus } from "../api";
 import { formatAgo, formatBytes } from "../format";
 import { applyMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, Notice } from "../components";
+import { Button, Card, Notice, Text, Row } from "../components";
 import { formatIndexDetail } from "./shared";
 import { ApplyConfirm } from "./ApplyConfirm";
 import { useVersionActions } from "./useVersionActions";
@@ -33,7 +33,7 @@ export function Version({
         {t("updates.version.platform", { platform: status.platform })}
       </p>
       {!status.release_build && (
-        <p className="muted">{t("updates.version.devBuild")}</p>
+        <Text as="p" tone="muted">{t("updates.version.devBuild")}</Text>
       )}
       {!status.checks_enabled && (
         <Notice kind="success">
@@ -67,7 +67,7 @@ export function Version({
               {latest.notes && (
                 <>
                   <pre className="notes">{latest.notes}</pre>
-                  <p className="muted">{t("updates.version.notesEnglish")}</p>
+                  <Text as="p" tone="muted">{t("updates.version.notesEnglish")}</Text>
                 </>
               )}
             </div>
@@ -92,51 +92,53 @@ export function Version({
                 })}
               </Notice>
             )}
-          <p className="muted">
+          <Text as="p" tone="muted">
             {status.checked_at
               ? t("updates.version.checked", {
                   ago: formatAgo(status.checked_at, undefined, t),
                 })
               : t("updates.version.notChecked")}
-          </p>
+          </Text>
           {status.check_error && (
             <Notice kind="error">
               {t("updates.version.checkFailed", { error: status.check_error })}
             </Notice>
           )}
           {status.check_error && status.succeeded_at && !status.check_stale && (
-            <p className="muted">
+            <Text as="p" tone="muted">
               {t("updates.version.lastSuccess", {
                 ago: formatAgo(status.succeeded_at, undefined, t),
               })}
-            </p>
+            </Text>
           )}
           {status.index_problem && (
-            <p role="alert" className="note warn">
+            <Notice kind="warn" look="note" role="alert">
               {t(`updates.index.${status.index_problem}` as MessageKey, {
                 detail:
                   status.index_problem === "invalid"
                     ? (status.index_detail ?? "")
                     : formatIndexDetail(status.index_detail),
               })}
-            </p>
+            </Notice>
           )}
           {status.check_stale && (
-            <p role="alert" className="note warn">
+            <Notice kind="warn" look="note" role="alert">
               {status.succeeded_at
                 ? t("updates.version.stale", {
                     when: new Date(status.succeeded_at).toLocaleString(),
                   })
                 : t("updates.version.staleNever")}
-            </p>
+            </Notice>
           )}
         </>
       )}
 
       {low && (
-        <div
+        <Notice
+          kind="warn"
+          look="note"
           role="alert"
-          className="note warn"
+          as="div"
           aria-label={t("updates.lower.label")}
         >
           <p>
@@ -159,7 +161,7 @@ export function Version({
             })}
           </p>
           {status.mode === "automatic" && <p>{t("updates.lower.automatic")}</p>}
-        </div>
+        </Notice>
       )}
 
       {staged && (
@@ -180,14 +182,14 @@ export function Version({
               : t("updates.staged.applyOff")}
           </p>
           {staged.verified !== "signature" && (
-            <p className="muted">{t("updates.staged.checksumNote")}</p>
+            <Text as="p" tone="muted">{t("updates.staged.checksumNote")}</Text>
           )}
         </div>
       )}
       {status.postgres && (
-        <p className="muted" data-testid="updates-postgres-note">
+        <Text as="p" tone="muted" data-testid="updates-postgres-note">
           {t("updates.postgres.note")}
-        </p>
+        </Text>
       )}
       {status.downloading && <Notice kind="success">{t("updates.downloading")}</Notice>}
       {status.applying && (
@@ -199,14 +201,14 @@ export function Version({
         </Notice>
       )}
       {status.status_socket && (
-        <p role="status" className="muted">
+        <Text as="p" tone="muted" role="status">
           {t("updates.noStatusSocket")} {status.status_socket}
-        </p>
+        </Text>
       )}
       {status.trust_fallback && (
-        <p role="status" className="muted">
+        <Text as="p" tone="muted" role="status">
           {t("updates.trustFallback")} {status.trust_fallback}
-        </p>
+        </Text>
       )}
       {status.apply_stalled && (
         <Notice kind="error">
@@ -243,10 +245,10 @@ export function Version({
         </Notice>
       )}
       {status.apply_blocked === "data_dir" && (
-        <div role="status" className="note warn">
+        <Notice kind="warn" look="note" as="div">
           <p>{t("updates.blocked.dataDir")}</p>
           <pre className="notes">sudo regulus host-sync</pre>
-        </div>
+        </Notice>
       )}
       {status.apply_blocked === "data_dir_unsafe" && (
         <Notice kind="warn">{t("updates.blocked.dataDirUnsafe")}</Notice>
@@ -263,7 +265,7 @@ export function Version({
         </Notice>
       )}
 
-      <p className="row-actions">
+      <Row actions as="p">
         {status.update_available && latest && !downloaded && !status.policy_refusal && (
           <Button
             onClick={onDownload}
@@ -280,7 +282,7 @@ export function Version({
             {t("updates.action.install", { version: staged.version })}
           </Button>
         )}
-      </p>
+      </Row>
       {actions.confirming && staged && status.apply_available && (
         <ApplyConfirm
           title={t("updates.confirm.title", { version: staged.version })}

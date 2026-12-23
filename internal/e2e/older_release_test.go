@@ -3,6 +3,7 @@ package e2e
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,9 +36,10 @@ import (
 // It skips, with the reason, when there is no release to download (a
 // repository without releases, no network, or GitHub's rate limit): set
 // REGULUS_E2E_OLD_BIN and REGULUS_E2E_OLD_VERSION to use a binary of your own.
-// The download is checked against the release's checksums.txt, but not against
-// its Sigstore signature: this only decides what the test runs, not what any
-// hub installs.
+// The download is verified the way a hub verifies a release before it installs
+// it: the Sigstore signature of checksums.txt by the release workflow of this
+// repository at that tag (update.SigstoreVerifier), then the archive against
+// that file (SEC-8).
 func TestAgentOfAnOlderRelease(t *testing.T) {
 	if os.Getenv("REGULUS_E2E") != "1" {
 		t.Skip("set REGULUS_E2E=1 to run the end-to-end test (make e2e)")
@@ -132,7 +135,7 @@ func hubBinaryOf(t *testing.T, version string) string {
 	return out
 }
 
-// olderRelease returns the binary of the newest published release and its
+// olderRelease returns the binary of the highest published version and its
 // version, or skips the test. REGULUS_E2E_OLD_BIN and REGULUS_E2E_OLD_VERSION
 // name one instead.
 func olderRelease(t *testing.T) (bin, version string) {
@@ -156,39 +159,50 @@ func olderRelease(t *testing.T) (bin, version string) {
 }
 
 // downloadRelease downloads the linux archive of a release for this machine,
-// checks it against the release's checksums.txt, and returns the binary in it
-// and the version, or skips the test.
+// verifies it (the Sigstore signature of checksums.txt for that tag, then the
+// archive against checksums.txt), and returns the binary in it and the version,
+// or skips the test when the release cannot be downloaded. A download that does
+// not verify fails the test and is never run.
 func downloadRelease(t *testing.T, rel release) (bin, version string) {
 	t.Helper()
 	version = strings.TrimPrefix(rel.Tag, "v")
-	archive := fmt.Sprintf("regulus_%s_linux_%s.tar.gz", version, runtime.GOARCH)
+	v, err := update.ParseVersion(version)
+	if err != nil {
+		t.Fatalf("the release %s has no version that can be read: %v", rel.Tag, err)
+	}
+	archive := update.ArchiveName(v, "linux", runtime.GOARCH)
 	assets := map[string]string{}
 	for _, a := range rel.Assets {
 		assets[a.Name] = a.URL
 	}
-	if assets[archive] == "" || assets["checksums.txt"] == "" {
-		t.Skipf("the release %s has no %s with a checksums.txt", rel.Tag, archive)
+	const sumsName, sigName = "checksums.txt", "checksums.txt.sigstore.json"
+	files := map[string][]byte{}
+	for _, name := range []string{sumsName, sigName, archive} {
+		if assets[name] == "" {
+			t.Skipf("the release %s has no %s, so it cannot be verified and run", rel.Tag, name)
+		}
+		if files[name], err = download(assets[name]); err != nil {
+			t.Skipf("cannot download %s of %s: %v", name, rel.Tag, err)
+		}
 	}
-	sums, err := download(assets["checksums.txt"])
-	if err != nil {
-		t.Skipf("cannot download the checksums of %s: %v", rel.Tag, err)
-	}
-	tgz, err := download(assets[archive])
-	if err != nil {
-		t.Skipf("cannot download %s: %v", archive, err)
+	verifier := &update.SigstoreVerifier{Trust: update.PublicTrust(t.TempDir())}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := verifier.Verify(ctx, rel.Tag, files[sumsName], files[sigName]); err != nil {
+		t.Fatalf("%s: a release that does not verify is not run: %v", rel.Tag, err)
 	}
 	want := ""
-	for _, line := range strings.Split(string(sums), "\n") {
+	for _, line := range strings.Split(string(files[sumsName]), "\n") {
 		if f := strings.Fields(line); len(f) == 2 && f[1] == archive {
 			want = f[0]
 		}
 	}
-	sum := sha256.Sum256(tgz)
+	sum := sha256.Sum256(files[archive])
 	if want == "" || hex.EncodeToString(sum[:]) != want {
-		t.Fatalf("%s does not match its checksum in checksums.txt (want %q, got %x): a corrupted or replaced download is not run", archive, want, sum)
+		t.Fatalf("%s does not match its checksum in the signed checksums.txt (want %q, got %x): a corrupted or replaced download is not run", archive, want, sum)
 	}
 	bin = filepath.Join(t.TempDir(), "regulus-"+version)
-	if err := extractBinary(tgz, bin); err != nil {
+	if err := extractBinary(files[archive], bin); err != nil {
 		t.Fatalf("unpack %s: %v", archive, err)
 	}
 	return bin, version
@@ -203,11 +217,11 @@ type release struct {
 	} `json:"assets"`
 }
 
-// publishedReleases lists the published releases of the project, newest first,
-// pre-releases included: the previous release of any channel is what an agent
+// publishedReleases lists the published releases of the project, highest
+// version first, pre-releases included: the previous release of any channel is what an agent
 // of an older install runs.
 func publishedReleases() ([]release, error) {
-	req, _ := http.NewRequest(http.MethodGet, "https://api.github.com/repos/"+update.Repository+"/releases?per_page=10", nil)
+	req, _ := http.NewRequest(http.MethodGet, "https://api.github.com/repos/"+update.Repository+"/releases?per_page=50", nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	if token := os.Getenv("GITHUB_TOKEN"); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -226,14 +240,22 @@ func publishedReleases() ([]release, error) {
 	}
 	var out []release
 	for _, r := range list {
-		if !r.Draft && r.Tag != "" {
+		if _, err := update.ParseVersion(strings.TrimPrefix(r.Tag, "v")); !r.Draft && err == nil {
 			out = append(out, r)
 		}
 	}
+	// GitHub lists by creation date, which is not the order of the versions.
+	slices.SortStableFunc(out, func(a, b release) int { return releaseVersion(b).Compare(releaseVersion(a)) })
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%s has no published release", update.Repository)
 	}
 	return out, nil
+}
+
+// releaseVersion is the version of a release that publishedReleases returned.
+func releaseVersion(r release) update.Version {
+	v, _ := update.ParseVersion(strings.TrimPrefix(r.Tag, "v"))
+	return v
 }
 
 func download(url string) ([]byte, error) {

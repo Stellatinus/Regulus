@@ -13,6 +13,7 @@ import {
   FormGrid,
   Hint,
   Input,
+  Availability,
   Notice,
   PageHeader,
   Select,
@@ -44,6 +45,8 @@ import {
   type TriggerKind,
 } from "./model";
 import { useNodes } from "./useNodes";
+
+// Over 300 lines on purpose: one form over one draft: every step reads and edits it.
 
 const FORM_ID = "automation-editor-form";
 
@@ -110,9 +113,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
           </DialogActions>
         }
       />
-      <Notice kind="warn" box>
-        {t("automations.draftNotice")}
-      </Notice>
+      <Availability state="alpha" reason={t("automations.draftNotice")} />
       {tried && bad.length > 0 && <Notice kind="error">{t("automations.editor.problems")}</Notice>}
       <EditorShell id={FORM_ID} onSubmit={submit}>
         <EditorPanel>

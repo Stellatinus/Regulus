@@ -122,6 +122,17 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.settings.channelAlpha": "Alpha (ogni release, alpha comprese)",
 
   "updates.rollout.behindLabel": "Server indietro",
+  "updates.alert.title": "Unità non aggiornate da un aggiornamento",
+  "updates.alert.units": "Su {server} queste unità non sono quelle di questa versione: {units}",
+  "updates.alert.run": "Esegui su quella macchina:",
+  "updates.alert.copy": "Copia il comando",
+  "updates.alert.dismiss": "Ignora",
+  "updates.alert.hub": "l’hub",
+  "updates.alert.history": "Avvisi chiusi ({count})",
+  "updates.alert.dismissed": "Lo hai ignorato.",
+  "updates.alert.recovered": "L’hub l’ha chiuso: le unità corrispondono di nuovo.",
+  "updates.alert.replaced": "L’hub l’ha chiuso: un avviso più recente lo ha sostituito.",
+  "updates.alert.closed": "L’hub l’ha chiuso.",
   "updates.host.label": "Unit da aggiornare",
   "updates.host.itemsIntro":
     "Questa versione ha bisogno di quanto segue su questo server e non c'è. Ripara lo crea da qui; ciò che esiste non viene modificato.",

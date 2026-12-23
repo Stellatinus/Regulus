@@ -30,6 +30,7 @@ func forgetCodes() []string { return []string{codeAgentNotRevoked, codeForgetNam
 // they are deleted with it. Every statement takes the id of the server.
 var forgetDeletes = []string{
 	`DELETE FROM metric_buckets WHERE agent_id = ?`,
+	`DELETE FROM alert_dismissals WHERE alert_id IN (SELECT id FROM alerts WHERE agent_id = ?)`,
 	`DELETE FROM alerts WHERE agent_id = ?`,
 	`DELETE FROM node_ssh WHERE agent_id = ?`,
 	`DELETE FROM agent_inventory WHERE agent_id = ?`,
@@ -165,6 +166,9 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 		if err := storage.RecordWhereUpserts(ctx, tx, opts, d.table, []string{d.pk}, d.where, detached); err != nil {
 			return err
 		}
+	}
+	if err := storage.RecordWhereDeletes(ctx, tx, opts, "alert_dismissals", []string{"alert_id", "username"}, `alert_id IN (SELECT id FROM alerts WHERE agent_id = ?)`, id); err != nil {
+		return err
 	}
 	for _, del := range []struct {
 		table, pk string

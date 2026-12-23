@@ -26,6 +26,9 @@ const (
 	ReasonRecovered   = "recovered"
 	ReasonSubjectGone = "subject_gone"
 	ReasonRuleOff     = "rule_disabled"
+	// ReasonReplaced: what the alert said changed, so another one took its
+	// place (units_behind).
+	ReasonReplaced = "replaced"
 )
 
 // Alert is the record of a rule being true for a subject.
@@ -47,6 +50,8 @@ type Alert struct {
 	AcknowledgedBy string     `json:"acknowledged_by,omitempty"`
 	ResolvedAt     *time.Time `json:"resolved_at"`
 	ResolveReason  string     `json:"resolve_reason,omitempty"`
+	// DismissedAt is when the user who asks dismissed it; the API fills it.
+	DismissedAt *time.Time `json:"dismissed_at,omitempty"`
 }
 
 // Errors of the engine.
@@ -331,12 +336,57 @@ func (s store) resolve(ctx context.Context, id int64, reason string, now time.Ti
 	return tx.Commit()
 }
 
+func (s store) dismiss(ctx context.Context, id int64, by string, now time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO alert_dismissals (alert_id, username, dismissed_at) VALUES (?, ?, ?) ON CONFLICT (alert_id, username) DO NOTHING`,
+		id, by, ts(now))
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n > 0 {
+		if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "alert_dismissals", map[string]any{"alert_id": id, "username": by}); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s store) dismissals(ctx context.Context, by string) (map[int64]time.Time, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT alert_id, dismissed_at FROM alert_dismissals WHERE username = ?`, by)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[int64]time.Time{}
+	for rows.Next() {
+		var id int64
+		var at string
+		if err := rows.Scan(&id, &at); err != nil {
+			return nil, err
+		}
+		out[id] = parseTime(at)
+	}
+	return out, rows.Err()
+}
+
 func (s store) pruneResolved(ctx context.Context, before time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	const dismissed = `alert_id IN (SELECT id FROM alerts WHERE state = 'resolved' AND resolved_at < ?)`
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "alert_dismissals", []string{"alert_id", "username"}, dismissed, ts(before)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM alert_dismissals WHERE `+dismissed, ts(before)); err != nil {
+		return err
+	}
 	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{}, "alerts", []string{"id"}, `state = 'resolved' AND resolved_at < ?`, ts(before)); err != nil {
 		return err
 	}

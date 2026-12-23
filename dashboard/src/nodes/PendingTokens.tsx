@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { revokeEnrollmentToken, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
-import { ConfirmButton, CopyIconButton, Notice, Input, Textarea } from "../components";
+import { ConfirmButton, CopyIconButton, Notice, Input, Textarea, Text } from "../components";
 import { errorMessage, type ListState } from "../useApiList";
 
 // PendingTokens lists the enrollment tokens nobody has used yet, so one that
@@ -19,7 +19,7 @@ export function PendingTokens({
 }) {
   const t = useT();
   const [error, setError] = useState("");
-  if (state.kind === "error") return <p className="muted">{t("servers.pending.loadError")}</p>;
+  if (state.kind === "error") return <Text as="p" tone="muted">{t("servers.pending.loadError")}</Text>;
   if (state.kind !== "ready" || state.items.length === 0) return null;
 
   const cancel = async (token: PendingEnrollment) => {
@@ -36,7 +36,7 @@ export function PendingTokens({
   return (
     <div aria-labelledby="pending-tokens-heading">
       <h4 id="pending-tokens-heading">{t("servers.pending.title")}</h4>
-      <p className="muted">{t("servers.pending.intro")}</p>
+      <Text as="p" tone="muted">{t("servers.pending.intro")}</Text>
       {error && <Notice kind="error">{error}</Notice>}
       <ul>
         {state.items.map((token) => {
@@ -44,9 +44,9 @@ export function PendingTokens({
           return (
             <li key={token.id}>
               <strong>{name}</strong>{" "}
-              <span className="muted">
+              <Text tone="muted">
                 {t("servers.pending.detail", { user: token.created_by, expires: new Date(token.expires_at).toLocaleString() })}
-              </span>{" "}
+              </Text>{" "}
               <ConfirmButton
                 label={t("servers.pending.cancel", { name })}
                 message={t("servers.pending.confirm", { name })}

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // The notch is ONE shape (#491, docs/design-system.md): the centre has no border
 // of its own along the curves, because a border there showed as a seam.
-const css = (): string => readFileSync("src/shell/notch.css", "utf8") as string;
+const css = (): string => readFileSync("src/chrome/notch.css", "utf8") as string;
 
 // body returns the declarations of the first rule with exactly this selector.
 function body(sheet: string, selector: string): string {

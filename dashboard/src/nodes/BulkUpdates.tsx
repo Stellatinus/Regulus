@@ -21,7 +21,7 @@ import { rolloutMessageText } from "../hubTexts";
 import { useT, type MessageKey } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
-import { Button, Field, Notice, ProgressBar, Select } from "../components";
+import { Button, Field, Notice, ProgressBar, Select, Text, Row } from "../components";
 import { errorMessage } from "../useApiList";
 import { ApplyConfirm } from "../updates/ApplyConfirm";
 import { ApplyDialog } from "../updates/ApplyDialog";
@@ -29,6 +29,9 @@ import { MESH_PHASE } from "../updates/MeshCard";
 import { aptCount, runMessage, type ServerRow } from "../updates/rows";
 import { IDLE_POLL_MS, LEVELS_DOC_URL, POLL_MS } from "../updates/shared";
 import { WaitingServers } from "../updates/WaitingServers";
+
+// Over 300 lines on purpose: the apt and Mesh plans, their confirm dialogs and the
+// progress of the job read the state of one hook, useBulkUpdates.
 
 // Actions on several nodes at once, from the Nodes page (#883). It does what the
 // per-server cards of Settings, Mesh updates did, for the nodes ticked in the
@@ -494,17 +497,17 @@ function MeshConfirm({
           <li key={x.agent.id}>{t("updates.rollout.runs", { name: displayName(x.agent), version: x.from.from })}</li>
         ))}
       </ul>
-      {plan.skip.length > 0 && <p className="muted">{t("bulk.mesh.skipped", { count: plan.skip.length })}</p>}
+      {plan.skip.length > 0 && <Text as="p" tone="muted">{t("bulk.mesh.skipped", { count: plan.skip.length })}</Text>}
       {waiting.length > 0 && <WaitingServers waiting={waiting} />}
       {lowering.length > 0 && (
-        <div role="alert" className="note warn" aria-label={t("updates.lower.label")}>
+        <Notice kind="warn" look="note" role="alert" as="div" aria-label={t("updates.lower.label")}>
           <p>
             <strong>
               {t(lowering.length === 1 ? "updates.lower.serversOne" : "updates.lower.serversMany", { count: lowering.length, toLevel: toLevelName, versions: lowerFrom })}
             </strong>
           </p>
           <p>{t("updates.lower.serversMeaning", { toLevel: toLevelName })}</p>
-        </div>
+        </Notice>
       )}
       {n > 1 && (
         <Field label={t("updates.rollout.atATime")}>
@@ -565,9 +568,9 @@ export function BulkActions({ bulk }: { bulk: Bulk }) {
         </Button>
       )}
       {hubFirst && (
-        <span className="muted" role="status">
+        <Text tone="muted" role="status">
           {t("bulk.hubFirst")}
-        </span>
+        </Text>
       )}
     </>
   );
@@ -607,7 +610,7 @@ export function BulkStatus({ bulk }: { bulk: Bulk }) {
           )}
           {skipped.length > 0 && (
             <>
-              <p className="muted">{t("bulk.skippedIntro", { count: skipped.length })}</p>
+              <Text as="p" tone="muted">{t("bulk.skippedIntro", { count: skipped.length })}</Text>
               <ul aria-label={t("bulk.skippedLabel")}>
                 {skipped.map((s) => (
                   <li key={s.id}>{t("bulk.skippedRow", { name: s.name, reason: reason(s) })}</li>
@@ -617,14 +620,14 @@ export function BulkStatus({ bulk }: { bulk: Bulk }) {
           )}
         </>
       )}
-      <p className="row-actions">
+      <Row actions as="p">
         {bulk.running && (
           <Button disabled={bulk.busy} onClick={bulk.stop}>
             {t("bulk.stop")}
           </Button>
         )}
         {bulk.finished && <Button onClick={bulk.dismiss}>{t("bulk.dismiss")}</Button>}
-      </p>
+      </Row>
     </div>
   );
 }

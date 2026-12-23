@@ -1,0 +1,10 @@
+/* The line under a telemetry value. */
+.telemetry-sub {
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  color: var(--faint);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

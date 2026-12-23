@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError, repairAgentUnits, type Agent, type AgentUnits, type UnitProblem } from "../api";
-import { Button, Notice } from "../components";
+import { Button, Notice, Text } from "../components";
 import { catalogs, useT, type MessageKey } from "../i18n";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
@@ -158,14 +158,14 @@ export function UnitsCard({
                     {t("updates.units.repair")}
                   </Button>
                 )}
-                <p className="muted">{t(`updates.units.fix.${fix.kind}` as MessageKey)}</p>
+                <Text as="p" tone="muted">{t(`updates.units.fix.${fix.kind}` as MessageKey)}</Text>
                 <pre className="notes">{fix.command}</pre>
               </li>
             );
           })}
         </ul>
       )}
-      {canRepair && fixable.length > 0 && <p className="muted">{t("updates.units.repairNote")}</p>}
+      {canRepair && fixable.length > 0 && <Text as="p" tone="muted">{t("updates.units.repairNote")}</Text>}
       {error && <Notice kind="error">{error}</Notice>}
       {repair?.state === "queued" ? (
         <Notice kind="success">{t("updates.units.repairing")}</Notice>

@@ -14,10 +14,13 @@ import {
   type DiskUsageRankingResponse,
 } from "./api";
 import { Chart } from "./Chart";
-import { Button, Field, Input, Modal, Notice, PageHeader, Select, StatusBadge, Table, Textarea } from "./components";
+import { Button, Field, Input, Modal, Notice, PageHeader, Select, StatusBadge, Table, Textarea, Text, Card, Row, Stack, Box } from "./components";
 import { formatBytes } from "./format";
 import { useT } from "./i18n";
 import type { Session } from "./session";
+
+// Over 300 lines on purpose: the disk list, the usage ranking and the one dialog of a
+// disk, which share the status words and the formats.
 
 function statusVariant(status: DiskLifecycleStatus): "ok" | "warn" | "failed" | "off" {
   switch (status) {
@@ -107,16 +110,16 @@ export function DisksPage({ user }: { user: Session["user"] }) {
       <PageHeader title={t("servers.disksPage.title")} subtitle={t("servers.disksPage.subtitle")} />
       {error && <Notice kind="error">{error}</Notice>}
       {reports && (
-        <section className="panel" style={{ marginBottom: 16 }}>
+        <Card as="section" variant="panel" mb={16}>
           <div className="cards-grid">
             <div className="stat-card">
               <div className="stat-label">{t("servers.disksPage.report.total")}</div>
               <div className="stat-value">{reports.total_disks}</div>
-              <div className="muted small">
+              <Text as="div" tone="muted" small>
                 {reports.active_disks} {t("servers.disksPage.status.active").toLowerCase()} · {reports.not_seen_disks}{" "}
                 {t("servers.disksPage.status.not_seen").toLowerCase()} · {reports.retired_disks + reports.failed_disks}{" "}
                 {t("servers.disksPage.status.retired").toLowerCase()}
-              </div>
+              </Text>
             </div>
             <div className="stat-card">
               <div className="stat-label">{t("servers.disksPage.report.avgLife")}</div>
@@ -132,16 +135,16 @@ export function DisksPage({ user }: { user: Session["user"] }) {
                 {reports.projected_cost_next_year_cents > 0 ? formatMoney(reports.projected_cost_next_year_cents, reports.currency) : "-"}
               </div>
               {reports.total_spent_cents > 0 && (
-                <div className="muted small">{formatMoney(reports.total_spent_cents, reports.currency)}</div>
+                <Text as="div" tone="muted" small>{formatMoney(reports.total_spent_cents, reports.currency)}</Text>
               )}
             </div>
           </div>
-          <p className="muted small" style={{ marginTop: 8 }}>{t("servers.disksPage.report.estimate")}</p>
-        </section>
+          <Text as="p" tone="muted" small mt={8}>{t("servers.disksPage.report.estimate")}</Text>
+        </Card>
       )}
 
-      <section className="panel">
-        <div className="toolbar" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+      <Card as="section" variant="panel">
+        <Row className="toolbar" gap={8} wrap mb={12}>
           <Input
             type="search"
             width="auto"
@@ -159,10 +162,10 @@ export function DisksPage({ user }: { user: Session["user"] }) {
               {st === "all" ? t("servers.disksPage.filter.all") : t(`servers.disksPage.status.${st}`)}
             </Button>
           ))}
-        </div>
+        </Row>
 
         {loading ? (
-          <p className="muted">{t("servers.disksPage.loading")}</p>
+          <Text as="p" tone="muted">{t("servers.disksPage.loading")}</Text>
         ) : (
           <Table
             rows={shown}
@@ -173,12 +176,12 @@ export function DisksPage({ user }: { user: Session["user"] }) {
                 key: "disk",
                 header: t("servers.disksPage.col.disk"),
                 render: (d) => (
-                  <button type="button" className="link-btn" onClick={() => setSelected(d)}>
+                  <Button className="link-btn" onClick={() => setSelected(d)}>
                     <strong>{[d.vendor, d.model].filter(Boolean).join(" ") || d.device}</strong>
-                    <div className="muted mono small">
+                    <Text as="div" tone="muted" mono small>
                       {d.device} · {d.size_bytes ? formatBytes(d.size_bytes) : "-"} · {d.serial || d.key}
-                    </div>
-                  </button>
+                    </Text>
+                  </Button>
                 ),
               },
               { key: "server", header: t("servers.disksPage.col.server"), className: "mono", render: (d) => formatDiskServer(d.agent, t) },
@@ -205,16 +208,16 @@ export function DisksPage({ user }: { user: Session["user"] }) {
             ]}
           />
         )}
-      </section>
+      </Card>
 
       {ranking && (
-        <section className="panel" style={{ marginTop: 16 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
+        <Card as="section" variant="panel" mt={16}>
+          <Row justify="between" align="center" wrap gap={8} mb={12}>
             <div>
               <h3>{t("servers.disksPage.usage.title")}</h3>
-              <p className="muted small">{t("servers.disksPage.usage.subtitle")}</p>
+              <Text as="p" tone="muted" small>{t("servers.disksPage.usage.subtitle")}</Text>
             </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <Row gap={8} wrap align="center">
               {(["1h", "24h", "7d", "30d"] as const).map((p) => (
                 <Button key={p} variant={period === p ? "primary" : "default"} onClick={() => setPeriod(p)}>
                   {p}
@@ -229,8 +232,8 @@ export function DisksPage({ user }: { user: Session["user"] }) {
                   ...(ranking.agents ?? []).map((a) => ({ value: a.agent, label: a.agent })),
                 ]}
               />
-            </div>
-          </div>
+            </Row>
+          </Row>
 
           {(() => {
             const agentsList = ranking.agents ?? [];
@@ -248,9 +251,9 @@ export function DisksPage({ user }: { user: Session["user"] }) {
             );
           })()}
 
-          <h4 style={{ marginTop: 12 }}>{t("servers.disksPage.usage.rankingTitle")}</h4>
+          <Text as="h4" mt={12}>{t("servers.disksPage.usage.rankingTitle")}</Text>
           {(ranking.ranking ?? []).length === 0 ? (
-            <p className="muted">{t("servers.disksPage.usage.rankingEmpty")}</p>
+            <Text as="p" tone="muted">{t("servers.disksPage.usage.rankingEmpty")}</Text>
           ) : (
             <Table
               rows={ranking.ranking ?? []}
@@ -265,10 +268,10 @@ export function DisksPage({ user }: { user: Session["user"] }) {
             />
           )}
 
-          <h4 style={{ marginTop: 16 }}>{t("servers.disksPage.usage.spaceTitle")}</h4>
-          <p className="muted small">{t("servers.disksPage.usage.spaceNote")}</p>
+          <Text as="h4" mt={16}>{t("servers.disksPage.usage.spaceTitle")}</Text>
+          <Text as="p" tone="muted" small>{t("servers.disksPage.usage.spaceNote")}</Text>
           {(ranking.services_space ?? []).length === 0 ? (
-            <p className="muted">{t("servers.disksPage.usage.spaceEmpty")}</p>
+            <Text as="p" tone="muted">{t("servers.disksPage.usage.spaceEmpty")}</Text>
           ) : (
             <Table
               rows={ranking.services_space ?? []}
@@ -291,7 +294,7 @@ export function DisksPage({ user }: { user: Session["user"] }) {
               ]}
             />
           )}
-        </section>
+        </Card>
       )}
 
       {selected && (
@@ -368,11 +371,11 @@ function DiskDetailModal({
   return (
     <Modal labelId="disk-detail-title" onClose={onClose}>
       <h3 id="disk-detail-title">{[disk.vendor, disk.model].filter(Boolean).join(" ") || disk.device}</h3>
-      <p className="muted mono small">{disk.key}</p>
+      <Text as="p" tone="muted" mono small>{disk.key}</Text>
       {err && <Notice kind="error">{err}</Notice>}
 
       {canManage && (
-        <form onSubmit={handleSave} style={{ display: "grid", gap: 10, marginTop: 12, marginBottom: 16 }}>
+        <Stack as="form" onSubmit={handleSave} gap={10} mt={12} mb={16}>
           <h4>{t("servers.disksPage.editTitle")}</h4>
           <Field label={t("servers.disksPage.field.status")}>
             <Select
@@ -384,7 +387,7 @@ function DiskDetailModal({
               }))}
             />
           </Field>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          <Stack columns="1fr 1fr" gap={8}>
             <Field label={t("servers.disksPage.field.purchaseDate")}>
               <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
             </Field>
@@ -397,25 +400,25 @@ function DiskDetailModal({
             <Field label={t("servers.disksPage.field.currency")}>
               <Input value={currency} maxLength={8} onChange={(e) => setCurrency(e.target.value)} />
             </Field>
-          </div>
+          </Stack>
           <Field label={t("servers.disksPage.field.notes")}>
             <Textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </Field>
-          <div style={{ display: "flex", gap: 8 }}>
+          <Row gap={8}>
             <Button type="submit" variant="primary" disabled={saving}>{t("servers.disksPage.save")}</Button>
             <Button type="button" variant="default" onClick={onClose}>{t("servers.disksPage.close")}</Button>
-          </div>
-        </form>
+          </Row>
+        </Stack>
       )}
 
       <h4>{t("servers.disksPage.ioHistory")}</h4>
       {!ioHistory || ioHistory.points.length === 0 ? (
-        <p className="muted">{t("servers.disksPage.ioHistoryEmpty")}</p>
+        <Text as="p" tone="muted">{t("servers.disksPage.ioHistoryEmpty")}</Text>
       ) : (
-        <div style={{ marginBottom: 16 }}>
-          <p className="muted small">
+        <Box mb={16}>
+          <Text as="p" tone="muted" small>
             {ioHistory.source === "smart" ? t("servers.disksPage.ioSource.smart") : t("servers.disksPage.ioSource.kernel")}
-          </p>
+          </Text>
           <Chart
             title={t("servers.disksPage.ioHistory")}
             times={ioHistory.points.map((p) => new Date(p.at).getTime())}
@@ -427,19 +430,19 @@ function DiskDetailModal({
             ]}
             formatValue={formatBytes}
           />
-        </div>
+        </Box>
       )}
 
       <h4>{t("servers.disksPage.timeline")}</h4>
       {events === null ? (
-        <p className="muted">{t("servers.disksPage.loading")}</p>
+        <Text as="p" tone="muted">{t("servers.disksPage.loading")}</Text>
       ) : events.length === 0 ? (
-        <p className="muted">{t("servers.disksPage.timelineEmpty")}</p>
+        <Text as="p" tone="muted">{t("servers.disksPage.timelineEmpty")}</Text>
       ) : (
         <ul className="plain">
           {events.map((ev) => (
-            <li key={ev.id} className="small" style={{ padding: "4px 0" }}>
-              <span className="mono">{ev.at}</span> — <strong>{ev.event}</strong>
+            <li key={ev.id} className="small event-line">
+              <Text mono>{ev.at}</Text> — <strong>{ev.event}</strong>
               {ev.from_agent && ev.to_agent
                 ? ` (${formatDiskServer(ev.from_agent, t)} → ${formatDiskServer(ev.to_agent, t)})`
                 : ev.agent_id

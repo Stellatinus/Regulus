@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { diagnoseStorePlugin, type StoreDiagnosis, type StoreProgress, type StorePlugin } from "../api";
 import { useLanguage, useT, type MessageKey } from "../i18n";
-import { Button, Modal, StatusBadge } from "../components";
+import { Button, Modal, StatusBadge, Text } from "../components";
 import { PermissionsAndNeeds, UnmetNeeds } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
-import { CatalogIcon, Channel } from "./PluginCard";
+import { PluginIcon, Channel } from "./PluginCard";
 import { storeErrorText } from "./errors";
 import { Action, ActionNotice, Working, hasUpdate, needsOf, offered, unmetOf } from "./logic";
 
@@ -62,7 +62,7 @@ export function Detail({
     <Modal labelId="store-detail-title" className="store-detail" onClose={onClose}>
       <div className="catalog-head">
         <div className="catalog-identity">
-          <CatalogIcon plugin={p} />
+          <PluginIcon plugin={p} />
           <div>
             <h3 id="store-detail-title" className="catalog-name">
               {p.name}
@@ -79,11 +79,11 @@ export function Detail({
         return desc ? <p className="catalog-desc">{desc}</p> : null;
       })()}
       {p.homepage && (
-        <p className="store-note-inline" style={{ marginTop: 8 }}>
+        <Text as="p" className="store-note-inline" mt={8}>
           <a href={p.homepage} target="_blank" rel="noreferrer noopener">
             {t("store.detail.homepage")}
           </a>
-        </p>
+        </Text>
       )}
 
       <PermissionsAndNeeds version={v} needs={needs} />
@@ -109,7 +109,7 @@ export function Detail({
           {p.versions.map((ver) => (
             <div key={ver.version} className={`spec-row${ver.compatible && !ver.yanked ? "" : " incompatible"}`} aria-disabled={!ver.compatible || ver.yanked}>
               <span className="spec-key">
-                <strong className="mono">{ver.version}</strong> <Channel channel={ver.channel} />
+                <Text as="strong" mono>{ver.version}</Text> <Channel channel={ver.channel} />
               </span>
               <span className="spec-val">
                 {ver.yanked && <>{t("store.detail.yanked")}</>}
@@ -189,11 +189,11 @@ export function Detail({
             ) : (
               <>
                 <p className="update-desc">{t("store.confirmRepair.found")}</p>
-                <ul className="plain" style={{ marginTop: 8 }}>
+                <Text as="ul" className="plain" mt={8}>
                   {repair.diagnosis.findings.map((f) => (
                     <li key={f.code}>{t(`store.finding.${f.code}` as MessageKey)}</li>
                   ))}
-                </ul>
+                </Text>
                 <p className="update-desc">{t("store.confirmRepair.body")}</p>
               </>
             ))}

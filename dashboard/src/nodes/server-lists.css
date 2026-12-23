@@ -1,0 +1,20 @@
+.server-facts {
+  max-width: 44rem;
+}
+
+.server-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.server-grid .widget {
+  min-height: 14rem;
+}
+
+.back {
+  display: inline-block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}

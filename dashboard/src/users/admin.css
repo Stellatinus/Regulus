@@ -1,0 +1,7 @@
+/* The Admin pages: the + button, the activity bar and chips. */
+.plus-btn { width: 42px; padding: 0; font-size: 20px; line-height: 1; }
+.square-btn { width: 42px; padding: 0; }
+.audit-bar { margin-bottom: 12px; }
+.audit-chips { margin-bottom: 16px; }
+.popover-field { display: block; margin-bottom: 12px; }
+.popover-field select { width: 100%; }

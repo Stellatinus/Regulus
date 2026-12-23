@@ -15,5 +15,5 @@ export function useMediaQuery(query: string): boolean {
   );
 }
 
-// NARROW matches the width where tables become cards (styles.css).
+// NARROW matches the width where tables become cards (components/Table.css).
 export const NARROW = "(max-width: 48rem)";

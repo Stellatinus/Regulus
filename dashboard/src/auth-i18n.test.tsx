@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthGate } from "./AuthGate";
+import { AuthGate } from "./auth";
 import { ResetPage } from "./ResetPage";
 
 function mockMe(data: unknown) {

@@ -134,6 +134,11 @@ nfpms:
       rpm:
         dependencies: [shadow-utils]
 
+# Build metadata, not a pre-release: a snapshot sorts after the release it is
+# built on, so that the package CI builds upgrades the published one (#1048).
+snapshot:
+  version_template: "{{ .Version }}+SNAPSHOT-{{ .ShortCommit }}"
+
 checksum:
   name_template: checksums.txt
   # The installer is signed together with the packages.

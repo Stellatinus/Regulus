@@ -10,7 +10,6 @@ export const store = {
   "store.kind.other": "Other",
   "store.loading": "Reading the catalog…",
   "store.error": "The store could not be read: {message}",
-  "store.noPermission": "Installing plugins needs the {permission} permission. You can browse the catalog, but not install.",
   "store.helperMissing":
     "This hub cannot install plugins yet: the helper that does it as root is not set up on this machine (an installation made before the store). On the hub machine run: sudo regulus host-sync — it adds the helper and plugins_dir, and restarts the hub if it has to.",
   "store.pluginsOff":
@@ -29,6 +28,8 @@ export const store = {
   "store.empty.noSources.body": "The store has nowhere to read plugins from. Sources are set in the hub's configuration file.",
   "store.empty.noPlugins.title": "No plugin is offered",
   "store.empty.noPlugins.body": "The sources are reachable, but none lists a plugin this hub may install.",
+  "store.empty.noApps.title": "No app is offered",
+  "store.empty.noApps.body": "The sources are reachable, but none lists an app this hub may install.",
   "store.empty.noMatch": "No plugin matches the search and filters.",
   "store.empty.nothingDownloaded": "Nothing downloaded yet.",
   "store.card.version": "Version {version}",

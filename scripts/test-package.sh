@@ -9,10 +9,26 @@
 # With a path it installs that package (the one GoReleaser built, for the
 # architecture of the machine) and also checks its contents. Without one it
 # builds a stand-in with dpkg-deb from the same maintainer scripts, units and
-# configuration, with a shell script for the binary. The older version that the
-# upgrade checks need is always a stand-in. systemd does not run in a container,
-# and the scripts skip it when /run/systemd/system is missing; what they do with
-# systemd is for the [Test] issues (#273, #81).
+# configuration, with a shell script for the binary.
+#
+# The older versions of the upgrade checks are the real .deb of published
+# releases (#1048, ENG-4): the latest one, and v0.2.0-alpha.1 for the loopback
+# rule (#397). Each is checked as install.sh checks a download: the signature of
+# checksums.txt for the release workflow at that exact tag (SEC-8), then the
+# checksum of the .deb. The signature is checked by cosign if it is there, else
+# by "regulus verify-release" of the package under test, never by the download
+# itself; so without PACKAGE.deb, cosign is needed. A release that cannot be
+# verified fails the test.
+#
+#   REGULUS_TEST_PACKAGE_STANDIN=1  when a release cannot be downloaded, use a
+#                                   stand-in for it instead of failing (ENG-4:
+#                                   never silently)
+#   GITHUB_TOKEN                    optional, for the one request that lists
+#                                   the releases (GitHub limits anonymous ones)
+#
+# systemd does not run in a container, and the scripts skip it when
+# /run/systemd/system is missing; what they do with systemd is for the [Test]
+# issues (#273, #81).
 set -eu
 
 src=$(cd "$(dirname "$0")/.." && pwd)
@@ -58,6 +74,17 @@ export DEBIAN_FRONTEND=noninteractive
 command -v adduser >/dev/null 2>&1 || {
 	apt-get update -qq >/dev/null && apt-get install -y -qq adduser >/dev/null
 }
+# For the downloads. A failure here shows up as a release that cannot be
+# downloaded, below.
+command -v curl >/dev/null 2>&1 || {
+	{ apt-get update -qq && apt-get install -y -qq curl ca-certificates; } >/dev/null || true
+}
+
+# The download, the checksum, the order of versions and the identity are the
+# installer's (ARCH-6).
+REGULUS_INSTALL_SOURCED=1
+# shellcheck source=packaging/install.sh
+. "$src/packaging/install.sh"
 
 # standin VERSION OUT: a package made of the repository's files.
 standin() {
@@ -71,6 +98,13 @@ standin() {
 	chmod 0755 "$root/usr/lib/regulus/update-recover"
 	cp "$src/packaging/config.yaml" "$root/etc/regulus/config.yaml"
 	chmod 0640 "$root/etc/regulus/config.yaml"
+	# The real package ships it as root:regulus, by name: dpkg looks the group
+	# up when it unpacks, after preinst has made it. The group is here only for
+	# dpkg-deb to record its name.
+	made_group=false
+	getent group regulus >/dev/null 2>&1 || { groupadd --system regulus && made_group=true; }
+	chown -R root:root "$root"
+	chgrp regulus "$root/etc/regulus/config.yaml"
 	echo /etc/regulus/config.yaml >"$root/DEBIAN/conffiles"
 	for s in preinst:preinstall postinst:postinstall prerm:preremove postrm:postremove; do
 		cp "$src/packaging/scripts/${s#*:}.sh" "$root/DEBIAN/${s%%:*}"
@@ -84,18 +118,90 @@ Maintainer: test <test@example.invalid>
 Depends: adduser
 Description: stand-in for the Regulus package
 EOF
-	dpkg-deb --root-owner-group -b "$root" "$2" >/dev/null
+	dpkg-deb -b "$root" "$2" >/dev/null
+	[ "$made_group" = false ] || groupdel regulus
 }
 
 real=false
 if [ -n "$pkg" ]; then
 	real=true
 else
-	pkg=$work/regulus_0.3.0.deb
-	standin 0.3.0 "$pkg"
+	# Newer than any release, so that replacing one is an upgrade.
+	pkg=$work/regulus_999.0.0.deb
+	standin 999.0.0 "$pkg"
 fi
-standin 0.2.0 "$work/regulus_0.2.0.deb"
+new_version=$(dpkg-deb -f "$pkg" Version)
 cfg=/etc/regulus
+
+# --- the older packages: published releases
+arch=$(dpkg --print-architecture)
+
+# latest_tag prints the tag of the newest published release, pre-releases
+# included.
+latest_tag() {
+	# The token goes to curl on standard input, not on its command line.
+	v=$({ [ -z "${GITHUB_TOKEN:-}" ] || printf 'header = "Authorization: Bearer %s"\n' "$GITHUB_TOKEN"; } |
+		curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -K - "$API_URL?per_page=100" |
+		sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | newest_on_channel alpha) || return 1
+	[ -n "$v" ] || return 1
+	echo "v$v"
+}
+
+# download TAG DIR fetches the .deb of TAG and its checksums. It fails when
+# they cannot be had; it verifies nothing.
+download() {
+	mkdir -p "$2"
+	file=regulus_${1#v}_linux_$arch.deb
+	for f in checksums.txt "$file"; do
+		(fetch "$DEFAULT_BASE_URL/$1/$f" "$2/$f") || return 1
+	done
+}
+
+# verify TAG DIR ends the test unless what download put in DIR is what the
+# release workflow signed at TAG.
+verify() {
+	fetch "$DEFAULT_BASE_URL/$1/checksums.txt.sigstore.json" "$2/checksums.txt.sigstore.json" ||
+		die "cannot get the signature of release $1: not verified"
+	if have cosign; then
+		cosign verify-blob --bundle "$2/checksums.txt.sigstore.json" \
+			--certificate-identity "https://github.com/$REPO/.github/workflows/release.yml@refs/tags/$1" \
+			--certificate-oidc-issuer https://token.actions.githubusercontent.com \
+			"$2/checksums.txt" || die "the signature of release $1 is not valid"
+	elif [ "$real" = true ]; then
+		[ -x "$work/verifier/usr/bin/regulus" ] || dpkg-deb -x "$pkg" "$work/verifier"
+		"$work/verifier/usr/bin/regulus" verify-release --tag "$1" "$2/checksums.txt" "$2/checksums.txt.sigstore.json" ||
+			die "the signature of release $1 is not valid"
+	else
+		die "cannot verify release $1: install cosign, or give a PACKAGE.deb built from this checkout"
+	fi
+	verify_checksum "$2" "regulus_${1#v}_linux_$arch.deb"
+}
+
+# older_package TAG STANDIN_VERSION sets older to the verified .deb of TAG (the
+# latest release when TAG is empty), or to a stand-in when it cannot be
+# downloaded and REGULUS_TEST_PACKAGE_STANDIN=1 allows that.
+older_package() {
+	tag=$1
+	[ -n "$tag" ] || tag=$(latest_tag) || tag=
+	if [ -n "$tag" ] && download "$tag" "$work/$tag"; then
+		verify "$tag" "$work/$tag"
+		older=$work/$tag/regulus_${tag#v}_linux_$arch.deb
+		ok "release $tag is downloaded and verified"
+		return 0
+	fi
+	[ "${REGULUS_TEST_PACKAGE_STANDIN:-}" = 1 ] ||
+		die "release ${tag:-(latest)} cannot be downloaded (REGULUS_TEST_PACKAGE_STANDIN=1 allows a stand-in instead)"
+	warn "release ${tag:-(latest)} cannot be downloaded: a STAND-IN $2 takes its place, allowed by REGULUS_TEST_PACKAGE_STANDIN=1"
+	older=$work/regulus_$2.deb
+	standin "$2" "$older"
+}
+
+older_package "" 0.3.0
+latest=$older
+# The last release before 127.0.0.1:8080 became the default (#197): its
+# config.yaml says listen: ":8080".
+older_package v0.2.0-alpha.1 0.2.0
+before_loopback=$older
 
 # --- contents of the package under test
 if [ "$real" = true ]; then
@@ -130,10 +236,28 @@ dpkg -i --force-confold "$pkg" >/dev/null
 check "an edited config.yaml is kept" grep -q 'edited by the administrator' $cfg/config.yaml
 check_not "a removed listen line stays removed on a reinstall (#397)" test -e $cfg/regulus.env
 
+# --- an upgrade from the latest published release
+dpkg -P regulus >/dev/null
+dpkg -i "$latest" >/dev/null
+old_version=$(dpkg-query -W -f '${Version}' regulus)
+check "the package under test ($new_version) is newer than the latest release ($old_version)" \
+	dpkg --compare-versions "$new_version" gt "$old_version"
+echo '# edited before the upgrade' >>$cfg/config.yaml
+mkdir -p /var/lib/regulus
+echo data >/var/lib/regulus/upgrade-keep
+dpkg -i --force-confold "$pkg" >/dev/null
+equal "the upgrade installs the new version" "$(dpkg-query -W -f '${Version}' regulus)" "$new_version"
+check "and keeps an edited config.yaml" grep -q 'edited before the upgrade' $cfg/config.yaml
+equal "config.yaml mode and owner after the upgrade" "$(mode_of $cfg/config.yaml)" "640 root:regulus"
+check "and keeps the data" test -f /var/lib/regulus/upgrade-keep
+check_not "and does not reopen the dashboard to the network (#397)" test -e $cfg/regulus.env
+rm /var/lib/regulus/upgrade-keep
+
 # --- an upgrade across the loopback change keeps :8080, once
 dpkg -P regulus >/dev/null
-dpkg -i "$work/regulus_0.2.0.deb" >/dev/null
-printf 'listen: ":8080"\n' >$cfg/config.yaml
+dpkg -i "$before_loopback" >/dev/null
+# The release's own config.yaml says this; a stand-in has today's.
+grep -q '^listen: ":8080"' $cfg/config.yaml || printf 'listen: ":8080"\n' >$cfg/config.yaml
 dpkg -i --force-confold "$pkg" >/dev/null
 equal "an upgrade from 0.2.0 keeps the old listen address" "$(grep -c '^REGULUS_LISTEN=:8080$' $cfg/regulus.env)" 1
 dpkg -i --force-confold "$pkg" >/dev/null

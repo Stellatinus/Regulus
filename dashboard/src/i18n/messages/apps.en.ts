@@ -183,7 +183,7 @@ export const apps = {
   "apps.automated.dependsOn": "needs {list}",
   "apps.automated.notes": "What was changed",
   "apps.automated.hybrid": "Hybrid mode: GitHub settings and the release image",
-  "apps.automated.hybrid.pill": "ALPHA · not active yet",
+  "apps.automated.hybrid.pill": "Not active yet",
   "apps.automated.hybrid.body": "Take the settings from GitHub but download the project's ready-made image instead of building it here.",
   "apps.automated.hybrid.image": "Image or release address",
   "apps.automated.hybrid.tag": "Release tag",

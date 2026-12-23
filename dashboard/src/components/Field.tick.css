@@ -1,0 +1,40 @@
+/* A tick for a server: a plain label beside the checkbox, not the settings card's boxed choice. */
+label.update-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+label.update-check input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 0;
+}
+
+.update-select .ws-section-title {
+  margin: 0;
+}
+
+.apt-dry-run {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+@media (max-width: 520px) {
+  /* The design's card head puts the text and the buttons side by side; on a phone the buttons go under the text. */
+  .update-card-head {
+    flex-direction: column;
+  }
+
+  .update-card-actions,
+  .update-toolbar-actions {
+    justify-content: flex-start;
+    margin-left: 0;
+    width: 100%;
+  }
+}

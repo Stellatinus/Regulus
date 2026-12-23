@@ -15,7 +15,10 @@ import { useT } from "./i18n";
 import { useCan } from "./session";
 import { errorMessage } from "./useApiList";
 import { formatBytes } from "./format";
-import { Button, Card, DetailsDialog, Field, Hint, Input, Notice, SettingRow, Switch, Table } from "./components";
+import { Button, Card, DetailsDialog, Field, Hint, Input, Notice, SettingRow, Switch, Table, Row } from "./components";
+
+// Over 300 lines on purpose: the download, the kept backups and the restore dialog are one
+// flow over the same file and passphrase rules.
 
 // MIN_PASSPHRASE is the shortest passphrase the hub accepts (MinBackupPassphrase
 // in internal/hub/backup_api.go).
@@ -87,9 +90,9 @@ function BackupDownload() {
 
   return (
     <Card title={t("settings.backup.title")} description={t("settings.backup.desc")}>
-      <p className="hint" role="note">
+      <Hint role="note">
         {t("settings.backup.warn")}
-      </p>
+      </Hint>
       <form onSubmit={submit} noValidate>
         <Field id="backup" label={t("settings.backup.passphrase")} hint={t("settings.backup.hint", { min: MIN_PASSPHRASE })}>
           <Input type="password" autoComplete="new-password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
@@ -209,9 +212,9 @@ function KeptBackups() {
   return (
     <>
       <Card as="form" onSubmit={save} variant="ruled" stack headingId="backup-schedule" title={t("settings.backupKept.scheduleTitle")}>
-        <p className="hint" role="note">
+        <Hint role="note">
           {t("settings.backupKept.protects")}
-        </p>
+        </Hint>
         {status.postgres && !status.passphrase_set && <Notice kind="warn">{t("settings.backupKept.postgresNoPassphrase")}</Notice>}
         {!status.postgres && status.updates_enabled === true && !status.passphrase_set && <Notice kind="warn">{t("settings.backupKept.updatesNoPassphrase")}</Notice>}
         <SettingRow id="backup-enabled" label={t("settings.backupKept.enabled")} hint={t("settings.backupKept.enabledHint")}>
@@ -232,14 +235,14 @@ function KeptBackups() {
         <Field label={t("settings.backupKept.confirm")}>
           <Input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
         </Field>
-        <p className="row-actions">
+        <Row actions as="p">
           <Button variant="primary" type="submit" disabled={busy}>
             {t("settings.backupKept.save")}
           </Button>
           <Button disabled={busy || !status.passphrase_set} onClick={() => void runNow()}>
             {t("settings.backupKept.runNow")}
           </Button>
-        </p>
+        </Row>
         {error && <Notice kind="error">{error}</Notice>}
         {done && <Notice kind="success">{done}</Notice>}
         <Hint>
@@ -304,11 +307,11 @@ function KeptBackups() {
         )}
         <Hint>{t("settings.backupKept.copyOff")}</Hint>
         {mayRestore && (
-          <p className="row-actions">
+          <Row actions as="p">
             <Button disabled={status.restore_pending} onClick={() => setRestoring("upload")}>
               {t("settings.backupKept.restoreFromFile")}
             </Button>
-          </p>
+          </Row>
         )}
       </Card>
       {restoring && <RestoreDialog file={restoring === "upload" ? null : restoring} onClose={() => setRestoring(null)} />}
@@ -381,7 +384,7 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
       onClose={restarting ? () => undefined : onClose}
       footer={
         restarting ? undefined : (
-          <p className="row-actions">
+          <Row actions as="p">
             <Button
               variant="danger"
               disabled={busy || (!file && !uploadedFile) || typed.trim().toLowerCase() !== word.toLowerCase()}
@@ -390,7 +393,7 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
               {t("settings.backupKept.restoreConfirm")}
             </Button>
             <Button onClick={onClose}>{t("settings.backupKept.cancel")}</Button>
-          </p>
+          </Row>
         )
       }
     >

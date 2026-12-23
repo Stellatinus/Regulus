@@ -2,7 +2,7 @@ import { useState } from "react";
 import { displayName } from "../AgentList";
 import { renameAgent, revokeAgent, type Agent } from "../api";
 import { errorMessage } from "../useApiList";
-import { Button, ConfirmButton, Dialog, Field, Input } from "../components";
+import { Button, ConfirmButton, Dialog, Field, Input, Text } from "../components";
 import { ForgetNode } from "./ForgetNode";
 import { UninstallCommand } from "../UninstallCommand";
 import { useT } from "../i18n";
@@ -66,15 +66,20 @@ export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { ag
       cancelLabel={t("ui.cancel")}
       submitLabel={t("nodes.edit.save")}
     >
-          <Field label={t("servers.server.nameLabel")}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
-          </Field>
-          <p className="muted" style={{ marginTop: -6 }}>
-            {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
-          </p>
+          {/* The name is for servers.manage; without it the field is not drawn (UX-3). */}
+          {canManage && (
+            <>
+              <Field label={t("servers.server.nameLabel")}>
+                <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} placeholder={agent.hostname || agent.id} disabled={!nameEditable} autoFocus />
+              </Field>
+              <Text as="p" tone="muted" mt={-6}>
+                {nameEditable ? t("nodes.edit.nameHint") : t("nodes.edit.nameLocked")}
+              </Text>
+            </>
+          )}
           <span className="ws-section-title">{t("nodes.edit.type")}</span>
           {fixed ? (
-            <p className="muted">{t("nodes.edit.typeFixed")}</p>
+            <Text as="p" tone="muted">{t("nodes.edit.typeFixed")}</Text>
           ) : (
             <>
               <div className="type-grid" role="group" aria-label={t("nodes.edit.type")}>
@@ -93,13 +98,13 @@ export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { ag
                   </Button>
                 ))}
               </div>
-              <p className="muted">{t("nodes.edit.typeLocal")}</p>
+              <Text as="p" tone="muted">{t("nodes.edit.typeLocal")}</Text>
             </>
           )}
           {canRevoke && (
             <>
               <span className="ws-section-title">{t("nodes.edit.danger")}</span>
-              <p className="muted">{t("servers.server.revokeNote")}</p>
+              <Text as="p" tone="muted">{t("servers.server.revokeNote")}</Text>
               <UninstallCommand />
               <ConfirmButton
                 label={t("servers.server.revoke")}
@@ -112,7 +117,7 @@ export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { ag
           {canForgetServer && (
             <>
               <span className="ws-section-title">{t("nodes.edit.dangerForget")}</span>
-              <p className="muted">{t("servers.server.forgetNote")}</p>
+              <Text as="p" tone="muted">{t("servers.server.forgetNote")}</Text>
               <Button variant="danger" onClick={() => setForgetting(true)}>
                 {t("servers.server.forget")}
               </Button>

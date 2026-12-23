@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 // `muted` writes the subtitle in the grey of panels; `count` puts a count pill after
 // the title (how many of a thing the section holds); `look="v4"` draws the head exactly as
 // regulus-console-v4.html does (actions centred on the head, a 20 px title, a 12.5 px line).
-export function PageHeader({ title, id, subtitle, actions, level = 2, muted, count, look }: { title: ReactNode; id?: string; subtitle?: ReactNode; actions?: ReactNode; level?: 2 | 3 | 4; muted?: boolean; count?: number; look?: "v4" }) {
+export function PageHeader({ title, id, subtitle, actions, level = 2, muted, count, look, className }: { title: ReactNode; id?: string; subtitle?: ReactNode; actions?: ReactNode; level?: 2 | 3 | 4; muted?: boolean; count?: number; look?: "v4"; className?: string }) {
   const H = `h${level}` as "h2" | "h3" | "h4";
   return (
-    <div className={look === "v4" ? "section-header v4" : "section-header"}>
+    <div className={["section-header", look === "v4" && "v4", className].filter(Boolean).join(" ")}>
       <div>
         <H id={id}>
           {title}

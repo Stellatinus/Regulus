@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useT } from "./i18n";
-import { Button, Card, Field, Input, Table, Tag } from "./components";
+import { Button, Card, Field, Input, Table, Tag, Hint } from "./components";
 
 interface Operation {
   method: string;
@@ -152,7 +152,7 @@ export function ApiReference() {
               className: "wrap",
               render: (o) =>
                 o.permissions.length === 0 ? (
-                  <span className="hint">—</span>
+                  <Hint as="span">—</Hint>
                 ) : (
                   o.permissions.map((p) => (
                     <Tag key={p} variant="redesign">
@@ -172,7 +172,7 @@ export function ApiReference() {
                   {!o.tokens && (
                     <Tag variant="redesign">{t("account.apiReference.notForTokens")}</Tag>
                   )}
-                  {!o.stepUp && o.tokens && <span className="hint">token OK</span>}
+                  {!o.stepUp && o.tokens && <Hint as="span">token OK</Hint>}
                 </>
               ),
             },

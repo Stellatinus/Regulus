@@ -1,0 +1,25 @@
+/* Controls inside a Settings card: a select next to its text takes its own width, a lone one is capped. */
+.settings-row select {
+  width: auto;
+}
+
+.field-narrow {
+  max-width: 16rem;
+}
+
+.settings-card-title label {
+  margin: 0;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/* A ruled card whose body is a column: 12 px under the head, as the column's gap. (Not .account-card: that class also styles the account menu of the notch.) */
+.settings-card.ruled-stack .settings-card-head {
+  margin-bottom: 12px;
+}
+
+/* A label that follows a control inside a card gets space above it. */
+.field-gap {
+  margin-top: 12px;
+}

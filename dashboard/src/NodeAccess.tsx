@@ -4,20 +4,20 @@ import { apiErrorText, fetchSshStatus, type Agent, type SshStatus } from "./api"
 import { useT } from "./i18n";
 import { useCan } from "./session";
 import { TerminalsPart } from "./nodes/terminals";
-import { Button, StatusBadge, type StatusState } from "./components";
+import { Availability, Button, StatusBadge, type StatusState, Text, Box, Row } from "./components";
 
 // The SSH terminal and the File editor of the node window, drawn as design
 // v3.2 draws them (buildNodeSshTabHtml and buildNodeFilesTabHtml in
 // docs/design-system/regulus-console-v3.2.html). The terminal is real: this
-// file decides whether it can be used (the role, the node's own SSH switch)
-// and shows the reason when not; TerminalsPart draws the terminals. The File
-// editor is not built yet (#237): every control is off and a note says so.
+// file decides whether it can be used (the node's own SSH switch) and shows the
+// reason when not; TerminalsPart draws the terminals. NodeWindow draws these
+// parts only for those who may use them (UX-3). The file manager is not built
+// yet (#237): it is drawn locked.
 
 type SshView = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ok"; status: SshStatus };
 
 export function TerminalPart({ agent }: { agent: Agent }) {
   const t = useT();
-  const allowed = useCan("terminal.open");
   const canSettings = useCan("settings.view");
   const [again, setAgain] = useState(0);
   // The answer for one node and one check; an older one counts as loading.
@@ -25,7 +25,6 @@ export function TerminalPart({ agent }: { agent: Agent }) {
   const [result, setResult] = useState<{ key: string; view: SshView } | null>(null);
   const ssh: SshView = result?.key === key ? result.view : { kind: "loading" };
   useEffect(() => {
-    if (!allowed) return;
     const controller = new AbortController();
     fetchSshStatus(agent.id, controller.signal).then(
       (status) => setResult({ key, view: { kind: "ok", status } }),
@@ -36,7 +35,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
     return () => controller.abort();
     // the language does not refetch
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, allowed]);
+  }, [key]);
 
   // On plain HTTP from another machine the hub refuses every terminal request
   // (docs/node-access.md): the action is shown off, with why and how to get
@@ -44,7 +43,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
   // it knows its trusted proxy and the Settings switch; the page's own
   // protocol only backs that up with an older hub that does not say.
   const insecure = ssh.kind === "ok" && (ssh.status.terminal_insecure === true || (ssh.status.terminal_insecure === undefined && !window.isSecureContext && !isLoopbackHost(window.location.hostname)));
-  if (allowed && ssh.kind === "ok" && ssh.status.state === "on" && !insecure) return <TerminalsPart agent={agent} />;
+  if (ssh.kind === "ok" && ssh.status.state === "on" && !insecure) return <TerminalsPart agent={agent} />;
 
   const name = displayName(agent).toLowerCase();
   const recheck = (
@@ -59,10 +58,7 @@ export function TerminalPart({ agent }: { agent: Agent }) {
   const rotateCommand = <code className="ssh-command mono">{t("nodes.terminal.card.rotateCommand")}</code>;
   let pill: { cls: StatusState; text: string };
   let card: ReactNode;
-  if (!allowed) {
-    pill = { cls: "offline", text: t("nodes.terminal.pill.noAccess") };
-    card = <StateCard title={t("nodes.terminal.card.noAccessTitle")}>{t("nodes.terminal.card.noAccessBody")}</StateCard>;
-  } else if (ssh.kind === "loading") {
+  if (ssh.kind === "loading") {
     pill = { cls: "stale", text: t("nodes.terminal.pill.loading") };
     card = <StateCard>{t("nodes.terminal.card.loading")}</StateCard>;
   } else if (ssh.kind === "error") {
@@ -165,10 +161,10 @@ function HttpsCard({ recheck, canSettings }: { recheck: ReactNode; canSettings: 
       <Button disabled aria-describedby="terminal-https-reason" title={t("nodes.terminal.card.httpsReason")}>
         {t("nodes.terminal.tabs.new")}
       </Button>
-      <span id="terminal-https-reason" className="muted">
+      <Text tone="muted" id="terminal-https-reason">
         {" "}
         {t("nodes.terminal.card.httpsReason")}
-      </span>
+      </Text>
     </StateCard>
   );
 }
@@ -187,6 +183,7 @@ export function FilesPart({ agent }: { agent: Agent }) {
   const t = useT();
   return (
     <div className="node-body single">
+      <Availability state="alpha" reason={t("nodes.files.body", { name: displayName(agent), state: statusLabel(agent, t) })}>
       <div className="files-shell">
         <div className="file-browser-panel">
           <div className="file-panel-head">
@@ -195,41 +192,33 @@ export function FilesPart({ agent }: { agent: Agent }) {
                 /
               </Button>
             </div>
-            <span className="mono" style={{ fontSize: 10.5, color: "var(--faint)" }}>
-              {t("nodes.files.entries", { count: 0 })}
-            </span>
           </div>
           <div className="upload-dropzone">
             <div>
-              <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("nodes.files.upload")}</div>
-              <div style={{ fontSize: 11, color: "var(--faint)" }}>{t("nodes.files.uploadNote")}</div>
+              <Text as="div" tone="ink" weight={600}>{t("nodes.files.upload")}</Text>
+              <Text as="div" tone="faint" size={11}>{t("nodes.files.uploadNote")}</Text>
             </div>
             <Button variant="cta" disabled>
               {t("nodes.files.uploadButton")}
             </Button>
           </div>
-          <div className="file-list">
-            <div className="file-empty" role="status">
-              {t("nodes.files.body", { name: displayName(agent), state: statusLabel(agent, t) })}
-            </div>
-          </div>
         </div>
         <div className="file-editor-panel">
           <div className="file-panel-head">
-            <div style={{ minWidth: 0 }}>
-              <span className="mono" style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink)" }}>
+            <Box shrink>
+              <Text mono size={12.5} weight={600} tone="ink">
                 {t("nodes.files.select")}
-              </span>
-              <div style={{ fontSize: 11, color: "var(--faint)", marginTop: 2 }}>{t("nodes.files.hint")}</div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              </Text>
+              <Text as="div" tone="faint" size={11} mt={2}>{t("nodes.files.hint")}</Text>
+            </Box>
+            <Row align="center" gap={8}>
               <Button variant="action" disabled>
                 {t("nodes.files.download")}
               </Button>
-            </div>
+            </Row>
           </div>
           <div className="code-editor-empty">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" style={{ opacity: 0.55 }} aria-hidden="true" focusable="false">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.55" aria-hidden="true" focusable="false">
               <path d="M3 6.5A2 2 0 0 1 5 4.5h4.2l1.8 2h8A2 2 0 0 1 21 8.5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-11Z" />
             </svg>
             <strong>{t("nodes.files.none")}</strong>
@@ -237,6 +226,7 @@ export function FilesPart({ agent }: { agent: Agent }) {
           </div>
         </div>
       </div>
+      </Availability>
     </div>
   );
 }

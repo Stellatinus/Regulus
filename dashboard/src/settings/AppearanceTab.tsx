@@ -10,6 +10,7 @@ const THEMES: { id: ThemeStyle; name: MessageKey; desc: MessageKey; bg: string; 
   { id: "slate", name: "settings.theme.slate", desc: "settings.theme.slateDesc", bg: "#161b24", card: "#1f2531", accent: "#10b981" },
 ];
 
+/* eslint-disable regulus/inline-style -- a miniature of a theme: its colours are data of that theme, not tokens of the current one. */
 function Mockup({ bg, card, accent }: { bg: string; card: string; accent: string }) {
   return (
     <div className="theme-mockup" style={{ background: bg }} aria-hidden="true">
@@ -29,6 +30,7 @@ function Mockup({ bg, card, accent }: { bg: string; card: string; accent: string
     </div>
   );
 }
+/* eslint-enable regulus/inline-style */
 
 // AppearanceTab is "Appearance and language" of Settings, as design V4: the
 // theme cards, then language and density. The mode, the theme, the density and
