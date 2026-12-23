@@ -109,7 +109,7 @@ func (c *LinuxCollector) read(name string) string {
 // report empty and is named in the report's unavailable list, so that the hub
 // can tell "cannot read" from "nothing there"; it fails only when neither the
 // CPU nor the memory can be read (for example on a system without /proc).
-func (c *LinuxCollector) Collect(context.Context) (*agentv1.MetricsReport, error) {
+func (c *LinuxCollector) Collect(ctx context.Context) (*agentv1.MetricsReport, error) {
 	now, err := parseCPUTimes(c.read("stat"))
 	var usage float64
 	c.mu.Lock()
@@ -181,6 +181,9 @@ func (c *LinuxCollector) Collect(context.Context) (*agentv1.MetricsReport, error
 		report.UptimeSeconds = parseUptime(uptime)
 	} else {
 		report.Unavailable = append(report.Unavailable, partUptime)
+	}
+	if c.sysBlock != "" {
+		report.Gpus = collectDedicatedGPUs(ctx, "/sys/class/drm")
 	}
 	return report, nil
 }

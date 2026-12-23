@@ -146,6 +146,12 @@ func sanitizeReport(r *agentv1.MetricsReport) (cut bool) {
 	for _, n := range r.Networks {
 		n.Interface = cleanText(n.GetInterface())
 	}
+	if len(r.Gpus) > 16 {
+		r.Gpus, cut = r.Gpus[:16], true
+	}
+	for _, g := range r.Gpus {
+		g.Name, g.Vendor = cleanText(g.GetName()), cleanText(g.GetVendor())
+	}
 	return cut
 }
 

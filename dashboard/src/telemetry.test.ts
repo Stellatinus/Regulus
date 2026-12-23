@@ -85,6 +85,20 @@ describe("visibleCards", () => {
   it("has nothing urgent while the node is not online", () => {
     expect(visibleCards(cards, "urgent", false)).toEqual([]);
   });
+
+  it("shows the GPU card only when the node reports a dedicated GPU and includes it in Essentials and Complete", () => {
+    expect(cards.some((c) => c.id === "gpu")).toBe(false);
+    const gpuCards = metricCards(agent, [
+      point({
+        gpus: [{ name: "NVIDIA RTX 4090", vendor: "nvidia", usage_percent: 88, vram_total_bytes: 24e9, vram_used_bytes: 8e9 }],
+      }),
+    ]);
+    expect(byId(gpuCards, "gpu").pct).toBe(88);
+    expect(byId(gpuCards, "gpu").urgent).toBe(true);
+    expect(visibleCards(gpuCards, "complete", true).map((c) => c.id)).toContain("gpu");
+    expect(visibleCards(gpuCards, "essentials", true, ["cpu", "gpu"]).map((c) => c.id)).toEqual(["cpu", "gpu"]);
+    expect(visibleCards(gpuCards, "urgent", true).map((c) => c.id)).toContain("gpu");
+  });
 });
 
 describe("thin", () => {

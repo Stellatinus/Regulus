@@ -60,7 +60,7 @@ export function General({ agent }: { agent: Agent }) {
             </div>
             {mode === "essentials" && (
               <div className="telemetry-controls" role="group" aria-label={t("nodes.general.essentialsCards")}>
-                {METRIC_IDS.map((id: MetricId) => (
+                {METRIC_IDS.filter((id) => id !== "gpu" || cards.some((c) => c.id === "gpu")).map((id: MetricId) => (
                   <Checkbox
                     key={id}
                     variant="check"

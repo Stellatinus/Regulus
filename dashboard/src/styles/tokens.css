@@ -32,6 +32,7 @@
   --chart-ram: #10b981;
   --chart-disk: #06b6d4;
   --chart-net: #8b5cf6;
+  --chart-gpu: #ec4899;
   --chart-amber: #f59e0b;
   --off: #8189a0;
   --accent-apt: #06b6d4;
@@ -87,6 +88,7 @@
     --chart-ram: #0d7249;
     --chart-disk: #0e7490;
     --chart-net: #6d3fd6;
+    --chart-gpu: #be185d;
     --chart-amber: #b45309;
     --off: #5f6879;
     --series-1: #4a45c8;
@@ -130,6 +132,7 @@
   --chart-ram: #0d7249;
   --chart-disk: #0e7490;
   --chart-net: #6d3fd6;
+  --chart-gpu: #be185d;
   --chart-amber: #b45309;
   --off: #5f6879;
   --series-1: #4a45c8;

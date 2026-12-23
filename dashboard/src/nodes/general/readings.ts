@@ -1,7 +1,7 @@
 import { formatBytes, formatRate } from "../../format";
 import type { Agent, MetricsPoint } from "../../api";
 import type { Translator } from "../../widgets/registry";
-import { diskPercent, netRates, type MetricCard } from "../../telemetry";
+import { diskPercent, gpuUsage, netRates, type MetricCard } from "../../telemetry";
 
 export type Latest = MetricsPoint | undefined;
 
@@ -21,6 +21,11 @@ export function readings(card: MetricCard, t: Translator): { at: number; text: s
       case "net": {
         const r = netRates(report);
         return { at, text: t("nodes.metric.netSub", { down: formatRate(r.down ?? 0), up: formatRate(r.up ?? 0) }) };
+      }
+      case "gpu": {
+        const g = report.gpus?.[0];
+        const pct = Math.round(gpuUsage(report) ?? 0);
+        return { at, text: g ? `${pct}% (${t("nodes.metric.ramSub", { used: formatBytes(g.vram_used_bytes), total: formatBytes(g.vram_total_bytes) })})` : `${pct}%` };
       }
     }
   });
@@ -46,6 +51,12 @@ export function caption(card: MetricCard, agent: Agent, latest: Latest, t: Trans
     case "net": {
       const r = netRates(latest);
       return t("nodes.metric.netSub", { down: formatRate(r.down ?? 0), up: formatRate(r.up ?? 0) });
+    }
+    case "gpu": {
+      const g = latest.gpus?.[0];
+      if (!g) return "";
+      const vram = t("nodes.metric.ramSub", { used: formatBytes(g.vram_used_bytes), total: formatBytes(g.vram_total_bytes) });
+      return g.name ? `${g.name} · ${vram}` : vram;
     }
   }
 }

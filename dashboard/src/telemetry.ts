@@ -6,8 +6,8 @@ import { missing } from "./limits";
 // thresholds and colours of design v3.2 (buildNodeGeneralTabHtml in
 // docs/design-system/regulus-console-v3.2.html): CPU and memory are what the
 // "essentials" level holds by default (the person chooses, #613), all four are "complete", and a card is "urgent" from its threshold.
-export type MetricId = "cpu" | "ram" | "disk" | "net";
-export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net"];
+export type MetricId = "cpu" | "ram" | "disk" | "net" | "gpu";
+export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net", "gpu"];
 // The cards of the Essentials level until the person chooses others (#613).
 export const DEFAULT_ESSENTIALS: readonly MetricId[] = ["cpu", "ram"];
 
@@ -32,11 +32,11 @@ export interface MetricCard {
 
 // The design's thresholds: urgent from, and the colour turns amber from (CPU
 // and memory only).
-export const URGENT_FROM: Record<MetricId, number> = { cpu: 70, ram: 75, disk: 70, net: 75 };
+export const URGENT_FROM: Record<MetricId, number> = { cpu: 70, ram: 75, disk: 70, net: 75, gpu: 85 };
 export const AMBER_FROM = 75;
 // The colours are tokens, so the light theme has its own (#639).
 export const AMBER = "var(--chart-amber)";
-const COLORS: Record<MetricId, string> = { cpu: "var(--chart-cpu)", ram: "var(--chart-ram)", disk: "var(--chart-disk)", net: "var(--chart-net)" };
+const COLORS: Record<MetricId, string> = { cpu: "var(--chart-cpu)", ram: "var(--chart-ram)", disk: "var(--chart-disk)", net: "var(--chart-net)", gpu: "var(--chart-gpu)" };
 
 // The sparkline is a few dozen points, not the ten minutes of reports.
 const SPARK_POINTS = 40;
@@ -57,6 +57,14 @@ export function thin<T>(values: T[], max = SPARK_POINTS): T[] {
 export function diskPercent(p: MetricsPoint): number | null {
   const full = p.disks.filter((d) => d.total_bytes > 0).map((d) => percent(d.used_bytes, d.total_bytes));
   return full.length === 0 ? null : Math.max(...full);
+}
+
+// gpuUsage returns the highest utilisation among dedicated GPUs in a report,
+// or null when the node reports no dedicated GPU (#1205).
+export function gpuUsage(p: MetricsPoint): number | null {
+  const gpus = p.gpus ?? [];
+  if (gpus.length === 0) return null;
+  return Math.max(...gpus.map((g) => g.usage_percent));
 }
 
 // netRates is the received and sent rate of one report, summed over the
@@ -96,9 +104,9 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
   const net = ok("network") ? entries(points.flatMap((p, i) => (rates[i] === null ? [] : [{ v: (100 * (rates[i] as number)) / top, p }]))) : [];
   const netAvailable = ok("network") && known.length > 0;
 
-  const card = (id: MetricId, pct: number | null, list: Entry[], part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
+  const card = (id: MetricId, pct: number | null, list: Entry[], part: Parameters<typeof missing>[0] | null, available = pct !== null): MetricCard => ({
     id,
-    unreadable: unreadable(part),
+    unreadable: part ? unreadable(part) : false,
     available,
     pct,
     urgent: pct !== null && id !== "net" && pct >= URGENT_FROM[id],
@@ -106,7 +114,18 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
     history: list.map((e) => e.v),
     samples: list.map((e) => ({ at: Date.parse(e.p.at), report: e.p })),
   });
-  return [card("cpu", cpuNow, cpu, "cpu"), card("ram", ramNow, ram, "memory"), card("disk", diskNow, disk, "disks"), card("net", null, net, "network", netAvailable)];
+  const out: MetricCard[] = [
+    card("cpu", cpuNow, cpu, "cpu"),
+    card("ram", ramNow, ram, "memory"),
+    card("disk", diskNow, disk, "disks"),
+    card("net", null, net, "network", netAvailable),
+  ];
+  const gpuNow = latest ? gpuUsage(latest) : null;
+  if (gpuNow !== null) {
+    const gpu = entries(points.flatMap((p) => { const v = gpuUsage(p); return v === null ? [] : [{ v, p }]; }));
+    out.push(card("gpu", gpuNow, gpu, null));
+  }
+  return out;
 }
 
 // "essentials" was called "partial" until #613; nodePrefs reads the old stored value.
