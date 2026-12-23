@@ -13,6 +13,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/inventory"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
@@ -112,6 +113,11 @@ func runRootHelper(args []string) int {
 		PureHub: func() bool {
 			st, ok, err := noderole.NewStore(*hubDataDir).Load()
 			return err == nil && ok && noderole.IsHubRole(st.Role) && st.PureHub
+		},
+	})
+	inventory.RegisterHelperOps(srv, inventory.HelperConfig{
+		Allowed: func() bool {
+			return os.Getenv("REGULUS_INVENTORY_PRIVILEGED") == "1"
 		},
 	})
 
