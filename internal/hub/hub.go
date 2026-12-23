@@ -106,8 +106,9 @@ type Hub struct {
 	updates   *update.Manager
 	rollout   *rolloutState
 	apt       *aptState       // refresh and upgrade of the servers' packages (apt.go)
-	power     *powerState     // the stops asked for from the node window (power.go)
-	inv       *inventoryState // the refreshes of the inventory waiting for a snapshot (inventory.go)
+	power     *powerState       // the stops asked for from the node window (power.go)
+	failover  *FailoverDetector // redundant hub failure detection and Policy B activation (#1088)
+	inv       *inventoryState   // the refreshes of the inventory waiting for a snapshot (inventory.go)
 	osRelease osReleaseRuns   // the release checks running (osrelease.go)
 	updateSrc update.Source   // nil: the GitHub releases of ReleaseRepo
 	updateVer update.Verifier // nil: the Sigstore signature of the release workflow
@@ -581,7 +582,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, FailoverStatus: h.handleFailoverStatus, FailoverOverride: h.handleFailoverOverride}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -902,7 +903,9 @@ type Deps struct {
 	Terminal TerminalControl
 	// DatabaseCheck runs the checks of `regulus db check` for POST
 	// /api/database/check (#884). May be nil: the endpoint then answers 404.
-	DatabaseCheck DatabaseCheck
+	DatabaseCheck    DatabaseCheck
+	FailoverStatus   http.HandlerFunc
+	FailoverOverride http.HandlerFunc
 }
 
 // route is a protected API endpoint.
@@ -992,6 +995,20 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/agents/{id}/power", handler: need(auth.PermServersRead, http.HandlerFunc(pw.status))},
 		{pattern: "POST /api/agents/{id}/restart", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerRestart))))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/shutdown", handler: pw.audited(need(auth.PermServersPower, stepUp(auth.RequireJSON(pw.do(PowerShutdown))))), needsAuth: true},
+		{pattern: "GET /api/failover/status", handler: need(auth.PermServersRead, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if d.FailoverStatus != nil {
+				d.FailoverStatus(w, r)
+				return
+			}
+			writeJSONBody(w, http.StatusOK, FailoverStatus{})
+		}))},
+		{pattern: "POST /api/failover/override", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if d.FailoverOverride != nil {
+				d.FailoverOverride(w, r)
+				return
+			}
+			writeJSONErrorCode(w, http.StatusConflict, "failover detector is not configured", "failover_unavailable")
+		})))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/units/repair", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(un.repair)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/os-release/check", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(osr.check))), needsAuth: true},
 		{pattern: "GET /api/agents/{id}/inventory", handler: need(auth.PermInventorySystem, http.HandlerFunc(inv.get))},
