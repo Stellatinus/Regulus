@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { type UpdateChannel, type UpdateMode, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, Row } from "../components";
+import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, Row, ZoneSelect } from "../components";
+import { formatDateTime } from "../time";
 
 // The interval of the update check, in minutes: the default of the hub and the
 // bounds it enforces (one hour to seven days).
@@ -30,7 +31,7 @@ export function Settings({
   onSave: (
     mode: UpdateMode,
     channel: UpdateChannel,
-    window: { start: string; end: string },
+    window: { start: string; end: string; timezone: string },
     everyMinutes: number,
   ) => Promise<void>;
 }) {
@@ -39,6 +40,7 @@ export function Settings({
   const [channel, setChannel] = useState<UpdateChannel>(status.channel);
   const [start, setStart] = useState(status.window_start || "03:00");
   const [end, setEnd] = useState(status.window_end || "05:00");
+  const [zone, setZone] = useState(status.window_timezone ?? "");
   const savedEvery = status.check_every_minutes || DEFAULT_EVERY;
   const [hours, setHours] = useState(Math.floor(savedEvery / 60));
   const [minutes, setMinutes] = useState(savedEvery % 60);
@@ -47,7 +49,7 @@ export function Settings({
   const download = mode !== "manual";
   const apply = mode === "automatic";
   const windowChanged =
-    apply && (start !== status.window_start || end !== status.window_end);
+    apply && (start !== status.window_start || end !== status.window_end || zone !== (status.window_timezone ?? ""));
   const changed =
     mode !== status.mode || channel !== status.channel || windowChanged ||
     (!locked && every !== savedEvery);
@@ -61,7 +63,7 @@ export function Settings({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void onSave(mode, channel, { start, end }, every);
+    void onSave(mode, channel, { start, end, timezone: zone }, every);
   };
 
   return (
@@ -90,7 +92,7 @@ export function Settings({
             : !everyValid
               ? t("settings.updates.intervalBounds")
               : status.next_check
-                ? t("settings.updates.nextCheck", { time: new Date(status.next_check).toLocaleString() })
+                ? t("settings.updates.nextCheck", { time: formatDateTime(status.next_check) })
                 : t("settings.updates.intervalHint")
         }
       >
@@ -124,6 +126,9 @@ export function Settings({
             </Field>
             <Field label={t("updates.settings.windowEnds")}>
               <Input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+            <Field label={t("updates.settings.windowZone")}>
+              <ZoneSelect value={zone} defaultLabel={t("updates.settings.windowZoneHub")} onChange={(e) => setZone(e.target.value)} />
             </Field>
           </div>
           <Hint>{t("updates.settings.windowNote")}</Hint>

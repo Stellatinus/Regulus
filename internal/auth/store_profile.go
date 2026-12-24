@@ -9,12 +9,16 @@ import (
 	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
-// Profile is what an account says about its person (#864): the names, an email
-// address and whether there is a picture. All of it is optional.
+// Profile is what an account says about its person (#864, #865): the names,
+// an email address, whether there is a picture, and the user's time zone and
+// notification quiet hours. All of it is optional.
 type Profile struct {
 	FirstName  string `json:"first_name"`
 	LastName   string `json:"last_name"`
 	Email      string `json:"email"`
+	Timezone   string `json:"timezone"`
+	QuietStart string `json:"quiet_start"`
+	QuietEnd   string `json:"quiet_end"`
 	HasPicture bool   `json:"has_picture"`
 	// PictureVersion changes with the picture, so the dashboard can show a new
 	// one without keeping the old one in its cache.
@@ -27,8 +31,8 @@ func (s store) profile(ctx context.Context, userID int64) (Profile, error) {
 	var has int
 	var at string
 	err := s.read().QueryRowContext(ctx,
-		`SELECT first_name, last_name, email, CASE WHEN picture IS NULL THEN 0 ELSE 1 END, updated_at FROM user_profiles WHERE user_id = ?`, userID).
-		Scan(&p.FirstName, &p.LastName, &p.Email, &has, &at)
+		`SELECT first_name, last_name, email, timezone, quiet_start, quiet_end, CASE WHEN picture IS NULL THEN 0 ELSE 1 END, updated_at FROM user_profiles WHERE user_id = ?`, userID).
+		Scan(&p.FirstName, &p.LastName, &p.Email, &p.Timezone, &p.QuietStart, &p.QuietEnd, &has, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Profile{}, nil
 	}
@@ -42,7 +46,8 @@ func (s store) profile(ctx context.Context, userID int64) (Profile, error) {
 	return p, nil
 }
 
-// saveProfile writes the names and the email and leaves the picture as it is.
+// saveProfile writes the names, email, time zone and quiet hours, and leaves
+// the picture as it is.
 func (s store) saveProfile(ctx context.Context, userID int64, p Profile, now time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -50,9 +55,9 @@ func (s store) saveProfile(ctx context.Context, userID int64, p Profile, now tim
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO user_profiles (user_id, first_name, last_name, email, updated_at) VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT (user_id) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email, updated_at = excluded.updated_at`,
-		userID, p.FirstName, p.LastName, p.Email, now.UTC().Format(time.RFC3339Nano)); err != nil {
+		`INSERT INTO user_profiles (user_id, first_name, last_name, email, timezone, quiet_start, quiet_end, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT (user_id) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email, timezone = excluded.timezone, quiet_start = excluded.quiet_start, quiet_end = excluded.quiet_end, updated_at = excluded.updated_at`,
+		userID, p.FirstName, p.LastName, p.Email, p.Timezone, p.QuietStart, p.QuietEnd, now.UTC().Format(time.RFC3339Nano)); err != nil {
 		return err
 	}
 	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "user_profiles", map[string]any{"user_id": userID}); err != nil {

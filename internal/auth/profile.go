@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"net/mail"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -41,9 +42,12 @@ const (
 
 // ProfileChange says what to change; a nil field is left as it is.
 type ProfileChange struct {
-	FirstName *string `json:"first_name"`
-	LastName  *string `json:"last_name"`
-	Email     *string `json:"email"`
+	FirstName  *string `json:"first_name"`
+	LastName   *string `json:"last_name"`
+	Email      *string `json:"email"`
+	Timezone   *string `json:"timezone"`
+	QuietStart *string `json:"quiet_start"`
+	QuietEnd   *string `json:"quiet_end"`
 }
 
 func cleanName(code, v string) (string, error) {
@@ -72,14 +76,50 @@ func cleanEmail(v string) (string, error) {
 	return v, nil
 }
 
+// cleanTimezone accepts an empty string (use browser/hub default) or a valid
+// IANA time zone name (excluding "Local").
+func cleanTimezone(v string) (string, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "", nil
+	}
+	if v == "Local" || v == "localtime" || strings.ContainsAny(v, "\r\n\x00") || len(v) > 64 {
+		return "", inputErr("profile_timezone_invalid", "this is not a valid IANA time zone")
+	}
+	if _, err := time.LoadLocation(v); err != nil {
+		return "", inputErr("profile_timezone_invalid", "this is not a valid IANA time zone")
+	}
+	return v, nil
+}
+
+func validHHMM(s string) bool {
+	if len(s) != 5 || s[2] != ':' {
+		return false
+	}
+	_, err := time.Parse("15:04", s)
+	return err == nil
+}
+
+func cleanQuietHours(start, end string) (string, string, error) {
+	start = strings.TrimSpace(start)
+	end = strings.TrimSpace(end)
+	if start == "" && end == "" {
+		return "", "", nil
+	}
+	if !validHHMM(start) || !validHHMM(end) || start == end {
+		return "", "", inputErr("profile_quiet_hours_invalid", "quiet hours need two different times in HH:MM format")
+	}
+	return start, end, nil
+}
+
 // Profile returns an account's profile.
 func (s *Service) Profile(ctx context.Context, user User) (Profile, error) {
 	return s.store.profile(ctx, user.ID)
 }
 
-// UpdateProfile changes the names and the email of target. by is the person who
-// asks: the account itself, or someone with users.manage (checked by the HTTP
-// layer; here only the rule that anyone else needs it again).
+// UpdateProfile changes the names, email, time zone and quiet hours of target.
+// by is the person who asks: the account itself, or someone with users.manage
+// (checked by the HTTP layer; here only the rule that anyone else needs it again).
 func (s *Service) UpdateProfile(ctx context.Context, by, target User, c ProfileChange) (Profile, error) {
 	if by.ID != target.ID && !by.Can(PermUsersManage) {
 		return Profile{}, ErrForbidden
@@ -118,6 +158,38 @@ func (s *Service) UpdateProfile(ctx context.Context, by, target User, c ProfileC
 		if v != cur.Email {
 			next.Email = v
 			changed = append(changed, "email")
+		}
+	}
+	if c.Timezone != nil {
+		v, err := cleanTimezone(*c.Timezone)
+		if err != nil {
+			return Profile{}, err
+		}
+		if v != cur.Timezone {
+			next.Timezone = v
+			changed = append(changed, "timezone")
+		}
+	}
+	if c.QuietStart != nil || c.QuietEnd != nil {
+		qs := cur.QuietStart
+		if c.QuietStart != nil {
+			qs = *c.QuietStart
+		}
+		qe := cur.QuietEnd
+		if c.QuietEnd != nil {
+			qe = *c.QuietEnd
+		}
+		qs, qe, err := cleanQuietHours(qs, qe)
+		if err != nil {
+			return Profile{}, err
+		}
+		if qs != cur.QuietStart {
+			next.QuietStart = qs
+			changed = append(changed, "quiet_start")
+		}
+		if qe != cur.QuietEnd {
+			next.QuietEnd = qe
+			changed = append(changed, "quiet_end")
 		}
 	}
 	if len(changed) == 0 {

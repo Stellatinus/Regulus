@@ -6,6 +6,7 @@ import { useCan, useSession } from "../session";
 import { errorMessage } from "../useApiList";
 import { ConfigTab } from "./ConfigTab";
 import { DatabaseMigration } from "./DatabaseMigration";
+import { formatTime } from "../time";
 
 type Translate = ReturnType<typeof useT>;
 
@@ -77,7 +78,7 @@ export function DatabaseTab() {
         {result?.kind === "error" && <Notice kind="error">{result.message}</Notice>}
         {result && !busy && (
           <Text as="p" tone="muted" role="status">
-            {t("settings.check.at", { time: result.at.toLocaleTimeString() })}
+            {t("settings.check.at", { time: formatTime(result.at) })}
           </Text>
         )}
       </Card>

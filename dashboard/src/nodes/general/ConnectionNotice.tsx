@@ -3,6 +3,7 @@ import { UninstallCommand } from "../../UninstallCommand";
 import { lastContact, statusLabel } from "../../AgentList";
 import { useT } from "../../i18n";
 import { Text } from "../../components";
+import { formatDateTime } from "../../time";
 
 // ConnectionNotice sits at the top of the page of a server that is not sending
 // live data (#436). It says the state and since when, and that what follows
@@ -15,7 +16,7 @@ export function ConnectionNotice({ agent }: { agent: Agent }) {
 
   const when = stale ? agent.last_heartbeat : (agent.last_seen_at ?? null);
   const since = when
-    ? t("servers.server.lastContactAt", { date: new Date(when).toLocaleString(), ago: lastContact(agent, t) })
+    ? t("servers.server.lastContactAt", { date: formatDateTime(when), ago: lastContact(agent, t) })
     : t("servers.list.neverConnected");
 
   let detail: string;

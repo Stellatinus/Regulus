@@ -7,6 +7,7 @@ import { countedInterfaces } from "../networkInterfaces";
 import { AgentView, NotAvailable, Waiting } from "./AgentView";
 import { metricsSummary, missing } from "../limits";
 import type { WidgetProps } from "./registry";
+import { formatDateTime } from "../time";
 
 // derive computes a value from a widget's window of reports once: the window
 // array stays the same until a report of that agent arrives, so it keys the
@@ -275,7 +276,7 @@ export function UptimeWidget(props: WidgetProps) {
         return (
           <Stat
             value={formatDuration(seconds, t)}
-            caption={since === null ? undefined : t("servers.widget.since", { date: new Date(since).toLocaleString() })}
+            caption={since === null ? undefined : t("servers.widget.since", { date: formatDateTime(since) })}
           />
         );
       }}

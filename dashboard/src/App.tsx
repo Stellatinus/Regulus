@@ -5,11 +5,14 @@ import { LiveProvider } from "./live";
 import { ResetPage } from "./ResetPage";
 import { useRoute } from "./route";
 import { Shell } from "./chrome";
+import { useDisplayZone } from "./time";
 
 const ComponentsGallery = import.meta.env.DEV ? lazy(() => import("./components/Gallery")) : null;
 
 export function App() {
   const route = useRoute();
+  // Draws the pages again when the account's time zone changes (#865).
+  useDisplayZone();
   if (import.meta.env.DEV && ComponentsGallery && route === "/components") {
     return (
       <Suspense fallback={null}>

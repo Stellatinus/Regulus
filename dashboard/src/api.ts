@@ -369,6 +369,8 @@ const HUB_ERROR_CODES = new Set([
   "username_invalid",
   "profile_name_invalid",
   "profile_email_invalid",
+  "profile_timezone_invalid",
+  "profile_quiet_hours_invalid",
   "picture_not_image",
   "picture_too_large",
   "picture_dimensions",
@@ -407,6 +409,7 @@ const HUB_ERROR_CODES = new Set([
   "update_repair_no_items",
   "update_mode_invalid",
   "update_window_required",
+  "update_timezone_invalid",
   "update_channel_invalid",
   "update_interval_invalid",
   "update_interval_locked",
@@ -1746,9 +1749,11 @@ export interface UpdateStatus {
   // server: "data_dir", the installer's units do not watch the hub's data
   // directory (#378). Install is off until `sudo regulus host-sync`.
   apply_blocked?: "data_dir" | "data_dir_unsafe";
-  // Maintenance window of the automatic mode, "HH:MM" in the hub's local time.
+  // Maintenance window of the automatic mode, "HH:MM" in window_timezone, or
+  // in the hub's local time while that is absent (#865).
   window_start?: string;
   window_end?: string;
+  window_timezone?: string;
 }
 
 export interface UpdateApplyResult {
@@ -1780,14 +1785,14 @@ export const fetchUpdates = (signal?: AbortSignal) =>
 export const saveUpdateSettings = (
   mode: UpdateMode,
   channel: UpdateChannel,
-  window?: { start: string; end: string },
+  window?: { start: string; end: string; timezone?: string },
   checkEveryMinutes?: number,
 ) =>
   request<UpdateStatus>(
     "PUT",
     "/api/updates/settings",
     mode === "automatic" && window
-      ? { mode, channel, window_start: window.start, window_end: window.end, check_every_minutes: checkEveryMinutes }
+      ? { mode, channel, window_start: window.start, window_end: window.end, window_timezone: window.timezone || undefined, check_every_minutes: checkEveryMinutes }
       : { mode, channel, check_every_minutes: checkEveryMinutes },
   );
 
@@ -3162,12 +3167,15 @@ export const removeApp = (id: string, deleteData: boolean, node?: string) =>
 
 // ---- The profile of the account (#864) ----
 
-// First name, last name, email address and whether there is a picture. All of
-// it is optional and none of it is used to sign in.
+// First name, last name, email address, time zone, quiet hours and whether
+// there is a picture. All of it is optional and none of it is used to sign in.
 export interface Profile {
   first_name: string;
   last_name: string;
   email: string;
+  timezone: string;
+  quiet_start: string;
+  quiet_end: string;
   has_picture: boolean;
   // Changes with the picture, so the page asks for the new one.
   picture_version?: number;
@@ -3179,7 +3187,7 @@ export const fetchProfile = (signal?: AbortSignal) =>
 // A changed email needs a recent proof of the password. The Account card shows
 // that confirmation in a window of its own that stays open (AccountTab), so the
 // shared one does not open by itself here.
-export const saveProfile = (change: Partial<Pick<Profile, "first_name" | "last_name" | "email">>) =>
+export const saveProfile = (change: Partial<Pick<Profile, "first_name" | "last_name" | "email" | "timezone" | "quiet_start" | "quiet_end">>) =>
   request<Profile>("PATCH", "/api/account/profile", change, undefined, false, false, true);
 
 // The picture is sent as the base64 of the file inside JSON, like every other
