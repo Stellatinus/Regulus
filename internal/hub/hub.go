@@ -130,7 +130,9 @@ type Hub struct {
 	// pluginPinsMu serializes the pins setting (#517).
 	pluginPinsMu sync.Mutex
 	// apps is the Apps page's service (internal/apps).
-	apps *apps.Service
+	apps      *apps.Service
+	appTokens *apps.TokenStore
+	appAPI    *appAPIState
 	// appsOps is the state of the runtime install of each node (#796), shared
 	// by the hub's own service and the per-request services of remote nodes.
 	appsOps      *apps.Ops
@@ -515,6 +517,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err := h.loadRollout(ctx); err != nil {
 		h.log.Warn("reading the state of the last update of the servers", "err", err)
 	}
+	h.appTokens = apps.NewTokenStore(db, store.Read)
+	h.appAPI = newAppAPIState()
+	appHandler := newAppAPIHandler(h.appTokens, h.appAPI, h.demoted.Load)
+	h.agents.appRelay = func(ctx context.Context, req *agentv1.AppRelayRequest) (*agentv1.AppRelayResponse, error) {
+		return relayAppRequest(ctx, appHandler, req)
+	}
 	return h, nil
 }
 
@@ -585,7 +593,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -853,6 +861,9 @@ type Deps struct {
 	AppsPolicy AppsPolicyStore
 	// AppsBind serves GET/PUT /api/settings/apps-bind (#988).
 	AppsBind AppsBindControl
+	// AppTokenVerifier and AppAPI serve /api/app/v1/* (#1103).
+	AppTokenVerifier AppTokenVerifier
+	AppAPI           *appAPIState
 	// AppsSource reads a public GitHub repository for an automated app
 	// (POST /api/apps/automated/analyze). May be nil: the real GitHub is used.
 	AppsSource AppsAnalyzer
@@ -1163,6 +1174,9 @@ func NewHandler(d Deps) http.Handler {
 	if d.Auth != nil {
 		d.Auth.Register(mux)
 		protected = d.Auth.Require(api)
+	}
+	if d.AppTokenVerifier != nil && d.AppAPI != nil {
+		mux.Handle("/api/app/v1/", newAppAPIHandler(d.AppTokenVerifier, d.AppAPI, d.Demoted))
 	}
 	mux.Handle("/api/", protected)
 

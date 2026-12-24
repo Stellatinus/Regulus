@@ -68,6 +68,21 @@ service AgentService {
   // matches the token, and whose delegation CSR key matches the pinned
   // key fingerprint.
   rpc PairReplication(PairReplicationRequest) returns (PairReplicationResponse);
+
+  // RelayAppCall relays an app's App API request from a remote node over the
+  // agent's outbound mTLS connection without opening an inbound port (ARCH-5, #1103).
+  rpc RelayAppCall(AppRelayRequest) returns (AppRelayResponse);
+}
+
+message AppRelayRequest {
+  string endpoint = 1; // health, logs, notifications, events
+  string bearer_token = 2;
+  bytes body = 3;
+}
+
+message AppRelayResponse {
+  int32 status_code = 1;
+  bytes body = 2;
 }
 
 // TunnelRequest is a message from the agent on a tunnel.
