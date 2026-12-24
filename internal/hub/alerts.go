@@ -3,6 +3,7 @@ package hub
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/alerts"
@@ -28,6 +29,12 @@ func (h *Hub) alertLog() alerts.Notifier {
 		h.recordAlertChange(ctx, c)
 		if h.notifier != nil {
 			h.notifier.Send(alertMessage(c))
+		}
+		switch c.Kind {
+		case alerts.Opened:
+			h.fireAutomationAlert("alert.opened", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
+		case alerts.Resolved:
+			h.fireAutomationAlert("alert.resolved", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
 		}
 		a := c.Alert
 		level := h.log.Warn

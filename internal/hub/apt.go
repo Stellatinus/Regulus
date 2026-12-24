@@ -190,6 +190,9 @@ type AptApplyOptions struct {
 	Packages map[string][]string `json:"packages,omitempty"`
 	// Confirm is the administrator's yes, after seeing the list of packages.
 	Confirm bool `json:"confirm"`
+	// fromAutomation marks a run an automation started: its end fires no
+	// job_finished trigger, so that an automation cannot feed itself.
+	fromAutomation bool
 }
 
 // AptControl is what the HTTP API needs for the packages. *Hub implements it.
@@ -260,7 +263,9 @@ type aptRunState struct {
 	// in the audit log (#711).
 	names  map[string][]string
 	cancel context.CancelFunc
-	done   chan struct{}
+	// fromAutomation is AptApplyOptions.fromAutomation.
+	fromAutomation bool
+	done           chan struct{}
 }
 
 type aptState struct {
@@ -520,6 +525,7 @@ func (h *Hub) StartAptApply(ctx context.Context, by string, opts AptApplyOptions
 	}
 	h.audit(auth.WithCode(ctx, applyStartedCode(opts.Scope), "servers", strconv.Itoa(len(chosen))), by, EventAptApplyStarted, opts.Scope, fmt.Sprintf("%d servers, %s", len(chosen), opts.Scope))
 	h.log.Info("upgrading packages", "servers", len(chosen), "scope", opts.Scope, "by", by)
+	run.fromAutomation = opts.fromAutomation
 	go func() {
 		defer close(run.done)
 		h.runApt(runCtx, run, by, func(ctx context.Context, id string) bool {
@@ -649,6 +655,9 @@ func (h *Hub) runApt(ctx context.Context, run *aptRunState, by string, one func(
 	state := run.status.State
 	h.apt.mu.Unlock()
 	h.log.Info("apt run finished", "kind", run.status.Kind, "state", state)
+	if !run.fromAutomation {
+		h.fireAutomationEvent("event.job_finished", "apt", state)
+	}
 }
 
 func (h *Hub) setApt(run *aptRunState, id, status, message, code string, kv ...string) {

@@ -23,6 +23,9 @@ var (
 	ErrExists = errors.New("an automation with this id already exists")
 	// ErrTooManyAutomations is returned when MaxAutomations would be exceeded.
 	ErrTooManyAutomations = errors.New("maximum number of automations reached")
+	// ErrChanged is returned when the automation was saved after the caller
+	// read it.
+	ErrChanged = errors.New("the automation changed; read it again")
 )
 
 // Record is one persisted automation row in the hub database (NODE-6). Owner
@@ -243,7 +246,22 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 		if n == 0 {
 			return ErrNotFound
 		}
-		return storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: s.now()}, "automations", map[string]any{"id": id})
+		opts := storage.RecordOptions{Now: s.now()}
+		// Its history and schedule slot go with it: a later automation of the
+		// same id starts clean.
+		if err := storage.RecordWhereDeletes(ctx, tx, opts, "automation_runs", []string{"id"}, `automation_id = ?`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_runs WHERE automation_id = ?`, id); err != nil {
+			return err
+		}
+		if err := storage.RecordWhereDeletes(ctx, tx, opts, "automation_schedule_state", []string{"automation_id"}, `automation_id = ?`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_schedule_state WHERE automation_id = ?`, id); err != nil {
+			return err
+		}
+		return storage.RecordRowDelete(ctx, tx, opts, "automations", map[string]any{"id": id})
 	})
 	if err != nil {
 		return fmt.Errorf("delete automation: %w", err)
