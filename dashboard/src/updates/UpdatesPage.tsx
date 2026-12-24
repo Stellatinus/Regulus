@@ -169,7 +169,7 @@ export function UpdatesPage() {
             </Notice>
           )}
           <Settings
-            key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}`}
+            key={`${status.mode}/${status.channel}/${status.window_start ?? ""}/${status.window_end ?? ""}/${status.window_timezone ?? ""}`}
             status={status}
             busy={busy}
             onCheck={() => void run(checkForUpdates)}

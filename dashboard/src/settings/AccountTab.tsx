@@ -27,8 +27,8 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(out);
 }
 
-// The browser's own time zone: the only one the dashboard can name until a
-// user can keep one (#865).
+// The browser's own time zone: what the dashboard uses while the account has
+// none (#865).
 export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 // AccountTab is "Account and security" of Settings, in the order of design V4:
@@ -177,7 +177,7 @@ export function AccountTab() {
         name={fullName || username}
         badge={<Tag variant="role">{user?.role}</Tag>}
         line={`@${username}`}
-        note={t("settings.profile.timezone", { zone: browserZone() })}
+        note={profile?.timezone ? t("settings.profile.timezoneSaved", { zone: profile.timezone }) : t("settings.profile.timezone", { zone: browserZone() })}
         actions={
           <>
             <Input ref={file} type="file" accept="image/png,image/jpeg" hidden aria-label={t("settings.profile.choosePhoto")} onChange={(e) => void choose(e.target.files?.[0])} />

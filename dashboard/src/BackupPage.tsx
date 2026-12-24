@@ -16,6 +16,7 @@ import { useCan } from "./session";
 import { errorMessage } from "./useApiList";
 import { formatBytes } from "./format";
 import { Button, Card, DetailsDialog, Field, Hint, Input, Notice, SettingRow, Switch, Table, Row } from "./components";
+import { formatDateTime } from "./time";
 
 // Over 300 lines on purpose: the download, the kept backups and the restore dialog are one
 // flow over the same file and passphrase rules.
@@ -248,10 +249,10 @@ function KeptBackups() {
         <Hint>
           {last
             ? last.ok
-              ? t("settings.backupKept.lastOk", { when: new Date(last.at).toLocaleString(), name: last.file ?? "" })
-              : t("settings.backupKept.lastFailed", { when: new Date(last.at).toLocaleString() })
+              ? t("settings.backupKept.lastOk", { when: formatDateTime(last.at), name: last.file ?? "" })
+              : t("settings.backupKept.lastFailed", { when: formatDateTime(last.at) })
             : t("settings.backupKept.never")}
-          {status.next ? " " + t("settings.backupKept.next", { when: new Date(status.next).toLocaleString() }) : ""}
+          {status.next ? " " + t("settings.backupKept.next", { when: formatDateTime(status.next) }) : ""}
         </Hint>
       </Card>
 
@@ -261,7 +262,7 @@ function KeptBackups() {
             {result.outcome === "restored"
               ? t("settings.backupKept.restored", {
                   name: result.file,
-                  made: new Date(result.backup_created_at).toLocaleString(),
+                  made: formatDateTime(result.backup_created_at),
                   previous: [result.previous_data, result.previous_schema].filter(Boolean).join(", "),
                 })
               : t("settings.backupKept.restoreFailed", { name: result.file, reason: reasonText(t, result.reason) })}
@@ -274,7 +275,7 @@ function KeptBackups() {
             rows={status.files}
             rowKey={(f) => f.name}
             columns={[
-              { key: "made", header: t("settings.backupKept.made"), title: (f) => f.name, render: (f) => new Date(f.created_at).toLocaleString() },
+              { key: "made", header: t("settings.backupKept.made"), title: (f) => f.name, render: (f) => formatDateTime(f.created_at) },
               {
                 key: "kind",
                 header: t("settings.backupKept.kind"),
@@ -358,7 +359,7 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
   const [error, setError] = useState("");
   const [restarting, setRestarting] = useState(false);
   const word = t("settings.backupKept.confirmWord");
-  const made = file ? new Date(file.created_at).toLocaleString() : "";
+  const made = file ? formatDateTime(file.created_at) : "";
 
   const restore = async () => {
     if (!file && !uploadedFile) return;

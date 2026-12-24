@@ -3,10 +3,13 @@ package roothelper
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -96,33 +99,6 @@ func TestServerRejectsUnauthorizedPeer(t *testing.T) {
 	}
 }
 
-// The refusal is read even when the helper closes before the request is sent:
-// the request here is larger than the socket buffer, so the write always fails.
-func TestClientReadsRefusalWhenWriteFails(t *testing.T) {
-	sock := filepath.Join(t.TempDir(), "helper.sock")
-	ln, err := net.Listen("unix", sock)
-	if err != nil {
-		t.Fatalf("Listen: %v", err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-	go func() {
-		conn, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		writeResponse(conn, ErrorResponse(CodePermissionDenied, "no"))
-		_ = conn.Close()
-	}()
-
-	resp, err := NewClient(sock).Call(context.Background(), "ping", "", strings.Repeat("x", 8<<20))
-	if err != nil {
-		t.Fatalf("Call: %v", err)
-	}
-	if resp.OK || resp.Code != CodePermissionDenied {
-		t.Fatalf("got ok=%v code=%q, want permission_denied", resp.OK, resp.Code)
-	}
-}
-
 func TestServerRejectsUnknownOperation(t *testing.T) {
 	uid := uint32(os.Getuid())
 	sock := startTestServer(t, Options{AllowedUIDs: []uint32{uid}}, nil)
@@ -160,5 +136,22 @@ func TestServerRejectsOversizedRequest(t *testing.T) {
 	}
 	if resp.OK || resp.Code != CodeInvalidRequest {
 		t.Fatalf("got ok=%v code=%q, want invalid_request", resp.OK, resp.Code)
+	}
+}
+
+// closedPeer is a helper that answered and closed before the request was written.
+type closedPeer struct{ answer io.Reader }
+
+func (p closedPeer) Read(b []byte) (int, error) { return p.answer.Read(b) }
+func (closedPeer) Write([]byte) (int, error)    { return 0, syscall.EPIPE }
+
+func TestExchangeKeepsTheRefusalWhenTheWriteFails(t *testing.T) {
+	refusal := `{"ok":false,"code":"helper_permission_denied"}` + "\n"
+	resp, err := exchange(closedPeer{strings.NewReader(refusal)}, []byte("{}\n"))
+	if err != nil || resp.Code != CodePermissionDenied {
+		t.Fatalf("got code=%q err=%v, want the refusal", resp.Code, err)
+	}
+	if _, err := exchange(closedPeer{strings.NewReader("")}, []byte("{}\n")); !errors.Is(err, syscall.EPIPE) {
+		t.Fatalf("got %v, want the write error when there is no answer", err)
 	}
 }

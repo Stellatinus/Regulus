@@ -23,6 +23,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`; `look="v4"` draws it as the V4 file does: actions centred, 20 px title) |
 | `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
 | `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data; `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
+| `ZoneSelect` | a `Select` of IANA time zones; the empty value means none chosen and `defaultLabel` says what is used then |
 | `SettingRow`, `Switch` | a Settings row and its on/off switch (`tone="ok"`: green when on, the V4 switch of a list row) |
 | `PickList` | a list to tick some items from: search box, shortcuts (`shortcuts`: label and the ids it ticks), clear, one ticked row per item (`items`, `selected`, `onChange`); no data, every label comes as a prop (the apt card's "choose packages") |
 | `Notice` | how a request ended: `kind` error (role alert) or success/warn/info (role status); `box`, `card`, `look` note or callout, `role` to change or drop the role |

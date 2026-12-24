@@ -4,6 +4,7 @@ import { useT } from "../i18n";
 import { Button, CopyButton, Dialog, Field, Input, Select, Card, Row } from "../components";
 import { errorMessage } from "../useApiList";
 import { roleOptions } from "./UserTable";
+import { formatDateTime } from "../time";
 
 // ResetLink shows the link of a password reset once, for the admin to hand to
 // the user.
@@ -13,7 +14,7 @@ export function ResetLink({ reset, onClose }: { reset: PasswordReset; onClose: (
 
   return (
     <Card variant="panel" role="status" aria-label={t("users.resetLink.label", { name: reset.username })} title={t("users.resetLink.label", { name: reset.username })}>
-      <p>{t("users.resetLink.text", { name: reset.username, expires: new Date(reset.expires_at).toLocaleString() })}</p>
+      <p>{t("users.resetLink.text", { name: reset.username, expires: formatDateTime(reset.expires_at) })}</p>
       <Input readOnly value={link} aria-label={t("users.resetLink.input")} onFocus={(e) => e.target.select()} />
       <Row actions as="p">
         <CopyButton text={link} label={t("users.resetLink.copy")} copiedLabel={t("users.resetLink.copied")} />

@@ -14,6 +14,7 @@ import { useSession } from "./session";
 import { formatAgo, formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { Button, EmptyState, FactList, Input, Notice, PanelBoundary, StatusBadge, Table, Text } from "./components";
+import { formatDateTime } from "./time";
 
 // Over 300 lines on purpose: one view per section of the same snapshot, all with the same
 // table and note helpers.
@@ -86,7 +87,7 @@ export function InventoryPart({ agentId }: { agentId: string }) {
           <div className="telemetry-controls">
             <span>
               {inv.collected_at
-                ? t("servers.inventory.takenAt", { when: new Date(inv.collected_at).toLocaleString(), ago: formatAgo(inv.collected_at, undefined, t) })
+                ? t("servers.inventory.takenAt", { when: formatDateTime(inv.collected_at), ago: formatAgo(inv.collected_at, undefined, t) })
                 : t("servers.inventory.never")}
             </span>
             {inv.can_refresh && (
@@ -246,7 +247,7 @@ function HardwareView({ snap }: { snap: InventorySnapshot }) {
           { name: t("servers.inventory.os"), value: dash(h.os_name) },
           { name: t("servers.inventory.kernel"), value: dash(h.kernel && `${h.kernel} (${h.arch ?? ""})`) },
           { name: t("servers.inventory.virtualization"), value: dash([h.virtualization, h.container, h.cloud].filter(Boolean).join(" · ")) },
-          { name: t("servers.inventory.boot"), value: h.boot_time ? new Date(h.boot_time).toLocaleString() : "-" },
+          { name: t("servers.inventory.boot"), value: h.boot_time ? formatDateTime(h.boot_time) : "-" },
           { name: t("servers.inventory.timezone"), value: dash([h.timezone, h.locale].filter(Boolean).join(" · ")) },
         ]}
       />
@@ -335,7 +336,7 @@ function UsersView({ snap }: { snap: InventorySnapshot }) {
           <Text mono>{x.shell}</Text>,
           (x.groups ?? []).join(", "),
           x.locked === "unknown" || !x.locked ? t("servers.inventory.lockedUnknown") : x.locked,
-          x.last_login ? `${new Date(x.last_login).toLocaleString()}${x.last_login_from ? ` · ${x.last_login_from}` : ""}` : "",
+          x.last_login ? `${formatDateTime(x.last_login)}${x.last_login_from ? ` · ${x.last_login_from}` : ""}` : "",
         ])}
       />
       <Sub>{t("servers.inventory.groups")}</Sub>
@@ -380,7 +381,7 @@ function ConfigView({ snap }: { snap: InventorySnapshot }) {
       <Rows
         head={[t("servers.inventory.col.name"), t("servers.inventory.col.schedule"), t("servers.inventory.col.user"), t("servers.inventory.col.program")]}
         rows={[
-          ...(c.timers ?? []).map((x) => [<Text mono>{x.name}</Text>, x.next ? t("servers.inventory.nextRun", { when: new Date(x.next).toLocaleString() }) : x.active, "", <Text mono>{x.unit}</Text>]),
+          ...(c.timers ?? []).map((x) => [<Text mono>{x.name}</Text>, x.next ? t("servers.inventory.nextRun", { when: formatDateTime(x.next) }) : x.active, "", <Text mono>{x.unit}</Text>]),
           ...(c.cron ?? []).map((x) => [<Text mono>{x.source}</Text>, <Text mono>{x.schedule}</Text>, x.user, <Text mono>{x.program}</Text>]),
         ]}
       />

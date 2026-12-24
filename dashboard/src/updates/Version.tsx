@@ -6,6 +6,7 @@ import { Button, Card, Notice, Text, Row } from "../components";
 import { formatIndexDetail } from "./shared";
 import { ApplyConfirm } from "./ApplyConfirm";
 import { useVersionActions } from "./useVersionActions";
+import { formatDateTime } from "../time";
 
 export function Version({
   status,
@@ -125,7 +126,7 @@ export function Version({
             <Notice kind="warn" look="note" role="alert">
               {status.succeeded_at
                 ? t("updates.version.stale", {
-                    when: new Date(status.succeeded_at).toLocaleString(),
+                    when: formatDateTime(status.succeeded_at),
                   })
                 : t("updates.version.staleNever")}
             </Notice>
