@@ -158,6 +158,14 @@ func PublicTrust(cacheDir string) TrustSource {
 // with the zero state when a fetch works again. report may be nil; it is not
 // called with the lock held.
 func PublicTrustReporting(cacheDir string, report func(TrustState)) TrustSource {
+	return trustSource(func(ctx context.Context) (*root.TrustedRoot, error) {
+		return fetchTrustedRootFunc(ctx, cacheDir)
+	}, report)
+}
+
+// trustSource keeps the root that fetch returns, and falls back to the
+// embedded snapshot while fetch has never worked.
+func trustSource(fetch func(context.Context) (*root.TrustedRoot, error), report func(TrustState)) TrustSource {
 	var (
 		mu       sync.Mutex
 		current  root.TrustedMaterial
@@ -175,7 +183,7 @@ func PublicTrustReporting(cacheDir string, report func(TrustState)) TrustSource 
 		if current != nil && time.Since(fetched) < ttl {
 			return current, nil, nil
 		}
-		tr, fetchErr := fetchTrustedRootFunc(ctx, cacheDir)
+		tr, fetchErr := fetch(ctx)
 		if fetchErr != nil {
 			if current != nil {
 				fetched = time.Now() // keep the last good one, ask again later

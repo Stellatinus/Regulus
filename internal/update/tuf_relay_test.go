@@ -2,189 +2,229 @@ package update
 
 import (
 	"context"
-	"crypto"
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
-	"github.com/sigstore/sigstore/pkg/signature"
+	"github.com/sigstore/sigstore-go/pkg/tuf"
 	"github.com/theupdateframework/go-tuf/v2/metadata"
+
+	"github.com/CodexCircle/Regulus/internal/update/tuftest"
 )
 
-// buildFakeTufRepo creates a signed TUF repository with 1.root.json -> 2.root.json
-// (key rotation) and a trusted_root.json target signed under the rotated targets key.
-// If forgeRoot2 is true, 2.root.json is signed only by an untrusted key (breaking the chain).
-func buildFakeTufRepo(t *testing.T, forgeRoot2 bool) (root1JSON []byte, files []TufFile) {
+// testMirror is a hub's mirror of a fake repository.
+func testMirror(repo *tuftest.Repo) *TufMirror {
+	return &TufMirror{Upstream: repo, BaseURL: tuftest.BaseURL, Root: repo.Root1, Floor: 1}
+}
+
+func mirrorFiles(t *testing.T, repo *tuftest.Repo) []TufFile {
 	t.Helper()
-	now := time.Now().UTC()
-	exp := now.Add(30 * 24 * time.Hour)
-
-	genKey := func() (*ecdsa.PrivateKey, *metadata.Key, signature.Signer) {
-		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			t.Fatalf("GenerateKey: %v", err)
-		}
-		mk, err := metadata.KeyFromPublicKey(&k.PublicKey)
-		if err != nil {
-			t.Fatalf("KeyFromPublicKey: %v", err)
-		}
-		s, err := signature.LoadECDSASignerVerifier(k, crypto.SHA256)
-		if err != nil {
-			t.Fatalf("LoadECDSASignerVerifier: %v", err)
-		}
-		return k, mk, s
-	}
-
-	_, root1Pub, root1Signer := genKey()
-	_, root2Pub, root2Signer := genKey()
-	_, targetsPub, targetsSigner := genKey()
-	_, snapshotPub, snapshotSigner := genKey()
-	_, tsPub, tsSigner := genKey()
-	_, roguePub, rogueSigner := genKey()
-
-	// 1.root.json (embedded in the agent binary)
-	r1 := metadata.Root(exp)
-	r1.Signed.Version = 1
-	r1.Signed.ConsistentSnapshot = false
-	for _, role := range []string{"root", "targets", "snapshot", "timestamp"} {
-		_ = r1.Signed.AddKey(root1Pub, role)
-	}
-	if _, err := r1.Sign(root1Signer); err != nil {
-		t.Fatalf("sign root1: %v", err)
-	}
-	r1Bytes, err := json.Marshal(r1)
+	files, err := testMirror(repo).Files(context.Background())
 	if err != nil {
-		t.Fatalf("marshal root1: %v", err)
+		t.Fatalf("Files: %v", err)
+	}
+	return files
+}
+
+func names(files []TufFile) map[string]bool {
+	m := map[string]bool{}
+	for _, f := range files {
+		m[f.Path] = true
+	}
+	return m
+}
+
+// A real hub has a cache under <dir>/<mirror host>/ that holds only the latest
+// root.json. The relay must not depend on it: it carries request names and
+// every N.root.json.
+func TestTufMirrorRecordsRequestNames(t *testing.T) {
+	repo := tuftest.New(t, trustedRootJSON, false)
+
+	// The same repository read with a disk cache, as the hub's own
+	// verification does.
+	cache := t.TempDir()
+	opts := tuf.DefaultOptions().WithFetcher(repo).WithRoot(repo.Root1).
+		WithRepositoryBaseURL(tuftest.BaseURL).WithCachePath(cache)
+	if _, err := root.FetchTrustedRootWithOptions(opts); err != nil {
+		t.Fatalf("hub fetch: %v", err)
 	}
 
-	// 2.root.json (rotated root: new keys for targets, snapshot, timestamp)
-	r2 := metadata.Root(exp)
-	r2.Signed.Version = 2
-	r2.Signed.ConsistentSnapshot = false
-	if forgeRoot2 {
-		_ = r2.Signed.AddKey(roguePub, "root")
-		_ = r2.Signed.AddKey(targetsPub, "targets")
-		_ = r2.Signed.AddKey(snapshotPub, "snapshot")
-		_ = r2.Signed.AddKey(tsPub, "timestamp")
-		if _, err := r2.Sign(rogueSigner); err != nil {
-			t.Fatalf("sign forged root2: %v", err)
-		}
-	} else {
-		_ = r2.Signed.AddKey(root2Pub, "root")
-		_ = r2.Signed.AddKey(targetsPub, "targets")
-		_ = r2.Signed.AddKey(snapshotPub, "snapshot")
-		_ = r2.Signed.AddKey(tsPub, "timestamp")
-		// Threshold 1: must be signed by root1 (previous root) and root2 (new root).
-		if _, err := r2.Sign(root1Signer); err != nil {
-			t.Fatalf("sign root2 with root1: %v", err)
-		}
-		if _, err := r2.Sign(root2Signer); err != nil {
-			t.Fatalf("sign root2 with root2: %v", err)
+	files := mirrorFiles(t, repo)
+	got := names(files)
+	for name := range repo.Files {
+		if !got[name] {
+			t.Errorf("relay set lacks %s (has %v)", name, got)
 		}
 	}
-	r2Bytes, err := json.Marshal(r2)
-	if err != nil {
-		t.Fatalf("marshal root2: %v", err)
+	if len(got) != len(repo.Files) {
+		t.Errorf("relay set = %v, want exactly the files of the repository", got)
 	}
+}
 
-	// Target: trusted_root.json
-	sum := sha256.Sum256(trustedRootJSON)
-	tf, err := metadata.TargetFile().FromBytes("trusted_root.json", trustedRootJSON, "sha256")
+// An agent may have an older TUF root than the hub: the roots between the
+// floor and the hub's own root are relayed too.
+func TestTufMirrorRelaysRootsOlderThanTheHubs(t *testing.T) {
+	repo := tuftest.New(t, trustedRootJSON, false)
+	hub := &TufMirror{Upstream: repo, BaseURL: tuftest.BaseURL, Root: repo.Files["2.root.json"], Floor: 1}
+	files, err := hub.Files(context.Background())
 	if err != nil {
-		t.Fatalf("TargetFile: %v", err)
+		t.Fatalf("Files: %v", err)
 	}
-	_ = sum
-	tg := metadata.Targets(exp)
-	tg.Signed.Version = 1
-	tg.Signed.Targets["trusted_root.json"] = tf
-	if _, err := tg.Sign(targetsSigner); err != nil {
-		t.Fatalf("sign targets: %v", err)
+	if !names(files)["2.root.json"] {
+		t.Fatalf("relay set lacks 2.root.json: %v", names(files))
 	}
-	tgBytes, err := json.Marshal(tg)
-	if err != nil {
-		t.Fatalf("marshal targets: %v", err)
+	if _, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, files, ""); err != nil {
+		t.Fatalf("an agent with the older root: %v", err)
 	}
+}
 
-	sn := metadata.Snapshot(exp)
-	sn.Signed.Version = 1
-	sn.Signed.Meta["targets.json"] = metadata.MetaFile(1)
-	if _, err := sn.Sign(snapshotSigner); err != nil {
-		t.Fatalf("sign snapshot: %v", err)
+func TestTufMirrorFloorIsNotAboveTheEmbeddedRoot(t *testing.T) {
+	v, err := rootVersion(tuf.DefaultRoot())
+	if err != nil || v < MinRelayRootVersion {
+		t.Fatalf("embedded root version = %d, %v; floor = %d", v, err, MinRelayRootVersion)
 	}
-	snBytes, err := json.Marshal(sn)
-	if err != nil {
-		t.Fatalf("marshal snapshot: %v", err)
-	}
+}
 
-	ts := metadata.Timestamp(exp)
-	ts.Signed.Version = 1
-	ts.Signed.Meta["snapshot.json"] = metadata.MetaFile(1)
-	if _, err := ts.Sign(tsSigner); err != nil {
-		t.Fatalf("sign timestamp: %v", err)
-	}
-	tsBytes, err := json.Marshal(ts)
-	if err != nil {
-		t.Fatalf("marshal timestamp: %v", err)
-	}
-
-	return r1Bytes, []TufFile{
-		{Path: "1.root.json", Data: r1Bytes},
-		{Path: "2.root.json", Data: r2Bytes},
-		{Path: "targets.json", Data: tgBytes},
-		{Path: "snapshot.json", Data: snBytes},
-		{Path: "timestamp.json", Data: tsBytes},
-		{Path: "targets/trusted_root.json", Data: trustedRootJSON},
+func TestTufMirrorWithoutUpstreamRelaysNothing(t *testing.T) {
+	m := testMirror(&tuftest.Repo{Root1: tuftest.New(t, trustedRootJSON, false).Root1})
+	if files, err := m.Files(context.Background()); err == nil || len(files) != 0 {
+		t.Fatalf("files = %d, err = %v", len(files), err)
 	}
 }
 
 func TestVerifyRelayedTrustedRootRotation(t *testing.T) {
-	root1, files := buildFakeTufRepo(t, false)
-	tr, err := VerifyRelayedTrustedRoot(context.Background(), root1, files, "")
-	if err != nil {
-		t.Fatalf("VerifyRelayedTrustedRoot across rotation: %v", err)
-	}
-	if tr == nil {
-		t.Fatal("expected non-nil TrustedRoot")
+	repo := tuftest.New(t, trustedRootJSON, false)
+	for name, cache := range map[string]string{"without cache": "", "with cache": t.TempDir()} {
+		for range 2 { // the second run reads the cache of the first
+			tr, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, mirrorFiles(t, repo), cache)
+			if err != nil || tr == nil {
+				t.Fatalf("%s: across rotation: %v", name, err)
+			}
+		}
 	}
 }
 
+func relayFiles(repo *tuftest.Repo) []TufFile {
+	var files []TufFile
+	for name, data := range repo.Files {
+		files = append(files, TufFile{Path: name, Data: data})
+	}
+	return files
+}
+
 func TestVerifyRelayedTrustedRootRefusesForgedChain(t *testing.T) {
-	root1, forgedFiles := buildFakeTufRepo(t, true)
-	_, err := VerifyRelayedTrustedRoot(context.Background(), root1, forgedFiles, "")
-	if err == nil {
+	repo := tuftest.New(t, trustedRootJSON, true)
+	if _, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, relayFiles(repo), ""); err == nil {
 		t.Fatal("expected forged 2.root.json not chaining from 1.root.json to be refused")
 	}
 }
 
-func TestRelayedTrustSourceFallbackWhenEmpty(t *testing.T) {
-	orig := fetchTrustedRootFunc
-	fetchTrustedRootFunc = func(context.Context, string) (*root.TrustedRoot, error) {
-		return nil, errors.New("offline")
+// A hub that replays older metadata than the agent has verified is refused.
+func TestVerifyRelayedTrustedRootRefusesRollback(t *testing.T) {
+	repo := tuftest.New(t, trustedRootJSON, false)
+	old := relayFiles(repo)
+	repo.PublishTimestamp(t, 2)
+	cache := t.TempDir()
+	if _, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, relayFiles(repo), cache); err != nil {
+		t.Fatal(err)
 	}
-	defer func() { fetchTrustedRootFunc = orig }()
+	if _, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, old, cache); err == nil {
+		t.Fatal("expected the older timestamp to be refused")
+	}
+}
 
-	var states []TrustState
-	src := RelayedTrustSource("", func(context.Context) ([]TufFile, error) {
-		return nil, nil
-	}, func(st TrustState) {
-		states = append(states, st)
-	})
+// stubDirectFetch replaces the machine's own fetch from Sigstore.
+func stubDirectFetch(t *testing.T, tr *root.TrustedRoot, err error) {
+	t.Helper()
+	orig := fetchTrustedRootFunc
+	fetchTrustedRootFunc = func(context.Context, string) (*root.TrustedRoot, error) { return tr, err }
+	t.Cleanup(func() { fetchTrustedRootFunc = orig })
+}
+
+type trustRun struct {
+	states  []TrustState
+	refused []error
+}
+
+func runTrust(t *testing.T, anchor []byte, fetch func(context.Context) ([]TufFile, error)) (trustRun, root.TrustedMaterial) {
+	t.Helper()
+	var run trustRun
+	src := RelayedTrust{
+		Root:    anchor,
+		Fetch:   fetch,
+		Report:  func(st TrustState) { run.states = append(run.states, st) },
+		Refused: func(err error) { run.refused = append(run.refused, err) },
+	}.Source()
 	mat, err := src(context.Background())
 	if err != nil {
-		t.Fatalf("RelayedTrustSource fallback: %v", err)
+		t.Fatalf("Source: %v", err)
 	}
-	if mat == nil {
-		t.Fatal("expected embedded fallback material")
+	return run, mat
+}
+
+func TestRelayedTrustUsesTheHubWhenOffline(t *testing.T) {
+	stubDirectFetch(t, nil, errors.New("offline"))
+	repo := tuftest.New(t, trustedRootJSON, false)
+	run, mat := runTrust(t, repo.Root1, func(context.Context) ([]TufFile, error) { return relayFiles(repo), nil })
+	if mat == nil || len(run.states) != 0 || len(run.refused) != 0 {
+		t.Fatalf("material = %v, run = %+v", mat, run)
 	}
-	if len(states) != 1 || !states[0].Embedded {
-		t.Fatalf("expected Embedded=true fallback state, got %+v", states)
+}
+
+// A machine that reaches Sigstore takes the root from Sigstore: a hub could
+// otherwise hold it back on an older, not yet expired, set of metadata.
+func TestRelayedTrustPrefersTheMachinesOwnFetch(t *testing.T) {
+	direct, err := root.NewTrustedRootFromJSON(trustedRootJSON)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stubDirectFetch(t, direct, nil)
+	asked := false
+	_, mat := runTrust(t, nil, func(context.Context) ([]TufFile, error) { asked = true; return nil, nil })
+	if asked || mat != root.TrustedMaterial(direct) {
+		t.Fatalf("hub asked = %v, material = %v", asked, mat)
+	}
+}
+
+func TestRelayedTrustFallsBack(t *testing.T) {
+	forged := tuftest.New(t, trustedRootJSON, true)
+	oversized := []TufFile{{Path: "timestamp.json", Data: make([]byte, MaxTufFileBytes+1)}}
+	cases := map[string]struct {
+		files   []TufFile
+		err     error
+		refused bool
+	}{
+		"nothing to relay": {},
+		"old hub":          {err: errors.New("unimplemented"), refused: true},
+		"forged chain":     {files: relayFiles(forged), refused: true},
+		"over the bounds":  {files: oversized, refused: true},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			stubDirectFetch(t, nil, errors.New("offline"))
+			run, mat := runTrust(t, forged.Root1, func(context.Context) ([]TufFile, error) { return c.files, c.err })
+			if mat == nil || len(run.states) != 1 || !run.states[0].Embedded {
+				t.Fatalf("material = %v, states = %+v", mat, run.states)
+			}
+			if got := len(run.refused) > 0; got != c.refused {
+				t.Fatalf("refused = %v", run.refused)
+			}
+		})
+	}
+}
+
+func TestRelayFetcherServesExactNamesOnly(t *testing.T) {
+	f, err := NewRelayFetcher([]TufFile{{Path: "targets/abc.trusted_root.json", Data: []byte("{}")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.DownloadFile(relayBaseURL+"/targets/abc.trusted_root.json", 10, 0); err != nil {
+		t.Fatal(err)
+	}
+	var missing *metadata.ErrDownloadHTTP
+	if _, err := f.DownloadFile(relayBaseURL+"/abc.trusted_root.json", 10, 0); !errors.As(err, &missing) {
+		t.Fatalf("err = %v, want 404", err)
 	}
 }
 

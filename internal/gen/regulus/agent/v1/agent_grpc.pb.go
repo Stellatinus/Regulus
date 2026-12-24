@@ -89,9 +89,11 @@ type AgentServiceClient interface {
 	// matches the token, and whose delegation CSR key matches the pinned
 	// key fingerprint.
 	PairReplication(ctx context.Context, in *PairReplicationRequest, opts ...grpc.CallOption) (*PairReplicationResponse, error)
-	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
-	// so offline agents can verify root rotations against their embedded TUF root
-	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+	// FetchTufMetadata relays the Sigstore TUF metadata the hub fetched, under
+	// the names a TUF client requests, so offline agents can verify root
+	// rotations against their embedded TUF root (#363, decision 0214). At most 64
+	// files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
+	// hub answers UNIMPLEMENTED.
 	FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error)
 }
 
@@ -223,9 +225,11 @@ type AgentServiceServer interface {
 	// matches the token, and whose delegation CSR key matches the pinned
 	// key fingerprint.
 	PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error)
-	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
-	// so offline agents can verify root rotations against their embedded TUF root
-	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+	// FetchTufMetadata relays the Sigstore TUF metadata the hub fetched, under
+	// the names a TUF client requests, so offline agents can verify root
+	// rotations against their embedded TUF root (#363, decision 0214). At most 64
+	// files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
+	// hub answers UNIMPLEMENTED.
 	FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
