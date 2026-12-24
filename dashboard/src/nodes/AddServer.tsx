@@ -5,6 +5,7 @@ import { useRoster } from "../live";
 import { Button, Notice, FactList, Field, Input, Select, Text, Card } from "../components";
 import { errorMessage, useApiList } from "../useApiList";
 import { CommandBox, PendingTokens } from "./PendingTokens";
+import { formatDateTime } from "../time";
 
 const RELEASES_URL = "https://github.com/Stellatinus/Regulus/releases";
 
@@ -145,8 +146,8 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
           </p>
           <p>
             {grant.hub_version
-              ? t("servers.add.instructionsVersion", { version: grant.hub_version, expires: new Date(grant.expires_at).toLocaleString() })
-              : t("servers.add.instructions", { expires: new Date(grant.expires_at).toLocaleString() })}
+              ? t("servers.add.instructionsVersion", { version: grant.hub_version, expires: formatDateTime(grant.expires_at) })
+              : t("servers.add.instructions", { expires: formatDateTime(grant.expires_at) })}
           </p>
           <CommandBox label={t("servers.add.installCommand")} copyLabel={t("servers.add.copyInstall")} command={installCommand(grant, host)} wrap />
           <Text as="p" tone="muted">
@@ -157,7 +158,7 @@ export function AddServer({ onAdded, onClose }: { onAdded: () => void; onClose: 
           <FactList
             items={[
               { key: "hub", name: t("servers.add.hubAddress"), value: <code>{host}:{grant.agent_port}</code> },
-              { key: "expires", name: t("servers.add.expires"), value: new Date(grant.expires_at).toLocaleString() },
+              { key: "expires", name: t("servers.add.expires"), value: formatDateTime(grant.expires_at) },
               { key: "fingerprint", name: t("servers.add.fingerprint"), value: <code>{grant.ca_fingerprint}</code> },
             ]}
           />

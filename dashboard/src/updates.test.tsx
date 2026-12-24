@@ -1161,6 +1161,50 @@ describe("UpdatesPage", () => {
     );
   });
 
+  it("sends the time zone chosen for the maintenance window", async () => {
+    const calls = mockHub({
+      "GET /api/updates": [{ data: { ...base, apply_enabled: true } }],
+      "PUT /api/updates/settings": [
+        {
+          data: {
+            ...base,
+            apply_enabled: true,
+            mode: "automatic",
+            window_start: "02:30",
+            window_end: "04:00",
+          },
+        },
+      ],
+    });
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("switch", { name: "Download updates automatically" }),
+    );
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Apply updates automatically" }),
+    );
+    const from = screen.getByLabelText("Window starts");
+    const to = screen.getByLabelText("Window ends");
+    fireEvent.change(from, { target: { value: "02:30" } });
+    fireEvent.change(to, { target: { value: "04:00" } });
+    await userEvent.selectOptions(screen.getByLabelText("Time zone of the window"), "Asia/Tokyo");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: "PUT",
+        path: "/api/updates/settings",
+        body: {
+          mode: "automatic",
+          channel: "stable",
+          window_start: "02:30",
+          window_end: "04:00",
+          window_timezone: "Asia/Tokyo",
+          check_every_minutes: 360,
+        },
+      }),
+    );
+  });
+
   it("does not offer the automatic mode where installing is not set up", async () => {
     mockHub({ "GET /api/updates": [{ data: base }] });
     renderPage();

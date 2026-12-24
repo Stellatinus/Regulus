@@ -54,6 +54,7 @@ import {
   SecurityMeter,
   SegmentedTabs,
   Select,
+  ZoneSelect,
   SelectBox,
   SettingRow,
   Stack,
@@ -135,7 +136,7 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
   },
   {
     name: "Controls",
-    exports: ["Input", "Select", "Textarea", "Checkbox", "Radio"],
+    exports: ["Input", "Select", "Textarea", "Checkbox", "Radio", "ZoneSelect"],
     render: () => (
       <FormGrid>
         <Field label="Input" id="ex-input">
@@ -143,6 +144,9 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
         </Field>
         <Field label="Input (invalid)" id="ex-input-err" error="Invalid value">
           <Input id="ex-input-err" aria-invalid="true" defaultValue="bad" />
+        </Field>
+        <Field label="Time zone" id="ex-zone">
+          <ZoneSelect id="ex-zone" value="" defaultLabel="Not chosen" onChange={noop} />
         </Field>
         <Field label="Select" id="ex-select">
           <Select id="ex-select" options={[{ value: "a", label: "Alpha" }, { value: "b", label: "Beta" }]} />

@@ -185,6 +185,7 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 | `Box`, `Row`, `Stack` | spacing and placing, instead of inline styles |
 | `Text`, `Dot`, `Hint` | a toned or monospace piece of text, its coloured dot, the grey line under a control |
 | `Field`, `FormGrid`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | every form |
+| `ZoneSelect` | choosing a time zone |
 | `SettingRow`, `Switch`, `PickList` | a Settings row, an on/off, ticking items of a list |
 | `Notice`, `Availability`, `SecurityMeter` | how a request ended or what to know; why a feature is off or locked; the security state line |
 | `StatusBadge`, `Tag` | every badge; a label on a piece of the interface (soon, locked) |

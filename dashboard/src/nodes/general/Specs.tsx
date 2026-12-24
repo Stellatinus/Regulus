@@ -7,6 +7,7 @@ import { useT } from "../../i18n";
 import { useLiveAgent } from "../../live";
 import type { Translator } from "../../widgets/registry";
 import { Button, CopyIconButton, Text } from "../../components";
+import { formatDate } from "../../time";
 
 // The parts of the identity panel (#800): a small switch above it splits what
 // would be one long list.
@@ -99,7 +100,7 @@ export function Specs({ agent, online, loadAvg, section = "overview" }: { agent:
 // certificateEnd says when an agent's certificate ends (#245).
 export function certificateEnd(notAfter: string | undefined, t: Translator): string {
   if (!notAfter) return t("servers.fact.certificateUnknown");
-  const date = new Date(notAfter).toLocaleDateString();
+  const date = formatDate(notAfter);
   const days = daysLeft(notAfter);
   return days < 0 ? t("servers.fact.certificateEnded", { date }) : t("servers.fact.certificateIn", { date, days });
 }
