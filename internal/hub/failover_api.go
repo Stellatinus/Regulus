@@ -1,7 +1,9 @@
 package hub
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -11,8 +13,8 @@ import (
 // FailoverControl serves the failover status and manual override API (#1088).
 type FailoverControl interface {
 	FailoverStatus(now time.Time) (FailoverStatus, bool)
-	FailoverManualOverride(now time.Time, actor string) (FailoverDecision, bool)
-	FailoverClearUnstable(now time.Time, actor string) bool
+	FailoverManualOverride(ctx context.Context, now time.Time, actor string) (FailoverDecision, bool)
+	FailoverClearUnstable(ctx context.Context, now time.Time, actor string) bool
 }
 
 // FailoverStatus returns the current failover detector snapshot.
@@ -24,23 +26,27 @@ func (h *Hub) FailoverStatus(now time.Time) (FailoverStatus, bool) {
 }
 
 // FailoverManualOverride forces activation on this redundant hub after step-up.
-func (h *Hub) FailoverManualOverride(now time.Time, actor string) (FailoverDecision, bool) {
-	if h == nil || h.failover == nil {
-		return FailoverDecision{Reason: "not_available", At: now}, false
+// Any other role is refused (decision 0108, section 3).
+func (h *Hub) FailoverManualOverride(ctx context.Context, now time.Time, actor string) (FailoverDecision, bool) {
+	refuse := func(target, reason string, term uint64) (FailoverDecision, bool) {
+		h.auditFailover(ctx, actor, "failover_override_refused", target, fmt.Sprintf("reason=%s term=%d", reason, term))
+		return FailoverDecision{Reason: reason, NewTerm: term, At: now}, false
 	}
-	dec, ok := h.failover.ManualOverride(now, actor)
-	if ok {
-		h.applyFailoverActivation(dec)
+	if h.failover == nil {
+		return refuse("", "not_available", 0)
 	}
-	return dec, ok
+	if !h.isRedundantHub() {
+		return refuse(h.failover.hubID, "not_redundant_hub", h.failover.State().Term)
+	}
+	return h.failover.ManualOverride(ctx, now, actor)
 }
 
 // FailoverClearUnstable clears the unstable flapping state on this hub.
-func (h *Hub) FailoverClearUnstable(now time.Time, actor string) bool {
+func (h *Hub) FailoverClearUnstable(ctx context.Context, now time.Time, actor string) bool {
 	if h == nil || h.failover == nil {
 		return false
 	}
-	return h.failover.ClearUnstable(now, actor)
+	return h.failover.ClearUnstable(ctx, now, actor)
 }
 
 type failoverAPI struct {
@@ -71,10 +77,14 @@ func (a failoverAPI) override(w http.ResponseWriter, r *http.Request) {
 	if u, ok := auth.UserFrom(r.Context()); ok {
 		actor = u.Username
 	}
-	dec, ok := a.ctrl.FailoverManualOverride(time.Now().UTC(), actor)
+	dec, ok := a.ctrl.FailoverManualOverride(r.Context(), time.Now().UTC(), actor)
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if !ok {
+	switch {
+	case ok:
+	case dec.Reason == "term_not_saved":
+		w.WriteHeader(http.StatusInternalServerError)
+	default:
 		w.WriteHeader(http.StatusConflict)
 	}
 	_ = json.NewEncoder(w).Encode(dec)
@@ -89,7 +99,7 @@ func (a failoverAPI) clearUnstable(w http.ResponseWriter, r *http.Request) {
 	if u, ok := auth.UserFrom(r.Context()); ok {
 		actor = u.Username
 	}
-	if !a.ctrl.FailoverClearUnstable(time.Now().UTC(), actor) {
+	if !a.ctrl.FailoverClearUnstable(r.Context(), time.Now().UTC(), actor) {
 		http.Error(w, "could not persist failover state", http.StatusInternalServerError)
 		return
 	}

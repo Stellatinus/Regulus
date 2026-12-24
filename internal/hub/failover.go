@@ -3,23 +3,23 @@ package hub
 // The activation rule of the redundant hub, policy B (#1088,
 // docs/decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md).
 //
-// It is the rule only and it is NOT WIRED: nothing in the hub builds a
-// FailoverDetector, so no hub activates, fences or accepts an override through
-// it, and no route, metric or screen speaks of it. Whoever wires it must:
-//   - call RecordAgentReport only with the agent id of the authenticated
-//     connection, for a report whose signature and freshness were verified (a
-//     replayed report would otherwise count as a new one, and any higher term
-//     fences this hub for good);
-//   - give it a save function that writes FailoverState atomically to disk
-//     (NODE-6), and load that state back at start;
-//   - have fencing (#1089) and the harness (#1090) in place first.
+// The hub builds a FailoverDetector when the node has a stable hub identity
+// (failover_wiring.go), but detection is NOT wired: nothing in production calls
+// RecordReplicationPing or FailoverReportVerifier, and the agent protocol has no
+// report yet. Whoever wires it must call RecordAgentReport only with the agent
+// id of the authenticated connection, for a report whose signature and
+// freshness were verified (any higher term fences this hub for good), and have
+// fencing (#1089) and the harness (#1090) in place first.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
 	"sync"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/auth"
 )
 
 // maxFailoverReports bounds the reports kept in memory (ENG-6). Over it a new
@@ -110,19 +110,23 @@ type FailoverStatus struct {
 // FailoverDetector tracks the redundant hub's channel health, the agents'
 // unreachable reports, the hold-down and the Policy B majority rule.
 type FailoverDetector struct {
-	mu           sync.Mutex
-	cfg          FailoverConfig
-	hubID        string
-	st           FailoverState
-	save         func(FailoverState) error
+	mu    sync.Mutex
+	cfg   FailoverConfig
+	hubID string
+	st    FailoverState
+	save  func(FailoverState) error
+	// commit, if set, persists a term change instead of save.
+	commit       func(prev, next FailoverState) error
 	outageStart  time.Time
 	reports      map[string]time.Time // agent id -> received at
 	voters       int
 	refusedLower uint64
 	conflicts    uint64
 	lastDecision *FailoverDecision
+	// conflictAudited keeps one audit entry per term (ENG-6).
+	conflictAudited bool
 
-	onAudit  func(event, detail string)
+	onAudit  func(ctx context.Context, actor, event, detail string)
 	onNotify func(reason string, term uint64, yes, total int)
 }
 
@@ -139,7 +143,7 @@ func NewFailoverDetector(hubID string, st FailoverState, cfg FailoverConfig, sav
 }
 
 // SetHooks sets optional audit and notification callbacks on the detector.
-func (d *FailoverDetector) SetHooks(onAudit func(event, detail string), onNotify func(reason string, term uint64, yes, total int)) {
+func (d *FailoverDetector) SetHooks(onAudit func(ctx context.Context, actor, event, detail string), onNotify func(reason string, term uint64, yes, total int)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.onAudit = onAudit
@@ -166,8 +170,10 @@ func (d *FailoverDetector) RecordChannelFailure(now time.Time) {
 
 // RecordAgentReport records that an agent cannot reach the active hub. A report
 // with a lower term is refused and counted; one with a higher term fences this
-// hub (NODE-2). The caller authenticates and verifies the report first.
-func (d *FailoverDetector) RecordAgentReport(agentID string, term uint64, now time.Time) bool {
+// hub (NODE-2). One at this term that names another active hub is a conflict: it
+// is recorded and the agent does not count (decision 0108, section 1). The
+// caller authenticates and verifies the report first.
+func (d *FailoverDetector) RecordAgentReport(agentID, observedHubID string, term uint64, now time.Time) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if agentID == "" {
@@ -179,6 +185,15 @@ func (d *FailoverDetector) RecordAgentReport(agentID string, term uint64, now ti
 	}
 	if term > d.st.Term {
 		d.fence(term)
+		return false
+	}
+	if d.st.ActiveHubID != "" && observedHubID != d.st.ActiveHubID {
+		d.conflicts++
+		delete(d.reports, agentID)
+		if !d.conflictAudited {
+			d.conflictAudited = true
+			d.audit("failover_conflict", fmt.Sprintf("term=%d agent=%s", term, agentID))
+		}
 		return false
 	}
 	if _, known := d.reports[agentID]; !known && len(d.reports) >= maxFailoverReports {
@@ -312,11 +327,12 @@ func (d *FailoverDetector) Evaluate(now time.Time, registeredAgents []string) Fa
 	detail := fmt.Sprintf("reason=%s term=%d yes=%d total=%d", reason, d.st.Term, yes, total)
 	if dec.Activated {
 		d.audit("failover_activated", detail)
+		d.notify("activated", d.st.Term, yes, total)
 		return dec
 	}
 	d.audit("failover_standby", detail)
-	if ownFailed && reason != "collecting_reports" && d.onNotify != nil {
-		d.onNotify(reason, d.st.Term, yes, total)
+	if ownFailed && reason != "collecting_reports" {
+		d.notify(reason, d.st.Term, yes, total)
 	}
 	return dec
 }
@@ -349,31 +365,47 @@ func (d *FailoverDetector) raise(now time.Time) bool {
 		next.Unstable = true
 	}
 
-	if d.save(next) != nil {
+	var err error
+	if d.commit != nil {
+		err = d.commit(d.st, next)
+	} else {
+		err = d.save(next)
+	}
+	if err != nil {
 		return false
 	}
 	d.st = next
+	d.conflictAudited = false
 	d.outageStart = time.Time{}
 	clear(d.reports)
 	if next.Unstable && !wasUnstable {
 		d.audit("failover_unstable", fmt.Sprintf("term=%d changes=%d", next.Term, len(kept)))
-		if d.onNotify != nil {
-			d.onNotify("unstable", next.Term, 0, d.voters)
-		}
+		d.notify("unstable", next.Term, 0, d.voters)
 	}
 	return true
 }
 
+// audit records what the detector did by itself.
 func (d *FailoverDetector) audit(event, detail string) {
+	d.auditAs(context.Background(), auth.SystemActor, event, detail)
+}
+
+func (d *FailoverDetector) auditAs(ctx context.Context, actor, event, detail string) {
 	if d.onAudit != nil {
-		d.onAudit(event, detail)
+		d.onAudit(ctx, actor, event, detail)
+	}
+}
+
+func (d *FailoverDetector) notify(reason string, term uint64, yes, total int) {
+	if d.onNotify != nil {
+		d.onNotify(reason, term, yes, total)
 	}
 }
 
 // ManualOverride activates by raising the term, ignoring hold-down and majority
 // but never a higher term already seen (NODE-2). The caller does the step-up
 // (SEC-4).
-func (d *FailoverDetector) ManualOverride(now time.Time, actor string) (FailoverDecision, bool) {
+func (d *FailoverDetector) ManualOverride(ctx context.Context, now time.Time, actor string) (FailoverDecision, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	var reason string
@@ -394,13 +426,16 @@ func (d *FailoverDetector) ManualOverride(now time.Time, actor string) (Failover
 	if ok {
 		event = "failover_manual_override"
 	}
-	d.audit(event, fmt.Sprintf("actor=%s reason=%s term=%d", actor, reason, d.st.Term))
+	d.auditAs(ctx, actor, event, fmt.Sprintf("reason=%s term=%d", reason, d.st.Term))
+	if ok {
+		d.notify(reason, d.st.Term, 0, 0)
+	}
 	return dec, ok
 }
 
 // ClearUnstable clears the flapping-unstable flag so automatic failover can
 // resume once the administrator has resolved the underlying fault.
-func (d *FailoverDetector) ClearUnstable(now time.Time, actor string) bool {
+func (d *FailoverDetector) ClearUnstable(ctx context.Context, now time.Time, actor string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.st.Unstable {
@@ -413,7 +448,7 @@ func (d *FailoverDetector) ClearUnstable(now time.Time, actor string) bool {
 		return false
 	}
 	d.st = next
-	d.audit("failover_unstable_cleared", fmt.Sprintf("actor=%s term=%d at=%s", actor, next.Term, now.UTC().Format(time.RFC3339)))
+	d.auditAs(ctx, actor, "failover_unstable_cleared", fmt.Sprintf("term=%d at=%s", next.Term, now.UTC().Format(time.RFC3339)))
 	return true
 }
 

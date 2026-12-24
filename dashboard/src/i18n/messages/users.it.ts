@@ -475,4 +475,5 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.failover_override_refused": "attivazione manuale del failover rifiutata",
   "users.event.failover_unstable": "failover sospeso per oscillazioni ripetute",
   "users.event.failover_unstable_cleared": "sospensione per oscillazioni del failover rimossa",
+  "users.event.failover_conflict": "segnalazione con hub in conflitto durante il failover",
 };

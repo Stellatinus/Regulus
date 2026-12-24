@@ -461,4 +461,5 @@ export const users = {
   "users.event.failover_override_refused": "manual failover override refused",
   "users.event.failover_unstable": "failover paused due to flapping",
   "users.event.failover_unstable_cleared": "failover flapping pause cleared",
+  "users.event.failover_conflict": "conflicting hub report during failover",
 } as const;

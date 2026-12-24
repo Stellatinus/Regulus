@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -44,14 +45,14 @@ func TestFailoverFlappingControl(t *testing.T) {
 		return nil
 	})
 	var audited []string
-	d.SetHooks(func(ev, _ string) { audited = append(audited, ev) }, nil)
+	d.SetHooks(func(_ context.Context, _, ev, _ string) { audited = append(audited, ev) }, nil)
 
 	// Trigger 3 term changes within FlapWindow (> FlapLimit=2).
 	for i := 0; i < 3; i++ {
 		d.mu.Lock()
 		d.st.ActiveHubID = "hub1" // simulate another hub taking over between changes
 		d.mu.Unlock()
-		if _, ok := d.ManualOverride(failoverT0.Add(time.Duration(i)*time.Minute), "admin"); !ok {
+		if _, ok := d.ManualOverride(context.Background(), failoverT0.Add(time.Duration(i)*time.Minute), "admin"); !ok {
 			t.Fatalf("override %d refused", i)
 		}
 	}
@@ -65,15 +66,15 @@ func TestFailoverFlappingControl(t *testing.T) {
 	d.st.ActiveHubID = "hub1"
 	d.mu.Unlock()
 	d.RecordChannelFailure(failoverT0.Add(10 * time.Minute))
-	d.RecordAgentReport("a1", d.State().Term, failoverT0.Add(11*time.Minute))
-	d.RecordAgentReport("a2", d.State().Term, failoverT0.Add(11*time.Minute))
+	d.RecordAgentReport("a1", "hub1", d.State().Term, failoverT0.Add(11*time.Minute))
+	d.RecordAgentReport("a2", "hub1", d.State().Term, failoverT0.Add(11*time.Minute))
 	dec := d.Evaluate(failoverT0.Add(20*time.Minute), failoverAgents)
 	if dec.Activated || dec.Reason != "unstable" {
 		t.Fatalf("expected unstable standby, got %+v", dec)
 	}
 
 	// ClearUnstable allows automatic activation again.
-	if !d.ClearUnstable(failoverT0.Add(21*time.Minute), "admin") {
+	if !d.ClearUnstable(context.Background(), failoverT0.Add(21*time.Minute), "admin") {
 		t.Fatal("ClearUnstable failed")
 	}
 	if d.Status(failoverT0.Add(21 * time.Minute)).Unstable {
@@ -193,10 +194,10 @@ func (s stubFailoverControl) FailoverStatus(now time.Time) (FailoverStatus, bool
 	return s.d.Status(now), true
 }
 
-func (s stubFailoverControl) FailoverManualOverride(now time.Time, actor string) (FailoverDecision, bool) {
-	return s.d.ManualOverride(now, actor)
+func (s stubFailoverControl) FailoverManualOverride(ctx context.Context, now time.Time, actor string) (FailoverDecision, bool) {
+	return s.d.ManualOverride(ctx, now, actor)
 }
 
-func (s stubFailoverControl) FailoverClearUnstable(now time.Time, actor string) bool {
-	return s.d.ClearUnstable(now, actor)
+func (s stubFailoverControl) FailoverClearUnstable(ctx context.Context, now time.Time, actor string) bool {
+	return s.d.ClearUnstable(ctx, now, actor)
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/noderole"
+	"github.com/CodexCircle/Regulus/internal/notify"
 )
 
 const (
@@ -152,7 +153,8 @@ func SignFailoverReport(r *SignedFailoverReport, key crypto.Signer) error {
 // FailoverReportVerifier verifies signature, freshness, and replay protection
 // before forwarding an agent report to FailoverDetector.
 type FailoverReportVerifier struct {
-	mu     sync.Mutex
+	mu sync.Mutex
+	// nonces maps a seen nonce to when its timestamp stops being accepted.
 	nonces map[string]time.Time
 }
 
@@ -189,9 +191,8 @@ func (v *FailoverReportVerifier) VerifyAndRecord(d *FailoverDetector, authAgentI
 		return errors.New("replayed report nonce")
 	}
 	if len(v.nonces) >= maxFailoverNonces {
-		cutoff := now.Add(-maxReportClockSkew)
-		for k, t := range v.nonces {
-			if t.Before(cutoff) {
+		for k, expires := range v.nonces {
+			if now.After(expires) {
 				delete(v.nonces, k)
 			}
 		}
@@ -200,10 +201,10 @@ func (v *FailoverReportVerifier) VerifyAndRecord(d *FailoverDetector, authAgentI
 			return errors.New("failover nonce cache full")
 		}
 	}
-	v.nonces[nonceKey] = now
+	v.nonces[nonceKey] = ts.Add(maxReportClockSkew)
 	v.mu.Unlock()
 
-	d.RecordAgentReport(authAgentID, report.Term, now)
+	d.RecordAgentReport(authAgentID, report.ObservedHubID, report.Term, now)
 	return nil
 }
 
@@ -237,33 +238,46 @@ func hubFailoverConfig(cfg config.FailoverConfig) FailoverConfig {
 	}.withDefaults()
 }
 
+// initFailover builds the detector. Without a stable, persisted hub identity
+// that is not the active hub's, failover stays disabled (SEC-1).
 func (h *Hub) initFailover() error {
+	node, ok, err := noderole.NewStore(h.cfg.DataDir).Load()
+	if err != nil {
+		if h.log != nil {
+			h.log.Warn("failover disabled: cannot read the node state", "err", err)
+		}
+		return nil
+	}
+	self := node.SelfHubID
+	if !ok || self == "" || self == h.hubID() {
+		if node.Role == noderole.RoleHubRedundant && h.log != nil {
+			h.log.Warn("failover disabled: this redundant hub has no identity of its own in " + noderole.StateFileName)
+		}
+		return nil
+	}
 	st, err := LoadFailoverState(h.cfg.DataDir)
 	if err != nil {
 		return err
 	}
-	roleSt, ok, err := noderole.NewStore(h.cfg.DataDir).Load()
-	if err == nil && ok {
-		if roleSt.Term > st.Term {
-			st.Term = roleSt.Term
-		}
-		if roleSt.ActiveHubID != "" && st.ActiveHubID == "" {
-			st.ActiveHubID = roleSt.ActiveHubID
-		}
+	// The node state is written first on a term change, so it wins.
+	if node.Term >= st.Term && node.ActiveHubID != "" {
+		st.ActiveHubID = node.ActiveHubID
 	}
-	hubID := h.localHubID()
-	d := NewFailoverDetector(hubID, st, hubFailoverConfig(h.cfg.Failover), func(next FailoverState) error {
-		return SaveFailoverState(h.cfg.DataDir, next)
-	})
+	st.Term = max(st.Term, node.Term)
+
+	save := func(next FailoverState) error { return SaveFailoverState(h.cfg.DataDir, next) }
+	d := NewFailoverDetector(self, st, hubFailoverConfig(h.cfg.Failover), save)
+	d.commit = h.commitFailover
 	d.SetHooks(
-		func(event, detail string) {
-			if h.auth != nil {
-				h.auth.Record(context.Background(), "", event, hubID, detail)
-			}
+		func(ctx context.Context, actor, event, detail string) {
+			h.auditFailover(ctx, actor, event, self, detail)
 		},
 		func(reason string, term uint64, yes, total int) {
 			if h.log != nil {
-				h.log.Warn("failover standby notification", "reason", reason, "term", term, "yes", yes, "total", total)
+				h.log.Warn("failover notification", "reason", reason, "term", term, "yes", yes, "total", total)
+			}
+			if h.notifier != nil {
+				h.notifier.Send(failoverNotification(reason, term, yes, total))
 			}
 		},
 	)
@@ -272,21 +286,57 @@ func (h *Hub) initFailover() error {
 	return nil
 }
 
-func (h *Hub) localHubID() string {
-	if st, ok, err := noderole.NewStore(h.cfg.DataDir).Load(); err == nil && ok {
-		for _, ep := range st.Hubs {
-			if ep.ID != "" && st.ActiveHubID != ep.ID {
-				return ep.ID
-			}
-		}
-		if st.ActiveHubID != "" && st.Role == noderole.RoleHub {
-			return st.ActiveHubID
-		}
+func (h *Hub) auditFailover(ctx context.Context, actor, event, target, detail string) {
+	if h.auth != nil {
+		// The entry outlives a request that was canceled.
+		h.auth.Record(context.WithoutCancel(ctx), actor, event, target, detail)
 	}
-	if h.cfg.DataDir != "" {
-		return filepath.Base(h.cfg.DataDir)
+}
+
+// failoverNotification is the out-of-band message of a failover decision.
+func failoverNotification(reason string, term uint64, yes, total int) notify.Message {
+	en, it := "Reason: "+reason+".", "Motivo: "+reason+"."
+	if total > 0 {
+		en += fmt.Sprintf(" Nodes reporting the active hub unreachable: %d of %d.", yes, total)
+		it += fmt.Sprintf(" Nodi che segnalano l'hub attivo irraggiungibile: %d su %d.", yes, total)
 	}
-	return "hub"
+	return notify.FailoverMessage("failover."+reason, term, en, it)
+}
+
+func (h *Hub) isRedundantHub() bool {
+	st, ok, err := noderole.NewStore(h.cfg.DataDir).Load()
+	return err == nil && ok && st.Role == noderole.RoleHubRedundant
+}
+
+// commitFailover persists a term change: the node state (transition T7) and then
+// failover-state.json. If either write fails the activation fails, and the node
+// state is put back, so that the two do not diverge.
+func (h *Hub) commitFailover(_, next FailoverState) (err error) {
+	defer func() {
+		if err != nil && h.log != nil {
+			h.log.Error("cannot persist the failover activation", "err", err)
+		}
+	}()
+	store := noderole.NewStore(h.cfg.DataDir)
+	prev, ok, err := store.Load()
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errors.New("no node state record")
+	}
+	node, err := noderole.CheckTransition(prev, noderole.TransitionRequest{Transition: noderole.T7, Term: next.Term, PureHub: prev.PureHub})
+	if err != nil {
+		return err
+	}
+	node.ActiveHubID = next.ActiveHubID
+	if err := store.Save(node); err != nil {
+		return err
+	}
+	if err := SaveFailoverState(h.cfg.DataDir, next); err != nil {
+		return errors.Join(err, store.Save(prev))
+	}
+	return nil
 }
 
 // RecordReplicationPing records the outcome of a replication channel ping on a
@@ -306,8 +356,7 @@ func (h *Hub) RecordReplicationPing(ctx context.Context, ok bool, remoteTerm uin
 	}
 	h.failover.RecordChannelFailure(now)
 
-	roleSt, hasRole, _ := noderole.NewStore(h.cfg.DataDir).Load()
-	if hasRole && roleSt.Role != noderole.RoleHubRedundant {
+	if !h.isRedundantHub() {
 		return FailoverDecision{NewTerm: h.failover.State().Term, Reason: "not_redundant_hub", At: now}
 	}
 
@@ -321,30 +370,5 @@ func (h *Hub) RecordReplicationPing(ctx context.Context, ok bool, remoteTerm uin
 			}
 		}
 	}
-	dec := h.failover.Evaluate(now, registered)
-	if dec.Activated {
-		h.applyFailoverActivation(dec)
-	}
-	return dec
-}
-
-func (h *Hub) applyFailoverActivation(dec FailoverDecision) {
-	if !dec.Activated || h.cfg.DataDir == "" {
-		return
-	}
-	store := noderole.NewStore(h.cfg.DataDir)
-	st, ok, err := store.Load()
-	if err != nil {
-		return
-	}
-	if !ok {
-		st = noderole.State{}
-	}
-	st.Role = noderole.RoleHub
-	st.ReadOnly = false
-	st.Term = dec.NewTerm
-	st.ActiveHubID = h.failover.hubID
-	if err := store.Save(st); err != nil && h.log != nil {
-		h.log.Error("persist failover activation into node-state", "err", err)
-	}
+	return h.failover.Evaluate(now, registered)
 }

@@ -155,7 +155,7 @@ type Hub struct {
 	agentKeepalive agentKeepalive
 	// agentServerTune, if set, registers more services on the agent listener
 	// before it serves (tests: a dummy unary call, #244).
-	agentServerTune func(*grpc.Server)
+	agentServerTune  func(*grpc.Server)
 	promotionTokens  *promotionTokenStore
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
