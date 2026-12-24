@@ -1,15 +1,18 @@
 # Automation designer
 
-**Status: the editor is built and locked (alpha). The hub has the version 1 model, its validator and an API that stores drafts (#1167); the hub runs enabled automations (#1168, not run on a real machine); the editor on that API is design (#476, #803).** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
+**Status: the editor uses the hub's API (#1172): drafts are saved on the hub, enabled with a password check, simulated by the hub and their runs listed. The hub runs enabled automations (#1168). Neither has run on a real machine.** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
 
-## What exists today, and what does not
+## What the dashboard does
 
-| | |
-|---|---|
-| **Exists** | The list and the visual editor in the dashboard (`dashboard/src/AutomationsPage.tsx`, `dashboard/src/automations/`, the pieces in `dashboard/src/components/Flow.tsx`), behind the *Automations* switch of Settings (off by default). They write a **draft** of the version 1 definition below and keep it **in this browser** (`localStorage`, key `regulus.automations.v1`). A **dry run** in the browser simulates the trigger, the condition and the requirements from the list of nodes the dashboard already has, and prints the plan. On the hub (#1167): the model and the validator in Go (`internal/automation`), `regulus automation check <file>`, drafts stored in the hub database and replicated, [their API](http-api.md#automations-1167), the permissions `automations.read` and `automations.manage`, and the audit events `automation_saved` and `automation_deleted`. |
-| **Does not exist** | The runtime (nothing watches a trigger, nothing acts), the editor using the hub's API, enabling and its step-up, the hub's dry run, the history of runs, the audit events of enabling and running, and the check of an owner's permissions at run time. |
+The list and the editor (`dashboard/src/AutomationsPage.tsx`, `dashboard/src/automations/`), behind the *Automations* switch of Settings (off by default), work on [the hub's API](http-api.md#automations-1167).
 
-So, by UX-2 and UX-3: the page carries an **Alpha: drafts only** label and a notice on every screen, a draft **cannot be switched on** (the switch is drawn, disabled, with its reason), the "Last run" of a card says *none, nothing runs yet*, and the dry run says it is a simulation that executes, starts, stops and sends nothing. Nothing in the dashboard says or implies that an automation ran.
+- **Saving** stores a draft on the hub. A save the hub refuses shows its reason in the editor. **Editing an enabled automation switches it off**: the editor says so before saving, and it is enabled again from the list.
+- **Enabling** shows what the automation does (trigger, steps in order, permissions) and whose rights its runs use (the **owner**, who saved it last: not who enables it), asks to confirm and asks for the password (step-up). The request names the record that was shown, so one saved again meanwhile is refused. A trigger the hub has no source for (`event.app_update_available`) is marked and cannot be switched on. The section is shown to who holds `automations.read`, the switch to who holds `automations.manage`.
+- **Dry run** comes from the hub, for a new draft too. When the hub cannot answer it is a simulation in the browser, and the report says so and why.
+- **Runs:** each card shows its last run (*loading* and *not available* are not *never*); the history lists each run with its trigger, outcome and steps, with the reason of a step that did not happen.
+- **Drafts of an earlier release**, kept in the browser (`localStorage`, key `regulus.automations.v1`), can be imported. Each is sent on its own; one the hub already has counts as imported, one it refuses stays in the browser and can be reviewed and saved. Forgetting them asks first. The browser does not know who wrote them: they are saved under the account that imports them.
+
+Not verified on a real machine.
 
 ## Who runs an automation
 
@@ -111,35 +114,35 @@ How the hub does it today (#1168):
 - **Enabling an automation, and every modification of an enabled one, needs a recent proof of the password (step-up)**, and never passes with an API token (SEC-4, SEC-5; maintainer, 2026-12-14). Reading a list and running a dry run do not.
 - **Every action** also needs the permission of the same action done by hand, held by the automation's **owner** at the time of each run (SEC-5): an owner who loses a permission makes its automations fail at that step, they do not keep working with the old right.
 - An automation (one made here, or one from the store) **declares what it touches** and an administrator approves it when enabling it (ECO-4); an automation from the store passes the same validator as one made here and is never more permitted (ECO-1, ECO-4).
-- **The server decides** (SEC-10): the editor hiding or locking something is a help, the hub refuses on its own. Who sees the section: it is shown to those who hold `settings.view` and have switched the feature on; a viewer does not see it (UX-3).
+- **The server decides** (SEC-10): the editor hiding or locking something is a help, the hub refuses on its own. Who sees the section: it is shown to those who hold `automations.read` and have switched the feature on; a viewer does not see it (UX-3).
 
 ## Dry run (the maintainer's decision of 2026-12-14)
 
 A dry run **simulates the evaluation of the trigger and the condition, verifies `requires`, and prints the plan of the actions without executing**. It starts nothing, stops nothing, sends nothing, changes nothing on a node and writes no audit entry of a run (it did nothing). It is offered on a draft and on an enabled automation, with the permission to see automations.
 
-- **Today (browser):** the page does it from what it has (the list of nodes, the clock) and says so. For anything it cannot see (the state of an app, a service, a container) it prints **not reported**, never *ok* (UX-2). The result is a list of **checks** (each with a word, never colour alone: *ok*, *check*, *fails*, *not reported*) and the **plan**, in order, including the start of a required thing and the stop that `keep` adds at the end.
-- **With the runtime (not built):** the same report from the hub (`POST /api/automations/{id}/dry-run`), which knows what is really on, and the dashboard stops simulating.
+- **The hub** makes the report (`POST /api/automations/{id}/dry-run`, with the definition in the body for one not saved).
+- **The browser** makes it when the hub cannot answer, from what it has (the list of nodes, the clock), and says so. For anything it cannot see (the state of an app, a service, a container) it prints **not reported**, never *ok* (UX-2). Either way the result is a list of **checks** (each with a word, never colour alone: *ok*, *check*, *fails*, *not reported*) and the **plan**, in order, including the start of a required thing and the stop that `keep` adds at the end.
 
 ## History of runs and the audit entry of each run
 
 - **A run** is the record of one firing: the automation and the version of its definition, what fired it (`schedule`, `alert` with its id, `event`), when it started and ended, the outcome (`ok`, `failed`, `skipped` by a condition, `refused` by a missing permission) and one line per step with a result code. It never holds the content of a message or of an output. History is **bounded** (for example the last 200 runs of an automation and 90 days: ENG-6), and the cut is said where it is shown.
 - **Audit:** `automation_saved`, `automation_enabled`, `automation_disabled`, `automation_deleted` (who, which automation, the **names** of the fields changed), and `automation_run` for **every execution**, with the trigger, the actions done and the outcome, as the owner (SEC-4, SEC-12). A refused run is audited too.
-- The list shows the **last run** from this record; until the runtime exists it says *none, nothing runs yet*.
+- The list shows the **last run** from this record.
 
 ## What the editor shows when
 
-A person who may use it always sees the whole editor, the locked switch included, with the reason (UX-3). The page tells what a real run will need in the panel **When it can run**: the status (*a draft: it cannot be enabled yet*), the password check, the audit, and the permissions its actions need (computed from the actions chosen).
+A person who may manage automations sees the editor and the switch; who may only read sees the list, the dry run and the history (UX-3). The editor's panel **When it can run** tells the status, the password check, the audit, and the permissions its actions need (computed from the actions chosen).
 
 ## The look matched to the file
 
-The list and the editor are made of components from `dashboard/src/components/`, in V4's own measures: `FlowCard`, `FlowStrip`, `FlowChip`, `FlowCanvas`, `FlowNode`, `FlowConnector`, `EditorShell`, `EditorPanel`, `EditorBar`, `StepCard`, and variants of existing ones (`PageHeader look="v4"`, `Switch tone="ok"`, `StatusBadge variant="soft"`, `Button variant="action-danger"`, `EmptyState title`). Colours come only from the theme tokens, so Regulus Dark, Obsidian OLED, Slate, light and system follow; the V4 hues that already had a token use it (amber, violet, rose, green inks, `--chart-amber`, `--accent-mesh`, `--chart-ram`, `--ok`), and the one colour with none, the dotted board of the flow canvas, got two tokens with a value per theme: `--canvas` and `--canvas-dot` ([design-system.md](design-system.md), "Colours outside the base tokens").
+The list and the editor are made of components from `dashboard/src/components/`, in V4's own measures: `FlowCard`, `FlowStrip`, `FlowChip`, `FlowCanvas`, `FlowNode`, `FlowConnector`, `EditorShell`, `EditorPanel`, `EditorBar`, `StepCard`, and variants of existing ones (`PageHeader look="v4"`, `Switch tone="ok"`, `StatusBadge variant="pill"`, `StatusList`, `Button variant="action-danger"`, `EmptyState title`). Colours come only from the theme tokens, so Regulus Dark, Obsidian OLED, Slate, light and system follow; the V4 hues that already had a token use it (amber, violet, rose, green inks, `--chart-amber`, `--accent-mesh`, `--chart-ram`, `--ok`), and the one colour with none, the dotted board of the flow canvas, got two tokens with a value per theme: `--canvas` and `--canvas-dot` ([design-system.md](design-system.md), "Colours outside the base tokens").
 
 What differs from the file, and why:
 
 | Difference | Why |
 |---|---|
-| A notice on every screen and an *Alpha: drafts only* tag; "Last run" says none; the switch is locked; the "Esegui Test" button is a *Dry run* that executes nothing | UX-2, UX-3: the file's mock runs things, the dashboard cannot |
-| The source badge of a card says *Draft* (the file: *Store* or *Personalizzata*) and the last-run line is `--faint` where the file's `--text-muted` is dimmer | no store yet; `--faint` is the lightened grey that passes 4.5:1 (#571, UX-6) |
+| "Esegui Test" is a *Dry run* that executes nothing | UX-2: the file's mock runs things, a dry run does not |
+| The badge of a card says *Draft* or *Enabled* (the file: *Store* or *Personalizzata*) and the last-run line is `--faint` where the file's `--text-muted` is dimmer | no store yet; `--faint` is the lightened grey that passes 4.5:1 (#571, UX-6) |
 | Extra panels: requirements (with policy), a dry run, *When it can run*; trigger families as groups; the trigger's parameter fields | the maintainer's decision of 2026-12-14 and #803 add them; the file has none |
 | The file's step cards have no labels; here each field has an accessible name (`aria-label`) and no visible label, so the look is the file's | UX-6 |
 | The select arrow is the dashboard's own, drawn in the token colour; the file uses the browser's | the dashboard's one form look (#848) |
@@ -149,7 +152,7 @@ What differs from the file, and why:
 ## Not verified
 
 - The look was compared with the file in a browser (Chromium, headless) at 1440 px and 390 px in the four dark and light looks, and the computed measures (size, padding, radius, colour) of the matching elements were compared by script (the report is in the pull request). **No person has looked at it, no real device or screen reader has been used**: a standalone `[Test]` issue is opened after the development issue is closed, never together with it. What it will ask: look at the page beside `docs/design-system/regulus-console-v4.html` at 1440 px and 390 px in the four looks; make, edit, simulate and delete a draft; use it by keyboard, with a screen reader and with reduced motion; switch to Italian.
-- Nothing here ran against a hub with the runtime, because there is none. The model, the audit events, the history and the hub dry run are design.
+- The page on the hub's API has been tested against mocked answers only: no real hub, no real machine.
 
 ## Implementation issues
 

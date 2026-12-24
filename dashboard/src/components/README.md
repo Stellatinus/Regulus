@@ -17,6 +17,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `PanelBoundary` | keep an error inside one panel |
 | `useMediaQuery`, `NARROW` | follow a media query |
 | `icons` | the inline icon set |
+| `StatusList` | lines that each start with a word on a badge (the checks of a dry run, the history of runs); `items` with `tone`, `word` and optional quiet `details` |
 
 | `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, action-danger, cta, bare (the caller's class draws it); `size` short, mini, icon; `tone` rose; `busy` |
 | `Card` | a block with a title: `title`, `description`, `variant` plain or ruled (Settings) or panel (the bordered group of the console's pages, `actions` at the right of the title), `stack`, `as` section/div/form |

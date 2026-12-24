@@ -11,7 +11,7 @@ A script or a cron job uses an [API token](api-tokens.md): `Authorization: Beare
 
 ## Automations (#1167)
 
-The [version 1 automation model](automations-designer.md#the-model-version-1). The hub runs the enabled ones (#1168); the editor does not use this API yet. A saved definition is always stored with `enabled: false`: only `enable` turns it on.
+The [version 1 automation model](automations-designer.md#the-model-version-1). The hub runs the enabled ones (#1168); the editor uses it (#1172). A saved definition is always stored with `enabled: false`: only `enable` turns it on.
 
 | Route | Needs | Answer |
 |---|---|---|

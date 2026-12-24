@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Agent } from "../api";
 import rawCases from "../../../internal/automation/testdata/v1_cases.json?raw";
-import { ACTIONS, ALERT_CONDITIONS, TRIGGERS, blankAutomation, dryRun, insideWindow, isCron, isTime, needsStepUpPermissions, parseAutomation, problems, type Automation, type DryWords } from "./model";
+import { ACTIONS, ALERT_CONDITIONS, TRIGGERS, blankAutomation, dryRun, insideWindow, isCron, isTime, needsStepUpPermissions, parseAutomation, problems, type Automation, type DryWords, normalizeAutomation, triggerAvailable } from "./model";
 
-const words: DryWords = { node: (id) => (id === "all" ? "all nodes" : id), kind: (k) => k };
+const words: DryWords = { node: (id) => (id === "all" ? "all nodes" : id), kind: (k) => k, trigger: (k) => k };
 const agent = (id: string, status: Agent["status"], role = "agent"): Agent => ({ id, status, role, version: "1", connected_at: null, last_heartbeat: null, metrics_at: null, uptime_seconds: null });
 
 const draft = (over: Partial<Automation> = {}): Automation => ({ ...blankAutomation("x"), ...over });
@@ -43,12 +43,16 @@ describe("the automation model, version 1", () => {
     const a = blankAutomation("");
     expect(a.enabled).toBe(false);
     expect(a.version).toBe(1);
+    expect(problems(a)).toEqual(["name", "detail"]);
+    expect(problems({ ...a, name: "n" })).toEqual(["detail"]);
+    a.actions = [{ ...a.actions[0], detail: "hi" }];
     expect(problems(a)).toEqual(["name"]);
     expect(problems({ ...a, name: "n", trigger: { kind: "schedule.cron", param: "no" } })).toEqual(["cron"]);
     expect(problems({ ...a, name: "n", condition: { kind: "time_window", from: "08:00" } })).toEqual(["window"]);
     expect(problems({ ...a, name: "n", requires: [{ node: "local", kind: "app", name: " ", whenOff: "start" }] })).toEqual(["requires"]);
     expect(problems({ ...a, name: "n", actions: [{ kind: "app.start", node: "local", name: "", detail: "" }] })).toEqual(["actionName"]);
-    expect(problems({ ...a, name: "n" })).toEqual([]);
+    expect(problems({ ...a, name: "n", actions: [{ kind: "node.updates", node: "", name: "", detail: "" }] })).toEqual(["actionNode"]);
+    expect(problems({ ...a, name: "n", actions: [{ kind: "notify", node: "", name: "", detail: "hi" }] })).toEqual([]);
   });
 
   it("lists the permissions its actions need once each", () => {
@@ -105,5 +109,24 @@ describe("the dry run (decision of 2026-12-14)", () => {
     const run = dryRun(a, null, words, now);
     expect(run.checks.filter((c) => c.key === "automations.dry.nodesUnknown")).toHaveLength(2);
     expect(run.checks.every((c) => c.status !== "ok" || c.key.startsWith("automations.dry.alert"))).toBe(true);
+  });
+});
+
+describe("round trip with the hub (#1286)", () => {
+  it("reads back unchanged what the hub returns without its empty fields", () => {
+    const a = blankAutomation("n");
+    a.actions = [{ kind: "notify", node: "", name: "", detail: "hi" }, { kind: "node.updates", node: "all", name: "", detail: "" }];
+    const hub = JSON.parse(JSON.stringify(a, (k, v: unknown) => (v === "" || (k === "requires" && Array.isArray(v) && v.length === 0) ? undefined : v))) as typeof a;
+    expect(hub.requires).toBeUndefined();
+    expect(normalizeAutomation(hub)).toEqual(a);
+  });
+
+  it("refuses what the hub's bounds refuse", () => {
+    const a = blankAutomation("n");
+    a.actions = [{ kind: "app.start", node: "local", name: "\u{1F600}".repeat(40), detail: "" }];
+    expect(problems(a)).toEqual(["length"]);
+    a.actions = Array.from({ length: 33 }, () => ({ kind: "notify" as const, node: "", name: "", detail: "x" }));
+    expect(problems(a)).toEqual(["count"]);
+    expect(triggerAvailable("event.app_update_available")).toBe(false);
   });
 });
