@@ -59,6 +59,7 @@ import {
   SettingRow,
   Stack,
   StatusBadge,
+  StatusList,
   StepCard,
   Switch,
   Table,
@@ -185,7 +186,7 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
   },
   {
     name: "Notice, StatusBadge & Tag",
-    exports: ["Notice", "StatusBadge", "Tag"],
+    exports: ["Notice", "StatusBadge", "StatusList", "Tag"],
     render: () => (
       <div style={{ display: "grid", gap: 8 }}>
         <Notice kind="info" box>Info notice</Notice>
@@ -196,6 +197,7 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
           <StatusBadge state="ok">Connected</StatusBadge>
           <StatusBadge state="warn">Stale</StatusBadge>
           <StatusBadge state="offline">Offline</StatusBadge>
+          <StatusList items={[{ key: 1, tone: "ok", word: "ok", children: "Trigger checked", details: ["Step 1"] }]} />
           <Tag variant="lock">Locked</Tag>
         </div>
       </div>

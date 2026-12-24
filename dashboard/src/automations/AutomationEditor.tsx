@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { dryRunAutomation, type AutomationDryRunReport } from "../api";
+import { dryRunAutomation } from "../api";
 import {
   Button,
   DialogActions,
@@ -21,6 +21,7 @@ import {
 } from "../components";
 import { useT, type MessageKey } from "../i18n";
 import { DryRunReport } from "./DryRunReport";
+import { automationErrorText } from "./errors";
 import {
   ACTIONS,
   ALERT_CONDITIONS,
@@ -35,8 +36,10 @@ import {
   blankRequire,
   defaultParam,
   dryRun,
+  fromHubReport,
   needsStepUpPermissions,
   problems,
+  type DryRun,
   type ActionDef,
   type Automation,
   type ConditionKind,
@@ -51,13 +54,14 @@ const FORM_ID = "automation-editor-form";
 
 // The visual editor (V4 "Editor Visuale Automazioni"): the fields at the left, the flow at the
 // right. It writes a version 1 definition (docs/automations-designer.md) saved to the hub.
-export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation; isNew: boolean; onSave: (a: Automation) => void | Promise<void>; onCancel: () => void }) {
+// `error` is how the last save ended, when the hub refused it.
+export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, onCancel }: { draft: Automation; isNew: boolean; busy?: boolean; error?: string | null; onSave: (a: Automation) => void | Promise<void>; onCancel: () => void }) {
   const t = useT();
   const { agents, nodeName, words, options } = useNodes();
   const [d, setD] = useState<Automation>(initial);
   const [tried, setTried] = useState(false);
-  const [hubDry, setHubDry] = useState<AutomationDryRunReport | null>(null);
-  const [ran, setRan] = useState(false);
+  // The last dry run, and the definition it was made from: an edit hides it.
+  const [dry, setDry] = useState<{ def: Automation; report: DryRun; fromHub?: boolean; error?: string } | null>(null);
   const bad = problems(d);
   const err = (key: string, text: MessageKey) => (tried && bad.includes(key) ? t(text) : undefined);
 
@@ -73,20 +77,14 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
   };
 
   const runDry = () => {
-    if (!isNew) {
-      dryRunAutomation(d.id, d)
-        .then((rep) => {
-          setHubDry(rep);
-          setRan(true);
-        })
-        .catch(() => {
-          setHubDry(null);
-          setRan(true);
-        });
+    const def = d;
+    if (isNew) {
+      setDry({ def, report: dryRun(def, agents, words) });
       return;
     }
-    setHubDry(null);
-    setRan(true);
+    dryRunAutomation(def.id, def)
+      .then((rep) => setDry({ def, report: fromHubReport(rep, words), fromHub: true }))
+      .catch((err) => setDry({ def, report: dryRun(def, agents, words), error: automationErrorText(t, err) }));
   };
 
   const alertLabel = (id: string) => t(ALERT_CONDITIONS.find((c) => c.id === id)?.label ?? "automations.alertCondition.any");
@@ -115,12 +113,18 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
             <Button variant="action" onClick={onCancel}>
               {t("automations.editor.cancel")}
             </Button>
-            <Button variant="cta" type="submit" form={FORM_ID}>
+            <Button variant="cta" type="submit" form={FORM_ID} busy={busy}>
               {t("automations.editor.save")}
             </Button>
           </DialogActions>
         }
       />
+      {!isNew && initial.enabled && (
+        <Notice kind="warn" box>
+          {t("automations.editor.disablesWarning")}
+        </Notice>
+      )}
+      {error && <Notice kind="error">{error}</Notice>}
       {tried && bad.length > 0 && <Notice kind="error">{t("automations.editor.problems")}</Notice>}
       <EditorShell id={FORM_ID} onSubmit={submit}>
         <EditorPanel>
@@ -257,7 +261,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
                         aria-label={t("automations.editor.actionNode", { n: i + 1 })}
                         value={x.node}
                         onChange={(e) => setAction(i, { node: e.target.value })}
-                        options={[{ value: "", label: t("automations.editor.sameNode") }, ...options(x.node)]}
+                        options={[{ value: "", label: t("automations.editor.chooseNode") }, { value: "all", label: t("automations.editor.allNodes") }, ...options(x.node)]}
                       />
                     )}
                     {o.needsName && (
@@ -275,13 +279,16 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
                 )}
                 <Input
                   aria-label={t("automations.editor.detail", { n: i + 1 })}
-                  placeholder={t("automations.editor.detailPlaceholder")}
+                  placeholder={t(x.kind === "notify" ? "automations.editor.messagePlaceholder" : "automations.editor.detailPlaceholder")}
+                  aria-invalid={tried && x.kind === "notify" && !x.detail.trim() ? true : undefined}
                   value={x.detail}
                   onChange={(e) => setAction(i, { detail: e.target.value })}
                   maxLength={200}
                   autoComplete="off"
                 />
                 {tried && o.needsName && !x.name.trim() && <Notice kind="error">{t("automations.editor.err.appName")}</Notice>}
+                {tried && o.needsNode && !x.node && <Notice kind="error">{t("automations.editor.err.actionNode")}</Notice>}
+                {tried && x.kind === "notify" && !x.detail.trim() && <Notice kind="error">{t("automations.editor.err.message")}</Notice>}
                 {o.permission && <Hint>{t("automations.editor.permission", { permission: o.permission })}</Hint>}
               </StepCard>
             );
@@ -323,7 +330,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
               }
             />
             <Hint>{t("automations.dry.note")}</Hint>
-            {ran && <DryRunReport run={(hubDry as unknown as ReturnType<typeof dryRun>) ?? dryRun(d, agents, words)} />}
+            {dry?.def === d && <DryRunReport run={dry.report} fromHub={dry.fromHub} error={dry.error} />}
           </EditorPanel>
 
           <EditorPanel>

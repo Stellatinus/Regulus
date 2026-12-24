@@ -11,7 +11,7 @@ A script or a cron job uses an [API token](api-tokens.md): `Authorization: Beare
 
 ## Automations (#1167)
 
-Drafts of the [version 1 automation model](automations-designer.md#the-model-version-1). Nothing runs them yet, and the editor does not use this API yet. A draft is always stored with `enabled: false`.
+Drafts of the [version 1 automation model](automations-designer.md#the-model-version-1). The editor uses this API (#1172). A draft is always stored with `enabled: false`.
 
 | Route | Needs | Answer |
 |---|---|---|

@@ -229,10 +229,14 @@ describe("Services", () => {
 });
 
 describe("the automation designer", () => {
-  function setupHub(initial: Automation[] = []) {
+  // The hub leaves empty fields out of what it returns (Go's omitempty).
+  const asHub = (def: Automation) =>
+    JSON.parse(JSON.stringify(def, (key, value: unknown) => (value === "" || (key === "requires" && Array.isArray(value) && value.length === 0) ? undefined : value))) as Automation;
+
+  function setupHub(initial: Automation[] = [], extra: Record<string, Handler> = {}) {
     let items = initial.map((d) => ({ definition: d, owner: "admin", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }));
     mockHub({
-      "GET /api/automations": () => ({ data: { automations: items } }),
+      "GET /api/automations": () => ({ data: { automations: items.map((x) => ({ ...x, definition: asHub(x.definition) })) } }),
       "POST /api/automations": ({ body }) => {
         const def = { ...(body as Automation), enabled: false };
         items = [{ definition: def, owner: "admin", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }, ...items];
@@ -269,6 +273,7 @@ describe("the automation designer", () => {
       "GET /api/automations/*/runs": () => ({
         data: { runs: [] },
       }),
+      ...extra,
     });
   }
 
@@ -294,6 +299,8 @@ describe("the automation designer", () => {
     await user.click(screen.getByRole("button", { name: /Add an action/ }));
     await user.selectOptions(screen.getByLabelText("Action 2"), "Start an app");
     await user.type(screen.getByLabelText("App name 2"), "indexer");
+    await user.type(screen.getByLabelText("Parameters of action 1"), "node is offline");
+    await user.selectOptions(screen.getByLabelText("On node 2"), "all");
     await user.click(screen.getByRole("button", { name: "Save the draft" }));
 
     const card = await screen.findByRole("article", { name: "Offline alert" });
@@ -319,7 +326,7 @@ describe("the automation designer", () => {
 
     // Delete.
     await user.click(screen.getByRole("button", { name: "Delete Alert" }));
-    await user.click(screen.getByRole("button", { name: "Delete the draft" }));
+    await user.click(screen.getByRole("button", { name: "Delete the automation" }));
     expect(await screen.findByText("No automation yet")).toBeInTheDocument();
   });
 
@@ -349,6 +356,79 @@ describe("the automation designer", () => {
     expect(screen.getByRole("button", { name: "Remove step 1" })).toBeInTheDocument();
   });
 
+  const stored = (over: Partial<Automation>): Automation => ({ version: 1, id: "a1", name: "Nightly", enabled: false, node: "all", trigger: { kind: "schedule.daily", param: "03:00" }, condition: { kind: "always" }, requires: [], actions: [{ kind: "notify", node: "", name: "", detail: "done" }], ...over });
+
+  it("shows why the hub refused a save, in the editor", async () => {
+    setupHub([], { "POST /api/automations": () => ({ status: 409, data: { code: "too_many_automations", error: "maximum number of automations reached" } }) });
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await screen.findByText("No automation yet");
+    await user.click(screen.getByRole("button", { name: /New automation/ }));
+    await user.type(screen.getByLabelText("Parameters of action 1"), "hello");
+    await user.click(screen.getByRole("button", { name: "Save the draft" }));
+    expect(await screen.findByText(/as many automations as it can/)).toBeInTheDocument();
+  });
+
+  it("warns that saving an enabled automation switches it off, and hides a stale dry run", async () => {
+    setupHub([stored({ enabled: true })]);
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(await screen.findByRole("button", { name: "Edit Nightly" }));
+    expect(screen.getByText(/switches it off/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Simulate" }));
+    expect(await screen.findByText("Checked by the hub.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Automation name"), "!");
+    expect(screen.queryByText("Checked by the hub.")).toBeNull();
+  });
+
+  it("says when a dry run is only the browser's, and shows the steps of a run", async () => {
+    setupHub([stored({})], {
+      "POST /api/automations/*/dry-run": () => ({ status: 500, data: { error: "boom" } }),
+      "GET /api/automations/*/runs": () => ({ data: { runs: [{ id: "r1", automation_id: "a1", version: 1, owner: "ana", trigger_kind: "alert.opened", outcome: "refused", steps: [{ kind: "node.updates", target: "n1", result: "refused", code: "permission_denied" }], started_at: now, ended_at: now }] } }),
+    });
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(await screen.findByRole("button", { name: "Dry run of Nightly" }));
+    expect(await screen.findByText(/The hub could not run the dry run \(boom\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: "Run history of Nightly" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/An alert opens/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Apply package updates on a node · n1 · refused · missing permission/)).toBeInTheDocument();
+  });
+
+  it("does not claim there is no automation when the list cannot be read", async () => {
+    setupHub([], { "GET /api/automations": () => ({ status: 500, data: { error: "boom" } }) });
+    renderAs(<AutomationsPage />);
+    expect(await screen.findByText("boom")).toBeInTheDocument();
+    expect(screen.queryByText("No automation yet")).toBeNull();
+  });
+
+  it("imports each draft on its own, keeps the refused ones and asks before forgetting them", async () => {
+    window.localStorage.setItem("regulus.automations.v1", JSON.stringify([stored({ id: "has", name: "Has" }), stored({ id: "bad", name: "Bad" }), stored({ id: "new", name: "Fresh" })]));
+    const sent: string[] = [];
+    setupHub([], {
+      "POST /api/automations": ({ body }) => {
+        const id = (body as Automation).id;
+        sent.push(id);
+        if (id === "has") return { status: 409, data: { code: "automation_exists", error: "exists" } };
+        if (id === "bad") return { status: 400, data: { code: "missing_detail", error: "x" } };
+        return { data: {} };
+      },
+    });
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(await screen.findByRole("button", { name: "Import to hub" }));
+    expect(await screen.findByText(/1 draft\(s\) were not imported/)).toBeInTheDocument();
+    expect(sent).toEqual(["has", "bad", "new"]);
+    expect(loadAutomations().map((a) => a.id)).toEqual(["bad"]);
+    expect(screen.getByRole("button", { name: "Review Bad" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Forget local drafts" }));
+    expect(loadAutomations()).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Delete the local drafts" }));
+    expect(loadAutomations()).toEqual([]);
+  });
+
   it("opens a hub dry run and imports local drafts", async () => {
     window.localStorage.setItem(
       "regulus.automations.v1",
@@ -357,7 +437,7 @@ describe("the automation designer", () => {
     setupHub();
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
-    expect(await screen.findByText(/1 draft\(s\) saved in this browser/)).toBeInTheDocument();
+    expect(await screen.findByText(/1 draft\(s\) kept in this browser/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Import to hub" }));
     expect(await screen.findByRole("article", { name: "Nightly" })).toBeInTheDocument();
     expect(loadAutomations()).toEqual([]);

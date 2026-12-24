@@ -74,6 +74,7 @@
 @import "./responsive.css";
 @import "../components/Availability.css";
 @import "../components/Flow.css";
+@import "../components/StatusList.css";
 @import "../ServicesPage.css";
 @import "../components/SegmentedTabs.css";
 @import "../components/Catalog.css";

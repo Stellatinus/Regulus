@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  apiErrorText,
+  ApiError,
   createAutomation,
   deleteAutomation,
   disableAutomation,
@@ -9,12 +9,13 @@ import {
   fetchAutomationRuns,
   fetchAutomations,
   updateAutomation,
-  type AutomationDryRunReport,
   type AutomationRecord,
   type AutomationRun,
 } from "./api";
 import { AutomationEditor } from "./automations/AutomationEditor";
 import { DryRunReport } from "./automations/DryRunReport";
+import { automationErrorText } from "./automations/errors";
+import { RunHistory } from "./automations/RunHistory";
 import {
   ACTIONS,
   ALERT_CONDITIONS,
@@ -23,10 +24,13 @@ import {
   actionOption,
   blankAutomation,
   dryRun,
+  fromHubReport,
   loadAutomations,
   needsStepUpPermissions,
+  normalizeAutomation,
   saveAutomations,
   type Automation,
+  type DryRun,
 } from "./automations/model";
 import { useNodes } from "./automations/useNodes";
 import { useT } from "./i18n";
@@ -42,7 +46,6 @@ import {
   FlowChip,
   FlowList,
   FlowStrip,
-  Hint,
   Notice,
   PageHeader,
   StatusBadge,
@@ -60,44 +63,52 @@ export function AutomationsPage() {
   const canManage = useCan("automations.manage");
   const { agents, nodeName, words } = useNodes();
   const [records, setRecords] = useState<AutomationRecord<Automation>[]>([]);
-  const [lastRuns, setLastRuns] = useState<Record<string, AutomationRun | null>>({});
+  // Per automation: missing while it is being read, null when it never ran.
+  const [lastRuns, setLastRuns] = useState<Record<string, AutomationRun | null | "unavailable">>({});
   const [localDrafts, setLocalDrafts] = useState<Automation[]>(loadAutomations);
-  const [loading, setLoading] = useState(true);
+  // True once the hub has answered with the list: before that, "none" is not known.
+  const [loaded, setLoaded] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ draft: Automation; isNew: boolean } | null>(null);
-  const [dry, setDry] = useState<{ item: Automation; report: AutomationDryRunReport } | null>(null);
+  // `local` marks a draft of this browser being saved to the hub.
+  const [editing, setEditing] = useState<{ draft: Automation; isNew: boolean; local?: boolean } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [dry, setDry] = useState<{ item: Automation; report: DryRun; fromHub?: boolean; error?: string } | null>(null);
   const [runsFor, setRunsFor] = useState<{ item: Automation; runs: AutomationRun[] } | null>(null);
   const [confirmEnable, setConfirmEnable] = useState<Automation | null>(null);
 
   const applyList = useCallback(async (list: AutomationRecord<Automation>[], signal?: AbortSignal) => {
-    setRecords(list);
+    setRecords(list.map((r) => ({ ...r, definition: normalizeAutomation(r.definition) })));
+    setLoaded(true);
     setErrMsg(null);
-    const latest: Record<string, AutomationRun | null> = {};
+    const latest: Record<string, AutomationRun | null | "unavailable"> = {};
     await Promise.all(
       list.map(async (r) => {
         try {
           const rr = await fetchAutomationRuns(r.definition.id, signal);
           latest[r.definition.id] = rr.runs?.[0] ?? null;
         } catch {
-          latest[r.definition.id] = null;
+          latest[r.definition.id] = "unavailable";
         }
       }),
     );
     setLastRuns(latest);
   }, []);
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const res = await fetchAutomations<Automation>(signal);
-      await applyList(res.automations ?? [], signal);
-    } catch (err) {
-      if ((err as Error).name !== "AbortError") {
-        setErrMsg(apiErrorText(t, err));
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const res = await fetchAutomations<Automation>(signal);
+        await applyList(res.automations ?? [], signal);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setErrMsg(automationErrorText(t, err));
+        }
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [applyList, t]);
+    },
+    [applyList, t],
+  );
 
   useEffect(() => {
     const ac = new AbortController();
@@ -105,94 +116,102 @@ export function AutomationsPage() {
       .then((res) => applyList(res.automations ?? [], ac.signal))
       .catch((err) => {
         if ((err as Error).name !== "AbortError") {
-          setErrMsg(apiErrorText(t, err));
+          setErrMsg(automationErrorText(t, err));
         }
-      })
-      .finally(() => setLoading(false));
+      });
     return () => ac.abort();
   }, [applyList, t]);
 
-  const importLocalDrafts = async () => {
-    try {
-      for (const d of localDrafts) {
-        await createAutomation({ ...d, enabled: false });
-      }
-      saveAutomations([]);
-      setLocalDrafts([]);
-      await load();
-    } catch (err) {
-      setErrMsg(apiErrorText(t, err));
-    }
+  const keepDrafts = (drafts: Automation[]) => {
+    saveAutomations(drafts);
+    setLocalDrafts(drafts);
   };
 
-  const dismissLocalDrafts = () => {
-    saveAutomations([]);
-    setLocalDrafts([]);
+  // Each draft on its own: what the hub already has counts as imported, what it refuses
+  // stays in this browser.
+  const importLocalDrafts = async () => {
+    setImporting(true);
+    setErrMsg(null);
+    const left: Automation[] = [];
+    let failure: string | null = null;
+    for (const d of localDrafts) {
+      try {
+        await createAutomation({ ...d, enabled: false });
+      } catch (err) {
+        if (err instanceof ApiError && err.code === "automation_exists") continue;
+        left.push(d);
+        failure = automationErrorText(t, err);
+      }
+    }
+    keepDrafts(left);
+    await load();
+    if (failure !== null) setErrMsg(t("automations.import.failed", { count: left.length, error: failure }));
+    setImporting(false);
+  };
+
+  const openEditor = (next: { draft: Automation; isNew: boolean; local?: boolean }) => {
+    setSaveError(null);
+    setEditing(next);
   };
 
   const handleSave = async (a: Automation) => {
+    setSaving(true);
+    setSaveError(null);
     try {
       if (editing?.isNew) {
         await createAutomation(a);
       } else {
         await updateAutomation(a.id, a);
       }
+      if (editing?.local) keepDrafts(localDrafts.filter((x) => x.id !== a.id));
       setEditing(null);
       await load();
     } catch (err) {
-      setErrMsg(apiErrorText(t, err));
+      setSaveError(automationErrorText(t, err));
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  // One action on a saved automation, then the list again.
+  const act = async (run: () => Promise<unknown>) => {
+    setErrMsg(null);
     try {
-      await deleteAutomation(id);
+      await run();
       await load();
     } catch (err) {
-      setErrMsg(apiErrorText(t, err));
+      setErrMsg(automationErrorText(t, err));
     }
   };
 
-  const handleToggle = async (a: Automation, next: boolean) => {
-    if (next) {
-      setConfirmEnable(a);
-      return;
-    }
-    try {
-      await disableAutomation(a.id);
-      await load();
-    } catch (err) {
-      setErrMsg(apiErrorText(t, err));
-    }
+  const handleToggle = (a: Automation, next: boolean) => {
+    if (next) setConfirmEnable(a);
+    else void act(() => disableAutomation(a.id));
   };
 
-  const confirmEnableNow = async () => {
+  const confirmEnableNow = () => {
     if (!confirmEnable) return;
     const target = confirmEnable;
     setConfirmEnable(null);
-    try {
-      await enableAutomation(target.id);
-      await load();
-    } catch (err) {
-      setErrMsg(apiErrorText(t, err));
-    }
+    void act(() => enableAutomation(target.id));
   };
 
   const openDryRun = async (a: Automation) => {
     try {
       const report = await dryRunAutomation(a.id);
-      setDry({ item: a, report });
-    } catch {
-      setDry({ item: a, report: dryRun(a, agents, words) as unknown as AutomationDryRunReport });
+      setDry({ item: a, report: fromHubReport(report, words), fromHub: true });
+    } catch (err) {
+      setDry({ item: a, report: dryRun(a, agents, words), error: automationErrorText(t, err) });
     }
   };
 
   const openRuns = async (a: Automation) => {
+    setErrMsg(null);
     try {
       const res = await fetchAutomationRuns(a.id);
       setRunsFor({ item: a, runs: res.runs ?? [] });
     } catch (err) {
-      setErrMsg(apiErrorText(t, err));
+      setErrMsg(automationErrorText(t, err));
     }
   };
 
@@ -201,22 +220,33 @@ export function AutomationsPage() {
       <AutomationEditor
         draft={editing.draft}
         isNew={editing.isNew}
+        busy={saving}
+        error={saveError}
         onCancel={() => setEditing(null)}
         onSave={handleSave}
       />
     );
   }
 
+  // A kind that this release does not know is shown as it is (UPD-4).
   const triggerLabel = (a: Automation) => {
-    const label = t(TRIGGERS.find((x) => x.id === a.trigger.kind)!.label);
+    const known = TRIGGERS.find((x) => x.id === a.trigger.kind);
+    const label = known ? t(known.label) : a.trigger.kind;
     if (a.trigger.kind === "alert.opened" || a.trigger.kind === "alert.resolved") return `${label} · ${t(ALERT_CONDITIONS.find((c) => c.id === a.trigger.param)?.label ?? "automations.alertCondition.any")}`;
     if (a.trigger.kind === "event.job_finished") return `${label} · ${t(JOBS.find((j) => j.id === a.trigger.param)?.label ?? "automations.job.any")}`;
     return a.trigger.kind === "schedule.cron" || a.trigger.kind === "schedule.daily" ? `${label} · ${a.trigger.param}` : label;
   };
 
+  const actionLabel = (kind: string) => {
+    const known = ACTIONS.find((o) => o.id === kind);
+    return known ? t(known.label) : kind;
+  };
+
   const lastRunText = (id: string) => {
     const r = lastRuns[id];
-    if (!r) return t("automations.lastRunNever");
+    if (r === undefined) return t("automations.lastRunLoading");
+    if (r === "unavailable") return t("automations.lastRunUnavailable");
+    if (r === null) return t("automations.lastRunNever");
     const outcome = t(`automations.outcome.${r.outcome}`);
     const time = new Date(r.started_at).toLocaleString();
     return t("automations.lastRunAt", { outcome, time });
@@ -231,7 +261,7 @@ export function AutomationsPage() {
         subtitle={t("automations.subtitle")}
         actions={
           canManage ? (
-            <Button variant="cta" onClick={() => setEditing({ draft: blankAutomation(t("automations.editor.defaultName")), isNew: true })}>
+            <Button variant="cta" onClick={() => openEditor({ draft: blankAutomation(t("automations.editor.defaultName")), isNew: true })}>
               + {t("automations.new")}
             </Button>
           ) : undefined
@@ -239,17 +269,30 @@ export function AutomationsPage() {
       />
       {errMsg && <Notice kind="error">{errMsg}</Notice>}
       {localDrafts.length > 0 && canManage && (
-        <Notice kind="info">
-          <span>{t("automations.import.notice", { count: localDrafts.length })}</span>{" "}
-          <Button variant="action" onClick={importLocalDrafts}>
-            {t("automations.import.action")}
-          </Button>{" "}
-          <Button variant="action" onClick={dismissLocalDrafts}>
-            {t("automations.import.dismiss")}
-          </Button>
+        <Notice kind="info" box>
+          {t("automations.import.notice", { count: localDrafts.length })}
+          <DialogActions>
+            <Button variant="action" busy={importing} onClick={() => void importLocalDrafts()}>
+              {t("automations.import.action")}
+            </Button>
+            {localDrafts.map((d) => (
+              <Button key={d.id} variant="action" disabled={importing} onClick={() => openEditor({ draft: structuredClone(d), isNew: true, local: true })}>
+                {t("automations.import.review", { name: d.name || t("automations.untitled") })}
+              </Button>
+            ))}
+            <ConfirmButton
+              danger={false}
+              className="action-btn rose"
+              disabled={importing}
+              label={t("automations.import.dismiss")}
+              message={t("automations.import.dismissConfirm", { count: localDrafts.length })}
+              confirmLabel={t("automations.import.dismissYes")}
+              onConfirm={() => keepDrafts([])}
+            />
+          </DialogActions>
         </Notice>
       )}
-      {!loading && records.length === 0 ? (
+      {!loaded ? null : records.length === 0 ? (
         <EmptyState icon={icons.automations} title={t("automations.empty.title")}>
           {t("automations.empty.body")}
         </EmptyState>
@@ -276,7 +319,7 @@ export function AutomationsPage() {
                     </Button>
                     {canManage && (
                       <>
-                        <Button variant="action" aria-label={t("automations.editName", { name })} onClick={() => setEditing({ draft: structuredClone(a), isNew: false })}>
+                        <Button variant="action" aria-label={t("automations.editName", { name })} onClick={() => openEditor({ draft: structuredClone(a), isNew: false })}>
                           {t("automations.edit")}
                         </Button>
                         <ConfirmButton
@@ -286,19 +329,11 @@ export function AutomationsPage() {
                           icon={t("automations.delete")}
                           message={t("automations.deleteConfirm", { name })}
                           confirmLabel={t("automations.deleteYes")}
-                          onConfirm={() => void handleDelete(a.id)}
+                          onConfirm={() => void act(() => deleteAutomation(a.id))}
                         />
                       </>
                     )}
-                    <Switch
-                      tone="ok"
-                      id={`automation-enabled-${a.id}`}
-                      label={t("automations.enable", { name })}
-                      checked={a.enabled}
-                      disabled={!canManage}
-                      title={!canManage ? t("automations.enableLocked") : undefined}
-                      onChange={(checked) => void handleToggle(a, checked)}
-                    />
+                    {canManage && <Switch tone="ok" id={`automation-enabled-${a.id}`} label={t("automations.enable", { name })} checked={a.enabled} onChange={(checked) => handleToggle(a, checked)} />}
                   </>
                 }
               >
@@ -312,7 +347,7 @@ export function AutomationsPage() {
                   ))}
                   {a.actions.map((x, i) => (
                     <FlowChip key={`a${i}`} variant="action">
-                      {t(ACTIONS.find((o) => o.id === x.kind)!.label)}
+                      {actionLabel(x.kind)}
                       {actionOption(x.kind).needsName && x.name ? ` · ${x.name}` : ""}
                     </FlowChip>
                   ))}
@@ -324,27 +359,12 @@ export function AutomationsPage() {
       )}
       {dry && (
         <Dialog title={t("automations.dryRunName", { name: dry.item.name || t("automations.untitled") })} description={t("automations.dry.note")} onClose={() => setDry(null)} footer={<Button onClick={() => setDry(null)}>{t("ui.close")}</Button>}>
-          <DryRunReport run={dry.report as unknown as ReturnType<typeof dryRun>} />
+          <DryRunReport run={dry.report} fromHub={dry.fromHub} error={dry.error} />
         </Dialog>
       )}
       {runsFor && (
         <Dialog title={t("automations.runsName", { name: runsFor.item.name || t("automations.untitled") })} description={t("automations.runs.bound")} onClose={() => setRunsFor(null)} footer={<Button onClick={() => setRunsFor(null)}>{t("ui.close")}</Button>}>
-          {runsFor.runs.length === 0 ? (
-            <Hint>{t("automations.runs.empty")}</Hint>
-          ) : (
-            <ul className="dry-list">
-              {runsFor.runs.map((r) => (
-                <li key={r.id}>
-                  <StatusBadge variant="pill" tone={r.outcome === "ok" ? "ok" : r.outcome === "skipped" ? "warn" : "crit"}>
-                    {t(`automations.outcome.${r.outcome}`)}
-                  </StatusBadge>
-                  <span>
-                    {r.trigger_kind} · {new Date(r.started_at).toLocaleString()}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <RunHistory runs={runsFor.runs} nodeName={nodeName} />
         </Dialog>
       )}
       {confirmEnable && (
@@ -352,16 +372,10 @@ export function AutomationsPage() {
           title={t("automations.enableConfirm.title", { name: confirmEnable.name || t("automations.untitled") })}
           description={t("automations.enableConfirm.body")}
           onClose={() => setConfirmEnable(null)}
-          footer={
-            <DialogActions>
-              <Button variant="action" onClick={() => setConfirmEnable(null)}>
-                {t("automations.editor.cancel")}
-              </Button>
-              <Button variant="cta" onClick={() => void confirmEnableNow()}>
-                {t("automations.enableConfirm.confirm")}
-              </Button>
-            </DialogActions>
-          }
+          cancelLabel={t("automations.editor.cancel")}
+          submitLabel={t("automations.enableConfirm.confirm")}
+          submitVariant="cta"
+          onConfirm={confirmEnableNow}
         >
           <p>
             <strong>{t("automations.gate.permissions")}:</strong>{" "}

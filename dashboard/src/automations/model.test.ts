@@ -43,12 +43,16 @@ describe("the automation model, version 1", () => {
     const a = blankAutomation("");
     expect(a.enabled).toBe(false);
     expect(a.version).toBe(1);
+    expect(problems(a)).toEqual(["name", "detail"]);
+    expect(problems({ ...a, name: "n" })).toEqual(["detail"]);
+    a.actions = [{ ...a.actions[0], detail: "hi" }];
     expect(problems(a)).toEqual(["name"]);
     expect(problems({ ...a, name: "n", trigger: { kind: "schedule.cron", param: "no" } })).toEqual(["cron"]);
     expect(problems({ ...a, name: "n", condition: { kind: "time_window", from: "08:00" } })).toEqual(["window"]);
     expect(problems({ ...a, name: "n", requires: [{ node: "local", kind: "app", name: " ", whenOff: "start" }] })).toEqual(["requires"]);
     expect(problems({ ...a, name: "n", actions: [{ kind: "app.start", node: "local", name: "", detail: "" }] })).toEqual(["actionName"]);
-    expect(problems({ ...a, name: "n" })).toEqual([]);
+    expect(problems({ ...a, name: "n", actions: [{ kind: "node.updates", node: "", name: "", detail: "" }] })).toEqual(["actionNode"]);
+    expect(problems({ ...a, name: "n", actions: [{ kind: "notify", node: "", name: "", detail: "hi" }] })).toEqual([]);
   });
 
   it("lists the permissions its actions need once each", () => {

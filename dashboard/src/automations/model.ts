@@ -142,7 +142,7 @@ export interface Automation {
   version: typeof DEFINITION_VERSION;
   id: string;
   name: string;
-  // Always false while the runtime does not exist: a draft cannot be switched on.
+  // True only for an automation the hub has enabled; a local draft is never enabled.
   enabled: boolean;
   // "all" or an agent id: the nodes the trigger and the condition look at.
   node: string;
@@ -214,6 +214,20 @@ export function blankAutomation(name = ""): Automation {
   };
 }
 
+// The hub leaves empty fields out of what it returns (no `requires` on an automation that has
+// none, no `node`, `name` or `detail` on an action): give them their empty values before use.
+export function normalizeAutomation(a: Automation): Automation {
+  const raw = a as Partial<Automation>;
+  return {
+    ...a,
+    enabled: raw.enabled === true,
+    trigger: { ...a.trigger, param: a.trigger.param ?? "" },
+    condition: raw.condition ?? { kind: "always" },
+    requires: (raw.requires ?? []).map((q) => ({ ...q, whenOff: q.whenOff ?? "start" })),
+    actions: (raw.actions ?? []).map((x) => ({ ...x, node: x.node ?? "", name: x.name ?? "", detail: x.detail ?? "" })),
+  };
+}
+
 // A name is valid when the draft can be saved: a name, a trigger parameter that fits its
 // kind, a window with two times, and every action and requirement complete.
 export function problems(a: Automation): string[] {
@@ -225,11 +239,14 @@ export function problems(a: Automation): string[] {
   if (a.actions.length === 0) out.push("actions");
   if (a.requires.some((r) => r.name.trim() === "" || r.node === "")) out.push("requires");
   if (a.actions.some((x) => actionOption(x.kind).needsName && x.name.trim() === "")) out.push("actionName");
+  // The hub's validator also asks for these (internal/automation, Validate).
+  if (a.actions.some((x) => x.kind === "notify" && x.detail.trim() === "")) out.push("detail");
+  if (a.actions.some((x) => actionOption(x.kind).needsNode && x.node === "")) out.push("actionNode");
   return out;
 }
 
 // ---- storage: drafts kept in this browser ----------------------------------------------
-// A hub-side store waits for the runtime (docs/automations-designer.md, "What is saved").
+// Drafts that an earlier release saved here; the page offers to import them into the hub.
 // Nothing secret is ever in a draft (SEC-6).
 
 const KEY = "regulus.automations.v1";
@@ -290,8 +307,9 @@ export function saveAutomations(list: Automation[]): void {
 // ---- dry run ------------------------------------------------------------------------------
 // The decision of 2026-12-14: a dry run simulates the evaluation of the trigger and the
 // condition, verifies the requirements and prints the plan of the actions, without executing
-// anything. Here it is the browser's simulation from what the dashboard already knows (the
-// list of nodes); the hub's own dry run comes with the runtime. A fact the dashboard does not
+// anything. The hub does it for a saved automation; this is the browser's simulation from
+// what the dashboard already knows (the list of nodes), for a new draft or when the hub
+// cannot answer, and the page says which of the two it shows. A fact the dashboard does not
 // have is "not reported", never ok (UX-2).
 
 export type DryStatus = "ok" | "warn" | "fail" | "unknown";
@@ -389,4 +407,18 @@ export function dryRun(a: Automation, agents: Agent[] | null, words: DryWords, n
     if (q.whenOff === "keep") plan.push({ status: "ok", key: "automations.plan.restore", args: { kind: words.kind(q.kind), name: q.name || "?", node: nodeName(q.node) } });
   }
   return { checks, plan, runnable: checks.every((c) => c.status !== "fail") };
+}
+
+// The hub's report, ready to show: it names "all the nodes" and the kinds of requirement by
+// their ids, which are words of the interface here.
+export function fromHubReport(rep: { checks?: unknown[] | null; plan?: unknown[] | null; runnable: boolean }, words: DryWords): DryRun {
+  const line = (l: DryLine): DryLine => {
+    if (!l.args) return l;
+    const args = { ...l.args };
+    if (args.node === "all") args.node = words.node("all");
+    const kind = REQUIRE_KINDS.find((k) => k.id === args.kind);
+    if (kind) args.kind = words.kind(kind.id);
+    return { ...l, args };
+  };
+  return { checks: ((rep.checks ?? []) as DryLine[]).map(line), plan: ((rep.plan ?? []) as DryLine[]).map(line), runnable: rep.runnable };
 }
