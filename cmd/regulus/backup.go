@@ -280,6 +280,12 @@ Flags:
 	m := res.Manifest
 	_, _ = fmt.Fprintf(stdout, "Restored the backup made %s by Regulus %s (%d tables, schema %d).\n",
 		m.CreatedAt.Local().Format(time.RFC1123), m.HubVersion, len(m.Tables), m.SchemaVersion)
+	// Agents pin this: the person compares it with the one of the old hub.
+	if fp, err := hub.VerifyRestoredRootCA(cfg.DataDir, "", time.Now()); err != nil {
+		_, _ = fmt.Fprintf(stderr, "regulus: WARNING: no usable root CA was restored (%v). A hub started on this data would not be accepted by the enrolled agents.\n", err)
+	} else {
+		_, _ = fmt.Fprintf(stdout, "Root CA fingerprint: %s (the agents pin it: compare it with the old hub's).\n", fp)
+	}
 	if res.MovedTo != "" {
 		_, _ = fmt.Fprintf(stdout, "The files that were here are in %s.\n", res.MovedTo)
 	}

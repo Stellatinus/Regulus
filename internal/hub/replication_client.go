@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -31,6 +32,10 @@ import (
 // is required (#1083).
 var ErrResyncNeeded = errors.New("replication resync needed")
 
+// renewTimeout bounds one renewal call, so a hub that does not answer does not
+// hold the loop of Run.
+const renewTimeout = 30 * time.Second
+
 // ReplicationClientOptions configures the redundant hub's client channel to
 // the active hub (#1073). Zero values fall back to protocol defaults.
 type ReplicationClientOptions struct {
@@ -40,6 +45,12 @@ type ReplicationClientOptions struct {
 	MaxBackoff       time.Duration
 	PollInterval     time.Duration
 	ChecksumInterval time.Duration
+	// RenewMinBackoff and RenewMaxBackoff bound the wait after a failed
+	// renewal of the delegation, which doubles at each failure.
+	RenewMinBackoff time.Duration
+	RenewMaxBackoff time.Duration
+	// Log receives the failed renewals; nil is slog.Default().
+	Log *slog.Logger
 }
 
 func (o ReplicationClientOptions) withDefaults() ReplicationClientOptions {
@@ -61,6 +72,15 @@ func (o ReplicationClientOptions) withDefaults() ReplicationClientOptions {
 	if o.ChecksumInterval <= 0 {
 		o.ChecksumInterval = 10 * time.Minute
 	}
+	if o.RenewMinBackoff <= 0 {
+		o.RenewMinBackoff = time.Minute
+	}
+	if o.RenewMaxBackoff <= 0 {
+		o.RenewMaxBackoff = time.Hour
+	}
+	if o.Log == nil {
+		o.Log = slog.Default()
+	}
 	return o
 }
 
@@ -79,6 +99,9 @@ type ReplicationClient struct {
 	replicationCertDER []byte
 	caCertDER          []byte
 	conn               *grpc.ClientConn
+	lastRenewalErr     string
+	renewBackoff       time.Duration
+	nextRenewal        time.Time
 }
 
 // PairWithActiveHub dials activeAddr using the candidate's enrolled agent
@@ -426,6 +449,64 @@ func (c *ReplicationClient) DelegationCertSerial() (string, error) {
 	return cert.SerialNumber.Text(16), nil
 }
 
+// DelegationStatus describes the health of the redundant hub's delegation
+// certificate (#1075).
+type DelegationStatus struct {
+	SerialHex        string    `json:"serial_hex,omitempty"`
+	NotAfter         time.Time `json:"not_after,omitzero"`
+	NeedsRenewal     bool      `json:"needs_renewal"`
+	Expired          bool      `json:"expired"`
+	LastRenewalError string    `json:"last_renewal_error,omitempty"`
+}
+
+// DelegationHealth returns the current validity and renewal status of the
+// client's delegation intermediate certificate.
+func (c *ReplicationClient) DelegationHealth(now time.Time) DelegationStatus {
+	c.mu.RLock()
+	der := c.delegationCertDER
+	lastErr := c.lastRenewalErr
+	c.mu.RUnlock()
+	if len(der) == 0 {
+		return DelegationStatus{LastRenewalError: lastErr}
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return DelegationStatus{LastRenewalError: err.Error()}
+	}
+	return DelegationStatus{
+		SerialHex:        cert.SerialNumber.Text(16),
+		NotAfter:         cert.NotAfter,
+		NeedsRenewal:     cert.NotAfter.Sub(now) <= pki.DelegationValidity/3,
+		Expired:          !now.Before(cert.NotAfter),
+		LastRenewalError: lastErr,
+	}
+}
+
+// renewIfDue is RotateIfDue for the loop of Run: a failure is logged and kept
+// for DelegationHealth, and the next attempt waits, twice as long each time.
+func (c *ReplicationClient) renewIfDue(ctx context.Context, now time.Time) {
+	c.mu.RLock()
+	next := c.nextRenewal
+	c.mu.RUnlock()
+	if now.Before(next) {
+		return
+	}
+	rctx, cancel := context.WithTimeout(ctx, renewTimeout)
+	defer cancel()
+	_, err := c.RotateIfDue(rctx, now, false)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err == nil {
+		c.lastRenewalErr, c.renewBackoff, c.nextRenewal = "", 0, time.Time{}
+		return
+	}
+	c.renewBackoff = min(max(2*c.renewBackoff, c.opts.RenewMinBackoff), c.opts.RenewMaxBackoff)
+	c.nextRenewal = now.Add(c.renewBackoff)
+	c.lastRenewalErr = err.Error()
+	c.opts.Log.Warn("delegation renewal failed", "hub", c.agentID, "retry_in", c.renewBackoff, "err", err)
+}
+
 // Run maintains the channel to the active hub, detecting connection drops via
 // keepalive/RPC errors and reconnecting with exponential back-off.
 func (c *ReplicationClient) Run(ctx context.Context, dst *sql.DB, onDisconnect, onReconnect func()) error {
@@ -471,6 +552,7 @@ func (c *ReplicationClient) Run(ctx context.Context, dst *sql.DB, onDisconnect, 
 				onReconnect()
 			}
 		}
+		c.renewIfDue(ctx, time.Now())
 		if dst != nil {
 			if !initialized {
 				if snapSeq, err := c.ResyncSnapshot(ctx, dst); err == nil {

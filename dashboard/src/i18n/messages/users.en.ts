@@ -466,4 +466,6 @@ export const users = {
   "users.perm.automations.manage": "Create, edit and delete automation drafts",
   "users.event.automation_saved": "automation draft saved",
   "users.event.automation_deleted": "automation deleted",
+  "users.event.delegation_renewed": "hub delegation certificate renewed",
+  "users.event.delegation_revoked": "hub delegation certificate revoked",
 } as const;

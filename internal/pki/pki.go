@@ -65,6 +65,20 @@ func LoadOrCreate(dir string, now time.Time) (*CA, error) {
 	}
 }
 
+// Load reads the CA in dir and never creates one: it is for checking that a CA
+// is there, such as after a restore.
+func Load(dir string) (*CA, error) {
+	certPEM, err := os.ReadFile(filepath.Join(dir, "ca.crt"))
+	if err != nil {
+		return nil, fmt.Errorf("CA certificate: %w", err)
+	}
+	keyPEM, err := os.ReadFile(filepath.Join(dir, "ca.key"))
+	if err != nil {
+		return nil, fmt.Errorf("CA key: %w", err)
+	}
+	return parseCA(certPEM, keyPEM)
+}
+
 func parseCA(certPEM, keyPEM []byte) (*CA, error) {
 	certBlock, _ := pem.Decode(certPEM)
 	keyBlock, _ := pem.Decode(keyPEM)

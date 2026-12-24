@@ -149,7 +149,9 @@ func (h *Hub) SetPureHub(ctx context.Context, pure bool) (PureHubSwitchResult, e
 		return PureHubSwitchResult{}, err
 	}
 	if !ok || cur.Role == "" {
-		cur = noderole.State{Role: noderole.RoleHub, Term: 1}
+		// Keep what the record already holds, such as revocations (#1075).
+		cur.Role = noderole.RoleHub
+		cur.Term = max(cur.Term, 1)
 	}
 	var workloads, targets []string
 	if pure {

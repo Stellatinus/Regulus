@@ -118,6 +118,15 @@ What exists today and the new design builds on ([architecture.md](architecture.m
 
 Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-kinds-every-certificate-hub-ca-says-what.md)): any new certificate issued from this CA or from one it delegates to (options A and B of #107) carries a **kind** (`regulus:<kind>:<id>`), a new kind is added to `internal/pki/kind.go`, and each service accepts only its own kind. A certificate for the hub-to-redundant channel, for example, must not pass the agent listener as an agent.
 
+### Delegation lifecycle and root custody (#1075)
+
+What exists is code and tests only; no redundant hub can be set up by a person yet, and none of it has run on real machines.
+
+- **Renewal:** the channel loop of a redundant hub (`ReplicationClient.Run`, not started by any command) renews the delegation and the channel certificate when a third of the validity is left (`RotateIfDue`). A failure is logged and tried again after 1 minute, doubling up to 1 hour. `DelegationHealth` reports the status; nothing displays it.
+- **Serials:** the active hub audits the serial of each delegation it signs (`replication_paired`, `delegation_renewed`), so it can be named in a revocation.
+- **Revocation:** `Hub.RevokeDelegation` signs the statement with the root, unpairs the redundant hub (it gets no more data and no new delegation), keeps the statement in the node state record and audits `delegation_revoked`. A hub whose agent is revoked is refused the channel too. **No route, screen or command calls `RevokeDelegation`, and the statement is not sent to agents**: until it is, a delegation already issued stays good for agents until it expires. Demoting and replacing a hub do not exist.
+- **Root custody and recovery:** the root key stays on the active hub and is in every backup. The manual procedure is [The hub machine is lost](backup.md#the-hub-machine-is-lost-1075).
+
 ## 6. Failure detection, terms and split-brain prevention ([#108](https://github.com/Stellatinus/Regulus/issues/108))
 
 *Status: designed and approved by the maintainer (2026-12-14); decision in [0108](decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md). **Of [#1088](https://github.com/Stellatinus/Regulus/issues/1088) the activation rule, its state, the manual override route, the metrics and the `failover.*` settings exist as code; detection is not wired**, so no hub activates by itself, and failover stays disabled on every installation until pairing writes the redundant hub's identity ([what exists and what is missing](decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md#the-activation-rule-in-code-1088)). There is no screen for it. Fencing, the harness and the measurement ([#1089](https://github.com/Stellatinus/Regulus/issues/1089) to [#1091](https://github.com/Stellatinus/Regulus/issues/1091)) are not implemented; **no timing was measured**, on no network and on no Raspberry Pi.*

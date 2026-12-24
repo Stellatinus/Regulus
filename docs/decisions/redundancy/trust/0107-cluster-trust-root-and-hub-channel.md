@@ -6,7 +6,7 @@
 - **Principles:** SEC-1, SEC-3, SEC-4, SEC-6, SEC-7, SEC-8, SEC-12, ARCH-5, NODE-2, NODE-7, UPD-2, ENG-1, ENG-6, ENG-7
 - **Answers:** question 1 ("Trust") of #101
 
-The maintainer chose three things on 2026-12-14 (comment on #107): **delegation** by an intermediate certificate signed by the cluster root; **gRPC over TLS 1.3 with mutual TLS, started by the redundant hub**; **automatic renewal and revocation**. This file records them with the details they need, the other options that were rejected, the threat model and the lifecycle. The details (validity times, the shape of the signed statements) are proposed for the maintainer to validate; every number is a proposal, not a measurement (ENG-1). Nothing exists in the code. Guide: [hub-redundancy.md, section 5](../../../hub-redundancy.md#5-trust-and-the-secure-channel-107).
+The maintainer chose three things on 2026-12-14 (comment on #107): **delegation** by an intermediate certificate signed by the cluster root; **gRPC over TLS 1.3 with mutual TLS, started by the redundant hub**; **automatic renewal and revocation**. This file records them with the details they need, the other options that were rejected, the threat model and the lifecycle. The details (validity times, the shape of the signed statements) are proposed for the maintainer to validate; every number is a proposal, not a measurement (ENG-1). When it was written nothing existed in the code (see "Choices made in #1075" for what has changed since). Guide: [hub-redundancy.md, section 5](../../../hub-redundancy.md#5-trust-and-the-secure-channel-107).
 
 ## What exists today (read from the code)
 
@@ -85,6 +85,14 @@ An agent built before delegation (and terms) support refuses a delegated hub, an
 ## 8. Hardware
 
 The design uses what a Raspberry Pi Zero 2 W already runs (TLS 1.3, ECDSA P-256, gRPC); it adds no dependency (ENG-7). It was **not measured** on that machine; [#1080](https://github.com/Stellatinus/Regulus/issues/1080) asks for the measurement of a hub. Microcontroller hubs are in the backlog (#113) and do not constrain this.
+
+## Choices made in #1075
+
+- **Serials live in the audit log** (`replication_paired`, `delegation_renewed`), not in a new table: they are only needed to name a delegation in a revocation (SEC-12: a serial is not a secret).
+- **A revocation unpairs the hub**, so no new delegation or data reaches it; a revoked or removed agent is refused the channel too (SEC-1). Pairing it again takes a new token and step-up.
+- **The signed statement is kept** in the node state record, to be sent later. It is not sent to agents yet, and no route or command revokes.
+- **A failed renewal** waits 1 minute, then twice as long, up to 1 hour (ENG-6).
+- **A restore does not make a CA**: the check only loads it, and `regulus restore` prints the fingerprint for a person to compare (SEC-3, NODE-7). The dashboard restore does not print it.
 
 ## Implementation issues
 

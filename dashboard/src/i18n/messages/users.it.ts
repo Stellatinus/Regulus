@@ -480,4 +480,6 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.perm.automations.manage": "Creare, modificare ed eliminare bozze di automazioni",
   "users.event.automation_saved": "bozza di automazione salvata",
   "users.event.automation_deleted": "automazione eliminata",
+  "users.event.delegation_renewed": "certificato di delega dell'hub rinnovato",
+  "users.event.delegation_revoked": "certificato di delega dell'hub revocato",
 };
