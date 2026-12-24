@@ -93,6 +93,8 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `Heartbeat.apps` (6, `AppsState`), `Command.app_request` (11, `AppRequest`) and `CommandResult.code`, `args` and `output` (4 to 6) were added for apps on a remote node, without a new protocol version and add-only like the power fields: an older hub ignores them, an older agent never sends `apps` and answers `app_request` "unsupported command" (the Apps page then says `agent_too_old`). `AppsState.overview_json` is a string on purpose: its shape is the one of `GET /api/apps` and grows with the apps work, and a reader ignores what it does not know. The helper's files (`apps-apply/request.json`, `result.json`, and `status.json` in the apps directory) are contracts between versions too, add-only; the operation names are `runtime.install`, `apps.refresh`, `app.install`, `app.start`, `app.stop`, `app.restart` and `app.remove`.
 
+`Heartbeat.managers` (10, `ManagerState`) was added for the common managers contract (#409, #287) without a new protocol version, add-only (`UPD-2`): an older hub ignores it and an older agent never sends it (shown as "not reported"). Each `ManagerState` carries `manager`, `backend`, `version`, `state` (`absent`, `inactive`, `active`), `backend_changed`, and `previous_backend`. The unified root helper exposes the closed operations `manager.detect`, `manager.confirm_backend`, `manager.apply`, `manager.confirm`, and `manager.revert`.
+
 ## When you change something
 
 1. Changing a `.proto` file: add fields, never reuse a number. Run `make proto` and `make proto-breaking`.

@@ -319,7 +319,7 @@ This first resolved the first item of #113 as "Docker or Podman"; the container 
 | Part | Issue | Status |
 |---|---|---|
 | Vocabulary: plugin, manager, backend, app | #286 | **decided** (this page, the glossary, [decisions](decisions.md)); the words are used in the docs, not in UI strings |
-| Model of managers and backends | #287 | **decided**; not built as a common contract (`ManagerState` is not in the protocol); the helpers of apps, packages and power each keep a closed list, as the model asks |
+| Model of managers and backends | #287, #409 | **decided**; **the common contract is partly built** (`internal/managers`): `ManagerState` in the protocol, the `backend_changed` refusal, the `manager.*` operations of the root helper and the commit-confirmed revert. No detector or backend is registered, so it does nothing on a machine yet; its limits are below the table. The helpers of apps, packages and power each keep a closed list, as the model asks |
 | Apps: manifest, catalog, lifecycle | #288 | **first slice built** ([Apps](apps.md), `internal/apps`): the manifest and its validator, custom apps, install, start, stop, restart, update and remove on the hub's server and on a connected node, and reading the signed index of Regulus-Apps; not verified on a real Docker or a real signed index |
 | Container manager | #289 | **Docker only** (0737); detection and installation on demand are built; the container list, volumes, networks and images are the epic #499 and not built |
 | Firewall, VPN | #290, #291 | scope agreed, **not built** (nothing in the code changes `ufw`, `firewalld`, `nftables` or Tailscale; the inventory only reads the firewall's state) |
@@ -329,6 +329,13 @@ This first resolved the first item of #113 as "Docker or Podman"; the container 
 | Virtual machines (libvirt/KVM) | #300, #632 | design agreed (#632), not built, backlog (no milestone) |
 | Protection (posture, intrusion prevention, malware scan, file integrity, hardening audit) | #759, #762 to #770 | design agreed (2026-12-06, answers 2026-12-14), **not built**: no collector, protocol field, page or console command exists; where the posture score is computed is open |
 | First apps | #301 | backlog: the only open sub-issue of the epic; the catalog entries are chosen after the manifest exists |
+
+**Limits of the common contract as built (#409).** To be closed before the first backend that can change something:
+
+- **The revert runs in the root helper, not on the agent**, and its pending changes are **kept in memory only**. A restart, crash or update of the helper inside the 60 seconds loses the revert, and the change stays in place. Guard 2 above is not met yet.
+- **The confirmed backends are kept in memory only** and nothing loads them from the hub. After a restart of the helper no backend is confirmed, so `backend_changed` refuses nothing until one is confirmed again.
+- **A revert that fails is not retried**: it is written in the helper's log (journal) and the change stays.
+- **Nothing reports or shows the state**: no agent fills `Heartbeat.managers` and the hub does not read it.
 
 Milestones: the model, the apps, the container manager and the three managers named by the maintainer (firewall, VPN, wake) are in **M6**, because they define how plugins are used and need #261 (what a plugin can do) first. The other managers have no milestone yet.
 

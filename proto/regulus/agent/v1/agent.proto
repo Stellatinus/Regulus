@@ -749,6 +749,21 @@ message Heartbeat {
   // boolean. Absent from an older agent, which the dashboard reads as "not
   // reported", never as "up to date"; an older hub ignores it.
   OsReleaseState os_release = 9;
+
+  // Reported states of system managers (firewall, raid, vpn, posture, etc., #409).
+  // Absent from an older agent, which the hub reads as "not reported".
+  repeated ManagerState managers = 10;
+}
+
+// ManagerState reports the detected backend and status of one system manager
+// on a node (docs/managers-and-apps.md, #409, #287).
+message ManagerState {
+  string manager = 1; // e.g. "firewall", "raid", "vpn", "posture"
+  string backend = 2; // e.g. "ufw", "mdadm", "tailscale", "" when absent
+  string version = 3;
+  string state = 4; // "absent", "inactive", "active"
+  bool backend_changed = 5;
+  string previous_backend = 6;
 }
 
 // OsReleaseState says whether the node can check for a newer release of its
