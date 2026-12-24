@@ -92,15 +92,21 @@ A harness that runs **real hubs and agents** (ENG-4) with a network layer that c
 
 ## The activation rule in code (#1088)
 
-[`internal/hub/failover.go`](../../../../internal/hub/failover.go) holds the rule of sections 3 and 5 and is **not wired**: no hub runs it, and it has no route, metric or screen. Choices made inside the principles (NODE-2, NODE-6, ENG-6):
+[`internal/hub/failover.go`](../../../../internal/hub/failover.go), [`internal/hub/failover_wiring.go`](../../../../internal/hub/failover_wiring.go) and [`internal/hub/failover_api.go`](../../../../internal/hub/failover_api.go) hold the rule of sections 3, 5, 6 and 7, its state and its routes. **Detection is not wired: no hub activates by itself.** Nothing in production calls `RecordReplicationPing`, `FailoverReportVerifier.VerifyAndRecord` or `SignFailoverReport`, and the agent protocol has no report yet. No pairing step writes the hub identity either, so on a real installation failover is disabled today.
 
-- **The redundant hub's own view is never enough**, even when the registry holds no agent (an empty or not yet replicated registry): at least one registered agent must report too (section 2, "none enough alone"). The manual override stays.
-- **No save, no activation:** the new term is saved before anything changes; without a store, or if the write fails, the hub stays standby, for the override too. A fence takes effect even if it cannot be saved.
+- **Stable identity (SEC-1):** the detector exists only when `node-state.json` holds `self_hub_id` (add-only, UPD-4; a redundant hub's is the agent id it was paired with) and it is not the active hub's id `hub`. Without it nothing activates and the override answers `not_available`.
+- **Redundant hub only:** automatic activation and the override are refused (`not_redundant_hub`) unless the node's role is `hub-redundant`, so a standalone or an active hub never raises the term this way.
+- **The redundant hub's own view is never enough**, even when the registry holds no agent (an empty or not yet replicated registry): at least one registered agent must report too (section 2, "none enough alone").
+- **No save, no activation:** the term and role are written to `node-state.json` (transition T7, the commit point) and then to `failover-state.json`. If either write fails, the activation fails (the override answers 500 `term_not_saved`) and the node state is put back. At start a `node-state.json` with the same or a higher term wins. A fence takes effect even if it cannot be saved.
 - A hub that is already the active one never raises the term again.
-- A decision is audited and notified when its reason changes, not at every evaluation.
+- A decision is audited when its reason changes, not at every evaluation. The override is audited with the person and the address of the request.
+- **Notifications:** an activation, an override, a standby after an outage and an unstable group are sent to the notification channels that take `failover` ([`internal/notify`](../../../../internal/notify)). Delivery from a redundant hub has not been tried, and the out-of-band channel of 0112 is not used.
+- **Flapping control (section 6):** more than `failover.flap_limit` (default 3) term changes within `failover.flap_window` (default 1 hour) marks the group `unstable`, pauses automatic activation, and audits `failover_unstable`; `POST /api/failover/unstable/clear` (step-up) clears it.
+- **Agent reports (a verifier, not yet used):** `FailoverReportVerifier` checks an ECDSA or Ed25519 signature against the agent's key, the timestamp, and a nonce kept until the timestamp expires (at most 8192). The nonces are in memory and do not survive a restart. A report that names another active hub at the same term is a conflict: counted, audited once per term, and not a vote.
+- **Routes and metrics:** `GET /api/failover/status` (503 while disabled), `POST /api/failover/override` and `POST /api/failover/unstable/clear` (step-up and audit), and `regulus_failover_*` metrics in `GET /metrics` when the detector exists.
 
-Still to do before it is wired: the signed, replay-proof agent report (without it any higher term claimed by one node would fence the hub for good), the channel heartbeat feeding it, the persisted state, the settings, the routes with step-up and audit, the dashboard and metrics (section 7), and the flapping limit of section 6.
+**Missing:** the report in the agent protocol and the agents sending it (section 4), the replication channel feeding the detector, writing `self_hub_id` at pairing, the term and reason in the dashboard (section 7), the override from the console and the out-of-band channel (section 3), and fencing (#1089).
 
 ## Not verified
 
-Everything here is design, except the rule above, which has only unit tests. The keepalive numbers are read from the code, not measured on a failover. No timing has run on a real network, and none on a Raspberry Pi.
+The rule, the state persistence, the flapping control, the report verifier, the hub's refusals, the routes and the metrics have unit and handler tests only. Multi-node failover is not verified: nothing ran on two machines, and the harness of section 8 (#1090), with real hubs, agents and a faulty network, is not built; a simulation of the detector and state components alone does not cover it. Fencing (#1089) is not built.

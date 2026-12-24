@@ -213,6 +213,9 @@ type agentServer struct {
 
 	// appRelay forwards App API calls from remote-node agents over mTLS (#1103).
 	appRelay func(ctx context.Context, req *agentv1.AppRelayRequest) (*agentv1.AppRelayResponse, error)
+	// tufDir is the hub's cached Sigstore TUF metadata directory relayed to
+	// offline agents via FetchTufMetadata (#363).
+	tufDir string
 
 	// maintenance is set while the hub moves its database (#124): new
 	// streams are refused with Unavailable and the open ones were ended, so

@@ -42,6 +42,7 @@ const (
 	AgentService_Tunnel_FullMethodName           = "/regulus.agent.v1.AgentService/Tunnel"
 	AgentService_PairReplication_FullMethodName  = "/regulus.agent.v1.AgentService/PairReplication"
 	AgentService_RelayAppCall_FullMethodName     = "/regulus.agent.v1.AgentService/RelayAppCall"
+	AgentService_FetchTufMetadata_FullMethodName = "/regulus.agent.v1.AgentService/FetchTufMetadata"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -92,6 +93,10 @@ type AgentServiceClient interface {
 	// RelayAppCall relays an app's App API request from a remote node over the
 	// agent's outbound mTLS connection without opening an inbound port (ARCH-5, #1103).
 	RelayAppCall(ctx context.Context, in *AppRelayRequest, opts ...grpc.CallOption) (*AppRelayResponse, error)
+	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
+	// so offline agents can verify root rotations against their embedded TUF root
+	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+	FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error)
 }
 
 type agentServiceClient struct {
@@ -177,6 +182,16 @@ func (c *agentServiceClient) RelayAppCall(ctx context.Context, in *AppRelayReque
 	return out, nil
 }
 
+func (c *agentServiceClient) FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FetchTufMetadataResponse)
+	err := c.cc.Invoke(ctx, AgentService_FetchTufMetadata_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -225,6 +240,10 @@ type AgentServiceServer interface {
 	// RelayAppCall relays an app's App API request from a remote node over the
 	// agent's outbound mTLS connection without opening an inbound port (ARCH-5, #1103).
 	RelayAppCall(context.Context, *AppRelayRequest) (*AppRelayResponse, error)
+	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
+	// so offline agents can verify root rotations against their embedded TUF root
+	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+	FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -252,6 +271,9 @@ func (UnimplementedAgentServiceServer) PairReplication(context.Context, *PairRep
 }
 func (UnimplementedAgentServiceServer) RelayAppCall(context.Context, *AppRelayRequest) (*AppRelayResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RelayAppCall not implemented")
+}
+func (UnimplementedAgentServiceServer) FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FetchTufMetadata not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -353,6 +375,24 @@ func _AgentService_RelayAppCall_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_FetchTufMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FetchTufMetadataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FetchTufMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FetchTufMetadata_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FetchTufMetadata(ctx, req.(*FetchTufMetadataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -371,6 +411,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RelayAppCall",
 			Handler:    _AgentService_RelayAppCall_Handler,
+		},
+		{
+			MethodName: "FetchTufMetadata",
+			Handler:    _AgentService_FetchTufMetadata_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

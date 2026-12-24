@@ -148,7 +148,7 @@ func (x Reject_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Reject_Reason.Descriptor instead.
 func (Reject_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{41, 0}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{44, 0}
 }
 
 type AppRelayRequest struct {
@@ -263,6 +263,138 @@ func (x *AppRelayResponse) GetBody() []byte {
 	return nil
 }
 
+type FetchTufMetadataRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FetchTufMetadataRequest) Reset() {
+	*x = FetchTufMetadataRequest{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FetchTufMetadataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FetchTufMetadataRequest) ProtoMessage() {}
+
+func (x *FetchTufMetadataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FetchTufMetadataRequest.ProtoReflect.Descriptor instead.
+func (*FetchTufMetadataRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+type TufMetadataFile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Data          []byte                 `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TufMetadataFile) Reset() {
+	*x = TufMetadataFile{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TufMetadataFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TufMetadataFile) ProtoMessage() {}
+
+func (x *TufMetadataFile) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TufMetadataFile.ProtoReflect.Descriptor instead.
+func (*TufMetadataFile) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *TufMetadataFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *TufMetadataFile) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type FetchTufMetadataResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Files         []*TufMetadataFile     `protobuf:"bytes,1,rep,name=files,proto3" json:"files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FetchTufMetadataResponse) Reset() {
+	*x = FetchTufMetadataResponse{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FetchTufMetadataResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FetchTufMetadataResponse) ProtoMessage() {}
+
+func (x *FetchTufMetadataResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FetchTufMetadataResponse.ProtoReflect.Descriptor instead.
+func (*FetchTufMetadataResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *FetchTufMetadataResponse) GetFiles() []*TufMetadataFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
 // TunnelRequest is a message from the agent on a tunnel.
 type TunnelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -278,7 +410,7 @@ type TunnelRequest struct {
 
 func (x *TunnelRequest) Reset() {
 	*x = TunnelRequest{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -290,7 +422,7 @@ func (x *TunnelRequest) String() string {
 func (*TunnelRequest) ProtoMessage() {}
 
 func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[2]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -303,7 +435,7 @@ func (x *TunnelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelRequest.ProtoReflect.Descriptor instead.
 func (*TunnelRequest) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TunnelRequest) GetFrame() isTunnelRequest_Frame {
@@ -379,7 +511,7 @@ type TunnelResponse struct {
 
 func (x *TunnelResponse) Reset() {
 	*x = TunnelResponse{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -391,7 +523,7 @@ func (x *TunnelResponse) String() string {
 func (*TunnelResponse) ProtoMessage() {}
 
 func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[3]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -404,7 +536,7 @@ func (x *TunnelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelResponse.ProtoReflect.Descriptor instead.
 func (*TunnelResponse) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *TunnelResponse) GetFrame() isTunnelResponse_Frame {
@@ -459,7 +591,7 @@ type TunnelOpen struct {
 
 func (x *TunnelOpen) Reset() {
 	*x = TunnelOpen{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +603,7 @@ func (x *TunnelOpen) String() string {
 func (*TunnelOpen) ProtoMessage() {}
 
 func (x *TunnelOpen) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[4]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +616,7 @@ func (x *TunnelOpen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TunnelOpen.ProtoReflect.Descriptor instead.
 func (*TunnelOpen) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{4}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TunnelOpen) GetTunnelId() string {
@@ -516,7 +648,7 @@ type SshEnrolled struct {
 
 func (x *SshEnrolled) Reset() {
 	*x = SshEnrolled{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -528,7 +660,7 @@ func (x *SshEnrolled) String() string {
 func (*SshEnrolled) ProtoMessage() {}
 
 func (x *SshEnrolled) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[5]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -541,7 +673,7 @@ func (x *SshEnrolled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SshEnrolled.ProtoReflect.Descriptor instead.
 func (*SshEnrolled) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{5}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SshEnrolled) GetUsername() string {
@@ -595,7 +727,7 @@ type SshAccess struct {
 
 func (x *SshAccess) Reset() {
 	*x = SshAccess{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +739,7 @@ func (x *SshAccess) String() string {
 func (*SshAccess) ProtoMessage() {}
 
 func (x *SshAccess) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[6]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +752,7 @@ func (x *SshAccess) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SshAccess.ProtoReflect.Descriptor instead.
 func (*SshAccess) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{6}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SshAccess) GetEnabled() bool {
@@ -656,7 +788,7 @@ type RenewCertificateRequest struct {
 
 func (x *RenewCertificateRequest) Reset() {
 	*x = RenewCertificateRequest{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -668,7 +800,7 @@ func (x *RenewCertificateRequest) String() string {
 func (*RenewCertificateRequest) ProtoMessage() {}
 
 func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[7]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -681,7 +813,7 @@ func (x *RenewCertificateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateRequest.ProtoReflect.Descriptor instead.
 func (*RenewCertificateRequest) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{7}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RenewCertificateRequest) GetCsrDer() []byte {
@@ -704,7 +836,7 @@ type RenewCertificateResponse struct {
 
 func (x *RenewCertificateResponse) Reset() {
 	*x = RenewCertificateResponse{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -716,7 +848,7 @@ func (x *RenewCertificateResponse) String() string {
 func (*RenewCertificateResponse) ProtoMessage() {}
 
 func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[8]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -729,7 +861,7 @@ func (x *RenewCertificateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewCertificateResponse.ProtoReflect.Descriptor instead.
 func (*RenewCertificateResponse) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RenewCertificateResponse) GetCertificateDer() []byte {
@@ -766,7 +898,7 @@ type AgentMessage struct {
 
 func (x *AgentMessage) Reset() {
 	*x = AgentMessage{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -778,7 +910,7 @@ func (x *AgentMessage) String() string {
 func (*AgentMessage) ProtoMessage() {}
 
 func (x *AgentMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[9]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -791,7 +923,7 @@ func (x *AgentMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentMessage.ProtoReflect.Descriptor instead.
 func (*AgentMessage) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{9}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AgentMessage) GetPayload() isAgentMessage_Payload {
@@ -986,7 +1118,7 @@ type InventorySnapshot struct {
 
 func (x *InventorySnapshot) Reset() {
 	*x = InventorySnapshot{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -998,7 +1130,7 @@ func (x *InventorySnapshot) String() string {
 func (*InventorySnapshot) ProtoMessage() {}
 
 func (x *InventorySnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[10]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1011,7 +1143,7 @@ func (x *InventorySnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventorySnapshot.ProtoReflect.Descriptor instead.
 func (*InventorySnapshot) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{10}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *InventorySnapshot) GetInventoryVersion() uint32 {
@@ -1118,7 +1250,7 @@ type InventorySection struct {
 
 func (x *InventorySection) Reset() {
 	*x = InventorySection{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1130,7 +1262,7 @@ func (x *InventorySection) String() string {
 func (*InventorySection) ProtoMessage() {}
 
 func (x *InventorySection) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[11]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1143,7 +1275,7 @@ func (x *InventorySection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventorySection.ProtoReflect.Descriptor instead.
 func (*InventorySection) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{11}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *InventorySection) GetName() string {
@@ -1184,7 +1316,7 @@ type InventoryNote struct {
 
 func (x *InventoryNote) Reset() {
 	*x = InventoryNote{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +1328,7 @@ func (x *InventoryNote) String() string {
 func (*InventoryNote) ProtoMessage() {}
 
 func (x *InventoryNote) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[12]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +1341,7 @@ func (x *InventoryNote) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryNote.ProtoReflect.Descriptor instead.
 func (*InventoryNote) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{12}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *InventoryNote) GetCode() string {
@@ -1248,7 +1380,7 @@ type InventoryNetwork struct {
 
 func (x *InventoryNetwork) Reset() {
 	*x = InventoryNetwork{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1260,7 +1392,7 @@ func (x *InventoryNetwork) String() string {
 func (*InventoryNetwork) ProtoMessage() {}
 
 func (x *InventoryNetwork) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[13]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1273,7 +1405,7 @@ func (x *InventoryNetwork) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryNetwork.ProtoReflect.Descriptor instead.
 func (*InventoryNetwork) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{13}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *InventoryNetwork) GetHostname() string {
@@ -1347,7 +1479,7 @@ type InventoryInterface struct {
 
 func (x *InventoryInterface) Reset() {
 	*x = InventoryInterface{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1491,7 @@ func (x *InventoryInterface) String() string {
 func (*InventoryInterface) ProtoMessage() {}
 
 func (x *InventoryInterface) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[14]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1504,7 @@ func (x *InventoryInterface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryInterface.ProtoReflect.Descriptor instead.
 func (*InventoryInterface) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{14}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *InventoryInterface) GetName() string {
@@ -1446,7 +1578,7 @@ type InventoryRoute struct {
 
 func (x *InventoryRoute) Reset() {
 	*x = InventoryRoute{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1590,7 @@ func (x *InventoryRoute) String() string {
 func (*InventoryRoute) ProtoMessage() {}
 
 func (x *InventoryRoute) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[15]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1603,7 @@ func (x *InventoryRoute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryRoute.ProtoReflect.Descriptor instead.
 func (*InventoryRoute) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{15}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *InventoryRoute) GetDestination() string {
@@ -1527,7 +1659,7 @@ type InventoryListener struct {
 
 func (x *InventoryListener) Reset() {
 	*x = InventoryListener{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1671,7 @@ func (x *InventoryListener) String() string {
 func (*InventoryListener) ProtoMessage() {}
 
 func (x *InventoryListener) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[16]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1684,7 @@ func (x *InventoryListener) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryListener.ProtoReflect.Descriptor instead.
 func (*InventoryListener) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{16}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *InventoryListener) GetProtocol() string {
@@ -1636,7 +1768,7 @@ type InventoryHardware struct {
 
 func (x *InventoryHardware) Reset() {
 	*x = InventoryHardware{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1780,7 @@ func (x *InventoryHardware) String() string {
 func (*InventoryHardware) ProtoMessage() {}
 
 func (x *InventoryHardware) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[17]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1793,7 @@ func (x *InventoryHardware) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryHardware.ProtoReflect.Descriptor instead.
 func (*InventoryHardware) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{17}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *InventoryHardware) GetCpuModel() string {
@@ -1853,7 +1985,7 @@ type InventoryBlockDevice struct {
 
 func (x *InventoryBlockDevice) Reset() {
 	*x = InventoryBlockDevice{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1865,7 +1997,7 @@ func (x *InventoryBlockDevice) String() string {
 func (*InventoryBlockDevice) ProtoMessage() {}
 
 func (x *InventoryBlockDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[18]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1878,7 +2010,7 @@ func (x *InventoryBlockDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryBlockDevice.ProtoReflect.Descriptor instead.
 func (*InventoryBlockDevice) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{18}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *InventoryBlockDevice) GetName() string {
@@ -1977,7 +2109,7 @@ type InventoryDevice struct {
 
 func (x *InventoryDevice) Reset() {
 	*x = InventoryDevice{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2121,7 @@ func (x *InventoryDevice) String() string {
 func (*InventoryDevice) ProtoMessage() {}
 
 func (x *InventoryDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[19]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2134,7 @@ func (x *InventoryDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryDevice.ProtoReflect.Descriptor instead.
 func (*InventoryDevice) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{19}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *InventoryDevice) GetSlot() string {
@@ -2079,7 +2211,7 @@ type InventoryDrivers struct {
 
 func (x *InventoryDrivers) Reset() {
 	*x = InventoryDrivers{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2091,7 +2223,7 @@ func (x *InventoryDrivers) String() string {
 func (*InventoryDrivers) ProtoMessage() {}
 
 func (x *InventoryDrivers) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[20]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2104,7 +2236,7 @@ func (x *InventoryDrivers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryDrivers.ProtoReflect.Descriptor instead.
 func (*InventoryDrivers) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{20}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *InventoryDrivers) GetModules() []*InventoryModule {
@@ -2138,7 +2270,7 @@ type InventoryModule struct {
 
 func (x *InventoryModule) Reset() {
 	*x = InventoryModule{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2150,7 +2282,7 @@ func (x *InventoryModule) String() string {
 func (*InventoryModule) ProtoMessage() {}
 
 func (x *InventoryModule) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[21]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2163,7 +2295,7 @@ func (x *InventoryModule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryModule.ProtoReflect.Descriptor instead.
 func (*InventoryModule) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{21}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *InventoryModule) GetName() string {
@@ -2225,7 +2357,7 @@ type InventoryDeviceDriver struct {
 
 func (x *InventoryDeviceDriver) Reset() {
 	*x = InventoryDeviceDriver{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[22]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2369,7 @@ func (x *InventoryDeviceDriver) String() string {
 func (*InventoryDeviceDriver) ProtoMessage() {}
 
 func (x *InventoryDeviceDriver) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[22]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2382,7 @@ func (x *InventoryDeviceDriver) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryDeviceDriver.ProtoReflect.Descriptor instead.
 func (*InventoryDeviceDriver) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{22}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *InventoryDeviceDriver) GetBus() string {
@@ -2311,7 +2443,7 @@ type InventoryUsers struct {
 
 func (x *InventoryUsers) Reset() {
 	*x = InventoryUsers{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[23]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2323,7 +2455,7 @@ func (x *InventoryUsers) String() string {
 func (*InventoryUsers) ProtoMessage() {}
 
 func (x *InventoryUsers) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[23]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2336,7 +2468,7 @@ func (x *InventoryUsers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryUsers.ProtoReflect.Descriptor instead.
 func (*InventoryUsers) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{23}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *InventoryUsers) GetUsers() []*InventoryUser {
@@ -2393,7 +2525,7 @@ type InventoryUser struct {
 
 func (x *InventoryUser) Reset() {
 	*x = InventoryUser{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[24]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2405,7 +2537,7 @@ func (x *InventoryUser) String() string {
 func (*InventoryUser) ProtoMessage() {}
 
 func (x *InventoryUser) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[24]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2418,7 +2550,7 @@ func (x *InventoryUser) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryUser.ProtoReflect.Descriptor instead.
 func (*InventoryUser) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{24}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *InventoryUser) GetName() string {
@@ -2514,7 +2646,7 @@ type InventoryGroup struct {
 
 func (x *InventoryGroup) Reset() {
 	*x = InventoryGroup{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[25]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2526,7 +2658,7 @@ func (x *InventoryGroup) String() string {
 func (*InventoryGroup) ProtoMessage() {}
 
 func (x *InventoryGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[25]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2539,7 +2671,7 @@ func (x *InventoryGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryGroup.ProtoReflect.Descriptor instead.
 func (*InventoryGroup) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{25}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *InventoryGroup) GetName() string {
@@ -2599,7 +2731,7 @@ type InventoryConfig struct {
 
 func (x *InventoryConfig) Reset() {
 	*x = InventoryConfig{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[26]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2611,7 +2743,7 @@ func (x *InventoryConfig) String() string {
 func (*InventoryConfig) ProtoMessage() {}
 
 func (x *InventoryConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[26]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2624,7 +2756,7 @@ func (x *InventoryConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryConfig.ProtoReflect.Descriptor instead.
 func (*InventoryConfig) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{26}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *InventoryConfig) GetPackageManager() string {
@@ -2736,7 +2868,7 @@ type InventoryPackage struct {
 
 func (x *InventoryPackage) Reset() {
 	*x = InventoryPackage{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[27]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2748,7 +2880,7 @@ func (x *InventoryPackage) String() string {
 func (*InventoryPackage) ProtoMessage() {}
 
 func (x *InventoryPackage) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[27]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2761,7 +2893,7 @@ func (x *InventoryPackage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryPackage.ProtoReflect.Descriptor instead.
 func (*InventoryPackage) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{27}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *InventoryPackage) GetName() string {
@@ -2801,7 +2933,7 @@ type InventoryService struct {
 
 func (x *InventoryService) Reset() {
 	*x = InventoryService{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[28]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2813,7 +2945,7 @@ func (x *InventoryService) String() string {
 func (*InventoryService) ProtoMessage() {}
 
 func (x *InventoryService) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[28]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2826,7 +2958,7 @@ func (x *InventoryService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryService.ProtoReflect.Descriptor instead.
 func (*InventoryService) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{28}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *InventoryService) GetName() string {
@@ -2885,7 +3017,7 @@ type InventoryTimer struct {
 
 func (x *InventoryTimer) Reset() {
 	*x = InventoryTimer{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[29]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2897,7 +3029,7 @@ func (x *InventoryTimer) String() string {
 func (*InventoryTimer) ProtoMessage() {}
 
 func (x *InventoryTimer) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[29]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2910,7 +3042,7 @@ func (x *InventoryTimer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryTimer.ProtoReflect.Descriptor instead.
 func (*InventoryTimer) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{29}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *InventoryTimer) GetName() string {
@@ -2964,7 +3096,7 @@ type InventoryCronJob struct {
 
 func (x *InventoryCronJob) Reset() {
 	*x = InventoryCronJob{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2976,7 +3108,7 @@ func (x *InventoryCronJob) String() string {
 func (*InventoryCronJob) ProtoMessage() {}
 
 func (x *InventoryCronJob) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[30]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2989,7 +3121,7 @@ func (x *InventoryCronJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryCronJob.ProtoReflect.Descriptor instead.
 func (*InventoryCronJob) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{30}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *InventoryCronJob) GetSource() string {
@@ -3034,7 +3166,7 @@ type InventoryFirewall struct {
 
 func (x *InventoryFirewall) Reset() {
 	*x = InventoryFirewall{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3046,7 +3178,7 @@ func (x *InventoryFirewall) String() string {
 func (*InventoryFirewall) ProtoMessage() {}
 
 func (x *InventoryFirewall) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[31]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3059,7 +3191,7 @@ func (x *InventoryFirewall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryFirewall.ProtoReflect.Descriptor instead.
 func (*InventoryFirewall) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{31}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *InventoryFirewall) GetTool() string {
@@ -3096,7 +3228,7 @@ type InventoryMount struct {
 
 func (x *InventoryMount) Reset() {
 	*x = InventoryMount{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3108,7 +3240,7 @@ func (x *InventoryMount) String() string {
 func (*InventoryMount) ProtoMessage() {}
 
 func (x *InventoryMount) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[32]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3121,7 +3253,7 @@ func (x *InventoryMount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryMount.ProtoReflect.Descriptor instead.
 func (*InventoryMount) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{32}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *InventoryMount) GetDevice() string {
@@ -3169,7 +3301,7 @@ type HubMessage struct {
 
 func (x *HubMessage) Reset() {
 	*x = HubMessage{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3181,7 +3313,7 @@ func (x *HubMessage) String() string {
 func (*HubMessage) ProtoMessage() {}
 
 func (x *HubMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[33]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3194,7 +3326,7 @@ func (x *HubMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HubMessage.ProtoReflect.Descriptor instead.
 func (*HubMessage) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{33}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *HubMessage) GetPayload() isHubMessage_Payload {
@@ -3296,7 +3428,7 @@ type SignedHubAnnouncement struct {
 
 func (x *SignedHubAnnouncement) Reset() {
 	*x = SignedHubAnnouncement{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3308,7 +3440,7 @@ func (x *SignedHubAnnouncement) String() string {
 func (*SignedHubAnnouncement) ProtoMessage() {}
 
 func (x *SignedHubAnnouncement) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[34]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3321,7 +3453,7 @@ func (x *SignedHubAnnouncement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedHubAnnouncement.ProtoReflect.Descriptor instead.
 func (*SignedHubAnnouncement) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{34}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SignedHubAnnouncement) GetPayload() []byte {
@@ -3358,7 +3490,7 @@ type SignedDelegationRevocation struct {
 
 func (x *SignedDelegationRevocation) Reset() {
 	*x = SignedDelegationRevocation{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3370,7 +3502,7 @@ func (x *SignedDelegationRevocation) String() string {
 func (*SignedDelegationRevocation) ProtoMessage() {}
 
 func (x *SignedDelegationRevocation) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[35]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3383,7 +3515,7 @@ func (x *SignedDelegationRevocation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignedDelegationRevocation.ProtoReflect.Descriptor instead.
 func (*SignedDelegationRevocation) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{35}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SignedDelegationRevocation) GetPayload() []byte {
@@ -3446,7 +3578,7 @@ type Hello struct {
 
 func (x *Hello) Reset() {
 	*x = Hello{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3458,7 +3590,7 @@ func (x *Hello) String() string {
 func (*Hello) ProtoMessage() {}
 
 func (x *Hello) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[36]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3471,7 +3603,7 @@ func (x *Hello) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hello.ProtoReflect.Descriptor instead.
 func (*Hello) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{36}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Hello) GetProtocolVersion() uint32 {
@@ -3562,7 +3694,7 @@ type UpdateResult struct {
 
 func (x *UpdateResult) Reset() {
 	*x = UpdateResult{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3574,7 +3706,7 @@ func (x *UpdateResult) String() string {
 func (*UpdateResult) ProtoMessage() {}
 
 func (x *UpdateResult) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[37]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3587,7 +3719,7 @@ func (x *UpdateResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateResult.ProtoReflect.Descriptor instead.
 func (*UpdateResult) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{37}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *UpdateResult) GetVersion() string {
@@ -3661,7 +3793,7 @@ type SystemInfo struct {
 
 func (x *SystemInfo) Reset() {
 	*x = SystemInfo{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[38]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3673,7 +3805,7 @@ func (x *SystemInfo) String() string {
 func (*SystemInfo) ProtoMessage() {}
 
 func (x *SystemInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[38]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3686,7 +3818,7 @@ func (x *SystemInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemInfo.ProtoReflect.Descriptor instead.
 func (*SystemInfo) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{38}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SystemInfo) GetHostname() string {
@@ -3792,7 +3924,7 @@ type Welcome struct {
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[39]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3804,7 +3936,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[39]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3817,7 +3949,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{39}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *Welcome) GetProtocolVersion() uint32 {
@@ -3931,7 +4063,7 @@ type HubEndpoint struct {
 
 func (x *HubEndpoint) Reset() {
 	*x = HubEndpoint{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[40]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3943,7 +4075,7 @@ func (x *HubEndpoint) String() string {
 func (*HubEndpoint) ProtoMessage() {}
 
 func (x *HubEndpoint) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[40]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3956,7 +4088,7 @@ func (x *HubEndpoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HubEndpoint.ProtoReflect.Descriptor instead.
 func (*HubEndpoint) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{40}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *HubEndpoint) GetHubId() string {
@@ -3988,7 +4120,7 @@ type Reject struct {
 
 func (x *Reject) Reset() {
 	*x = Reject{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[41]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4000,7 +4132,7 @@ func (x *Reject) String() string {
 func (*Reject) ProtoMessage() {}
 
 func (x *Reject) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[41]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4013,7 +4145,7 @@ func (x *Reject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reject.ProtoReflect.Descriptor instead.
 func (*Reject) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{41}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *Reject) GetReason() Reject_Reason {
@@ -4098,7 +4230,7 @@ type Heartbeat struct {
 
 func (x *Heartbeat) Reset() {
 	*x = Heartbeat{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[42]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4110,7 +4242,7 @@ func (x *Heartbeat) String() string {
 func (*Heartbeat) ProtoMessage() {}
 
 func (x *Heartbeat) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[42]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4123,7 +4255,7 @@ func (x *Heartbeat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Heartbeat.ProtoReflect.Descriptor instead.
 func (*Heartbeat) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{42}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *Heartbeat) GetSentAt() *timestamppb.Timestamp {
@@ -4203,7 +4335,7 @@ type OsReleaseState struct {
 
 func (x *OsReleaseState) Reset() {
 	*x = OsReleaseState{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[43]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4215,7 +4347,7 @@ func (x *OsReleaseState) String() string {
 func (*OsReleaseState) ProtoMessage() {}
 
 func (x *OsReleaseState) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[43]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4228,7 +4360,7 @@ func (x *OsReleaseState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OsReleaseState.ProtoReflect.Descriptor instead.
 func (*OsReleaseState) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{43}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *OsReleaseState) GetSupported() bool {
@@ -4260,7 +4392,7 @@ type UnitsState struct {
 
 func (x *UnitsState) Reset() {
 	*x = UnitsState{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[44]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4272,7 +4404,7 @@ func (x *UnitsState) String() string {
 func (*UnitsState) ProtoMessage() {}
 
 func (x *UnitsState) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[44]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4285,7 +4417,7 @@ func (x *UnitsState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitsState.ProtoReflect.Descriptor instead.
 func (*UnitsState) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{44}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *UnitsState) GetManaged() bool {
@@ -4331,7 +4463,7 @@ type UnitItem struct {
 
 func (x *UnitItem) Reset() {
 	*x = UnitItem{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[45]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4343,7 +4475,7 @@ func (x *UnitItem) String() string {
 func (*UnitItem) ProtoMessage() {}
 
 func (x *UnitItem) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[45]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4356,7 +4488,7 @@ func (x *UnitItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitItem.ProtoReflect.Descriptor instead.
 func (*UnitItem) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{45}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *UnitItem) GetId() string {
@@ -4417,7 +4549,7 @@ type UnitsRepair struct {
 
 func (x *UnitsRepair) Reset() {
 	*x = UnitsRepair{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4429,7 +4561,7 @@ func (x *UnitsRepair) String() string {
 func (*UnitsRepair) ProtoMessage() {}
 
 func (x *UnitsRepair) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[46]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4442,7 +4574,7 @@ func (x *UnitsRepair) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnitsRepair.ProtoReflect.Descriptor instead.
 func (*UnitsRepair) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{46}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *UnitsRepair) GetState() string {
@@ -4493,7 +4625,7 @@ type AptProgress struct {
 
 func (x *AptProgress) Reset() {
 	*x = AptProgress{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4505,7 +4637,7 @@ func (x *AptProgress) String() string {
 func (*AptProgress) ProtoMessage() {}
 
 func (x *AptProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[47]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4518,7 +4650,7 @@ func (x *AptProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AptProgress.ProtoReflect.Descriptor instead.
 func (*AptProgress) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{47}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AptProgress) GetCurrent() string {
@@ -4565,7 +4697,7 @@ type AppsState struct {
 
 func (x *AppsState) Reset() {
 	*x = AppsState{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4577,7 +4709,7 @@ func (x *AppsState) String() string {
 func (*AppsState) ProtoMessage() {}
 
 func (x *AppsState) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[48]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4590,7 +4722,7 @@ func (x *AppsState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsState.ProtoReflect.Descriptor instead.
 func (*AppsState) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{48}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AppsState) GetOverviewJson() string {
@@ -4617,7 +4749,7 @@ type PowerState struct {
 
 func (x *PowerState) Reset() {
 	*x = PowerState{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4629,7 +4761,7 @@ func (x *PowerState) String() string {
 func (*PowerState) ProtoMessage() {}
 
 func (x *PowerState) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[49]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4642,7 +4774,7 @@ func (x *PowerState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PowerState.ProtoReflect.Descriptor instead.
 func (*PowerState) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{49}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *PowerState) GetAvailable() bool {
@@ -4694,7 +4826,7 @@ type AptState struct {
 
 func (x *AptState) Reset() {
 	*x = AptState{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4706,7 +4838,7 @@ func (x *AptState) String() string {
 func (*AptState) ProtoMessage() {}
 
 func (x *AptState) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[50]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4719,7 +4851,7 @@ func (x *AptState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AptState.ProtoReflect.Descriptor instead.
 func (*AptState) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{50}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *AptState) GetRefreshedAt() *timestamppb.Timestamp {
@@ -4791,7 +4923,7 @@ type AptPackage struct {
 
 func (x *AptPackage) Reset() {
 	*x = AptPackage{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[51]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4803,7 +4935,7 @@ func (x *AptPackage) String() string {
 func (*AptPackage) ProtoMessage() {}
 
 func (x *AptPackage) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[51]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4816,7 +4948,7 @@ func (x *AptPackage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AptPackage.ProtoReflect.Descriptor instead.
 func (*AptPackage) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{51}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AptPackage) GetName() string {
@@ -4898,7 +5030,7 @@ type MetricsReport struct {
 
 func (x *MetricsReport) Reset() {
 	*x = MetricsReport{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[52]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4910,7 +5042,7 @@ func (x *MetricsReport) String() string {
 func (*MetricsReport) ProtoMessage() {}
 
 func (x *MetricsReport) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[52]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4923,7 +5055,7 @@ func (x *MetricsReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetricsReport.ProtoReflect.Descriptor instead.
 func (*MetricsReport) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{52}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *MetricsReport) GetCollectedAt() *timestamppb.Timestamp {
@@ -5038,7 +5170,7 @@ type GpuMetrics struct {
 
 func (x *GpuMetrics) Reset() {
 	*x = GpuMetrics{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[53]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5050,7 +5182,7 @@ func (x *GpuMetrics) String() string {
 func (*GpuMetrics) ProtoMessage() {}
 
 func (x *GpuMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[53]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5063,7 +5195,7 @@ func (x *GpuMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GpuMetrics.ProtoReflect.Descriptor instead.
 func (*GpuMetrics) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{53}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GpuMetrics) GetName() string {
@@ -5130,7 +5262,7 @@ type PhysicalDisk struct {
 
 func (x *PhysicalDisk) Reset() {
 	*x = PhysicalDisk{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[54]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5142,7 +5274,7 @@ func (x *PhysicalDisk) String() string {
 func (*PhysicalDisk) ProtoMessage() {}
 
 func (x *PhysicalDisk) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[54]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5155,7 +5287,7 @@ func (x *PhysicalDisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PhysicalDisk.ProtoReflect.Descriptor instead.
 func (*PhysicalDisk) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{54}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *PhysicalDisk) GetDevice() string {
@@ -5252,7 +5384,7 @@ type BlockDevice struct {
 
 func (x *BlockDevice) Reset() {
 	*x = BlockDevice{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[55]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5264,7 +5396,7 @@ func (x *BlockDevice) String() string {
 func (*BlockDevice) ProtoMessage() {}
 
 func (x *BlockDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[55]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5277,7 +5409,7 @@ func (x *BlockDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlockDevice.ProtoReflect.Descriptor instead.
 func (*BlockDevice) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{55}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *BlockDevice) GetName() string {
@@ -5430,7 +5562,7 @@ type SmartReport struct {
 
 func (x *SmartReport) Reset() {
 	*x = SmartReport{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[56]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5442,7 +5574,7 @@ func (x *SmartReport) String() string {
 func (*SmartReport) ProtoMessage() {}
 
 func (x *SmartReport) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[56]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5455,7 +5587,7 @@ func (x *SmartReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SmartReport.ProtoReflect.Descriptor instead.
 func (*SmartReport) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{56}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SmartReport) GetSmartVersion() uint32 {
@@ -5521,7 +5653,7 @@ type SmartDisk struct {
 
 func (x *SmartDisk) Reset() {
 	*x = SmartDisk{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[57]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5533,7 +5665,7 @@ func (x *SmartDisk) String() string {
 func (*SmartDisk) ProtoMessage() {}
 
 func (x *SmartDisk) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[57]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5546,7 +5678,7 @@ func (x *SmartDisk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SmartDisk.ProtoReflect.Descriptor instead.
 func (*SmartDisk) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{57}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SmartDisk) GetDisk() *PhysicalDisk {
@@ -5627,7 +5759,7 @@ type SmartValue struct {
 
 func (x *SmartValue) Reset() {
 	*x = SmartValue{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[58]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5639,7 +5771,7 @@ func (x *SmartValue) String() string {
 func (*SmartValue) ProtoMessage() {}
 
 func (x *SmartValue) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[58]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5652,7 +5784,7 @@ func (x *SmartValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SmartValue.ProtoReflect.Descriptor instead.
 func (*SmartValue) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{58}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SmartValue) GetMetric() string {
@@ -5720,7 +5852,7 @@ type DiskUsageReport struct {
 
 func (x *DiskUsageReport) Reset() {
 	*x = DiskUsageReport{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[59]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5732,7 +5864,7 @@ func (x *DiskUsageReport) String() string {
 func (*DiskUsageReport) ProtoMessage() {}
 
 func (x *DiskUsageReport) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[59]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5745,7 +5877,7 @@ func (x *DiskUsageReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskUsageReport.ProtoReflect.Descriptor instead.
 func (*DiskUsageReport) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{59}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *DiskUsageReport) GetUsageVersion() uint32 {
@@ -5835,7 +5967,7 @@ type DiskIOStat struct {
 
 func (x *DiskIOStat) Reset() {
 	*x = DiskIOStat{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[60]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5847,7 +5979,7 @@ func (x *DiskIOStat) String() string {
 func (*DiskIOStat) ProtoMessage() {}
 
 func (x *DiskIOStat) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[60]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5860,7 +5992,7 @@ func (x *DiskIOStat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskIOStat.ProtoReflect.Descriptor instead.
 func (*DiskIOStat) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{60}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DiskIOStat) GetDisk() *PhysicalDisk {
@@ -5911,7 +6043,7 @@ type ServiceDiskIO struct {
 
 func (x *ServiceDiskIO) Reset() {
 	*x = ServiceDiskIO{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[61]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5923,7 +6055,7 @@ func (x *ServiceDiskIO) String() string {
 func (*ServiceDiskIO) ProtoMessage() {}
 
 func (x *ServiceDiskIO) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[61]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5936,7 +6068,7 @@ func (x *ServiceDiskIO) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceDiskIO.ProtoReflect.Descriptor instead.
 func (*ServiceDiskIO) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{61}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ServiceDiskIO) GetUnit() string {
@@ -5973,7 +6105,7 @@ type ServiceDiskIOEntry struct {
 
 func (x *ServiceDiskIOEntry) Reset() {
 	*x = ServiceDiskIOEntry{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[62]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5985,7 +6117,7 @@ func (x *ServiceDiskIOEntry) String() string {
 func (*ServiceDiskIOEntry) ProtoMessage() {}
 
 func (x *ServiceDiskIOEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[62]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5998,7 +6130,7 @@ func (x *ServiceDiskIOEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceDiskIOEntry.ProtoReflect.Descriptor instead.
 func (*ServiceDiskIOEntry) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{62}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ServiceDiskIOEntry) GetDevice() string {
@@ -6056,7 +6188,7 @@ type ServiceDiskSpace struct {
 
 func (x *ServiceDiskSpace) Reset() {
 	*x = ServiceDiskSpace{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[63]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6068,7 +6200,7 @@ func (x *ServiceDiskSpace) String() string {
 func (*ServiceDiskSpace) ProtoMessage() {}
 
 func (x *ServiceDiskSpace) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[63]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6081,7 +6213,7 @@ func (x *ServiceDiskSpace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceDiskSpace.ProtoReflect.Descriptor instead.
 func (*ServiceDiskSpace) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{63}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ServiceDiskSpace) GetUnit() string {
@@ -6120,7 +6252,7 @@ type ServiceDirectorySpace struct {
 
 func (x *ServiceDirectorySpace) Reset() {
 	*x = ServiceDirectorySpace{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[64]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6132,7 +6264,7 @@ func (x *ServiceDirectorySpace) String() string {
 func (*ServiceDirectorySpace) ProtoMessage() {}
 
 func (x *ServiceDirectorySpace) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[64]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6145,7 +6277,7 @@ func (x *ServiceDirectorySpace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceDirectorySpace.ProtoReflect.Descriptor instead.
 func (*ServiceDirectorySpace) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{64}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ServiceDirectorySpace) GetPath() string {
@@ -6210,7 +6342,7 @@ type CpuMetrics struct {
 
 func (x *CpuMetrics) Reset() {
 	*x = CpuMetrics{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[65]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6222,7 +6354,7 @@ func (x *CpuMetrics) String() string {
 func (*CpuMetrics) ProtoMessage() {}
 
 func (x *CpuMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[65]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6235,7 +6367,7 @@ func (x *CpuMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CpuMetrics.ProtoReflect.Descriptor instead.
 func (*CpuMetrics) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{65}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CpuMetrics) GetUsagePercent() float64 {
@@ -6279,7 +6411,7 @@ type MemoryMetrics struct {
 
 func (x *MemoryMetrics) Reset() {
 	*x = MemoryMetrics{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[66]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6291,7 +6423,7 @@ func (x *MemoryMetrics) String() string {
 func (*MemoryMetrics) ProtoMessage() {}
 
 func (x *MemoryMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[66]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6304,7 +6436,7 @@ func (x *MemoryMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryMetrics.ProtoReflect.Descriptor instead.
 func (*MemoryMetrics) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{66}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *MemoryMetrics) GetTotalBytes() uint64 {
@@ -6354,7 +6486,7 @@ type DiskMetrics struct {
 
 func (x *DiskMetrics) Reset() {
 	*x = DiskMetrics{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[67]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6366,7 +6498,7 @@ func (x *DiskMetrics) String() string {
 func (*DiskMetrics) ProtoMessage() {}
 
 func (x *DiskMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[67]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6379,7 +6511,7 @@ func (x *DiskMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiskMetrics.ProtoReflect.Descriptor instead.
 func (*DiskMetrics) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{67}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *DiskMetrics) GetMountPoint() string {
@@ -6422,7 +6554,7 @@ type NetworkMetrics struct {
 
 func (x *NetworkMetrics) Reset() {
 	*x = NetworkMetrics{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[68]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6434,7 +6566,7 @@ func (x *NetworkMetrics) String() string {
 func (*NetworkMetrics) ProtoMessage() {}
 
 func (x *NetworkMetrics) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[68]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6447,7 +6579,7 @@ func (x *NetworkMetrics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkMetrics.ProtoReflect.Descriptor instead.
 func (*NetworkMetrics) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{68}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *NetworkMetrics) GetInterface() string {
@@ -6501,7 +6633,7 @@ type Command struct {
 
 func (x *Command) Reset() {
 	*x = Command{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[69]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6513,7 +6645,7 @@ func (x *Command) String() string {
 func (*Command) ProtoMessage() {}
 
 func (x *Command) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[69]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6526,7 +6658,7 @@ func (x *Command) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Command.ProtoReflect.Descriptor instead.
 func (*Command) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{69}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *Command) GetId() string {
@@ -6810,7 +6942,7 @@ type WakeOnLan struct {
 
 func (x *WakeOnLan) Reset() {
 	*x = WakeOnLan{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[70]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6822,7 +6954,7 @@ func (x *WakeOnLan) String() string {
 func (*WakeOnLan) ProtoMessage() {}
 
 func (x *WakeOnLan) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[70]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6835,7 +6967,7 @@ func (x *WakeOnLan) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WakeOnLan.ProtoReflect.Descriptor instead.
 func (*WakeOnLan) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{70}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *WakeOnLan) GetMacAddress() string {
@@ -6866,7 +6998,7 @@ type UpdateClusterState struct {
 
 func (x *UpdateClusterState) Reset() {
 	*x = UpdateClusterState{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[71]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6878,7 +7010,7 @@ func (x *UpdateClusterState) String() string {
 func (*UpdateClusterState) ProtoMessage() {}
 
 func (x *UpdateClusterState) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[71]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6891,7 +7023,7 @@ func (x *UpdateClusterState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateClusterState.ProtoReflect.Descriptor instead.
 func (*UpdateClusterState) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{71}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *UpdateClusterState) GetRole() string {
@@ -6936,7 +7068,7 @@ type OsReleaseCheck struct {
 
 func (x *OsReleaseCheck) Reset() {
 	*x = OsReleaseCheck{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[72]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6948,7 +7080,7 @@ func (x *OsReleaseCheck) String() string {
 func (*OsReleaseCheck) ProtoMessage() {}
 
 func (x *OsReleaseCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[72]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6961,7 +7093,7 @@ func (x *OsReleaseCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OsReleaseCheck.ProtoReflect.Descriptor instead.
 func (*OsReleaseCheck) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{72}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{75}
 }
 
 // HostRepair asks the agent to hand a repair request to its update helper. It
@@ -6980,7 +7112,7 @@ type HostRepair struct {
 
 func (x *HostRepair) Reset() {
 	*x = HostRepair{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[73]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6992,7 +7124,7 @@ func (x *HostRepair) String() string {
 func (*HostRepair) ProtoMessage() {}
 
 func (x *HostRepair) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[73]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7005,7 +7137,7 @@ func (x *HostRepair) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostRepair.ProtoReflect.Descriptor instead.
 func (*HostRepair) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{73}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *HostRepair) GetItems() []string {
@@ -7032,7 +7164,7 @@ type InventoryRefresh struct {
 
 func (x *InventoryRefresh) Reset() {
 	*x = InventoryRefresh{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[74]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7044,7 +7176,7 @@ func (x *InventoryRefresh) String() string {
 func (*InventoryRefresh) ProtoMessage() {}
 
 func (x *InventoryRefresh) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[74]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7057,7 +7189,7 @@ func (x *InventoryRefresh) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryRefresh.ProtoReflect.Descriptor instead.
 func (*InventoryRefresh) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{74}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{77}
 }
 
 // AppRequest is one operation of the apps helper. op is one of runtime.install,
@@ -7095,7 +7227,7 @@ type AppRequest struct {
 
 func (x *AppRequest) Reset() {
 	*x = AppRequest{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[75]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7107,7 +7239,7 @@ func (x *AppRequest) String() string {
 func (*AppRequest) ProtoMessage() {}
 
 func (x *AppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[75]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7120,7 +7252,7 @@ func (x *AppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppRequest.ProtoReflect.Descriptor instead.
 func (*AppRequest) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{75}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *AppRequest) GetOp() string {
@@ -7210,7 +7342,7 @@ type PowerRestart struct {
 
 func (x *PowerRestart) Reset() {
 	*x = PowerRestart{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[76]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7222,7 +7354,7 @@ func (x *PowerRestart) String() string {
 func (*PowerRestart) ProtoMessage() {}
 
 func (x *PowerRestart) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[76]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7235,7 +7367,7 @@ func (x *PowerRestart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PowerRestart.ProtoReflect.Descriptor instead.
 func (*PowerRestart) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{76}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{79}
 }
 
 // PowerShutdown asks the agent to power its machine off. The node stays off
@@ -7248,7 +7380,7 @@ type PowerShutdown struct {
 
 func (x *PowerShutdown) Reset() {
 	*x = PowerShutdown{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[77]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7260,7 +7392,7 @@ func (x *PowerShutdown) String() string {
 func (*PowerShutdown) ProtoMessage() {}
 
 func (x *PowerShutdown) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[77]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7273,7 +7405,7 @@ func (x *PowerShutdown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PowerShutdown.ProtoReflect.Descriptor instead.
 func (*PowerShutdown) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{77}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{80}
 }
 
 type OpenTunnel struct {
@@ -7285,7 +7417,7 @@ type OpenTunnel struct {
 
 func (x *OpenTunnel) Reset() {
 	*x = OpenTunnel{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[78]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7297,7 +7429,7 @@ func (x *OpenTunnel) String() string {
 func (*OpenTunnel) ProtoMessage() {}
 
 func (x *OpenTunnel) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[78]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7310,7 +7442,7 @@ func (x *OpenTunnel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenTunnel.ProtoReflect.Descriptor instead.
 func (*OpenTunnel) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{78}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *OpenTunnel) GetTunnelId() string {
@@ -7330,7 +7462,7 @@ type SshEnrolledAck struct {
 
 func (x *SshEnrolledAck) Reset() {
 	*x = SshEnrolledAck{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[79]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7342,7 +7474,7 @@ func (x *SshEnrolledAck) String() string {
 func (*SshEnrolledAck) ProtoMessage() {}
 
 func (x *SshEnrolledAck) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[79]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7355,7 +7487,7 @@ func (x *SshEnrolledAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SshEnrolledAck.ProtoReflect.Descriptor instead.
 func (*SshEnrolledAck) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{79}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *SshEnrolledAck) GetPublicKey() string {
@@ -7376,7 +7508,7 @@ type AptRefresh struct {
 
 func (x *AptRefresh) Reset() {
 	*x = AptRefresh{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[80]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7388,7 +7520,7 @@ func (x *AptRefresh) String() string {
 func (*AptRefresh) ProtoMessage() {}
 
 func (x *AptRefresh) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[80]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7401,7 +7533,7 @@ func (x *AptRefresh) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AptRefresh.ProtoReflect.Descriptor instead.
 func (*AptRefresh) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{80}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{83}
 }
 
 // AptUpgrade asks the agent to upgrade the packages already installed
@@ -7424,7 +7556,7 @@ type AptUpgrade struct {
 
 func (x *AptUpgrade) Reset() {
 	*x = AptUpgrade{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[81]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7436,7 +7568,7 @@ func (x *AptUpgrade) String() string {
 func (*AptUpgrade) ProtoMessage() {}
 
 func (x *AptUpgrade) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[81]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7449,7 +7581,7 @@ func (x *AptUpgrade) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AptUpgrade.ProtoReflect.Descriptor instead.
 func (*AptUpgrade) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{81}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *AptUpgrade) GetSecurityOnly() bool {
@@ -7475,7 +7607,7 @@ type Ping struct {
 
 func (x *Ping) Reset() {
 	*x = Ping{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[82]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7487,7 +7619,7 @@ func (x *Ping) String() string {
 func (*Ping) ProtoMessage() {}
 
 func (x *Ping) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[82]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7500,7 +7632,7 @@ func (x *Ping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ping.ProtoReflect.Descriptor instead.
 func (*Ping) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{82}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{85}
 }
 
 // SetIntervals changes the reporting intervals. A zero value keeps the
@@ -7515,7 +7647,7 @@ type SetIntervals struct {
 
 func (x *SetIntervals) Reset() {
 	*x = SetIntervals{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[83]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7527,7 +7659,7 @@ func (x *SetIntervals) String() string {
 func (*SetIntervals) ProtoMessage() {}
 
 func (x *SetIntervals) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[83]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7540,7 +7672,7 @@ func (x *SetIntervals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetIntervals.ProtoReflect.Descriptor instead.
 func (*SetIntervals) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{83}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *SetIntervals) GetHeartbeatInterval() *durationpb.Duration {
@@ -7576,7 +7708,7 @@ type CommandResult struct {
 
 func (x *CommandResult) Reset() {
 	*x = CommandResult{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[84]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7588,7 +7720,7 @@ func (x *CommandResult) String() string {
 func (*CommandResult) ProtoMessage() {}
 
 func (x *CommandResult) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[84]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7601,7 +7733,7 @@ func (x *CommandResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandResult.ProtoReflect.Descriptor instead.
 func (*CommandResult) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{84}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *CommandResult) GetCommandId() string {
@@ -7667,7 +7799,7 @@ type ApplyUpdate struct {
 
 func (x *ApplyUpdate) Reset() {
 	*x = ApplyUpdate{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[85]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7679,7 +7811,7 @@ func (x *ApplyUpdate) String() string {
 func (*ApplyUpdate) ProtoMessage() {}
 
 func (x *ApplyUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[85]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7692,7 +7824,7 @@ func (x *ApplyUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyUpdate.ProtoReflect.Descriptor instead.
 func (*ApplyUpdate) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{85}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ApplyUpdate) GetVersion() string {
@@ -7733,7 +7865,7 @@ type FetchUpdateRequest struct {
 
 func (x *FetchUpdateRequest) Reset() {
 	*x = FetchUpdateRequest{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[86]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7745,7 +7877,7 @@ func (x *FetchUpdateRequest) String() string {
 func (*FetchUpdateRequest) ProtoMessage() {}
 
 func (x *FetchUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[86]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7758,7 +7890,7 @@ func (x *FetchUpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchUpdateRequest.ProtoReflect.Descriptor instead.
 func (*FetchUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{86}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *FetchUpdateRequest) GetVersion() string {
@@ -7784,7 +7916,7 @@ type FileChunk struct {
 
 func (x *FileChunk) Reset() {
 	*x = FileChunk{}
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[87]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7796,7 +7928,7 @@ func (x *FileChunk) String() string {
 func (*FileChunk) ProtoMessage() {}
 
 func (x *FileChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_regulus_agent_v1_agent_proto_msgTypes[87]
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7809,7 +7941,7 @@ func (x *FileChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChunk.ProtoReflect.Descriptor instead.
 func (*FileChunk) Descriptor() ([]byte, []int) {
-	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{87}
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *FileChunk) GetData() []byte {
@@ -7831,7 +7963,13 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x10AppRelayResponse\x12\x1f\n" +
 	"\vstatus_code\x18\x01 \x01(\x05R\n" +
 	"statusCode\x12\x12\n" +
-	"\x04body\x18\x02 \x01(\fR\x04body\"z\n" +
+	"\x04body\x18\x02 \x01(\fR\x04body\"\x19\n" +
+	"\x17FetchTufMetadataRequest\"9\n" +
+	"\x0fTufMetadataFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\"S\n" +
+	"\x18FetchTufMetadataResponse\x127\n" +
+	"\x05files\x18\x01 \x03(\v2!.regulus.agent.v1.TufMetadataFileR\x05files\"z\n" +
 	"\rTunnelRequest\x122\n" +
 	"\x04open\x18\x01 \x01(\v2\x1c.regulus.agent.v1.TunnelOpenH\x00R\x04open\x12\x14\n" +
 	"\x04data\x18\x02 \x01(\fH\x00R\x04data\x12\x16\n" +
@@ -8495,14 +8633,15 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x17UPDATE_FILE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13UPDATE_FILE_ARCHIVE\x10\x01\x12\x19\n" +
 	"\x15UPDATE_FILE_CHECKSUMS\x10\x02\x12\x16\n" +
-	"\x12UPDATE_FILE_BUNDLE\x10\x032\xaa\x04\n" +
+	"\x12UPDATE_FILE_BUNDLE\x10\x032\x95\x05\n" +
 	"\fAgentService\x12K\n" +
 	"\aConnect\x12\x1e.regulus.agent.v1.AgentMessage\x1a\x1c.regulus.agent.v1.HubMessage(\x010\x01\x12R\n" +
 	"\vFetchUpdate\x12$.regulus.agent.v1.FetchUpdateRequest\x1a\x1b.regulus.agent.v1.FileChunk0\x01\x12i\n" +
 	"\x10RenewCertificate\x12).regulus.agent.v1.RenewCertificateRequest\x1a*.regulus.agent.v1.RenewCertificateResponse\x12O\n" +
 	"\x06Tunnel\x12\x1f.regulus.agent.v1.TunnelRequest\x1a .regulus.agent.v1.TunnelResponse(\x010\x01\x12f\n" +
 	"\x0fPairReplication\x12(.regulus.agent.v1.PairReplicationRequest\x1a).regulus.agent.v1.PairReplicationResponse\x12U\n" +
-	"\fRelayAppCall\x12!.regulus.agent.v1.AppRelayRequest\x1a\".regulus.agent.v1.AppRelayResponseB\xca\x01\n" +
+	"\fRelayAppCall\x12!.regulus.agent.v1.AppRelayRequest\x1a\".regulus.agent.v1.AppRelayResponse\x12i\n" +
+	"\x10FetchTufMetadata\x12).regulus.agent.v1.FetchTufMetadataRequest\x1a*.regulus.agent.v1.FetchTufMetadataResponseB\xca\x01\n" +
 	"\x14com.regulus.agent.v1B\n" +
 	"AgentProtoP\x01ZDgithub.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1;agentv1\xa2\x02\x03RAX\xaa\x02\x10Regulus.Agent.V1\xca\x02\x10Regulus\\Agent\\V1\xe2\x02\x1cRegulus\\Agent\\V1\\GPBMetadata\xea\x02\x12Regulus::Agent::V1b\x06proto3"
 
@@ -8519,238 +8658,244 @@ func file_regulus_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_regulus_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_regulus_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 93)
+var file_regulus_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 96)
 var file_regulus_agent_v1_agent_proto_goTypes = []any{
 	(UpdateFile)(0),                    // 0: regulus.agent.v1.UpdateFile
 	(Reject_Reason)(0),                 // 1: regulus.agent.v1.Reject.Reason
 	(*AppRelayRequest)(nil),            // 2: regulus.agent.v1.AppRelayRequest
 	(*AppRelayResponse)(nil),           // 3: regulus.agent.v1.AppRelayResponse
-	(*TunnelRequest)(nil),              // 4: regulus.agent.v1.TunnelRequest
-	(*TunnelResponse)(nil),             // 5: regulus.agent.v1.TunnelResponse
-	(*TunnelOpen)(nil),                 // 6: regulus.agent.v1.TunnelOpen
-	(*SshEnrolled)(nil),                // 7: regulus.agent.v1.SshEnrolled
-	(*SshAccess)(nil),                  // 8: regulus.agent.v1.SshAccess
-	(*RenewCertificateRequest)(nil),    // 9: regulus.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil),   // 10: regulus.agent.v1.RenewCertificateResponse
-	(*AgentMessage)(nil),               // 11: regulus.agent.v1.AgentMessage
-	(*InventorySnapshot)(nil),          // 12: regulus.agent.v1.InventorySnapshot
-	(*InventorySection)(nil),           // 13: regulus.agent.v1.InventorySection
-	(*InventoryNote)(nil),              // 14: regulus.agent.v1.InventoryNote
-	(*InventoryNetwork)(nil),           // 15: regulus.agent.v1.InventoryNetwork
-	(*InventoryInterface)(nil),         // 16: regulus.agent.v1.InventoryInterface
-	(*InventoryRoute)(nil),             // 17: regulus.agent.v1.InventoryRoute
-	(*InventoryListener)(nil),          // 18: regulus.agent.v1.InventoryListener
-	(*InventoryHardware)(nil),          // 19: regulus.agent.v1.InventoryHardware
-	(*InventoryBlockDevice)(nil),       // 20: regulus.agent.v1.InventoryBlockDevice
-	(*InventoryDevice)(nil),            // 21: regulus.agent.v1.InventoryDevice
-	(*InventoryDrivers)(nil),           // 22: regulus.agent.v1.InventoryDrivers
-	(*InventoryModule)(nil),            // 23: regulus.agent.v1.InventoryModule
-	(*InventoryDeviceDriver)(nil),      // 24: regulus.agent.v1.InventoryDeviceDriver
-	(*InventoryUsers)(nil),             // 25: regulus.agent.v1.InventoryUsers
-	(*InventoryUser)(nil),              // 26: regulus.agent.v1.InventoryUser
-	(*InventoryGroup)(nil),             // 27: regulus.agent.v1.InventoryGroup
-	(*InventoryConfig)(nil),            // 28: regulus.agent.v1.InventoryConfig
-	(*InventoryPackage)(nil),           // 29: regulus.agent.v1.InventoryPackage
-	(*InventoryService)(nil),           // 30: regulus.agent.v1.InventoryService
-	(*InventoryTimer)(nil),             // 31: regulus.agent.v1.InventoryTimer
-	(*InventoryCronJob)(nil),           // 32: regulus.agent.v1.InventoryCronJob
-	(*InventoryFirewall)(nil),          // 33: regulus.agent.v1.InventoryFirewall
-	(*InventoryMount)(nil),             // 34: regulus.agent.v1.InventoryMount
-	(*HubMessage)(nil),                 // 35: regulus.agent.v1.HubMessage
-	(*SignedHubAnnouncement)(nil),      // 36: regulus.agent.v1.SignedHubAnnouncement
-	(*SignedDelegationRevocation)(nil), // 37: regulus.agent.v1.SignedDelegationRevocation
-	(*Hello)(nil),                      // 38: regulus.agent.v1.Hello
-	(*UpdateResult)(nil),               // 39: regulus.agent.v1.UpdateResult
-	(*SystemInfo)(nil),                 // 40: regulus.agent.v1.SystemInfo
-	(*Welcome)(nil),                    // 41: regulus.agent.v1.Welcome
-	(*HubEndpoint)(nil),                // 42: regulus.agent.v1.HubEndpoint
-	(*Reject)(nil),                     // 43: regulus.agent.v1.Reject
-	(*Heartbeat)(nil),                  // 44: regulus.agent.v1.Heartbeat
-	(*OsReleaseState)(nil),             // 45: regulus.agent.v1.OsReleaseState
-	(*UnitsState)(nil),                 // 46: regulus.agent.v1.UnitsState
-	(*UnitItem)(nil),                   // 47: regulus.agent.v1.UnitItem
-	(*UnitsRepair)(nil),                // 48: regulus.agent.v1.UnitsRepair
-	(*AptProgress)(nil),                // 49: regulus.agent.v1.AptProgress
-	(*AppsState)(nil),                  // 50: regulus.agent.v1.AppsState
-	(*PowerState)(nil),                 // 51: regulus.agent.v1.PowerState
-	(*AptState)(nil),                   // 52: regulus.agent.v1.AptState
-	(*AptPackage)(nil),                 // 53: regulus.agent.v1.AptPackage
-	(*MetricsReport)(nil),              // 54: regulus.agent.v1.MetricsReport
-	(*GpuMetrics)(nil),                 // 55: regulus.agent.v1.GpuMetrics
-	(*PhysicalDisk)(nil),               // 56: regulus.agent.v1.PhysicalDisk
-	(*BlockDevice)(nil),                // 57: regulus.agent.v1.BlockDevice
-	(*SmartReport)(nil),                // 58: regulus.agent.v1.SmartReport
-	(*SmartDisk)(nil),                  // 59: regulus.agent.v1.SmartDisk
-	(*SmartValue)(nil),                 // 60: regulus.agent.v1.SmartValue
-	(*DiskUsageReport)(nil),            // 61: regulus.agent.v1.DiskUsageReport
-	(*DiskIOStat)(nil),                 // 62: regulus.agent.v1.DiskIOStat
-	(*ServiceDiskIO)(nil),              // 63: regulus.agent.v1.ServiceDiskIO
-	(*ServiceDiskIOEntry)(nil),         // 64: regulus.agent.v1.ServiceDiskIOEntry
-	(*ServiceDiskSpace)(nil),           // 65: regulus.agent.v1.ServiceDiskSpace
-	(*ServiceDirectorySpace)(nil),      // 66: regulus.agent.v1.ServiceDirectorySpace
-	(*CpuMetrics)(nil),                 // 67: regulus.agent.v1.CpuMetrics
-	(*MemoryMetrics)(nil),              // 68: regulus.agent.v1.MemoryMetrics
-	(*DiskMetrics)(nil),                // 69: regulus.agent.v1.DiskMetrics
-	(*NetworkMetrics)(nil),             // 70: regulus.agent.v1.NetworkMetrics
-	(*Command)(nil),                    // 71: regulus.agent.v1.Command
-	(*WakeOnLan)(nil),                  // 72: regulus.agent.v1.WakeOnLan
-	(*UpdateClusterState)(nil),         // 73: regulus.agent.v1.UpdateClusterState
-	(*OsReleaseCheck)(nil),             // 74: regulus.agent.v1.OsReleaseCheck
-	(*HostRepair)(nil),                 // 75: regulus.agent.v1.HostRepair
-	(*InventoryRefresh)(nil),           // 76: regulus.agent.v1.InventoryRefresh
-	(*AppRequest)(nil),                 // 77: regulus.agent.v1.AppRequest
-	(*PowerRestart)(nil),               // 78: regulus.agent.v1.PowerRestart
-	(*PowerShutdown)(nil),              // 79: regulus.agent.v1.PowerShutdown
-	(*OpenTunnel)(nil),                 // 80: regulus.agent.v1.OpenTunnel
-	(*SshEnrolledAck)(nil),             // 81: regulus.agent.v1.SshEnrolledAck
-	(*AptRefresh)(nil),                 // 82: regulus.agent.v1.AptRefresh
-	(*AptUpgrade)(nil),                 // 83: regulus.agent.v1.AptUpgrade
-	(*Ping)(nil),                       // 84: regulus.agent.v1.Ping
-	(*SetIntervals)(nil),               // 85: regulus.agent.v1.SetIntervals
-	(*CommandResult)(nil),              // 86: regulus.agent.v1.CommandResult
-	(*ApplyUpdate)(nil),                // 87: regulus.agent.v1.ApplyUpdate
-	(*FetchUpdateRequest)(nil),         // 88: regulus.agent.v1.FetchUpdateRequest
-	(*FileChunk)(nil),                  // 89: regulus.agent.v1.FileChunk
-	nil,                                // 90: regulus.agent.v1.InventoryHardware.DmiEntry
-	nil,                                // 91: regulus.agent.v1.InventoryConfig.SshdEntry
-	nil,                                // 92: regulus.agent.v1.InventoryConfig.SysctlEntry
-	nil,                                // 93: regulus.agent.v1.UpdateResult.ArgsEntry
-	nil,                                // 94: regulus.agent.v1.CommandResult.ArgsEntry
-	(*timestamppb.Timestamp)(nil),      // 95: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),        // 96: google.protobuf.Duration
-	(*PairReplicationRequest)(nil),     // 97: regulus.agent.v1.PairReplicationRequest
-	(*PairReplicationResponse)(nil),    // 98: regulus.agent.v1.PairReplicationResponse
+	(*FetchTufMetadataRequest)(nil),    // 4: regulus.agent.v1.FetchTufMetadataRequest
+	(*TufMetadataFile)(nil),            // 5: regulus.agent.v1.TufMetadataFile
+	(*FetchTufMetadataResponse)(nil),   // 6: regulus.agent.v1.FetchTufMetadataResponse
+	(*TunnelRequest)(nil),              // 7: regulus.agent.v1.TunnelRequest
+	(*TunnelResponse)(nil),             // 8: regulus.agent.v1.TunnelResponse
+	(*TunnelOpen)(nil),                 // 9: regulus.agent.v1.TunnelOpen
+	(*SshEnrolled)(nil),                // 10: regulus.agent.v1.SshEnrolled
+	(*SshAccess)(nil),                  // 11: regulus.agent.v1.SshAccess
+	(*RenewCertificateRequest)(nil),    // 12: regulus.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),   // 13: regulus.agent.v1.RenewCertificateResponse
+	(*AgentMessage)(nil),               // 14: regulus.agent.v1.AgentMessage
+	(*InventorySnapshot)(nil),          // 15: regulus.agent.v1.InventorySnapshot
+	(*InventorySection)(nil),           // 16: regulus.agent.v1.InventorySection
+	(*InventoryNote)(nil),              // 17: regulus.agent.v1.InventoryNote
+	(*InventoryNetwork)(nil),           // 18: regulus.agent.v1.InventoryNetwork
+	(*InventoryInterface)(nil),         // 19: regulus.agent.v1.InventoryInterface
+	(*InventoryRoute)(nil),             // 20: regulus.agent.v1.InventoryRoute
+	(*InventoryListener)(nil),          // 21: regulus.agent.v1.InventoryListener
+	(*InventoryHardware)(nil),          // 22: regulus.agent.v1.InventoryHardware
+	(*InventoryBlockDevice)(nil),       // 23: regulus.agent.v1.InventoryBlockDevice
+	(*InventoryDevice)(nil),            // 24: regulus.agent.v1.InventoryDevice
+	(*InventoryDrivers)(nil),           // 25: regulus.agent.v1.InventoryDrivers
+	(*InventoryModule)(nil),            // 26: regulus.agent.v1.InventoryModule
+	(*InventoryDeviceDriver)(nil),      // 27: regulus.agent.v1.InventoryDeviceDriver
+	(*InventoryUsers)(nil),             // 28: regulus.agent.v1.InventoryUsers
+	(*InventoryUser)(nil),              // 29: regulus.agent.v1.InventoryUser
+	(*InventoryGroup)(nil),             // 30: regulus.agent.v1.InventoryGroup
+	(*InventoryConfig)(nil),            // 31: regulus.agent.v1.InventoryConfig
+	(*InventoryPackage)(nil),           // 32: regulus.agent.v1.InventoryPackage
+	(*InventoryService)(nil),           // 33: regulus.agent.v1.InventoryService
+	(*InventoryTimer)(nil),             // 34: regulus.agent.v1.InventoryTimer
+	(*InventoryCronJob)(nil),           // 35: regulus.agent.v1.InventoryCronJob
+	(*InventoryFirewall)(nil),          // 36: regulus.agent.v1.InventoryFirewall
+	(*InventoryMount)(nil),             // 37: regulus.agent.v1.InventoryMount
+	(*HubMessage)(nil),                 // 38: regulus.agent.v1.HubMessage
+	(*SignedHubAnnouncement)(nil),      // 39: regulus.agent.v1.SignedHubAnnouncement
+	(*SignedDelegationRevocation)(nil), // 40: regulus.agent.v1.SignedDelegationRevocation
+	(*Hello)(nil),                      // 41: regulus.agent.v1.Hello
+	(*UpdateResult)(nil),               // 42: regulus.agent.v1.UpdateResult
+	(*SystemInfo)(nil),                 // 43: regulus.agent.v1.SystemInfo
+	(*Welcome)(nil),                    // 44: regulus.agent.v1.Welcome
+	(*HubEndpoint)(nil),                // 45: regulus.agent.v1.HubEndpoint
+	(*Reject)(nil),                     // 46: regulus.agent.v1.Reject
+	(*Heartbeat)(nil),                  // 47: regulus.agent.v1.Heartbeat
+	(*OsReleaseState)(nil),             // 48: regulus.agent.v1.OsReleaseState
+	(*UnitsState)(nil),                 // 49: regulus.agent.v1.UnitsState
+	(*UnitItem)(nil),                   // 50: regulus.agent.v1.UnitItem
+	(*UnitsRepair)(nil),                // 51: regulus.agent.v1.UnitsRepair
+	(*AptProgress)(nil),                // 52: regulus.agent.v1.AptProgress
+	(*AppsState)(nil),                  // 53: regulus.agent.v1.AppsState
+	(*PowerState)(nil),                 // 54: regulus.agent.v1.PowerState
+	(*AptState)(nil),                   // 55: regulus.agent.v1.AptState
+	(*AptPackage)(nil),                 // 56: regulus.agent.v1.AptPackage
+	(*MetricsReport)(nil),              // 57: regulus.agent.v1.MetricsReport
+	(*GpuMetrics)(nil),                 // 58: regulus.agent.v1.GpuMetrics
+	(*PhysicalDisk)(nil),               // 59: regulus.agent.v1.PhysicalDisk
+	(*BlockDevice)(nil),                // 60: regulus.agent.v1.BlockDevice
+	(*SmartReport)(nil),                // 61: regulus.agent.v1.SmartReport
+	(*SmartDisk)(nil),                  // 62: regulus.agent.v1.SmartDisk
+	(*SmartValue)(nil),                 // 63: regulus.agent.v1.SmartValue
+	(*DiskUsageReport)(nil),            // 64: regulus.agent.v1.DiskUsageReport
+	(*DiskIOStat)(nil),                 // 65: regulus.agent.v1.DiskIOStat
+	(*ServiceDiskIO)(nil),              // 66: regulus.agent.v1.ServiceDiskIO
+	(*ServiceDiskIOEntry)(nil),         // 67: regulus.agent.v1.ServiceDiskIOEntry
+	(*ServiceDiskSpace)(nil),           // 68: regulus.agent.v1.ServiceDiskSpace
+	(*ServiceDirectorySpace)(nil),      // 69: regulus.agent.v1.ServiceDirectorySpace
+	(*CpuMetrics)(nil),                 // 70: regulus.agent.v1.CpuMetrics
+	(*MemoryMetrics)(nil),              // 71: regulus.agent.v1.MemoryMetrics
+	(*DiskMetrics)(nil),                // 72: regulus.agent.v1.DiskMetrics
+	(*NetworkMetrics)(nil),             // 73: regulus.agent.v1.NetworkMetrics
+	(*Command)(nil),                    // 74: regulus.agent.v1.Command
+	(*WakeOnLan)(nil),                  // 75: regulus.agent.v1.WakeOnLan
+	(*UpdateClusterState)(nil),         // 76: regulus.agent.v1.UpdateClusterState
+	(*OsReleaseCheck)(nil),             // 77: regulus.agent.v1.OsReleaseCheck
+	(*HostRepair)(nil),                 // 78: regulus.agent.v1.HostRepair
+	(*InventoryRefresh)(nil),           // 79: regulus.agent.v1.InventoryRefresh
+	(*AppRequest)(nil),                 // 80: regulus.agent.v1.AppRequest
+	(*PowerRestart)(nil),               // 81: regulus.agent.v1.PowerRestart
+	(*PowerShutdown)(nil),              // 82: regulus.agent.v1.PowerShutdown
+	(*OpenTunnel)(nil),                 // 83: regulus.agent.v1.OpenTunnel
+	(*SshEnrolledAck)(nil),             // 84: regulus.agent.v1.SshEnrolledAck
+	(*AptRefresh)(nil),                 // 85: regulus.agent.v1.AptRefresh
+	(*AptUpgrade)(nil),                 // 86: regulus.agent.v1.AptUpgrade
+	(*Ping)(nil),                       // 87: regulus.agent.v1.Ping
+	(*SetIntervals)(nil),               // 88: regulus.agent.v1.SetIntervals
+	(*CommandResult)(nil),              // 89: regulus.agent.v1.CommandResult
+	(*ApplyUpdate)(nil),                // 90: regulus.agent.v1.ApplyUpdate
+	(*FetchUpdateRequest)(nil),         // 91: regulus.agent.v1.FetchUpdateRequest
+	(*FileChunk)(nil),                  // 92: regulus.agent.v1.FileChunk
+	nil,                                // 93: regulus.agent.v1.InventoryHardware.DmiEntry
+	nil,                                // 94: regulus.agent.v1.InventoryConfig.SshdEntry
+	nil,                                // 95: regulus.agent.v1.InventoryConfig.SysctlEntry
+	nil,                                // 96: regulus.agent.v1.UpdateResult.ArgsEntry
+	nil,                                // 97: regulus.agent.v1.CommandResult.ArgsEntry
+	(*timestamppb.Timestamp)(nil),      // 98: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),        // 99: google.protobuf.Duration
+	(*PairReplicationRequest)(nil),     // 100: regulus.agent.v1.PairReplicationRequest
+	(*PairReplicationResponse)(nil),    // 101: regulus.agent.v1.PairReplicationResponse
 }
 var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
-	6,   // 0: regulus.agent.v1.TunnelRequest.open:type_name -> regulus.agent.v1.TunnelOpen
-	95,  // 1: regulus.agent.v1.RenewCertificateResponse.not_after:type_name -> google.protobuf.Timestamp
-	38,  // 2: regulus.agent.v1.AgentMessage.hello:type_name -> regulus.agent.v1.Hello
-	44,  // 3: regulus.agent.v1.AgentMessage.heartbeat:type_name -> regulus.agent.v1.Heartbeat
-	54,  // 4: regulus.agent.v1.AgentMessage.metrics:type_name -> regulus.agent.v1.MetricsReport
-	86,  // 5: regulus.agent.v1.AgentMessage.command_result:type_name -> regulus.agent.v1.CommandResult
-	7,   // 6: regulus.agent.v1.AgentMessage.ssh_enrolled:type_name -> regulus.agent.v1.SshEnrolled
-	12,  // 7: regulus.agent.v1.AgentMessage.inventory:type_name -> regulus.agent.v1.InventorySnapshot
-	58,  // 8: regulus.agent.v1.AgentMessage.smart:type_name -> regulus.agent.v1.SmartReport
-	61,  // 9: regulus.agent.v1.AgentMessage.disk_usage:type_name -> regulus.agent.v1.DiskUsageReport
-	95,  // 10: regulus.agent.v1.InventorySnapshot.collected_at:type_name -> google.protobuf.Timestamp
-	13,  // 11: regulus.agent.v1.InventorySnapshot.sections:type_name -> regulus.agent.v1.InventorySection
-	15,  // 12: regulus.agent.v1.InventorySnapshot.network:type_name -> regulus.agent.v1.InventoryNetwork
-	19,  // 13: regulus.agent.v1.InventorySnapshot.hardware:type_name -> regulus.agent.v1.InventoryHardware
-	22,  // 14: regulus.agent.v1.InventorySnapshot.drivers:type_name -> regulus.agent.v1.InventoryDrivers
-	25,  // 15: regulus.agent.v1.InventorySnapshot.users:type_name -> regulus.agent.v1.InventoryUsers
-	28,  // 16: regulus.agent.v1.InventorySnapshot.config:type_name -> regulus.agent.v1.InventoryConfig
-	14,  // 17: regulus.agent.v1.InventorySection.notes:type_name -> regulus.agent.v1.InventoryNote
-	16,  // 18: regulus.agent.v1.InventoryNetwork.interfaces:type_name -> regulus.agent.v1.InventoryInterface
-	17,  // 19: regulus.agent.v1.InventoryNetwork.routes:type_name -> regulus.agent.v1.InventoryRoute
-	18,  // 20: regulus.agent.v1.InventoryNetwork.listeners:type_name -> regulus.agent.v1.InventoryListener
-	20,  // 21: regulus.agent.v1.InventoryHardware.block_devices:type_name -> regulus.agent.v1.InventoryBlockDevice
-	21,  // 22: regulus.agent.v1.InventoryHardware.pci:type_name -> regulus.agent.v1.InventoryDevice
-	21,  // 23: regulus.agent.v1.InventoryHardware.usb:type_name -> regulus.agent.v1.InventoryDevice
-	90,  // 24: regulus.agent.v1.InventoryHardware.dmi:type_name -> regulus.agent.v1.InventoryHardware.DmiEntry
-	95,  // 25: regulus.agent.v1.InventoryHardware.boot_time:type_name -> google.protobuf.Timestamp
-	23,  // 26: regulus.agent.v1.InventoryDrivers.modules:type_name -> regulus.agent.v1.InventoryModule
-	24,  // 27: regulus.agent.v1.InventoryDrivers.devices:type_name -> regulus.agent.v1.InventoryDeviceDriver
-	26,  // 28: regulus.agent.v1.InventoryUsers.users:type_name -> regulus.agent.v1.InventoryUser
-	27,  // 29: regulus.agent.v1.InventoryUsers.groups:type_name -> regulus.agent.v1.InventoryGroup
-	95,  // 30: regulus.agent.v1.InventoryUser.last_login:type_name -> google.protobuf.Timestamp
-	29,  // 31: regulus.agent.v1.InventoryConfig.packages:type_name -> regulus.agent.v1.InventoryPackage
-	30,  // 32: regulus.agent.v1.InventoryConfig.services:type_name -> regulus.agent.v1.InventoryService
-	31,  // 33: regulus.agent.v1.InventoryConfig.timers:type_name -> regulus.agent.v1.InventoryTimer
-	32,  // 34: regulus.agent.v1.InventoryConfig.cron:type_name -> regulus.agent.v1.InventoryCronJob
-	33,  // 35: regulus.agent.v1.InventoryConfig.firewall:type_name -> regulus.agent.v1.InventoryFirewall
-	91,  // 36: regulus.agent.v1.InventoryConfig.sshd:type_name -> regulus.agent.v1.InventoryConfig.SshdEntry
-	34,  // 37: regulus.agent.v1.InventoryConfig.mounts:type_name -> regulus.agent.v1.InventoryMount
-	92,  // 38: regulus.agent.v1.InventoryConfig.sysctl:type_name -> regulus.agent.v1.InventoryConfig.SysctlEntry
-	95,  // 39: regulus.agent.v1.InventoryTimer.next:type_name -> google.protobuf.Timestamp
-	95,  // 40: regulus.agent.v1.InventoryTimer.last:type_name -> google.protobuf.Timestamp
-	41,  // 41: regulus.agent.v1.HubMessage.welcome:type_name -> regulus.agent.v1.Welcome
-	43,  // 42: regulus.agent.v1.HubMessage.reject:type_name -> regulus.agent.v1.Reject
-	71,  // 43: regulus.agent.v1.HubMessage.command:type_name -> regulus.agent.v1.Command
-	36,  // 44: regulus.agent.v1.HubMessage.announcement:type_name -> regulus.agent.v1.SignedHubAnnouncement
-	37,  // 45: regulus.agent.v1.HubMessage.revocation:type_name -> regulus.agent.v1.SignedDelegationRevocation
-	40,  // 46: regulus.agent.v1.Hello.system:type_name -> regulus.agent.v1.SystemInfo
-	39,  // 47: regulus.agent.v1.Hello.update_result:type_name -> regulus.agent.v1.UpdateResult
-	93,  // 48: regulus.agent.v1.UpdateResult.args:type_name -> regulus.agent.v1.UpdateResult.ArgsEntry
-	95,  // 49: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
-	96,  // 50: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	96,  // 51: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
-	96,  // 52: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
-	42,  // 53: regulus.agent.v1.Welcome.hubs:type_name -> regulus.agent.v1.HubEndpoint
-	37,  // 54: regulus.agent.v1.Welcome.revocations:type_name -> regulus.agent.v1.SignedDelegationRevocation
-	36,  // 55: regulus.agent.v1.Welcome.announcement:type_name -> regulus.agent.v1.SignedHubAnnouncement
-	1,   // 56: regulus.agent.v1.Reject.reason:type_name -> regulus.agent.v1.Reject.Reason
-	95,  // 57: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
-	39,  // 58: regulus.agent.v1.Heartbeat.update_result:type_name -> regulus.agent.v1.UpdateResult
-	8,   // 59: regulus.agent.v1.Heartbeat.ssh_access:type_name -> regulus.agent.v1.SshAccess
-	52,  // 60: regulus.agent.v1.Heartbeat.apt:type_name -> regulus.agent.v1.AptState
-	51,  // 61: regulus.agent.v1.Heartbeat.power:type_name -> regulus.agent.v1.PowerState
-	50,  // 62: regulus.agent.v1.Heartbeat.apps:type_name -> regulus.agent.v1.AppsState
-	46,  // 63: regulus.agent.v1.Heartbeat.units:type_name -> regulus.agent.v1.UnitsState
-	49,  // 64: regulus.agent.v1.Heartbeat.apt_progress:type_name -> regulus.agent.v1.AptProgress
-	45,  // 65: regulus.agent.v1.Heartbeat.os_release:type_name -> regulus.agent.v1.OsReleaseState
-	47,  // 66: regulus.agent.v1.UnitsState.items:type_name -> regulus.agent.v1.UnitItem
-	48,  // 67: regulus.agent.v1.UnitsState.repair:type_name -> regulus.agent.v1.UnitsRepair
-	95,  // 68: regulus.agent.v1.UnitsRepair.at:type_name -> google.protobuf.Timestamp
-	95,  // 69: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
-	53,  // 70: regulus.agent.v1.AptState.packages:type_name -> regulus.agent.v1.AptPackage
-	95,  // 71: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
-	67,  // 72: regulus.agent.v1.MetricsReport.cpu:type_name -> regulus.agent.v1.CpuMetrics
-	68,  // 73: regulus.agent.v1.MetricsReport.memory:type_name -> regulus.agent.v1.MemoryMetrics
-	69,  // 74: regulus.agent.v1.MetricsReport.disks:type_name -> regulus.agent.v1.DiskMetrics
-	70,  // 75: regulus.agent.v1.MetricsReport.networks:type_name -> regulus.agent.v1.NetworkMetrics
-	56,  // 76: regulus.agent.v1.MetricsReport.physical_disks:type_name -> regulus.agent.v1.PhysicalDisk
-	57,  // 77: regulus.agent.v1.MetricsReport.disk_layers:type_name -> regulus.agent.v1.BlockDevice
-	55,  // 78: regulus.agent.v1.MetricsReport.gpus:type_name -> regulus.agent.v1.GpuMetrics
-	95,  // 79: regulus.agent.v1.SmartReport.read_at:type_name -> google.protobuf.Timestamp
-	59,  // 80: regulus.agent.v1.SmartReport.disks:type_name -> regulus.agent.v1.SmartDisk
-	56,  // 81: regulus.agent.v1.SmartDisk.disk:type_name -> regulus.agent.v1.PhysicalDisk
-	60,  // 82: regulus.agent.v1.SmartDisk.values:type_name -> regulus.agent.v1.SmartValue
-	95,  // 83: regulus.agent.v1.DiskUsageReport.collected_at:type_name -> google.protobuf.Timestamp
-	62,  // 84: regulus.agent.v1.DiskUsageReport.disks:type_name -> regulus.agent.v1.DiskIOStat
-	63,  // 85: regulus.agent.v1.DiskUsageReport.services_io:type_name -> regulus.agent.v1.ServiceDiskIO
-	65,  // 86: regulus.agent.v1.DiskUsageReport.services_space:type_name -> regulus.agent.v1.ServiceDiskSpace
-	95,  // 87: regulus.agent.v1.DiskUsageReport.space_collected_at:type_name -> google.protobuf.Timestamp
-	56,  // 88: regulus.agent.v1.DiskIOStat.disk:type_name -> regulus.agent.v1.PhysicalDisk
-	64,  // 89: regulus.agent.v1.ServiceDiskIO.entries:type_name -> regulus.agent.v1.ServiceDiskIOEntry
-	56,  // 90: regulus.agent.v1.ServiceDiskIOEntry.disk:type_name -> regulus.agent.v1.PhysicalDisk
-	66,  // 91: regulus.agent.v1.ServiceDiskSpace.directories:type_name -> regulus.agent.v1.ServiceDirectorySpace
-	84,  // 92: regulus.agent.v1.Command.ping:type_name -> regulus.agent.v1.Ping
-	85,  // 93: regulus.agent.v1.Command.set_intervals:type_name -> regulus.agent.v1.SetIntervals
-	87,  // 94: regulus.agent.v1.Command.apply_update:type_name -> regulus.agent.v1.ApplyUpdate
-	80,  // 95: regulus.agent.v1.Command.open_tunnel:type_name -> regulus.agent.v1.OpenTunnel
-	81,  // 96: regulus.agent.v1.Command.ssh_enrolled_ack:type_name -> regulus.agent.v1.SshEnrolledAck
-	82,  // 97: regulus.agent.v1.Command.apt_refresh:type_name -> regulus.agent.v1.AptRefresh
-	83,  // 98: regulus.agent.v1.Command.apt_upgrade:type_name -> regulus.agent.v1.AptUpgrade
-	78,  // 99: regulus.agent.v1.Command.power_restart:type_name -> regulus.agent.v1.PowerRestart
-	79,  // 100: regulus.agent.v1.Command.power_shutdown:type_name -> regulus.agent.v1.PowerShutdown
-	77,  // 101: regulus.agent.v1.Command.app_request:type_name -> regulus.agent.v1.AppRequest
-	75,  // 102: regulus.agent.v1.Command.host_repair:type_name -> regulus.agent.v1.HostRepair
-	76,  // 103: regulus.agent.v1.Command.inventory_refresh:type_name -> regulus.agent.v1.InventoryRefresh
-	74,  // 104: regulus.agent.v1.Command.os_release_check:type_name -> regulus.agent.v1.OsReleaseCheck
-	73,  // 105: regulus.agent.v1.Command.update_cluster_state:type_name -> regulus.agent.v1.UpdateClusterState
-	72,  // 106: regulus.agent.v1.Command.wake_on_lan:type_name -> regulus.agent.v1.WakeOnLan
-	42,  // 107: regulus.agent.v1.UpdateClusterState.hubs:type_name -> regulus.agent.v1.HubEndpoint
-	96,  // 108: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
-	96,  // 109: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
-	94,  // 110: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
-	0,   // 111: regulus.agent.v1.FetchUpdateRequest.file:type_name -> regulus.agent.v1.UpdateFile
-	11,  // 112: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
-	88,  // 113: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
-	9,   // 114: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
-	4,   // 115: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
-	97,  // 116: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
-	2,   // 117: regulus.agent.v1.AgentService.RelayAppCall:input_type -> regulus.agent.v1.AppRelayRequest
-	35,  // 118: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
-	89,  // 119: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
-	10,  // 120: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
-	5,   // 121: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
-	98,  // 122: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
-	3,   // 123: regulus.agent.v1.AgentService.RelayAppCall:output_type -> regulus.agent.v1.AppRelayResponse
-	118, // [118:124] is the sub-list for method output_type
-	112, // [112:118] is the sub-list for method input_type
-	112, // [112:112] is the sub-list for extension type_name
-	112, // [112:112] is the sub-list for extension extendee
-	0,   // [0:112] is the sub-list for field type_name
+	5,   // 0: regulus.agent.v1.FetchTufMetadataResponse.files:type_name -> regulus.agent.v1.TufMetadataFile
+	9,   // 1: regulus.agent.v1.TunnelRequest.open:type_name -> regulus.agent.v1.TunnelOpen
+	98,  // 2: regulus.agent.v1.RenewCertificateResponse.not_after:type_name -> google.protobuf.Timestamp
+	41,  // 3: regulus.agent.v1.AgentMessage.hello:type_name -> regulus.agent.v1.Hello
+	47,  // 4: regulus.agent.v1.AgentMessage.heartbeat:type_name -> regulus.agent.v1.Heartbeat
+	57,  // 5: regulus.agent.v1.AgentMessage.metrics:type_name -> regulus.agent.v1.MetricsReport
+	89,  // 6: regulus.agent.v1.AgentMessage.command_result:type_name -> regulus.agent.v1.CommandResult
+	10,  // 7: regulus.agent.v1.AgentMessage.ssh_enrolled:type_name -> regulus.agent.v1.SshEnrolled
+	15,  // 8: regulus.agent.v1.AgentMessage.inventory:type_name -> regulus.agent.v1.InventorySnapshot
+	61,  // 9: regulus.agent.v1.AgentMessage.smart:type_name -> regulus.agent.v1.SmartReport
+	64,  // 10: regulus.agent.v1.AgentMessage.disk_usage:type_name -> regulus.agent.v1.DiskUsageReport
+	98,  // 11: regulus.agent.v1.InventorySnapshot.collected_at:type_name -> google.protobuf.Timestamp
+	16,  // 12: regulus.agent.v1.InventorySnapshot.sections:type_name -> regulus.agent.v1.InventorySection
+	18,  // 13: regulus.agent.v1.InventorySnapshot.network:type_name -> regulus.agent.v1.InventoryNetwork
+	22,  // 14: regulus.agent.v1.InventorySnapshot.hardware:type_name -> regulus.agent.v1.InventoryHardware
+	25,  // 15: regulus.agent.v1.InventorySnapshot.drivers:type_name -> regulus.agent.v1.InventoryDrivers
+	28,  // 16: regulus.agent.v1.InventorySnapshot.users:type_name -> regulus.agent.v1.InventoryUsers
+	31,  // 17: regulus.agent.v1.InventorySnapshot.config:type_name -> regulus.agent.v1.InventoryConfig
+	17,  // 18: regulus.agent.v1.InventorySection.notes:type_name -> regulus.agent.v1.InventoryNote
+	19,  // 19: regulus.agent.v1.InventoryNetwork.interfaces:type_name -> regulus.agent.v1.InventoryInterface
+	20,  // 20: regulus.agent.v1.InventoryNetwork.routes:type_name -> regulus.agent.v1.InventoryRoute
+	21,  // 21: regulus.agent.v1.InventoryNetwork.listeners:type_name -> regulus.agent.v1.InventoryListener
+	23,  // 22: regulus.agent.v1.InventoryHardware.block_devices:type_name -> regulus.agent.v1.InventoryBlockDevice
+	24,  // 23: regulus.agent.v1.InventoryHardware.pci:type_name -> regulus.agent.v1.InventoryDevice
+	24,  // 24: regulus.agent.v1.InventoryHardware.usb:type_name -> regulus.agent.v1.InventoryDevice
+	93,  // 25: regulus.agent.v1.InventoryHardware.dmi:type_name -> regulus.agent.v1.InventoryHardware.DmiEntry
+	98,  // 26: regulus.agent.v1.InventoryHardware.boot_time:type_name -> google.protobuf.Timestamp
+	26,  // 27: regulus.agent.v1.InventoryDrivers.modules:type_name -> regulus.agent.v1.InventoryModule
+	27,  // 28: regulus.agent.v1.InventoryDrivers.devices:type_name -> regulus.agent.v1.InventoryDeviceDriver
+	29,  // 29: regulus.agent.v1.InventoryUsers.users:type_name -> regulus.agent.v1.InventoryUser
+	30,  // 30: regulus.agent.v1.InventoryUsers.groups:type_name -> regulus.agent.v1.InventoryGroup
+	98,  // 31: regulus.agent.v1.InventoryUser.last_login:type_name -> google.protobuf.Timestamp
+	32,  // 32: regulus.agent.v1.InventoryConfig.packages:type_name -> regulus.agent.v1.InventoryPackage
+	33,  // 33: regulus.agent.v1.InventoryConfig.services:type_name -> regulus.agent.v1.InventoryService
+	34,  // 34: regulus.agent.v1.InventoryConfig.timers:type_name -> regulus.agent.v1.InventoryTimer
+	35,  // 35: regulus.agent.v1.InventoryConfig.cron:type_name -> regulus.agent.v1.InventoryCronJob
+	36,  // 36: regulus.agent.v1.InventoryConfig.firewall:type_name -> regulus.agent.v1.InventoryFirewall
+	94,  // 37: regulus.agent.v1.InventoryConfig.sshd:type_name -> regulus.agent.v1.InventoryConfig.SshdEntry
+	37,  // 38: regulus.agent.v1.InventoryConfig.mounts:type_name -> regulus.agent.v1.InventoryMount
+	95,  // 39: regulus.agent.v1.InventoryConfig.sysctl:type_name -> regulus.agent.v1.InventoryConfig.SysctlEntry
+	98,  // 40: regulus.agent.v1.InventoryTimer.next:type_name -> google.protobuf.Timestamp
+	98,  // 41: regulus.agent.v1.InventoryTimer.last:type_name -> google.protobuf.Timestamp
+	44,  // 42: regulus.agent.v1.HubMessage.welcome:type_name -> regulus.agent.v1.Welcome
+	46,  // 43: regulus.agent.v1.HubMessage.reject:type_name -> regulus.agent.v1.Reject
+	74,  // 44: regulus.agent.v1.HubMessage.command:type_name -> regulus.agent.v1.Command
+	39,  // 45: regulus.agent.v1.HubMessage.announcement:type_name -> regulus.agent.v1.SignedHubAnnouncement
+	40,  // 46: regulus.agent.v1.HubMessage.revocation:type_name -> regulus.agent.v1.SignedDelegationRevocation
+	43,  // 47: regulus.agent.v1.Hello.system:type_name -> regulus.agent.v1.SystemInfo
+	42,  // 48: regulus.agent.v1.Hello.update_result:type_name -> regulus.agent.v1.UpdateResult
+	96,  // 49: regulus.agent.v1.UpdateResult.args:type_name -> regulus.agent.v1.UpdateResult.ArgsEntry
+	98,  // 50: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
+	99,  // 51: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	99,  // 52: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
+	99,  // 53: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
+	45,  // 54: regulus.agent.v1.Welcome.hubs:type_name -> regulus.agent.v1.HubEndpoint
+	40,  // 55: regulus.agent.v1.Welcome.revocations:type_name -> regulus.agent.v1.SignedDelegationRevocation
+	39,  // 56: regulus.agent.v1.Welcome.announcement:type_name -> regulus.agent.v1.SignedHubAnnouncement
+	1,   // 57: regulus.agent.v1.Reject.reason:type_name -> regulus.agent.v1.Reject.Reason
+	98,  // 58: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
+	42,  // 59: regulus.agent.v1.Heartbeat.update_result:type_name -> regulus.agent.v1.UpdateResult
+	11,  // 60: regulus.agent.v1.Heartbeat.ssh_access:type_name -> regulus.agent.v1.SshAccess
+	55,  // 61: regulus.agent.v1.Heartbeat.apt:type_name -> regulus.agent.v1.AptState
+	54,  // 62: regulus.agent.v1.Heartbeat.power:type_name -> regulus.agent.v1.PowerState
+	53,  // 63: regulus.agent.v1.Heartbeat.apps:type_name -> regulus.agent.v1.AppsState
+	49,  // 64: regulus.agent.v1.Heartbeat.units:type_name -> regulus.agent.v1.UnitsState
+	52,  // 65: regulus.agent.v1.Heartbeat.apt_progress:type_name -> regulus.agent.v1.AptProgress
+	48,  // 66: regulus.agent.v1.Heartbeat.os_release:type_name -> regulus.agent.v1.OsReleaseState
+	50,  // 67: regulus.agent.v1.UnitsState.items:type_name -> regulus.agent.v1.UnitItem
+	51,  // 68: regulus.agent.v1.UnitsState.repair:type_name -> regulus.agent.v1.UnitsRepair
+	98,  // 69: regulus.agent.v1.UnitsRepair.at:type_name -> google.protobuf.Timestamp
+	98,  // 70: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
+	56,  // 71: regulus.agent.v1.AptState.packages:type_name -> regulus.agent.v1.AptPackage
+	98,  // 72: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
+	70,  // 73: regulus.agent.v1.MetricsReport.cpu:type_name -> regulus.agent.v1.CpuMetrics
+	71,  // 74: regulus.agent.v1.MetricsReport.memory:type_name -> regulus.agent.v1.MemoryMetrics
+	72,  // 75: regulus.agent.v1.MetricsReport.disks:type_name -> regulus.agent.v1.DiskMetrics
+	73,  // 76: regulus.agent.v1.MetricsReport.networks:type_name -> regulus.agent.v1.NetworkMetrics
+	59,  // 77: regulus.agent.v1.MetricsReport.physical_disks:type_name -> regulus.agent.v1.PhysicalDisk
+	60,  // 78: regulus.agent.v1.MetricsReport.disk_layers:type_name -> regulus.agent.v1.BlockDevice
+	58,  // 79: regulus.agent.v1.MetricsReport.gpus:type_name -> regulus.agent.v1.GpuMetrics
+	98,  // 80: regulus.agent.v1.SmartReport.read_at:type_name -> google.protobuf.Timestamp
+	62,  // 81: regulus.agent.v1.SmartReport.disks:type_name -> regulus.agent.v1.SmartDisk
+	59,  // 82: regulus.agent.v1.SmartDisk.disk:type_name -> regulus.agent.v1.PhysicalDisk
+	63,  // 83: regulus.agent.v1.SmartDisk.values:type_name -> regulus.agent.v1.SmartValue
+	98,  // 84: regulus.agent.v1.DiskUsageReport.collected_at:type_name -> google.protobuf.Timestamp
+	65,  // 85: regulus.agent.v1.DiskUsageReport.disks:type_name -> regulus.agent.v1.DiskIOStat
+	66,  // 86: regulus.agent.v1.DiskUsageReport.services_io:type_name -> regulus.agent.v1.ServiceDiskIO
+	68,  // 87: regulus.agent.v1.DiskUsageReport.services_space:type_name -> regulus.agent.v1.ServiceDiskSpace
+	98,  // 88: regulus.agent.v1.DiskUsageReport.space_collected_at:type_name -> google.protobuf.Timestamp
+	59,  // 89: regulus.agent.v1.DiskIOStat.disk:type_name -> regulus.agent.v1.PhysicalDisk
+	67,  // 90: regulus.agent.v1.ServiceDiskIO.entries:type_name -> regulus.agent.v1.ServiceDiskIOEntry
+	59,  // 91: regulus.agent.v1.ServiceDiskIOEntry.disk:type_name -> regulus.agent.v1.PhysicalDisk
+	69,  // 92: regulus.agent.v1.ServiceDiskSpace.directories:type_name -> regulus.agent.v1.ServiceDirectorySpace
+	87,  // 93: regulus.agent.v1.Command.ping:type_name -> regulus.agent.v1.Ping
+	88,  // 94: regulus.agent.v1.Command.set_intervals:type_name -> regulus.agent.v1.SetIntervals
+	90,  // 95: regulus.agent.v1.Command.apply_update:type_name -> regulus.agent.v1.ApplyUpdate
+	83,  // 96: regulus.agent.v1.Command.open_tunnel:type_name -> regulus.agent.v1.OpenTunnel
+	84,  // 97: regulus.agent.v1.Command.ssh_enrolled_ack:type_name -> regulus.agent.v1.SshEnrolledAck
+	85,  // 98: regulus.agent.v1.Command.apt_refresh:type_name -> regulus.agent.v1.AptRefresh
+	86,  // 99: regulus.agent.v1.Command.apt_upgrade:type_name -> regulus.agent.v1.AptUpgrade
+	81,  // 100: regulus.agent.v1.Command.power_restart:type_name -> regulus.agent.v1.PowerRestart
+	82,  // 101: regulus.agent.v1.Command.power_shutdown:type_name -> regulus.agent.v1.PowerShutdown
+	80,  // 102: regulus.agent.v1.Command.app_request:type_name -> regulus.agent.v1.AppRequest
+	78,  // 103: regulus.agent.v1.Command.host_repair:type_name -> regulus.agent.v1.HostRepair
+	79,  // 104: regulus.agent.v1.Command.inventory_refresh:type_name -> regulus.agent.v1.InventoryRefresh
+	77,  // 105: regulus.agent.v1.Command.os_release_check:type_name -> regulus.agent.v1.OsReleaseCheck
+	76,  // 106: regulus.agent.v1.Command.update_cluster_state:type_name -> regulus.agent.v1.UpdateClusterState
+	75,  // 107: regulus.agent.v1.Command.wake_on_lan:type_name -> regulus.agent.v1.WakeOnLan
+	45,  // 108: regulus.agent.v1.UpdateClusterState.hubs:type_name -> regulus.agent.v1.HubEndpoint
+	99,  // 109: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
+	99,  // 110: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
+	97,  // 111: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
+	0,   // 112: regulus.agent.v1.FetchUpdateRequest.file:type_name -> regulus.agent.v1.UpdateFile
+	14,  // 113: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
+	91,  // 114: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
+	12,  // 115: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
+	7,   // 116: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
+	100, // 117: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
+	2,   // 118: regulus.agent.v1.AgentService.RelayAppCall:input_type -> regulus.agent.v1.AppRelayRequest
+	4,   // 119: regulus.agent.v1.AgentService.FetchTufMetadata:input_type -> regulus.agent.v1.FetchTufMetadataRequest
+	38,  // 120: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
+	92,  // 121: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
+	13,  // 122: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
+	8,   // 123: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
+	101, // 124: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
+	3,   // 125: regulus.agent.v1.AgentService.RelayAppCall:output_type -> regulus.agent.v1.AppRelayResponse
+	6,   // 126: regulus.agent.v1.AgentService.FetchTufMetadata:output_type -> regulus.agent.v1.FetchTufMetadataResponse
+	120, // [120:127] is the sub-list for method output_type
+	113, // [113:120] is the sub-list for method input_type
+	113, // [113:113] is the sub-list for extension type_name
+	113, // [113:113] is the sub-list for extension extendee
+	0,   // [0:113] is the sub-list for field type_name
 }
 
 func init() { file_regulus_agent_v1_agent_proto_init() }
@@ -8759,16 +8904,16 @@ func file_regulus_agent_v1_agent_proto_init() {
 		return
 	}
 	file_regulus_agent_v1_replication_proto_init()
-	file_regulus_agent_v1_agent_proto_msgTypes[2].OneofWrappers = []any{
+	file_regulus_agent_v1_agent_proto_msgTypes[5].OneofWrappers = []any{
 		(*TunnelRequest_Open)(nil),
 		(*TunnelRequest_Data)(nil),
 		(*TunnelRequest_Close)(nil),
 	}
-	file_regulus_agent_v1_agent_proto_msgTypes[3].OneofWrappers = []any{
+	file_regulus_agent_v1_agent_proto_msgTypes[6].OneofWrappers = []any{
 		(*TunnelResponse_Data)(nil),
 		(*TunnelResponse_Close)(nil),
 	}
-	file_regulus_agent_v1_agent_proto_msgTypes[9].OneofWrappers = []any{
+	file_regulus_agent_v1_agent_proto_msgTypes[12].OneofWrappers = []any{
 		(*AgentMessage_Hello)(nil),
 		(*AgentMessage_Heartbeat)(nil),
 		(*AgentMessage_Metrics)(nil),
@@ -8778,14 +8923,14 @@ func file_regulus_agent_v1_agent_proto_init() {
 		(*AgentMessage_Smart)(nil),
 		(*AgentMessage_DiskUsage)(nil),
 	}
-	file_regulus_agent_v1_agent_proto_msgTypes[33].OneofWrappers = []any{
+	file_regulus_agent_v1_agent_proto_msgTypes[36].OneofWrappers = []any{
 		(*HubMessage_Welcome)(nil),
 		(*HubMessage_Reject)(nil),
 		(*HubMessage_Command)(nil),
 		(*HubMessage_Announcement)(nil),
 		(*HubMessage_Revocation)(nil),
 	}
-	file_regulus_agent_v1_agent_proto_msgTypes[69].OneofWrappers = []any{
+	file_regulus_agent_v1_agent_proto_msgTypes[72].OneofWrappers = []any{
 		(*Command_Ping)(nil),
 		(*Command_SetIntervals)(nil),
 		(*Command_ApplyUpdate)(nil),
@@ -8808,7 +8953,7 @@ func file_regulus_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_agent_v1_agent_proto_rawDesc), len(file_regulus_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   93,
+			NumMessages:   96,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
