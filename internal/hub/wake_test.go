@@ -338,3 +338,14 @@ func TestExpiredAgentCertificateNamesTheServer(t *testing.T) {
 		}
 	}
 }
+
+// The connection can end before the command's outcome is known: the stop
+// still ends when the node comes back.
+func TestAStopMarkedAfterTheNodeLeftEndsWhenItReturns(t *testing.T) {
+	h := startHub(t)
+	h.markPlanned(PowerRequest{Action: PowerShutdown, NodeID: "a", User: "admin"})
+	connectFake(t, h, "a")
+	if s, ok := h.PlannedState("a"); ok {
+		t.Fatalf("state after connecting = %+v", s)
+	}
+}

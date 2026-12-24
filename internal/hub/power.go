@@ -610,8 +610,11 @@ func (h *Hub) Power(ctx context.Context, req PowerRequest) error {
 }
 
 func (h *Hub) markPlanned(req PowerRequest) {
+	gone := !h.agents.connected(req.NodeID)
 	h.power.mu.Lock()
-	h.power.planned[req.NodeID] = &plannedStop{Action: req.Action, By: req.User, At: h.power.now()}
+	// Gone when the connection ended before this line: nothing else would say
+	// so, and the stop would never end.
+	h.power.planned[req.NodeID] = &plannedStop{Action: req.Action, By: req.User, At: h.power.now(), Gone: gone}
 	h.power.mu.Unlock()
 	h.persistPower(req.NodeID)
 	// The terminals on the node end with it.
