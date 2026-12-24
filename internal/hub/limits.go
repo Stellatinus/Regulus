@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"math"
 	"strings"
 	"time"
 	"unicode"
@@ -24,6 +25,8 @@ const (
 	// maxListEntries bounds the disks, the network interfaces and the plugins
 	// of a report.
 	maxListEntries = 64
+	// maxGPUsPerAgent bounds the dedicated GPUs of one report (#1205).
+	maxGPUsPerAgent = 16
 	// maxTextBytes bounds every text an agent reports (host name, version,
 	// mount point, interface name…).
 	maxTextBytes = 256
@@ -146,12 +149,22 @@ func sanitizeReport(r *agentv1.MetricsReport) (cut bool) {
 	for _, n := range r.Networks {
 		n.Interface = cleanText(n.GetInterface())
 	}
-	if len(r.Gpus) > 16 {
-		r.Gpus, cut = r.Gpus[:16], true
+	if len(r.Gpus) > maxGPUsPerAgent {
+		r.Gpus, cut = r.Gpus[:maxGPUsPerAgent], true
 	}
+	// A value that is not a number cannot be written in JSON and would break
+	// every answer that carries the report: such a card is left out.
+	gpus := r.Gpus[:0]
 	for _, g := range r.Gpus {
+		if u := g.GetUsagePercent(); math.IsNaN(u) || math.IsInf(u, 0) {
+			cut = true
+			continue
+		}
+		g.UsagePercent = max(0, min(100, g.GetUsagePercent()))
 		g.Name, g.Vendor = cleanText(g.GetName()), cleanText(g.GetVendor())
+		gpus = append(gpus, g)
 	}
+	r.Gpus = gpus
 	return cut
 }
 

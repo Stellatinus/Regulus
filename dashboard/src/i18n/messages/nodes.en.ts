@@ -80,6 +80,7 @@ export const nodes = {
   "nodes.metric.disk": "Disk",
   "nodes.metric.net": "Network",
   "nodes.metric.gpu": "GPU",
+  "nodes.metric.gpuBusiest": "Busiest of {count}",
   "nodes.metric.cpuSub": "{count} cores",
   "nodes.metric.ramSub": "{used} of {total}",
   "nodes.metric.diskSub": "{count} file systems, the fullest",

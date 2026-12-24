@@ -13,6 +13,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/gpu"
 	"github.com/CodexCircle/Regulus/internal/inventory"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/plugin"
@@ -71,6 +72,7 @@ func runRootHelper(args []string) int {
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
 	})
+	gpu.RegisterHelperOps(srv)
 	plugin.RegisterPureHubOps(srv, plugin.PureHubHelperConfig{
 		PluginsDir: *pluginsDir,
 	})

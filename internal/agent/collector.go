@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/gpu"
 )
 
 // realFilesystems are the filesystem types reported as disks. Pseudo
@@ -50,6 +51,9 @@ type LinuxCollector struct {
 	// identifiers are read (#148). They are empty in a container, where the
 	// host's disks are not the container's, and in most tests.
 	sysBlock, udevData string
+	// gpus reads the dedicated GPUs (#1205); nil in a container, as sysBlock is
+	// empty there, and in most tests.
+	gpus *gpu.Reader
 
 	mu      sync.Mutex
 	prevCPU cpuTimes
@@ -88,6 +92,7 @@ func NewLinuxCollector() *LinuxCollector {
 		c.groupCPUUsage(c.cgroup()) // the first reading, to compare the next one with
 	} else {
 		c.sysBlock, c.udevData = sysBlockDir, udevDataDir
+		c.gpus = gpu.NewReader()
 	}
 	return c
 }
@@ -182,8 +187,8 @@ func (c *LinuxCollector) Collect(ctx context.Context) (*agentv1.MetricsReport, e
 	} else {
 		report.Unavailable = append(report.Unavailable, partUptime)
 	}
-	if c.sysBlock != "" {
-		report.Gpus = collectDedicatedGPUs(ctx, "/sys/class/drm")
+	if c.gpus != nil {
+		report.Gpus = c.gpus.Read(ctx)
 	}
 	return report, nil
 }

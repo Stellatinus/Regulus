@@ -1,11 +1,12 @@
-import type { Agent, MetricsPoint } from "./api";
+import type { Agent, GpuMetrics, MetricsPoint } from "./api";
 import { countedInterfaces } from "./networkInterfaces";
 import { missing } from "./limits";
 
 // The four metric cards of the General part of the node window, with the
 // thresholds and colours of design v3.2 (buildNodeGeneralTabHtml in
 // docs/design-system/regulus-console-v3.2.html): CPU and memory are what the
-// "essentials" level holds by default (the person chooses, #613), all four are "complete", and a card is "urgent" from its threshold.
+// "essentials" level holds by default (the person chooses, #613), all of them are "complete", and a card is "urgent" from its threshold.
+// The GPU card (#1205) exists only for a node that reports a dedicated GPU.
 export type MetricId = "cpu" | "ram" | "disk" | "net" | "gpu";
 export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net", "gpu"];
 // The cards of the Essentials level until the person chooses others (#613).
@@ -59,12 +60,14 @@ export function diskPercent(p: MetricsPoint): number | null {
   return full.length === 0 ? null : Math.max(...full);
 }
 
-// gpuUsage returns the highest utilisation among dedicated GPUs in a report,
-// or null when the node reports no dedicated GPU (#1205).
+// busiestGpu is the dedicated GPU with the highest utilisation of a report: the
+// card has one value, so its name, memory and line are that GPU's (#1205).
+export function busiestGpu(p: MetricsPoint): GpuMetrics | null {
+  return (p.gpus ?? []).reduce<GpuMetrics | null>((top, g) => (top === null || g.usage_percent > top.usage_percent ? g : top), null);
+}
+
 export function gpuUsage(p: MetricsPoint): number | null {
-  const gpus = p.gpus ?? [];
-  if (gpus.length === 0) return null;
-  return Math.max(...gpus.map((g) => g.usage_percent));
+  return busiestGpu(p)?.usage_percent ?? null;
 }
 
 // netRates is the received and sent rate of one report, summed over the
@@ -131,11 +134,22 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
 // "essentials" was called "partial" until #613; nodePrefs reads the old stored value.
 export type MetricsMode = "essentials" | "complete" | "urgent";
 
+// essentialsHere is the person's choice as it applies to this node: without the
+// cards the node does not have (the GPU), and the default when nothing of the
+// choice is left, because a level with no card would show nothing.
+export function essentialsHere(cards: MetricCard[], essentials: readonly MetricId[]): readonly MetricId[] {
+  const here = essentials.filter((id) => cards.some((c) => c.id === id));
+  return here.length > 0 ? here : DEFAULT_ESSENTIALS;
+}
+
 // visibleCards applies the three levels: Essentials shows the cards the person
-// chose (CPU and memory by default), Complete all four, Urgent only those
+// chose (CPU and memory by default), Complete all of them, Urgent only those
 // past their threshold.
 export function visibleCards(cards: MetricCard[], mode: MetricsMode, online: boolean, essentials: readonly MetricId[] = DEFAULT_ESSENTIALS): MetricCard[] {
-  if (mode === "essentials") return cards.filter((c) => essentials.includes(c.id));
+  if (mode === "essentials") {
+    const chosen = essentialsHere(cards, essentials);
+    return cards.filter((c) => chosen.includes(c.id));
+  }
   if (mode === "urgent") return cards.filter((c) => c.urgent && online);
   return cards;
 }

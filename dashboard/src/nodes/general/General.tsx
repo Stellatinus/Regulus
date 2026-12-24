@@ -5,7 +5,7 @@ import { useLiveAgent } from "../../live";
 import { useTelemetryPref } from "../../nodePrefs";
 import { useState } from "react";
 import { Button, Checkbox, SegmentedTabs } from "../../components";
-import { METRIC_IDS, metricCards, visibleCards, type MetricId } from "../../telemetry";
+import { essentialsHere, METRIC_IDS, metricCards, visibleCards, type MetricId } from "../../telemetry";
 import { ConnectionNotice } from "./ConnectionNotice";
 import { Specs, type SpecSection } from "./Specs";
 import { TelemetryCard } from "./TelemetryCard";
@@ -29,6 +29,9 @@ export function General({ agent }: { agent: Agent }) {
   const live = view.status === "ready" && view.agent.id === agent.id ? view : null;
   const cards = metricCards(agent, live?.points ?? []);
   const shown = visibleCards(cards, mode, online, essentials);
+  // The choice is one for every node: a card this node lacks keeps its tick.
+  const offered = METRIC_IDS.filter((id) => cards.some((c) => c.id === id));
+  const ticked = essentialsHere(cards, essentials);
   // A small switch splits the identity panel into parts (#800); the hub's own
   // machine has no agent id or certificate, so it has no security part.
   const [section, setSection] = useState<SpecSection>("overview");
@@ -60,15 +63,15 @@ export function General({ agent }: { agent: Agent }) {
             </div>
             {mode === "essentials" && (
               <div className="telemetry-controls" role="group" aria-label={t("nodes.general.essentialsCards")}>
-                {METRIC_IDS.filter((id) => id !== "gpu" || cards.some((c) => c.id === "gpu")).map((id: MetricId) => (
+                {offered.map((id: MetricId) => (
                   <Checkbox
                     key={id}
                     variant="check"
                     label={t(`nodes.general.card.${id}`)}
-                    checked={essentials.includes(id)}
+                    checked={ticked.includes(id)}
                     // At least one card stays: an empty level would show nothing.
-                    disabled={essentials.includes(id) && essentials.length === 1}
-                    onChange={(e) => setEssentials(METRIC_IDS.filter((m) => (m === id ? e.target.checked : essentials.includes(m))))}
+                    disabled={ticked.includes(id) && ticked.length === 1}
+                    onChange={(e) => setEssentials(METRIC_IDS.filter((m) => (m === id ? e.target.checked : (offered.includes(m) ? ticked : essentials).includes(m))))}
                   />
                 ))}
               </div>

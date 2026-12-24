@@ -81,6 +81,7 @@ export const nodesIt: Record<keyof typeof nodes, string> = {
   "nodes.metric.disk": "Disco",
   "nodes.metric.net": "Rete",
   "nodes.metric.gpu": "GPU",
+  "nodes.metric.gpuBusiest": "La più usata di {count}",
   "nodes.metric.cpuSub": "{count} core",
   "nodes.metric.ramSub": "{used} su {total}",
   "nodes.metric.diskSub": "{count} file system, il più pieno",
