@@ -113,8 +113,10 @@ export const updates = {
     "Installing is not set up on this hub (updates.apply and the regulus-update.path unit, which the installer enables).",
   "updates.settings.windowStarts": "Window starts",
   "updates.settings.windowEnds": "Window ends",
+  "updates.settings.windowZone": "Time zone of the window",
+  "updates.settings.windowZoneHub": "The hub's local time",
   "updates.settings.windowNote":
-    "Times are those of the hub's server. The hub restarts during the update, and a version that had to be rolled back is not tried again by itself.",
+    "The window is read in the time zone chosen for it. The hub restarts during the update, and a version that had to be rolled back is not tried again by itself.",
   "updates.settings.channel": "Channel",
   "updates.settings.channelStable": "Stable",
   "updates.settings.channelBeta": "Beta (releases and betas)",

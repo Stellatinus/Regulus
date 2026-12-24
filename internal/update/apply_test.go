@@ -250,3 +250,33 @@ func TestStatusSaysWhenTheHubUsesPostgres(t *testing.T) {
 		t.Error("a PostgreSQL hub does not report postgres")
 	}
 }
+
+// The window is read in its own time zone (#865), which is kept while another
+// mode is chosen and cleared by saving the window without one.
+func TestMaintenanceWindowTimeZone(t *testing.T) {
+	r := newApplyRig(t)
+	ctx := t.Context()
+	window := Settings{Mode: ModeAutomatic, Channel: Stable, WindowStart: "03:00", WindowEnd: "05:00", WindowTimezone: " Asia/Tokyo "}
+	st, err := r.m.SetSettings(ctx, "admin", window)
+	if err != nil || st.WindowTimezone != "Asia/Tokyo" {
+		t.Fatalf("saved %q, %v", st.WindowTimezone, err)
+	}
+	set, err := r.m.Settings(ctx)
+	if err != nil || !set.InWindow(time.Date(2026, 10, 25, 19, 0, 0, 0, time.UTC)) || set.InWindow(time.Date(2026, 10, 26, 3, 0, 0, 0, time.UTC)) {
+		t.Errorf("window not read in Tokyo: %+v, %v", set, err)
+	}
+	st, err = r.m.SetSettings(ctx, "admin", Settings{Mode: ModeDownload, Channel: Stable})
+	if err != nil || st.WindowTimezone != "Asia/Tokyo" {
+		t.Errorf("zone not kept: %q, %v", st.WindowTimezone, err)
+	}
+	window.WindowTimezone = ""
+	if st, err = r.m.SetSettings(ctx, "admin", window); err != nil || st.WindowTimezone != "" {
+		t.Errorf("zone not cleared: %q, %v", st.WindowTimezone, err)
+	}
+	for _, bad := range []string{"Local", "localtime", "Mars/Olympus", "../etc/passwd"} {
+		window.WindowTimezone = bad
+		if _, err := r.m.SetSettings(ctx, "admin", window); !errors.Is(err, ErrInvalidSettings) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}

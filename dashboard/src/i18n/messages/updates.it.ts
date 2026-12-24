@@ -114,8 +114,10 @@ export const updatesIt: Record<keyof typeof updates, string> = {
     "L'installazione non è configurata su questo hub (updates.apply e l'unità regulus-update.path, che l'installer abilita).",
   "updates.settings.windowStarts": "Inizio della finestra",
   "updates.settings.windowEnds": "Fine della finestra",
+  "updates.settings.windowZone": "Fuso orario della finestra",
+  "updates.settings.windowZoneHub": "Ora locale dell'hub",
   "updates.settings.windowNote":
-    "Gli orari sono quelli del server dell'hub. L'hub si riavvia durante l'aggiornamento e una versione di cui è stato fatto il rollback non viene riprovata da sola.",
+    "La finestra è letta nel fuso orario scelto per lei. L'hub si riavvia durante l'aggiornamento e una versione di cui è stato fatto il rollback non viene riprovata da sola.",
   "updates.settings.channel": "Canale",
   "updates.settings.channelStable": "Stabile",
   "updates.settings.channelBeta": "Beta (release e beta)",

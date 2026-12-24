@@ -7,7 +7,7 @@ import (
 )
 
 // ResolveLocation returns the IANA location for userTZ, falling back to hubTZ
-// and then UTC (#865). "Local" is ignored unless explicitly passed as hubTZ.
+// and then UTC (#865).
 func ResolveLocation(userTZ, hubTZ string) *time.Location {
 	for _, candidate := range []string{strings.TrimSpace(userTZ), strings.TrimSpace(hubTZ)} {
 		if candidate == "" {
@@ -33,39 +33,35 @@ func parseHHMM(s string) (int, int, bool) {
 }
 
 // resolveWallClock returns the instant for (y, m, d, hh, mm) in loc following
-// the standard IANA DST rule (#865):
+// the DST rule of #865:
 //   - On a spring-forward gap (non-existent wall clock time), it advances to
 //     the first valid instant after the gap.
 //   - On a fall-back fold (ambiguous wall clock time), it selects the first
-//     occurrence (Go's time.Date behaviour).
+//     occurrence.
+//
+// time.Date guarantees neither (which side it picks differs between zones), so
+// the candidates are built from the offsets in use around that day.
 func resolveWallClock(y int, m time.Month, d, hh, mm int, loc *time.Location) time.Time {
-	t := time.Date(y, m, d, hh, mm, 0, 0, loc)
-	if t.Year() == y && t.Month() == m && t.Day() == d && t.Hour() == hh && t.Minute() == mm {
-		// On a fall-back fold (ambiguous wall clock), Go's time.Date returns
-		// the second occurrence; check if an earlier occurrence exists (#865).
-		for _, delta := range []time.Duration{-time.Hour, -30 * time.Minute} {
-			earlier := t.Add(delta)
-			if earlier.Year() == y && earlier.Month() == m && earlier.Day() == d && earlier.Hour() == hh && earlier.Minute() == mm {
-				return earlier
-			}
+	wall := time.Date(y, m, d, hh, mm, 0, 0, time.UTC)
+	_, before := wall.Add(-48 * time.Hour).In(loc).Zone()
+	_, after := wall.Add(48 * time.Hour).In(loc).Zone()
+	var first time.Time
+	for _, offset := range []int{before, after} {
+		c := wall.Add(-time.Duration(offset) * time.Second).In(loc)
+		if _, o := c.Zone(); o == offset && (first.IsZero() || c.Before(first)) {
+			first = c
 		}
-		return t
 	}
-	// Spring-forward gap: find the exact transition instant where wall clock
-	// jumped past (hh, mm) by searching backwards from t (which is after the gap).
-	// A DST gap is at most 2 hours; step in minutes to keep it simple and exact.
-	cur := t
-	for range 180 {
-		prev := cur.Add(-time.Minute)
-		py, pm, pd := prev.Date()
-		ph, pmin, _ := prev.Clock()
-		// Stop as soon as prev is before (y, m, d, hh, mm) in wall-clock order.
-		if py < y || (py == y && (pm < m || (pm == m && (pd < d || (pd == d && (ph < hh || (ph == hh && pmin < mm))))))) {
-			return cur
-		}
-		cur = prev
+	if !first.IsZero() {
+		return first
 	}
-	return t
+	// In the gap: read with the later offset, the wall time falls before the
+	// transition, and the zone in force there ends exactly at it.
+	_, end := wall.Add(-time.Duration(after) * time.Second).In(loc).ZoneBounds()
+	if end.IsZero() {
+		return time.Date(y, m, d, hh, mm, 0, 0, loc)
+	}
+	return end
 }
 
 // InDailyWindow reports whether now falls inside the daily [startHHMM, endHHMM)

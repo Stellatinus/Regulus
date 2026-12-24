@@ -3,6 +3,7 @@ import { revokeEnrollmentToken, type PendingEnrollment } from "../api";
 import { useT } from "../i18n";
 import { ConfirmButton, CopyIconButton, Notice, Input, Textarea, Text } from "../components";
 import { errorMessage, type ListState } from "../useApiList";
+import { formatDateTime } from "../time";
 
 // PendingTokens lists the enrollment tokens nobody has used yet, so one that
 // was pasted where it should not have been can be cancelled. A list that
@@ -45,7 +46,7 @@ export function PendingTokens({
             <li key={token.id}>
               <strong>{name}</strong>{" "}
               <Text tone="muted">
-                {t("servers.pending.detail", { user: token.created_by, expires: new Date(token.expires_at).toLocaleString() })}
+                {t("servers.pending.detail", { user: token.created_by, expires: formatDateTime(token.expires_at) })}
               </Text>{" "}
               <ConfirmButton
                 label={t("servers.pending.cancel", { name })}

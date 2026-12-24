@@ -126,7 +126,7 @@ func (s Settings) Validate() error {
 		}
 	}
 	if tz := strings.TrimSpace(s.WindowTimezone); tz != "" {
-		if tz == "Local" || strings.ContainsAny(tz, "\r\n\x00") || len(tz) > 64 {
+		if tz == "Local" || tz == "localtime" || strings.ContainsAny(tz, "\r\n\x00") || len(tz) > 64 {
 			return &settingsError{"update_timezone_invalid", "this is not a valid IANA time zone"}
 		}
 		if _, err := time.LoadLocation(tz); err != nil {
@@ -823,6 +823,7 @@ func (m *Manager) Settings(ctx context.Context) (Settings, error) {
 // SetSettings saves the choices. Changing the channel makes the last answer
 // stale, so a new check starts at once.
 func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Status, error) {
+	s.WindowTimezone = strings.TrimSpace(s.WindowTimezone)
 	if err := s.Validate(); err != nil {
 		return Status{}, err
 	}
@@ -863,7 +864,7 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 	if err := m.put(ctx, keyWinTo, s.WindowEnd); err != nil {
 		return Status{}, err
 	}
-	if err := m.put(ctx, keyWinTZ, strings.TrimSpace(s.WindowTimezone)); err != nil {
+	if err := m.put(ctx, keyWinTZ, s.WindowTimezone); err != nil {
 		return Status{}, err
 	}
 	if newEvery {
@@ -884,6 +885,9 @@ func (m *Manager) SetSettings(ctx context.Context, by string, s Settings) (Statu
 		if s.Mode == ModeAutomatic {
 			detail += fmt.Sprintf(", window %s-%s", s.WindowStart, s.WindowEnd)
 			actx = auth.WithCode(ctx, auth.CodeUpdateSettingsWindow, "mode", string(s.Mode), "channel", string(s.Channel), "from", s.WindowStart, "to", s.WindowEnd)
+			if s.WindowTimezone != "" {
+				detail += " " + s.WindowTimezone
+			}
 		}
 		m.audit(actx, by, EventSettings, "updates", detail)
 	}

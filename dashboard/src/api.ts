@@ -1749,9 +1749,11 @@ export interface UpdateStatus {
   // server: "data_dir", the installer's units do not watch the hub's data
   // directory (#378). Install is off until `sudo regulus host-sync`.
   apply_blocked?: "data_dir" | "data_dir_unsafe";
-  // Maintenance window of the automatic mode, "HH:MM" in the hub's local time.
+  // Maintenance window of the automatic mode, "HH:MM" in window_timezone, or
+  // in the hub's local time while that is absent (#865).
   window_start?: string;
   window_end?: string;
+  window_timezone?: string;
 }
 
 export interface UpdateApplyResult {
@@ -1783,14 +1785,14 @@ export const fetchUpdates = (signal?: AbortSignal) =>
 export const saveUpdateSettings = (
   mode: UpdateMode,
   channel: UpdateChannel,
-  window?: { start: string; end: string },
+  window?: { start: string; end: string; timezone?: string },
   checkEveryMinutes?: number,
 ) =>
   request<UpdateStatus>(
     "PUT",
     "/api/updates/settings",
     mode === "automatic" && window
-      ? { mode, channel, window_start: window.start, window_end: window.end, check_every_minutes: checkEveryMinutes }
+      ? { mode, channel, window_start: window.start, window_end: window.end, window_timezone: window.timezone || undefined, check_every_minutes: checkEveryMinutes }
       : { mode, channel, check_every_minutes: checkEveryMinutes },
   );
 

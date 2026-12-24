@@ -83,7 +83,7 @@ func cleanTimezone(v string) (string, error) {
 	if v == "" {
 		return "", nil
 	}
-	if v == "Local" || strings.ContainsAny(v, "\r\n\x00") || len(v) > 64 {
+	if v == "Local" || v == "localtime" || strings.ContainsAny(v, "\r\n\x00") || len(v) > 64 {
 		return "", inputErr("profile_timezone_invalid", "this is not a valid IANA time zone")
 	}
 	if _, err := time.LoadLocation(v); err != nil {

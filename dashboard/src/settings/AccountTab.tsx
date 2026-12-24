@@ -27,8 +27,8 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(out);
 }
 
-// The browser's own time zone: the only one the dashboard can name until a
-// user can keep one (#865).
+// The browser's own time zone: what the dashboard uses while the account has
+// none (#865).
 export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
 // AccountTab is "Account and security" of Settings, in the order of design V4:

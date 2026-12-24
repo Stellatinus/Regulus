@@ -26,6 +26,9 @@ import (
 	"runtime/debug"
 	"strings"
 	"syscall"
+	// The time zone database inside the binary, used only where the system has
+	// none, so a chosen zone never depends on the machine's tzdata (#865).
+	_ "time/tzdata"
 
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/hub"

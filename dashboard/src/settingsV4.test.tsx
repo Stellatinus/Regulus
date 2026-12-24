@@ -217,12 +217,39 @@ describe("Settings of design V4", () => {
     expect(screen.getAllByText("To redesign").length).toBeGreaterThan(0);
   });
 
-  it("has an interactive Time zone tab with IANA selection and quiet hours", () => {
+  it("has a Time zone tab with the zone choice and quiet hours locked", () => {
     renderAt("#/settings/timezone");
-    expect(screen.getByRole("combobox", { name: "Time zone of your account" })).toBeEnabled();
-    expect(screen.getByLabelText("Quiet hours start")).toBeEnabled();
-    expect(screen.getByLabelText("Quiet hours end")).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Save time zone" })).toBeEnabled();
+    expect(screen.getByRole("combobox", { name: "Time zone of your account" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Quiet hours start")).toBeDisabled();
+    expect(screen.getByLabelText("Quiet hours end")).toBeDisabled();
+    expect(screen.getByText(/Quiet hours are not developed yet/)).toBeInTheDocument();
+  });
+
+  // #865: the saved zone is shown, and only the zone is sent.
+  it("saves the time zone of the account", async () => {
+    const sent: unknown[] = [];
+    const profile = { first_name: "", last_name: "", email: "", timezone: "Europe/Rome", quiet_start: "", quiet_end: "", has_picture: false };
+    mockHub({
+      "GET /api/account/profile": profile,
+      "PATCH /api/account/profile": (init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as { timezone: string };
+        sent.push(body);
+        return { ...profile, ...body };
+      },
+    });
+    renderAt("#/settings/timezone");
+    const zone = screen.getByRole("combobox", { name: "Time zone of your account" });
+    await waitFor(() => expect(zone).toHaveValue("Europe/Rome"));
+    await userEvent.selectOptions(zone, "Asia/Tokyo");
+    await userEvent.click(screen.getByRole("button", { name: "Save time zone" }));
+    await waitFor(() => expect(sent).toEqual([{ timezone: "Asia/Tokyo" }]));
+  });
+
+  it("does not offer to save when the saved zone could not be read", async () => {
+    mockHub({ "GET /api/account/profile": undefined });
+    renderAt("#/settings/timezone");
+    expect(await screen.findByText(/not found/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save time zone" })).toBeDisabled();
   });
 
   // #866: the three dark themes and the density work, and are kept in this browser.
