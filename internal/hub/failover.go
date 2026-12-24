@@ -1,21 +1,38 @@
 package hub
 
+// The activation rule of the redundant hub, policy B (#1088,
+// docs/decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md).
+//
+// It is the rule only and it is NOT WIRED: nothing in the hub builds a
+// FailoverDetector, so no hub activates, fences or accepts an override through
+// it, and no route, metric or screen speaks of it. Whoever wires it must:
+//   - call RecordAgentReport only with the agent id of the authenticated
+//     connection, for a report whose signature and freshness were verified (a
+//     replayed report would otherwise count as a new one, and any higher term
+//     fences this hub for good);
+//   - give it a save function that writes FailoverState atomically to disk
+//     (NODE-6), and load that state back at start;
+//   - have fencing (#1089) and the harness (#1090) in place first.
+
 import (
-	"encoding/json"
-	"net/http"
+	"errors"
+	"fmt"
+	"math"
 	"sync"
 	"time"
-
-	"github.com/CodexCircle/Regulus/internal/auth"
 )
 
-// FailoverConfig configures failure detection and Policy B activation on a
-// redundant hub (docs/decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md).
+// maxFailoverReports bounds the reports kept in memory (ENG-6). Over it a new
+// reporter is refused, which can only keep the hub in standby.
+const maxFailoverReports = 4096
+
+// FailoverConfig configures failure detection and Policy B activation.
 type FailoverConfig struct {
 	OutageTime   time.Duration
 	ReportWindow time.Duration
 	HoldDown     time.Duration
-	Automatic    bool
+	// Automatic is off in the zero value: only DefaultFailoverConfig turns it on.
+	Automatic bool
 }
 
 // DefaultFailoverConfig returns the conservative defaults of decision 0108.
@@ -42,7 +59,15 @@ func (c FailoverConfig) withDefaults() FailoverConfig {
 	return c
 }
 
-// FailoverDecision is the outcome of one evaluation or manual override (#1088).
+// FailoverState is what must survive a restart (NODE-6).
+type FailoverState struct {
+	Term        uint64    `json:"term"`
+	ActiveHubID string    `json:"active_hub_id,omitempty"`
+	HigherTerm  uint64    `json:"higher_term,omitempty"` // above Term: this hub is fenced
+	LastChange  time.Time `json:"last_change,omitzero"`  // starts the hold-down
+}
+
+// FailoverDecision is the outcome of one evaluation or manual override.
 type FailoverDecision struct {
 	Activated  bool      `json:"activated"`
 	NewTerm    uint64    `json:"new_term"`
@@ -52,31 +77,28 @@ type FailoverDecision struct {
 	TotalNodes int       `json:"total_nodes"`
 }
 
-// FailoverStatus is the observability snapshot of the detector (#1088, UX-2).
+// FailoverStatus is the observability snapshot of the detector (UX-2).
 type FailoverStatus struct {
 	Term               uint64            `json:"term"`
 	ActiveHubID        string            `json:"active_hub_id,omitempty"`
 	Fenced             bool              `json:"fenced"`
-	SecondsSinceChange int64             `json:"seconds_since_change"`
+	SecondsSinceChange *int64            `json:"seconds_since_change,omitempty"` // nil: never changed
 	ReportingAgents    int               `json:"reporting_agents"`
 	RefusedLowerTerms  uint64            `json:"refused_lower_terms"`
 	Conflicts          uint64            `json:"conflicts"`
 	LastDecision       *FailoverDecision `json:"last_decision,omitempty"`
 }
 
-// FailoverDetector tracks the redundant hub's channel health, signed agent
-// unreachable reports, hold-down timer, and Policy B majority rule (#1088).
+// FailoverDetector tracks the redundant hub's channel health, the agents'
+// unreachable reports, the hold-down and the Policy B majority rule.
 type FailoverDetector struct {
 	mu           sync.Mutex
 	cfg          FailoverConfig
 	hubID        string
-	activeHubID  string
-	term         uint64
-	higherTerm   uint64
-	fenced       bool
-	lastChange   time.Time
+	st           FailoverState
+	save         func(FailoverState) error
 	outageStart  time.Time
-	reports      map[string]time.Time // agentID -> reportedAt (bounded to registered nodes)
+	reports      map[string]time.Time // agent id -> received at
 	refusedLower uint64
 	conflicts    uint64
 	lastDecision *FailoverDecision
@@ -85,20 +107,21 @@ type FailoverDetector struct {
 	onNotify func(reason string, term uint64, yes, total int)
 }
 
-// NewFailoverDetector creates a detector for hubID starting at term.
-func NewFailoverDetector(hubID, activeHubID string, term uint64, cfg FailoverConfig) *FailoverDetector {
+// NewFailoverDetector creates a detector for hubID from the persisted state.
+// save writes the state durably; without it the detector never activates.
+func NewFailoverDetector(hubID string, st FailoverState, cfg FailoverConfig, save func(FailoverState) error) *FailoverDetector {
 	return &FailoverDetector{
-		cfg:         cfg.withDefaults(),
-		hubID:       hubID,
-		activeHubID: activeHubID,
-		term:        term,
-		reports:     map[string]time.Time{},
+		cfg:     cfg.withDefaults(),
+		hubID:   hubID,
+		st:      st,
+		save:    save,
+		reports: map[string]time.Time{},
 	}
 }
 
-// RecordChannelHeartbeat marks the replication channel as healthy at now,
-// clearing any active outage timer and stale agent reports.
-func (d *FailoverDetector) RecordChannelHeartbeat(now time.Time) {
+// RecordChannelHeartbeat marks the replication channel as healthy, clearing the
+// outage timer and the agents' reports.
+func (d *FailoverDetector) RecordChannelHeartbeat() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.outageStart = time.Time{}
@@ -114,34 +137,26 @@ func (d *FailoverDetector) RecordChannelFailure(now time.Time) {
 	}
 }
 
-// RecordAgentReport records an agent's report that the active hub is
-// unreachable. Reports with a lower term are refused and counted; reports with
-// a higher term fence this hub (NODE-2).
+// RecordAgentReport records that an agent cannot reach the active hub. A report
+// with a lower term is refused and counted; one with a higher term fences this
+// hub (NODE-2). The caller authenticates and verifies the report first.
 func (d *FailoverDetector) RecordAgentReport(agentID string, term uint64, now time.Time) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if agentID == "" {
 		return false
 	}
-	if term < d.term {
+	if term < d.st.Term {
 		d.refusedLower++
 		return false
 	}
-	if term > d.term {
-		d.fenced = true
-		if term > d.higherTerm {
-			d.higherTerm = term
-		}
+	if term > d.st.Term {
+		d.fence(term)
 		return false
 	}
-	if len(d.reports) >= 4096 {
-		// Bound cardinality (ENG-6): only accept updates for known or unexpired.
-		for k, at := range d.reports {
-			if now.Sub(at) > d.cfg.ReportWindow {
-				delete(d.reports, k)
-			}
-		}
-		if len(d.reports) >= 4096 {
+	if _, known := d.reports[agentID]; !known && len(d.reports) >= maxFailoverReports {
+		d.dropStale(now)
+		if len(d.reports) >= maxFailoverReports {
 			return false
 		}
 	}
@@ -153,167 +168,202 @@ func (d *FailoverDetector) RecordAgentReport(agentID string, term uint64, now ti
 func (d *FailoverDetector) RecordHigherTerm(term uint64) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if term > d.term {
-		d.fenced = true
-		if term > d.higherTerm {
-			d.higherTerm = term
+	if term > d.st.Term {
+		d.fence(term)
+	}
+}
+
+// fence takes effect at once, even if it cannot be saved: that only makes this
+// hub do less. The caller holds mu.
+func (d *FailoverDetector) fence(term uint64) {
+	if term <= d.st.HigherTerm {
+		return
+	}
+	d.st.HigherTerm = term
+	err := errors.New("no term store")
+	if d.save != nil {
+		err = d.save(d.st)
+	}
+	detail := fmt.Sprintf("term=%d higher_term=%d", d.st.Term, term)
+	if err != nil {
+		detail += " not_saved"
+	}
+	d.audit("failover_fenced", detail)
+}
+
+func (d *FailoverDetector) fenced() bool { return d.st.HigherTerm > d.st.Term }
+
+func (d *FailoverDetector) dropStale(now time.Time) {
+	for id, at := range d.reports {
+		if now.Sub(at) > d.cfg.ReportWindow {
+			delete(d.reports, id)
 		}
 	}
 }
 
-// RecordConflict records a same-term different-hub-id conflict (NODE-2).
+// RecordConflict records a same-term, different-hub-id conflict (NODE-2).
 func (d *FailoverDetector) RecordConflict() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.conflicts++
 }
 
-// Evaluate checks Policy B against registeredAgents (non-revoked agent IDs in
-// the replicated registry) at now. It returns the decision and updates term if
-// activated.
+// Evaluate applies Policy B against registeredAgents (the ids of the agents not
+// revoked in the replicated registry) at now.
 func (d *FailoverDetector) Evaluate(now time.Time, registeredAgents []string) FailoverDecision {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	// Total voters = registered non-revoked agents + this redundant hub.
-	total := len(registeredAgents) + 1
-	regSet := make(map[string]bool, len(registeredAgents))
+	// Voters are the registered agents and this hub, each counted once.
+	voters := make(map[string]bool, len(registeredAgents))
 	for _, id := range registeredAgents {
-		regSet[id] = true
-	}
-
-	// Count fresh reports within ReportWindow from registered agents.
-	agentYes := 0
-	for id, at := range d.reports {
-		if !regSet[id] || now.Sub(at) > d.cfg.ReportWindow {
-			delete(d.reports, id)
-			continue
+		if id != "" && id != d.hubID {
+			voters[id] = true
 		}
-		agentYes++
 	}
-	ownFailed := !d.outageStart.IsZero() && now.Sub(d.outageStart) >= d.cfg.OutageTime
+	total := len(voters) + 1
+
+	d.dropStale(now)
+	agentYes := 0
+	for id := range d.reports {
+		if voters[id] {
+			agentYes++
+		}
+	}
+	var down time.Duration
+	if !d.outageStart.IsZero() {
+		down = now.Sub(d.outageStart)
+	}
+	ownFailed := !d.outageStart.IsZero() && down >= d.cfg.OutageTime
 	yes := agentYes
 	if ownFailed {
 		yes++
 	}
 
-	decide := func(activated bool, reason string) FailoverDecision {
-		dec := FailoverDecision{
-			Activated:  activated,
-			NewTerm:    d.term,
-			Reason:     reason,
-			At:         now,
-			YesVotes:   yes,
-			TotalNodes: total,
-		}
-		d.lastDecision = &dec
-		if d.onAudit != nil {
-			ev := "failover_standby"
-			if activated {
-				ev = "failover_activated"
-			}
-			d.onAudit(ev, reason)
-		}
-		if !activated && d.onNotify != nil {
-			d.onNotify(reason, d.term, yes, total)
-		}
+	var reason string
+	switch {
+	case d.fenced():
+		reason = "fenced"
+	case d.st.ActiveHubID == d.hubID:
+		reason = "already_active"
+	case !ownFailed:
+		reason = "active_hub_reachable"
+	case !d.cfg.Automatic:
+		reason = "automatic_disabled"
+	case !d.st.LastChange.IsZero() && now.Sub(d.st.LastChange) < d.cfg.HoldDown:
+		reason = "hold_down"
+	case down < d.cfg.OutageTime+d.cfg.ReportWindow:
+		reason = "collecting_reports"
+	case yes*2 == total:
+		reason = "tie"
+	// This hub's own view is never enough alone, even with no agent registered.
+	case yes*2 < total || agentYes == 0:
+		reason = "no_majority"
+	case !d.raise(now):
+		reason = "term_not_saved"
+	default:
+		reason = "majority"
+	}
+
+	dec := FailoverDecision{
+		Activated:  reason == "majority",
+		NewTerm:    d.st.Term,
+		Reason:     reason,
+		At:         now,
+		YesVotes:   yes,
+		TotalNodes: total,
+	}
+	// Audit and notify when the outcome changes, not on every evaluation (ENG-6).
+	changed := d.lastDecision == nil || d.lastDecision.Reason != reason
+	d.lastDecision = &dec
+	if !changed {
 		return dec
 	}
-
-	if d.fenced {
-		return decide(false, "fenced")
+	detail := fmt.Sprintf("reason=%s term=%d yes=%d total=%d", reason, d.st.Term, yes, total)
+	if dec.Activated {
+		d.audit("failover_activated", detail)
+		return dec
 	}
-	if !ownFailed {
-		return decide(false, "active_hub_reachable")
+	d.audit("failover_standby", detail)
+	if ownFailed && reason != "collecting_reports" && d.onNotify != nil {
+		d.onNotify(reason, d.st.Term, yes, total)
 	}
-	if !d.cfg.Automatic {
-		return decide(false, "automatic_disabled")
-	}
-	if !d.lastChange.IsZero() && now.Sub(d.lastChange) < d.cfg.HoldDown {
-		return decide(false, "hold_down")
-	}
-	if yes*2 == total {
-		return decide(false, "tie")
-	}
-	if yes*2 < total {
-		return decide(false, "no_majority")
-	}
-
-	d.term++
-	d.activeHubID = d.hubID
-	d.lastChange = now
-	return decide(true, "majority")
+	return dec
 }
 
-// ManualOverride forces activation by raising the term, ignoring hold-down and
-// majority, but never ignoring a higher term already seen (NODE-2, SEC-4).
+// raise makes this hub the active one at the next term. The term is saved
+// before anything changes (decision 0108, section 1). The caller holds mu.
+func (d *FailoverDetector) raise(now time.Time) bool {
+	if d.save == nil || d.st.Term == math.MaxUint64 {
+		return false
+	}
+	next := d.st
+	next.Term++
+	next.ActiveHubID = d.hubID
+	next.LastChange = now
+	if d.save(next) != nil {
+		return false
+	}
+	d.st = next
+	d.outageStart = time.Time{}
+	clear(d.reports)
+	return true
+}
+
+func (d *FailoverDetector) audit(event, detail string) {
+	if d.onAudit != nil {
+		d.onAudit(event, detail)
+	}
+}
+
+// ManualOverride activates by raising the term, ignoring hold-down and majority
+// but never a higher term already seen (NODE-2). The caller does the step-up
+// (SEC-4).
 func (d *FailoverDetector) ManualOverride(now time.Time, actor string) (FailoverDecision, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.fenced {
-		dec := FailoverDecision{Activated: false, NewTerm: d.term, Reason: "fenced", At: now}
-		d.lastDecision = &dec
-		if d.onAudit != nil {
-			d.onAudit("failover_override_refused", "fenced")
-		}
-		return dec, false
+	var reason string
+	switch {
+	case d.fenced():
+		reason = "fenced"
+	case d.st.ActiveHubID == d.hubID:
+		reason = "already_active"
+	case !d.raise(now):
+		reason = "term_not_saved"
+	default:
+		reason = "manual_override"
 	}
-	d.term++
-	d.activeHubID = d.hubID
-	d.lastChange = now
-	dec := FailoverDecision{Activated: true, NewTerm: d.term, Reason: "manual_override", At: now}
+	ok := reason == "manual_override"
+	dec := FailoverDecision{Activated: ok, NewTerm: d.st.Term, Reason: reason, At: now}
 	d.lastDecision = &dec
-	if d.onAudit != nil {
-		d.onAudit("failover_manual_override", "actor="+actor)
+	event := "failover_override_refused"
+	if ok {
+		event = "failover_manual_override"
 	}
-	return dec, true
+	d.audit(event, fmt.Sprintf("actor=%s reason=%s term=%d", actor, reason, d.st.Term))
+	return dec, ok
 }
 
 // Status returns the current observability snapshot at now.
 func (d *FailoverDetector) Status(now time.Time) FailoverStatus {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	var since int64
-	if !d.lastChange.IsZero() {
-		since = int64(now.Sub(d.lastChange).Seconds())
+	d.dropStale(now)
+	s := FailoverStatus{
+		Term:              d.st.Term,
+		ActiveHubID:       d.st.ActiveHubID,
+		Fenced:            d.fenced(),
+		ReportingAgents:   len(d.reports),
+		RefusedLowerTerms: d.refusedLower,
+		Conflicts:         d.conflicts,
 	}
-	var last *FailoverDecision
+	if !d.st.LastChange.IsZero() {
+		since := int64(now.Sub(d.st.LastChange).Seconds())
+		s.SecondsSinceChange = &since
+	}
 	if d.lastDecision != nil {
 		cp := *d.lastDecision
-		last = &cp
+		s.LastDecision = &cp
 	}
-	return FailoverStatus{
-		Term:               d.term,
-		ActiveHubID:        d.activeHubID,
-		Fenced:             d.fenced,
-		SecondsSinceChange: since,
-		ReportingAgents:    len(d.reports),
-		RefusedLowerTerms:  d.refusedLower,
-		Conflicts:          d.conflicts,
-		LastDecision:       last,
-	}
-}
-
-func (h *Hub) handleFailoverStatus(w http.ResponseWriter, r *http.Request) {
-	if h.failover == nil {
-		writeJSONBody(w, http.StatusOK, FailoverStatus{})
-		return
-	}
-	writeJSONBody(w, http.StatusOK, h.failover.Status(time.Now()))
-}
-
-func (h *Hub) handleFailoverOverride(w http.ResponseWriter, r *http.Request) {
-	if h.failover == nil {
-		writeJSONErrorCode(w, http.StatusConflict, "failover detector is not configured", "failover_unavailable")
-		return
-	}
-	user, _ := auth.UserFrom(r.Context())
-	dec, ok := h.failover.ManualOverride(time.Now(), user.Username)
-	if !ok {
-		writeJSONErrorCode(w, http.StatusConflict, "a higher term has already been seen", "failover_fenced")
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_ = json.NewEncoder(w).Encode(dec)
+	return s
 }
