@@ -126,7 +126,7 @@ What it does today, on a hub that installs its updates from the dashboard (`regu
 
 **The SSH terminal's hub side adds nothing outside the executable.****The power helper (#705)** is four new units, `regulus-power.path|service` (a hub's server) and `regulus-agent-power.path|service` (an agent). `host-sync` writes them when none exists, exactly like the apt helper's, enables the path unit and leaves a copy that exists alone; it runs after an agent's update too. Tested from an installation without them (`internal/hostsync`). Until then the node window says the helper is not installed (`no_helper`). See [node power](node-power.md).
 
-**Power state and Wake-on-LAN (#706) add nothing outside the executable.** The table `node_power` is migration 0038 (expand-only), applied when the hub starts on the new executable; the units and permissions are unchanged. An agent can send a magic packet once it is updated.
+**Power state and Wake-on-LAN (#706) add nothing outside the executable.** The table `node_power` is migration 0039 (expand-only), applied when the hub starts on the new executable; the units and permissions are unchanged. An agent can send a magic packet once it is updated.
 
 **The SSH terminal's hub side adds nothing outside the executable.** The table `node_ssh` is migration 0023 (expand-only, `reader-min` 15), which every hub applies when it starts on the new executable, and the permission `terminal.open` is in the code, so the built-in `admin` role of an existing hub has it with the update and no role is rewritten. What the nodes need (the account, the key, the `sshd` drop-in) is made by `regulus node-access enable` on the node, never by an update; see [Node access](node-access.md).
 

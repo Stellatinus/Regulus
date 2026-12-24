@@ -81,7 +81,7 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `Heartbeat.power` (5, `PowerState`), `Command.power_restart` (9) and `Command.power_shutdown` (10) were added for #705 without a new protocol version, the same way: an older hub ignores the field, an older agent never sends it and answers the commands "unsupported command" (the node window then says `agent_too_old`). The helper's files (`power-apply/request.json` and `result.json`) are new and add-only from here; the only operation names are `system.reboot` and `system.poweroff`.
 
-`Hello.supports_wake_on_lan` (9) and `Command.wake_on_lan` (23, `WakeOnLan`: `mac_address`, `subnet`) were added for #706 without a new protocol version, add-only: an older hub ignores the field, and the hub sends the command only to an agent that set it (an older agent is never asked to wake another node; it can still be woken, from the inventory it reports). The addresses and networks are read from `InventorySnapshot.network`, which did not change. The schema change is migration 0038 (`node_power`, expand-only).
+`Hello.supports_wake_on_lan` (9) and `Command.wake_on_lan` (23, `WakeOnLan`: `mac_address`, `subnet`) were added for #706 without a new protocol version, add-only: an older hub ignores the field, and the hub sends the command only to an agent that set it (an older agent is never asked to wake another node; it can still be woken, from the inventory it reports). The addresses and networks are read from `InventorySnapshot.network`, which did not change. The schema change is migration 0039 (`node_power`, expand-only).
 
 ## Apps on a node
 
