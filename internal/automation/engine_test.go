@@ -271,3 +271,145 @@ func TestDryRun(t *testing.T) {
 		t.Fatalf("unexpected dry run report: %+v", rep)
 	}
 }
+
+type fakeReqs struct {
+	running map[string]bool
+	known   map[string]bool
+	started []string
+	stopped []string
+	stopErr bool
+}
+
+func (f *fakeReqs) key(req Requirement) string { return req.Node + "/" + req.Kind + ":" + req.Name }
+
+func (f *fakeReqs) Check(_ context.Context, req Requirement) (bool, bool, error) {
+	k := f.key(req)
+	if f.known != nil {
+		if ok, has := f.known[k]; has && !ok {
+			return false, false, nil
+		}
+	}
+	return f.running[k], true, nil
+}
+
+func (f *fakeReqs) Start(_ context.Context, req Requirement) error {
+	k := f.key(req)
+	f.running[k] = true
+	f.started = append(f.started, k)
+	return nil
+}
+
+func (f *fakeReqs) Stop(_ context.Context, req Requirement) error {
+	if f.stopErr {
+		return errors.New("stop failed")
+	}
+	k := f.key(req)
+	f.running[k] = false
+	f.stopped = append(f.stopped, k)
+	return nil
+}
+
+func TestCrossNodeRequirementsAndKeepRecovery(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	nodes := fakeNodes{
+		{ID: "local", Name: "hub", Role: "hub", Connected: true},
+		{ID: "node-b", Name: "worker", Role: "agent", Connected: true},
+		{ID: "node-off", Name: "offline", Role: "agent", Connected: false},
+	}
+	reqs := &fakeReqs{running: map[string]bool{"node-b/app:already": true}}
+	actions := &fakeActions{}
+	aud := &fakeAuditor{}
+	eng := NewEngine(EngineDeps{
+		Store:        store,
+		Nodes:        nodes,
+		Actions:      actions,
+		Requirements: reqs,
+		Audit:        aud,
+	})
+
+	// 1. Policy "keep": starts stopped app on node-b, leaves already-running app alone,
+	//    and stops only the one it started after the run.
+	defKeep := Definition{
+		Version:   Version1,
+		ID:        "cross-keep",
+		Name:      "Cross Keep",
+		Node:      "local",
+		Trigger:   Trigger{Kind: "event.app_update_available"},
+		Condition: Condition{Kind: "always"},
+		Requires: []Requirement{
+			{Node: "node-b", Kind: "app", Name: "indexer", WhenOff: "keep"},
+			{Node: "node-b", Kind: "app", Name: "already", WhenOff: "keep"},
+		},
+		Actions: []Action{{Kind: "notify", Detail: "done"}},
+	}
+	if _, err := store.Create(ctx, "alice", defKeep); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "cross-keep", true); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := eng.FireEvent(ctx, "event.app_update_available", "", "v2", time.Now())
+	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeOK {
+		t.Fatalf("keep run = %+v err=%v", runs, err)
+	}
+	if reqs.running["node-b/app:indexer"] {
+		t.Fatal("indexer should have been stopped after keep run")
+	}
+	if !reqs.running["node-b/app:already"] {
+		t.Fatal("already-running app must stay running")
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("pending keep states = %+v err=%v, want 0", pending, err)
+	}
+
+	// 2. Policy "fail": fails run when required app is off.
+	defFail := defKeep
+	defFail.ID = "cross-fail"
+	defFail.Requires = []Requirement{{Node: "node-b", Kind: "app", Name: "indexer", WhenOff: "fail"}}
+	if _, err := store.Create(ctx, "alice", defFail); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "cross-fail", true); err != nil {
+		t.Fatal(err)
+	}
+	runs, err = eng.FireEvent(ctx, "event.app_update_available", "", "v3", time.Now())
+	if err != nil || len(runs) != 2 {
+		t.Fatalf("runs = %+v err=%v", runs, err)
+	}
+	var failRun Run
+	for _, r := range runs {
+		if r.AutomationID == "cross-fail" {
+			failRun = r
+		}
+	}
+	if failRun.Outcome != OutcomeFailed {
+		t.Fatalf("cross-fail outcome = %s, want failed", failRun.Outcome)
+	}
+
+	// 3. Offline node fails CheckRequirements (NODE-8).
+	defOffline := defKeep
+	defOffline.ID = "cross-off"
+	defOffline.Requires = []Requirement{{Node: "node-off", Kind: "app", Name: "x", WhenOff: "start"}}
+	if err := eng.CheckRequirements(ctx, defOffline); err == nil {
+		t.Fatal("expected CheckRequirements to fail for offline node")
+	}
+
+	// 4. Crash/failover recovery: RestorePendingKeepStates stops leftover keep-state.
+	reqs.running["node-b/app:crashed"] = true
+	if _, err := store.SaveKeepState(ctx, KeepState{
+		RunID: "r-crash", AutomationID: "cross-keep", NodeID: "node-b", Kind: "app", Name: "crashed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.RestorePendingKeepStates(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if reqs.running["node-b/app:crashed"] {
+		t.Fatal("RestorePendingKeepStates did not stop crashed app")
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("pending keep states after restore = %+v err=%v", pending, err)
+	}
+}
+

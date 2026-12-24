@@ -195,6 +195,21 @@ func (a automationsAPI) setEnabled(w http.ResponseWriter, r *http.Request, enabl
 		return
 	}
 	id := r.PathValue("id")
+	if enabled && a.engine != nil {
+		existing, err := a.store.Get(r.Context(), id)
+		if errors.Is(err, automation.ErrNotFound) {
+			writeAutomationError(w, http.StatusNotFound, "automation_not_found", automation.ErrNotFound.Error())
+			return
+		}
+		if err != nil {
+			http.Error(w, "could not read automation", http.StatusInternalServerError)
+			return
+		}
+		if err := a.engine.CheckRequirements(r.Context(), existing.Definition); err != nil {
+			writeAutomationError(w, http.StatusConflict, "requirement_check_failed", err.Error())
+			return
+		}
+	}
 	rec, err := a.store.SetEnabled(r.Context(), id, enabled)
 	if errors.Is(err, automation.ErrNotFound) {
 		writeAutomationError(w, http.StatusNotFound, "automation_not_found", automation.ErrNotFound.Error())

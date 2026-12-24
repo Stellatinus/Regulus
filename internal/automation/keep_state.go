@@ -1,0 +1,87 @@
+package automation
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/CodexCircle/Regulus/internal/storage"
+)
+
+// KeepState records a requirement that was started for an automation run under
+// whenOff="keep" and must be stopped again after the run or on recovery after
+// a hub restart or failover (NODE-6, #1169).
+type KeepState struct {
+	ID           string    `json:"id"`
+	RunID        string    `json:"run_id"`
+	AutomationID string    `json:"automation_id"`
+	NodeID       string    `json:"node_id"`
+	Kind         string    `json:"kind"`
+	Name         string    `json:"name"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
+// SaveKeepState persists a keep-state entry before starting the required unit.
+func (s *Store) SaveKeepState(ctx context.Context, ks KeepState) (KeepState, error) {
+	if ks.ID == "" {
+		ks.ID = newRunID()
+	}
+	if ks.CreatedAt.IsZero() {
+		ks.CreatedAt = s.now().UTC()
+	}
+	now := s.now().UTC()
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO automation_keep_state (id, run_id, automation_id, node_id, kind, name, created_at)
+			 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+			ks.ID, ks.RunID, ks.AutomationID, ks.NodeID, ks.Kind, ks.Name,
+			ks.CreatedAt.UTC().Format(time.RFC3339Nano)); err != nil {
+			return err
+		}
+		return storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "automation_keep_state", map[string]any{"id": ks.ID})
+	})
+	if err != nil {
+		return KeepState{}, fmt.Errorf("save keep state: %w", err)
+	}
+	return ks, nil
+}
+
+// DeleteKeepState removes a keep-state entry after the requirement has been
+// restored to stopped.
+func (s *Store) DeleteKeepState(ctx context.Context, id string) error {
+	now := s.now().UTC()
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `DELETE FROM automation_keep_state WHERE id = ?`, id)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil || n == 0 {
+			return err
+		}
+		return storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: now}, "automation_keep_state", map[string]any{"id": id})
+	})
+}
+
+// ListKeepStates returns all pending keep-state entries ordered oldest-first.
+func (s *Store) ListKeepStates(ctx context.Context) ([]KeepState, error) {
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT id, run_id, automation_id, node_id, kind, name, created_at
+		 FROM automation_keep_state ORDER BY created_at ASC, id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("list keep states: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []KeepState
+	for rows.Next() {
+		var ks KeepState
+		var created string
+		if err := rows.Scan(&ks.ID, &ks.RunID, &ks.AutomationID, &ks.NodeID, &ks.Kind, &ks.Name, &created); err != nil {
+			return nil, fmt.Errorf("scan keep state: %w", err)
+		}
+		ks.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		out = append(out, ks)
+	}
+	return out, rows.Err()
+}

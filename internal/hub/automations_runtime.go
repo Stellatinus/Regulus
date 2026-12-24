@@ -16,17 +16,21 @@ func (h *Hub) initAutomationEngine() {
 		return
 	}
 	h.automationEngine = automation.NewEngine(automation.EngineDeps{
-		Store:   h.automations,
-		Nodes:   hubAutomationNodes{h: h},
-		Perms:   h.auth,
-		Actions: hubAutomationActions{h: h},
-		Audit:   hubAutomationAuditor{h: h},
+		Store:        h.automations,
+		Nodes:        hubAutomationNodes{h: h},
+		Perms:        h.auth,
+		Actions:      hubAutomationActions{h: h},
+		Requirements: hubAutomationRequirements{h: h},
+		Audit:        hubAutomationAuditor{h: h},
 	})
 }
 
 func (h *Hub) runAutomations(ctx context.Context) {
 	if h.automationEngine == nil {
 		return
+	}
+	if !h.demoted.Load() {
+		_ = h.automationEngine.RestorePendingKeepStates(ctx)
 	}
 	tick := time.NewTicker(automationTickEvery)
 	defer tick.Stop()
@@ -38,6 +42,7 @@ func (h *Hub) runAutomations(ctx context.Context) {
 			if h.demoted.Load() {
 				continue
 			}
+			_ = h.automationEngine.RestorePendingKeepStates(ctx)
 			_, _ = h.automationEngine.TickSchedule(ctx, now)
 		}
 	}
@@ -157,4 +162,67 @@ func formatPermissionsDetail(perms []string) string {
 		return "permissions: none"
 	}
 	return "permissions: " + strings.Join(perms, ", ")
+}
+
+type hubAutomationRequirements struct {
+	h *Hub
+}
+
+func (r hubAutomationRequirements) Check(ctx context.Context, req automation.Requirement) (bool, bool, error) {
+	switch req.Kind {
+	case "app":
+		mgr, err := r.h.AppsFor(ctx, req.Node)
+		if err != nil {
+			return false, false, err
+		}
+		ov := mgr.Overview(ctx)
+		for _, a := range ov.Apps {
+			if a.ID == req.Name {
+				return a.Status == "running", true, nil
+			}
+		}
+		return false, false, fmt.Errorf("app %q not found on %q", req.Name, req.Node)
+	case "plugin":
+		if req.Node != BuiltinAgentID && req.Node != "local" {
+			return false, false, nil
+		}
+		hp := r.h.HubPlugins()
+		for _, p := range hp.Plugins {
+			if p.ID == req.Name {
+				return p.State == "running", true, nil
+			}
+		}
+		return false, false, fmt.Errorf("plugin %q not found on hub", req.Name)
+	default:
+		// container / service inspection not yet exposed uniformly
+		return false, false, nil
+	}
+}
+
+func (r hubAutomationRequirements) Start(ctx context.Context, req automation.Requirement) error {
+	switch req.Kind {
+	case "app":
+		mgr, err := r.h.AppsFor(ctx, req.Node)
+		if err != nil {
+			return err
+		}
+		_, err = mgr.Start(ctx, "automation", req.Name)
+		return err
+	default:
+		return fmt.Errorf("starting requirement kind %q is not supported", req.Kind)
+	}
+}
+
+func (r hubAutomationRequirements) Stop(ctx context.Context, req automation.Requirement) error {
+	switch req.Kind {
+	case "app":
+		mgr, err := r.h.AppsFor(ctx, req.Node)
+		if err != nil {
+			return err
+		}
+		_, err = mgr.Stop(ctx, "automation", req.Name)
+		return err
+	default:
+		return fmt.Errorf("stopping requirement kind %q is not supported", req.Kind)
+	}
 }
