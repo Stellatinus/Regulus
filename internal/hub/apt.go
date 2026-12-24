@@ -649,6 +649,7 @@ func (h *Hub) runApt(ctx context.Context, run *aptRunState, by string, one func(
 	state := run.status.State
 	h.apt.mu.Unlock()
 	h.log.Info("apt run finished", "kind", run.status.Kind, "state", state)
+	h.fireAutomationEvent(ctx, "event.job_finished", "apt", string(state))
 }
 
 func (h *Hub) setApt(run *aptRunState, id, status, message, code string, kv ...string) {

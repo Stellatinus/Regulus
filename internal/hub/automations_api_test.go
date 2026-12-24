@@ -184,3 +184,48 @@ func TestAutomationsReadAndManageRoles(t *testing.T) {
 		}
 	}
 }
+
+func TestAutomationsRuntimeEnableDryRunAndRuns(t *testing.T) {
+	h := startRemoteHub(t)
+
+	admin := automationsAs(t, h, auth.RoleAdmin)
+	admin.handler = NewHandler(Deps{
+		UI:               fstest.MapFS{},
+		Agents:           h,
+		Log:              quiet(),
+		Auth:             h.auth,
+		Automations:      h.automations,
+		AutomationEngine: h.automationEngine,
+	})
+
+	if rec := admin.do("POST", "/api/automations", automationBody("auto-rt", "runtime")); rec.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	// Enable succeeds with fresh step-up.
+	if rec := admin.do("POST", "/api/automations/auto-rt/enable", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body)
+	}
+
+	// Dry-run returns checks and plan.
+	rec := admin.do("POST", "/api/automations/auto-rt/dry-run", struct{}{})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dry-run: %d %s", rec.Code, rec.Body)
+	}
+	var dry automation.DryRunReport
+	if err := json.Unmarshal(rec.Body.Bytes(), &dry); err != nil || !dry.Runnable || len(dry.Plan) == 0 {
+		t.Fatalf("unexpected dry-run response: %+v err=%v", dry, err)
+	}
+
+	// Runs endpoint returns list (empty initially).
+	rec = admin.do("GET", "/api/automations/auto-rt/runs", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("runs: %d %s", rec.Code, rec.Body)
+	}
+
+	// Disable succeeds.
+	if rec := admin.do("POST", "/api/automations/auto-rt/disable", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("disable: %d %s", rec.Code, rec.Body)
+	}
+}
+

@@ -1,0 +1,160 @@
+package hub
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/CodexCircle/Regulus/internal/automation"
+)
+
+const automationTickEvery = 30 * time.Second
+
+func (h *Hub) initAutomationEngine() {
+	if h.automations == nil {
+		return
+	}
+	h.automationEngine = automation.NewEngine(automation.EngineDeps{
+		Store:   h.automations,
+		Nodes:   hubAutomationNodes{h: h},
+		Perms:   h.auth,
+		Actions: hubAutomationActions{h: h},
+		Audit:   hubAutomationAuditor{h: h},
+	})
+}
+
+func (h *Hub) runAutomations(ctx context.Context) {
+	if h.automationEngine == nil {
+		return
+	}
+	tick := time.NewTicker(automationTickEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-tick.C:
+			if h.demoted.Load() {
+				continue
+			}
+			_, _ = h.automationEngine.TickSchedule(ctx, now)
+		}
+	}
+}
+
+func (h *Hub) fireAutomationAlert(ctx context.Context, kind, condition, ref string) {
+	if h.automationEngine == nil || h.demoted.Load() {
+		return
+	}
+	_, _ = h.automationEngine.FireAlert(ctx, kind, condition, ref, time.Now())
+}
+
+func (h *Hub) fireAutomationEvent(ctx context.Context, kind, param, ref string) {
+	if h.automationEngine == nil || h.demoted.Load() {
+		return
+	}
+	_, _ = h.automationEngine.FireEvent(ctx, kind, param, ref, time.Now())
+}
+
+type hubAutomationNodes struct {
+	h *Hub
+}
+
+func (n hubAutomationNodes) Nodes(ctx context.Context) ([]automation.NodeSnapshot, error) {
+	connected := map[string]AgentInfo{}
+	for _, a := range n.h.agents.agents() {
+		connected[a.ID] = a
+	}
+	var out []automation.NodeSnapshot
+	// Built-in local hub node.
+	localRole := "hub"
+	localName := BuiltinAgentID
+	if info, ok := connected[BuiltinAgentID]; ok && info.System.GetHostname() != "" {
+		localName = info.System.GetHostname()
+	}
+	out = append(out, automation.NodeSnapshot{
+		ID:        BuiltinAgentID,
+		Name:      localName,
+		Role:      localRole,
+		Connected: true,
+	})
+	if n.h.fleet != nil {
+		reg, err := n.h.fleet.Agents(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range reg {
+			if r.Revoked || r.ID == BuiltinAgentID {
+				continue
+			}
+			name := r.Name
+			if name == "" {
+				name = r.Hostname
+			}
+			if name == "" {
+				name = r.ID
+			}
+			_, isConn := connected[r.ID]
+			out = append(out, automation.NodeSnapshot{
+				ID:        r.ID,
+				Name:      name,
+				Role:      "agent",
+				Connected: isConn,
+			})
+		}
+	}
+	return out, nil
+}
+
+type hubAutomationActions struct {
+	h *Hub
+}
+
+func (a hubAutomationActions) Notify(_ context.Context, automationName, detail string) error {
+	if a.h.notifier == nil {
+		return fmt.Errorf("notifier not available")
+	}
+	a.h.notifier.SendAutomation(automationName, detail)
+	return nil
+}
+
+func (a hubAutomationActions) RunNodeUpdates(ctx context.Context, nodeID string) error {
+	_, err := a.h.StartAptApply(ctx, "automation", AptApplyOptions{Agents: []string{nodeID}, Scope: "all"})
+	return err
+}
+
+func (a hubAutomationActions) AppStart(ctx context.Context, nodeID, appID string) error {
+	mgr, err := a.h.AppsFor(ctx, nodeID)
+	if err != nil {
+		return err
+	}
+	_, err = mgr.Start(ctx, "automation", appID)
+	return err
+}
+
+func (a hubAutomationActions) AppStop(ctx context.Context, nodeID, appID string) error {
+	mgr, err := a.h.AppsFor(ctx, nodeID)
+	if err != nil {
+		return err
+	}
+	_, err = mgr.Stop(ctx, "automation", appID)
+	return err
+}
+
+type hubAutomationAuditor struct {
+	h *Hub
+}
+
+func (a hubAutomationAuditor) Audit(ctx context.Context, actor, event, target, detail string) {
+	if a.h.auth != nil {
+		a.h.auth.Record(ctx, actor, event, target, detail)
+	}
+}
+
+func formatPermissionsDetail(perms []string) string {
+	if len(perms) == 0 {
+		return "permissions: none"
+	}
+	return "permissions: " + strings.Join(perms, ", ")
+}

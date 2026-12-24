@@ -5533,6 +5533,86 @@ paths:
               schema:
                 type: object
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/automations/{id}/enable:
+    post:
+      x-regulus-permission: [automations.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Enable an automation (needs automations.manage and step-up)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Enabled automation record.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/automations/{id}/disable:
+    post:
+      x-regulus-permission: [automations.manage]
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Disable an automation (needs automations.manage)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Disabled automation record.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/automations/{id}/dry-run:
+    post:
+      x-regulus-permission: [automations.read]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Simulate an automation without executing it (needs automations.read)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Dry-run checks and ordered action plan.
+          content:
+            application/json:
+              schema: { type: object }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/automations/{id}/runs:
+    get:
+      x-regulus-permission: [automations.read]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: List bounded run history for an automation (needs automations.read)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Bounded run history.
+          content:
+            application/json:
+              schema: { type: object }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/failover/status:
     get:
       x-regulus-permission: [settings.view]
