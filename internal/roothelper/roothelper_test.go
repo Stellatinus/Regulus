@@ -96,6 +96,33 @@ func TestServerRejectsUnauthorizedPeer(t *testing.T) {
 	}
 }
 
+// The refusal is read even when the helper closes before the request is sent:
+// the request here is larger than the socket buffer, so the write always fails.
+func TestClientReadsRefusalWhenWriteFails(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "helper.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatalf("Listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		writeResponse(conn, ErrorResponse(CodePermissionDenied, "no"))
+		_ = conn.Close()
+	}()
+
+	resp, err := NewClient(sock).Call(context.Background(), "ping", "", strings.Repeat("x", 8<<20))
+	if err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	if resp.OK || resp.Code != CodePermissionDenied {
+		t.Fatalf("got ok=%v code=%q, want permission_denied", resp.OK, resp.Code)
+	}
+}
+
 func TestServerRejectsUnknownOperation(t *testing.T) {
 	uid := uint32(os.Getuid())
 	sock := startTestServer(t, Options{AllowedUIDs: []uint32{uid}}, nil)
