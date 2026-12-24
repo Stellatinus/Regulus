@@ -7,6 +7,9 @@
 //     channel and download files.
 //   - signature.go: verify the checksums and the Sigstore signature of a
 //     release.
+//   - tuf_relay.go: the Sigstore TUF metadata that the hub relays to agents
+//     without internet, and the agent's verification of it from the TUF root
+//     in its own binary. The root helper does not use it yet (#1124).
 //   - index.go: the signed index of releases (latest.json): verify it, refuse
 //     a replayed or expired one, and notice a release the list leaves out.
 //   - policy.go: the local limits (channel, major version) the root helper

@@ -89,12 +89,16 @@ var (
 // State is the node's persisted state record. Unknown JSON fields are ignored
 // on read (UPD-4) and missing fields take their zero value.
 type State struct {
-	SchemaVersion      uint32              `json:"schema_version,omitempty"`
-	Role               Role                `json:"role,omitempty"`
-	PureHub            bool                `json:"pure_hub,omitempty"`
-	ReadOnly           bool                `json:"read_only,omitempty"`
-	Term               uint64              `json:"term,omitempty"`
-	ActiveHubID        string              `json:"active_hub_id,omitempty"`
+	SchemaVersion uint32 `json:"schema_version,omitempty"`
+	Role          Role   `json:"role,omitempty"`
+	PureHub       bool   `json:"pure_hub,omitempty"`
+	ReadOnly      bool   `json:"read_only,omitempty"`
+	Term          uint64 `json:"term,omitempty"`
+	ActiveHubID   string `json:"active_hub_id,omitempty"`
+	// SelfHubID is the id of this node as a hub, stable across role changes
+	// (a redundant hub's is the agent id it was paired with). Add-only (UPD-4):
+	// empty means not known, and failover stays disabled (#1088).
+	SelfHubID          string              `json:"self_hub_id,omitempty"`
 	Candidate          *Candidate          `json:"candidate,omitempty"`
 	Hubs               []HubEndpoint       `json:"hubs,omitempty"`
 	RevokedDelegations []RevokedDelegation `json:"revoked_delegations,omitempty"`

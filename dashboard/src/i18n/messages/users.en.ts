@@ -454,6 +454,14 @@ export const users = {
     "too many failed token checks from this address",
   "users.detail.code.plugin_permission_denied":
     "{op} needs {permission} ({reason})",
+  "users.event.failover_activated": "redundant hub activated",
+  "users.event.failover_standby": "redundant hub stayed standby",
+  "users.event.failover_fenced": "hub fenced by higher term",
+  "users.event.failover_manual_override": "manual failover override",
+  "users.event.failover_override_refused": "manual failover override refused",
+  "users.event.failover_unstable": "failover paused due to flapping",
+  "users.event.failover_unstable_cleared": "failover flapping pause cleared",
+  "users.event.failover_conflict": "conflicting hub report during failover",
   "users.event.delegation_renewed": "hub delegation certificate renewed",
   "users.event.delegation_revoked": "hub delegation certificate revoked",
 } as const;

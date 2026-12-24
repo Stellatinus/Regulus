@@ -468,6 +468,14 @@ export const usersIt: Record<keyof typeof users, string> = {
     "troppe verifiche di token fallite da questo indirizzo",
   "users.detail.code.plugin_permission_denied":
     "{op} richiede {permission} ({reason})",
+  "users.event.failover_activated": "hub ridondante attivato",
+  "users.event.failover_standby": "hub ridondante rimasto in attesa",
+  "users.event.failover_fenced": "hub isolato da un termine più alto",
+  "users.event.failover_manual_override": "attivazione manuale del failover",
+  "users.event.failover_override_refused": "attivazione manuale del failover rifiutata",
+  "users.event.failover_unstable": "failover sospeso per oscillazioni ripetute",
+  "users.event.failover_unstable_cleared": "sospensione per oscillazioni del failover rimossa",
+  "users.event.failover_conflict": "segnalazione con hub in conflitto durante il failover",
   "users.event.delegation_renewed": "certificato di delega dell'hub rinnovato",
   "users.event.delegation_revoked": "certificato di delega dell'hub revocato",
 };

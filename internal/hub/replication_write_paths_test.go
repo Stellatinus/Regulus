@@ -171,6 +171,20 @@ func TestReplicationEveryWritePathMatchesChecksums(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// App tokens (#1103): issue, replace, revoke, and the ones that go with a
+	// revoked or forgotten node.
+	for _, k := range [][2]string{{"ntfy", creds1.AgentID}, {"radarr", creds1.AgentID}, {"ntfy", creds2.AgentID}, {"radarr", creds2.AgentID}} {
+		if _, err := h.appTokens.Issue(ctx, k[0], k[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := h.appTokens.Issue(ctx, "ntfy", creds2.AgentID); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.appTokens.Revoke(ctx, "radarr", creds2.AgentID); err != nil {
+		t.Fatal(err)
+	}
+
 	// Revoke & forget node-1
 	if err := h.fleet.Revoke(ctx, admin.Username, creds1.AgentID); err != nil {
 		t.Fatal(err)
@@ -193,6 +207,14 @@ func TestReplicationEveryWritePathMatchesChecksums(t *testing.T) {
 			t.Fatalf("apply entries: %v", err)
 		}
 		afterSeq = entries[len(entries)-1].Seq
+	}
+
+	var left int
+	if err := dst.QueryRowContext(ctx, `SELECT COUNT(*) FROM app_tokens`).Scan(&left); err != nil {
+		t.Fatal(err)
+	}
+	if left != 2 {
+		t.Errorf("app_tokens on the replica = %d rows, want the 2 of node-2", left)
 	}
 
 	typ := storage.TypeSQLite

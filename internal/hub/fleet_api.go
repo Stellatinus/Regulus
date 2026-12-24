@@ -84,6 +84,8 @@ func (h *Hub) RevokeAgent(ctx context.Context, by, id string) error {
 	// person sees.
 	h.term.closeAgent(id, closeNodeRevoked)
 	h.agents.disconnect(id)
+	// Its app tokens went with the revocation; drop what its apps reported.
+	h.appAPI.purgeNode(id)
 	// A revoked node keeps no key on the hub.
 	h.dropSSHKey(ctx, id, "the node was revoked")
 	return nil

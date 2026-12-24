@@ -88,6 +88,8 @@ The minimum the program must do. Verification of these requirements lists the sy
 
 - **Update several nodes at once** (#883; not run on a real machine yet): on a hub with two or more connected agents, tick them on the Nodes page and run *Update Mesh* (one confirmation) and, when apt has upgrades, *Upgrade security*; the nodes update in waves, each shows its progress and the summary names every node that was skipped or failed
 
+- **Sigstore root relayed by the hub** (#363; not run on a real machine): on an agent whose network blocks `tuf-repo-cdn.sigstore.dev` and whose hub reaches it, an update from the dashboard logs no warning that releases are verified with the root compiled into the binary, and `tuf/tuf-relay.local/` appears in the agent's data directory; with the hub blocked too the agent logs that warning; with a hub of the previous release the update works as before and the agent logs that the hub's metadata was not used. The root helper does not use the relayed metadata yet (#1124)
+
 - **Small-machine defaults** (#601): on a machine or a cgroup with 512 MB, the hub logs `memory limit set` at start, `regulus config list` shows a `metrics_budget` of 32 MiB, and `GOMEMLIMIT` or an explicit `metrics_budget` wins
 
 - **Passkeys (#50; not run on a real machine yet)**: with `public_url` set to the HTTPS address of the hub on a real domain, a user adds a passkey of a phone or a laptop from **Settings → Account and security → Passkeys** (the password is asked first), sees it in the list with its dates, signs out and signs in with **Sign in with a passkey** without typing a name or a code; a second passkey on another device also works; with `passkey_policy: admins` an administrator who has a passkey cannot sign in with the password, and removing the last passkey is refused; without `public_url` the card says passkeys are off and the sign-in page shows no passkey button.
@@ -217,6 +219,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - the old hub returns after a clean outage, after being killed, after a restore from a backup and after being cut off while alive: it starts read-only (fenced), learns the current term, never accepts a write after it has seen a higher term, and what it wrote that never reached the new hub is saved to an export the administrator can inspect (not applied, no secret value shown) (#110)
 - when the returned hub is in sync, the administrator is notified and can fail back or keep the new hub; nothing returns control by itself (#110)
 - the out-of-band channel (#112): a failover message arrives by email and by Telegram with no secret in it; a command from a linked Telegram account with the current TOTP and the right term is accepted once, and the same message, a stale term, an unlinked sender and a reused code are refused; only one hub polls the bot across a failover
+- **Failover of a redundant hub** (#1088; detection is not wired and pairing does not write the identity yet, so the line is run when both exist): the manual override on a redundant hub raises the term and survives a restart; it is refused on a standalone and on the active hub; it is in the audit log with who and from where; a notification channel that takes failover receives the message in English and in Italian; `GET /api/failover/status` shows the term and the reason
 
 **Automations (design only, not implemented: the engine is [#476](https://github.com/Stellatinus/Regulus/issues/476) and [#803](https://github.com/Stellatinus/Regulus/issues/803); the lines are run when the engine and the Store's reader of the automations index ship, #841)**
 
@@ -238,6 +241,8 @@ The advanced functions. Run after the standard level passed. Verification of the
 ## Complete
 
 Everything: all of **Standard**, all of **Advanced**, and the rest below.
+
+- **Sigstore root relayed by the hub** (#363; not run on a real machine): all of the Advanced line above, plus: an agent updated from the previous release (its `tuf` directory already there) gets the relay with the new executable alone; an agent that reaches Sigstore itself never asks the hub; after the next Sigstore root rotation the offline agent's verification accepts a release signed after it (the helper's waits for #1124)
 
 - **GPU card** (#1205; not run on a real machine): all of the Advanced line above, plus: the values agree with `nvidia-smi` and, on AMD, with `gpu_busy_percent` and `mem_info_vram_*`; an AMD processor with integrated graphics, also with a large share of the memory given to it, has no card; with two GPUs the card says which is the busiest; it follows the levels (Essentials when ticked, Urgent only from 85%); a node with the previous release has no card; on a hub and an agent **updated** from the previous release the NVIDIA card appears once `regulus-helper.service` runs the new executable (`sudo systemctl restart regulus-helper.service` or a reboot)
 - **Units left behind, the alert** (#691; not run on a real machine yet): all of the Advanced line above, plus: an agent with a unit deleted or changed raises its own alert with its command, keeps it while offline, shows it on that node's page, and closes it after the repair or the installer
@@ -390,6 +395,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - an agent in a container and on a machine without systemd (runs, no updates)
 - **The account's time zone** (#865; not run on a real system yet): after updating from the previous release, Settings, Time zone keeps the chosen zone after a reload and in another browser; the profile head and the dates and times of the pages (audit, backups, updates, nodes) are written in it, and in the browser's zone while none is chosen; quiet hours are locked as Alpha. On Updates, automatic mode, a time zone chosen for the maintenance window is saved and the window opens at those times in that zone; with none, in the server's time, also on a machine with no `tzdata` package; in English and Italian
+- **Failover of a redundant hub** (#1088; detection is not wired and pairing does not write the identity yet, so the line is run when both exist): the manual override on a redundant hub raises the term and survives a restart; it is refused on a standalone and on the active hub; it is in the audit log with who and from where; a notification channel that takes failover receives the message in English and in Italian; `GET /api/failover/status` shows the term and the reason
 
 ## Keeping the lists current
 
