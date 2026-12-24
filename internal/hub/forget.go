@@ -33,6 +33,7 @@ var forgetDeletes = []string{
 	`DELETE FROM alert_dismissals WHERE alert_id IN (SELECT id FROM alerts WHERE agent_id = ?)`,
 	`DELETE FROM alerts WHERE agent_id = ?`,
 	`DELETE FROM node_ssh WHERE agent_id = ?`,
+	`DELETE FROM app_tokens WHERE node_id = ?`,
 	`DELETE FROM agent_inventory WHERE agent_id = ?`,
 	`DELETE FROM node_power WHERE agent_id = ?`,
 	`DELETE FROM smart_agents WHERE agent_id = ?`,
@@ -76,7 +77,11 @@ func (h *Hub) ForgetAgent(ctx context.Context, by, id, confirmName string) error
 	// changed under the lock its other writers take.
 	h.appsPolicyMu.Lock()
 	defer h.appsPolicyMu.Unlock()
-	return h.fleet.Forget(ctx, by, id, confirmName, forgetStorage)
+	if err := h.fleet.Forget(ctx, by, id, confirmName, forgetStorage); err != nil {
+		return err
+	}
+	h.appAPI.purgeNode(id)
+	return nil
 }
 
 // forgetStorage is the fleet.Detacher of the hub's tables.
@@ -183,6 +188,9 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 		if err := storage.RecordWhereDeletes(ctx, tx, opts, del.table, []string{del.pk}, `agent_id = ?`, id); err != nil {
 			return err
 		}
+	}
+	if err := storage.RecordWhereDeletes(ctx, tx, opts, "app_tokens", []string{"app_id", "node_id"}, `node_id = ?`, id); err != nil {
+		return err
 	}
 	for _, q := range forgetDeletes {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {

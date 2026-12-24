@@ -211,6 +211,8 @@ type agentServer struct {
 	// hub list for agentID (#1071).
 	clusterState func(agentID string) (role string, pureHub bool, term uint64, hubs []*agentv1.HubEndpoint)
 
+	// appRelay forwards App API calls from remote-node agents over mTLS (#1103).
+	appRelay func(ctx context.Context, req *agentv1.AppRelayRequest) (*agentv1.AppRelayResponse, error)
 	// tuf reads the Sigstore TUF metadata relayed to offline agents by
 	// FetchTufMetadata (#363).
 	tuf tufRelay
