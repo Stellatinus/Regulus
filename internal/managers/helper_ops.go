@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
@@ -50,6 +51,22 @@ type HelperConfig struct {
 	Registry *Registry
 	Applier  Applier
 	Commits  *CommitConfirmed
+	// Log receives the outcome of every commit-confirmed change and every
+	// failed revert; nil means slog.Default(). It replaces Commits.OnEvent
+	// when that is nil.
+	Log *slog.Logger
+}
+
+// logEvents is the OnEvent of the root helper: a revert that fails leaves the
+// change in place, so it must at least be in the journal.
+func logEvents(log *slog.Logger) func(manager, id, outcome string, err error) {
+	return func(manager, id, outcome string, err error) {
+		if err != nil {
+			log.Error("the revert of a change failed: the change is still in place", "manager", manager, "change_id", id, "outcome", outcome, "err", err)
+			return
+		}
+		log.Info("commit-confirmed change ended", "manager", manager, "change_id", id, "outcome", outcome)
+	}
 }
 
 // RegisterHelperOps registers the closed manager.* operations on srv (#409).
@@ -59,6 +76,12 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 	}
 	if cfg.Commits == nil {
 		cfg.Commits = NewCommitConfirmed(DefaultRevertTimeout)
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.Default()
+	}
+	if cfg.Commits.OnEvent == nil {
+		cfg.Commits.OnEvent = logEvents(cfg.Log)
 	}
 
 	srv.Register(roothelper.OpSpec{
@@ -128,16 +151,28 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 					return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "change_id is required for commit-confirmed operations")
 				}
 				var revertFn func(context.Context) error
-				err := cfg.Commits.Begin(ctx, args.ChangeID, func(cctx context.Context) error {
+				revert := func(rctx context.Context) error {
+					if revertFn == nil {
+						return errors.New("the backend gave no way to revert this change")
+					}
+					return revertFn(rctx)
+				}
+				err := cfg.Commits.Begin(ctx, req.ID, args.ChangeID, func(cctx context.Context) error {
 					var aerr error
 					revertFn, aerr = cfg.Applier.Apply(cctx, req.ID, args.Op, args.Params)
-					return aerr
-				}, func(rctx context.Context) error {
-					if revertFn != nil {
-						return revertFn(rctx)
+					// A change that failed half way, with a way back, is undone
+					// now: no timer is started for it.
+					if aerr != nil && revertFn != nil {
+						if rerr := revert(context.WithoutCancel(cctx)); rerr != nil {
+							cfg.Log.Error("the revert of a failed change failed", "manager", req.ID, "change_id", args.ChangeID, "err", rerr)
+							return errors.Join(aerr, fmt.Errorf("revert: %w", rerr))
+						}
 					}
-					return nil
-				})
+					return aerr
+				}, revert)
+				if errors.Is(err, ErrManagerBusy) {
+					return roothelper.ErrorResponse(roothelper.CodeBusy, err.Error(), "change_pending")
+				}
 				if err != nil {
 					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
 				}

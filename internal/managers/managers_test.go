@@ -1,10 +1,15 @@
 package managers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -83,7 +88,7 @@ func TestCommitConfirmedAutoRevertAndConfirm(t *testing.T) {
 	var applied, reverted atomic.Int32
 
 	// 1. Unconfirmed change automatically reverts after timeout.
-	err := cc.Begin(context.Background(), "chg-1",
+	err := cc.Begin(context.Background(), "firewall", "chg-1",
 		func(context.Context) error { applied.Add(1); return nil },
 		func(context.Context) error { reverted.Add(1); return nil },
 	)
@@ -99,7 +104,7 @@ func TestCommitConfirmedAutoRevertAndConfirm(t *testing.T) {
 	}
 
 	// 2. Confirmed change cancels revert.
-	err = cc.Begin(context.Background(), "chg-2",
+	err = cc.Begin(context.Background(), "firewall", "chg-2",
 		func(context.Context) error { applied.Add(1); return nil },
 		func(context.Context) error { reverted.Add(1); return nil },
 	)
@@ -175,3 +180,83 @@ func TestRootHelperManagerOps(t *testing.T) {
 		t.Fatalf("apply after confirm = %+v err=%v", resp, err)
 	}
 }
+
+func TestCommitConfirmedReservesTheIDAndTheManager(t *testing.T) {
+	cc := NewCommitConfirmed(30 * time.Millisecond)
+	applying, release := make(chan struct{}), make(chan struct{})
+	reverting, finish := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	ok := func(context.Context) error { return nil }
+	go func() {
+		done <- cc.Begin(context.Background(), "firewall", "a",
+			func(context.Context) error { close(applying); <-release; return nil },
+			func(context.Context) error { close(reverting); <-finish; return nil })
+	}()
+	<-applying
+	// While it is applied: the id and the manager are taken, nothing to confirm.
+	if err := cc.Begin(context.Background(), "vpn", "a", ok, ok); err == nil {
+		t.Fatal("a change id in use was accepted")
+	}
+	if err := cc.Begin(context.Background(), "firewall", "b", ok, ok); !errors.Is(err, ErrManagerBusy) {
+		t.Fatalf("second change of a manager: %v", err)
+	}
+	if err := cc.Confirm("a"); !errors.Is(err, ErrPendingNotFound) {
+		t.Fatalf("confirm while applying: %v", err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	// While it is reverted the manager stays taken.
+	<-reverting
+	if err := cc.Begin(context.Background(), "firewall", "b", ok, ok); !errors.Is(err, ErrManagerBusy) {
+		t.Fatalf("change during a revert: %v", err)
+	}
+	close(finish)
+	for deadline := time.Now().Add(time.Second); cc.PendingCount() != 0 && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	if err := cc.Begin(context.Background(), "firewall", "b", ok, ok); err != nil {
+		t.Fatal(err)
+	}
+	if err := cc.Confirm("b"); err != nil {
+		t.Fatal(err)
+	}
+	// A change that could not be applied frees both.
+	bad := func(context.Context) error { return errors.New("no") }
+	if err := cc.Begin(context.Background(), "firewall", "c", bad, ok); err == nil || cc.PendingCount() != 0 {
+		t.Fatalf("err=%v pending=%d", err, cc.PendingCount())
+	}
+}
+
+func TestRevertFailureIsLogged(t *testing.T) {
+	var mu sync.Mutex
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(writerFunc(func(p []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return buf.Write(p)
+	}), nil))
+	cc := NewCommitConfirmed(time.Millisecond)
+	RegisterHelperOps(roothelper.NewServer(roothelper.Options{}), HelperConfig{Commits: cc, Log: log})
+	if err := cc.Begin(context.Background(), "firewall", "x",
+		func(context.Context) error { return nil },
+		func(context.Context) error { return errors.New("ufw is gone") }); err != nil {
+		t.Fatal(err)
+	}
+	logged := func() string {
+		mu.Lock()
+		defer mu.Unlock()
+		return buf.String()
+	}
+	for deadline := time.Now().Add(time.Second); logged() == "" && time.Now().Before(deadline); {
+		time.Sleep(time.Millisecond)
+	}
+	if got := logged(); !strings.Contains(got, "ufw is gone") || !strings.Contains(got, "level=ERROR") {
+		t.Fatalf("log = %q", got)
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }

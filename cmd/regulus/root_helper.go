@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -123,7 +124,9 @@ func runRootHelper(args []string) int {
 			return os.Getenv("REGULUS_INVENTORY_PRIVILEGED") == "1"
 		},
 	})
-	managers.RegisterHelperOps(srv, managers.HelperConfig{})
+	managers.RegisterHelperOps(srv, managers.HelperConfig{
+		Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
+	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
