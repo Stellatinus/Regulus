@@ -41,6 +41,7 @@ const (
 	AgentService_RenewCertificate_FullMethodName = "/regulus.agent.v1.AgentService/RenewCertificate"
 	AgentService_Tunnel_FullMethodName           = "/regulus.agent.v1.AgentService/Tunnel"
 	AgentService_PairReplication_FullMethodName  = "/regulus.agent.v1.AgentService/PairReplication"
+	AgentService_RelayAppCall_FullMethodName     = "/regulus.agent.v1.AgentService/RelayAppCall"
 	AgentService_FetchTufMetadata_FullMethodName = "/regulus.agent.v1.AgentService/FetchTufMetadata"
 )
 
@@ -89,6 +90,9 @@ type AgentServiceClient interface {
 	// matches the token, and whose delegation CSR key matches the pinned
 	// key fingerprint.
 	PairReplication(ctx context.Context, in *PairReplicationRequest, opts ...grpc.CallOption) (*PairReplicationResponse, error)
+	// RelayAppCall relays an app's App API request from a remote node over the
+	// agent's outbound mTLS connection without opening an inbound port (ARCH-5, #1103).
+	RelayAppCall(ctx context.Context, in *AppRelayRequest, opts ...grpc.CallOption) (*AppRelayResponse, error)
 	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
 	// so offline agents can verify root rotations against their embedded TUF root
 	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
@@ -168,6 +172,16 @@ func (c *agentServiceClient) PairReplication(ctx context.Context, in *PairReplic
 	return out, nil
 }
 
+func (c *agentServiceClient) RelayAppCall(ctx context.Context, in *AppRelayRequest, opts ...grpc.CallOption) (*AppRelayResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppRelayResponse)
+	err := c.cc.Invoke(ctx, AgentService_RelayAppCall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *agentServiceClient) FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FetchTufMetadataResponse)
@@ -223,6 +237,9 @@ type AgentServiceServer interface {
 	// matches the token, and whose delegation CSR key matches the pinned
 	// key fingerprint.
 	PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error)
+	// RelayAppCall relays an app's App API request from a remote node over the
+	// agent's outbound mTLS connection without opening an inbound port (ARCH-5, #1103).
+	RelayAppCall(context.Context, *AppRelayRequest) (*AppRelayResponse, error)
 	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
 	// so offline agents can verify root rotations against their embedded TUF root
 	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
@@ -251,6 +268,9 @@ func (UnimplementedAgentServiceServer) Tunnel(grpc.BidiStreamingServer[TunnelReq
 }
 func (UnimplementedAgentServiceServer) PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PairReplication not implemented")
+}
+func (UnimplementedAgentServiceServer) RelayAppCall(context.Context, *AppRelayRequest) (*AppRelayResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RelayAppCall not implemented")
 }
 func (UnimplementedAgentServiceServer) FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method FetchTufMetadata not implemented")
@@ -337,6 +357,24 @@ func _AgentService_PairReplication_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_RelayAppCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AppRelayRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RelayAppCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RelayAppCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RelayAppCall(ctx, req.(*AppRelayRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AgentService_FetchTufMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(FetchTufMetadataRequest)
 	if err := dec(in); err != nil {
@@ -369,6 +407,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PairReplication",
 			Handler:    _AgentService_PairReplication_Handler,
+		},
+		{
+			MethodName: "RelayAppCall",
+			Handler:    _AgentService_RelayAppCall_Handler,
 		},
 		{
 			MethodName: "FetchTufMetadata",
