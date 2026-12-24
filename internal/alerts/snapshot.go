@@ -26,6 +26,18 @@ type Snapshot struct {
 	// Units are the machines whose units are known now. A machine that is not
 	// listed keeps its alert: unknown is not "they match".
 	Units []UnitsCheck
+	// RestoreFailures are the things an automation started and could not stop.
+	RestoreFailures []RestoreFailure
+}
+
+// RestoreFailure is one of them. AgentID is empty on the hub's own machine.
+type RestoreFailure struct {
+	ID         string
+	Automation string
+	AgentID    string
+	Server     string
+	Kind       string
+	Name       string
 }
 
 // UnitsCheck is what is known about the units of one machine.

@@ -32,6 +32,8 @@ export const CATALOGUE: PermissionInfo[] = [
   { id: "terminal.open", description: "Open a terminal on a server from the browser" },
   { id: "plugins.manage", description: "See the plugin store, and install, update and remove plugins" },
   { id: "apps.manage", description: "See the apps, install Docker, add an app from a Compose file, and start, stop and remove apps" },
+  { id: "automations.read", description: "See automation definitions and their run plan" },
+  { id: "automations.manage", description: "Create, edit and delete automation drafts" },
   { id: "storage.migrate", description: "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch" },
   {
     id: "core.update",

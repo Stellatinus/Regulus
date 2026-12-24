@@ -3263,3 +3263,68 @@ export const getAppsBindAddress = (signal?: AbortSignal) =>
 export const setAppsBindAddress = (bind_address: string) =>
   request<AppsBindSettings>("PUT", "/api/settings/apps-bind", { bind_address });
 
+export interface AutomationRecord<T = unknown> {
+  definition: T;
+  owner: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AutomationRunStep {
+  kind: string;
+  target?: string;
+  result: string;
+  code?: string;
+}
+
+export interface AutomationRun {
+  id: string;
+  automation_id: string;
+  version: number;
+  owner: string;
+  trigger_kind: string;
+  trigger_ref?: string;
+  outcome: "ok" | "failed" | "skipped" | "refused";
+  steps: AutomationRunStep[];
+  started_at: string;
+  ended_at: string;
+}
+
+export interface AutomationDryLine {
+  status: "ok" | "warn" | "fail" | "unknown";
+  key: string;
+  args?: Record<string, string | number>;
+}
+
+export interface AutomationDryRunReport {
+  checks: AutomationDryLine[];
+  plan: AutomationDryLine[];
+  runnable: boolean;
+}
+
+export const fetchAutomations = <T = unknown>(signal?: AbortSignal) =>
+  request<{ automations: AutomationRecord<T>[] }>("GET", "/api/automations", undefined, signal);
+
+export const createAutomation = <T = unknown>(def: T) =>
+  request<AutomationRecord<T>>("POST", "/api/automations", def);
+
+export const updateAutomation = <T = unknown>(id: string, def: T) =>
+  request<AutomationRecord<T>>("PUT", `/api/automations/${encodeURIComponent(id)}`, def);
+
+export const deleteAutomation = (id: string) =>
+  request<{ deleted: string }>("DELETE", `/api/automations/${encodeURIComponent(id)}`, {});
+
+// `updatedAt` is the record the person looked at: the hub refuses (409 automation_changed)
+// when it was saved again since.
+export const enableAutomation = <T = unknown>(id: string, updatedAt: string) =>
+  request<AutomationRecord<T>>("POST", `/api/automations/${encodeURIComponent(id)}/enable`, { updated_at: updatedAt });
+
+export const disableAutomation = <T = unknown>(id: string) =>
+  request<AutomationRecord<T>>("POST", `/api/automations/${encodeURIComponent(id)}/disable`, {});
+
+export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
+  request<AutomationDryRunReport>("POST", `/api/automations/${encodeURIComponent(id)}/dry-run`, def ?? {});
+
+export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
+  request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
+

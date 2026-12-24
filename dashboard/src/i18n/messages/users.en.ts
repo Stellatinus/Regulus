@@ -425,6 +425,7 @@ export const users = {
   "users.detail.code.alert_rule_changed":
     "{condition}: on {enabled}, threshold {threshold}, critical {critical}, for {duration} s, {severity}",
   "users.alertCondition.units_behind": "Units left behind by an update",
+  "users.alertCondition.automation_restore_failed": "Automation could not stop what it started",
   "users.alertCondition.agent_offline": "Server offline",
   "users.alertCondition.disk_full": "Disk full",
   "users.alertCondition.memory_high": "Memory high",

@@ -89,7 +89,7 @@ func dataDirOf(o Options, hub bool) string {
 	if !hub {
 		env, cfgFile, key, def = o.AgentEnvFile, o.AgentConfigFile, envAgentDataDir, defaultAgentDataDir
 	}
-	if v, ok := envValue(env, key); ok && v != "" {
+	if v, ok := EnvValue(env, key); ok && v != "" {
 		return filepath.Clean(v)
 	}
 	if cfgFile != "" {
@@ -114,9 +114,9 @@ func hubDataDir(o Options) string {
 	return dataDirOf(o, true)
 }
 
-// envValue returns the last value of key in an environment file, without the
+// EnvValue returns the last value of key in an environment file, without the
 // quotes an installer may have put around it.
-func envValue(path, key string) (string, bool) {
+func EnvValue(path, key string) (string, bool) {
 	if path == "" {
 		return "", false
 	}

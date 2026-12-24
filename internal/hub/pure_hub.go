@@ -58,7 +58,7 @@ func (h *Hub) CheckApp(node string) error {
 	if !h.IsPureHub() {
 		return nil
 	}
-	if node == "" || node == "hub" {
+	if node == "" || node == "hub" || node == BuiltinAgentID {
 		return &PureHubError{
 			Code: CodePureHubWorkloadRefused,
 			Msg:  "a pure hub hosts no user workloads",

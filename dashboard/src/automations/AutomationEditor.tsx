@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { dryRunAutomation } from "../api";
 import {
+  Availability,
   Button,
   DialogActions,
   EditorAside,
@@ -13,19 +15,19 @@ import {
   FormGrid,
   Hint,
   Input,
-  Availability,
   Notice,
   PageHeader,
   Select,
   StepCard,
-  Tag,
 } from "../components";
 import { useT, type MessageKey } from "../i18n";
 import { DryRunReport } from "./DryRunReport";
+import { automationErrorText } from "./errors";
 import {
   ACTIONS,
   ALERT_CONDITIONS,
   CONDITIONS,
+  MAX_ITEMS,
   JOBS,
   POLICIES,
   REQUIRE_KINDS,
@@ -36,8 +38,11 @@ import {
   blankRequire,
   defaultParam,
   dryRun,
+  fromHubReport,
   needsStepUpPermissions,
   problems,
+  triggerAvailable,
+  type DryRun,
   type ActionDef,
   type Automation,
   type ConditionKind,
@@ -51,15 +56,15 @@ import { useNodes } from "./useNodes";
 const FORM_ID = "automation-editor-form";
 
 // The visual editor (V4 "Editor Visuale Automazioni"): the fields at the left, the flow at the
-// right. It writes a draft of the version 1 definition (docs/automations-designer.md); nothing it
-// holds runs. The page says so at the top, and the dry run and the "When it can run" panel say
-// what a real run will need (SEC-4, UX-2).
-export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation; isNew: boolean; onSave: (a: Automation) => void; onCancel: () => void }) {
+// right. It writes a version 1 definition (docs/automations-designer.md) saved to the hub.
+// `error` is how the last save ended, when the hub refused it.
+export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, onCancel }: { draft: Automation; isNew: boolean; busy?: boolean; error?: string | null; onSave: (a: Automation) => void | Promise<void>; onCancel: () => void }) {
   const t = useT();
   const { agents, nodeName, words, options } = useNodes();
   const [d, setD] = useState<Automation>(initial);
   const [tried, setTried] = useState(false);
-  const [ran, setRan] = useState(false);
+  // The last dry run, and the definition it was made from: an edit hides it.
+  const [dry, setDry] = useState<{ def: Automation; report: DryRun; error?: string } | null>(null);
   const bad = problems(d);
   const err = (key: string, text: MessageKey) => (tried && bad.includes(key) ? t(text) : undefined);
 
@@ -71,7 +76,15 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (bad.length === 0) onSave({ ...d, name: d.name.trim() });
+    if (bad.length === 0) void onSave({ ...d, name: d.name.trim() });
+  };
+
+  // The hub takes the definition of the body, saved or not.
+  const runDry = () => {
+    const def = d;
+    dryRunAutomation(def.id, def)
+      .then((rep) => setDry({ def, report: fromHubReport(rep, words) }))
+      .catch((err) => setDry({ def, report: dryRun(def, agents, words), error: automationErrorText(t, err) }));
   };
 
   const alertLabel = (id: string) => t(ALERT_CONDITIONS.find((c) => c.id === id)?.label ?? "automations.alertCondition.any");
@@ -93,27 +106,25 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
       <PageHeader
         look="v4"
         id="automation-editor-heading"
-        title={
-          <>
-            {isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}{" "}
-            <Tag variant="soon" title={t("automations.alphaHover")}>
-              {t("automations.alpha")}
-            </Tag>
-          </>
-        }
+        title={isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}
         subtitle={t("automations.editor.subtitle")}
         actions={
           <DialogActions flush>
             <Button variant="action" onClick={onCancel}>
               {t("automations.editor.cancel")}
             </Button>
-            <Button variant="cta" type="submit" form={FORM_ID}>
+            <Button variant="cta" type="submit" form={FORM_ID} busy={busy}>
               {t("automations.editor.save")}
             </Button>
           </DialogActions>
         }
       />
-      <Availability state="alpha" reason={t("automations.draftNotice")} />
+      {!isNew && initial.enabled && (
+        <Notice kind="warn" box>
+          {t("automations.editor.disablesWarning")}
+        </Notice>
+      )}
+      {error && <Notice kind="error">{error}</Notice>}
       {tried && bad.length > 0 && <Notice kind="error">{t("automations.editor.problems")}</Notice>}
       <EditorShell id={FORM_ID} onSubmit={submit}>
         <EditorPanel>
@@ -138,6 +149,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
               <Select value={d.node} onChange={(e) => setD({ ...d, node: e.target.value })} options={[{ value: "all", label: t("automations.editor.allNodes") }, ...options(d.node)]} />
             </Field>
           </FormGrid>
+          {!triggerAvailable(d.trigger.kind) && <Availability state="unavailable" reason={t("automations.triggerUnavailable")} />}
           {d.trigger.kind === "schedule.cron" && (
             <Field label={t("automations.editor.cron")} hint={t("automations.editor.cronHint")} error={err("cron", "automations.editor.err.cron")}>
               <Input mono value={d.trigger.param} onChange={(e) => setD({ ...d, trigger: { ...d.trigger, param: e.target.value } })} autoComplete="off" spellCheck={false} />
@@ -182,7 +194,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
           <EditorBar
             label={t("automations.editor.requires")}
             action={
-              <Button variant="action" onClick={() => setD({ ...d, requires: [...d.requires, blankRequire(firstNode)] })}>
+              <Button variant="action" disabled={d.requires.length >= MAX_ITEMS} onClick={() => setD({ ...d, requires: [...d.requires, blankRequire(firstNode)] })}>
                 + {t("automations.editor.addRequire")}
               </Button>
             }
@@ -211,18 +223,21 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
               <Field label={t("automations.editor.whenOff")} hint={t("automations.editor.whenOffHint")}>
                 <Select value={q.whenOff} onChange={(e) => setRequire(i, { whenOff: e.target.value as RequireDef["whenOff"] })} options={POLICIES.map((p) => ({ value: p.id, label: t(p.label) }))} />
               </Field>
+              {(q.kind === "container" || q.kind === "service") && <Hint>{t("automations.editor.requireUnchecked")}</Hint>}
             </StepCard>
           ))}
 
           <EditorBar
             label={t("automations.editor.actions")}
             action={
-              <Button variant="action" onClick={() => setD({ ...d, actions: [...d.actions, blankAction()] })}>
+              <Button variant="action" disabled={d.actions.length >= MAX_ITEMS} onClick={() => setD({ ...d, actions: [...d.actions, blankAction()] })}>
                 + {t("automations.editor.addAction")}
               </Button>
             }
           />
           {tried && d.actions.length === 0 && <Notice kind="error">{t("automations.editor.err.actions")}</Notice>}
+          {tried && bad.includes("count") && <Notice kind="error">{t("automations.editor.err.count")}</Notice>}
+          {tried && bad.includes("length") && <Notice kind="error">{t("automations.editor.err.length")}</Notice>}
           {d.actions.map((x, i) => {
             const o = actionOption(x.kind);
             return (
@@ -250,7 +265,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
                         aria-label={t("automations.editor.actionNode", { n: i + 1 })}
                         value={x.node}
                         onChange={(e) => setAction(i, { node: e.target.value })}
-                        options={[{ value: "", label: t("automations.editor.sameNode") }, ...options(x.node)]}
+                        options={[{ value: "", label: t("automations.editor.chooseNode") }, { value: "all", label: t("automations.editor.allNodes") }, ...options(x.node)]}
                       />
                     )}
                     {o.needsName && (
@@ -268,13 +283,16 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
                 )}
                 <Input
                   aria-label={t("automations.editor.detail", { n: i + 1 })}
-                  placeholder={t("automations.editor.detailPlaceholder")}
+                  placeholder={t(x.kind === "notify" ? "automations.editor.messagePlaceholder" : "automations.editor.detailPlaceholder")}
+                  aria-invalid={tried && x.kind === "notify" && !x.detail.trim() ? true : undefined}
                   value={x.detail}
                   onChange={(e) => setAction(i, { detail: e.target.value })}
                   maxLength={200}
                   autoComplete="off"
                 />
                 {tried && o.needsName && !x.name.trim() && <Notice kind="error">{t("automations.editor.err.appName")}</Notice>}
+                {tried && o.needsNode && !x.node && <Notice kind="error">{t("automations.editor.err.actionNode")}</Notice>}
+                {tried && x.kind === "notify" && !x.detail.trim() && <Notice kind="error">{t("automations.editor.err.message")}</Notice>}
                 {o.permission && <Hint>{t("automations.editor.permission", { permission: o.permission })}</Hint>}
               </StepCard>
             );
@@ -310,13 +328,13 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
             <EditorBar
               label={t("automations.dry.title")}
               action={
-                <Button variant="action" onClick={() => setRan(true)}>
+                <Button variant="action" onClick={runDry}>
                   {t("automations.dry.run")}
                 </Button>
               }
             />
             <Hint>{t("automations.dry.note")}</Hint>
-            {ran && <DryRunReport run={dryRun(d, agents, words)} />}
+            {dry?.def === d && <DryRunReport run={dry.report} error={dry.error} />}
           </EditorPanel>
 
           <EditorPanel>
@@ -324,7 +342,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
             <FactList
               prose
               items={[
-                { key: "status", name: t("automations.gate.status"), value: t("automations.gate.statusValue") },
+                { key: "status", name: t("automations.gate.status"), value: d.enabled ? t("automations.gate.statusEnabled") : t(triggerAvailable(d.trigger.kind) ? "automations.gate.statusDraft" : "automations.triggerUnavailable") },
                 { key: "stepup", name: t("automations.gate.stepUp"), value: t("automations.gate.stepUpValue") },
                 { key: "audit", name: t("automations.gate.audit"), value: t("automations.gate.auditValue") },
                 { key: "perm", name: t("automations.gate.permissions"), value: permissions.length === 0 ? t("automations.gate.permissionsNone") : t("automations.gate.permissionsValue", { list: permissions.join(", ") }) },

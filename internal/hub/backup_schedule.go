@@ -270,6 +270,7 @@ func (h *Hub) keepBackup(ctx context.Context, kind string, keep int) (backup.Sto
 	if err != nil {
 		h.log.Error("making a backup", "kind", kind, "err", err)
 		h.auth.RecordCode(ctx, auth.SystemActor, auth.EventBackupFailed, "hub", kind, auth.CodeBackupKeptFailed, "kind", kind)
+		h.fireAutomationEvent("event.job_finished", "backup", "failed")
 		return backup.StoredFile{}, err
 	}
 	size := humanSize(f.Size)
@@ -282,6 +283,7 @@ func (h *Hub) keepBackup(ctx context.Context, kind string, keep int) (backup.Sto
 	if perr != nil {
 		h.log.Warn("deleting old backups", "err", perr)
 	}
+	h.fireAutomationEvent("event.job_finished", "backup", f.Name)
 	return f, nil
 }
 

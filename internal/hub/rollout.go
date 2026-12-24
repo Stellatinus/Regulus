@@ -567,6 +567,7 @@ func (h *Hub) runRollout(ctx context.Context, run *rolloutRun, by string) {
 	h.rollout.mu.Unlock()
 	h.persistRollout(run)
 	h.log.Info("updating the servers finished", "target", h.version, "state", state)
+	h.fireAutomationEvent("event.job_finished", "rollout", state)
 }
 
 // updateAgent hands the update to one server and waits for it to come back

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -181,6 +182,95 @@ func TestAutomationsReadAndManageRoles(t *testing.T) {
 		admin.handler.ServeHTTP(rec, req)
 		if rec.Code != r.status {
 			t.Errorf("token %s %s: %d %s, want %d", r.method, r.path, rec.Code, rec.Body, r.status)
+		}
+	}
+}
+
+func TestAutomationsRuntimeEnableDryRunAndRuns(t *testing.T) {
+	h := startRemoteHub(t)
+
+	admin := automationsAs(t, h, auth.RoleAdmin)
+	admin.handler = NewHandler(Deps{
+		UI:               fstest.MapFS{},
+		Agents:           h,
+		Log:              quiet(),
+		Auth:             h.auth,
+		Automations:      h.automations,
+		AutomationEngine: h.automationEngine,
+	})
+
+	if rec := admin.do("POST", "/api/automations", automationBody("auto-rt", "runtime")); rec.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+
+	// Enable succeeds with fresh step-up.
+	if rec := admin.do("POST", "/api/automations/auto-rt/enable", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body)
+	}
+
+	// Dry-run returns checks and plan.
+	rec := admin.do("POST", "/api/automations/auto-rt/dry-run", struct{}{})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("dry-run: %d %s", rec.Code, rec.Body)
+	}
+	var dry automation.DryRunReport
+	if err := json.Unmarshal(rec.Body.Bytes(), &dry); err != nil || !dry.Runnable || len(dry.Plan) == 0 {
+		t.Fatalf("unexpected dry-run response: %+v err=%v", dry, err)
+	}
+
+	// Runs endpoint returns list (empty initially).
+	rec = admin.do("GET", "/api/automations/auto-rt/runs", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("runs: %d %s", rec.Code, rec.Body)
+	}
+
+	// Disable succeeds.
+	if rec := admin.do("POST", "/api/automations/auto-rt/disable", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("disable: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAutomationEnableChecks(t *testing.T) {
+	h := startRemoteHub(t)
+	admin := automationsAs(t, h, auth.RoleAdmin)
+	handler := func(a *api) *api {
+		a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Log: quiet(), Auth: h.auth, Automations: h.automations, AutomationEngine: h.automationEngine})
+		return a
+	}
+	handler(admin)
+	users, err := h.auth.Users(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.auth.CreateRole(context.Background(), users[0], "author", "", []string{auth.PermAutomationsRead, auth.PermAutomationsManage}); err != nil {
+		t.Fatal(err)
+	}
+	author := handler(automationsAs(t, h, "author"))
+
+	updates := automationBody("auto-up", "updates")
+	updates["actions"] = []any{map[string]any{"kind": "node.updates", "node": "local"}}
+	appUpdate := automationBody("auto-app", "app updates")
+	appUpdate["trigger"] = map[string]any{"kind": "event.app_update_available"}
+	for _, b := range []map[string]any{updates, appUpdate} {
+		if rec := admin.do("POST", "/api/automations", b); rec.Code != http.StatusOK {
+			t.Fatalf("create: %d %s", rec.Code, rec.Body)
+		}
+	}
+	for _, c := range []struct {
+		who    *api
+		id     string
+		body   any
+		status int
+		code   string
+	}{
+		{author, "auto-up", struct{}{}, http.StatusForbidden, "enable_permission_denied"},
+		{admin, "auto-up", map[string]any{"updated_at": "2000-01-01T00:00:00Z"}, http.StatusConflict, "automation_changed"},
+		{admin, "auto-app", struct{}{}, http.StatusConflict, "trigger_not_available"},
+		{admin, "auto-up", struct{}{}, http.StatusOK, ""},
+	} {
+		rec := c.who.do("POST", "/api/automations/"+c.id+"/enable", c.body)
+		if rec.Code != c.status || !strings.Contains(rec.Body.String(), c.code) {
+			t.Errorf("enable %s: %d %s, want %d %s", c.id, rec.Code, rec.Body, c.status, c.code)
 		}
 	}
 }

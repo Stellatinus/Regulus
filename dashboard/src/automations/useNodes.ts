@@ -3,8 +3,7 @@ import { displayName } from "../AgentList";
 import { useSharedAgents } from "../agents";
 import type { Agent } from "../api";
 import { useT } from "../i18n";
-import type { RequireKind } from "./model";
-import type { DryWords } from "./model";
+import { triggerOption, type DryWords, type RequireKind } from "./model";
 
 // The nodes the editor can point at: the hub's list of enrolled servers, as the Nodes page
 // reads it. Outside the shell there is none (`agents` is null) and the dry run says so.
@@ -19,7 +18,7 @@ export function useNodes(): { agents: Agent[] | null; nodeName: (id: string) => 
       const found = agents?.find((a) => a.id === id);
       return found ? displayName(found) : id;
     };
-    const words: DryWords = { node: nodeName, kind: (k: RequireKind) => t(`automations.requireKind.${k}`) };
+    const words: DryWords = { node: nodeName, kind: (k: RequireKind) => t(`automations.requireKind.${k}`), trigger: (k) => t(triggerOption(k).label) };
     // The options for a node select: every server, and the saved one even if the hub no longer lists it.
     const options = (current: string) => {
       const list = (agents ?? []).map((a) => ({ value: a.id, label: displayName(a) }));
