@@ -30,10 +30,16 @@ const CODES: Record<string, MessageKey> = Object.fromEntries(
     "missing_node",
     "missing_name",
     "definition_too_large",
+    "automation_changed",
+    "enable_permission_denied",
+    "trigger_not_available",
+    "owner_unavailable",
+    "requirement_check_failed",
   ].map((code) => [code, `automations.error.${code}` as MessageKey]),
 );
 
 export function automationErrorText(t: (key: MessageKey, params?: Record<string, string | number>) => string, err: unknown): string {
   const key = err instanceof ApiError && err.code !== undefined && Object.hasOwn(CODES, err.code) ? CODES[err.code] : undefined;
-  return key ? t(key) : apiErrorText(t, err);
+  // The hub's own words say which requirement failed: they are kept after ours.
+  return key ? t(key, { error: (err as ApiError).message }) : apiErrorText(t, err);
 }

@@ -313,6 +313,9 @@ describe("the automation designer", () => {
     expect(sw).not.toBeDisabled();
     expect(sw).not.toBeChecked();
     await user.click(sw);
+    // The approval shows what it does and whose rights it runs with.
+    expect(screen.getByRole("dialog")).toHaveTextContent("permissions of admin, who saved it last");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Start the app indexer");
     await user.click(screen.getByRole("button", { name: "Enable automation" }));
     expect(await within(card).findByRole("switch", { name: "Enable Offline alert" })).toBeChecked();
 
@@ -395,6 +398,29 @@ describe("the automation designer", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/An alert opens/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Apply package updates on a node · n1 · refused · missing permission/)).toBeInTheDocument();
+  });
+
+  it("sends the record it showed, and says when it changed meanwhile", async () => {
+    const bodies: unknown[] = [];
+    setupHub([stored({})], {
+      "POST /api/automations/*/enable": ({ body }) => {
+        bodies.push(body);
+        return { status: 409, data: { code: "automation_changed", error: "changed" } };
+      },
+    });
+    const user = userEvent.setup();
+    renderAs(<AutomationsPage />);
+    await user.click(await screen.findByRole("switch", { name: "Enable Nightly" }));
+    await user.click(screen.getByRole("button", { name: "Enable automation" }));
+    expect(await screen.findByText(/saved again after you looked at it/)).toBeInTheDocument();
+    expect(bodies).toEqual([{ updated_at: "2026-12-24T00:00:00Z" }]);
+  });
+
+  it("does not offer to enable a trigger the hub has no source for", async () => {
+    setupHub([stored({ trigger: { kind: "event.app_update_available", param: "any" } })]);
+    renderAs(<AutomationsPage />);
+    expect(await screen.findByRole("switch", { name: "Enable Nightly" })).toBeDisabled();
+    expect(screen.getByText(/no source for this trigger yet/)).toBeInTheDocument();
   });
 
   it("does not claim there is no automation when the list cannot be read", async () => {

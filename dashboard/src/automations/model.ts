@@ -49,6 +49,7 @@ export const ALERT_CONDITIONS: { id: string; label: MessageKey }[] = [
   { id: "update_failed", label: "automations.alertCondition.updateFailed" },
   { id: "hub_lock_lost", label: "automations.alertCondition.hubLockLost" },
   { id: "units_behind", label: "automations.alertCondition.unitsBehind" },
+  { id: "automation_restore_failed", label: "automations.alertCondition.restoreFailed" },
 ];
 
 export const JOBS: { id: string; label: MessageKey }[] = [
@@ -156,7 +157,8 @@ export interface Automation {
 export const actionOption = (kind: ActionKind): ActionOption => ACTIONS.find((a) => a.id === kind) ?? ACTIONS[0];
 export const triggerOption = (kind: TriggerKind): TriggerOption => TRIGGERS.find((a) => a.id === kind) ?? TRIGGERS[0];
 
-export const needsStepUpPermissions = (a: Automation): string[] => [...new Set(a.actions.map((x) => actionOption(x.kind).permission).filter(Boolean))];
+// As the hub computes it (RequiredPermissions): an app requirement needs apps.manage too.
+export const needsStepUpPermissions = (a: Automation): string[] => [...new Set([...a.requires.map((q) => (q.kind === "app" ? "apps.manage" : "")), ...a.actions.map((x) => actionOption(x.kind).permission)].filter(Boolean))];
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const isTime = (v: string): boolean => TIME.test(v);
@@ -228,6 +230,14 @@ export function normalizeAutomation(a: Automation): Automation {
   };
 }
 
+// The hub's bounds (internal/automation/model.go): the editor refuses what the hub would.
+export const MAX_ITEMS = 32;
+const tooLong = (v: string, max: number): boolean => new TextEncoder().encode(v).length > max;
+
+// A trigger the hub has no source for yet: it can be saved as a draft, never enabled
+// (internal/automation, TriggerAvailable).
+export const triggerAvailable = (kind: string): boolean => kind !== "event.app_update_available";
+
 // A name is valid when the draft can be saved: a name, a trigger parameter that fits its
 // kind, a window with two times, and every action and requirement complete.
 export function problems(a: Automation): string[] {
@@ -242,6 +252,12 @@ export function problems(a: Automation): string[] {
   // The hub's validator also asks for these (internal/automation, Validate).
   if (a.actions.some((x) => x.kind === "notify" && x.detail.trim() === "")) out.push("detail");
   if (a.actions.some((x) => actionOption(x.kind).needsNode && x.node === "")) out.push("actionNode");
+  if (a.requires.length > MAX_ITEMS || a.actions.length > MAX_ITEMS) out.push("count");
+  const long =
+    tooLong(a.trigger.param, 256) ||
+    a.requires.some((r) => tooLong(r.name, 128)) ||
+    a.actions.some((x) => tooLong(x.name, 128) || tooLong(x.detail, 1024));
+  if (long) out.push("length");
   return out;
 }
 
@@ -338,6 +354,7 @@ export function insideWindow(from: string, to: string, now: Date): boolean {
 export interface DryWords {
   node: (id: string) => string;
   kind: (k: RequireKind) => string;
+  trigger: (k: TriggerKind) => string;
 }
 
 export function dryRun(a: Automation, agents: Agent[] | null, words: DryWords, now: Date = new Date()): DryRun {
@@ -409,7 +426,7 @@ export function dryRun(a: Automation, agents: Agent[] | null, words: DryWords, n
   return { checks, plan, runnable: checks.every((c) => c.status !== "fail") };
 }
 
-// The hub's report, ready to show: it names "all the nodes" and the kinds of requirement by
+// The hub's report, ready to show: it names "all the nodes", triggers and kinds of requirement by
 // their ids, which are words of the interface here.
 export function fromHubReport(rep: { checks?: unknown[] | null; plan?: unknown[] | null; runnable: boolean }, words: DryWords): DryRun {
   const line = (l: DryLine): DryLine => {
@@ -418,6 +435,8 @@ export function fromHubReport(rep: { checks?: unknown[] | null; plan?: unknown[]
     if (args.node === "all") args.node = words.node("all");
     const kind = REQUIRE_KINDS.find((k) => k.id === args.kind);
     if (kind) args.kind = words.kind(kind.id);
+    const trigger = TRIGGERS.find((k) => k.id === args.kind);
+    if (trigger) args.kind = words.trigger(trigger.id);
     return { ...l, args };
   };
   return { checks: ((rep.checks ?? []) as DryLine[]).map(line), plan: ((rep.plan ?? []) as DryLine[]).map(line), runnable: rep.runnable };

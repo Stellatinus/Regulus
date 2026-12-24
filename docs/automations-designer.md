@@ -1,14 +1,14 @@
 # Automation designer
 
-**Status: the editor uses the hub's API (#1172): drafts are saved on the hub, enabled with a password check, simulated by the hub and their runs listed. The runtime is in the hub (#1168). Neither has run on a real machine.** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
+**Status: the editor uses the hub's API (#1172): drafts are saved on the hub, enabled with a password check, simulated by the hub and their runs listed. The hub runs enabled automations (#1168). Neither has run on a real machine.** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
 
 ## What the dashboard does
 
 The list and the editor (`dashboard/src/AutomationsPage.tsx`, `dashboard/src/automations/`), behind the *Automations* switch of Settings (off by default), work on [the hub's API](http-api.md#automations-1167).
 
 - **Saving** stores a draft on the hub. A save the hub refuses shows its reason in the editor. **Editing an enabled automation switches it off**: the editor says so before saving, and it is enabled again from the list.
-- **Enabling** shows what permissions the actions need, asks to confirm and asks for the password (step-up). The switch is shown only to who holds `automations.manage`.
-- **Dry run** comes from the hub. For a new draft, or when the hub cannot answer, it is a simulation in the browser, and the report says which of the two it is and why.
+- **Enabling** shows what the automation does (trigger, steps in order, permissions) and whose rights its runs use (the **owner**, who saved it last: not who enables it), asks to confirm and asks for the password (step-up). The request names the record that was shown, so one saved again meanwhile is refused. A trigger the hub has no source for (`event.app_update_available`) is marked and cannot be switched on. The section is shown to who holds `automations.read`, the switch to who holds `automations.manage`.
+- **Dry run** comes from the hub, for a new draft too. When the hub cannot answer it is a simulation in the browser, and the report says so and why.
 - **Runs:** each card shows its last run (*loading* and *not available* are not *never*); the history lists each run with its trigger, outcome and steps, with the reason of a step that did not happen.
 - **Drafts of an earlier release**, kept in the browser (`localStorage`, key `regulus.automations.v1`), can be imported. Each is sent on its own; one the hub already has counts as imported, one it refuses stays in the browser and can be reviewed and saved. Forgetting them asks first. The browser does not know who wrote them: they are saved under the account that imports them.
 
@@ -99,17 +99,29 @@ The check is made **when the automation is enabled** and **again each time it ru
 
 ## Password check, permissions and approval
 
+How the hub does it today (#1168):
+
+- **Enabling** checks that the person holds every permission the actions need, that the account that saved the automation (its **owner**, whose rights each run uses) exists and is enabled, and, when the request names the `updated_at` looked at, that nothing was saved since.
+- A run whose owner is gone or disabled is **refused** (`owner_unavailable`), `notify` included.
+- **Requirements** (#1169): an `app` requirement needs `apps.manage`, at enable and of the owner at each run, and nothing is started unless all are allowed. An app that is `partial` or `unhealthy` is neither off nor stopped by `keep`: the step fails (`requirement_degraded`). A pure hub refuses to start an app on itself.
+- **Restoring `keep`:** the state is stored before the start and forgotten only when the stop worked, or the start surely never happened. A failed stop is audited once (`automation_keep_restore_failed`), opens the alert `automation_restore_failed`, and is tried again, later each time, up to every hour. A server removed from Regulus is given up (`automation_keep_restore_abandoned`).
+- **`event.app_update_available` has no source yet** (the hub computes available app updates only when the Apps page is read), so it can be saved and not enabled (`trigger_not_available`).
+- **`event.job_finished`** fires when a package run (`apt`), a rollout or a kept backup (`backup`) ends. A package run that an automation started fires nothing, so an automation cannot feed itself.
+- **`node.updates`** is one package run for all its servers, with the checks of a run by hand: lists older than one hour fail the step (`apt_lists_stale`; automations do not refresh them). The step says `updates_started`: the run goes on after the automation's, and its end is in the audit log.
+- Triggers only **queue** a run; one worker executes them in order, and a run disabled or saved again while it waited is skipped (`automation_changed`). At most 64 wait; over that the firing is refused (`queue_full`). Runs still queued when the hub stops are not executed and leave no record.
+
+
 - **Enabling an automation, and every modification of an enabled one, needs a recent proof of the password (step-up)**, and never passes with an API token (SEC-4, SEC-5; maintainer, 2026-12-14). Reading a list and running a dry run do not.
 - **Every action** also needs the permission of the same action done by hand, held by the automation's **owner** at the time of each run (SEC-5): an owner who loses a permission makes its automations fail at that step, they do not keep working with the old right.
 - An automation (one made here, or one from the store) **declares what it touches** and an administrator approves it when enabling it (ECO-4); an automation from the store passes the same validator as one made here and is never more permitted (ECO-1, ECO-4).
-- **The server decides** (SEC-10): the editor hiding or locking something is a help, the hub refuses on its own. Who sees the section: it is shown to those who hold `settings.view` and have switched the feature on; a viewer does not see it (UX-3).
+- **The server decides** (SEC-10): the editor hiding or locking something is a help, the hub refuses on its own. Who sees the section: it is shown to those who hold `automations.read` and have switched the feature on; a viewer does not see it (UX-3).
 
 ## Dry run (the maintainer's decision of 2026-12-14)
 
 A dry run **simulates the evaluation of the trigger and the condition, verifies `requires`, and prints the plan of the actions without executing**. It starts nothing, stops nothing, sends nothing, changes nothing on a node and writes no audit entry of a run (it did nothing). It is offered on a draft and on an enabled automation, with the permission to see automations.
 
-- **The hub** makes the report of a saved automation (`POST /api/automations/{id}/dry-run`).
-- **The browser** makes it for a new draft, or when the hub cannot answer, from what it has (the list of nodes, the clock), and says so. For anything it cannot see (the state of an app, a service, a container) it prints **not reported**, never *ok* (UX-2). Either way the result is a list of **checks** (each with a word, never colour alone: *ok*, *check*, *fails*, *not reported*) and the **plan**, in order, including the start of a required thing and the stop that `keep` adds at the end.
+- **The hub** makes the report (`POST /api/automations/{id}/dry-run`, with the definition in the body for one not saved).
+- **The browser** makes it when the hub cannot answer, from what it has (the list of nodes, the clock), and says so. For anything it cannot see (the state of an app, a service, a container) it prints **not reported**, never *ok* (UX-2). Either way the result is a list of **checks** (each with a word, never colour alone: *ok*, *check*, *fails*, *not reported*) and the **plan**, in order, including the start of a required thing and the stop that `keep` adds at the end.
 
 ## History of runs and the audit entry of each run
 

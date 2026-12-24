@@ -29,6 +29,7 @@ import {
   needsStepUpPermissions,
   normalizeAutomation,
   saveAutomations,
+  triggerAvailable,
   type Automation,
   type DryRun,
 } from "./automations/model";
@@ -36,11 +37,13 @@ import { useNodes } from "./automations/useNodes";
 import { useT } from "./i18n";
 import { useCan } from "./session";
 import {
+  Availability,
   Button,
   ConfirmButton,
   Dialog,
   DialogActions,
   EmptyState,
+  FactList,
   FlowArrow,
   FlowCard,
   FlowChip,
@@ -74,9 +77,9 @@ export function AutomationsPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const [dry, setDry] = useState<{ item: Automation; report: DryRun; fromHub?: boolean; error?: string } | null>(null);
+  const [dry, setDry] = useState<{ item: Automation; report: DryRun; error?: string } | null>(null);
   const [runsFor, setRunsFor] = useState<{ item: Automation; runs: AutomationRun[] } | null>(null);
-  const [confirmEnable, setConfirmEnable] = useState<Automation | null>(null);
+  const [confirmEnable, setConfirmEnable] = useState<AutomationRecord<Automation> | null>(null);
 
   const applyList = useCallback(async (list: AutomationRecord<Automation>[], signal?: AbortSignal) => {
     setRecords(list.map((r) => ({ ...r, definition: normalizeAutomation(r.definition) })));
@@ -173,33 +176,36 @@ export function AutomationsPage() {
     }
   };
 
-  // One action on a saved automation, then the list again.
+  // One action on a saved automation, then the list again, also after a refusal: it may be
+  // because the automation changed.
   const act = async (run: () => Promise<unknown>) => {
     setErrMsg(null);
+    let failure: string | null = null;
     try {
       await run();
-      await load();
     } catch (err) {
-      setErrMsg(automationErrorText(t, err));
+      failure = automationErrorText(t, err);
     }
+    await load();
+    if (failure !== null) setErrMsg(failure);
   };
 
-  const handleToggle = (a: Automation, next: boolean) => {
-    if (next) setConfirmEnable(a);
-    else void act(() => disableAutomation(a.id));
+  const handleToggle = (rec: AutomationRecord<Automation>, next: boolean) => {
+    if (next) setConfirmEnable(rec);
+    else void act(() => disableAutomation(rec.definition.id));
   };
 
   const confirmEnableNow = () => {
     if (!confirmEnable) return;
     const target = confirmEnable;
     setConfirmEnable(null);
-    void act(() => enableAutomation(target.id));
+    void act(() => enableAutomation(target.definition.id, target.updated_at));
   };
 
   const openDryRun = async (a: Automation) => {
     try {
       const report = await dryRunAutomation(a.id);
-      setDry({ item: a, report: fromHubReport(report, words), fromHub: true });
+      setDry({ item: a, report: fromHubReport(report, words) });
     } catch (err) {
       setDry({ item: a, report: dryRun(a, agents, words), error: automationErrorText(t, err) });
     }
@@ -333,7 +339,7 @@ export function AutomationsPage() {
                         />
                       </>
                     )}
-                    {canManage && <Switch tone="ok" id={`automation-enabled-${a.id}`} label={t("automations.enable", { name })} checked={a.enabled} onChange={(checked) => handleToggle(a, checked)} />}
+                    {canManage && <Switch tone="ok" id={`automation-enabled-${a.id}`} label={t("automations.enable", { name })} checked={a.enabled} disabled={!a.enabled && !triggerAvailable(a.trigger.kind)} title={!a.enabled && !triggerAvailable(a.trigger.kind) ? t("automations.triggerUnavailable") : undefined} onChange={(checked) => handleToggle(rec, checked)} />}
                   </>
                 }
               >
@@ -352,6 +358,7 @@ export function AutomationsPage() {
                     </FlowChip>
                   ))}
                 </FlowStrip>
+                {!triggerAvailable(a.trigger.kind) && <Availability state="unavailable" inline reason={t("automations.triggerUnavailable")} />}
               </FlowCard>
             );
           })}
@@ -359,7 +366,7 @@ export function AutomationsPage() {
       )}
       {dry && (
         <Dialog title={t("automations.dryRunName", { name: dry.item.name || t("automations.untitled") })} description={t("automations.dry.note")} onClose={() => setDry(null)} footer={<Button onClick={() => setDry(null)}>{t("ui.close")}</Button>}>
-          <DryRunReport run={dry.report} fromHub={dry.fromHub} error={dry.error} />
+          <DryRunReport run={dry.report} error={dry.error} />
         </Dialog>
       )}
       {runsFor && (
@@ -369,21 +376,27 @@ export function AutomationsPage() {
       )}
       {confirmEnable && (
         <Dialog
-          title={t("automations.enableConfirm.title", { name: confirmEnable.name || t("automations.untitled") })}
-          description={t("automations.enableConfirm.body")}
+          title={t("automations.enableConfirm.title", { name: confirmEnable.definition.name || t("automations.untitled") })}
+          description={confirmEnable.owner ? t("automations.enableConfirm.body", { owner: confirmEnable.owner }) : t("automations.enableConfirm.bodyNoOwner")}
           onClose={() => setConfirmEnable(null)}
           cancelLabel={t("automations.editor.cancel")}
           submitLabel={t("automations.enableConfirm.confirm")}
           submitVariant="cta"
           onConfirm={confirmEnableNow}
         >
-          <p>
-            <strong>{t("automations.gate.permissions")}:</strong>{" "}
-            {(() => {
-              const perms = needsStepUpPermissions(confirmEnable);
-              return perms.length === 0 ? t("automations.gate.permissionsNone") : perms.join(", ");
-            })()}
-          </p>
+          {/* What it touches, for the approval (ECO-4): the trigger, then the steps in order. */}
+          <FactList
+            prose
+            items={[
+              { key: "trigger", name: t("automations.preview.trigger"), value: triggerLabel(confirmEnable.definition) },
+              ...dryRun(confirmEnable.definition, agents, words).plan.map((line, i) => ({ key: `step-${i}`, name: t("automations.enableConfirm.step", { n: i + 1 }), value: t(line.key, line.args) })),
+              {
+                key: "perm",
+                name: t("automations.gate.permissions"),
+                value: needsStepUpPermissions(confirmEnable.definition).join(", ") || t("automations.gate.permissionsNone"),
+              },
+            ]}
+          />
         </Dialog>
       )}
     </section>

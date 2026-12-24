@@ -109,6 +109,28 @@ func (s *Service) permsOfUser(ctx context.Context, u User) permSet {
 	return set
 }
 
+// UserActive reports whether the named account exists and is enabled.
+func (s *Service) UserActive(ctx context.Context, username string) bool {
+	if username == "" {
+		return false
+	}
+	u, _, err := s.store.userByName(ctx, username)
+	return err == nil && !u.Disabled
+}
+
+// UserAllows reports whether the named account exists, is enabled, and
+// currently holds permission (SEC-5, ARCH-6).
+func (s *Service) UserAllows(ctx context.Context, username, permission string) bool {
+	if username == "" || permission == "" {
+		return false
+	}
+	u, _, err := s.store.userByName(ctx, username)
+	if err != nil || u.Disabled {
+		return false
+	}
+	return s.permsOfUser(ctx, u).has(permission)
+}
+
 // mayManage checks that by may act on target: by must hold every permission
 // target has, so nobody can touch (disable, delete, reset) an account that is
 // more privileged than their own.

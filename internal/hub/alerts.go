@@ -3,6 +3,7 @@ package hub
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/alerts"
@@ -28,6 +29,12 @@ func (h *Hub) alertLog() alerts.Notifier {
 		h.recordAlertChange(ctx, c)
 		if h.notifier != nil {
 			h.notifier.Send(alertMessage(c))
+		}
+		switch c.Kind {
+		case alerts.Opened:
+			h.fireAutomationAlert("alert.opened", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
+		case alerts.Resolved:
+			h.fireAutomationAlert("alert.resolved", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
 		}
 		a := c.Alert
 		level := h.log.Warn
@@ -59,6 +66,23 @@ func (h *Hub) alertSnapshot(ctx context.Context, now time.Time) (alerts.Snapshot
 
 	if u, known := h.hubUnitsCheck(ctx); known {
 		snap.Units = append(snap.Units, u)
+	}
+
+	if h.automations != nil {
+		kept, err := h.automations.ListKeepStates(ctx)
+		if err != nil {
+			return alerts.Snapshot{}, err
+		}
+		for _, ks := range kept {
+			if ks.FailedAt.IsZero() {
+				continue
+			}
+			f := alerts.RestoreFailure{ID: ks.ID, Automation: ks.AutomationID, Server: ks.NodeID, Kind: ks.Kind, Name: ks.Name}
+			if ks.NodeID != BuiltinAgentID {
+				f.AgentID = ks.NodeID
+			}
+			snap.RestoreFailures = append(snap.RestoreFailures, f)
+		}
 	}
 
 	connected := map[string]AgentInfo{}

@@ -3314,8 +3314,10 @@ export const updateAutomation = <T = unknown>(id: string, def: T) =>
 export const deleteAutomation = (id: string) =>
   request<{ deleted: string }>("DELETE", `/api/automations/${encodeURIComponent(id)}`, {});
 
-export const enableAutomation = <T = unknown>(id: string) =>
-  request<AutomationRecord<T>>("POST", `/api/automations/${encodeURIComponent(id)}/enable`, {});
+// `updatedAt` is the record the person looked at: the hub refuses (409 automation_changed)
+// when it was saved again since.
+export const enableAutomation = <T = unknown>(id: string, updatedAt: string) =>
+  request<AutomationRecord<T>>("POST", `/api/automations/${encodeURIComponent(id)}/enable`, { updated_at: updatedAt });
 
 export const disableAutomation = <T = unknown>(id: string) =>
   request<AutomationRecord<T>>("POST", `/api/automations/${encodeURIComponent(id)}/disable`, {});

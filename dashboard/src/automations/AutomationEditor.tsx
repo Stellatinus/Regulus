@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { dryRunAutomation } from "../api";
 import {
+  Availability,
   Button,
   DialogActions,
   EditorAside,
@@ -26,6 +27,7 @@ import {
   ACTIONS,
   ALERT_CONDITIONS,
   CONDITIONS,
+  MAX_ITEMS,
   JOBS,
   POLICIES,
   REQUIRE_KINDS,
@@ -39,6 +41,7 @@ import {
   fromHubReport,
   needsStepUpPermissions,
   problems,
+  triggerAvailable,
   type DryRun,
   type ActionDef,
   type Automation,
@@ -61,7 +64,7 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
   const [d, setD] = useState<Automation>(initial);
   const [tried, setTried] = useState(false);
   // The last dry run, and the definition it was made from: an edit hides it.
-  const [dry, setDry] = useState<{ def: Automation; report: DryRun; fromHub?: boolean; error?: string } | null>(null);
+  const [dry, setDry] = useState<{ def: Automation; report: DryRun; error?: string } | null>(null);
   const bad = problems(d);
   const err = (key: string, text: MessageKey) => (tried && bad.includes(key) ? t(text) : undefined);
 
@@ -76,14 +79,11 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
     if (bad.length === 0) void onSave({ ...d, name: d.name.trim() });
   };
 
+  // The hub takes the definition of the body, saved or not.
   const runDry = () => {
     const def = d;
-    if (isNew) {
-      setDry({ def, report: dryRun(def, agents, words) });
-      return;
-    }
     dryRunAutomation(def.id, def)
-      .then((rep) => setDry({ def, report: fromHubReport(rep, words), fromHub: true }))
+      .then((rep) => setDry({ def, report: fromHubReport(rep, words) }))
       .catch((err) => setDry({ def, report: dryRun(def, agents, words), error: automationErrorText(t, err) }));
   };
 
@@ -149,6 +149,7 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
               <Select value={d.node} onChange={(e) => setD({ ...d, node: e.target.value })} options={[{ value: "all", label: t("automations.editor.allNodes") }, ...options(d.node)]} />
             </Field>
           </FormGrid>
+          {!triggerAvailable(d.trigger.kind) && <Availability state="unavailable" reason={t("automations.triggerUnavailable")} />}
           {d.trigger.kind === "schedule.cron" && (
             <Field label={t("automations.editor.cron")} hint={t("automations.editor.cronHint")} error={err("cron", "automations.editor.err.cron")}>
               <Input mono value={d.trigger.param} onChange={(e) => setD({ ...d, trigger: { ...d.trigger, param: e.target.value } })} autoComplete="off" spellCheck={false} />
@@ -193,7 +194,7 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
           <EditorBar
             label={t("automations.editor.requires")}
             action={
-              <Button variant="action" onClick={() => setD({ ...d, requires: [...d.requires, blankRequire(firstNode)] })}>
+              <Button variant="action" disabled={d.requires.length >= MAX_ITEMS} onClick={() => setD({ ...d, requires: [...d.requires, blankRequire(firstNode)] })}>
                 + {t("automations.editor.addRequire")}
               </Button>
             }
@@ -222,18 +223,21 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
               <Field label={t("automations.editor.whenOff")} hint={t("automations.editor.whenOffHint")}>
                 <Select value={q.whenOff} onChange={(e) => setRequire(i, { whenOff: e.target.value as RequireDef["whenOff"] })} options={POLICIES.map((p) => ({ value: p.id, label: t(p.label) }))} />
               </Field>
+              {(q.kind === "container" || q.kind === "service") && <Hint>{t("automations.editor.requireUnchecked")}</Hint>}
             </StepCard>
           ))}
 
           <EditorBar
             label={t("automations.editor.actions")}
             action={
-              <Button variant="action" onClick={() => setD({ ...d, actions: [...d.actions, blankAction()] })}>
+              <Button variant="action" disabled={d.actions.length >= MAX_ITEMS} onClick={() => setD({ ...d, actions: [...d.actions, blankAction()] })}>
                 + {t("automations.editor.addAction")}
               </Button>
             }
           />
           {tried && d.actions.length === 0 && <Notice kind="error">{t("automations.editor.err.actions")}</Notice>}
+          {tried && bad.includes("count") && <Notice kind="error">{t("automations.editor.err.count")}</Notice>}
+          {tried && bad.includes("length") && <Notice kind="error">{t("automations.editor.err.length")}</Notice>}
           {d.actions.map((x, i) => {
             const o = actionOption(x.kind);
             return (
@@ -330,7 +334,7 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
               }
             />
             <Hint>{t("automations.dry.note")}</Hint>
-            {dry?.def === d && <DryRunReport run={dry.report} fromHub={dry.fromHub} error={dry.error} />}
+            {dry?.def === d && <DryRunReport run={dry.report} error={dry.error} />}
           </EditorPanel>
 
           <EditorPanel>
@@ -338,7 +342,7 @@ export function AutomationEditor({ draft: initial, isNew, busy, error, onSave, o
             <FactList
               prose
               items={[
-                { key: "status", name: t("automations.gate.status"), value: d.enabled ? t("automations.gate.statusEnabled") : t("automations.gate.statusDraft") },
+                { key: "status", name: t("automations.gate.status"), value: d.enabled ? t("automations.gate.statusEnabled") : t(triggerAvailable(d.trigger.kind) ? "automations.gate.statusDraft" : "automations.triggerUnavailable") },
                 { key: "stepup", name: t("automations.gate.stepUp"), value: t("automations.gate.stepUpValue") },
                 { key: "audit", name: t("automations.gate.audit"), value: t("automations.gate.auditValue") },
                 { key: "perm", name: t("automations.gate.permissions"), value: permissions.length === 0 ? t("automations.gate.permissionsNone") : t("automations.gate.permissionsValue", { list: permissions.join(", ") }) },

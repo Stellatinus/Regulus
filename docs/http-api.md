@@ -11,7 +11,7 @@ A script or a cron job uses an [API token](api-tokens.md): `Authorization: Beare
 
 ## Automations (#1167)
 
-Drafts of the [version 1 automation model](automations-designer.md#the-model-version-1). The editor uses this API (#1172). A draft is always stored with `enabled: false`.
+The [version 1 automation model](automations-designer.md#the-model-version-1). The hub runs the enabled ones (#1168); the editor uses it (#1172). A saved definition is always stored with `enabled: false`: only `enable` turns it on.
 
 | Route | Needs | Answer |
 |---|---|---|
@@ -19,7 +19,11 @@ Drafts of the [version 1 automation model](automations-designer.md#the-model-ver
 | `GET /api/automations/{id}` | `automations.read` | one of the above; `404` when there is none |
 | `POST /api/automations` | `automations.manage` | creates the definition of the body (JSON or YAML, sent as `application/json`); `409` `automation_exists`, or `too_many_automations` at 256 |
 | `PUT /api/automations/{id}` | `automations.manage` | replaces it (the path's id wins); `404` `automation_not_found` |
-| `DELETE /api/automations/{id}` | `automations.manage` | `{deleted: id}`; `404` |
+| `DELETE /api/automations/{id}` | `automations.manage` | `{deleted: id}`; `404`. The history of runs goes with it |
+| `POST /api/automations/{id}/enable` | `automations.manage`, step-up | the record; optional body `{updated_at}` of the record looked at. `403` `enable_permission_denied` (the caller lacks a permission an action needs), `409` `automation_changed`, `trigger_not_available`, `owner_unavailable` |
+| `POST /api/automations/{id}/disable` | `automations.manage` | the record |
+| `POST /api/automations/{id}/dry-run` | `automations.read` | `{checks, plan, runnable}`; nothing is executed |
+| `GET /api/automations/{id}/runs` | `automations.read` | `{runs}`, newest first, at most 200 and 90 days |
 
 `owner` is who saved the draft last. An invalid definition is `400` with `{code, error, errors: [{code, field, message}]}`; a body over 64 KiB is `413`. **API tokens can read but never write**: `POST`, `PUT` and `DELETE` answer `403` `not_available_to_tokens`, whatever the token holds. The audit log records `automation_saved` with the names of the fields changed, and `automation_deleted`; never a value (SEC-12).
 

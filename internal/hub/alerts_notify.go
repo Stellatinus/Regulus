@@ -51,12 +51,12 @@ var conditionTitle = map[string]map[alerts.Condition]string{
 	notify.LangEN: {
 		alerts.AgentOffline: "Server offline", alerts.DiskFull: "Disk full", alerts.MemoryHigh: "Memory high", alerts.CPUHigh: "CPU high",
 		alerts.CertificateEnding: "Certificate ending", alerts.UpdateFailed: "Update failed", alerts.HubLockLost: "Active hub changed",
-		alerts.UnitsBehind: "Units left behind by an update",
+		alerts.UnitsBehind: "Units left behind by an update", alerts.RestoreFailed: "Automation could not stop what it started",
 	},
 	notify.LangIT: {
 		alerts.AgentOffline: "Server non raggiungibile", alerts.DiskFull: "Disco pieno", alerts.MemoryHigh: "Memoria alta", alerts.CPUHigh: "CPU alta",
 		alerts.CertificateEnding: "Certificato in scadenza", alerts.UpdateFailed: "Aggiornamento non riuscito", alerts.HubLockLost: "Hub attivo cambiato",
-		alerts.UnitsBehind: "Unità non aggiornate",
+		alerts.UnitsBehind: "Unità non aggiornate", alerts.RestoreFailed: "Automazione: arresto non riuscito",
 	},
 }
 
@@ -116,6 +116,8 @@ func alertText(lang string, c alerts.Change) notify.Text {
 		line(fmt.Sprintf(pick("These units are not the ones of this version: %s", "Queste unità non sono quelle di questa versione: %s"), a.Args["units"]))
 		line(pick("Run on that machine:", "Esegui su quella macchina:"))
 		line(a.Args["command"])
+	case alerts.RestoreFailed:
+		line(fmt.Sprintf(pick("The automation %s started %s on %s and could not stop it again: it may still be running.", "L'automazione %s ha avviato %s su %s e non è riuscita a fermarlo: potrebbe essere ancora in esecuzione."), a.Args["automation"], a.Args["name"], a.Args["server"]))
 	case alerts.HubLockLost:
 		line(pick("Another hub holds the active-hub lock: this one stopped its timers.", "Un altro hub ha il lock dell'hub attivo: questo ha fermato i suoi timer."))
 	}
