@@ -154,14 +154,35 @@ The maintainer decided on 2026-11-29 that an administrator can choose **which ap
 
 ## How the hub and an app talk (#731)
 
-**Agreed on 2026-12-14, not built.** The rule of the first phases, "an app is isolated from the hub", is dropped; the Docker socket stays closed. The full design is [the decision](decisions/ecosystem/apps/0731-app-hub-channel-and-automatic-ntfy-setup.md); this is what a reader of this page needs.
+**Agreed on 2026-12-14; only the hub side of the app API is built ([below](#the-app-api-of-the-hub-1103)), and no app can use it yet.** The rule of the first phases, "an app is isolated from the hub", is dropped; the Docker socket stays closed. The full design is [the decision](decisions/ecosystem/apps/0731-app-hub-channel-and-automatic-ntfy-setup.md); this is what a reader of this page needs.
 
 - **App to hub: the app API.** Health, log lines, notifications and events, over HTTPS, with a **random per-app token** that the hub makes at install, stores only as a hash and can revoke. The token names one app and reaches only these operations. The notification operation is the publishing door of #729 and the call of #717.
 - **Hub to app: the declared address.** The manifest names a health address and a settings address on the container network; the hub calls them with a secret that only the hub holds. The lifecycle (start, stop, recreate, remove, move, restore) never goes through the app: it is the closed list of the root helper.
 - **Nodes dial out.** The hub never connects to a node: for an app on another node the call travels over the agent's own connection.
 - **The socket stays closed.** Listing and inspecting containers (name, image, published ports, labels) is a read-only operation of the root helper. An app that does not know Regulus is integrated by a **manifest description** matched by its image and by that inspection; without a description it is shown, not managed.
 - **Settings** come from a schema in the manifest (#746); the hub stores the values, pushes them to the app, and the administrator suggests defaults at install.
-- **Not verified, not built.** Until the implementation issues are done an app is seen only through the container manager and the hub knows nothing of its health beyond the container's own check.
+- **Not verified, not usable.** Until the implementation issues are done an app is seen only through the container manager and the hub knows nothing of its health beyond the container's own check.
+
+### The app API of the hub (#1103)
+
+**What is missing first.** Nothing issues tokens yet: installing an app gives it no token and no certificate file, so **no app can call this API**. There is no agent-side client either: the hub accepts a relayed call, and no agent makes one. No screen shows what an app reports, notifications are delivered nowhere, and none of this has run on a real system.
+
+The calls are `POST /api/app/v1/<operation>` with `Authorization: Bearer rgl_app_…` and a JSON body:
+
+| Operation | Body | Bounds |
+|---|---|---|
+| `health` | `status` (`ok`, `degraded`, `unhealthy`), `message` | message cut at 512 bytes |
+| `logs` | `lines` (1 to 100) | body 16 KiB; a line cut at 1 KiB; 500 lines and 64 KiB kept per app, the oldest discarded |
+| `notifications` | `title`, `body`, `severity` (empty, `info`, `warning`, `critical`) | title cut at 200 bytes, body at 2 KiB. **Answers 503**: no delivery exists |
+| `events` | `kind` (at most 64 bytes), `message` | message cut at 1 KiB; 200 events and 64 KiB kept per app |
+
+- A cut is on a character boundary and the answer says it (`truncated`, or `truncated_lines` and `discarded` for logs).
+- One app has 60 calls a minute over all operations; the hub follows at most 1024 apps and refuses a newcomer over that.
+- **HTTPS only**, except from the hub's machine itself (loopback) or through a trusted proxy that reports HTTPS. A container reaches the hub from a bridge address, not loopback, so with the default plain HTTP dashboard it is refused.
+- A token names **one app on one node**. It is stored as a hash, replicated to a redundant hub, replaced when issued again, deleted when its node is revoked or forgotten.
+- **From another node** the agent relays the call over its own mTLS connection (`AgentService.RelayAppCall`, ARCH-5); the hub accepts only a token of that agent's node.
+- **What is reported is kept in the hub's memory only**: a restart or a failover starts empty, and a new or revoked token drops what the old one reported.
+- **An existing installation** gets the table and the API with the hub's update (the migration runs at start). The files of the token are not brought to a node by anything yet.
 
 ## Redundancy and backup
 

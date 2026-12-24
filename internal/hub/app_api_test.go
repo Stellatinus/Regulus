@@ -55,6 +55,7 @@ func TestAppAPITokenHealthLogsNotificationsEventsAndRelay(t *testing.T) {
 	// 1. Wrong token is refused with 401.
 	req := httptest.NewRequest(http.MethodPost, "/api/app/v1/health", bytes.NewBufferString(`{"status":"ok"}`))
 	req.Header.Set("Authorization", "Bearer wrong")
+	req.RemoteAddr = "127.0.0.1:1234"
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusUnauthorized {
@@ -66,6 +67,7 @@ func TestAppAPITokenHealthLogsNotificationsEventsAndRelay(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, path, bytes.NewBufferString(body))
 		r.Header.Set("Authorization", "Bearer "+tok)
 		r.Header.Set("Content-Type", "application/json")
+		r.RemoteAddr = "127.0.0.1:1234"
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		return w

@@ -11,3 +11,5 @@ CREATE TABLE app_tokens (
     revoked_at TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (app_id, node_id)
 );
+
+CREATE UNIQUE INDEX app_tokens_token_hash ON app_tokens (token_hash);

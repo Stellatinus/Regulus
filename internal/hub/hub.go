@@ -519,7 +519,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.appTokens = apps.NewTokenStore(db, store.Read)
 	h.appAPI = newAppAPIState()
-	appHandler := newAppAPIHandler(h.appTokens, h.appAPI, h.demoted.Load)
+	h.appTokens.OnChange(h.appAPI.purge)
+	// Only the relay uses this handler, so it needs no rule for plain HTTP.
+	appHandler := newAppAPIHandler(h.appTokens, h.appAPI, h.demoted.Load, nil)
 	h.agents.appRelay = func(ctx context.Context, req *agentv1.AppRelayRequest) (*agentv1.AppRelayResponse, error) {
 		return relayAppRequest(ctx, appHandler, req)
 	}
@@ -1176,7 +1178,11 @@ func NewHandler(d Deps) http.Handler {
 		protected = d.Auth.Require(api)
 	}
 	if d.AppTokenVerifier != nil && d.AppAPI != nil {
-		mux.Handle("/api/app/v1/", newAppAPIHandler(d.AppTokenVerifier, d.AppAPI, d.Demoted))
+		var secure func(*http.Request) bool
+		if a := d.Auth; a != nil {
+			secure = func(r *http.Request) bool { return a.IsHTTPS(r) || a.FromLoopback(r) }
+		}
+		mux.Handle("/api/app/v1/", newAppAPIHandler(d.AppTokenVerifier, d.AppAPI, d.Demoted, secure))
 	}
 	mux.Handle("/api/", protected)
 
