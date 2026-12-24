@@ -90,6 +90,17 @@ A harness that runs **real hubs and agents** (ENG-4) with a network layer that c
 
 [#1088](https://github.com/Stellatinus/Regulus/issues/1088) detection and activation; [#1089](https://github.com/Stellatinus/Regulus/issues/1089) fencing; [#1090](https://github.com/Stellatinus/Regulus/issues/1090) the harness; [#1091](https://github.com/Stellatinus/Regulus/issues/1091) the timing measurement. Existing: [#1069](https://github.com/Stellatinus/Regulus/issues/1069) the term record, [#1071](https://github.com/Stellatinus/Regulus/issues/1071) the hub list, [#1073](https://github.com/Stellatinus/Regulus/issues/1073) the channel, [#1074](https://github.com/Stellatinus/Regulus/issues/1074) signed statements and the term check, [#1078](https://github.com/Stellatinus/Regulus/issues/1078) reconnection, [#1043](https://github.com/Stellatinus/Regulus/issues/1043) the PostgreSQL lock.
 
+## The activation rule in code (#1088)
+
+[`internal/hub/failover.go`](../../../../internal/hub/failover.go) holds the rule of sections 3 and 5 and is **not wired**: no hub runs it, and it has no route, metric or screen. Choices made inside the principles (NODE-2, NODE-6, ENG-6):
+
+- **The redundant hub's own view is never enough**, even when the registry holds no agent (an empty or not yet replicated registry): at least one registered agent must report too (section 2, "none enough alone"). The manual override stays.
+- **No save, no activation:** the new term is saved before anything changes; without a store, or if the write fails, the hub stays standby, for the override too. A fence takes effect even if it cannot be saved.
+- A hub that is already the active one never raises the term again.
+- A decision is audited and notified when its reason changes, not at every evaluation.
+
+Still to do before it is wired: the signed, replay-proof agent report (without it any higher term claimed by one node would fence the hub for good), the channel heartbeat feeding it, the persisted state, the settings, the routes with step-up and audit, the dashboard and metrics (section 7), and the flapping limit of section 6.
+
 ## Not verified
 
-Everything here is design. The keepalive numbers are read from the code, not measured on a failover. No timing has run on a real network, and none on a Raspberry Pi.
+Everything here is design, except the rule above, which has only unit tests. The keepalive numbers are read from the code, not measured on a failover. No timing has run on a real network, and none on a Raspberry Pi.
