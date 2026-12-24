@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -41,6 +42,9 @@ func unpack(r io.Reader, dest, id string, chown func(string) error) error {
 	}
 	defer func() { _ = gz.Close() }()
 	if err := os.Mkdir(dest, 0o755); err != nil {
+		return err
+	}
+	if err := os.Chmod(dest, 0o755); err != nil { // not the umask's
 		return err
 	}
 	mark := func(p string) error {
@@ -80,7 +84,7 @@ func unpack(r io.Reader, dest, id string, chown func(string) error) error {
 		target := filepath.Join(dest, filepath.FromSlash(strings.TrimPrefix(strings.TrimPrefix(name, id), "/")))
 		switch h.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, 0o755); err != nil {
+			if err := mkdirAllReadable(target); err != nil {
 				return err
 			}
 			if err := mark(target); err != nil {
@@ -98,7 +102,7 @@ func unpack(r io.Reader, dest, id string, chown func(string) error) error {
 			if h.Mode&0o111 != 0 {
 				mode = 0o755
 			}
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			if err := mkdirAllReadable(filepath.Dir(target)); err != nil {
 				return err
 			}
 			f, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
@@ -127,6 +131,28 @@ func unpack(r io.Reader, dest, id string, chown func(string) error) error {
 		return fmt.Errorf("the package has no %s/plugin.yaml", id)
 	}
 	return nil
+}
+
+// mkdirAllReadable is os.MkdirAll for a directory the hub's user must read:
+// every directory it creates is 0755 whatever the umask is (the unified root
+// helper runs with UMask=0077, and a umask is process-wide, so it is not
+// changed). A directory that exists is left as it is.
+func mkdirAllReadable(dir string) error {
+	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		return nil
+	}
+	if parent := filepath.Dir(dir); parent != dir {
+		if err := mkdirAllReadable(parent); err != nil {
+			return err
+		}
+	}
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return os.MkdirAll(dir, 0o755) // fails unless it is a directory
+		}
+		return err
+	}
+	return os.Chmod(dir, 0o755)
 }
 
 // cleanEntry checks the name of a tar entry and returns it without a trailing
