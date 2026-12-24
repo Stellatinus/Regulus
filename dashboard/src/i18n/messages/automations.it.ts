@@ -41,6 +41,7 @@ export const automationsIt: Record<keyof typeof automations, string> = {
   "automations.alertCondition.updateFailed": "Un aggiornamento è fallito",
   "automations.alertCondition.hubLockLost": "L'hub ha perso il suo blocco",
   "automations.alertCondition.unitsBehind": "Un aggiornamento ha lasciato indietro delle unità",
+  "automations.alertCondition.restoreFailed": "Un'automazione non è riuscita a fermare ciò che ha avviato",
   "automations.job.any": "Qualsiasi lavoro",
   "automations.job.rollout": "Una distribuzione di aggiornamenti Regulus",
   "automations.job.apt": "Un aggiornamento dei pacchetti",

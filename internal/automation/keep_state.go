@@ -20,6 +20,8 @@ type KeepState struct {
 	Kind         string    `json:"kind"`
 	Name         string    `json:"name"`
 	CreatedAt    time.Time `json:"created_at"`
+	// FailedAt is when stopping it first failed; zero while none did.
+	FailedAt time.Time `json:"failed_at,omitzero"`
 }
 
 // SaveKeepState persists a keep-state entry before starting the required unit.
@@ -47,6 +49,23 @@ func (s *Store) SaveKeepState(ctx context.Context, ks KeepState) (KeepState, err
 	return ks, nil
 }
 
+// MarkKeepStateFailed records that stopping it failed at at.
+func (s *Store) MarkKeepStateFailed(ctx context.Context, id string, at time.Time) error {
+	now := s.now().UTC()
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE automation_keep_state SET failed_at = ? WHERE id = ?`,
+			at.UTC().Format(time.RFC3339Nano), id)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil || n == 0 {
+			return err
+		}
+		return storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "automation_keep_state", map[string]any{"id": id})
+	})
+}
+
 // DeleteKeepState removes a keep-state entry after the requirement has been
 // restored to stopped.
 func (s *Store) DeleteKeepState(ctx context.Context, id string) error {
@@ -67,7 +86,7 @@ func (s *Store) DeleteKeepState(ctx context.Context, id string) error {
 // ListKeepStates returns all pending keep-state entries ordered oldest-first.
 func (s *Store) ListKeepStates(ctx context.Context) ([]KeepState, error) {
 	rows, err := s.read.QueryContext(ctx,
-		`SELECT id, run_id, automation_id, node_id, kind, name, created_at
+		`SELECT id, run_id, automation_id, node_id, kind, name, created_at, failed_at
 		 FROM automation_keep_state ORDER BY created_at ASC, id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("list keep states: %w", err)
@@ -76,11 +95,12 @@ func (s *Store) ListKeepStates(ctx context.Context) ([]KeepState, error) {
 	var out []KeepState
 	for rows.Next() {
 		var ks KeepState
-		var created string
-		if err := rows.Scan(&ks.ID, &ks.RunID, &ks.AutomationID, &ks.NodeID, &ks.Kind, &ks.Name, &created); err != nil {
+		var created, failed string
+		if err := rows.Scan(&ks.ID, &ks.RunID, &ks.AutomationID, &ks.NodeID, &ks.Kind, &ks.Name, &created, &failed); err != nil {
 			return nil, fmt.Errorf("scan keep state: %w", err)
 		}
 		ks.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
+		ks.FailedAt, _ = time.Parse(time.RFC3339Nano, failed)
 		out = append(out, ks)
 	}
 	return out, rows.Err()

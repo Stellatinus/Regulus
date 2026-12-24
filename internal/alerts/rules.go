@@ -21,11 +21,14 @@ const (
 	// UnitsBehind: units of this version that an update did not put on a
 	// machine (#691). Its text is in the args: units and command.
 	UnitsBehind Condition = "units_behind"
+	// RestoreFailed: something an automation started for a run could not be
+	// stopped again (#1169), so it may still be running.
+	RestoreFailed Condition = "automation_restore_failed"
 )
 
 // Conditions lists them in the order of the design.
 func Conditions() []Condition {
-	return []Condition{AgentOffline, DiskFull, MemoryHigh, CPUHigh, CertificateEnding, UpdateFailed, HubLockLost, UnitsBehind}
+	return []Condition{AgentOffline, DiskFull, MemoryHigh, CPUHigh, CertificateEnding, UpdateFailed, HubLockLost, UnitsBehind, RestoreFailed}
 }
 
 // Severity says how urgent an alert is.
@@ -135,5 +138,6 @@ func DefaultRules() []Rule {
 		// At once: the text must be kept even when the machine is put right a
 		// moment later.
 		{Condition: UnitsBehind, Enabled: true, Severity: Warning},
+		{Condition: RestoreFailed, Enabled: true, Severity: Warning},
 	}
 }

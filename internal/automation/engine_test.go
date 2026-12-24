@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,11 @@ func (f fakePerms) UserAllows(_ context.Context, username, permission string) bo
 	return f[username][permission]
 }
 
+func (f fakePerms) UserActive(_ context.Context, username string) bool {
+	_, ok := f[username]
+	return ok
+}
+
 type fakeActions struct {
 	notified []string
 	updated  []string
@@ -43,12 +49,12 @@ func (f *fakeActions) Notify(_ context.Context, name, detail string) error {
 	return nil
 }
 
-func (f *fakeActions) RunNodeUpdates(_ context.Context, nodeID string) error {
+func (f *fakeActions) RunNodeUpdates(_ context.Context, nodeIDs []string, _ bool) (string, error) {
 	if f.failOn == "node.updates" {
-		return errors.New("apt failed")
+		return "", errors.New("apt failed")
 	}
-	f.updated = append(f.updated, nodeID)
-	return nil
+	f.updated = append(f.updated, strings.Join(nodeIDs, ","))
+	return "updates_started", nil
 }
 
 func (f *fakeActions) AppStart(_ context.Context, nodeID, appID string) error {
@@ -111,7 +117,7 @@ func TestMatchCronAndScheduleDeduplication(t *testing.T) {
 
 	actions := &fakeActions{}
 	aud := &fakeAuditor{}
-	eng := NewEngine(EngineDeps{Store: store, Actions: actions, Audit: aud})
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{"alice": {}}, Actions: actions, Audit: aud})
 
 	runs, err := eng.TickSchedule(ctx, ts)
 	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeOK {
@@ -323,6 +329,7 @@ func TestCrossNodeRequirementsAndKeepRecovery(t *testing.T) {
 	eng := NewEngine(EngineDeps{
 		Store:        store,
 		Nodes:        nodes,
+		Perms:        fakePerms{"alice": {auth.PermAppsManage: true}},
 		Actions:      actions,
 		Requirements: reqs,
 		Audit:        aud,
@@ -413,3 +420,237 @@ func TestCrossNodeRequirementsAndKeepRecovery(t *testing.T) {
 	}
 }
 
+func enabledNotify(t *testing.T, store *Store, id, owner string) Record {
+	t.Helper()
+	ctx := context.Background()
+	def := Definition{
+		Version: Version1, ID: id, Name: id, Node: "local",
+		Trigger: Trigger{Kind: "alert.opened", Param: "any"},
+		Actions: []Action{{Kind: "notify", Detail: "d"}},
+	}
+	if _, err := store.Create(ctx, owner, def); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := store.SetEnabled(ctx, id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rec
+}
+
+func TestOwnerGoneIsRefused(t *testing.T) {
+	store := openTestStore(t)
+	enabledNotify(t, store, "a", "gone")
+	actions := &fakeActions{}
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{}, Actions: actions})
+	runs, err := eng.FireAlert(context.Background(), "alert.opened", "disk_full", "1", time.Now())
+	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeRefused || len(actions.notified) != 0 {
+		t.Fatalf("runs = %+v, err = %v, notified = %v", runs, err, actions.notified)
+	}
+}
+
+func TestQueuedRuns(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	rec := enabledNotify(t, store, "a", "alice")
+	actions := &fakeActions{}
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{"alice": {}}, Actions: actions, Queued: true})
+	fire := func() []Run {
+		runs, err := eng.FireAlert(ctx, "alert.opened", "disk_full", "1", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return runs
+	}
+	for range MaxQueuedRuns {
+		if runs := fire(); len(runs) != 0 {
+			t.Fatalf("a queued firing returned %+v", runs)
+		}
+	}
+	if runs := fire(); len(runs) != 1 || runs[0].Steps[0].Code != "queue_full" {
+		t.Fatalf("over the bound: %+v", runs)
+	}
+	if len(actions.notified) != 0 {
+		t.Fatal("ran before Work")
+	}
+	eng.runQueued(ctx, <-eng.queue)
+	if len(actions.notified) != 1 {
+		t.Fatalf("notified = %v", actions.notified)
+	}
+	// Disabled while it waited: nothing runs.
+	if _, err := store.SetEnabled(ctx, rec.Definition.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	eng.runQueued(ctx, <-eng.queue)
+	if len(actions.notified) != 1 {
+		t.Fatalf("a disabled automation ran: %v", actions.notified)
+	}
+}
+
+func TestEnableOnlyWhatWasSeenAndDeleteCleans(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	rec := enabledNotify(t, store, "a", "alice")
+	if _, err := store.Enable(ctx, "a", rec.UpdatedAt.Add(-time.Second)); !errors.Is(err, ErrChanged) {
+		t.Fatalf("Enable of an older version = %v", err)
+	}
+	if _, err := store.ClaimScheduleSlot(ctx, "a", "s"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RecordRun(ctx, Run{AutomationID: "a", Version: 1, Outcome: OutcomeOK}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if runs, err := store.ListRuns(ctx, "a", 0); err != nil || len(runs) != 0 {
+		t.Fatalf("runs after delete = %v, %v", runs, err)
+	}
+	if claimed, err := store.ClaimScheduleSlot(ctx, "a", "s"); err != nil || !claimed {
+		t.Fatalf("slot after delete = %v, %v", claimed, err)
+	}
+}
+
+type midRun struct {
+	fakeActions
+	during func()
+}
+
+func (m *midRun) Notify(context.Context, string, string) error {
+	m.during()
+	return nil
+}
+
+// keepRun returns an enabled automation that keeps local/app:x and an engine
+// for it, owned by alice.
+func keepRun(t *testing.T, reqs RequirementController, actions ActionRunner, perms fakePerms, nodes fakeNodes) (*Engine, *Store, *fakeAuditor) {
+	t.Helper()
+	ctx := context.Background()
+	store := openTestStore(t)
+	def := Definition{
+		Version: Version1, ID: "a", Name: "a", Node: "local",
+		Trigger:  Trigger{Kind: "alert.opened", Param: "any"},
+		Requires: []Requirement{{Node: "local", Kind: "app", Name: "x", WhenOff: "keep"}},
+		Actions:  []Action{{Kind: "notify", Detail: "d"}},
+	}
+	if _, err := store.Create(ctx, "alice", def); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "a", true); err != nil {
+		t.Fatal(err)
+	}
+	aud := &fakeAuditor{}
+	return NewEngine(EngineDeps{Store: store, Nodes: nodes, Perms: perms, Actions: actions, Requirements: reqs, Audit: aud}), store, aud
+}
+
+var (
+	allowedPerms = fakePerms{"alice": {auth.PermAppsManage: true}}
+	localNode    = fakeNodes{{ID: "local", Connected: true}}
+)
+
+func fireKeep(t *testing.T, eng *Engine) Run {
+	t.Helper()
+	runs, err := eng.FireAlert(context.Background(), "alert.opened", "disk_full", "1", time.Now())
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs = %+v, %v", runs, err)
+	}
+	return runs[0]
+}
+
+func TestRecoveryWaitsForTheRunInProgress(t *testing.T) {
+	reqs := &fakeReqs{running: map[string]bool{}}
+	done := make(chan struct{})
+	m := &midRun{}
+	eng, _, _ := keepRun(t, reqs, m, allowedPerms, localNode)
+	m.during = func() {
+		go func() {
+			defer close(done)
+			_ = eng.RestorePendingKeepStates(context.Background())
+		}()
+		select {
+		case <-done:
+			t.Error("recovery did not wait for the run")
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	fireKeep(t, eng)
+	<-done
+	if len(reqs.stopped) != 1 {
+		t.Fatalf("stopped = %v, want once", reqs.stopped)
+	}
+}
+
+func TestRequirementNeedsPermission(t *testing.T) {
+	reqs := &fakeReqs{running: map[string]bool{}}
+	eng, _, _ := keepRun(t, reqs, &fakeActions{}, fakePerms{"alice": {}}, localNode)
+	if run := fireKeep(t, eng); run.Outcome != OutcomeRefused || len(reqs.started) != 0 {
+		t.Fatalf("run = %+v, started = %v", run, reqs.started)
+	}
+}
+
+func TestFailedRestoreIsAuditedOnceAndRetriedLater(t *testing.T) {
+	ctx := context.Background()
+	reqs := &fakeReqs{running: map[string]bool{}, stopErr: true}
+	eng, store, aud := keepRun(t, reqs, &fakeActions{}, allowedPerms, localNode)
+	clock := time.Now()
+	eng.now = func() time.Time { return clock }
+	fireKeep(t, eng)
+	for range 3 {
+		clock = clock.Add(2 * time.Hour)
+		if err := eng.RestorePendingKeepStates(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failures := 0
+	for _, e := range aud.entries {
+		if e.event == "automation_keep_restore_failed" {
+			failures++
+		}
+	}
+	pending, err := store.ListKeepStates(ctx)
+	if err != nil || failures != 1 || len(pending) != 1 || pending[0].FailedAt.IsZero() {
+		t.Fatalf("failures = %d, pending = %+v, %v", failures, pending, err)
+	}
+	reqs.stopErr = false
+	clock = clock.Add(2 * time.Hour)
+	if err := eng.RestorePendingKeepStates(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("pending = %+v, %v", pending, err)
+	}
+}
+
+type failingStart struct {
+	fakeReqs
+	err error
+}
+
+func (f *failingStart) Start(context.Context, Requirement) error { return f.err }
+
+func TestUnknownStartKeepsTheState(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want int
+	}{{errors.New("timeout"), 1}, {ErrNotStarted, 0}} {
+		eng, store, _ := keepRun(t, &failingStart{fakeReqs: fakeReqs{running: map[string]bool{}}, err: c.err}, &fakeActions{}, allowedPerms, localNode)
+		fireKeep(t, eng)
+		if pending, err := store.ListKeepStates(context.Background()); err != nil || len(pending) != c.want {
+			t.Errorf("%v: pending = %+v, %v", c.err, pending, err)
+		}
+	}
+}
+
+type degraded struct{ fakeReqs }
+
+func (d *degraded) Check(context.Context, Requirement) (bool, bool, error) {
+	return false, true, ErrDegraded
+}
+
+func TestDegradedRequirementIsLeftAlone(t *testing.T) {
+	reqs := &degraded{fakeReqs{running: map[string]bool{}}}
+	eng, _, _ := keepRun(t, reqs, &fakeActions{}, allowedPerms, localNode)
+	if run := fireKeep(t, eng); run.Outcome != OutcomeFailed || len(reqs.started)+len(reqs.stopped) != 0 {
+		t.Fatalf("run = %+v, started = %v, stopped = %v", run, reqs.started, reqs.stopped)
+	}
+}

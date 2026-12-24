@@ -21,6 +21,7 @@ type AutomationStore interface {
 	Update(ctx context.Context, owner string, def automation.Definition) (automation.Record, []string, error)
 	Delete(ctx context.Context, id string) error
 	SetEnabled(ctx context.Context, id string, enabled bool) (automation.Record, error)
+	Enable(ctx context.Context, id string, seen time.Time) (automation.Record, error)
 	ListRuns(ctx context.Context, automationID string, limit int) ([]automation.Run, error)
 }
 
@@ -195,22 +196,16 @@ func (a automationsAPI) setEnabled(w http.ResponseWriter, r *http.Request, enabl
 		return
 	}
 	id := r.PathValue("id")
-	if enabled && a.engine != nil {
-		existing, err := a.store.Get(r.Context(), id)
-		if errors.Is(err, automation.ErrNotFound) {
-			writeAutomationError(w, http.StatusNotFound, "automation_not_found", automation.ErrNotFound.Error())
+	var rec automation.Record
+	var err error
+	if enabled {
+		var ok bool
+		if rec, ok = a.enableChecked(w, r, id); !ok {
 			return
 		}
-		if err != nil {
-			http.Error(w, "could not read automation", http.StatusInternalServerError)
-			return
-		}
-		if err := a.engine.CheckRequirements(r.Context(), existing.Definition); err != nil {
-			writeAutomationError(w, http.StatusConflict, "requirement_check_failed", err.Error())
-			return
-		}
+	} else {
+		rec, err = a.store.SetEnabled(r.Context(), id, false)
 	}
-	rec, err := a.store.SetEnabled(r.Context(), id, enabled)
 	if errors.Is(err, automation.ErrNotFound) {
 		writeAutomationError(w, http.StatusNotFound, "automation_not_found", automation.ErrNotFound.Error())
 		return
@@ -235,6 +230,67 @@ func (a automationsAPI) setEnabled(w http.ResponseWriter, r *http.Request, enabl
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(rec)
+}
+
+// enableChecked enables the automation after checking what enabling it
+// approves (SEC-4, SEC-5): it answers the request itself when it refuses. The
+// body may name the updated_at of the record the person looked at.
+func (a automationsAPI) enableChecked(w http.ResponseWriter, r *http.Request, id string) (automation.Record, bool) {
+	var none automation.Record
+	var body struct {
+		UpdatedAt *time.Time `json:"updated_at"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4<<10)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		writeAutomationError(w, http.StatusBadRequest, "invalid_json", "the request body is not valid JSON")
+		return none, false
+	}
+	fail := func(err error) (automation.Record, bool) {
+		switch {
+		case errors.Is(err, automation.ErrNotFound):
+			writeAutomationError(w, http.StatusNotFound, "automation_not_found", automation.ErrNotFound.Error())
+		case errors.Is(err, automation.ErrChanged):
+			writeAutomationError(w, http.StatusConflict, "automation_changed", automation.ErrChanged.Error())
+		default:
+			http.Error(w, "could not update automation state", http.StatusInternalServerError)
+		}
+		return none, false
+	}
+	existing, err := a.store.Get(r.Context(), id)
+	if err != nil {
+		return fail(err)
+	}
+	if body.UpdatedAt != nil && !body.UpdatedAt.Equal(existing.UpdatedAt) {
+		return fail(automation.ErrChanged)
+	}
+	def := existing.Definition
+	if !automation.TriggerAvailable(def.Trigger) {
+		writeAutomationError(w, http.StatusConflict, "trigger_not_available", "this hub has no source for the trigger "+def.Trigger.Kind)
+		return none, false
+	}
+	// Nobody enables what they could not do by hand.
+	if u, ok := auth.UserFrom(r.Context()); ok {
+		for _, p := range automation.RequiredPermissions(def) {
+			if !u.Can(p) {
+				writeAutomationError(w, http.StatusForbidden, "enable_permission_denied", "enabling this automation needs the permission "+p)
+				return none, false
+			}
+		}
+		if a.engine != nil && !a.engine.OwnerActive(r.Context(), existing.Owner) {
+			writeAutomationError(w, http.StatusConflict, "owner_unavailable", "the account that saved this automation is gone or disabled: save it again")
+			return none, false
+		}
+	}
+	if a.engine != nil {
+		if err := a.engine.CheckRequirements(r.Context(), def); err != nil {
+			writeAutomationError(w, http.StatusConflict, "requirement_check_failed", err.Error())
+			return none, false
+		}
+	}
+	rec, err := a.store.Enable(r.Context(), id, existing.UpdatedAt)
+	if err != nil {
+		return fail(err)
+	}
+	return rec, true
 }
 
 func (a automationsAPI) dryRun(w http.ResponseWriter, r *http.Request) {

@@ -9,5 +9,6 @@ CREATE TABLE automation_keep_state (
     node_id       TEXT NOT NULL,
     kind          TEXT NOT NULL,
     name          TEXT NOT NULL,
-    created_at    TEXT NOT NULL
+    created_at    TEXT NOT NULL,
+    failed_at     TEXT NOT NULL DEFAULT ''
 ) STRICT;

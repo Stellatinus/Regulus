@@ -1,6 +1,6 @@
 # Automation designer
 
-**Status: the editor is built and locked (alpha). The hub has the version 1 model, its validator and an API that stores drafts (#1167); the runtime, and the editor on that API, are design (#476, #803, #1168).** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
+**Status: the editor is built and locked (alpha). The hub has the version 1 model, its validator and an API that stores drafts (#1167); the hub runs enabled automations (#1168, not run on a real machine); the editor on that API is design (#476, #803).** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
 
 ## What exists today, and what does not
 
@@ -95,6 +95,18 @@ The check is made **when the automation is enabled** and **again each time it ru
 **Deliberately not offered:** a restart or shut down of a machine and a distribution upgrade (Regulus never reboots or upgrades a distribution on its own: UPD-8; `servers.power` stays a person's act), any command typed by a person (ARCH-4), changes to users, roles, tokens or exposure (SEC-4), and anything in a place Regulus did not create (ECO-5). An action is added only by a change of the core that names its permission and its place in this table.
 
 ## Password check, permissions and approval
+
+How the hub does it today (#1168):
+
+- **Enabling** checks that the person holds every permission the actions need, that the account that saved the automation (its **owner**, whose rights each run uses) exists and is enabled, and, when the request names the `updated_at` looked at, that nothing was saved since.
+- A run whose owner is gone or disabled is **refused** (`owner_unavailable`), `notify` included.
+- **Requirements** (#1169): an `app` requirement needs `apps.manage`, at enable and of the owner at each run, and nothing is started unless all are allowed. An app that is `partial` or `unhealthy` is neither off nor stopped by `keep`: the step fails (`requirement_degraded`). A pure hub refuses to start an app on itself.
+- **Restoring `keep`:** the state is stored before the start and forgotten only when the stop worked, or the start surely never happened. A failed stop is audited once (`automation_keep_restore_failed`), opens the alert `automation_restore_failed`, and is tried again, later each time, up to every hour. A server removed from Regulus is given up (`automation_keep_restore_abandoned`).
+- **`event.app_update_available` has no source yet** (the hub computes available app updates only when the Apps page is read), so it can be saved and not enabled (`trigger_not_available`).
+- **`event.job_finished`** fires when a package run (`apt`), a rollout or a kept backup (`backup`) ends. A package run that an automation started fires nothing, so an automation cannot feed itself.
+- **`node.updates`** is one package run for all its servers, with the checks of a run by hand: lists older than one hour fail the step (`apt_lists_stale`; automations do not refresh them). The step says `updates_started`: the run goes on after the automation's, and its end is in the audit log.
+- Triggers only **queue** a run; one worker executes them in order, and a run disabled or saved again while it waited is skipped (`automation_changed`). At most 64 wait; over that the firing is refused (`queue_full`). Runs still queued when the hub stops are not executed and leave no record.
+
 
 - **Enabling an automation, and every modification of an enabled one, needs a recent proof of the password (step-up)**, and never passes with an API token (SEC-4, SEC-5; maintainer, 2026-12-14). Reading a list and running a dry run do not.
 - **Every action** also needs the permission of the same action done by hand, held by the automation's **owner** at the time of each run (SEC-5): an owner who loses a permission makes its automations fail at that step, they do not keep working with the old right.

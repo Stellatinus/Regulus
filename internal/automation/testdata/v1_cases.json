@@ -14,5 +14,5 @@
     "valid": ["00:00", "03:00", "23:59"],
     "invalid": ["", "24:00", "12:60", "3:00", "+1:00", "-0:00", "01:+5", "0300", "03:00 "]
   },
-  "alertConditions": ["agent_offline", "disk_full", "memory_high", "cpu_high", "certificate_ending", "update_failed", "hub_lock_lost", "units_behind"]
+  "alertConditions": ["agent_offline", "disk_full", "memory_high", "cpu_high", "certificate_ending", "update_failed", "hub_lock_lost", "units_behind", "automation_restore_failed"]
 }

@@ -131,9 +131,9 @@ type Hub struct {
 	// pluginPinsMu serializes the pins setting (#517).
 	pluginPinsMu sync.Mutex
 	// apps is the Apps page's service (internal/apps).
-	apps        *apps.Service
-	appTokens   *apps.TokenStore
-	appAPI      *appAPIState
+	apps             *apps.Service
+	appTokens        *apps.TokenStore
+	appAPI           *appAPIState
 	automations      *automation.Store
 	automationEngine *automation.Engine
 	// appsOps is the state of the runtime install of each node (#796), shared

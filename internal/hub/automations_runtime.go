@@ -2,10 +2,13 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/automation"
 )
 
@@ -20,8 +23,9 @@ func (h *Hub) initAutomationEngine() {
 		Nodes:        hubAutomationNodes{h: h},
 		Perms:        h.auth,
 		Actions:      hubAutomationActions{h: h},
-		Requirements: hubAutomationRequirements{h: h},
 		Audit:        hubAutomationAuditor{h: h},
+		Queued:       true,
+		Requirements: hubAutomationRequirements{h: h},
 	})
 }
 
@@ -29,9 +33,13 @@ func (h *Hub) runAutomations(ctx context.Context) {
 	if h.automationEngine == nil {
 		return
 	}
-	if !h.demoted.Load() {
-		_ = h.automationEngine.RestorePendingKeepStates(ctx)
-	}
+	var work sync.WaitGroup
+	work.Add(1)
+	go func() {
+		defer work.Done()
+		h.automationEngine.Work(ctx)
+	}()
+	defer work.Wait()
 	tick := time.NewTicker(automationTickEvery)
 	defer tick.Stop()
 	for {
@@ -42,23 +50,33 @@ func (h *Hub) runAutomations(ctx context.Context) {
 			if h.demoted.Load() {
 				continue
 			}
-			_ = h.automationEngine.RestorePendingKeepStates(ctx)
 			_, _ = h.automationEngine.TickSchedule(ctx, now)
 		}
 	}
 }
 
-func (h *Hub) fireAutomationAlert(ctx context.Context, kind, condition, ref string) {
+// automationFireTimeout bounds matching and queuing the runs of one event.
+const automationFireTimeout = 10 * time.Second
+
+// fireAutomationAlert and fireAutomationEvent only queue the runs, so the
+// source of the event is never held up. They have a context of their own: the
+// run that just ended may have been stopped.
+func (h *Hub) fireAutomationAlert(kind, condition, ref string) {
 	if h.automationEngine == nil || h.demoted.Load() {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), automationFireTimeout)
+	defer cancel()
 	_, _ = h.automationEngine.FireAlert(ctx, kind, condition, ref, time.Now())
 }
 
-func (h *Hub) fireAutomationEvent(ctx context.Context, kind, param, ref string) {
+// fireAutomationEvent is fireAutomationAlert for a system event.
+func (h *Hub) fireAutomationEvent(kind, param, ref string) {
 	if h.automationEngine == nil || h.demoted.Load() {
 		return
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), automationFireTimeout)
+	defer cancel()
 	_, _ = h.automationEngine.FireEvent(ctx, kind, param, ref, time.Now())
 }
 
@@ -124,12 +142,38 @@ func (a hubAutomationActions) Notify(_ context.Context, automationName, detail s
 	return nil
 }
 
-func (a hubAutomationActions) RunNodeUpdates(ctx context.Context, nodeID string) error {
-	_, err := a.h.StartAptApply(ctx, "automation", AptApplyOptions{Agents: []string{nodeID}, Scope: "all"})
-	return err
+func (a hubAutomationActions) RunNodeUpdates(ctx context.Context, nodeIDs []string, all bool) (string, error) {
+	if all {
+		var can []string
+		for _, id := range nodeIDs {
+			if info, ok := a.h.agentInfo(id); ok && !info.UpdateOnly && info.Apt.GetSupported() {
+				can = append(can, id)
+			}
+		}
+		if nodeIDs = can; len(nodeIDs) == 0 {
+			return "nothing_to_upgrade", nil
+		}
+	}
+	// Enabling, with its step-up, is the administrator's yes. The other checks
+	// of an upgrade by hand apply, fresh package lists included.
+	_, err := a.h.StartAptApply(ctx, "automation", AptApplyOptions{Agents: nodeIDs, Scope: AptScopeAll, Confirm: true, fromAutomation: true})
+	var stale *AptRefreshError
+	switch {
+	case errors.Is(err, ErrAptNothing):
+		return "nothing_to_upgrade", nil
+	case errors.As(err, &stale):
+		return "apt_lists_stale", err
+	case err != nil:
+		return "", err
+	}
+	return "updates_started", nil
 }
 
 func (a hubAutomationActions) AppStart(ctx context.Context, nodeID, appID string) error {
+	// The same refusal as by hand (NODE-1).
+	if err := a.h.CheckApp(nodeID); err != nil {
+		return err
+	}
 	mgr, err := a.h.AppsFor(ctx, nodeID)
 	if err != nil {
 		return err
@@ -177,9 +221,19 @@ func (r hubAutomationRequirements) Check(ctx context.Context, req automation.Req
 		}
 		ov := mgr.Overview(ctx)
 		for _, a := range ov.Apps {
-			if a.ID == req.Name {
-				return a.Status == "running", true, nil
+			if a.ID != req.Name {
+				continue
 			}
+			switch a.Status {
+			case "running":
+				return true, true, nil
+			case "stopped", "missing":
+				return false, true, nil
+			case "partial", "unhealthy":
+				// On, and not as it should be: neither off nor to be stopped.
+				return false, true, automation.ErrDegraded
+			}
+			return false, false, nil
 		}
 		return false, false, fmt.Errorf("app %q not found on %q", req.Name, req.Node)
 	case "plugin":
@@ -202,14 +256,25 @@ func (r hubAutomationRequirements) Check(ctx context.Context, req automation.Req
 func (r hubAutomationRequirements) Start(ctx context.Context, req automation.Requirement) error {
 	switch req.Kind {
 	case "app":
+		// The same refusal as by hand (NODE-1).
+		if err := r.h.CheckApp(req.Node); err != nil {
+			return fmt.Errorf("%w: %w", automation.ErrNotStarted, err)
+		}
 		mgr, err := r.h.AppsFor(ctx, req.Node)
 		if err != nil {
-			return err
+			return fmt.Errorf("%w: %w", automation.ErrNotStarted, err)
 		}
 		_, err = mgr.Start(ctx, "automation", req.Name)
+		// These are refused before anything is asked of the helper. Any other
+		// failure (a timeout, a lost connection) may still have started it.
+		for _, code := range []string{apps.ErrNodeTooOld, apps.ErrHelperMissing, apps.ErrNotFound} {
+			if apps.IsCode(err, code) {
+				return fmt.Errorf("%w: %w", automation.ErrNotStarted, err)
+			}
+		}
 		return err
 	default:
-		return fmt.Errorf("starting requirement kind %q is not supported", req.Kind)
+		return fmt.Errorf("%w: starting requirement kind %q is not supported", automation.ErrNotStarted, req.Kind)
 	}
 }
 
