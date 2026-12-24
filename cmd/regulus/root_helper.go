@@ -81,13 +81,13 @@ func runRootHelper(args []string) int {
 		RunDir:      filepath.Join(*hubDataDir, "plugins-run"),
 		CoreVersion: version,
 	})
-	store.RegisterHelperOps(srv, &store.Applier{
-		DataDir:    *hubDataDir,
-		StateDir:   *stateDir,
-		PluginsDir: *pluginsDir,
-		Verifier:   store.SigstoreVerifier{Trust: update.PublicTrust(filepath.Join(*stateDir, "tuf"))},
-		Version:    version,
-	})
+	store.RegisterHelperOps(srv, pluginHelper{
+		configFile: "/etc/regulus/config.yaml",
+		envFile:    "/etc/regulus/regulus.env",
+		dataDir:    *hubDataDir,
+		pluginsDir: *pluginsDir,
+		stateDir:   *stateDir,
+	}.config())
 	avHub := &store.AppVerifier{
 		DataDir:  *hubDataDir,
 		StateDir: *stateDir,

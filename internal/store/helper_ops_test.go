@@ -19,7 +19,12 @@ func TestUnifiedRootHelperPluginInstallUpdateRollbackRemove(t *testing.T) {
 		SocketPath:  sock,
 		AllowedUIDs: []uint32{uint32(os.Getuid())},
 	})
-	RegisterHelperOps(srv, e.app)
+	RegisterHelperOps(srv, HelperConfig{
+		Settings: func() (HelperSettings, error) {
+			return HelperSettings{DataDir: e.data, PluginsDir: e.plugins, Sources: e.app.Sources}, nil
+		},
+		StateDir: t.TempDir(), Verifier: e.ver, OwnerUID: os.Getuid(), Now: e.app.Now,
+	})
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

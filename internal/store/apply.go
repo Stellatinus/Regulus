@@ -230,7 +230,7 @@ func (a *Applier) checkPluginsDir() *applyError {
 	if a.PluginsDir == "" {
 		return fail(CodePluginsDir, "plugins_dir is not set")
 	}
-	if err := os.MkdirAll(a.PluginsDir, 0o755); err != nil {
+	if err := mkdirAllReadable(a.PluginsDir); err != nil {
 		return failErr(CodePluginsDir, err, "the plugins directory cannot be created")
 	}
 	info, err := os.Lstat(a.PluginsDir)
@@ -400,7 +400,7 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 	}
 
 	// Put it in place: <id>/<version>, then the link, then the record.
-	if err := os.MkdirAll(pdir, 0o755); err != nil {
+	if err := mkdirAllReadable(pdir); err != nil {
 		return from, failErr(CodeInternal, err, "cannot create %s", pdir)
 	}
 	if err := a.mark(pdir); err != nil {
