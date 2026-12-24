@@ -1,0 +1,350 @@
+package hub
+
+import (
+	"context"
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/noderole"
+)
+
+const (
+	failoverStateFileName = "failover-state.json"
+	maxFailoverStateFile  = 64 << 10
+	maxReportClockSkew    = 2 * time.Minute
+)
+
+// LoadFailoverState reads failover-state.json from dataDir. If the file does
+// not exist, it returns a zero FailoverState and nil error. Unknown JSON fields
+// are ignored (UPD-4).
+func LoadFailoverState(dataDir string) (FailoverState, error) {
+	if dataDir == "" {
+		return FailoverState{}, nil
+	}
+	path := filepath.Join(dataDir, failoverStateFileName)
+	f, err := os.Open(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return FailoverState{}, nil
+		}
+		return FailoverState{}, fmt.Errorf("open failover state: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxFailoverStateFile+1))
+	if err != nil {
+		return FailoverState{}, fmt.Errorf("read failover state: %w", err)
+	}
+	if len(data) > maxFailoverStateFile {
+		return FailoverState{}, errors.New("failover state file exceeds size limit")
+	}
+	var st FailoverState
+	if err := json.Unmarshal(data, &st); err != nil {
+		return FailoverState{}, fmt.Errorf("decode failover state: %w", err)
+	}
+	return st, nil
+}
+
+// SaveFailoverState atomically writes st to failover-state.json in dataDir.
+func SaveFailoverState(dataDir string, st FailoverState) error {
+	if dataDir == "" {
+		return errors.New("data_dir is required to save failover state")
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return fmt.Errorf("create data_dir: %w", err)
+	}
+	data, err := json.MarshalIndent(st, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode failover state: %w", err)
+	}
+	data = append(data, '\n')
+	tmp, err := os.CreateTemp(dataDir, failoverStateFileName+".tmp.*")
+	if err != nil {
+		return fmt.Errorf("create temp failover state: %w", err)
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("write temp failover state: %w", err)
+	}
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("chmod temp failover state: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("sync temp failover state: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close temp failover state: %w", err)
+	}
+	dst := filepath.Join(dataDir, failoverStateFileName)
+	if err := os.Rename(tmpPath, dst); err != nil {
+		return fmt.Errorf("rename failover state: %w", err)
+	}
+	cleanup = false
+	return nil
+}
+
+// SignedFailoverReport is an authenticated, replay-proof report from an agent
+// stating that it cannot reach the active hub (#1088, decision 0108).
+type SignedFailoverReport struct {
+	AgentID       string `json:"agent_id"`
+	Term          uint64 `json:"term"`
+	ObservedHubID string `json:"observed_hub_id"`
+	TimestampUnix int64  `json:"timestamp_unix"`
+	Nonce         string `json:"nonce"`
+	Signature     []byte `json:"signature"`
+}
+
+// CanonicalPayload returns the domain-separated bytes signed by the agent.
+func (r SignedFailoverReport) CanonicalPayload() []byte {
+	s := fmt.Sprintf("regulus-failover-report-v1\x00%s\x00%d\x00%s\x00%d\x00%s",
+		r.AgentID, r.Term, r.ObservedHubID, r.TimestampUnix, r.Nonce)
+	return []byte(s)
+}
+
+// SignFailoverReport signs r with key (ECDSA or Ed25519).
+func SignFailoverReport(r *SignedFailoverReport, key crypto.Signer) error {
+	if r == nil || key == nil {
+		return errors.New("report and signing key are required")
+	}
+	payload := r.CanonicalPayload()
+	switch k := key.(type) {
+	case *ecdsa.PrivateKey:
+		sum := sha256.Sum256(payload)
+		sig, err := ecdsa.SignASN1(nil, k, sum[:])
+		if err != nil {
+			return err
+		}
+		r.Signature = sig
+		return nil
+	case ed25519.PrivateKey:
+		r.Signature = ed25519.Sign(k, payload)
+		return nil
+	default:
+		sum := sha256.Sum256(payload)
+		sig, err := key.Sign(nil, sum[:], crypto.SHA256)
+		if err != nil {
+			return err
+		}
+		r.Signature = sig
+		return nil
+	}
+}
+
+// FailoverReportVerifier verifies signature, freshness, and replay protection
+// before forwarding an agent report to FailoverDetector.
+type FailoverReportVerifier struct {
+	mu     sync.Mutex
+	nonces map[string]time.Time
+}
+
+// NewFailoverReportVerifier creates a bounded replay-protection verifier.
+func NewFailoverReportVerifier() *FailoverReportVerifier {
+	return &FailoverReportVerifier{nonces: make(map[string]time.Time)}
+}
+
+// VerifyAndRecord verifies that report was signed by pub for authAgentID,
+// is within maxReportClockSkew of now, and has a fresh nonce, then records it
+// in d.
+func (v *FailoverReportVerifier) VerifyAndRecord(d *FailoverDetector, authAgentID string, pub crypto.PublicKey, report SignedFailoverReport, now time.Time) error {
+	if d == nil {
+		return errors.New("failover detector not initialized")
+	}
+	if authAgentID == "" || report.AgentID != authAgentID {
+		return errors.New("agent id mismatch")
+	}
+	if report.Nonce == "" {
+		return errors.New("missing nonce")
+	}
+	ts := time.Unix(report.TimestampUnix, 0).UTC()
+	if diff := now.Sub(ts); diff < -maxReportClockSkew || diff > maxReportClockSkew {
+		return errors.New("stale report timestamp")
+	}
+	if !verifyReportSig(pub, report.CanonicalPayload(), report.Signature) {
+		return errors.New("invalid report signature")
+	}
+
+	nonceKey := authAgentID + "\x00" + report.Nonce
+	v.mu.Lock()
+	if _, seen := v.nonces[nonceKey]; seen {
+		v.mu.Unlock()
+		return errors.New("replayed report nonce")
+	}
+	if len(v.nonces) >= maxFailoverNonces {
+		cutoff := now.Add(-maxReportClockSkew)
+		for k, t := range v.nonces {
+			if t.Before(cutoff) {
+				delete(v.nonces, k)
+			}
+		}
+		if len(v.nonces) >= maxFailoverNonces {
+			v.mu.Unlock()
+			return errors.New("failover nonce cache full")
+		}
+	}
+	v.nonces[nonceKey] = now
+	v.mu.Unlock()
+
+	d.RecordAgentReport(authAgentID, report.Term, now)
+	return nil
+}
+
+func verifyReportSig(pub crypto.PublicKey, payload, sig []byte) bool {
+	if pub == nil || len(sig) == 0 {
+		return false
+	}
+	switch k := pub.(type) {
+	case *ecdsa.PublicKey:
+		sum := sha256.Sum256(payload)
+		return ecdsa.VerifyASN1(k, sum[:], sig)
+	case ed25519.PublicKey:
+		return ed25519.Verify(k, payload, sig)
+	default:
+		return false
+	}
+}
+
+func hubFailoverConfig(cfg config.FailoverConfig) FailoverConfig {
+	auto := true
+	if cfg.Automatic != nil {
+		auto = *cfg.Automatic
+	}
+	return FailoverConfig{
+		OutageTime:   cfg.OutageTime,
+		ReportWindow: cfg.ReportWindow,
+		HoldDown:     cfg.HoldDown,
+		Automatic:    auto,
+		FlapLimit:    cfg.FlapLimit,
+		FlapWindow:   cfg.FlapWindow,
+	}.withDefaults()
+}
+
+func (h *Hub) initFailover() error {
+	st, err := LoadFailoverState(h.cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	roleSt, ok, err := noderole.NewStore(h.cfg.DataDir).Load()
+	if err == nil && ok {
+		if roleSt.Term > st.Term {
+			st.Term = roleSt.Term
+		}
+		if roleSt.ActiveHubID != "" && st.ActiveHubID == "" {
+			st.ActiveHubID = roleSt.ActiveHubID
+		}
+	}
+	hubID := h.localHubID()
+	d := NewFailoverDetector(hubID, st, hubFailoverConfig(h.cfg.Failover), func(next FailoverState) error {
+		return SaveFailoverState(h.cfg.DataDir, next)
+	})
+	d.SetHooks(
+		func(event, detail string) {
+			if h.auth != nil {
+				h.auth.Record(context.Background(), "", event, hubID, detail)
+			}
+		},
+		func(reason string, term uint64, yes, total int) {
+			if h.log != nil {
+				h.log.Warn("failover standby notification", "reason", reason, "term", term, "yes", yes, "total", total)
+			}
+		},
+	)
+	h.failover = d
+	h.failoverVerifier = NewFailoverReportVerifier()
+	return nil
+}
+
+func (h *Hub) localHubID() string {
+	if st, ok, err := noderole.NewStore(h.cfg.DataDir).Load(); err == nil && ok {
+		for _, ep := range st.Hubs {
+			if ep.ID != "" && st.ActiveHubID != ep.ID {
+				return ep.ID
+			}
+		}
+		if st.ActiveHubID != "" && st.Role == noderole.RoleHub {
+			return st.ActiveHubID
+		}
+	}
+	if h.cfg.DataDir != "" {
+		return filepath.Base(h.cfg.DataDir)
+	}
+	return "hub"
+}
+
+// RecordReplicationPing records the outcome of a replication channel ping on a
+// redundant hub and evaluates Policy B when the channel fails.
+func (h *Hub) RecordReplicationPing(ctx context.Context, ok bool, remoteTerm uint64) FailoverDecision {
+	if h.failover == nil {
+		return FailoverDecision{}
+	}
+	now := time.Now().UTC()
+	cur := h.failover.State()
+	if remoteTerm > cur.Term {
+		h.failover.RecordHigherTerm(remoteTerm)
+	}
+	if ok {
+		h.failover.RecordChannelHeartbeat()
+		return FailoverDecision{NewTerm: h.failover.State().Term, Reason: "active_hub_reachable", At: now}
+	}
+	h.failover.RecordChannelFailure(now)
+
+	roleSt, hasRole, _ := noderole.NewStore(h.cfg.DataDir).Load()
+	if hasRole && roleSt.Role != noderole.RoleHubRedundant {
+		return FailoverDecision{NewTerm: h.failover.State().Term, Reason: "not_redundant_hub", At: now}
+	}
+
+	var registered []string
+	if h.fleet != nil {
+		if agents, err := h.Registry(ctx); err == nil {
+			for _, a := range agents {
+				if !a.Revoked {
+					registered = append(registered, a.ID)
+				}
+			}
+		}
+	}
+	dec := h.failover.Evaluate(now, registered)
+	if dec.Activated {
+		h.applyFailoverActivation(dec)
+	}
+	return dec
+}
+
+func (h *Hub) applyFailoverActivation(dec FailoverDecision) {
+	if !dec.Activated || h.cfg.DataDir == "" {
+		return
+	}
+	store := noderole.NewStore(h.cfg.DataDir)
+	st, ok, err := store.Load()
+	if err != nil {
+		return
+	}
+	if !ok {
+		st = noderole.State{}
+	}
+	st.Role = noderole.RoleHub
+	st.ReadOnly = false
+	st.Term = dec.NewTerm
+	st.ActiveHubID = h.failover.hubID
+	if err := store.Save(st); err != nil && h.log != nil {
+		h.log.Error("persist failover activation into node-state", "err", err)
+	}
+}

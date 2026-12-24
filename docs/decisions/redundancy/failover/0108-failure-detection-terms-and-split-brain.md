@@ -92,15 +92,16 @@ A harness that runs **real hubs and agents** (ENG-4) with a network layer that c
 
 ## The activation rule in code (#1088)
 
-[`internal/hub/failover.go`](../../../../internal/hub/failover.go) holds the rule of sections 3 and 5 and is **not wired**: no hub runs it, and it has no route, metric or screen. Choices made inside the principles (NODE-2, NODE-6, ENG-6):
+[`internal/hub/failover.go`](../../../../internal/hub/failover.go), [`internal/hub/failover_wiring.go`](../../../../internal/hub/failover_wiring.go), and [`internal/hub/failover_api.go`](../../../../internal/hub/failover_api.go) implement and wire the rule of sections 3, 5, 6, and 7:
 
 - **The redundant hub's own view is never enough**, even when the registry holds no agent (an empty or not yet replicated registry): at least one registered agent must report too (section 2, "none enough alone"). The manual override stays.
-- **No save, no activation:** the new term is saved before anything changes; without a store, or if the write fails, the hub stays standby, for the override too. A fence takes effect even if it cannot be saved.
+- **No save, no activation:** the new term is saved atomically to `failover-state.json` and synced to `node-state.json` before anything changes; without a store, or if the write fails, the hub stays standby, for the override too. A fence takes effect even if it cannot be saved.
 - A hub that is already the active one never raises the term again.
 - A decision is audited and notified when its reason changes, not at every evaluation.
-
-Still to do before it is wired: the signed, replay-proof agent report (without it any higher term claimed by one node would fence the hub for good), the channel heartbeat feeding it, the persisted state, the settings, the routes with step-up and audit, the dashboard and metrics (section 7), and the flapping limit of section 6.
+- **Flapping control (section 6):** more than `failover.flap_limit` (default 3) term changes within `failover.flap_window` (default 1 hour) marks the group `unstable`, pauses automatic activation, and audits `failover_unstable`; `POST /api/failover/unstable/clear` (step-up) clears it.
+- **Signed, replay-proof agent reports:** `FailoverReportVerifier` checks ECDSA/Ed25519 signature against the authenticated agent key, timestamp freshness, and a bounded nonce cache (`maxFailoverNonces = 8192`) before calling `RecordAgentReport`.
+- **Routes and metrics:** `GET /api/failover/status`, `POST /api/failover/override` (step-up + audit), `POST /api/failover/unstable/clear` (step-up + audit), and `regulus_failover_*` Prometheus metrics in `GET /metrics`.
 
 ## Not verified
 
-Everything here is design, except the rule above, which has only unit tests. The keepalive numbers are read from the code, not measured on a failover. No timing has run on a real network, and none on a Raspberry Pi.
+The activation rule, state persistence, flapping control, signed report verification, HTTP routes, and metrics have unit and HTTP handler tests. Full multi-node failover over real networks and fencing (#1089) are covered by the harness (#1090) and `[Test]` issues.

@@ -26,13 +26,18 @@ import (
 // reporter is refused, which can only keep the hub in standby.
 const maxFailoverReports = 4096
 
+// maxFailoverNonces bounds the replay-protection nonce cache in memory (ENG-6).
+const maxFailoverNonces = 8192
+
 // FailoverConfig configures failure detection and Policy B activation.
 type FailoverConfig struct {
 	OutageTime   time.Duration
 	ReportWindow time.Duration
 	HoldDown     time.Duration
 	// Automatic is off in the zero value: only DefaultFailoverConfig turns it on.
-	Automatic bool
+	Automatic  bool
+	FlapLimit  int
+	FlapWindow time.Duration
 }
 
 // DefaultFailoverConfig returns the conservative defaults of decision 0108.
@@ -42,6 +47,8 @@ func DefaultFailoverConfig() FailoverConfig {
 		ReportWindow: 30 * time.Second,
 		HoldDown:     5 * time.Minute,
 		Automatic:    true,
+		FlapLimit:    3,
+		FlapWindow:   time.Hour,
 	}
 }
 
@@ -56,15 +63,23 @@ func (c FailoverConfig) withDefaults() FailoverConfig {
 	if c.HoldDown <= 0 {
 		c.HoldDown = d.HoldDown
 	}
+	if c.FlapLimit <= 0 {
+		c.FlapLimit = d.FlapLimit
+	}
+	if c.FlapWindow <= 0 {
+		c.FlapWindow = d.FlapWindow
+	}
 	return c
 }
 
 // FailoverState is what must survive a restart (NODE-6).
 type FailoverState struct {
-	Term        uint64    `json:"term"`
-	ActiveHubID string    `json:"active_hub_id,omitempty"`
-	HigherTerm  uint64    `json:"higher_term,omitempty"` // above Term: this hub is fenced
-	LastChange  time.Time `json:"last_change,omitzero"`  // starts the hold-down
+	Term        uint64      `json:"term"`
+	ActiveHubID string      `json:"active_hub_id,omitempty"`
+	HigherTerm  uint64      `json:"higher_term,omitempty"` // above Term: this hub is fenced
+	LastChange  time.Time   `json:"last_change,omitzero"`  // starts the hold-down
+	ChangeTimes []time.Time `json:"change_times,omitempty"`
+	Unstable    bool        `json:"unstable,omitempty"`
 }
 
 // FailoverDecision is the outcome of one evaluation or manual override.
@@ -82,8 +97,11 @@ type FailoverStatus struct {
 	Term               uint64            `json:"term"`
 	ActiveHubID        string            `json:"active_hub_id,omitempty"`
 	Fenced             bool              `json:"fenced"`
+	Unstable           bool              `json:"unstable"`
+	Automatic          bool              `json:"automatic"`
 	SecondsSinceChange *int64            `json:"seconds_since_change,omitempty"` // nil: never changed
 	ReportingAgents    int               `json:"reporting_agents"`
+	Voters             int               `json:"voters"`
 	RefusedLowerTerms  uint64            `json:"refused_lower_terms"`
 	Conflicts          uint64            `json:"conflicts"`
 	LastDecision       *FailoverDecision `json:"last_decision,omitempty"`
@@ -99,6 +117,7 @@ type FailoverDetector struct {
 	save         func(FailoverState) error
 	outageStart  time.Time
 	reports      map[string]time.Time // agent id -> received at
+	voters       int
 	refusedLower uint64
 	conflicts    uint64
 	lastDecision *FailoverDecision
@@ -117,6 +136,14 @@ func NewFailoverDetector(hubID string, st FailoverState, cfg FailoverConfig, sav
 		save:    save,
 		reports: map[string]time.Time{},
 	}
+}
+
+// SetHooks sets optional audit and notification callbacks on the detector.
+func (d *FailoverDetector) SetHooks(onAudit func(event, detail string), onNotify func(reason string, term uint64, yes, total int)) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.onAudit = onAudit
+	d.onNotify = onNotify
 }
 
 // RecordChannelHeartbeat marks the replication channel as healthy, clearing the
@@ -222,6 +249,7 @@ func (d *FailoverDetector) Evaluate(now time.Time, registeredAgents []string) Fa
 		}
 	}
 	total := len(voters) + 1
+	d.voters = total
 
 	d.dropStale(now)
 	agentYes := 0
@@ -250,6 +278,8 @@ func (d *FailoverDetector) Evaluate(now time.Time, registeredAgents []string) Fa
 		reason = "active_hub_reachable"
 	case !d.cfg.Automatic:
 		reason = "automatic_disabled"
+	case d.st.Unstable:
+		reason = "unstable"
 	case !d.st.LastChange.IsZero() && now.Sub(d.st.LastChange) < d.cfg.HoldDown:
 		reason = "hold_down"
 	case down < d.cfg.OutageTime+d.cfg.ReportWindow:
@@ -301,12 +331,36 @@ func (d *FailoverDetector) raise(now time.Time) bool {
 	next.Term++
 	next.ActiveHubID = d.hubID
 	next.LastChange = now
+
+	cutoff := now.Add(-d.cfg.FlapWindow)
+	kept := make([]time.Time, 0, len(d.st.ChangeTimes)+1)
+	for _, t := range d.st.ChangeTimes {
+		if !t.Before(cutoff) {
+			kept = append(kept, t)
+		}
+	}
+	kept = append(kept, now)
+	if maxKeep := d.cfg.FlapLimit + 1; maxKeep > 0 && len(kept) > maxKeep {
+		kept = kept[len(kept)-maxKeep:]
+	}
+	next.ChangeTimes = kept
+	wasUnstable := d.st.Unstable
+	if len(kept) > d.cfg.FlapLimit {
+		next.Unstable = true
+	}
+
 	if d.save(next) != nil {
 		return false
 	}
 	d.st = next
 	d.outageStart = time.Time{}
 	clear(d.reports)
+	if next.Unstable && !wasUnstable {
+		d.audit("failover_unstable", fmt.Sprintf("term=%d changes=%d", next.Term, len(kept)))
+		if d.onNotify != nil {
+			d.onNotify("unstable", next.Term, 0, d.voters)
+		}
+	}
 	return true
 }
 
@@ -344,6 +398,36 @@ func (d *FailoverDetector) ManualOverride(now time.Time, actor string) (Failover
 	return dec, ok
 }
 
+// ClearUnstable clears the flapping-unstable flag so automatic failover can
+// resume once the administrator has resolved the underlying fault.
+func (d *FailoverDetector) ClearUnstable(now time.Time, actor string) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.st.Unstable {
+		return true
+	}
+	next := d.st
+	next.Unstable = false
+	next.ChangeTimes = nil
+	if d.save == nil || d.save(next) != nil {
+		return false
+	}
+	d.st = next
+	d.audit("failover_unstable_cleared", fmt.Sprintf("actor=%s term=%d at=%s", actor, next.Term, now.UTC().Format(time.RFC3339)))
+	return true
+}
+
+// State returns a copy of the detector's persisted state.
+func (d *FailoverDetector) State() FailoverState {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	cp := d.st
+	if len(d.st.ChangeTimes) > 0 {
+		cp.ChangeTimes = append([]time.Time(nil), d.st.ChangeTimes...)
+	}
+	return cp
+}
+
 // Status returns the current observability snapshot at now.
 func (d *FailoverDetector) Status(now time.Time) FailoverStatus {
 	d.mu.Lock()
@@ -353,7 +437,10 @@ func (d *FailoverDetector) Status(now time.Time) FailoverStatus {
 		Term:              d.st.Term,
 		ActiveHubID:       d.st.ActiveHubID,
 		Fenced:            d.fenced(),
+		Unstable:          d.st.Unstable,
+		Automatic:         d.cfg.Automatic,
 		ReportingAgents:   len(d.reports),
+		Voters:            d.voters,
 		RefusedLowerTerms: d.refusedLower,
 		Conflicts:         d.conflicts,
 	}

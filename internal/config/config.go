@@ -100,9 +100,34 @@ type Config struct {
 	Prometheus    Prometheus     `yaml:"prometheus"`
 	Features      FeaturesConfig `yaml:"features"`
 	Plugins       PluginsConfig  `yaml:"plugins"`
+	Failover      FailoverConfig `yaml:"failover"`
 	// Workloads is the node-local opt-in to hosting container workloads (SEC-2);
 	// off by default (SEC-1). A pure hub never hosts workloads (NODE-1).
 	Workloads bool `yaml:"workloads"`
+}
+
+// FailoverConfig configures failure detection and Policy B activation on a
+// redundant hub (#1088, decision 0108).
+type FailoverConfig struct {
+	OutageTime   time.Duration `yaml:"outage_time"`
+	ReportWindow time.Duration `yaml:"report_window"`
+	HoldDown     time.Duration `yaml:"hold_down"`
+	Automatic    *bool         `yaml:"automatic"`
+	FlapLimit    int           `yaml:"flap_limit"`
+	FlapWindow   time.Duration `yaml:"flap_window"`
+}
+
+// DefaultFailover returns the conservative defaults of decision 0108.
+func DefaultFailover() FailoverConfig {
+	auto := true
+	return FailoverConfig{
+		OutageTime:   60 * time.Second,
+		ReportWindow: 30 * time.Second,
+		HoldDown:     5 * time.Minute,
+		Automatic:    &auto,
+		FlapLimit:    3,
+		FlapWindow:   time.Hour,
+	}
 }
 
 // PluginsConfig configures plugin runtime isolation (#1125, #267).
@@ -251,6 +276,7 @@ func Default() Config {
 		Log:                 Log{Level: "info", Format: "text"},
 		Console:             Console{TUI: true},
 		Updates:             Updates{Check: true},
+		Failover:            DefaultFailover(),
 	}
 }
 
@@ -344,6 +370,9 @@ func (c Config) Validate() error {
 	case "text", "json":
 	default:
 		return fmt.Errorf("log.format %q is invalid (want text or json)", c.Log.Format)
+	}
+	if c.Failover.OutageTime < 0 || c.Failover.ReportWindow < 0 || c.Failover.HoldDown < 0 || c.Failover.FlapLimit < 0 || c.Failover.FlapWindow < 0 {
+		return errors.New("failover timings and limits must not be negative")
 	}
 	return nil
 }
