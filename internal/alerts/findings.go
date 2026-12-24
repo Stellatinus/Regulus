@@ -137,6 +137,15 @@ func findings(rules map[Condition]Rule, s Snapshot) (out []finding, skipped func
 		out = append(out, finding{condition: HubLockLost, subject: "hub", name: "hub", level: r.Severity, args: map[string]string{}})
 	}
 
+	if r, ok := on(RestoreFailed); ok {
+		for _, f := range s.RestoreFailures {
+			out = append(out, finding{
+				condition: RestoreFailed, subject: "automation:" + f.ID, name: f.Server + ": " + f.Name, agentID: f.AgentID, level: r.Severity,
+				args: map[string]string{"automation": f.Automation, "server": f.Server, "kind": f.Kind, "name": f.Name},
+			})
+		}
+	}
+
 	checked := map[string]bool{}
 	if r, ok := on(UnitsBehind); ok {
 		for _, u := range s.Units {

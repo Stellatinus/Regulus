@@ -18,7 +18,7 @@ const SECTIONS: Record<Section, string[]> = {
   nodes: ["servers.read"],
   disks: ["inventory.read"],
   services: ["plugins.manage", "apps.manage"],
-  automations: ["settings.view"],
+  automations: ["automations.read"],
 };
 
 export function canOpen(user: User | undefined, section: Section): boolean {

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/gpu"
 	"github.com/CodexCircle/Regulus/internal/inventory"
+	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
@@ -81,6 +83,13 @@ func runRootHelper(args []string) int {
 		RunDir:      filepath.Join(*hubDataDir, "plugins-run"),
 		CoreVersion: version,
 	})
+	store.RegisterHelperOps(srv, pluginHelper{
+		configFile: "/etc/regulus/config.yaml",
+		envFile:    "/etc/regulus/regulus.env",
+		dataDir:    *hubDataDir,
+		pluginsDir: *pluginsDir,
+		stateDir:   *stateDir,
+	}.config())
 	avHub := &store.AppVerifier{
 		DataDir:  *hubDataDir,
 		StateDir: *stateDir,
@@ -121,6 +130,9 @@ func runRootHelper(args []string) int {
 		Allowed: func() bool {
 			return os.Getenv("REGULUS_INVENTORY_PRIVILEGED") == "1"
 		},
+	})
+	managers.RegisterHelperOps(srv, managers.HelperConfig{
+		Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

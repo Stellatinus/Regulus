@@ -153,21 +153,11 @@ func (a *Applier) now() time.Time {
 	return time.Now()
 }
 
-// Apply handles the request waiting in ApplyDir. It returns the result it
-// wrote; the error is the failure, for the exit status. A missing request is
-// ErrNoRequest.
-func (a *Applier) Apply(ctx context.Context) (Result, error) {
-	dir := ApplyDir(a.DataDir)
-	req, found, err := takeRequest(dir)
-	if !found {
-		return Result{}, ErrNoRequest
-	}
+// Execute runs one validated plugin lifecycle request and returns the Result.
+// Both the legacy file-based Apply and the unified root helper operations
+// call Execute (ARCH-3, ARCH-4, ARCH-6).
+func (a *Applier) Execute(ctx context.Context, req Request) (Result, error) {
 	res := Result{RequestID: req.ID, Action: req.Action, Plugin: req.Plugin, Version: req.Version, At: a.now()}
-	if err != nil {
-		res.Outcome, res.Code, res.Message = OutcomeFailed, CodeBadRequest, err.Error()
-		_ = writeResult(dir, res)
-		return res, err
-	}
 	var aerr *applyError
 	a.reqID = req.ID
 	switch req.Action {
@@ -186,16 +176,34 @@ func (a *Applier) Apply(ctx context.Context) (Result, error) {
 	if aerr != nil {
 		res.Outcome, res.Code, res.Message = OutcomeFailed, aerr.code, aerr.Error()
 		a.logf("plugin request failed", "action", req.Action, "plugin", req.Plugin, "code", aerr.code, "err", aerr.Error())
-		if werr := writeResult(dir, res); werr != nil {
-			a.logf("cannot write the result", "err", werr)
-		}
 		return res, aerr
 	}
 	res.Outcome = OutcomeApplied
-	if werr := writeResult(dir, res); werr != nil {
-		return res, werr
-	}
 	return res, nil
+}
+
+// Apply handles the request waiting in ApplyDir. It returns the result it
+// wrote; the error is the failure, for the exit status. A missing request is
+// ErrNoRequest.
+func (a *Applier) Apply(ctx context.Context) (Result, error) {
+	dir := ApplyDir(a.DataDir)
+	req, found, err := takeRequest(dir)
+	if !found {
+		return Result{}, ErrNoRequest
+	}
+	if err != nil {
+		res := Result{RequestID: req.ID, Action: req.Action, Plugin: req.Plugin, Version: req.Version, At: a.now(), Outcome: OutcomeFailed, Code: CodeBadRequest, Message: err.Error()}
+		_ = writeResult(dir, res)
+		return res, err
+	}
+	res, err := a.Execute(ctx, req)
+	if werr := writeResult(dir, res); werr != nil {
+		a.logf("cannot write the result", "err", werr)
+		if err == nil {
+			return res, werr
+		}
+	}
+	return res, err
 }
 
 // ErrNoRequest is returned when the hub left nothing to do.
@@ -222,7 +230,7 @@ func (a *Applier) checkPluginsDir() *applyError {
 	if a.PluginsDir == "" {
 		return fail(CodePluginsDir, "plugins_dir is not set")
 	}
-	if err := os.MkdirAll(a.PluginsDir, 0o755); err != nil {
+	if err := mkdirAllReadable(a.PluginsDir); err != nil {
 		return failErr(CodePluginsDir, err, "the plugins directory cannot be created")
 	}
 	info, err := os.Lstat(a.PluginsDir)
@@ -392,7 +400,7 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 	}
 
 	// Put it in place: <id>/<version>, then the link, then the record.
-	if err := os.MkdirAll(pdir, 0o755); err != nil {
+	if err := mkdirAllReadable(pdir); err != nil {
 		return from, failErr(CodeInternal, err, "cannot create %s", pdir)
 	}
 	if err := a.mark(pdir); err != nil {

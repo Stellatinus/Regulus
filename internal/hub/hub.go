@@ -38,6 +38,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/plugin"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/storage"
 	pluginstore "github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -131,10 +132,11 @@ type Hub struct {
 	// pluginPinsMu serializes the pins setting (#517).
 	pluginPinsMu sync.Mutex
 	// apps is the Apps page's service (internal/apps).
-	apps        *apps.Service
-	appTokens   *apps.TokenStore
-	appAPI      *appAPIState
-	automations *automation.Store
+	apps             *apps.Service
+	appTokens        *apps.TokenStore
+	appAPI           *appAPIState
+	automations      *automation.Store
+	automationEngine *automation.Engine
 	// appsOps is the state of the runtime install of each node (#796), shared
 	// by the hub's own service and the per-request services of remote nodes.
 	appsOps      *apps.Ops
@@ -497,12 +499,18 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 			authn.Record(ctx, actor, event, target, detail)
 		},
 	}
+	var pluginHelper *roothelper.Client
+	if roothelper.Available("") {
+		pluginHelper = roothelper.NewClient("")
+		pluginHelper.Timeout = 2 * time.Minute
+	}
 	h.pluginInstaller = &pluginstore.Installer{
-		Service:    h.pluginStore,
-		DataDir:    cfg.DataDir,
-		PluginsDir: cfg.PluginsDir,
-		Pins:       hubStorePins{h: h},
-		Reload:     h.ReloadPlugins,
+		Service:      h.pluginStore,
+		DataDir:      cfg.DataDir,
+		PluginsDir:   cfg.PluginsDir,
+		Pins:         hubStorePins{h: h},
+		HelperClient: pluginHelper,
+		Reload:       h.ReloadPlugins,
 		Health: func(id string) (string, string, bool) {
 			for _, p := range h.HubPlugins().Plugins {
 				if p.ID == id {
@@ -523,6 +531,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		h.log.Warn("reading the state of the last update of the servers", "err", err)
 	}
 	h.automations = automation.NewStore(db, store.Read)
+	h.initAutomationEngine()
 	h.appTokens = apps.NewTokenStore(db, store.Read)
 	h.appAPI = newAppAPIState()
 	h.appTokens.OnChange(h.appAPI.purge)
@@ -604,7 +613,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -872,8 +881,9 @@ type Deps struct {
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
-	// Automations serves /api/automations (#1167).
-	Automations AutomationStore
+	// Automations serves /api/automations (#1167, #1168).
+	Automations      AutomationStore
+	AutomationEngine *automation.Engine
 	// AppsPolicy persists per-app update confirmation settings (#845).
 	AppsPolicy AppsPolicyStore
 	// AppsBind serves GET/PUT /api/settings/apps-bind (#988).
@@ -1012,7 +1022,7 @@ func apiRoutes(d Deps) []route {
 	}
 	feat := featuresAPI{ctrl: d.Features, busy: d.FeatureBusy}
 	ab := appsBindAPI{ctrl: d.AppsBind}
-	au := automationsAPI{store: d.Automations, audit: auditApps}
+	au := automationsAPI{store: d.Automations, engine: d.AutomationEngine, stepUp: stepUp, audit: auditApps}
 	fo := failoverAPI{ctrl: d.Failover}
 	routes := []route{
 		{pattern: "GET /api/agents", handler: need(auth.PermServersRead, agentsHandler(d.Agents))},
@@ -1135,6 +1145,10 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/automations/{id}", handler: need(auth.PermAutomationsRead, http.HandlerFunc(au.get))},
 		{pattern: "PUT /api/automations/{id}", handler: need(auth.PermAutomationsManage, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(au.update))))},
 		{pattern: "DELETE /api/automations/{id}", handler: need(auth.PermAutomationsManage, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(au.del))))},
+		{pattern: "POST /api/automations/{id}/enable", handler: need(auth.PermAutomationsManage, stepUp(auth.RequireJSON(http.HandlerFunc(au.enable)))), needsAuth: true},
+		{pattern: "POST /api/automations/{id}/disable", handler: need(auth.PermAutomationsManage, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(au.disable)))), needsAuth: true},
+		{pattern: "POST /api/automations/{id}/dry-run", handler: need(auth.PermAutomationsRead, http.HandlerFunc(au.dryRun))},
+		{pattern: "GET /api/automations/{id}/runs", handler: need(auth.PermAutomationsRead, http.HandlerFunc(au.runs))},
 		{pattern: "GET /api/failover/status", handler: need(auth.PermSettingsView, http.HandlerFunc(fo.status))},
 		{pattern: "POST /api/failover/override", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(fo.override))))},
 		{pattern: "POST /api/failover/unstable/clear", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(fo.clearUnstable))))},

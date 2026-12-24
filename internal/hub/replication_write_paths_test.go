@@ -214,6 +214,18 @@ func TestReplicationEveryWritePathMatchesChecksums(t *testing.T) {
 	if err := h.automations.Delete(ctx, "auto-1"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := h.automations.SetEnabled(ctx, "auto-2", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.automations.ClaimScheduleSlot(ctx, "auto-2", "2026-12-24"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.automations.RecordRun(ctx, automation.Run{
+		AutomationID: "auto-2", Version: 1, Owner: admin.Username,
+		TriggerKind: "schedule.daily", Outcome: automation.OutcomeOK,
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	// Apply all recorded log entries to dst and verify checksums match.
 	var afterSeq int64

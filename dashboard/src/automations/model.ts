@@ -49,6 +49,7 @@ export const ALERT_CONDITIONS: { id: string; label: MessageKey }[] = [
   { id: "update_failed", label: "automations.alertCondition.updateFailed" },
   { id: "hub_lock_lost", label: "automations.alertCondition.hubLockLost" },
   { id: "units_behind", label: "automations.alertCondition.unitsBehind" },
+  { id: "automation_restore_failed", label: "automations.alertCondition.restoreFailed" },
 ];
 
 export const JOBS: { id: string; label: MessageKey }[] = [
@@ -142,8 +143,8 @@ export interface Automation {
   version: typeof DEFINITION_VERSION;
   id: string;
   name: string;
-  // Always false while the runtime does not exist: a draft cannot be switched on.
-  enabled: false;
+  // True only for an automation the hub has enabled; a local draft is never enabled.
+  enabled: boolean;
   // "all" or an agent id: the nodes the trigger and the condition look at.
   node: string;
   trigger: TriggerDef;
@@ -156,7 +157,8 @@ export interface Automation {
 export const actionOption = (kind: ActionKind): ActionOption => ACTIONS.find((a) => a.id === kind) ?? ACTIONS[0];
 export const triggerOption = (kind: TriggerKind): TriggerOption => TRIGGERS.find((a) => a.id === kind) ?? TRIGGERS[0];
 
-export const needsStepUpPermissions = (a: Automation): string[] => [...new Set(a.actions.map((x) => actionOption(x.kind).permission).filter(Boolean))];
+// As the hub computes it (RequiredPermissions): an app requirement needs apps.manage too.
+export const needsStepUpPermissions = (a: Automation): string[] => [...new Set([...a.requires.map((q) => (q.kind === "app" ? "apps.manage" : "")), ...a.actions.map((x) => actionOption(x.kind).permission)].filter(Boolean))];
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const isTime = (v: string): boolean => TIME.test(v);
@@ -214,6 +216,28 @@ export function blankAutomation(name = ""): Automation {
   };
 }
 
+// The hub leaves empty fields out of what it returns (no `requires` on an automation that has
+// none, no `node`, `name` or `detail` on an action): give them their empty values before use.
+export function normalizeAutomation(a: Automation): Automation {
+  const raw = a as Partial<Automation>;
+  return {
+    ...a,
+    enabled: raw.enabled === true,
+    trigger: { ...a.trigger, param: a.trigger.param ?? "" },
+    condition: raw.condition ?? { kind: "always" },
+    requires: (raw.requires ?? []).map((q) => ({ ...q, whenOff: q.whenOff ?? "start" })),
+    actions: (raw.actions ?? []).map((x) => ({ ...x, node: x.node ?? "", name: x.name ?? "", detail: x.detail ?? "" })),
+  };
+}
+
+// The hub's bounds (internal/automation/model.go): the editor refuses what the hub would.
+export const MAX_ITEMS = 32;
+const tooLong = (v: string, max: number): boolean => new TextEncoder().encode(v).length > max;
+
+// A trigger the hub has no source for yet: it can be saved as a draft, never enabled
+// (internal/automation, TriggerAvailable).
+export const triggerAvailable = (kind: string): boolean => kind !== "event.app_update_available";
+
 // A name is valid when the draft can be saved: a name, a trigger parameter that fits its
 // kind, a window with two times, and every action and requirement complete.
 export function problems(a: Automation): string[] {
@@ -225,11 +249,20 @@ export function problems(a: Automation): string[] {
   if (a.actions.length === 0) out.push("actions");
   if (a.requires.some((r) => r.name.trim() === "" || r.node === "")) out.push("requires");
   if (a.actions.some((x) => actionOption(x.kind).needsName && x.name.trim() === "")) out.push("actionName");
+  // The hub's validator also asks for these (internal/automation, Validate).
+  if (a.actions.some((x) => x.kind === "notify" && x.detail.trim() === "")) out.push("detail");
+  if (a.actions.some((x) => actionOption(x.kind).needsNode && x.node === "")) out.push("actionNode");
+  if (a.requires.length > MAX_ITEMS || a.actions.length > MAX_ITEMS) out.push("count");
+  const long =
+    tooLong(a.trigger.param, 256) ||
+    a.requires.some((r) => tooLong(r.name, 128)) ||
+    a.actions.some((x) => tooLong(x.name, 128) || tooLong(x.detail, 1024));
+  if (long) out.push("length");
   return out;
 }
 
 // ---- storage: drafts kept in this browser ----------------------------------------------
-// A hub-side store waits for the runtime (docs/automations-designer.md, "What is saved").
+// Drafts that an earlier release saved here; the page offers to import them into the hub.
 // Nothing secret is ever in a draft (SEC-6).
 
 const KEY = "regulus.automations.v1";
@@ -290,8 +323,9 @@ export function saveAutomations(list: Automation[]): void {
 // ---- dry run ------------------------------------------------------------------------------
 // The decision of 2026-12-14: a dry run simulates the evaluation of the trigger and the
 // condition, verifies the requirements and prints the plan of the actions, without executing
-// anything. Here it is the browser's simulation from what the dashboard already knows (the
-// list of nodes); the hub's own dry run comes with the runtime. A fact the dashboard does not
+// anything. The hub does it for a saved automation; this is the browser's simulation from
+// what the dashboard already knows (the list of nodes), for a new draft or when the hub
+// cannot answer, and the page says which of the two it shows. A fact the dashboard does not
 // have is "not reported", never ok (UX-2).
 
 export type DryStatus = "ok" | "warn" | "fail" | "unknown";
@@ -320,6 +354,7 @@ export function insideWindow(from: string, to: string, now: Date): boolean {
 export interface DryWords {
   node: (id: string) => string;
   kind: (k: RequireKind) => string;
+  trigger: (k: TriggerKind) => string;
 }
 
 export function dryRun(a: Automation, agents: Agent[] | null, words: DryWords, now: Date = new Date()): DryRun {
@@ -389,4 +424,20 @@ export function dryRun(a: Automation, agents: Agent[] | null, words: DryWords, n
     if (q.whenOff === "keep") plan.push({ status: "ok", key: "automations.plan.restore", args: { kind: words.kind(q.kind), name: q.name || "?", node: nodeName(q.node) } });
   }
   return { checks, plan, runnable: checks.every((c) => c.status !== "fail") };
+}
+
+// The hub's report, ready to show: it names "all the nodes", triggers and kinds of requirement by
+// their ids, which are words of the interface here.
+export function fromHubReport(rep: { checks?: unknown[] | null; plan?: unknown[] | null; runnable: boolean }, words: DryWords): DryRun {
+  const line = (l: DryLine): DryLine => {
+    if (!l.args) return l;
+    const args = { ...l.args };
+    if (args.node === "all") args.node = words.node("all");
+    const kind = REQUIRE_KINDS.find((k) => k.id === args.kind);
+    if (kind) args.kind = words.kind(kind.id);
+    const trigger = TRIGGERS.find((k) => k.id === args.kind);
+    if (trigger) args.kind = words.trigger(trigger.id);
+    return { ...l, args };
+  };
+  return { checks: ((rep.checks ?? []) as DryLine[]).map(line), plan: ((rep.plan ?? []) as DryLine[]).map(line), runnable: rep.runnable };
 }

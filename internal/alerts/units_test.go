@@ -97,3 +97,16 @@ func TestDismissIsPerUser(t *testing.T) {
 		t.Errorf("resolved = %v", err)
 	}
 }
+
+// A stop an automation could not do opens an alert at once, and it resolves
+// once the failure is no longer pending (#1169).
+func TestRestoreFailureOpensAndResolves(t *testing.T) {
+	h := newHarness(t)
+	h.snap.RestoreFailures = []RestoreFailure{{ID: "k1", Automation: "a", Server: "local", Kind: "app", Name: "x"}}
+	h.step(0)
+	h.expect(Opened)
+	h.snap.RestoreFailures = nil
+	h.step(time.Second)
+	h.step(2 * time.Minute)
+	h.expect(Resolved)
+}
