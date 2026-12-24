@@ -4,85 +4,78 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
-// Audit event names for delegation lifecycle (#1075).
+// Audit events for delegation lifecycle (#1075).
 const (
 	EventDelegationRenewed = "delegation_renewed"
 	EventDelegationRevoked = "delegation_revoked"
 )
 
-// RevokeDelegation signs a root-backed revocation statement for serialHex,
-// records it in the node state store, and emits an audit entry (#1075).
-func RevokeDelegation(ctx context.Context, rootCA *pki.CA, dataDir, serialHex, reason string, term uint64, audit func(ctx context.Context, actor, event, target, detail string)) (*pki.SignedDelegationRevocation, error) {
-	if rootCA == nil {
-		return nil, errors.New("root CA is required to sign a delegation revocation")
+// RevokeDelegation signs a root-backed revocation statement for the delegation
+// serialHex of the redundant hub hubID, stops pairing with that hub (so it gets
+// no new delegation), keeps the statement in the node state record and audits
+// it under the actor by (#1075). The statement is not sent to agents yet, and
+// no route or command calls this.
+func (h *Hub) RevokeDelegation(ctx context.Context, by, hubID, serialHex, reason string) (*pki.SignedDelegationRevocation, error) {
+	if hubID == "" || serialHex == "" {
+		return nil, errors.New("hub id and delegation serial_hex are required")
 	}
-	if serialHex == "" {
-		return nil, errors.New("delegation serial_hex is required")
-	}
-	rev := pki.DelegationRevocation{
+	term := h.currentTerm()
+	signed, err := pki.SignDelegationRevocation(pki.DelegationRevocation{
 		SerialHex: serialHex,
 		Term:      term,
 		IssuedAt:  time.Now().UTC(),
-	}
-	signed, err := pki.SignDelegationRevocation(rev, rootCA)
+	}, h.fleet.CA())
 	if err != nil {
 		return nil, fmt.Errorf("sign delegation revocation: %w", err)
 	}
-	if dataDir != "" {
-		store := noderole.NewStore(dataDir)
-		if _, err := store.ApplyRevocations([]noderole.RevokedDelegation{{
-			SerialHex: serialHex,
-			Term:      term,
-		}}); err != nil {
-			return nil, fmt.Errorf("persist delegation revocation: %w", err)
-		}
+	if err := storage.UnpairReplicationPeer(ctx, h.db, hubID); err != nil {
+		return nil, fmt.Errorf("unpair the revoked hub: %w", err)
 	}
-	if audit != nil {
-		audit(ctx, "", EventDelegationRevoked, serialHex, fmt.Sprintf("fields: serial_hex, term=%d, reason=%s", term, reason))
+	if _, err := noderole.NewStore(h.cfg.DataDir).ApplyRevocations([]noderole.RevokedDelegation{{
+		SerialHex: serialHex,
+		Term:      term,
+		Payload:   signed.Payload,
+		Signature: signed.Signature,
+	}}); err != nil {
+		return nil, fmt.Errorf("persist delegation revocation: %w", err)
 	}
+	h.auth.Record(ctx, by, EventDelegationRevoked, hubID, fmt.Sprintf("delegation_serial=%s, term=%d, reason=%s", serialHex, term, reason))
 	return signed, nil
 }
 
-// ClearDelegationMaterial removes any local intermediate delegation key and
-// certificate files from a demoted or replaced redundant hub (NODE-2, #1075).
-func ClearDelegationMaterial(dataDir string) error {
-	if dataDir == "" {
-		return nil
-	}
-	var firstErr error
-	for _, rel := range []string{
-		filepath.Join("pki", "delegation.key"),
-		filepath.Join("pki", "delegation.crt"),
-		filepath.Join("pki", "replication.key"),
-		filepath.Join("pki", "replication.crt"),
-	} {
-		p := filepath.Join(dataDir, rel)
-		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) && firstErr == nil {
-			firstErr = err
-		}
-	}
-	return firstErr
-}
-
-// VerifyRestoredRootCA loads the cluster root CA from a restored dataDir's
-// pki/ directory, verifies it is a root CA capable of issuing delegations,
-// and returns its SHA-256 fingerprint (#1075).
-func VerifyRestoredRootCA(dataDir string, now time.Time) (string, error) {
+// VerifyRestoredRootCA loads the cluster root CA from the pki/ directory of a
+// restored dataDir, never creating one, checks that it can sign delegations
+// and, when expected is not empty, that it has that fingerprint. It returns the
+// SHA-256 fingerprint (#1075).
+func VerifyRestoredRootCA(dataDir, expected string, now time.Time) (string, error) {
 	if dataDir == "" {
 		return "", errors.New("data_dir is required")
 	}
-	ca, err := pki.LoadOrCreate(filepath.Join(dataDir, "pki"), now)
+	ca, err := pki.Load(filepath.Join(dataDir, "pki"))
 	if err != nil {
 		return "", fmt.Errorf("load restored root CA: %w", err)
 	}
+	if !now.Before(ca.NotAfter()) {
+		return "", fmt.Errorf("the restored root CA expired on %s", ca.NotAfter().UTC().Format(time.DateOnly))
+	}
+	if expected != "" {
+		want, err := pki.ParseFingerprint(expected)
+		if err != nil {
+			return "", err
+		}
+		if want != ca.Fingerprint() {
+			return "", fmt.Errorf("the restored root CA is %s, not the expected %s", ca.Fingerprint(), want)
+		}
+	}
+	// Signing checks that the key belongs to the certificate.
 	_, csr, err := pki.NewDelegationKey("probe")
 	if err != nil {
 		return "", fmt.Errorf("probe delegation key: %w", err)

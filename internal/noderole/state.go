@@ -66,6 +66,10 @@ type JournalEntry struct {
 type RevokedDelegation struct {
 	SerialHex string `json:"serial_hex"`
 	Term      uint64 `json:"term"`
+	// Payload and Signature are the root-signed statement, kept by the hub
+	// that signed it (#1075); empty where only the serial was recorded.
+	Payload   []byte `json:"payload,omitempty"`
+	Signature []byte `json:"signature,omitempty"`
 }
 
 // MaxRevokedDelegations bounds the number of revoked delegation serials kept by

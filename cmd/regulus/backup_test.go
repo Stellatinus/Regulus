@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
@@ -123,5 +125,54 @@ func TestBackupWithConfigAndRestoreIntoARestoredConfigDirectory(t *testing.T) {
 	se.Reset()
 	if code := backupCmd([]string{filepath.Join(t.TempDir(), "x.rgb"), "--data-dir", src, "--config", filepath.Join(etc, "nothing.yaml"), "--passphrase-file", pp, "--with-config"}, noEnv, nil, &so, &se, nil, "1.2.3"); code != 1 && code != 2 {
 		t.Errorf("code %d: %s", code, se.String())
+	}
+}
+
+// A restore names the root CA it brought back, and says so when there is none:
+// the hub would make a new one, which no enrolled agent accepts (#1075).
+func TestRestoreReportsTheRootCA(t *testing.T) {
+	for name, withCA := range map[string]bool{"with a CA": true, "without a CA": false} {
+		t.Run(name, func(t *testing.T) {
+			src := t.TempDir()
+			db, err := storage.Open(context.Background(), storage.Config{DataDir: src})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = db.Close()
+			_ = os.WriteFile(filepath.Join(src, "secret.key"), []byte("k"), 0o600)
+			var fingerprint string
+			if withCA {
+				ca, err := pki.LoadOrCreate(filepath.Join(src, "pki"), time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				fingerprint = ca.Fingerprint()
+			}
+			pp := filepath.Join(t.TempDir(), "pp")
+			_ = os.WriteFile(pp, []byte("a long passphrase\n"), 0o600)
+			out := filepath.Join(t.TempDir(), "hub.rgb")
+			noEnv := func(string) string { return "" }
+			var so, se bytes.Buffer
+			if code := backupCmd([]string{out, "--data-dir", src, "--passphrase-file", pp}, noEnv, nil, &so, &se, nil, "1.2.3"); code != 0 {
+				t.Fatalf("backup: %d %s", code, se.String())
+			}
+			so.Reset()
+			dst := t.TempDir()
+			if code := restoreCmd([]string{out, "--data-dir", dst, "--passphrase-file", pp}, noEnv, nil, &so, &se, nil); code != 0 {
+				t.Fatalf("restore: %d %s", code, se.String())
+			}
+			if withCA {
+				if !strings.Contains(so.String(), "Root CA fingerprint: "+fingerprint) {
+					t.Errorf("stdout = %q", so.String())
+				}
+				return
+			}
+			if !strings.Contains(se.String(), "WARNING: no usable root CA") || strings.Contains(so.String(), "Root CA fingerprint") {
+				t.Errorf("stdout = %q, stderr = %q", so.String(), se.String())
+			}
+			if _, err := os.Stat(filepath.Join(dst, "pki", "ca.key")); err == nil {
+				t.Error("the restore made a CA")
+			}
+		})
 	}
 }

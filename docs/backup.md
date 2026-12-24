@@ -36,11 +36,27 @@ One file, `regulus-backup-<hub id>-<UTC time>.rgb`, which is a `tar` stream of t
 ## Restore
 
 - **From the console, on a fresh installation:** `regulus restore FILE`, as the user that owns the data directory, with the hub **stopped** (it holds the instance lock of #217 while it runs, and restore takes the same lock, so two cannot run at once). It asks for the passphrase, verifies every checksum **before it changes anything**, then writes into an empty data directory. A data directory that already holds a hub's data is refused unless `--force` is given, which moves the old files into `data_dir/restore-old-<time>/` instead of deleting them.
+- **The root CA fingerprint** (#1075): after `regulus restore` the command prints `Root CA fingerprint: sha256:…`, or a `WARNING` when the data has no usable `pki/ca.crt` and `pki/ca.key`. It never makes a CA itself; a hub **started** on data with neither file does, and no enrolled agent accepts it. See [The hub machine is lost](#the-hub-machine-is-lost-1075).
 - **From the dashboard** (#651): a backup kept on the hub (`data_dir/backups/`) is restored from **Settings → Backup**; the hub stops serving, restores in a restore mode and comes back. Its design and failure cases are in [Restore from the dashboard](#restore-from-the-dashboard-design-651) below. A file uploaded from the browser is not restored yet.
 - **A backup made by an older version** is restored and then migrated forward by the normal migrations. **A backup made by a newer version** (a schema this hub does not know) is refused, with the version that made it.
 - **Agents enrolled after the backup was made** are not in the restored database, so their certificate serial is unknown and the hub refuses them; they enroll again with a new token. **Agents revoked after the backup** are connectable again, because the revocation was made after the copy: the restore prints the date of the backup so the administrator can revoke them again. Agents in the backup keep working without a new token, because the CA, the listener certificate and the serials came back.
 - **Sessions** are not restored: every user signs in again. A user who turned two-factor on after the backup is asked to set it up again (the secret is not in the file).
 - The audit log gets `backup_restored` as its first entry, with the manifest's time and hub version.
+
+## The hub machine is lost (#1075)
+
+The root CA key is in every backup (`pki/`), so restoring a backup on another machine makes that machine the holder of the root. This is manual: nothing fails over, and this path has not been run on real machines.
+
+1. Install Regulus, the backup's version or newer, on the new machine and stop the hub (`sudo systemctl stop regulus`).
+2. `sudo -u regulus regulus restore FILE --config /etc/regulus/config.yaml`, with `--force` if the installation already started once (its own data goes into `restore-old-<time>/`).
+3. **Compare the fingerprint** the command prints with the old hub's: the `ca=` of the `agent listener ready` line in its log, the `--ca-fingerprint` of an **Add server** command you kept, or, on a machine with an enrolled agent, `openssl x509 -in ca.crt -outform der | sha256sum` on the `ca.crt` in the agent's data directory. If they differ, or the command warned, **do not start the hub**.
+4. Start the hub. If its address changed, run `sudo regulus agent set-hub HOST:PORT` on each node ([Remote agents](remote-agents.md)).
+
+**The old hub.** Nothing fences it yet: it still holds the root key and a copy of the data. Keep it off the network for good, and erase its data directory before the machine is used again.
+
+**Existing delegations.** The database, and with it the list of paired redundant hubs, comes from the backup, so the new hub accepts their channel certificates, and their delegations stay valid until they expire (90 days at most). The node state record (`node-state.json`: the term and the revocation statements) is **not** in a backup. A hub revoked after the backup was made is paired again after the restore: revoke its agent again (**Servers**), which refuses it the channel.
+
+Without a backup there is no way to get the root key back: a new hub has a new CA and every agent is enrolled again (NODE-7).
 
 ## Permissions and audit
 

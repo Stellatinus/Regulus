@@ -120,9 +120,12 @@ Already decided (#316, [decisions.md](decisions/security/pki/0316-certificate-ki
 
 ### Delegation lifecycle and root custody (#1075)
 
-- **Automatic renewal:** the redundant hub's `ReplicationClient.Run` checks `RotateCredentialsIfNeeded` against `pki.DelegationValidity / 3` and rotates both the delegation intermediate and the replication channel certificate over the existing mTLS replication channel. If renewal fails or the delegation expires, `DelegationHealth` reports `NeedsRenewal` / `Expired` and `LastRenewalError`.
-- **Revocation:** when a redundant hub is demoted or replaced, `RevokeDelegation` signs a `pki.DelegationRevocation` statement with the cluster root CA, persists it in `noderole.Store.ApplyRevocations`, and audits `delegation_revoked`. `ClearDelegationMaterial` deletes the old intermediate keys and certificates from the demoted node; agents reject any `HubAnnouncement` signed by a revoked delegation serial (`pki.ErrDelegationRevoked`).
-- **Root custody and recovery:** the cluster root CA private key stays on the active hub (`pki/`) and is included in every encrypted backup (`internal/backup`). To recover when the root holder is lost, restore the encrypted backup onto a replacement hub (`backup.Restore`) and run `VerifyRestoredRootCA` to confirm the restored root CA can sign new delegations while preserving the pinned root fingerprint. If no encrypted backup exists, the last resort is a clean start: generate a new root CA and re-enroll every agent against the new pinned fingerprint (`NODE-7`).
+What exists is code and tests only; no redundant hub can be set up by a person yet, and none of it has run on real machines.
+
+- **Renewal:** the channel loop of a redundant hub (`ReplicationClient.Run`, not started by any command) renews the delegation and the channel certificate when a third of the validity is left (`RotateIfDue`). A failure is logged and tried again after 1 minute, doubling up to 1 hour. `DelegationHealth` reports the status; nothing displays it.
+- **Serials:** the active hub audits the serial of each delegation it signs (`replication_paired`, `delegation_renewed`), so it can be named in a revocation.
+- **Revocation:** `Hub.RevokeDelegation` signs the statement with the root, unpairs the redundant hub (it gets no more data and no new delegation), keeps the statement in the node state record and audits `delegation_revoked`. A hub whose agent is revoked is refused the channel too. **No route, screen or command calls `RevokeDelegation`, and the statement is not sent to agents**: until it is, a delegation already issued stays good for agents until it expires. Demoting and replacing a hub do not exist.
+- **Root custody and recovery:** the root key stays on the active hub and is in every backup. The manual procedure is [The hub machine is lost](backup.md#the-hub-machine-is-lost-1075).
 
 ## 6. Failure detection, terms and split-brain prevention ([#108](https://github.com/Stellatinus/Regulus/issues/108))
 

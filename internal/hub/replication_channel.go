@@ -272,7 +272,7 @@ func (h *Hub) pairReplication(ctx context.Context, req *agentv1.PairReplicationR
 		return nil, status.Error(codes.PermissionDenied, err.Error())
 	}
 
-	delCert, _, err := h.fleet.CA().SignDelegation(req.GetDelegationCsrDer(), id.ID, now)
+	delCert, serial, err := h.fleet.CA().SignDelegation(req.GetDelegationCsrDer(), id.ID, now)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "sign delegation: %v", err)
 	}
@@ -283,7 +283,8 @@ func (h *Hub) pairReplication(ctx context.Context, req *agentv1.PairReplicationR
 	if err := storage.PairReplicationPeer(ctx, h.db, id.ID, now); err != nil {
 		return nil, status.Errorf(codes.Internal, "pair replication peer: %v", err)
 	}
-	h.auth.Record(ctx, "", EventReplicationPaired, id.ID, "fields: delegation_cert, replication_cert")
+	// The serial is what a revocation names (#1075).
+	h.auth.Record(ctx, "", EventReplicationPaired, id.ID, "fields: delegation_cert, replication_cert; delegation_serial="+serial)
 
 	return &agentv1.PairReplicationResponse{
 		HubId:              h.hubID(),
@@ -353,6 +354,15 @@ func (h *Hub) authorizeReplication(ctx context.Context) (context.Context, error)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "cannot verify replication peer")
 	}
+	// A revoked or removed node gets nothing: no data and no new delegation.
+	var revokedAt sql.NullString
+	err = h.db.QueryRowContext(ctx, `SELECT revoked_at FROM agents WHERE id = ?`, id.ID).Scan(&revokedAt)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && revokedAt.Valid) {
+		return nil, status.Error(codes.PermissionDenied, "this hub is not enrolled or was revoked")
+	}
+	if err != nil {
+		return nil, status.Error(codes.Internal, "cannot verify replication peer")
+	}
 	return context.WithValue(ctx, replicationIdentityKey{}, id), nil
 }
 
@@ -385,7 +395,7 @@ func (s replicationServer) RotateCredentials(ctx context.Context, req *agentv1.R
 		return nil, status.Error(codes.InvalidArgument, "delegation and replication CSRs are required")
 	}
 	now := time.Now()
-	delCert, _, err := s.hub.fleet.CA().SignDelegation(req.GetDelegationCsrDer(), id.ID, now)
+	delCert, serial, err := s.hub.fleet.CA().SignDelegation(req.GetDelegationCsrDer(), id.ID, now)
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "sign delegation: %v", err)
 	}
@@ -394,6 +404,7 @@ func (s replicationServer) RotateCredentials(ctx context.Context, req *agentv1.R
 		return nil, status.Errorf(codes.InvalidArgument, "sign replication certificate: %v", err)
 	}
 	s.hub.auth.Record(ctx, "", EventReplicationCredentialsRotated, id.ID, "fields: delegation_cert, replication_cert")
+	s.hub.auth.Record(ctx, "", EventDelegationRenewed, id.ID, "delegation_serial="+serial)
 	return &agentv1.RotateCredentialsResponse{
 		DelegationCertDer:  delCert,
 		ReplicationCertDer: repCert,
