@@ -83,7 +83,12 @@ func TestReadAsksTheRootHelper(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- srv.ListenAndServe(ctx) }()
-	defer func() { cancel(); <-done }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
 	for i := 0; !roothelper.Available(sock); i++ {
 		if i > 200 {
 			t.Fatal("no socket")
