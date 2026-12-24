@@ -30,10 +30,11 @@ func (h *Hub) alertLog() alerts.Notifier {
 		if h.notifier != nil {
 			h.notifier.Send(alertMessage(c))
 		}
-		if c.Kind == alerts.Opened {
-			h.fireAutomationAlert(ctx, "alert.opened", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
-		} else if c.Kind == alerts.Resolved {
-			h.fireAutomationAlert(ctx, "alert.resolved", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
+		switch c.Kind {
+		case alerts.Opened:
+			h.fireAutomationAlert("alert.opened", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
+		case alerts.Resolved:
+			h.fireAutomationAlert("alert.resolved", string(c.Alert.Condition), fmt.Sprintf("%d", c.Alert.ID))
 		}
 		a := c.Alert
 		level := h.log.Warn

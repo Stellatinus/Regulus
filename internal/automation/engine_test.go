@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,11 @@ func (f fakePerms) UserAllows(_ context.Context, username, permission string) bo
 	return f[username][permission]
 }
 
+func (f fakePerms) UserActive(_ context.Context, username string) bool {
+	_, ok := f[username]
+	return ok
+}
+
 type fakeActions struct {
 	notified []string
 	updated  []string
@@ -43,12 +49,12 @@ func (f *fakeActions) Notify(_ context.Context, name, detail string) error {
 	return nil
 }
 
-func (f *fakeActions) RunNodeUpdates(_ context.Context, nodeID string) error {
+func (f *fakeActions) RunNodeUpdates(_ context.Context, nodeIDs []string, _ bool) (string, error) {
 	if f.failOn == "node.updates" {
-		return errors.New("apt failed")
+		return "", errors.New("apt failed")
 	}
-	f.updated = append(f.updated, nodeID)
-	return nil
+	f.updated = append(f.updated, strings.Join(nodeIDs, ","))
+	return "updates_started", nil
 }
 
 func (f *fakeActions) AppStart(_ context.Context, nodeID, appID string) error {
@@ -111,7 +117,7 @@ func TestMatchCronAndScheduleDeduplication(t *testing.T) {
 
 	actions := &fakeActions{}
 	aud := &fakeAuditor{}
-	eng := NewEngine(EngineDeps{Store: store, Actions: actions, Audit: aud})
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{"alice": {}}, Actions: actions, Audit: aud})
 
 	runs, err := eng.TickSchedule(ctx, ts)
 	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeOK {
@@ -269,5 +275,96 @@ func TestDryRun(t *testing.T) {
 	rep := eng.DryRun(context.Background(), def, time.Date(2026, 12, 24, 23, 0, 0, 0, time.UTC))
 	if !rep.Runnable || len(rep.Checks) == 0 || len(rep.Plan) != 3 {
 		t.Fatalf("unexpected dry run report: %+v", rep)
+	}
+}
+
+func enabledNotify(t *testing.T, store *Store, id, owner string) Record {
+	t.Helper()
+	ctx := context.Background()
+	def := Definition{
+		Version: Version1, ID: id, Name: id, Node: "local",
+		Trigger: Trigger{Kind: "alert.opened", Param: "any"},
+		Actions: []Action{{Kind: "notify", Detail: "d"}},
+	}
+	if _, err := store.Create(ctx, owner, def); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := store.SetEnabled(ctx, id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rec
+}
+
+func TestOwnerGoneIsRefused(t *testing.T) {
+	store := openTestStore(t)
+	enabledNotify(t, store, "a", "gone")
+	actions := &fakeActions{}
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{}, Actions: actions})
+	runs, err := eng.FireAlert(context.Background(), "alert.opened", "disk_full", "1", time.Now())
+	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeRefused || len(actions.notified) != 0 {
+		t.Fatalf("runs = %+v, err = %v, notified = %v", runs, err, actions.notified)
+	}
+}
+
+func TestQueuedRuns(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	rec := enabledNotify(t, store, "a", "alice")
+	actions := &fakeActions{}
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{"alice": {}}, Actions: actions, Queued: true})
+	fire := func() []Run {
+		runs, err := eng.FireAlert(ctx, "alert.opened", "disk_full", "1", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return runs
+	}
+	for range MaxQueuedRuns {
+		if runs := fire(); len(runs) != 0 {
+			t.Fatalf("a queued firing returned %+v", runs)
+		}
+	}
+	if runs := fire(); len(runs) != 1 || runs[0].Steps[0].Code != "queue_full" {
+		t.Fatalf("over the bound: %+v", runs)
+	}
+	if len(actions.notified) != 0 {
+		t.Fatal("ran before Work")
+	}
+	eng.runQueued(ctx, <-eng.queue)
+	if len(actions.notified) != 1 {
+		t.Fatalf("notified = %v", actions.notified)
+	}
+	// Disabled while it waited: nothing runs.
+	if _, err := store.SetEnabled(ctx, rec.Definition.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	eng.runQueued(ctx, <-eng.queue)
+	if len(actions.notified) != 1 {
+		t.Fatalf("a disabled automation ran: %v", actions.notified)
+	}
+}
+
+func TestEnableOnlyWhatWasSeenAndDeleteCleans(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	rec := enabledNotify(t, store, "a", "alice")
+	if _, err := store.Enable(ctx, "a", rec.UpdatedAt.Add(-time.Second)); !errors.Is(err, ErrChanged) {
+		t.Fatalf("Enable of an older version = %v", err)
+	}
+	if _, err := store.ClaimScheduleSlot(ctx, "a", "s"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RecordRun(ctx, Run{AutomationID: "a", Version: 1, Outcome: OutcomeOK}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete(ctx, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if runs, err := store.ListRuns(ctx, "a", 0); err != nil || len(runs) != 0 {
+		t.Fatalf("runs after delete = %v, %v", runs, err)
+	}
+	if claimed, err := store.ClaimScheduleSlot(ctx, "a", "s"); err != nil || !claimed {
+		t.Fatalf("slot after delete = %v, %v", claimed, err)
 	}
 }

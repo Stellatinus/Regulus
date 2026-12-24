@@ -1,7 +1,9 @@
 package automation
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -26,13 +28,18 @@ type NodeReader interface {
 // PermChecker checks whether an automation's owner currently holds a
 // permission (SEC-5).
 type PermChecker interface {
+	// UserActive reports whether the account exists and is enabled.
+	UserActive(ctx context.Context, username string) bool
 	UserAllows(ctx context.Context, username, permission string) bool
 }
 
 // ActionRunner executes the closed core operations of version 1 (ARCH-4).
 type ActionRunner interface {
 	Notify(ctx context.Context, automationName, detail string) error
-	RunNodeUpdates(ctx context.Context, nodeID string) error
+	// RunNodeUpdates starts one package upgrade of all of nodeIDs. all says
+	// that they are "every node": those that cannot be upgraded are left out.
+	// The code is the step's result code (updates_started, ...).
+	RunNodeUpdates(ctx context.Context, nodeIDs []string, all bool) (code string, err error)
 	AppStart(ctx context.Context, nodeID, appID string) error
 	AppStop(ctx context.Context, nodeID, appID string) error
 }
@@ -49,18 +56,108 @@ type EngineDeps struct {
 	Perms   PermChecker
 	Actions ActionRunner
 	Audit   Auditor
+	// Queued makes Tick and Fire claim and queue runs, which Work then
+	// executes, so that a slow action holds up neither the scheduler nor the
+	// source of an event.
+	Queued bool
 }
 
 // Engine evaluates automation triggers, conditions, permissions and actions on
 // the active hub (#1168).
 type Engine struct {
-	deps EngineDeps
-	mu   sync.Mutex // serializes runs so concurrent triggers do not interleave
+	deps  EngineDeps
+	mu    sync.Mutex // serializes runs so concurrent triggers do not interleave
+	queue chan queuedRun
 }
 
 // NewEngine constructs an automation runtime Engine.
 func NewEngine(deps EngineDeps) *Engine {
-	return &Engine{deps: deps}
+	return &Engine{deps: deps, queue: make(chan queuedRun, MaxQueuedRuns)}
+}
+
+// MaxQueuedRuns bounds the runs waiting to be executed (ENG-6): a firing over
+// it is refused and recorded as such.
+const MaxQueuedRuns = 64
+
+// queuedRun is one claimed firing that waits for Work.
+type queuedRun struct {
+	id, kind, ref string
+	seen          time.Time // the record's UpdatedAt when it fired
+	at            time.Time
+}
+
+// Work executes queued runs, one at a time, until ctx ends.
+func (e *Engine) Work(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case q := <-e.queue:
+			e.runQueued(ctx, q)
+		}
+	}
+}
+
+// dispatch executes the firing, or queues it when the engine is Queued. It
+// returns the run when there is one to return already.
+func (e *Engine) dispatch(ctx context.Context, rec Record, kind, ref string, now time.Time) (Run, bool) {
+	if !e.deps.Queued {
+		return e.execute(ctx, rec, kind, ref, now), true
+	}
+	select {
+	case e.queue <- queuedRun{id: rec.Definition.ID, kind: kind, ref: ref, seen: rec.UpdatedAt, at: now}:
+		return Run{}, false
+	default:
+		return e.notRun(ctx, rec, kind, ref, now, OutcomeRefused, "queue_full"), true
+	}
+}
+
+// runQueued executes a queued firing, unless the automation was disabled or
+// changed while it waited: what runs is what was enabled when it fired.
+func (e *Engine) runQueued(ctx context.Context, q queuedRun) {
+	rec, err := e.deps.Store.Get(ctx, q.id)
+	if err != nil {
+		return // deleted, or the database is not there
+	}
+	if !rec.Definition.Enabled || !rec.UpdatedAt.Equal(q.seen) {
+		e.notRun(ctx, rec, q.kind, q.ref, q.at, OutcomeSkipped, "automation_changed")
+		return
+	}
+	e.execute(ctx, rec, q.kind, q.ref, q.at)
+}
+
+// notRun records a firing that executed nothing.
+func (e *Engine) notRun(ctx context.Context, rec Record, kind, ref string, now time.Time, outcome Outcome, code string) Run {
+	run := newRun(rec, kind, ref, now)
+	run.Outcome = outcome
+	run.Steps = []RunStep{{Kind: "run", Result: string(outcome), Code: code}}
+	run.EndedAt = now.UTC()
+	e.finishRun(ctx, run)
+	return run
+}
+
+func newRun(rec Record, kind, ref string, now time.Time) Run {
+	return Run{
+		ID:           newRunID(),
+		AutomationID: rec.Definition.ID,
+		Version:      rec.Definition.Version,
+		Owner:        rec.Owner,
+		TriggerKind:  kind,
+		TriggerRef:   ref,
+		StartedAt:    now.UTC(),
+	}
+}
+
+// OwnerActive reports whether username can own a run: an existing, enabled
+// account (SEC-5). With no permission checker nobody can (SEC-1).
+func (e *Engine) OwnerActive(ctx context.Context, username string) bool {
+	return e.deps.Perms != nil && e.deps.Perms.UserActive(ctx, username)
+}
+
+// TriggerAvailable reports whether the hub has a source for the trigger. A
+// trigger without one is a valid draft, and cannot be enabled (UX-2).
+func TriggerAvailable(t Trigger) bool {
+	return t.Kind != "event.app_update_available"
 }
 
 // RequiredPermission returns the core permission required by an action kind,
@@ -114,7 +211,9 @@ func (e *Engine) TickSchedule(ctx context.Context, now time.Time) ([]Run, error)
 		if err != nil || !claimed {
 			continue
 		}
-		runs = append(runs, e.execute(ctx, rec, rec.Definition.Trigger.Kind, slot, now))
+		if run, ok := e.dispatch(ctx, rec, rec.Definition.Trigger.Kind, slot, now); ok {
+			runs = append(runs, run)
+		}
 	}
 	return runs, nil
 }
@@ -144,7 +243,9 @@ func (e *Engine) FireAlert(ctx context.Context, kind, condition, ref string, now
 		if t.Param != "any" && t.Param != condition {
 			continue
 		}
-		runs = append(runs, e.execute(ctx, rec, kind, ref, now))
+		if run, ok := e.dispatch(ctx, rec, kind, ref, now); ok {
+			runs = append(runs, run)
+		}
 	}
 	return runs, nil
 }
@@ -171,7 +272,9 @@ func (e *Engine) FireEvent(ctx context.Context, kind, param, ref string, now tim
 		if kind == "event.job_finished" && t.Param != "any" && t.Param != param {
 			continue
 		}
-		runs = append(runs, e.execute(ctx, rec, kind, ref, now))
+		if run, ok := e.dispatch(ctx, rec, kind, ref, now); ok {
+			runs = append(runs, run)
+		}
 	}
 	return runs, nil
 }
@@ -181,14 +284,13 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 	defer e.mu.Unlock()
 
 	def := rec.Definition
-	run := Run{
-		ID:           newRunID(),
-		AutomationID: def.ID,
-		Version:      def.Version,
-		Owner:        rec.Owner,
-		TriggerKind:  triggerKind,
-		TriggerRef:   triggerRef,
-		StartedAt:    now.UTC(),
+	run := newRun(rec, triggerKind, triggerRef, now)
+	if !e.OwnerActive(ctx, rec.Owner) {
+		run.Outcome = OutcomeRefused
+		run.Steps = []RunStep{{Kind: "owner", Result: "refused", Code: "owner_unavailable"}}
+		run.EndedAt = now.UTC()
+		e.finishRun(ctx, run)
+		return run
 	}
 
 	nodes, nodesErr := e.readNodes(ctx)
@@ -219,13 +321,14 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 				break
 			}
 		}
-		if err := e.runAction(ctx, def, act, target, nodes); err != nil {
+		code, err := e.runAction(ctx, def, act, target, nodes)
+		if err != nil {
 			run.Outcome = OutcomeFailed
 			run.Steps = append(run.Steps, RunStep{
 				Kind:   act.Kind,
 				Target: target,
 				Result: "failed",
-				Code:   "action_failed",
+				Code:   cmp.Or(code, "action_failed"),
 			})
 			break
 		}
@@ -233,6 +336,7 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 			Kind:   act.Kind,
 			Target: target,
 			Result: "ok",
+			Code:   code,
 		})
 	}
 	run.EndedAt = now.UTC()
@@ -242,8 +346,9 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 
 func (e *Engine) finishRun(ctx context.Context, run Run) {
 	if e.deps.Store != nil {
-		if saved, err := e.deps.Store.RecordRun(ctx, run); err == nil {
-			run = saved
+		// An automation deleted while it ran leaves no history behind.
+		if _, err := e.deps.Store.Get(ctx, run.AutomationID); !errors.Is(err, ErrNotFound) {
+			_, _ = e.deps.Store.RecordRun(ctx, run)
 		}
 	}
 	if e.deps.Audit != nil {
@@ -312,48 +417,43 @@ func scopeNodes(target string, nodes []NodeSnapshot) []NodeSnapshot {
 	return out
 }
 
-func (e *Engine) runAction(ctx context.Context, def Definition, act Action, target string, nodes []NodeSnapshot) error {
+func (e *Engine) runAction(ctx context.Context, def Definition, act Action, target string, nodes []NodeSnapshot) (string, error) {
 	if e.deps.Actions == nil {
-		return fmt.Errorf("action runner not configured")
+		return "", fmt.Errorf("action runner not configured")
 	}
 	switch act.Kind {
 	case "notify":
-		return e.deps.Actions.Notify(ctx, def.Name, act.Detail)
+		return "", e.deps.Actions.Notify(ctx, def.Name, act.Detail)
 	case "node.updates":
 		targets := resolveActionNodes(target, nodes)
 		if len(targets) == 0 {
-			return fmt.Errorf("target node %q not found", target)
+			return "", fmt.Errorf("target node %q not found", target)
 		}
-		for _, id := range targets {
-			if err := e.deps.Actions.RunNodeUpdates(ctx, id); err != nil {
-				return err
-			}
-		}
-		return nil
+		return e.deps.Actions.RunNodeUpdates(ctx, targets, target == "all")
 	case "app.start":
 		targets := resolveActionNodes(target, nodes)
 		if len(targets) == 0 {
-			return fmt.Errorf("target node %q not found", target)
+			return "", fmt.Errorf("target node %q not found", target)
 		}
 		for _, id := range targets {
 			if err := e.deps.Actions.AppStart(ctx, id, act.Name); err != nil {
-				return err
+				return "", err
 			}
 		}
-		return nil
+		return "", nil
 	case "app.stop":
 		targets := resolveActionNodes(target, nodes)
 		if len(targets) == 0 {
-			return fmt.Errorf("target node %q not found", target)
+			return "", fmt.Errorf("target node %q not found", target)
 		}
 		for _, id := range targets {
 			if err := e.deps.Actions.AppStop(ctx, id, act.Name); err != nil {
-				return err
+				return "", err
 			}
 		}
-		return nil
+		return "", nil
 	default:
-		return fmt.Errorf("unsupported action kind %q", act.Kind)
+		return "", fmt.Errorf("unsupported action kind %q", act.Kind)
 	}
 }
 
@@ -414,6 +514,9 @@ func (e *Engine) DryRun(ctx context.Context, def Definition, now time.Time) DryR
 	}
 
 	// 1. Trigger
+	if !TriggerAvailable(def.Trigger) {
+		checks = append(checks, DryLine{Status: "fail", Key: "automations.dry.triggerUnavailable", Args: map[string]any{"kind": def.Trigger.Kind}})
+	}
 	switch def.Trigger.Kind {
 	case "schedule.cron":
 		if validCron5(def.Trigger.Param) {
@@ -433,8 +536,6 @@ func (e *Engine) DryRun(ctx context.Context, def Definition, now time.Time) DryR
 		checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.alertResolved", Args: map[string]any{"condition": def.Trigger.Param}})
 	case "event.job_finished":
 		checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.jobFinished", Args: map[string]any{"job": def.Trigger.Param}})
-	case "event.app_update_available":
-		checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.appUpdate", Args: map[string]any{"job": def.Trigger.Param}})
 	}
 
 	// 2. Condition
@@ -506,9 +607,10 @@ func (e *Engine) DryRun(ctx context.Context, def Definition, now time.Time) DryR
 	for _, q := range def.Requires {
 		args := map[string]any{"kind": q.Kind, "name": q.Name, "node": nodeName(q.Node)}
 		key := "automations.plan.reqStart"
-		if q.WhenOff == "keep" {
+		switch q.WhenOff {
+		case "keep":
 			key = "automations.plan.reqKeep"
-		} else if q.WhenOff == "fail" {
+		case "fail":
 			key = "automations.plan.reqFail"
 		}
 		plan = append(plan, DryLine{Status: "ok", Key: key, Args: args})

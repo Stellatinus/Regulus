@@ -62,6 +62,17 @@ func newRunID() string {
 // SetEnabled enables or disables a stored automation and records replication
 // metadata (NODE-6).
 func (s *Store) SetEnabled(ctx context.Context, id string, enabled bool) (Record, error) {
+	return s.setEnabled(ctx, id, enabled, nil)
+}
+
+// Enable enables the automation only if it is still the one saved at seen, so
+// that nobody enables a definition other than the one they looked at (SEC-4).
+// It returns ErrChanged otherwise.
+func (s *Store) Enable(ctx context.Context, id string, seen time.Time) (Record, error) {
+	return s.setEnabled(ctx, id, true, &seen)
+}
+
+func (s *Store) setEnabled(ctx context.Context, id string, enabled bool, seen *time.Time) (Record, error) {
 	now := s.now().UTC()
 	var rec Record
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
@@ -72,6 +83,9 @@ func (s *Store) SetEnabled(ctx context.Context, id string, enabled bool) (Record
 		}
 		if err != nil {
 			return err
+		}
+		if seen != nil && !rec.UpdatedAt.Equal(*seen) {
+			return ErrChanged
 		}
 		val := 0
 		if enabled {
