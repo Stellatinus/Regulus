@@ -6,13 +6,13 @@ One way for the hub to send an action to a node: a request with an id, a quick y
 
 ## 1. What exists today
 
-`Restart` and `Shut down` are in the node window for holders of `servers.power` ([node-power.md](node-power.md)): confirmation, step-up, one server restarting at a time, the hub's own server last, a typed node name for shut down, the "planned stop" shown in memory, audit `node_restart_requested`, `node_shutdown_requested`, `node_power_result`, `node_power_denied`, and disabled reasons `no_helper`, `agent_too_old`, `update_only`, `disabled`, `busy`, `update_running`, `another_restart`, `hub_last`.
+`Restart` and `Shut down` are in the node window for holders of `servers.power` ([node-power.md](node-power.md)): confirmation, step-up, one server restarting at a time, the hub's own server last, a typed node name for shut down, the "planned stop" kept in the database (`node_power`, #706), audit `node_restart_requested`, `node_shutdown_requested`, `node_power_result`, `node_power_denied`, and disabled reasons `no_helper`, `agent_too_old`, `update_only`, `disabled`, `busy`, `update_running`, `another_restart`, `hub_last`.
 
 What is missing and this design adds:
 
 - No common envelope: each action family carries its own result and has no immediate acceptance, no progress and no common deadline.
 - The node has **no local consent** for `privileged-actions`: the hub's permission alone is enough to ask for a restart (the principles require two keys, SEC-2).
-- The hub's own server asks a checkbox, not the typed node name, and the planned stop is kept only in memory, so a hub restart loses what happened to the request.
+- The hub's own server asks a checkbox, not the typed node name; the planned stop survives a hub restart (#706), but the outcome of the request is not recorded after one.
 - The console's Ping is not yet defined as a real measurement (it becomes the link quality probe of [link-quality.md](link-quality.md), #478).
 
 ## 2. The command envelope
@@ -76,7 +76,7 @@ The maintainer requires that the node refuses a restart or shut down when its lo
 
 The request and its outcome must be recorded even when the hub is the machine going down.
 
-- A pending power request is stored in the **shared hub database** (SQLite and PostgreSQL, migration for both; NODE-6), with node, action, actor, time, idempotency key and state, so a failover or a hub restart does not forget it. The "planned stop" display reads it instead of memory only.
+- A pending power request is stored in the **shared hub database** (SQLite and PostgreSQL, migration for both; NODE-6), with node, action, actor, time, idempotency key and state, so a failover or a hub restart does not forget it. It extends what `node_power` keeps since #706.
 - On the hub's own server the helper writes its result to a fixed result file on the node's disk (`/var/lib/regulus/power/result.json` or the existing helper state directory; the implementation issue fixes the path) before the machine goes down. When the agent reconnects it reports the result for the request id (add-only `Heartbeat`/result report); the hub records the outcome and clears the pending request. A request with no outcome after **10 minutes** is *Did not come back*, as today.
 - **Audit:** the existing entries stay (`node_restart_requested`, `node_shutdown_requested`, `node_power_result`, `node_power_denied`), and every outcome is written **once**, including after a hub restart and including refusals (`not_allowed`, step-up, `busy`, `agent_too_old`). Detail: node, action, outcome code; no secrets or addresses (SEC-12).
 

@@ -3325,8 +3325,11 @@ type Hello struct {
 	// signed hub announcements and revocations (#1074). An older agent leaves
 	// this false and is shown as "not failover-capable" (UX-2).
 	FailoverCapable bool `protobuf:"varint,8,opt,name=failover_capable,json=failoverCapable,proto3" json:"failover_capable,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// True when the agent understands Command.wake_on_lan (#706). An older
+	// agent leaves it false and is never asked to wake another server (UPD-2).
+	SupportsWakeOnLan bool `protobuf:"varint,9,opt,name=supports_wake_on_lan,json=supportsWakeOnLan,proto3" json:"supports_wake_on_lan,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -3411,6 +3414,13 @@ func (x *Hello) GetSupportsClusterState() bool {
 func (x *Hello) GetFailoverCapable() bool {
 	if x != nil {
 		return x.FailoverCapable
+	}
+	return false
+}
+
+func (x *Hello) GetSupportsWakeOnLan() bool {
+	if x != nil {
+		return x.SupportsWakeOnLan
 	}
 	return false
 }
@@ -3532,10 +3542,7 @@ type SystemInfo struct {
 	// of its own (or when it cannot tell). In a container the CPU and memory
 	// figures read from /proc may be the host's (docs/remote-agents.md).
 	// Added in protocol 1 without a new version: an older hub ignores it.
-	Container string `protobuf:"bytes,8,opt,name=container,proto3" json:"container,omitempty"`
-	// Non-loopback hardware MAC addresses reported by the agent for Wake-on-LAN
-	// (#706). Empty from an older agent (UPD-2).
-	MacAddresses  []string `protobuf:"bytes,9,rep,name=mac_addresses,json=macAddresses,proto3" json:"mac_addresses,omitempty"`
+	Container     string `protobuf:"bytes,8,opt,name=container,proto3" json:"container,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3624,13 +3631,6 @@ func (x *SystemInfo) GetContainer() string {
 		return x.Container
 	}
 	return ""
-}
-
-func (x *SystemInfo) GetMacAddresses() []string {
-	if x != nil {
-		return x.MacAddresses
-	}
-	return nil
 }
 
 // Welcome accepts the agent and configures the stream.
@@ -6598,11 +6598,13 @@ func (*Command_UpdateClusterState) isCommand_Kind() {}
 func (*Command_WakeOnLan) isCommand_Kind() {}
 
 // WakeOnLan asks a connected neighbour agent to broadcast a magic packet for
-// mac_address (#706).
+// mac_address (#706). The agent sends it only to the directed broadcast address
+// of a network it is itself on, never to an address the hub chooses.
 type WakeOnLan struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MacAddress    string                 `protobuf:"bytes,1,opt,name=mac_address,json=macAddress,proto3" json:"mac_address,omitempty"`
-	Broadcast     string                 `protobuf:"bytes,2,opt,name=broadcast,proto3" json:"broadcast,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	MacAddress string                 `protobuf:"bytes,1,opt,name=mac_address,json=macAddress,proto3" json:"mac_address,omitempty"`
+	// The IPv4 network both servers are on, for example "192.0.2.0/24".
+	Subnet        string `protobuf:"bytes,2,opt,name=subnet,proto3" json:"subnet,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6644,9 +6646,9 @@ func (x *WakeOnLan) GetMacAddress() string {
 	return ""
 }
 
-func (x *WakeOnLan) GetBroadcast() string {
+func (x *WakeOnLan) GetSubnet() string {
 	if x != nil {
-		return x.Broadcast
+		return x.Subnet
 	}
 	return ""
 }
@@ -7906,7 +7908,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x1aSignedDelegationRevocation\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x1c\n" +
 	"\tsignature\x18\x02 \x01(\fR\tsignature\x12\"\n" +
-	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\x80\x03\n" +
+	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xb1\x03\n" +
 	"\x05Hello\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x12\x19\n" +
@@ -7915,7 +7917,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x14min_protocol_version\x18\x05 \x01(\rR\x12minProtocolVersion\x12C\n" +
 	"\rupdate_result\x18\x06 \x01(\v2\x1e.regulus.agent.v1.UpdateResultR\fupdateResult\x124\n" +
 	"\x16supports_cluster_state\x18\a \x01(\bR\x14supportsClusterState\x12)\n" +
-	"\x10failover_capable\x18\b \x01(\bR\x0ffailoverCapable\"\xa7\x02\n" +
+	"\x10failover_capable\x18\b \x01(\bR\x0ffailoverCapable\x12/\n" +
+	"\x14supports_wake_on_lan\x18\t \x01(\bR\x11supportsWakeOnLan\"\xa7\x02\n" +
 	"\fUpdateResult\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x18\n" +
@@ -7926,7 +7929,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x02at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x91\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xec\x01\n" +
 	"\n" +
 	"SystemInfo\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x0e\n" +
@@ -7937,8 +7940,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x04arch\x18\x05 \x01(\tR\x04arch\x12\x1b\n" +
 	"\tcpu_count\x18\x06 \x01(\rR\bcpuCount\x12,\n" +
 	"\x12memory_total_bytes\x18\a \x01(\x04R\x10memoryTotalBytes\x12\x1c\n" +
-	"\tcontainer\x18\b \x01(\tR\tcontainer\x12#\n" +
-	"\rmac_addresses\x18\t \x03(\tR\fmacAddresses\"\x8c\x05\n" +
+	"\tcontainer\x18\b \x01(\tR\tcontainer\"\x8c\x05\n" +
 	"\aWelcome\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12\x1f\n" +
 	"\vhub_version\x18\x02 \x01(\tR\n" +
@@ -8201,11 +8203,11 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x10os_release_check\x18\x15 \x01(\v2 .regulus.agent.v1.OsReleaseCheckH\x00R\x0eosReleaseCheck\x12X\n" +
 	"\x14update_cluster_state\x18\x16 \x01(\v2$.regulus.agent.v1.UpdateClusterStateH\x00R\x12updateClusterState\x12=\n" +
 	"\vwake_on_lan\x18\x17 \x01(\v2\x1b.regulus.agent.v1.WakeOnLanH\x00R\twakeOnLanB\x06\n" +
-	"\x04kind\"J\n" +
+	"\x04kind\"D\n" +
 	"\tWakeOnLan\x12\x1f\n" +
 	"\vmac_address\x18\x01 \x01(\tR\n" +
-	"macAddress\x12\x1c\n" +
-	"\tbroadcast\x18\x02 \x01(\tR\tbroadcast\"\x8a\x01\n" +
+	"macAddress\x12\x16\n" +
+	"\x06subnet\x18\x02 \x01(\tR\x06subnet\"\x8a\x01\n" +
 	"\x12UpdateClusterState\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x19\n" +
 	"\bpure_hub\x18\x02 \x01(\bR\apureHub\x12\x12\n" +

@@ -91,12 +91,17 @@ type agentJSON struct {
 	Collector   string   `json:"collector,omitempty"`
 	Unavailable []string `json:"unavailable,omitempty"`
 	// PowerState is a stop an administrator asked for from Regulus and that has
-	// not ended (#705): restarting, shutting_down, off or restart_timeout. The
-	// dashboard shows it instead of "offline" so that an expected stop does not
-	// look like a failure. PowerBy and PowerAt say who asked and when.
+	// not ended (#705): restarting, shutting_down, off, restart_timeout, waking
+	// or wake_timeout; or, for a server that is not connected, connecting_failed
+	// or not_heard (#706). The dashboard shows it instead of "offline" so that
+	// an expected stop does not look like a failure. PowerBy and PowerAt say who
+	// asked and when.
 	PowerState string     `json:"power_state,omitempty"`
 	PowerBy    string     `json:"power_by,omitempty"`
 	PowerAt    *time.Time `json:"power_at,omitempty"`
+	// PowerReason is why the hub refused the last connection, when PowerState
+	// is connecting_failed (#706), a code.
+	PowerReason string `json:"power_reason,omitempty"`
 	// Units is what the agent said about its own Regulus units (#643, #707,
 	// #791): only the ones that are not ok, with the feature each serves. Absent
 	// until the agent reports, which is what an agent older than the field looks
@@ -111,18 +116,32 @@ type agentJSON struct {
 // plannedSource is implemented by sources that remember the stops an
 // administrator asked for (power.go).
 type plannedSource interface {
-	PlannedState(id string) (state, by string, at time.Time, ok bool)
+	PlannedState(id string) (NodeState, bool)
 }
 
-// withPlanned adds the planned stop of the server, if there is one.
+// withPlanned adds the power state of the server, if it has one.
 func (j *agentJSON) withPlanned(src AgentSource) {
 	ps, ok := src.(plannedSource)
 	if !ok {
 		return
 	}
-	if state, by, at, ok := ps.PlannedState(j.ID); ok {
-		t := at.UTC()
-		j.PowerState, j.PowerBy, j.PowerAt = state, by, &t
+	s, ok := ps.PlannedState(j.ID)
+	if !ok {
+		return
+	}
+	if s.State == PowerConnectingFailed || s.State == PowerNotHeard {
+		// Revoked and incompatible servers say why themselves.
+		if j.Status != statusOffline {
+			return
+		}
+		if s.State == PowerNotHeard && j.LastSeenAt != nil && time.Since(*j.LastSeenAt) < quietLimit {
+			return
+		}
+	}
+	j.PowerState, j.PowerBy, j.PowerReason = s.State, s.By, s.Reason
+	if !s.At.IsZero() {
+		t := s.At.UTC()
+		j.PowerAt = &t
 	}
 }
 

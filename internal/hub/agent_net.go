@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"net"
 	"time"
@@ -43,7 +44,7 @@ func defaultAgentKeepalive() agentKeepalive {
 // agentServerOptions are the options of the gRPC server of the agent listener.
 func (h *Hub) agentServerOptions(tlsConfig *tls.Config) []grpc.ServerOption {
 	return []grpc.ServerOption{
-		grpc.Creds(credentials.NewTLS(tlsConfig)),
+		grpc.Creds(handshakeWatcher{credentials.NewTLS(tlsConfig), tlsConfig.ClientCAs, h.noteConnFailure}),
 		grpc.StreamInterceptor(h.requireAgent),
 		grpc.UnaryInterceptor(h.requireAgentUnary),
 		grpc.MaxRecvMsgSize(maxAgentMessageBytes),
@@ -58,6 +59,77 @@ func (h *Hub) agentServerOptions(tlsConfig *tls.Config) []grpc.ServerOption {
 			Timeout: h.agentKeepalive.Timeout,
 		}),
 	}
+}
+
+// Why the hub did not let in a server it could identify (#706), as codes the
+// dashboard words.
+const (
+	failureCertExpired     = "certificate_expired"
+	failureCertNotYetValid = "certificate_not_yet_valid"
+	failureIDMismatch      = "agent_id_mismatch"
+	failureHubMaintenance  = "hub_maintenance"
+	failureHubError        = "hub_error"
+)
+
+// handshakeWatcher reports the TLS handshakes that fail because the client
+// certificate of an agent is outside its validity: the server is on and
+// trying. Only a certificate that the hub's CA signed says who it is; any
+// other failure (an agent that does not accept the hub's certificate sends
+// none) cannot be tied to a server and is not recorded.
+type handshakeWatcher struct {
+	credentials.TransportCredentials
+	roots  *x509.CertPool
+	failed func(agentID, reason string)
+}
+
+// ServerHandshake implements credentials.TransportCredentials.
+func (w handshakeWatcher) ServerHandshake(c net.Conn) (net.Conn, credentials.AuthInfo, error) {
+	conn, info, err := w.TransportCredentials.ServerHandshake(c)
+	var cve *tls.CertificateVerificationError
+	if errors.As(err, &cve) {
+		if id, reason, ok := expiredAgent(cve.UnverifiedCertificates, w.roots, time.Now()); ok {
+			w.failed(id, reason)
+		}
+	}
+	return conn, info, err
+}
+
+// Clone implements credentials.TransportCredentials.
+func (w handshakeWatcher) Clone() credentials.TransportCredentials {
+	w.TransportCredentials = w.TransportCredentials.Clone()
+	return w
+}
+
+// expiredAgent returns the agent whose certificate the peer presented, when
+// that certificate is an agent certificate of this CA and the only thing
+// wrong with it is the time.
+func expiredAgent(certs []*x509.Certificate, roots *x509.CertPool, now time.Time) (id, reason string, ok bool) {
+	if len(certs) == 0 || roots == nil {
+		return "", "", false
+	}
+	leaf := certs[0]
+	var at time.Time
+	switch {
+	case now.After(leaf.NotAfter):
+		at, reason = leaf.NotAfter.Add(-time.Second), failureCertExpired
+	case now.Before(leaf.NotBefore):
+		at, reason = leaf.NotBefore.Add(time.Second), failureCertNotYetValid
+	default:
+		return "", "", false
+	}
+	inter := x509.NewCertPool()
+	for _, c := range certs[1:] {
+		inter.AddCert(c)
+	}
+	chains, err := leaf.Verify(x509.VerifyOptions{Roots: roots, Intermediates: inter, CurrentTime: at, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}})
+	if err != nil {
+		return "", "", false
+	}
+	who, found, err := pki.AgentIdentity(tls.ConnectionState{VerifiedChains: chains})
+	if !found || err != nil {
+		return "", "", false
+	}
+	return who.ID, reason, true
 }
 
 // identityKey carries the verified identity of a remote agent in the context
@@ -132,6 +204,7 @@ func (h *Hub) authorizeAgent(ctx context.Context) (context.Context, error) {
 			h.log.Warn("refusing agent", "agent", id.ID, "err", err)
 			return nil, status.Error(codes.PermissionDenied, "this agent is not enrolled or was revoked")
 		default:
+			h.noteConnFailure(id.ID, failureHubError)
 			h.log.Error("checking agent", "agent", id.ID, "err", err)
 			return nil, status.Error(codes.Internal, "cannot check the agent")
 		}

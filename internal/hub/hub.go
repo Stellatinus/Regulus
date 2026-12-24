@@ -373,13 +373,10 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.rollout = newRolloutState()
 	h.apt = newAptState()
 	h.power = newPowerState()
-	h.agents.connChanged = func(id string, connected bool) {
-		h.power.connChanged(id, connected)
-		if connected {
-			if info, ok := h.agentInfo(id); ok && info.System != nil {
-				h.power.setMACs(id, info.System.GetMacAddresses())
-			}
-		}
+	h.agents.connChanged = h.powerConnChanged
+	h.agents.connFailed = h.noteConnFailure
+	if err := h.loadPower(ctx); err != nil {
+		return fail(err)
 	}
 	stager := &update.Stager{
 		Dir:      filepath.Join(cfg.DataDir, "updates"),

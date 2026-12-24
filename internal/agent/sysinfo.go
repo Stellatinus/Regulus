@@ -3,7 +3,6 @@ package agent
 import (
 	"bufio"
 	"context"
-	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,30 +28,11 @@ func systemInfo() *agentv1.SystemInfo {
 		CpuCount:         uint32(runtime.NumCPU()),
 		MemoryTotalBytes: parseMemTotal(readFile("/proc/meminfo")),
 		Container:        detectContainer("/"),
-		MacAddresses:     macAddresses(),
 	}
 	if info.Container != "" {
 		applyContainerLimits(info, readCgroupLimits("/proc", cgroupRoot))
 	}
 	return info
-}
-
-func macAddresses() []string {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, ifc := range ifaces {
-		if ifc.Flags&net.FlagLoopback != 0 || len(ifc.HardwareAddr) != 6 {
-			continue
-		}
-		out = append(out, ifc.HardwareAddr.String())
-		if len(out) >= 16 {
-			break
-		}
-	}
-	return out
 }
 
 // applyContainerLimits makes the memory and the CPU count of a container's

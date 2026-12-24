@@ -42,7 +42,7 @@ Find what you need by what you want to do. For what Regulus is, see the [README]
 | read the design of virtual machines (libvirt/KVM, console only in v1; design only, after 1.0) | [Virtual machines](virtual-machines.md) |
 | read the proposed design for changing a node's type and the guided installation (not implemented) | [Node type changes](node-type-changes.md) |
 | read the proposed design of the web terminal and the file browser of a node (not implemented) | [Web terminal and file browser](node-access.md) |
-| restart or shut down a server from its window | [Restart and shut down a node](node-power.md) |
+| restart or shut down a server from its window, or switch it on with Wake-on-LAN | [Restart and shut down a node](node-power.md) |
 | see open ports and the traffic map of the group (design only) | [Network visibility](network-visibility.md) |
 | read the design of the automation designer: the model, the triggers, the dry run, the history and the audit (the editor is built and locked; no runtime yet) | [Automation designer](automations-designer.md) |
 | know how alerts will tell an administrator that a server is offline or a disk is full (design only) | [Alerts](alerts.md) |

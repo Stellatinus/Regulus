@@ -3,6 +3,8 @@ import type { PasskeyCreationOptions, PasskeyRequestOptions } from "./passkeys";
 import { toMetricsPoints } from "./shapes";
 
 // Agent as returned by GET /api/agents (see internal/hub/api.go).
+export type PowerState = "restarting" | "shutting_down" | "off" | "restart_timeout" | "waking" | "wake_timeout" | "connecting_failed" | "not_heard";
+
 export interface Agent {
   id: string;
   // The name an admin gave the server, if any.
@@ -38,7 +40,9 @@ export interface Agent {
   uptime_seconds: number | null;
   // A restart or shut down somebody asked for (#705): restarting,
   // shutting_down, off or restart_timeout; absent otherwise.
-  power_state?: "restarting" | "shutting_down" | "off" | "restart_timeout" | "connecting_failed" | "not_heard";
+  power_state?: PowerState;
+  // Why the hub refused the last connection (connecting_failed, #706).
+  power_reason?: string;
   power_by?: string;
   power_at?: string;
   // When the agent's client certificate ends (RFC 3339). Absent for the
@@ -730,7 +734,9 @@ export const renameAgent = (id: string, name: string) =>
 export interface NodePower {
   available: boolean;
   reason?: string;
-  state?: "restarting" | "shutting_down" | "off" | "restart_timeout" | "connecting_failed" | "not_heard";
+  state?: PowerState;
+  // Whether Switch on works, for a server that is off (#706).
+  wake?: { available: boolean; reason?: "no_mac" | "no_neighbour" };
   by?: string;
   at?: string;
   is_hub?: boolean;
@@ -755,7 +761,9 @@ export const fetchNodePower = (id: string, signal?: AbortSignal) =>
     signal,
   );
 
-// restartNode, shutDownNode, and wakeNode need the password again (step-up).
+// restartNode and shutDownNode need the password again (step-up). A shut down
+// sends the node's name, typed to confirm; the hub's own server also sends
+// confirmHub, the second confirmation.
 export const restartNode = (id: string, confirmHub = false) =>
   request<{ action: string; state: string }>(
     "POST",
@@ -763,6 +771,7 @@ export const restartNode = (id: string, confirmHub = false) =>
     { confirm_hub: confirmHub },
   );
 
+// wakeNode switches an off server on with Wake-on-LAN (#706); step-up too.
 export const wakeNode = (id: string) =>
   request<{ action: string; state: string }>(
     "POST",

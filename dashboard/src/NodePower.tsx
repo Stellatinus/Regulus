@@ -16,13 +16,15 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
   const [power, setPower] = useState<NodePower | null>(null);
   const [asking, setAsking] = useState<Action | null>(null);
   const connected = agent.status === "connected";
+  // A server that is off can be switched on (#706).
+  const off = agent.power_state === "off" || agent.power_state === "wake_timeout";
 
   useEffect(() => {
-    if (!connected) return;
+    if (!connected && !off) return;
     const c = new AbortController();
     fetchNodePower(agent.id, c.signal).then(setPower, () => setPower(null));
     return () => c.abort();
-  }, [agent.id, connected, agent.power_state]);
+  }, [agent.id, connected, off, agent.power_state]);
 
   if (agent.status === "revoked") return null;
   const available = connected && power?.available === true;
@@ -30,7 +32,10 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
   const why = reason ? t(`nodes.power.reason.${reason}` as never) : "";
   const restartBlocked = connected ? power?.restart_blocked : undefined;
   const restartWhy = restartBlocked ? t(`nodes.power.reason.${restartBlocked}` as never) : why;
-  const shownWhy = why || (restartBlocked ? restartWhy : "");
+  const wake = off ? power?.wake : undefined;
+  const wakeWhy = wake && !wake.available ? t(`nodes.power.wakeReason.${wake.reason}` as never) : "";
+  // For a server that is off, what matters is whether it can be switched on.
+  const shownWhy = wakeWhy || why || (restartBlocked ? restartWhy : "");
   const whyId = `power-why-${agent.id}`;
   return (
     <>
@@ -64,11 +69,12 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
           <path d="M10 3v7M5.6 5.6a6 6 0 1 0 8.8 0" />
         </svg>
       </Button>
-      {agent.power_state === "off" && (
+      {off && (
         <Button
-          className="node-power node-power-wake"
-          aria-label={t("nodes.power.wake")}
-          title={t("nodes.power.wake")}
+          className="node-power-wake"
+          title={wakeWhy || t("nodes.power.wake")}
+          aria-describedby={wakeWhy ? whyId : undefined}
+          disabled={wake?.available !== true}
           onClick={() => setAsking("wake")}
         >
           {t("nodes.power.wake")}
@@ -138,17 +144,17 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
       submitLabel={t(wake ? "nodes.power.wakeYes" : shutdown ? "nodes.power.shutdownYes" : "nodes.power.restartYes")}
       submitDisabled={!ready}
     >
-          {power?.reboot_required && (
+          {!wake && power?.reboot_required && (
             <Notice kind="warn" look="note">
               {t("nodes.power.rebootRequiredBody")}
             </Notice>
           )}
-          {power?.window && !power.window.open && (
+          {!wake && power?.window && !power.window.open && (
             <Notice kind="warn" look="note">
               {t("nodes.power.outsideWindow", { start: power.window.start, end: power.window.end })}
             </Notice>
           )}
-          {power?.apps_reported ? (
+          {wake ? null : power?.apps_reported ? (
             (power.apps?.length ?? 0) > 0 ? (
               <div>
                 <p>{t("nodes.power.appsStop")}</p>
@@ -164,13 +170,13 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
           ) : (
             <Text as="p" tone="muted">{t("nodes.power.appsNotReported")}</Text>
           )}
-          {isHub && <Text as="p" tone="muted">{t("nodes.power.hubLast")}</Text>}
+          {!wake && isHub && <Text as="p" tone="muted">{t("nodes.power.hubLast")}</Text>}
           {shutdown && (
             <Field label={t("nodes.power.typeName", { name })}>
               <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
             </Field>
           )}
-          {isHub && (
+          {!wake && isHub && (
             <Checkbox labelClassName="check-row" checked={hubOk} onChange={(e) => setHubOk(e.target.checked)} label={<><span>{t("nodes.power.hubWarning")}</span></>} />
           )}
           <Text as="p" tone="muted">{t("nodes.power.password")}</Text>

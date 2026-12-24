@@ -557,6 +557,9 @@ message Hello {
   // signed hub announcements and revocations (#1074). An older agent leaves
   // this false and is shown as "not failover-capable" (UX-2).
   bool failover_capable = 8;
+  // True when the agent understands Command.wake_on_lan (#706). An older
+  // agent leaves it false and is never asked to wake another server (UPD-2).
+  bool supports_wake_on_lan = 9;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.
@@ -594,9 +597,6 @@ message SystemInfo {
   // figures read from /proc may be the host's (docs/remote-agents.md).
   // Added in protocol 1 without a new version: an older hub ignores it.
   string container = 8;
-  // Non-loopback hardware MAC addresses reported by the agent for Wake-on-LAN
-  // (#706). Empty from an older agent (UPD-2).
-  repeated string mac_addresses = 9;
 }
 
 // Welcome accepts the agent and configures the stream.
@@ -1195,10 +1195,12 @@ message Command {
 }
 
 // WakeOnLan asks a connected neighbour agent to broadcast a magic packet for
-// mac_address (#706).
+// mac_address (#706). The agent sends it only to the directed broadcast address
+// of a network it is itself on, never to an address the hub chooses.
 message WakeOnLan {
   string mac_address = 1;
-  string broadcast = 2;
+  // The IPv4 network both servers are on, for example "192.0.2.0/24".
+  string subnet = 2;
 }
 
 // UpdateClusterState carries updated node role and cluster topology from the

@@ -1,6 +1,6 @@
 # Restart and shut down a node (#705, #452)
 
-From the node window an administrator can **restart** or **shut down** the server the node runs on. Two buttons sit between the pencil and the X: restart (orange) and shut down (red). They are drawn only for a person who holds `servers.power`, and only for a node that is **connected**: a node the hub cannot reach cannot receive a command, so Regulus never offers one for it. Turning a node that is off back **on** is a different feature, designed in [#706](https://github.com/Stellatinus/Regulus/issues/706) (power state and ping, "Switch on"); this page does not do it and nothing in Regulus can switch a machine on today.
+From the node window an administrator can **restart** or **shut down** the server the node runs on. Two buttons sit between the pencil and the X: restart (orange) and shut down (red). They are drawn only for a person who holds `servers.power`, and work only for a node that is **connected**: a node that is not connected cannot receive a command (the buttons are then disabled with the reason). A node that was shut down from Regulus can be switched **on** again with [Wake-on-LAN](#switch-on-706).
 
 #452 adds the rules of the system updates to the restart: the reason a restart is needed, the maintenance window, the apps that stop, one server at a time, and the hub's own server last.
 
@@ -18,6 +18,31 @@ From the node window an administrator can **restart** or **shut down** the serve
 - After the command is accepted the node shows **Waiting for the server**, **Shutting down** or **Off** instead of *Offline*, on its card and in its window. A restart that has not brought the node back after **10 minutes** shows *Did not come back*, with the reason in the tooltip, and the alert for a lost node applies again.
 - A node that is not connected, or cannot take the command, has the buttons disabled with the reason in words next to them (UX-3; a revoked node has none). Reasons of a connected node: `no_helper` (the root helper is not installed there), `agent_too_old`, `update_only`, `disabled`, `busy`, `update_running`.
 
+## The power state of a node (#706)
+
+The hub never connects to a node to find out (ARCH-5): it says only what it already knows.
+
+| State | Shown | When |
+|---|---|---|
+| (connected) | *Online* | connected, nothing asked |
+| `restarting`, `shutting_down`, `off`, `restart_timeout` | *Waiting for the server*, *Shutting down*, *Off*, *Did not come back* | a restart or shut down asked from Regulus |
+| `waking`, `wake_timeout` | *Switching on*, *Did not switch on* | a Wake-on-LAN packet was sent; 5 minutes to connect |
+| `connecting_failed` | *Connection error*, with the reason | not connected, but the hub refused its last connection in the past 5 minutes: it is on |
+| `not_heard` | *Not known* | not connected for 2 minutes or more and nothing else is known. **Never shown as off** (UX-2) |
+
+`connecting_failed` needs to know which node tried, so only a verified identity counts: a client certificate signed by the hub's CA that is expired or not valid yet, an agent id that does not match the certificate, the hub in maintenance, or the hub unable to check the agent. An agent that does not accept the **hub's** certificate (a wrong pin) ends the handshake before it sends its own, so the hub cannot name it: the node shows *Not known*. An agent refused for its version keeps the status *incompatible*, a revoked one *revoked*. These records are in memory (at most 1024) and end with the hub.
+
+## Switch on (#706)
+
+For a node that is `off` or `wake_timeout`, a person with `servers.power` gets **Switch on**, after a confirmation and a recent proof of the password. The hub sends nothing to the node: it asks up to three **connected agents on the same network** to broadcast a magic packet (UDP port 9) for up to four of the node's wired MAC addresses.
+
+- **Where the addresses come from:** the inventory the agents already report and the hub already stores ([inventory](inventory.md)): interfaces with their MAC and the routing table. A node without a wired interface in it (a container, Wi-Fi only, an agent older than the inventory) cannot be woken: `no_mac`.
+- **"Same network":** both are directly on the same IPv4 network (a route without a gateway) of a wired or wireless interface, or of the bridge that carries the default route (never the private bridge of containers), and their default gateways do not differ. No such agent, or none that reports it can send the packet: `no_neighbour`. Two separate sites that use the same private addresses **and** the same gateway address cannot be told apart; the packet then goes to the wrong network, nothing wakes, and the request times out.
+- The button is disabled with that reason in words (UX-3).
+- The agent sends only to the broadcast address of a network it is on itself: the hub names the network, never an address.
+- The machine must have Wake-on-LAN turned on in its firmware and its network card; Regulus does not set it and cannot check it.
+- The node ends as connected when it connects, or shows *Did not switch on* after 5 minutes; it can be tried again. The audit log has `node_wake_requested`, `node_power_result` (`accepted` or `failed`, then `connected` or `timeout`) and `node_power_denied`.
+
 ## How it works
 
 | Step | Who | What |
@@ -32,7 +57,7 @@ The helper has **two fixed operations** and takes no argument, path or command l
 
 ## What the hub remembers
 
-The stop that was asked for is kept **in memory** (`internal/hub/power.go`), with who asked and when. It is what makes the dashboard say *Restarting* and what silences the `agent_offline` alert for that node while the stop is expected (a shut down node until it connects again, a restarting node for 10 minutes). It ends with the hub, which is also the end of the restart of the hub's own server: the dashboard comes back with no stop shown. Nothing is added to the database.
+The stop that was asked for (and a wake), with who asked and when, is kept in the table `node_power` (#706, NODE-6): it survives a restart of the hub and is replicated to a redundant hub. It is removed when the node connects again. It is what makes the dashboard say *Off* and what silences the `agent_offline` alert while the stop is expected (a shut down node until it connects again, a restarting node for 10 minutes; a node that was shut down and is then seen trying to connect is alerted again). After a restart of the hub every remembered stop counts as *the node has left*, so the first connection ends it: a node that was told to shut down, had not yet stopped and reconnects to the restarted hub is shown online and, when it then goes, *Not known*.
 
 ## Audit
 
@@ -50,4 +75,4 @@ An update from the dashboard replaces only the executable, so `internal/hostsync
 
 ## Not verified on a real machine
 
-The reboot and poweroff themselves, the units under systemd, and the planned-stop display across a real reboot have not run on a real system (they are in the [verification lists](verified-systems.md) and in the `[Test]` issue of #705). The hub's own server restart has not been seen from a browser. The #452 additions (the restart-required badge, the window note, the apps list, one server at a time and the hub last) have not run on a real machine either; the `[Test]` issue of #705 carries them.
+Wake-on-LAN and the states of #706 have run only in tests (no magic packet has been broadcast on a real network). The reboot and poweroff themselves, the units under systemd, and the planned-stop display across a real reboot have not run on a real system (they are in the [verification lists](verified-systems.md) and in the `[Test]` issue of #705). The hub's own server restart has not been seen from a browser. The #452 additions (the restart-required badge, the window note, the apps list, one server at a time and the hub last) have not run on a real machine either; the `[Test]` issue of #705 carries them.

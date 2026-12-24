@@ -362,6 +362,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		UpdateResult:         reported,
 		SupportsClusterState: true,
 		FailoverCapable:      true,
+		SupportsWakeOnLan:    true,
 	}}}); err != nil && !errors.Is(err, io.EOF) {
 		return false, err
 	} // on EOF the stream was closed by the hub: Recv below returns the reason
@@ -666,7 +667,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			case *agentv1.Command_WakeOnLan:
 				if !updateOnly {
 					res := &agentv1.CommandResult{CommandId: cmd.GetId(), Success: true}
-					if err := sendWakeOnLan(k.WakeOnLan.GetMacAddress(), k.WakeOnLan.GetBroadcast()); err != nil {
+					if err := wakeOnLan(k.WakeOnLan); err != nil {
 						res.Success = false
 						res.Error = err.Error()
 					}

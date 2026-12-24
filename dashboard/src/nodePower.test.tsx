@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Agent, NodePower } from "./api";
@@ -168,5 +168,34 @@ describe("the state of a stop that was asked for", () => {
   it("replaces the plain status", () => {
     expect(statusLabel({ ...node, status: "offline", power_state: "off" }, t as never)).toBe("nodes.power.state.off");
     expect(statusLabel({ ...node, status: "offline" }, t as never)).not.toContain("nodes.power");
+  });
+});
+
+describe("switch on a server that is off (#706)", () => {
+  const off: Agent = { ...node, status: "offline", power_state: "off" };
+
+  it("is not offered to a server that is not off", () => {
+    mockHub({ available: true });
+    show({ ...node, status: "offline", power_state: "not_heard" });
+    expect(screen.queryByRole("button", { name: "Switch on" })).toBeNull();
+  });
+
+  it("is disabled with the reason when nothing can send the packet (UX-3)", async () => {
+    mockHub({ available: false, reason: "offline", wake: { available: false, reason: "no_neighbour" } });
+    show(off);
+    expect(await screen.findByText(/no connected server on the same network/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Switch on" })).toBeDisabled();
+  });
+
+  it("asks first, without the warnings of a stop", async () => {
+    mockHub({ available: false, reason: "offline", wake: { available: true }, apps_reported: false });
+    show(off);
+    const button = screen.getByRole("button", { name: "Switch on" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    expect(screen.queryByText(/apps on this server are not reported/)).toBeNull();
+    const dialog = screen.getByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Switch on" }));
+    await waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/agents/web1/wake"));
   });
 });

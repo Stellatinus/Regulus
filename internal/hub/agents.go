@@ -124,6 +124,9 @@ type AgentInfo struct {
 	// verifies signed hub announcements and delegation revocations (#1074).
 	// False when the agent did not report it (older release).
 	FailoverCapable bool
+	// SupportsWakeOnLan is true when the agent reported in Hello that it
+	// understands Command.wake_on_lan (#706).
+	SupportsWakeOnLan bool
 }
 
 // Rejection is the last time the hub refused an enrolled agent because its
@@ -199,6 +202,10 @@ type agentServer struct {
 	// session ends (false): what the hub remembers about a stop it was asked
 	// for follows it (power.go). It must not block.
 	connChanged func(agentID string, connected bool)
+
+	// connFailed, when set, is told that a server with a verified identity
+	// tried to connect and was not let in (#706). It must not block.
+	connFailed func(agentID, reason string)
 
 	// clusterState, when set, returns the node role, pure_hub, term and ordered
 	// hub list for agentID (#1071).
@@ -327,6 +334,7 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 	ctx, cancel := context.WithCancel(stream.Context())
 	defer cancel()
 	if s.maintenance.Load() {
+		s.noteFailedConnection(ctx, failureHubMaintenance)
 		return status.Error(codes.Unavailable, errMaintenanceAgent)
 	}
 
@@ -374,6 +382,7 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 	if who, ok := identityFrom(ctx); ok {
 		// A remote agent is who its certificate says, whatever Hello claims.
 		if id != "" && id != who.ID {
+			s.noteFailedConnection(ctx, failureIDMismatch)
 			return stream.Send(&agentv1.HubMessage{Payload: &agentv1.HubMessage_Reject{Reject: &agentv1.Reject{
 				Reason:  agentv1.Reject_REASON_UNAUTHORIZED,
 				Message: "the agent id does not match the client certificate",
@@ -676,6 +685,14 @@ func (s *agentServer) markLegacy(sess *session) {
 	s.mu.Unlock()
 }
 
+// noteFailedConnection reports a refused connection of the server whose
+// certificate the stream carries (#706).
+func (s *agentServer) noteFailedConnection(ctx context.Context, reason string) {
+	if who, ok := identityFrom(ctx); ok && s.connFailed != nil {
+		s.connFailed(who.ID, reason)
+	}
+}
+
 // register adds the agent to the registry. A previous connection with the same
 // id is replaced: an agent that reconnects after a network failure must not be
 // blocked by its own stale stream.
@@ -699,6 +716,7 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 			UpdateResult:         hello.GetUpdateResult(),
 			SupportsClusterState: hello.GetSupportsClusterState(),
 			FailoverCapable:      hello.GetFailoverCapable(),
+			SupportsWakeOnLan:    hello.GetSupportsWakeOnLan(),
 		},
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),
@@ -858,6 +876,9 @@ func (s *agentServer) sendCommand(ctx context.Context, agentID string, cmd *agen
 	}
 	if _, isCluster := cmd.GetKind().(*agentv1.Command_UpdateClusterState); isCluster && !sess.info.SupportsClusterState {
 		return nil, status.Error(codes.FailedPrecondition, "agent does not support cluster state updates")
+	}
+	if _, isWake := cmd.GetKind().(*agentv1.Command_WakeOnLan); isWake && !sess.info.SupportsWakeOnLan {
+		return nil, status.Error(codes.FailedPrecondition, "agent does not support Wake-on-LAN")
 	}
 	out := &agentv1.Command{Id: id, Kind: cmd.GetKind()}
 	select {
