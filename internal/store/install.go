@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/plugin"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -77,6 +79,9 @@ type Installer struct {
 	// Pins keeps the pinned version of each plugin; nil means pinning is not
 	// available (the hub always sets it).
 	Pins PinStore
+	// HelperClient sends plugin.install/remove/repair/rollback to the unified
+	// root helper (#466, ARCH-3). When nil, legacy ApplyDir polling is used.
+	HelperClient *roothelper.Client
 	// Audit records an event; may be nil.
 	Audit func(ctx context.Context, actor, event, target, detail string)
 
@@ -625,6 +630,9 @@ func (i *Installer) audit(ctx context.Context, by, event, target, detail string)
 // ask leaves the request, waits for the helper's result and turns a failure
 // into an Error with the helper's code.
 func (i *Installer) ask(ctx context.Context, by string, req Request) (Result, error) {
+	if i.HelperClient != nil {
+		return i.askUnified(ctx, req)
+	}
 	dir := ApplyDir(i.DataDir)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return Result{}, errf(ErrCodeHelperFailed, "cannot create the request directory: %v", err)
@@ -674,6 +682,52 @@ func (i *Installer) ask(ctx context.Context, by string, req Request) (Result, er
 // withdraw removes a request nobody took, so it cannot run later when the
 // helper is switched on.
 func (i *Installer) withdraw(dir string) { _ = os.Remove(filepath.Join(dir, requestName)) }
+
+func (i *Installer) askUnified(ctx context.Context, req Request) (Result, error) {
+	var op string
+	switch req.Action {
+	case ActionInstall:
+		op = OpPluginInstall
+	case ActionRemove:
+		op = OpPluginRemove
+	case ActionRepair:
+		op = OpPluginRepair
+	case ActionRollback:
+		op = OpPluginRollback
+	default:
+		return Result{}, errf(ErrCodeHelperFailed, "unknown plugin action %q", req.Action)
+	}
+	var nonce [12]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return Result{}, err
+	}
+	reqID := hex.EncodeToString(nonce[:])
+	resp, err := i.HelperClient.Call(ctx, op, req.Plugin, HelperArgs{
+		RequestID: reqID,
+		Version:   req.Version,
+		Source:    req.Source,
+		Reinstall: req.Reinstall,
+	})
+	if err != nil {
+		return Result{}, errf(ErrCodeHelperFailed, "unified root helper call failed: %v", err)
+	}
+	var res Result
+	if len(resp.Data) > 0 {
+		_ = json.Unmarshal(resp.Data, &res)
+	}
+	if !resp.OK {
+		helperCode := res.Code
+		if helperCode == "" && len(resp.Args) > 0 {
+			helperCode = resp.Args[0]
+		}
+		msg := res.Message
+		if msg == "" {
+			msg = resp.Message
+		}
+		return res, &Error{CodeStr: ErrCodeHelperFailed, Msg: msg, Helper: helperCode}
+	}
+	return res, nil
+}
 
 func writeFile(path string, data []byte) error {
 	return os.WriteFile(path, data, 0o600)
