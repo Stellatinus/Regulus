@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { dryRunAutomation, type AutomationDryRunReport } from "../api";
 import {
   Button,
   DialogActions,
@@ -13,12 +14,10 @@ import {
   FormGrid,
   Hint,
   Input,
-  Availability,
   Notice,
   PageHeader,
   Select,
   StepCard,
-  Tag,
 } from "../components";
 import { useT, type MessageKey } from "../i18n";
 import { DryRunReport } from "./DryRunReport";
@@ -51,14 +50,13 @@ import { useNodes } from "./useNodes";
 const FORM_ID = "automation-editor-form";
 
 // The visual editor (V4 "Editor Visuale Automazioni"): the fields at the left, the flow at the
-// right. It writes a draft of the version 1 definition (docs/automations-designer.md); nothing it
-// holds runs. The page says so at the top, and the dry run and the "When it can run" panel say
-// what a real run will need (SEC-4, UX-2).
-export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation; isNew: boolean; onSave: (a: Automation) => void; onCancel: () => void }) {
+// right. It writes a version 1 definition (docs/automations-designer.md) saved to the hub.
+export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { draft: Automation; isNew: boolean; onSave: (a: Automation) => void | Promise<void>; onCancel: () => void }) {
   const t = useT();
   const { agents, nodeName, words, options } = useNodes();
   const [d, setD] = useState<Automation>(initial);
   const [tried, setTried] = useState(false);
+  const [hubDry, setHubDry] = useState<AutomationDryRunReport | null>(null);
   const [ran, setRan] = useState(false);
   const bad = problems(d);
   const err = (key: string, text: MessageKey) => (tried && bad.includes(key) ? t(text) : undefined);
@@ -71,7 +69,24 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (bad.length === 0) onSave({ ...d, name: d.name.trim() });
+    if (bad.length === 0) void onSave({ ...d, name: d.name.trim() });
+  };
+
+  const runDry = () => {
+    if (!isNew) {
+      dryRunAutomation(d.id, d)
+        .then((rep) => {
+          setHubDry(rep);
+          setRan(true);
+        })
+        .catch(() => {
+          setHubDry(null);
+          setRan(true);
+        });
+      return;
+    }
+    setHubDry(null);
+    setRan(true);
   };
 
   const alertLabel = (id: string) => t(ALERT_CONDITIONS.find((c) => c.id === id)?.label ?? "automations.alertCondition.any");
@@ -93,14 +108,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
       <PageHeader
         look="v4"
         id="automation-editor-heading"
-        title={
-          <>
-            {isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}{" "}
-            <Tag variant="soon" title={t("automations.alphaHover")}>
-              {t("automations.alpha")}
-            </Tag>
-          </>
-        }
+        title={isNew ? t("automations.editor.newTitle") : t("automations.editor.editTitle")}
         subtitle={t("automations.editor.subtitle")}
         actions={
           <DialogActions flush>
@@ -113,7 +121,6 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
           </DialogActions>
         }
       />
-      <Availability state="alpha" reason={t("automations.draftNotice")} />
       {tried && bad.length > 0 && <Notice kind="error">{t("automations.editor.problems")}</Notice>}
       <EditorShell id={FORM_ID} onSubmit={submit}>
         <EditorPanel>
@@ -310,13 +317,13 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
             <EditorBar
               label={t("automations.dry.title")}
               action={
-                <Button variant="action" onClick={() => setRan(true)}>
+                <Button variant="action" onClick={runDry}>
                   {t("automations.dry.run")}
                 </Button>
               }
             />
             <Hint>{t("automations.dry.note")}</Hint>
-            {ran && <DryRunReport run={dryRun(d, agents, words)} />}
+            {ran && <DryRunReport run={(hubDry as unknown as ReturnType<typeof dryRun>) ?? dryRun(d, agents, words)} />}
           </EditorPanel>
 
           <EditorPanel>
@@ -324,7 +331,7 @@ export function AutomationEditor({ draft: initial, isNew, onSave, onCancel }: { 
             <FactList
               prose
               items={[
-                { key: "status", name: t("automations.gate.status"), value: t("automations.gate.statusValue") },
+                { key: "status", name: t("automations.gate.status"), value: d.enabled ? t("automations.gate.statusEnabled") : t("automations.gate.statusDraft") },
                 { key: "stepup", name: t("automations.gate.stepUp"), value: t("automations.gate.stepUpValue") },
                 { key: "audit", name: t("automations.gate.audit"), value: t("automations.gate.auditValue") },
                 { key: "perm", name: t("automations.gate.permissions"), value: permissions.length === 0 ? t("automations.gate.permissionsNone") : t("automations.gate.permissionsValue", { list: permissions.join(", ") }) },

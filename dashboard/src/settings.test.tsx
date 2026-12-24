@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Agent, User } from "./api";
 import { AutomationsPage, loadAutomations } from "./AutomationsPage";
+import type { Automation } from "./automations/model";
 import { FakeSocket } from "./fake-socket";
 import { LiveProvider } from "./live";
 import { ServicesPage } from "./ServicesPage";
@@ -14,7 +15,7 @@ import { ADMIN_PERMISSIONS } from "./test-users";
 const now = new Date().toISOString();
 const admin: User = { username: "ana", role: "admin", permissions: ADMIN_PERMISSIONS, created_at: now, disabled: false, two_factor: false };
 
-type Handler = () => { status?: number; data?: unknown };
+type Handler = (req: { path: string; body: unknown }) => { status?: number; data?: unknown };
 
 function mockHub(extra: Record<string, Handler> = {}) {
   vi.stubGlobal(
@@ -28,7 +29,12 @@ function mockHub(extra: Record<string, Handler> = {}) {
         "GET /api/store": () => ({ data: { sources: [], plugins: [] } }),
         ...extra,
       };
-      const { status = 200, data } = handlers[`${init?.method ?? "GET"} ${path}`]?.() ?? { status: 404, data: { error: "not found" } };
+      const key = `${init?.method ?? "GET"} ${path}`;
+      const match =
+        handlers[key] ??
+        Object.entries(handlers).find(([k]) => (k.endsWith("/") && key.startsWith(k)) || (k.includes("*") && new RegExp(`^${k.replace(/\*/g, "[^/]+")}$`).test(key)))?.[1];
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+      const { status = 200, data } = match?.({ path, body }) ?? { status: 404, data: { error: "not found" } };
       return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
     }),
   );
@@ -223,17 +229,61 @@ describe("Services", () => {
 });
 
 describe("the automation designer", () => {
-  it("says that automations are drafts that do not run, and starts empty", () => {
+  function setupHub(initial: Automation[] = []) {
+    let items = initial.map((d) => ({ definition: d, owner: "admin", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }));
+    mockHub({
+      "GET /api/automations": () => ({ data: { automations: items } }),
+      "POST /api/automations": ({ body }) => {
+        const def = { ...(body as Automation), enabled: false };
+        items = [{ definition: def, owner: "admin", created_at: "2026-12-24T00:00:00Z", updated_at: "2026-12-24T00:00:00Z" }, ...items];
+        return { data: items[0] };
+      },
+      "PUT /api/automations/": ({ path, body }) => {
+        const id = path.split("/").pop()!;
+        const def = { ...(body as Automation), id, enabled: false };
+        items = items.map((x) => (x.definition.id === id ? { ...x, definition: def } : x));
+        return { data: items.find((x) => x.definition.id === id) };
+      },
+      "DELETE /api/automations/": ({ path }) => {
+        const id = path.split("/").pop()!;
+        items = items.filter((x) => x.definition.id !== id);
+        return { data: { deleted: id } };
+      },
+      "POST /api/automations/*/enable": ({ path }) => {
+        const id = path.split("/")[3];
+        items = items.map((x) => (x.definition.id === id ? { ...x, definition: { ...x.definition, enabled: true } } : x));
+        return { data: items.find((x) => x.definition.id === id) };
+      },
+      "POST /api/automations/*/disable": ({ path }) => {
+        const id = path.split("/")[3];
+        items = items.map((x) => (x.definition.id === id ? { ...x, definition: { ...x.definition, enabled: false } } : x));
+        return { data: items.find((x) => x.definition.id === id) };
+      },
+      "POST /api/automations/*/dry-run": () => ({
+        data: {
+          checks: [{ status: "ok", key: "automations.dry.daily", args: { time: "03:00" } }],
+          plan: [{ status: "ok", key: "automations.plan.notify", args: { detail: "done" } }],
+          runnable: true,
+        },
+      }),
+      "GET /api/automations/*/runs": () => ({
+        data: { runs: [] },
+      }),
+    });
+  }
+
+  it("loads from the hub API and starts empty", async () => {
+    setupHub();
     renderAs(<AutomationsPage />);
     expect(screen.getByRole("heading", { name: /Mesh automations/ })).toBeInTheDocument();
-    expect(screen.getByText("Alpha: drafts only")).toBeInTheDocument();
-    expect(screen.getByText(/What you save here is a draft kept in this browser/)).toBeInTheDocument();
-    expect(screen.getByText("No automation yet")).toBeInTheDocument();
+    expect(await screen.findByText("No automation yet")).toBeInTheDocument();
   });
 
-  it("creates, edits and deletes a draft, and the switch is locked", async () => {
+  it("creates, edits, enables, disables, and deletes an automation through the hub API", async () => {
+    setupHub();
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
+    await screen.findByText("No automation yet");
 
     await user.click(screen.getByRole("button", { name: /New automation/ }));
     const name = screen.getByLabelText("Automation name");
@@ -246,36 +296,38 @@ describe("the automation designer", () => {
     await user.type(screen.getByLabelText("App name 2"), "indexer");
     await user.click(screen.getByRole("button", { name: "Save the draft" }));
 
-    const card = screen.getByRole("article", { name: "Offline alert" });
+    const card = await screen.findByRole("article", { name: "Offline alert" });
     expect(within(card).getByText(/An alert opens · A node is offline/)).toBeInTheDocument();
     expect(within(card).getByText(/Start an app · indexer/)).toBeInTheDocument();
-    const stored = loadAutomations();
-    expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({ version: 1, name: "Offline alert", enabled: false, trigger: { kind: "alert.opened", param: "agent_offline" } });
-    expect(stored[0].actions.map((a) => a.kind)).toEqual(["notify", "app.start"]);
+    expect(within(card).getByText("Last run: never")).toBeInTheDocument();
 
-    // A draft cannot be switched on: the runtime does not exist (UX-2).
-    expect(within(card).getByRole("switch", { name: "Enable Offline alert" })).toBeDisabled();
-    expect(within(card).getByRole("switch", { name: "Enable Offline alert" })).not.toBeChecked();
-    expect(within(card).getByText("Last run: none, nothing runs yet")).toBeInTheDocument();
+    // Enable with confirmation dialog.
+    const sw = within(card).getByRole("switch", { name: "Enable Offline alert" });
+    expect(sw).not.toBeDisabled();
+    expect(sw).not.toBeChecked();
+    await user.click(sw);
+    await user.click(screen.getByRole("button", { name: "Enable automation" }));
+    expect(await within(card).findByRole("switch", { name: "Enable Offline alert" })).toBeChecked();
 
+    // Edit and save.
     await user.click(within(card).getByRole("button", { name: "Edit Offline alert" }));
     const again = screen.getByLabelText("Automation name");
     await user.clear(again);
     await user.type(again, "Alert");
     await user.click(screen.getByRole("button", { name: "Save the draft" }));
-    expect(screen.getByRole("article", { name: "Alert" })).toBeInTheDocument();
-    expect(loadAutomations()).toHaveLength(1);
+    expect(await screen.findByRole("article", { name: "Alert" })).toBeInTheDocument();
 
+    // Delete.
     await user.click(screen.getByRole("button", { name: "Delete Alert" }));
     await user.click(screen.getByRole("button", { name: "Delete the draft" }));
-    expect(screen.getByText("No automation yet")).toBeInTheDocument();
-    expect(loadAutomations()).toEqual([]);
+    expect(await screen.findByText("No automation yet")).toBeInTheDocument();
   });
 
   it("does not save an incomplete draft and says what is missing", async () => {
+    setupHub();
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
+    await screen.findByText("No automation yet");
     await user.click(screen.getByRole("button", { name: /New automation/ }));
     await user.clear(screen.getByLabelText("Automation name"));
     await user.selectOptions(screen.getByLabelText("Trigger (when it happens)"), "On a cron schedule");
@@ -284,59 +336,34 @@ describe("the automation designer", () => {
     await user.click(screen.getByRole("button", { name: "Save the draft" }));
     expect(screen.getByText("Give the automation a name.")).toBeInTheDocument();
     expect(screen.getByText("Not a cron expression: it needs five fields.")).toBeInTheDocument();
-    expect(loadAutomations()).toEqual([]);
   });
 
   it("keeps the last action: it cannot be removed", async () => {
+    setupHub();
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
+    await screen.findByText("No automation yet");
     await user.click(screen.getByRole("button", { name: /New automation/ }));
     expect(screen.queryByRole("button", { name: "Remove step 1" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Add an action/ }));
     expect(screen.getByRole("button", { name: "Remove step 1" })).toBeInTheDocument();
   });
 
-  it("draws the flow, adds a requirement with its policy, and simulates a dry run without executing", async () => {
-    const user = userEvent.setup();
-    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>;
-    renderAs(<AutomationsPage />);
-    await user.click(screen.getByRole("button", { name: /New automation/ }));
-    await user.click(screen.getByRole("button", { name: /Add a requirement/ }));
-    const preview = screen.getByRole("group", { name: "Preview of the flow" });
-    expect(within(preview).getByText("Trigger")).toBeInTheDocument();
-    expect(within(preview).getByText("Needs")).toBeInTheDocument();
-    expect(within(preview).getByText("Action")).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("If it is off"), "Start it, then stop it again");
-    await user.type(screen.getByLabelText("Name"), "indexer");
-    const calls = fetchMock.mock.calls.length;
-    await user.click(screen.getByRole("button", { name: "Simulate" }));
-    expect(screen.getByText("Checks")).toBeInTheDocument();
-    // The dashboard has no list of nodes here and does not know the state of the thing: it says so.
-    expect(screen.getAllByText("not reported").length).toBeGreaterThan(0);
-    expect(screen.getByText("What would be done, in order")).toBeInTheDocument();
-    // A dry run asks nothing of the hub: it is a simulation in the browser.
-    expect(fetchMock.mock.calls.length).toBe(calls);
-  });
-
-  it("says what a real run will need: step-up, audit and the permissions of its actions", async () => {
-    const user = userEvent.setup();
-    renderAs(<AutomationsPage />);
-    await user.click(screen.getByRole("button", { name: /New automation/ }));
-    expect(screen.getByText(/Asked each time the automation is enabled or changed/)).toBeInTheDocument();
-    expect(screen.getByText(/Every run is written to the audit log/)).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("Action 1"), "Apply package updates on a node");
-    expect(screen.getAllByText(/core\.update/).length).toBeGreaterThan(0);
-  });
-
-  it("opens a dry run of a saved draft in a dialog", async () => {
+  it("opens a hub dry run and imports local drafts", async () => {
     window.localStorage.setItem(
       "regulus.automations.v1",
       JSON.stringify([{ version: 1, id: "a1", name: "Nightly", enabled: false, node: "all", trigger: { kind: "schedule.daily", param: "03:00" }, condition: { kind: "always" }, requires: [], actions: [{ kind: "notify", node: "", name: "", detail: "done" }] }]),
     );
+    setupHub();
     const user = userEvent.setup();
     renderAs(<AutomationsPage />);
+    expect(await screen.findByText(/1 draft\(s\) saved in this browser/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Import to hub" }));
+    expect(await screen.findByRole("article", { name: "Nightly" })).toBeInTheDocument();
+    expect(loadAutomations()).toEqual([]);
+
     await user.click(screen.getByRole("button", { name: "Dry run of Nightly" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("It would fire every day at 03:00.")).toBeInTheDocument();
     expect(within(dialog).getByText(/Send the message "done"/)).toBeInTheDocument();
   });

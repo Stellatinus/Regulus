@@ -143,7 +143,7 @@ export interface Automation {
   id: string;
   name: string;
   // Always false while the runtime does not exist: a draft cannot be switched on.
-  enabled: false;
+  enabled: boolean;
   // "all" or an agent id: the nodes the trigger and the condition look at.
   node: string;
   trigger: TriggerDef;
