@@ -278,6 +278,148 @@ func TestDryRun(t *testing.T) {
 	}
 }
 
+type fakeReqs struct {
+	running map[string]bool
+	known   map[string]bool
+	started []string
+	stopped []string
+	stopErr bool
+}
+
+func (f *fakeReqs) key(req Requirement) string { return req.Node + "/" + req.Kind + ":" + req.Name }
+
+func (f *fakeReqs) Check(_ context.Context, req Requirement) (bool, bool, error) {
+	k := f.key(req)
+	if f.known != nil {
+		if ok, has := f.known[k]; has && !ok {
+			return false, false, nil
+		}
+	}
+	return f.running[k], true, nil
+}
+
+func (f *fakeReqs) Start(_ context.Context, req Requirement) error {
+	k := f.key(req)
+	f.running[k] = true
+	f.started = append(f.started, k)
+	return nil
+}
+
+func (f *fakeReqs) Stop(_ context.Context, req Requirement) error {
+	if f.stopErr {
+		return errors.New("stop failed")
+	}
+	k := f.key(req)
+	f.running[k] = false
+	f.stopped = append(f.stopped, k)
+	return nil
+}
+
+func TestCrossNodeRequirementsAndKeepRecovery(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	nodes := fakeNodes{
+		{ID: "local", Name: "hub", Role: "hub", Connected: true},
+		{ID: "node-b", Name: "worker", Role: "agent", Connected: true},
+		{ID: "node-off", Name: "offline", Role: "agent", Connected: false},
+	}
+	reqs := &fakeReqs{running: map[string]bool{"node-b/app:already": true}}
+	actions := &fakeActions{}
+	aud := &fakeAuditor{}
+	eng := NewEngine(EngineDeps{
+		Store:        store,
+		Nodes:        nodes,
+		Perms:        fakePerms{"alice": {auth.PermAppsManage: true}},
+		Actions:      actions,
+		Requirements: reqs,
+		Audit:        aud,
+	})
+
+	// 1. Policy "keep": starts stopped app on node-b, leaves already-running app alone,
+	//    and stops only the one it started after the run.
+	defKeep := Definition{
+		Version:   Version1,
+		ID:        "cross-keep",
+		Name:      "Cross Keep",
+		Node:      "local",
+		Trigger:   Trigger{Kind: "event.app_update_available"},
+		Condition: Condition{Kind: "always"},
+		Requires: []Requirement{
+			{Node: "node-b", Kind: "app", Name: "indexer", WhenOff: "keep"},
+			{Node: "node-b", Kind: "app", Name: "already", WhenOff: "keep"},
+		},
+		Actions: []Action{{Kind: "notify", Detail: "done"}},
+	}
+	if _, err := store.Create(ctx, "alice", defKeep); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "cross-keep", true); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := eng.FireEvent(ctx, "event.app_update_available", "", "v2", time.Now())
+	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeOK {
+		t.Fatalf("keep run = %+v err=%v", runs, err)
+	}
+	if reqs.running["node-b/app:indexer"] {
+		t.Fatal("indexer should have been stopped after keep run")
+	}
+	if !reqs.running["node-b/app:already"] {
+		t.Fatal("already-running app must stay running")
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("pending keep states = %+v err=%v, want 0", pending, err)
+	}
+
+	// 2. Policy "fail": fails run when required app is off.
+	defFail := defKeep
+	defFail.ID = "cross-fail"
+	defFail.Requires = []Requirement{{Node: "node-b", Kind: "app", Name: "indexer", WhenOff: "fail"}}
+	if _, err := store.Create(ctx, "alice", defFail); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "cross-fail", true); err != nil {
+		t.Fatal(err)
+	}
+	runs, err = eng.FireEvent(ctx, "event.app_update_available", "", "v3", time.Now())
+	if err != nil || len(runs) != 2 {
+		t.Fatalf("runs = %+v err=%v", runs, err)
+	}
+	var failRun Run
+	for _, r := range runs {
+		if r.AutomationID == "cross-fail" {
+			failRun = r
+		}
+	}
+	if failRun.Outcome != OutcomeFailed {
+		t.Fatalf("cross-fail outcome = %s, want failed", failRun.Outcome)
+	}
+
+	// 3. Offline node fails CheckRequirements (NODE-8).
+	defOffline := defKeep
+	defOffline.ID = "cross-off"
+	defOffline.Requires = []Requirement{{Node: "node-off", Kind: "app", Name: "x", WhenOff: "start"}}
+	if err := eng.CheckRequirements(ctx, defOffline); err == nil {
+		t.Fatal("expected CheckRequirements to fail for offline node")
+	}
+
+	// 4. Crash/failover recovery: RestorePendingKeepStates stops leftover keep-state.
+	reqs.running["node-b/app:crashed"] = true
+	if _, err := store.SaveKeepState(ctx, KeepState{
+		RunID: "r-crash", AutomationID: "cross-keep", NodeID: "node-b", Kind: "app", Name: "crashed",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.RestorePendingKeepStates(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if reqs.running["node-b/app:crashed"] {
+		t.Fatal("RestorePendingKeepStates did not stop crashed app")
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("pending keep states after restore = %+v err=%v", pending, err)
+	}
+}
+
 func enabledNotify(t *testing.T, store *Store, id, owner string) Record {
 	t.Helper()
 	ctx := context.Background()
@@ -366,5 +508,149 @@ func TestEnableOnlyWhatWasSeenAndDeleteCleans(t *testing.T) {
 	}
 	if claimed, err := store.ClaimScheduleSlot(ctx, "a", "s"); err != nil || !claimed {
 		t.Fatalf("slot after delete = %v, %v", claimed, err)
+	}
+}
+
+type midRun struct {
+	fakeActions
+	during func()
+}
+
+func (m *midRun) Notify(context.Context, string, string) error {
+	m.during()
+	return nil
+}
+
+// keepRun returns an enabled automation that keeps local/app:x and an engine
+// for it, owned by alice.
+func keepRun(t *testing.T, reqs RequirementController, actions ActionRunner, perms fakePerms, nodes fakeNodes) (*Engine, *Store, *fakeAuditor) {
+	t.Helper()
+	ctx := context.Background()
+	store := openTestStore(t)
+	def := Definition{
+		Version: Version1, ID: "a", Name: "a", Node: "local",
+		Trigger:  Trigger{Kind: "alert.opened", Param: "any"},
+		Requires: []Requirement{{Node: "local", Kind: "app", Name: "x", WhenOff: "keep"}},
+		Actions:  []Action{{Kind: "notify", Detail: "d"}},
+	}
+	if _, err := store.Create(ctx, "alice", def); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "a", true); err != nil {
+		t.Fatal(err)
+	}
+	aud := &fakeAuditor{}
+	return NewEngine(EngineDeps{Store: store, Nodes: nodes, Perms: perms, Actions: actions, Requirements: reqs, Audit: aud}), store, aud
+}
+
+var (
+	allowedPerms = fakePerms{"alice": {auth.PermAppsManage: true}}
+	localNode    = fakeNodes{{ID: "local", Connected: true}}
+)
+
+func fireKeep(t *testing.T, eng *Engine) Run {
+	t.Helper()
+	runs, err := eng.FireAlert(context.Background(), "alert.opened", "disk_full", "1", time.Now())
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs = %+v, %v", runs, err)
+	}
+	return runs[0]
+}
+
+func TestRecoveryWaitsForTheRunInProgress(t *testing.T) {
+	reqs := &fakeReqs{running: map[string]bool{}}
+	done := make(chan struct{})
+	m := &midRun{}
+	eng, _, _ := keepRun(t, reqs, m, allowedPerms, localNode)
+	m.during = func() {
+		go func() {
+			defer close(done)
+			_ = eng.RestorePendingKeepStates(context.Background())
+		}()
+		select {
+		case <-done:
+			t.Error("recovery did not wait for the run")
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	fireKeep(t, eng)
+	<-done
+	if len(reqs.stopped) != 1 {
+		t.Fatalf("stopped = %v, want once", reqs.stopped)
+	}
+}
+
+func TestRequirementNeedsPermission(t *testing.T) {
+	reqs := &fakeReqs{running: map[string]bool{}}
+	eng, _, _ := keepRun(t, reqs, &fakeActions{}, fakePerms{"alice": {}}, localNode)
+	if run := fireKeep(t, eng); run.Outcome != OutcomeRefused || len(reqs.started) != 0 {
+		t.Fatalf("run = %+v, started = %v", run, reqs.started)
+	}
+}
+
+func TestFailedRestoreIsAuditedOnceAndRetriedLater(t *testing.T) {
+	ctx := context.Background()
+	reqs := &fakeReqs{running: map[string]bool{}, stopErr: true}
+	eng, store, aud := keepRun(t, reqs, &fakeActions{}, allowedPerms, localNode)
+	clock := time.Now()
+	eng.now = func() time.Time { return clock }
+	fireKeep(t, eng)
+	for range 3 {
+		clock = clock.Add(2 * time.Hour)
+		if err := eng.RestorePendingKeepStates(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	failures := 0
+	for _, e := range aud.entries {
+		if e.event == "automation_keep_restore_failed" {
+			failures++
+		}
+	}
+	pending, err := store.ListKeepStates(ctx)
+	if err != nil || failures != 1 || len(pending) != 1 || pending[0].FailedAt.IsZero() {
+		t.Fatalf("failures = %d, pending = %+v, %v", failures, pending, err)
+	}
+	reqs.stopErr = false
+	clock = clock.Add(2 * time.Hour)
+	if err := eng.RestorePendingKeepStates(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("pending = %+v, %v", pending, err)
+	}
+}
+
+type failingStart struct {
+	fakeReqs
+	err error
+}
+
+func (f *failingStart) Start(context.Context, Requirement) error { return f.err }
+
+func TestUnknownStartKeepsTheState(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want int
+	}{{errors.New("timeout"), 1}, {ErrNotStarted, 0}} {
+		eng, store, _ := keepRun(t, &failingStart{fakeReqs: fakeReqs{running: map[string]bool{}}, err: c.err}, &fakeActions{}, allowedPerms, localNode)
+		fireKeep(t, eng)
+		if pending, err := store.ListKeepStates(context.Background()); err != nil || len(pending) != c.want {
+			t.Errorf("%v: pending = %+v, %v", c.err, pending, err)
+		}
+	}
+}
+
+type degraded struct{ fakeReqs }
+
+func (d *degraded) Check(context.Context, Requirement) (bool, bool, error) {
+	return false, true, ErrDegraded
+}
+
+func TestDegradedRequirementIsLeftAlone(t *testing.T) {
+	reqs := &degraded{fakeReqs{running: map[string]bool{}}}
+	eng, _, _ := keepRun(t, reqs, &fakeActions{}, allowedPerms, localNode)
+	if run := fireKeep(t, eng); run.Outcome != OutcomeFailed || len(reqs.started)+len(reqs.stopped) != 0 {
+		t.Fatalf("run = %+v, started = %v, stopped = %v", run, reqs.started, reqs.stopped)
 	}
 }

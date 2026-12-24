@@ -68,6 +68,23 @@ func (h *Hub) alertSnapshot(ctx context.Context, now time.Time) (alerts.Snapshot
 		snap.Units = append(snap.Units, u)
 	}
 
+	if h.automations != nil {
+		kept, err := h.automations.ListKeepStates(ctx)
+		if err != nil {
+			return alerts.Snapshot{}, err
+		}
+		for _, ks := range kept {
+			if ks.FailedAt.IsZero() {
+				continue
+			}
+			f := alerts.RestoreFailure{ID: ks.ID, Automation: ks.AutomationID, Server: ks.NodeID, Kind: ks.Kind, Name: ks.Name}
+			if ks.NodeID != BuiltinAgentID {
+				f.AgentID = ks.NodeID
+			}
+			snap.RestoreFailures = append(snap.RestoreFailures, f)
+		}
+	}
+
 	connected := map[string]AgentInfo{}
 	for _, a := range h.agents.agents() {
 		connected[a.ID] = a

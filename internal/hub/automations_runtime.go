@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/automation"
 )
 
@@ -18,12 +19,13 @@ func (h *Hub) initAutomationEngine() {
 		return
 	}
 	h.automationEngine = automation.NewEngine(automation.EngineDeps{
-		Store:   h.automations,
-		Nodes:   hubAutomationNodes{h: h},
-		Perms:   h.auth,
-		Actions: hubAutomationActions{h: h},
-		Audit:   hubAutomationAuditor{h: h},
-		Queued:  true,
+		Store:        h.automations,
+		Nodes:        hubAutomationNodes{h: h},
+		Perms:        h.auth,
+		Actions:      hubAutomationActions{h: h},
+		Audit:        hubAutomationAuditor{h: h},
+		Queued:       true,
+		Requirements: hubAutomationRequirements{h: h},
 	})
 }
 
@@ -204,4 +206,88 @@ func formatPermissionsDetail(perms []string) string {
 		return "permissions: none"
 	}
 	return "permissions: " + strings.Join(perms, ", ")
+}
+
+type hubAutomationRequirements struct {
+	h *Hub
+}
+
+func (r hubAutomationRequirements) Check(ctx context.Context, req automation.Requirement) (bool, bool, error) {
+	switch req.Kind {
+	case "app":
+		mgr, err := r.h.AppsFor(ctx, req.Node)
+		if err != nil {
+			return false, false, err
+		}
+		ov := mgr.Overview(ctx)
+		for _, a := range ov.Apps {
+			if a.ID != req.Name {
+				continue
+			}
+			switch a.Status {
+			case "running":
+				return true, true, nil
+			case "stopped", "missing":
+				return false, true, nil
+			case "partial", "unhealthy":
+				// On, and not as it should be: neither off nor to be stopped.
+				return false, true, automation.ErrDegraded
+			}
+			return false, false, nil
+		}
+		return false, false, fmt.Errorf("app %q not found on %q", req.Name, req.Node)
+	case "plugin":
+		if req.Node != BuiltinAgentID && req.Node != "local" {
+			return false, false, nil
+		}
+		hp := r.h.HubPlugins()
+		for _, p := range hp.Plugins {
+			if p.ID == req.Name {
+				return p.State == "running", true, nil
+			}
+		}
+		return false, false, fmt.Errorf("plugin %q not found on hub", req.Name)
+	default:
+		// container / service inspection not yet exposed uniformly
+		return false, false, nil
+	}
+}
+
+func (r hubAutomationRequirements) Start(ctx context.Context, req automation.Requirement) error {
+	switch req.Kind {
+	case "app":
+		// The same refusal as by hand (NODE-1).
+		if err := r.h.CheckApp(req.Node); err != nil {
+			return fmt.Errorf("%w: %w", automation.ErrNotStarted, err)
+		}
+		mgr, err := r.h.AppsFor(ctx, req.Node)
+		if err != nil {
+			return fmt.Errorf("%w: %w", automation.ErrNotStarted, err)
+		}
+		_, err = mgr.Start(ctx, "automation", req.Name)
+		// These are refused before anything is asked of the helper. Any other
+		// failure (a timeout, a lost connection) may still have started it.
+		for _, code := range []string{apps.ErrNodeTooOld, apps.ErrHelperMissing, apps.ErrNotFound} {
+			if apps.IsCode(err, code) {
+				return fmt.Errorf("%w: %w", automation.ErrNotStarted, err)
+			}
+		}
+		return err
+	default:
+		return fmt.Errorf("%w: starting requirement kind %q is not supported", automation.ErrNotStarted, req.Kind)
+	}
+}
+
+func (r hubAutomationRequirements) Stop(ctx context.Context, req automation.Requirement) error {
+	switch req.Kind {
+	case "app":
+		mgr, err := r.h.AppsFor(ctx, req.Node)
+		if err != nil {
+			return err
+		}
+		_, err = mgr.Stop(ctx, "automation", req.Name)
+		return err
+	default:
+		return fmt.Errorf("stopping requirement kind %q is not supported", req.Kind)
+	}
 }

@@ -41,6 +41,7 @@ export const automations = {
   "automations.alertCondition.updateFailed": "An update failed",
   "automations.alertCondition.hubLockLost": "The hub lost its lock",
   "automations.alertCondition.unitsBehind": "An update left units behind",
+  "automations.alertCondition.restoreFailed": "An automation could not stop what it started",
   "automations.job.any": "Any job",
   "automations.job.rollout": "A Regulus update rollout",
   "automations.job.apt": "A package update",

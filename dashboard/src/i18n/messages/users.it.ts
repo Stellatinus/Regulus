@@ -439,6 +439,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.alert_rule_changed":
     "{condition}: attiva {enabled}, soglia {threshold}, critica {critical}, per {duration} s, {severity}",
   "users.alertCondition.units_behind": "Unità non aggiornate dopo un aggiornamento",
+  "users.alertCondition.automation_restore_failed": "Automazione: arresto non riuscito",
   "users.alertCondition.agent_offline": "Server non raggiungibile",
   "users.alertCondition.disk_full": "Disco pieno",
   "users.alertCondition.memory_high": "Memoria alta",

@@ -49,6 +49,14 @@ type Auditor interface {
 	Audit(ctx context.Context, actor, event, target, detail string)
 }
 
+// RequirementController inspects, starts, and stops required resources on
+// target nodes (#1169, #803).
+type RequirementController interface {
+	Check(ctx context.Context, req Requirement) (running bool, known bool, err error)
+	Start(ctx context.Context, req Requirement) error
+	Stop(ctx context.Context, req Requirement) error
+}
+
 // EngineDeps groups the collaborators of Engine.
 type EngineDeps struct {
 	Store   *Store
@@ -56,6 +64,8 @@ type EngineDeps struct {
 	Perms   PermChecker
 	Actions ActionRunner
 	Audit   Auditor
+	// Requirements inspects and steers what an automation requires (#1169).
+	Requirements RequirementController
 	// Queued makes Tick and Fire claim and queue runs, which Work then
 	// executes, so that a slow action holds up neither the scheduler nor the
 	// source of an event.
@@ -68,11 +78,18 @@ type Engine struct {
 	deps  EngineDeps
 	mu    sync.Mutex // serializes runs so concurrent triggers do not interleave
 	queue chan queuedRun
+	// retry, under mu, holds when a pending keep state is tried again.
+	retry   map[string]retry
+	started time.Time
+	now     func() time.Time
 }
 
 // NewEngine constructs an automation runtime Engine.
 func NewEngine(deps EngineDeps) *Engine {
-	return &Engine{deps: deps, queue: make(chan queuedRun, MaxQueuedRuns)}
+	return &Engine{
+		deps: deps, queue: make(chan queuedRun, MaxQueuedRuns),
+		retry: map[string]retry{}, started: time.Now(), now: time.Now,
+	}
 }
 
 // MaxQueuedRuns bounds the runs waiting to be executed (ENG-6): a firing over
@@ -86,14 +103,20 @@ type queuedRun struct {
 	at            time.Time
 }
 
-// Work executes queued runs, one at a time, until ctx ends.
+// Work executes queued runs, one at a time, until ctx ends. Between runs it
+// restores what was left started.
 func (e *Engine) Work(ctx context.Context) {
+	tick := time.NewTicker(restoreEvery)
+	defer tick.Stop()
+	_ = e.RestorePendingKeepStates(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case q := <-e.queue:
 			e.runQueued(ctx, q)
+		case <-tick.C:
+			_ = e.RestorePendingKeepStates(ctx)
 		}
 	}
 }
@@ -173,17 +196,31 @@ func RequiredPermission(actionKind string) string {
 	}
 }
 
+// requirementPermission is the permission of looking at, starting or stopping
+// the required thing by hand, or "" when version 1 cannot act on its kind.
+func requirementPermission(q Requirement) string {
+	if q.Kind == "app" {
+		return auth.PermAppsManage
+	}
+	return ""
+}
+
 // RequiredPermissions returns the deduplicated list of permissions required by
-// all actions in def (for display before enabling, ECO-4).
+// the requirements and actions of def (for display before enabling, ECO-4).
 func RequiredPermissions(def Definition) []string {
 	seen := map[string]bool{}
 	var out []string
-	for _, a := range def.Actions {
-		p := RequiredPermission(a.Kind)
+	add := func(p string) {
 		if p != "" && !seen[p] {
 			seen[p] = true
 			out = append(out, p)
 		}
+	}
+	for _, q := range def.Requires {
+		add(requirementPermission(q))
+	}
+	for _, a := range def.Actions {
+		add(RequiredPermission(a.Kind))
 	}
 	return out
 }
@@ -303,6 +340,29 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 		return run
 	}
 
+	// Every requirement is allowed before the first one is touched (SEC-5).
+	for _, q := range def.Requires {
+		perm := requirementPermission(q)
+		if perm != "" && !e.deps.Perms.UserAllows(ctx, rec.Owner, perm) {
+			run.Outcome = OutcomeRefused
+			run.Steps = []RunStep{{Kind: "require:" + q.Kind, Target: requirementTarget(q.Node, q.Kind, q.Name), Result: "refused", Code: "permission_denied"}}
+			run.EndedAt = now.UTC()
+			e.finishRun(ctx, run)
+			return run
+		}
+	}
+
+	// Prepare cross-node requirements (#1169, #803).
+	kept, reqSteps, reqOK := e.prepareRequirements(ctx, def, run.ID, nodes, nodesErr)
+	run.Steps = append(run.Steps, reqSteps...)
+	if !reqOK {
+		run.Outcome = OutcomeFailed
+		e.restoreKeepStates(ctx, kept, &run)
+		run.EndedAt = now.UTC()
+		e.finishRun(ctx, run)
+		return run
+	}
+
 	run.Outcome = OutcomeOK
 	for _, act := range def.Actions {
 		target := act.Node
@@ -339,9 +399,263 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 			Code:   code,
 		})
 	}
+	e.restoreKeepStates(ctx, kept, &run)
 	run.EndedAt = now.UTC()
 	e.finishRun(ctx, run)
 	return run
+}
+
+// CheckRequirements verifies that every node named in def.Requires exists and
+// is connected (NODE-8), and checks each requirement when enabling (#1169).
+func (e *Engine) CheckRequirements(ctx context.Context, def Definition) error {
+	if len(def.Requires) == 0 {
+		return nil
+	}
+	nodes, err := e.readNodes(ctx)
+	if err != nil {
+		return fmt.Errorf("read nodes: %w", err)
+	}
+	byID := map[string]NodeSnapshot{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	for _, req := range def.Requires {
+		n, ok := byID[req.Node]
+		if !ok {
+			return fmt.Errorf("requirement node %q not found", req.Node)
+		}
+		if !n.Connected {
+			return fmt.Errorf("requirement node %q is not connected", req.Node)
+		}
+		if e.deps.Requirements != nil && req.WhenOff == "fail" {
+			running, known, err := e.deps.Requirements.Check(ctx, req)
+			if err != nil || !known || !running {
+				return fmt.Errorf("requirement %s %q on %q is not running (policy: fail)", req.Kind, req.Name, req.Node)
+			}
+		}
+	}
+	return nil
+}
+
+func (e *Engine) prepareRequirements(ctx context.Context, def Definition, runID string, nodes []NodeSnapshot, nodesErr error) ([]KeepState, []RunStep, bool) {
+	if len(def.Requires) == 0 {
+		return nil, nil, true
+	}
+	if nodesErr != nil {
+		return nil, []RunStep{{Kind: "requires", Result: "failed", Code: "nodes_unavailable"}}, false
+	}
+	byID := map[string]NodeSnapshot{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	var kept []KeepState
+	var steps []RunStep
+	for _, req := range def.Requires {
+		target := requirementTarget(req.Node, req.Kind, req.Name)
+		n, ok := byID[req.Node]
+		if !ok {
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "node_not_found"})
+			return kept, steps, false
+		}
+		if !n.Connected {
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "node_offline"})
+			return kept, steps, false
+		}
+		if e.deps.Requirements == nil {
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "requirements_unavailable"})
+			return kept, steps, false
+		}
+		running, known, err := e.deps.Requirements.Check(ctx, req)
+		if errors.Is(err, ErrDegraded) {
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "requirement_degraded"})
+			return kept, steps, false
+		}
+		if err != nil || !known {
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "requirement_unknown"})
+			return kept, steps, false
+		}
+		if running {
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "ok", Code: "already_running"})
+			continue
+		}
+		switch req.WhenOff {
+		case "fail":
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "requirement_off"})
+			return kept, steps, false
+		case "keep":
+			ks := KeepState{
+				ID:           newRunID(),
+				RunID:        runID,
+				AutomationID: def.ID,
+				NodeID:       req.Node,
+				Kind:         req.Kind,
+				Name:         req.Name,
+			}
+			if e.deps.Store != nil {
+				saved, err := e.deps.Store.SaveKeepState(ctx, ks)
+				if err != nil {
+					steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "keep_state_failed"})
+					return kept, steps, false
+				}
+				ks = saved
+			}
+			if err := e.deps.Requirements.Start(ctx, req); err != nil {
+				// The state is forgotten only when the start surely did not
+				// happen; otherwise recovery stops it, once a late start has
+				// had the time to end (never a silent leave-on).
+				switch {
+				case e.deps.Store == nil:
+				case errors.Is(err, ErrNotStarted):
+					_ = e.deps.Store.DeleteKeepState(ctx, ks.ID)
+				default:
+					e.retry[ks.ID] = retry{next: e.now().Add(startSettle)}
+				}
+				steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "requirement_start_failed"})
+				return kept, steps, false
+			}
+			kept = append(kept, ks)
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "ok", Code: "started_keep"})
+		default: // "start"
+			if err := e.deps.Requirements.Start(ctx, req); err != nil {
+				steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "failed", Code: "requirement_start_failed"})
+				return kept, steps, false
+			}
+			steps = append(steps, RunStep{Kind: "require:" + req.Kind, Target: target, Result: "ok", Code: "started"})
+		}
+	}
+	return kept, steps, true
+}
+
+// ErrNotStarted marks a failed Start that surely started nothing, and
+// ErrDegraded a required thing that is on but not as it should be.
+var (
+	ErrNotStarted = errors.New("not started")
+	ErrDegraded   = errors.New("the required thing is partly running or unhealthy")
+)
+
+const (
+	// startSettle is how long recovery leaves a start of unknown outcome: more
+	// than the hub waits for any app operation.
+	startSettle = 15 * time.Minute
+	// connectGrace is how long after its start the hub does not count a server
+	// that has not connected yet as a failed restore.
+	connectGrace = 5 * time.Minute
+	// restoreEvery is how often Work looks for states to restore; a failed one
+	// is tried again after twice as long each time, up to restoreMaxDelay.
+	restoreEvery    = 30 * time.Second
+	restoreMaxDelay = time.Hour
+)
+
+// retry is when a pending state is tried again.
+type retry struct {
+	next  time.Time
+	delay time.Duration
+}
+
+func requirementTarget(node, kind, name string) string { return node + "/" + kind + ":" + name }
+
+func (e *Engine) restoreKeepStates(ctx context.Context, kept []KeepState, run *Run) {
+	for i := len(kept) - 1; i >= 0; i-- {
+		ks := kept[i]
+		target := requirementTarget(ks.NodeID, ks.Kind, ks.Name)
+		if e.deps.Requirements == nil {
+			continue
+		}
+		if err := e.deps.Requirements.Stop(ctx, ks.requirement()); err != nil {
+			run.Outcome = OutcomeFailed
+			run.Steps = append(run.Steps, RunStep{Kind: "restore:" + ks.Kind, Target: target, Result: "failed", Code: "restore_failed"})
+			e.restoreFailed(ctx, ks, run.Owner)
+			continue
+		}
+		if e.deps.Store != nil {
+			_ = e.deps.Store.DeleteKeepState(ctx, ks.ID)
+		}
+		run.Steps = append(run.Steps, RunStep{Kind: "restore:" + ks.Kind, Target: target, Result: "ok", Code: "restored_stopped"})
+	}
+}
+
+func (ks KeepState) requirement() Requirement {
+	return Requirement{Node: ks.NodeID, Kind: ks.Kind, Name: ks.Name, WhenOff: "keep"}
+}
+
+// restoreFailed audits the first failure of a state and marks it, which opens
+// its alert; later ones only push the next attempt further away.
+func (e *Engine) restoreFailed(ctx context.Context, ks KeepState, actor string) {
+	if ctx.Err() != nil {
+		return // the hub is stopping: nothing is known about the node
+	}
+	r := e.retry[ks.ID]
+	r.delay = min(max(2*r.delay, restoreEvery), restoreMaxDelay)
+	r.next = e.now().Add(r.delay)
+	e.retry[ks.ID] = r
+	if !ks.FailedAt.IsZero() {
+		return
+	}
+	if e.deps.Store != nil {
+		if err := e.deps.Store.MarkKeepStateFailed(ctx, ks.ID, e.now()); err != nil {
+			return
+		}
+	}
+	if e.deps.Audit != nil {
+		e.deps.Audit.Audit(ctx, actor, "automation_keep_restore_failed", ks.AutomationID, requirementTarget(ks.NodeID, ks.Kind, ks.Name))
+	}
+}
+
+// RestorePendingKeepStates restores any keep-state entries left behind by a
+// hub crash or failover mid-run, or by a restore that failed (NODE-6, #1169).
+// It waits for the run in progress, whose states are not left behind.
+func (e *Engine) RestorePendingKeepStates(ctx context.Context) error {
+	if e.deps.Store == nil || e.deps.Requirements == nil {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	pending, err := e.deps.Store.ListKeepStates(ctx)
+	if err != nil {
+		return err
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	nodes, err := e.readNodes(ctx)
+	if err != nil {
+		return err
+	}
+	byID := map[string]NodeSnapshot{}
+	for _, n := range nodes {
+		byID[n.ID] = n
+	}
+	for _, ks := range pending {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if e.now().Before(e.retry[ks.ID].next) {
+			continue
+		}
+		n, known := byID[ks.NodeID]
+		switch {
+		case e.deps.Nodes != nil && !known:
+			// The server was removed from Regulus: nothing left to steer.
+			if e.deps.Audit != nil {
+				e.deps.Audit.Audit(ctx, "system", "automation_keep_restore_abandoned", ks.AutomationID, requirementTarget(ks.NodeID, ks.Kind, ks.Name))
+			}
+			_ = e.deps.Store.DeleteKeepState(ctx, ks.ID)
+			delete(e.retry, ks.ID)
+			continue
+		case known && !n.Connected:
+			if e.now().Sub(e.started) >= connectGrace {
+				e.restoreFailed(ctx, ks, "system")
+			}
+			continue
+		}
+		if err := e.deps.Requirements.Stop(ctx, ks.requirement()); err != nil {
+			e.restoreFailed(ctx, ks, "system")
+			continue
+		}
+		_ = e.deps.Store.DeleteKeepState(ctx, ks.ID)
+		delete(e.retry, ks.ID)
+	}
+	return nil
 }
 
 func (e *Engine) finishRun(ctx context.Context, run Run) {

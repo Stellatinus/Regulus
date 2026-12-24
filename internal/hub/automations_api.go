@@ -280,6 +280,12 @@ func (a automationsAPI) enableChecked(w http.ResponseWriter, r *http.Request, id
 			return none, false
 		}
 	}
+	if a.engine != nil {
+		if err := a.engine.CheckRequirements(r.Context(), def); err != nil {
+			writeAutomationError(w, http.StatusConflict, "requirement_check_failed", err.Error())
+			return none, false
+		}
+	}
 	rec, err := a.store.Enable(r.Context(), id, existing.UpdatedAt)
 	if err != nil {
 		return fail(err)
