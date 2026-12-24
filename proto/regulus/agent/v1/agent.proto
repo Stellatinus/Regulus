@@ -69,9 +69,11 @@ service AgentService {
   // key fingerprint.
   rpc PairReplication(PairReplicationRequest) returns (PairReplicationResponse);
 
-  // FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
-  // so offline agents can verify root rotations against their embedded TUF root
-  // (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+  // FetchTufMetadata relays the Sigstore TUF metadata the hub fetched, under
+  // the names a TUF client requests, so offline agents can verify root
+  // rotations against their embedded TUF root (#363, decision 0214). At most 64
+  // files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
+  // hub answers UNIMPLEMENTED.
   rpc FetchTufMetadata(FetchTufMetadataRequest) returns (FetchTufMetadataResponse);
 }
 

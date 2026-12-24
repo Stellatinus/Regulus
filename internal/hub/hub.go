@@ -386,7 +386,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		stager.Keep = h.version
 	}
 	h.agents.files = stager
-	h.agents.tufDir = filepath.Join(cfg.DataDir, "tuf")
+	h.agents.tuf = &update.TufMirror{}
 	h.updates = update.New(update.Options{
 		ApplyDir:   applyDir,
 		Postgres:   cfg.Storage().IsPostgres(),

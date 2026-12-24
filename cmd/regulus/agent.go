@@ -113,9 +113,9 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	}
 	if cfg.Updates {
 		opts.UpdateDir = cfg.DataDir
-		opts.Verifier = &update.SigstoreVerifier{Trust: update.RelayedTrustSource(
-			filepath.Join(cfg.DataDir, "tuf"),
-			func(ctx context.Context) ([]update.TufFile, error) {
+		opts.Verifier = &update.SigstoreVerifier{Trust: update.RelayedTrust{
+			CacheDir: filepath.Join(cfg.DataDir, "tuf"),
+			Fetch: func(ctx context.Context) ([]update.TufFile, error) {
 				conn, err := creds.Dial(cfg.Hub)
 				if err != nil {
 					return nil, err
@@ -131,12 +131,15 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 				}
 				return out, nil
 			},
-			func(st update.TrustState) {
+			Report: func(st update.TrustState) {
 				if st.Embedded {
 					log.Warn("the Sigstore trusted root could not be fetched: releases are verified with the root compiled into this binary, which does not know about keys revoked since", "reason", st.Reason)
 				}
 			},
-		)}
+			Refused: func(err error) {
+				log.Warn("the Sigstore TUF metadata of the hub was not used", "err", err)
+			},
+		}.Source()}
 	}
 	// Plugins are installed on the hubs only (#496, #566): an agent runs none.
 	// A plugins_dir left in an old configuration is ignored, and says so.

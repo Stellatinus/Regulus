@@ -211,9 +211,9 @@ type agentServer struct {
 	// hub list for agentID (#1071).
 	clusterState func(agentID string) (role string, pureHub bool, term uint64, hubs []*agentv1.HubEndpoint)
 
-	// tufDir is the hub's cached Sigstore TUF metadata directory relayed to
-	// offline agents via FetchTufMetadata (#363).
-	tufDir string
+	// tuf reads the Sigstore TUF metadata relayed to offline agents by
+	// FetchTufMetadata (#363).
+	tuf tufRelay
 
 	// maintenance is set while the hub moves its database (#124): new
 	// streams are refused with Unavailable and the open ones were ended, so

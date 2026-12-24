@@ -88,6 +88,8 @@ The minimum the program must do. Verification of these requirements lists the sy
 
 - **Update several nodes at once** (#883; not run on a real machine yet): on a hub with two or more connected agents, tick them on the Nodes page and run *Update Mesh* (one confirmation) and, when apt has upgrades, *Upgrade security*; the nodes update in waves, each shows its progress and the summary names every node that was skipped or failed
 
+- **Sigstore root relayed by the hub** (#363; not run on a real machine): on an agent whose network blocks `tuf-repo-cdn.sigstore.dev` and whose hub reaches it, an update from the dashboard logs no warning that releases are verified with the root compiled into the binary, and `tuf/tuf-relay.local/` appears in the agent's data directory; with the hub blocked too the agent logs that warning; with a hub of the previous release the update works as before and the agent logs that the hub's metadata was not used. The root helper does not use the relayed metadata yet (#1124)
+
 - **Small-machine defaults** (#601): on a machine or a cgroup with 512 MB, the hub logs `memory limit set` at start, `regulus config list` shows a `metrics_budget` of 32 MiB, and `GOMEMLIMIT` or an explicit `metrics_budget` wins
 
 - **Passkeys (#50; not run on a real machine yet)**: with `public_url` set to the HTTPS address of the hub on a real domain, a user adds a passkey of a phone or a laptop from **Settings → Account and security → Passkeys** (the password is asked first), sees it in the list with its dates, signs out and signs in with **Sign in with a passkey** without typing a name or a code; a second passkey on another device also works; with `passkey_policy: admins` an administrator who has a passkey cannot sign in with the password, and removing the last passkey is refused; without `public_url` the card says passkeys are off and the sign-in page shows no passkey button.
@@ -237,6 +239,8 @@ The advanced functions. Run after the standard level passed. Verification of the
 ## Complete
 
 Everything: all of **Standard**, all of **Advanced**, and the rest below.
+
+- **Sigstore root relayed by the hub** (#363; not run on a real machine): all of the Advanced line above, plus: an agent updated from the previous release (its `tuf` directory already there) gets the relay with the new executable alone; an agent that reaches Sigstore itself never asks the hub; after the next Sigstore root rotation the offline agent's verification accepts a release signed after it (the helper's waits for #1124)
 
 - **GPU card** (#1205; not run on a real machine): all of the Advanced line above, plus: the values agree with `nvidia-smi` and, on AMD, with `gpu_busy_percent` and `mem_info_vram_*`; an AMD processor with integrated graphics, also with a large share of the memory given to it, has no card; with two GPUs the card says which is the busiest; it follows the levels (Essentials when ticked, Urgent only from 85%); a node with the previous release has no card; on a hub and an agent **updated** from the previous release the NVIDIA card appears once `regulus-helper.service` runs the new executable (`sudo systemctl restart regulus-helper.service` or a reboot)
 - **Units left behind, the alert** (#691; not run on a real machine yet): all of the Advanced line above, plus: an agent with a unit deleted or changed raises its own alert with its command, keeps it while offline, shows it on that node's page, and closes it after the repair or the installer

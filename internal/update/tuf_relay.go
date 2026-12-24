@@ -4,101 +4,172 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
-	"net/url"
-	"os"
+	"maps"
 	"path"
-	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore-go/pkg/tuf"
 	"github.com/theupdateframework/go-tuf/v2/metadata"
+	"github.com/theupdateframework/go-tuf/v2/metadata/fetcher"
 )
 
-// Size bounds for TUF metadata relayed from the hub to offline agents (ENG-6, #363).
+// Size bounds for TUF metadata relayed from the hub to offline agents (ENG-6,
+// #363). The total stays well under gRPC's default 4 MiB receive limit, which
+// an agent keeps.
 const (
 	MaxTufFiles      = 64
 	MaxTufFileBytes  = 512 << 10 // 512 KiB per file
-	MaxTufTotalBytes = 4 << 20   // 4 MiB total
+	MaxTufTotalBytes = 3 << 20   // 3 MiB total
 )
 
-// TufFile is one TUF metadata or target file relayed from the hub.
+// MinRelayRootVersion is the oldest TUF root that a binary asking for the relay
+// can embed (the root of the first releases with FetchTufMetadata): the hub
+// relays every root after it, also those older than its own. It is never raised
+// while such a binary may still be served.
+const MinRelayRootVersion = 16
+
+const (
+	mirrorTTL      = time.Hour
+	mirrorErrorTTL = 5 * time.Minute
+	relayBaseURL   = "https://tuf-relay.local"
+)
+
+// TufFile is one TUF metadata or target file relayed from the hub, under the
+// name a TUF client requests it by.
 type TufFile struct {
 	Path string
 	Data []byte
 }
 
-// CollectTufMetadata reads cached TUF metadata files from cacheDir within
-// MaxTufFiles, MaxTufFileBytes, and MaxTufTotalBytes bounds.
-func CollectTufMetadata(cacheDir string) ([]TufFile, error) {
-	if cacheDir == "" {
-		return nil, nil
+// TufMirror is the hub's side of the relay. It reads Sigstore's TUF repository
+// with no disk cache and keeps what it downloaded under the request names: the
+// cache that go-tuf writes holds only the latest root.json and no versioned
+// names, so it cannot be relayed. The zero value reads the public repository.
+type TufMirror struct {
+	Upstream fetcher.Fetcher // nil: HTTPS
+	BaseURL  string          // empty: tuf.DefaultMirror
+	Root     []byte          // nil: the TUF root embedded in this binary
+	Floor    int64           // zero: MinRelayRootVersion
+
+	mu    sync.Mutex
+	files []TufFile
+	err   error
+	until time.Time
+}
+
+// Files returns the relay set, asking the repository again when it is older
+// than an hour. When the repository cannot be reached it returns the last set
+// that was read (an agent refuses it once it expires), or the error.
+func (m *TufMirror) Files(ctx context.Context) ([]TufFile, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if time.Now().Before(m.until) {
+		return m.files, m.err
 	}
-	info, err := os.Stat(cacheDir)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
+	files, err := m.read(ctx)
+	switch {
+	case err == nil:
+		m.files, m.err, m.until = files, nil, time.Now().Add(mirrorTTL)
+	case ctx.Err() != nil:
+		return nil, err // the caller went away: nothing is learnt
+	default:
+		if m.files == nil {
+			m.err = err
 		}
-		return nil, fmt.Errorf("stat tuf cache: %w", err)
+		m.until = time.Now().Add(mirrorErrorTTL)
 	}
-	if !info.IsDir() {
-		return nil, errors.New("tuf cache path is not a directory")
+	return m.files, m.err
+}
+
+func (m *TufMirror) read(ctx context.Context) ([]TufFile, error) {
+	base, anchor, floor := m.BaseURL, m.Root, m.Floor
+	if base == "" {
+		base = tuf.DefaultMirror
+	}
+	if anchor == nil {
+		anchor = tuf.DefaultRoot()
+	}
+	if floor == 0 {
+		floor = MinRelayRootVersion
+	}
+	upstream := m.Upstream
+	if upstream == nil {
+		upstream = tuf.DefaultOptions().Fetcher
+	}
+	version, err := rootVersion(anchor)
+	if err != nil {
+		return nil, err
+	}
+
+	rec := &recorder{upstream: upstream, prefix: base + "/", files: map[string][]byte{}}
+	ctx, cancel := context.WithTimeout(ctx, trustFetchTimeout)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		opts := tuf.DefaultOptions().WithContext(ctx).WithFetcher(rec).
+			WithRoot(anchor).WithRepositoryBaseURL(base).WithDisableLocalCache()
+		if _, err := root.FetchTrustedRootWithOptions(opts); err != nil {
+			done <- err
+			return
+		}
+		// The roots up to this hub's own are not asked for by its client.
+		for v := floor + 1; v <= version; v++ {
+			if _, err := rec.DownloadFile(fmt.Sprintf("%s%d.root.json", rec.prefix, v), MaxTufFileBytes, 0); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			return nil, fmt.Errorf("read the Sigstore TUF repository: %w", err)
+		}
+	case <-ctx.Done():
+		return nil, fmt.Errorf("read the Sigstore TUF repository: %w", ctx.Err())
 	}
 
 	var files []TufFile
-	var total int64
-	err = filepath.WalkDir(cacheDir, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if d.Type()&os.ModeSymlink != 0 {
-			return nil
-		}
-		rel, err := filepath.Rel(cacheDir, p)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if !isAllowedTufRelPath(rel) {
-			return nil
-		}
-		if len(files) >= MaxTufFiles {
-			return fmt.Errorf("tuf cache exceeds %d files", MaxTufFiles)
-		}
-		fi, err := d.Info()
-		if err != nil {
-			return err
-		}
-		if fi.Size() > MaxTufFileBytes {
-			return fmt.Errorf("tuf file %s exceeds %d bytes", rel, MaxTufFileBytes)
-		}
-		if total+fi.Size() > MaxTufTotalBytes {
-			return fmt.Errorf("tuf metadata exceeds %d bytes", MaxTufTotalBytes)
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		total += int64(len(data))
-		files = append(files, TufFile{Path: rel, Data: data})
-		return nil
-	})
-	if err != nil {
+	for _, name := range slices.Sorted(maps.Keys(rec.files)) {
+		files = append(files, TufFile{Path: name, Data: rec.files[name]})
+	}
+	if _, err := NewRelayFetcher(files); err != nil {
 		return nil, err
 	}
 	return files, nil
 }
 
-func isAllowedTufRelPath(rel string) bool {
-	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, "..") {
-		return false
+func rootVersion(data []byte) (int64, error) {
+	r, err := metadata.Root().FromBytes(data)
+	if err != nil {
+		return 0, fmt.Errorf("TUF root: %w", err)
 	}
-	return strings.HasSuffix(rel, ".json")
+	return r.Signed.Version, nil
+}
+
+// recorder passes downloads through and keeps what succeeded.
+type recorder struct {
+	upstream fetcher.Fetcher
+	prefix   string
+	files    map[string][]byte // read only after the goroutine that fills it is done
+}
+
+func (r *recorder) DownloadFile(url string, maxLength int64, timeout time.Duration) ([]byte, error) {
+	data, err := r.upstream.DownloadFile(url, maxLength, timeout)
+	if err == nil {
+		r.files[strings.TrimPrefix(url, r.prefix)] = data
+	}
+	return data, err
+}
+
+func isAllowedTufRelPath(rel string) bool {
+	return rel != "" && rel == path.Clean(rel) && !strings.HasPrefix(rel, "/") &&
+		!strings.Contains(rel, "..") && strings.HasSuffix(rel, ".json")
 }
 
 // RelayFetcher implements go-tuf's fetcher.Fetcher over an in-memory map of
@@ -115,70 +186,52 @@ func NewRelayFetcher(files []TufFile) (*RelayFetcher, error) {
 	m := make(map[string][]byte, len(files))
 	var total int64
 	for _, f := range files {
-		clean := path.Clean(strings.TrimPrefix(f.Path, "/"))
-		if !isAllowedTufRelPath(clean) {
+		if !isAllowedTufRelPath(f.Path) {
 			return nil, fmt.Errorf("invalid tuf file path %q", f.Path)
 		}
 		if len(f.Data) > MaxTufFileBytes {
-			return nil, fmt.Errorf("tuf file %q exceeds %d bytes", clean, MaxTufFileBytes)
+			return nil, fmt.Errorf("tuf file %q exceeds %d bytes", f.Path, MaxTufFileBytes)
 		}
 		total += int64(len(f.Data))
 		if total > MaxTufTotalBytes {
 			return nil, fmt.Errorf("tuf relay exceeds %d bytes", MaxTufTotalBytes)
 		}
-		m[clean] = f.Data
+		m[f.Path] = f.Data
 	}
 	return &RelayFetcher{files: m}, nil
 }
 
-// DownloadFile serves a TUF file from the relayed map, enforcing maxLength.
-func (r *RelayFetcher) DownloadFile(urlPath string, maxLength int64, _ time.Duration) ([]byte, error) {
-	rel := urlPath
-	if u, err := url.Parse(urlPath); err == nil && u.Path != "" {
-		rel = u.Path
+// DownloadFile serves a relayed file by its request name, enforcing maxLength.
+func (r *RelayFetcher) DownloadFile(url string, maxLength int64, _ time.Duration) ([]byte, error) {
+	name := strings.TrimPrefix(url, relayBaseURL+"/")
+	data, ok := r.files[name]
+	if !ok {
+		return nil, &metadata.ErrDownloadHTTP{StatusCode: 404, URL: url}
 	}
-	rel = strings.TrimPrefix(path.Clean(rel), "/")
-	if data, ok := r.files[rel]; ok {
-		if maxLength > 0 && int64(len(data)) > maxLength {
-			return nil, fmt.Errorf("tuf file %s exceeds max length %d", rel, maxLength)
-		}
-		return data, nil
+	if maxLength > 0 && int64(len(data)) > maxLength {
+		return nil, fmt.Errorf("tuf file %s exceeds max length %d", name, maxLength)
 	}
-	// Try matching by base filename when URL includes a repository prefix or
-	// consistent-snapshot hash prefix (e.g. "<hash>.trusted_root.json").
-	base := path.Base(rel)
-	if data, ok := r.files[base]; ok {
-		if maxLength > 0 && int64(len(data)) > maxLength {
-			return nil, fmt.Errorf("tuf file %s exceeds max length %d", base, maxLength)
-		}
-		return data, nil
-	}
-	if data, ok := r.files["targets/"+base]; ok {
-		if maxLength > 0 && int64(len(data)) > maxLength {
-			return nil, fmt.Errorf("tuf file targets/%s exceeds max length %d", base, maxLength)
-		}
-		return data, nil
-	}
-	return nil, &metadata.ErrDownloadHTTP{StatusCode: 404, URL: urlPath}
+	return data, nil
 }
 
-// VerifyRelayedTrustedRoot verifies relayed TUF metadata against embeddedRoot
-// (using tuf.DefaultOptions().Root if embeddedRoot is nil) and returns the
-// verified Sigstore TrustedRoot (#363, decision 0214).
-func VerifyRelayedTrustedRoot(ctx context.Context, embeddedRoot []byte, files []TufFile, cacheDir string) (*root.TrustedRoot, error) {
+// VerifyRelayedTrustedRoot verifies relayed TUF metadata against anchor (nil:
+// the TUF root embedded in this binary) and returns the verified Sigstore
+// trusted root (#363, decision 0214). cacheDir keeps what was verified, so that
+// older metadata relayed later is refused; empty keeps nothing.
+func VerifyRelayedTrustedRoot(ctx context.Context, anchor []byte, files []TufFile, cacheDir string) (*root.TrustedRoot, error) {
 	if len(files) == 0 {
 		return nil, errors.New("no relayed TUF metadata")
 	}
-	fetcher, err := NewRelayFetcher(files)
+	relay, err := NewRelayFetcher(files)
 	if err != nil {
 		return nil, err
 	}
 	opts := tuf.DefaultOptions().
 		WithContext(ctx).
-		WithFetcher(fetcher).
-		WithRepositoryBaseURL("https://tuf-relay.local")
-	if len(embeddedRoot) > 0 {
-		opts = opts.WithRoot(embeddedRoot)
+		WithFetcher(relay).
+		WithRepositoryBaseURL(relayBaseURL)
+	if len(anchor) > 0 {
+		opts = opts.WithRoot(anchor)
 	}
 	if cacheDir != "" {
 		opts = opts.WithCachePath(cacheDir)
@@ -188,27 +241,42 @@ func VerifyRelayedTrustedRoot(ctx context.Context, embeddedRoot []byte, files []
 	return root.FetchTrustedRootWithOptions(opts)
 }
 
-// RelayedTrustSource returns a TrustSource for an offline agent: it asks fetch
-// for the hub's relayed TUF metadata, verifies it against the embedded TUF root,
-// and falls back to the embedded trusted_root.json snapshot (reporting
-// TrustState{Embedded: true}) when the hub has nothing newer (#363).
-func RelayedTrustSource(cacheDir string, fetch func(ctx context.Context) ([]TufFile, error), report func(TrustState)) TrustSource {
-	fallback := PublicTrustReporting(cacheDir, report)
-	return func(ctx context.Context) (root.TrustedMaterial, error) {
-		if fetch != nil {
-			files, err := fetch(ctx)
-			if err == nil && len(files) > 0 {
-				tr, verr := VerifyRelayedTrustedRoot(ctx, nil, files, cacheDir)
-				if verr == nil {
-					if report != nil {
-						report(TrustState{})
-					}
-					return tr, nil
-				}
-				// A forged or invalid TUF chain must NOT silently pass: surface the error.
-				return nil, fmt.Errorf("verify relayed TUF metadata: %w", verr)
+// RelayedTrust is the trust source of an agent that may have no internet. It
+// asks Sigstore itself first, as PublicTrust does, so a hub cannot hold back a
+// machine that can see for itself; then it verifies the metadata the hub
+// relays; then it uses the snapshot embedded in the binary and says so.
+type RelayedTrust struct {
+	CacheDir string
+	Root     []byte // nil: the TUF root embedded in this binary
+	// Fetch asks the hub for its relay set; nil asks nothing.
+	Fetch func(ctx context.Context) ([]TufFile, error)
+	// Report is that of PublicTrustReporting.
+	Report func(TrustState)
+	// Refused is told why what the hub relayed was not used.
+	Refused func(error)
+}
+
+// Source returns the TrustSource.
+func (r RelayedTrust) Source() TrustSource {
+	return trustSource(func(ctx context.Context) (*root.TrustedRoot, error) {
+		tr, direct := fetchTrustedRootFunc(ctx, r.CacheDir)
+		if direct == nil || r.Fetch == nil {
+			return tr, direct
+		}
+		fetchCtx, cancel := context.WithTimeout(ctx, trustFetchTimeout)
+		defer cancel()
+		files, err := r.Fetch(fetchCtx)
+		if err == nil {
+			if len(files) == 0 {
+				return nil, direct
+			}
+			if tr, err = VerifyRelayedTrustedRoot(ctx, r.Root, files, r.CacheDir); err == nil {
+				return tr, nil
 			}
 		}
-		return fallback(ctx)
-	}
+		if r.Refused != nil {
+			r.Refused(err)
+		}
+		return nil, fmt.Errorf("%w; the metadata of the hub was not usable: %v", direct, err)
+	}, r.Report)
 }
