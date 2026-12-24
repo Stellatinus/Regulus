@@ -66,7 +66,8 @@ type netEnvelope struct {
 	kind      string
 	ann       *pki.SignedHubAnnouncement
 	term      uint64
-	seq       int // send order
+	observed  string // the hub a report names
+	seq       int    // send order
 }
 
 func newFaultNetwork() *faultNetwork {
@@ -103,7 +104,7 @@ func (n *faultNetwork) reachable(a, b string) bool {
 	return !n.rules[linkKey(a, b)].cut
 }
 
-func (n *faultNetwork) send(from, to, kind string, now time.Time, ann *pki.SignedHubAnnouncement, term uint64) {
+func (n *faultNetwork) send(from, to, kind string, now time.Time, ann *pki.SignedHubAnnouncement, term uint64, observed ...string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	r := n.rules[linkKey(from, to)]
@@ -117,6 +118,9 @@ func (n *faultNetwork) send(from, to, kind string, now time.Time, ann *pki.Signe
 	}
 	n.seq++
 	env := netEnvelope{from: from, to: to, deliverAt: deliverAt, kind: kind, ann: ann, term: term, seq: n.seq}
+	if len(observed) > 0 {
+		env.observed = observed[0]
+	}
 	n.queue = append(n.queue, env)
 	if r.duplicate {
 		dup := env
@@ -382,7 +386,7 @@ func (g *failoverGroup) step(d time.Duration) {
 			continue
 		}
 		if g.hub2.alive && g.net.reachable(a.id, g.hub2.id) {
-			g.net.send(a.id, g.hub2.id, "report", g.now, nil, st.Term)
+			g.net.send(a.id, g.hub2.id, "report", g.now, nil, st.Term, st.ActiveHubID)
 		}
 	}
 
@@ -391,7 +395,7 @@ func (g *failoverGroup) step(d time.Duration) {
 		switch env.kind {
 		case "report":
 			if g.hub2.alive {
-				g.hub2.detector.RecordAgentReport(env.from, env.term, g.now)
+				g.hub2.detector.RecordAgentReport(env.from, env.observed, env.term, g.now)
 			}
 		case "newer-term":
 			if g.hub1.alive {
