@@ -302,7 +302,8 @@ func TestRestoreMigratesForwardAndRefusesANewerSchema(t *testing.T) {
 			"replication_log", "replication_peers", "replication_state", // schema 35 (#1082)
 			"alert_dismissals", // schema 37 (#691)
 			"node_power",       // schema 39 (#706)
-			"automations":      // schema 40 (#1167)
+			"app_tokens",       // schema 40 (#1103)
+			"automations":      // schema 41 (#1167)
 		case "agents":
 			old = append(old, dropColumns(tb, "cert_prev_serial", "cert_prev_until")) // schema 22 (#128)
 		default:

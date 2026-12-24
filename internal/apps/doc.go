@@ -40,6 +40,13 @@
 // and package bytes) to the helper of its machine, which is this same code run
 // with the node's data directory.
 //
+// It also keeps the per-app tokens of the app API (#1103, TokenStore): a random
+// token for one app on one node, stored only as a hash, replicated, revocable
+// and refused when its node is revoked; and it can write the token and a CA
+// certificate as read-only files (WriteAppCredentialsFiles). Nothing calls Issue
+// or that writer yet: installing an app gives it no token. The HTTP API itself
+// is internal/hub (app_api.go), not this package.
+//
 // It does not: know any app (what an app is, its settings and its defaults are
 // described in Regulus-Apps and reach a hub through the store's index), read the
 // catalog directly (the store client of #465 does), pull an image by anything

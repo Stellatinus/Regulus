@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strconv"
@@ -28,7 +29,7 @@ func standbyState() FailoverState { return FailoverState{Term: 1, ActiveHubID: "
 func outage(d *FailoverDetector, term uint64, agents ...string) {
 	d.RecordChannelFailure(failoverT0)
 	for _, id := range agents {
-		d.RecordAgentReport(id, term, failoverT0.Add(80*time.Second))
+		d.RecordAgentReport(id, "hub1", term, failoverT0.Add(80*time.Second))
 	}
 }
 
@@ -76,7 +77,7 @@ func TestFailoverNeedsOwnContactFailure(t *testing.T) {
 	outage(d, 1, "a1", "a2", "a3")
 	d.RecordChannelHeartbeat()
 	for _, id := range failoverAgents {
-		d.RecordAgentReport(id, 1, at(80))
+		d.RecordAgentReport(id, "hub1", 1, at(80))
 	}
 	if dec := d.Evaluate(at(90), failoverAgents); dec.Activated || dec.Reason != "active_hub_reachable" {
 		t.Fatalf("activated while the channel is healthy: %+v", dec)
@@ -87,19 +88,19 @@ func TestFailoverRaisesOnce(t *testing.T) {
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	var audited []string
-	d.onAudit = func(ev, _ string) { audited = append(audited, ev) }
+	d.onAudit = func(_ context.Context, _, ev, _ string) { audited = append(audited, ev) }
 	outage(d, 1, "a1", "a2")
 	d.Evaluate(at(90), failoverAgents)
 
 	d.RecordChannelFailure(at(100))
 	for _, s := range []int{600, 601} {
-		d.RecordAgentReport("a1", 2, at(s))
-		d.RecordAgentReport("a2", 2, at(s))
+		d.RecordAgentReport("a1", "hub2", 2, at(s))
+		d.RecordAgentReport("a2", "hub2", 2, at(s))
 		if dec := d.Evaluate(at(s), failoverAgents); dec.Activated || dec.Reason != "already_active" || dec.NewTerm != 2 {
 			t.Fatalf("an active hub raised the term again: %+v", dec)
 		}
 	}
-	if _, ok := d.ManualOverride(at(602), "admin"); ok {
+	if _, ok := d.ManualOverride(context.Background(), at(602), "admin"); ok {
 		t.Fatal("override on the active hub must be refused")
 	}
 	want := []string{"failover_activated", "failover_standby", "failover_override_refused"}
@@ -122,7 +123,7 @@ func TestFailoverHoldDownSurvivesRestart(t *testing.T) {
 	if dec := d.Evaluate(at(90), failoverAgents); dec.Reason != "hold_down" || notified != "hold_down" {
 		t.Fatalf("expected hold_down, got %+v (notified=%q)", dec, notified)
 	}
-	if dec, ok := d.ManualOverride(at(91), "admin"); !ok || dec.NewTerm != 2 {
+	if dec, ok := d.ManualOverride(context.Background(), at(91), "admin"); !ok || dec.NewTerm != 2 {
 		t.Fatalf("manual override ignores the hold-down: %+v", dec)
 	}
 }
@@ -131,16 +132,16 @@ func TestFailoverFencing(t *testing.T) {
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	outage(d, 1, "a1", "a2")
-	d.RecordAgentReport("a3", 5, at(80))
+	d.RecordAgentReport("a3", "hub1", 5, at(80))
 	if dec := d.Evaluate(at(90), failoverAgents); dec.Activated || dec.Reason != "fenced" {
 		t.Fatalf("expected fenced, got %+v", dec)
 	}
-	if _, ok := d.ManualOverride(at(91), "admin"); ok {
+	if _, ok := d.ManualOverride(context.Background(), at(91), "admin"); ok {
 		t.Fatal("manual override must be refused when fenced")
 	}
 	// A restart does not clear it.
 	restarted := newTestDetector(saved[len(saved)-1], &saved)
-	if _, ok := restarted.ManualOverride(at(92), "admin"); ok {
+	if _, ok := restarted.ManualOverride(context.Background(), at(92), "admin"); ok {
 		t.Fatal("a restart cleared the fence")
 	}
 }
@@ -156,7 +157,7 @@ func TestFailoverNeverActivatesWithoutSavingTheTerm(t *testing.T) {
 			if dec := d.Evaluate(at(90), failoverAgents); dec.Activated || dec.Reason != "term_not_saved" || dec.NewTerm != 1 {
 				t.Fatalf("activated without a saved term: %+v", dec)
 			}
-			if dec, ok := d.ManualOverride(at(91), "admin"); ok || dec.NewTerm != 1 {
+			if dec, ok := d.ManualOverride(context.Background(), at(91), "admin"); ok || dec.NewTerm != 1 {
 				t.Fatalf("override without a saved term: %+v", dec)
 			}
 		})
@@ -166,18 +167,18 @@ func TestFailoverNeverActivatesWithoutSavingTheTerm(t *testing.T) {
 func TestFailoverReports(t *testing.T) {
 	var saved []FailoverState
 	d := newTestDetector(FailoverState{Term: 3, ActiveHubID: "hub1"}, &saved)
-	if d.RecordAgentReport("a1", 2, failoverT0) {
+	if d.RecordAgentReport("a1", "hub1", 2, failoverT0) {
 		t.Fatal("a lower term report was accepted")
 	}
 	for i := range maxFailoverReports {
-		if !d.RecordAgentReport("n"+strconv.Itoa(i), 3, failoverT0) {
+		if !d.RecordAgentReport("n"+strconv.Itoa(i), "hub1", 3, failoverT0) {
 			t.Fatalf("report %d refused", i)
 		}
 	}
-	if d.RecordAgentReport("one-too-many", 3, failoverT0) {
+	if d.RecordAgentReport("one-too-many", "hub1", 3, failoverT0) {
 		t.Fatal("over the cap")
 	}
-	if !d.RecordAgentReport("n0", 3, at(1)) {
+	if !d.RecordAgentReport("n0", "hub1", 3, at(1)) {
 		t.Fatal("a known reporter must be able to renew at the cap")
 	}
 	if st := d.Status(at(1)); st.RefusedLowerTerms != 1 || st.ReportingAgents != maxFailoverReports || st.SecondsSinceChange != nil {

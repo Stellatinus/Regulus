@@ -567,6 +567,13 @@ func (s *Service) Revoke(ctx context.Context, by, id string) error {
 	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "agents", map[string]any{"id": id}); err != nil {
 		return err
 	}
+	// The tokens of the apps of a revoked server go with it (#1103).
+	if err := storage.RecordWhereDeletes(ctx, tx, storage.RecordOptions{Now: now}, "app_tokens", []string{"app_id", "node_id"}, `node_id = ?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM app_tokens WHERE node_id = ?`, id); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return err
 	}
