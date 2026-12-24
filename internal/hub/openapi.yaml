@@ -2178,9 +2178,15 @@ paths:
         `another_restart` (one server is restarted at a time) or `hub_last` (the
         hub's own server is restarted last). `state` is a stop that was asked
         for from Regulus and has not ended: `restarting`, `shutting_down`, `off`
-        (shut down from Regulus, until it connects again) or `restart_timeout`
-        (it did not come back within 10 minutes); `by` and `at` say who and
-        when. `is_hub` is true for the hub's own server. `reboot_required` is
+        (shut down from Regulus, until it connects again), `restart_timeout`
+        (it did not come back within 10 minutes), `waking` (a Wake-on-LAN packet
+        was sent) or `wake_timeout` (it did not connect within 5 minutes of the
+        packet); or, for a server that is not connected, `connecting_failed`
+        (the hub refused its last connection) or `not_heard` (nothing is known,
+        never shown as off). `by` and `at` say who and when. `wake` is present
+        for a server that is off: whether **Switch on** works, and if not
+        `reason`: `no_mac` (no wired network interface reported) or
+        `no_neighbour` (no connected server on the same network can send it). `is_hub` is true for the hub's own server. `reboot_required` is
         what the system packages report; `window` is the maintenance window of
         the update settings, when one is set, and only advises; `apps` are the
         apps that stop with the server, and `apps_reported` is false when the
@@ -2199,7 +2205,13 @@ paths:
                 properties:
                   available: { type: boolean }
                   reason: { type: string }
-                  state: { type: string, enum: [restarting, shutting_down, "off", restart_timeout] }
+                  state: { type: string, enum: [restarting, shutting_down, "off", restart_timeout, waking, wake_timeout, connecting_failed, not_heard] }
+                  wake:
+                    type: object
+                    required: [available]
+                    properties:
+                      available: { type: boolean }
+                      reason: { type: string, enum: [no_mac, no_neighbour] }
                   by: { type: string }
                   at: { type: string, format: date-time }
                   is_hub: { type: boolean }
@@ -2273,6 +2285,48 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: The server cannot do it now (see the codes above). }
+  /api/agents/{id}/wake:
+    post:
+      x-regulus-permission:
+        - servers.power
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [agents]
+      summary: Switch an off server on with Wake-on-LAN (needs servers.power and a recent proof of the password)
+      description: |
+        For a server that was shut down from Regulus (`off` or `wake_timeout`).
+        The hub asks up to three connected servers on the same network, whose
+        agents support it, to broadcast a magic packet (#706); the hub never
+        connects to the server. MAC addresses and networks come from the stored
+        inventory. `202` means an agent sent the packet, not that the server is
+        on: it is `waking` until it connects or 5 minutes pass. `404`, and `409`
+        with `power_not_off`, `power_no_mac`, `power_no_neighbour` or
+        `power_busy`; `502` `power_failed` when no agent could send it. Audited
+        as `node_wake_requested`, `node_power_result` (`accepted`, `failed`,
+        then `connected` or `timeout`) and `node_power_denied`. Send `{}` as the
+        body.
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "202":
+          description: The packet was sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  action: { type: string }
+                  state: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: The server cannot be switched on now (see the codes above). }
+        "502": { description: No agent could send the packet. }
   /api/agents/{id}/shutdown:
     post:
       x-regulus-permission:
@@ -6873,6 +6927,18 @@ components:
             The agent is too old for this hub (compatibility `too_old`) and is
             connected only to be updated: the hub ignores its metrics and sends
             it no command but the update. It is a candidate of the rollout.
+        power_state:
+          type: string
+          enum: [restarting, shutting_down, "off", restart_timeout, waking, wake_timeout, connecting_failed, not_heard]
+          description: |
+            The power state of a server, when there is something to say (see
+            `GET /api/agents/{id}/power`); absent otherwise.
+        power_by: { type: string }
+        power_at: { type: string, format: date-time }
+        power_reason:
+          type: string
+          enum: [certificate_expired, certificate_not_yet_valid, agent_id_mismatch, hub_maintenance, hub_error]
+          description: Why the hub refused the last connection (`connecting_failed`).
         cert_not_after:
           type: string
           format: date-time

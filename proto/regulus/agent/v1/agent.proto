@@ -557,6 +557,9 @@ message Hello {
   // signed hub announcements and revocations (#1074). An older agent leaves
   // this false and is shown as "not failover-capable" (UX-2).
   bool failover_capable = 8;
+  // True when the agent understands Command.wake_on_lan (#706). An older
+  // agent leaves it false and is never asked to wake another server (UPD-2).
+  bool supports_wake_on_lan = 9;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.
@@ -1197,7 +1200,19 @@ message Command {
     // Push updated role, pure_hub, term and ordered hub list while connected
     // (#1071). Sent only to agents that reported Hello.supports_cluster_state.
     UpdateClusterState update_cluster_state = 22;
+    // Send a Wake-on-LAN magic packet on the local network on behalf of the
+    // hub (#706, ARCH-5).
+    WakeOnLan wake_on_lan = 23;
   }
+}
+
+// WakeOnLan asks a connected neighbour agent to broadcast a magic packet for
+// mac_address (#706). The agent sends it only to the directed broadcast address
+// of a network it is itself on, never to an address the hub chooses.
+message WakeOnLan {
+  string mac_address = 1;
+  // The IPv4 network both servers are on, for example "192.0.2.0/24".
+  string subnet = 2;
 }
 
 // UpdateClusterState carries updated node role and cluster topology from the

@@ -103,6 +103,10 @@ func (f *fakePower) Power(_ context.Context, r PowerRequest) error {
 	f.got = append(f.got, r)
 	return f.err
 }
+func (f *fakePower) Wake(_ context.Context, id, user string) error {
+	f.got = append(f.got, PowerRequest{Action: PowerWake, NodeID: id, User: user})
+	return f.err
+}
 func (f *fakePower) PowerDenied(_ *http.Request, reason string) { f.denied = append(f.denied, reason) }
 
 func TestPowerRoutes(t *testing.T) {

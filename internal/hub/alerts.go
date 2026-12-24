@@ -179,6 +179,7 @@ func (h *Hub) runAlerts(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
+			h.expireWakes(ctx)
 			h.evaluateAlerts(ctx)
 		}
 	}

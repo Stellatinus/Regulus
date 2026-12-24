@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { displayName, lastContact, statusLabel } from "../AgentList";
+import { displayName, lastContact, powerStateHint, statusLabel } from "../AgentList";
 import { can, fetchPluginUIs, PLUGINS_CHANGED_EVENT, type Agent, type PluginUI } from "../api";
 import { useSession } from "../session";
 import { FILES_PERMISSION } from "../access";
@@ -123,7 +123,7 @@ export function NodeWindow({
               <StatusBadge
                 variant="pill"
                 state={agent.status}
-                title={agent.power_state === "restart_timeout" ? t("nodes.power.timeoutReason") : undefined}
+                title={powerStateHint(agent, t)}
               >
                 {statusLabel(agent, t)}
               </StatusBadge>

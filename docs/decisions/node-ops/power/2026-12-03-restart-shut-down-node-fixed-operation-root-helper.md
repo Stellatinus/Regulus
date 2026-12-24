@@ -1,6 +1,6 @@
 # Restart and shut down a node: a fixed-operation root helper, a planned stop kept in memory (2026-12-03)
 
-- **Status:** decided
+- **Status:** partly superseded
 - **Issues:** none named in the heading (see the text)
 - **Date:** 2026-12-03
 - **Principles:** ARCH-3, SEC-2, SEC-4, UX-7, NODE-8, UPD-8, UPD-1, ENG-1
@@ -16,3 +16,5 @@ Choices made for #705 ([node-power.md](../../../node-power.md)), open to correct
 - **Confirmation levels.** Restart: a dialog. Shut down: a dialog and the node's name typed. The hub's own server: a second confirmation, because the dashboard goes with it. Refused while an update of the hub's own server is running.
 - **The planned stop is in memory.** It makes the node show *Restarting* or *Off* and silences `agent_offline` for it; a restart that does not end in 10 minutes shows *Did not come back* and the alert applies again. The alternative, a table, was rejected as more than the feature needs: a hub restart (which is what restarting the hub's own server is) clears it, and the node simply shows its real state afterwards. A planned shut down that outlives the hub is therefore shown as plain offline until #706 gives the hub a state of its own.
 - **Reaching existing installations is `host-sync`'s job** (units written when missing, never rewritten). Not verified on a real machine.
+
+Superseded in part by [Power state and Wake-on-LAN (#706)](0706-power-state-wake-on-lan.md): the planned stop is kept in the database, and an off node can be switched on.

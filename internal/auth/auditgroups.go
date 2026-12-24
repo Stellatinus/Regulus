@@ -33,8 +33,8 @@ type auditGroupRule struct {
 var auditGroupRules = []auditGroupRule{
 	{AuditGroupSecurity, []string{"login", "password_", "recovery_", "session_", "reset_", "two_factor_", "passkey_", "step_up_", "api_token_", "backup_", "database_", "replication_"}, []string{"reauthenticated", "setup"}},
 	{AuditGroupAccounts, []string{"user_", "role_"}, nil},
-	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_power_", "inventory_"}, nil},
-	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_power_", "disk_"}, nil},
+	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_wake_", "node_power_", "inventory_"}, nil},
+	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_wake_", "node_power_", "disk_"}, nil},
 	{AuditGroupPlugins, []string{"plugin_", "app_", "apps_", "automation_", "features_"}, nil},
 }
 

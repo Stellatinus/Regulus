@@ -34,6 +34,7 @@ var forgetDeletes = []string{
 	`DELETE FROM alerts WHERE agent_id = ?`,
 	`DELETE FROM node_ssh WHERE agent_id = ?`,
 	`DELETE FROM agent_inventory WHERE agent_id = ?`,
+	`DELETE FROM node_power WHERE agent_id = ?`,
 	`DELETE FROM smart_agents WHERE agent_id = ?`,
 	`DELETE FROM disk_usage_agents WHERE agent_id = ?`,
 	`DELETE FROM service_io_totals WHERE agent_id = ?`,
@@ -176,6 +177,7 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 		{"alerts", "id"},
 		{"node_ssh", "agent_id"},
 		{"agent_inventory", "agent_id"},
+		{"node_power", "agent_id"},
 		{"smart_agents", "agent_id"},
 	} {
 		if err := storage.RecordWhereDeletes(ctx, tx, opts, del.table, []string{del.pk}, `agent_id = ?`, id); err != nil {

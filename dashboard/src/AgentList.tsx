@@ -126,6 +126,14 @@ export function versionNote(a: Agent, t: Translator): string {
 // connected only to be updated) has an update to make.
 export const needsUpdate = (a: Agent) => a.compatibility === "behind" || a.compatibility === "too_old" || a.update_only === true;
 
+// powerStateHint says why a power state that needs a reason is shown.
+export function powerStateHint(a: Agent, t: (k: MessageKey) => string): string | undefined {
+  if (a.power_state === "restart_timeout") return t("nodes.power.timeoutReason");
+  if (a.power_state === "wake_timeout") return t("nodes.power.wakeTimeoutReason");
+  if (a.power_state === "connecting_failed" && a.power_reason) return t(`nodes.power.failure.${a.power_reason}` as MessageKey);
+  return undefined;
+}
+
 // A stop somebody asked for (#705) replaces the plain status: "Restarting" or
 // "Off" says more than "Offline" for a node that was meant to go away.
 export const statusLabel = (a: Agent, t: Translator) =>

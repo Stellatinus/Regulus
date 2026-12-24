@@ -8,6 +8,9 @@ const (
 	EventNodeRestartRequested = "node_restart_requested"
 	// EventNodeShutdownRequested: the same for a shut down.
 	EventNodeShutdownRequested = "node_shutdown_requested"
+	// EventNodeWakeRequested: the same for switching an off node on with
+	// Wake-on-LAN (#706).
+	EventNodeWakeRequested = "node_wake_requested"
 	// EventNodePowerResult: how the command ended (accepted by the node's root
 	// helper, refused by it, or the connection went away after it was sent).
 	EventNodePowerResult = "node_power_result"
