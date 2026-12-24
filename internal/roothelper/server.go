@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"time"
 )
 
 // Options configures the unified root helper server.
@@ -191,11 +192,11 @@ func (s *Server) handleConn(ctx context.Context, conn *net.UnixConn) {
 
 	uid, err := s.opts.PeerUID(conn)
 	if err != nil {
-		writeResponse(conn, ErrorResponse(CodePermissionDenied, fmt.Sprintf("peer credential check failed: %v", err)))
+		refuse(conn, ErrorResponse(CodePermissionDenied, fmt.Sprintf("peer credential check failed: %v", err)))
 		return
 	}
 	if !s.allowed[uid] {
-		writeResponse(conn, ErrorResponse(CodePermissionDenied, fmt.Sprintf("uid %d is not allowed to call root helper", uid)))
+		refuse(conn, ErrorResponse(CodePermissionDenied, fmt.Sprintf("uid %d is not allowed to call root helper", uid)))
 		return
 	}
 
@@ -230,6 +231,18 @@ func (s *Server) handleConn(ctx context.Context, conn *net.UnixConn) {
 	resp := spec.Handler(ctx, req)
 	writeResponse(conn, resp)
 }
+
+// refuse answers a peer that is not allowed to call, then takes in what it
+// sends, without looking at it: closing while the peer is still writing gives
+// it a broken pipe instead of the answer. Bounded in size and time (ENG-6).
+func refuse(conn *net.UnixConn, resp Response) {
+	writeResponse(conn, resp)
+	_ = conn.SetReadDeadline(time.Now().Add(refuseDrain))
+	_, _ = bufio.NewReader(io.LimitReader(conn, maxRequestBytes)).ReadSlice('\n')
+}
+
+// refuseDrain is how long a refused peer has to finish sending its request.
+const refuseDrain = time.Second
 
 func writeResponse(w io.Writer, resp Response) {
 	data, err := json.Marshal(resp)

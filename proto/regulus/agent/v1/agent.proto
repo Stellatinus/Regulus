@@ -886,6 +886,9 @@ message MetricsReport {
   // Added in protocol 1 without a new version: an older hub ignores both.
   uint32 disk_layers_version = 13;
   repeated BlockDevice disk_layers = 14;
+  // Dedicated GPUs reported by the agent (#1205). Empty on systems without a
+  // dedicated GPU or from an older agent (UPD-2). Integrated GPUs are excluded.
+  repeated GpuMetrics gpus = 15;
   // The report was collected while the agent had no session (or was sent just
   // before a session was lost) and is sent again after the agent reconnected
   // (#334). The hub stores it in the persistent history under collected_at
@@ -894,6 +897,15 @@ message MetricsReport {
   // carried replay_window; false from an agent older than this field. Added
   // in protocol 1 without a new version.
   bool replayed = 30;
+}
+
+// GpuMetrics is one dedicated GPU's utilisation and VRAM snapshot (#1205).
+message GpuMetrics {
+  string name = 1;
+  string vendor = 2;
+  double usage_percent = 3;
+  uint64 vram_total_bytes = 4;
+  uint64 vram_used_bytes = 5;
 }
 
 // PhysicalDisk is one drive as the machine reports it. Everything is read

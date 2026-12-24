@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Agent, MetricsPoint } from "./api";
-import { diskPercent, metricCards, thin, visibleCards } from "./telemetry";
+import { diskPercent, metricCards, thin, visibleCards, busiestGpu, essentialsHere } from "./telemetry";
 
 const agent: Agent = { id: "a", version: "1", status: "connected", connected_at: null, last_heartbeat: null, metrics_at: null, uptime_seconds: null };
 
@@ -84,6 +84,36 @@ describe("visibleCards", () => {
   });
   it("has nothing urgent while the node is not online", () => {
     expect(visibleCards(cards, "urgent", false)).toEqual([]);
+  });
+
+  it("shows the GPU card only when the node reports a dedicated GPU and includes it in Essentials and Complete", () => {
+    expect(cards.some((c) => c.id === "gpu")).toBe(false);
+    const gpuCards = metricCards(agent, [
+      point({
+        gpus: [{ name: "NVIDIA RTX 4090", vendor: "nvidia", usage_percent: 88, vram_total_bytes: 24e9, vram_used_bytes: 8e9 }],
+      }),
+    ]);
+    expect(byId(gpuCards, "gpu").pct).toBe(88);
+    expect(byId(gpuCards, "gpu").urgent).toBe(true);
+    expect(visibleCards(gpuCards, "complete", true).map((c) => c.id)).toContain("gpu");
+    expect(visibleCards(gpuCards, "essentials", true, ["cpu", "gpu"]).map((c) => c.id)).toEqual(["cpu", "gpu"]);
+    expect(visibleCards(gpuCards, "urgent", true).map((c) => c.id)).toContain("gpu");
+  });
+
+  it("takes the GPU card's value from the busiest GPU", () => {
+    const p = point({
+      gpus: [
+        { name: "idle", vendor: "nvidia", usage_percent: 1, vram_total_bytes: 8e9, vram_used_bytes: 1e9 },
+        { name: "busy", vendor: "amd", usage_percent: 90, vram_total_bytes: 16e9, vram_used_bytes: 9e9 },
+      ],
+    });
+    expect(busiestGpu(p)?.name).toBe("busy");
+    expect(byId(metricCards(agent, [p]), "gpu").pct).toBe(90);
+  });
+
+  it("falls back to CPU and memory when the only chosen card is a GPU the node lacks", () => {
+    expect(visibleCards(cards, "essentials", true, ["gpu"]).map((c) => c.id)).toEqual(["cpu", "ram"]);
+    expect(essentialsHere(cards, ["disk", "gpu"])).toEqual(["disk"]);
   });
 });
 

@@ -139,6 +139,28 @@ func TestServerRejectsOversizedRequest(t *testing.T) {
 	}
 }
 
+// A peer that is refused before it has sent its request still reads the
+// refusal: the server does not close under its write.
+func TestRefusedPeerCanStillWriteItsRequest(t *testing.T) {
+	sock := startTestServer(t, Options{
+		AllowedUIDs: []uint32{99999},
+		PeerUID:     func(_ *net.UnixConn) (uint32, error) { return 12345, nil },
+	}, nil)
+	conn, err := net.Dial("unix", sock)
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	defer func() { _ = conn.Close() }()
+	time.Sleep(50 * time.Millisecond) // the refusal is written before the request
+	if _, err := conn.Write([]byte(`{"op":"ping"}` + "\n")); err != nil {
+		t.Fatalf("Write after the refusal: %v", err)
+	}
+	var resp Response
+	if err := json.NewDecoder(conn).Decode(&resp); err != nil || resp.Code != CodePermissionDenied {
+		t.Fatalf("got %+v, %v", resp, err)
+	}
+}
+
 // closedPeer is a helper that answered and closed before the request was written.
 type closedPeer struct{ answer io.Reader }
 
