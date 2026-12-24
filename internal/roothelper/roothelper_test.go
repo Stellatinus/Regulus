@@ -3,10 +3,13 @@ package roothelper
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -155,5 +158,22 @@ func TestRefusedPeerCanStillWriteItsRequest(t *testing.T) {
 	var resp Response
 	if err := json.NewDecoder(conn).Decode(&resp); err != nil || resp.Code != CodePermissionDenied {
 		t.Fatalf("got %+v, %v", resp, err)
+	}
+}
+
+// closedPeer is a helper that answered and closed before the request was written.
+type closedPeer struct{ answer io.Reader }
+
+func (p closedPeer) Read(b []byte) (int, error) { return p.answer.Read(b) }
+func (closedPeer) Write([]byte) (int, error)    { return 0, syscall.EPIPE }
+
+func TestExchangeKeepsTheRefusalWhenTheWriteFails(t *testing.T) {
+	refusal := `{"ok":false,"code":"helper_permission_denied"}` + "\n"
+	resp, err := exchange(closedPeer{strings.NewReader(refusal)}, []byte("{}\n"))
+	if err != nil || resp.Code != CodePermissionDenied {
+		t.Fatalf("got code=%q err=%v, want the refusal", resp.Code, err)
+	}
+	if _, err := exchange(closedPeer{strings.NewReader("")}, []byte("{}\n")); !errors.Is(err, syscall.EPIPE) {
+		t.Fatalf("got %v, want the write error when there is no answer", err)
 	}
 }

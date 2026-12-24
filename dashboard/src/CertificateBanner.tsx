@@ -3,6 +3,7 @@ import { fetchCertificates, type CertificateEnd, type Certificates } from "./api
 import { useT } from "./i18n";
 import { useCan } from "./session";
 import { Notice } from "./components";
+import { formatDate } from "./time";
 
 const REFRESH_MS = 10 * 60 * 1000;
 
@@ -56,6 +57,6 @@ function describe(w: CertificateEnd, t: ReturnType<typeof useT>): string {
       : w.kind === "listener"
         ? t("servers.certs.listener")
         : t("servers.certs.agent", { name: w.name || w.agent_id || "?" });
-  const date = new Date(w.not_after).toLocaleDateString();
+  const date = formatDate(w.not_after);
   return w.days_left < 0 ? t("servers.certs.ended", { what, date }) : t("servers.certs.ends", { what, date, days: w.days_left });
 }

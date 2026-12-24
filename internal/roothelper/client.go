@@ -79,16 +79,27 @@ func (c *Client) Call(ctx context.Context, op, id string, args any) (Response, e
 		_ = conn.SetDeadline(time.Now().Add(timeout))
 	}
 
-	if _, err := conn.Write(payload); err != nil {
-		return Response{}, fmt.Errorf("write request: %w", err)
-	}
+	return exchange(conn, payload)
+}
+
+// exchange writes the request and reads the answer. The helper refuses an
+// unauthorised peer without reading its request and closes, so the write can
+// fail although the refusal is already waiting to be read: the answer wins over
+// the write error.
+func exchange(conn io.ReadWriter, payload []byte) (Response, error) {
+	_, writeErr := conn.Write(payload)
 	line, err := bufio.NewReader(io.LimitReader(conn, maxRequestBytes)).ReadBytes('\n')
-	if err != nil && len(line) == 0 {
-		return Response{}, fmt.Errorf("read response: %w", err)
-	}
 	var resp Response
-	if err := json.Unmarshal(line, &resp); err != nil {
-		return Response{}, fmt.Errorf("decode response: %w", err)
+	if err == nil || len(line) > 0 {
+		if err = json.Unmarshal(line, &resp); err == nil {
+			return resp, nil
+		}
+		err = fmt.Errorf("decode response: %w", err)
+	} else {
+		err = fmt.Errorf("read response: %w", err)
 	}
-	return resp, nil
+	if writeErr != nil {
+		return Response{}, fmt.Errorf("write request: %w", writeErr)
+	}
+	return Response{}, err
 }

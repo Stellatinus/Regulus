@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useT } from "./i18n";
+import { formatTime } from "./time";
 
 // One sample of a chart that can be read at a point (#615).
 export interface HoverSample {
@@ -61,7 +62,7 @@ export function ChartHover({ samples, title, className, children }: { samples: H
     setIndex(next);
   };
 
-  const when = at ? new Date(at.at).toLocaleTimeString() : "";
+  const when = at ? formatTime(at.at) : "";
   const reading = at ? `${when}: ${at.text}${at.averaged ? ` (${t("servers.chart.average")})` : ""}` : "";
   const side = !at ? "" : at.x < 0.25 ? " start" : at.x > 0.75 ? " end" : "";
   return (

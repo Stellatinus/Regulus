@@ -3,6 +3,7 @@ import { displayName, fetchProfile, pictureUrl, PROFILE_CHANGED_EVENT, type Prof
 import { useT } from "../i18n";
 import type { Session } from "../session";
 import { Avatar, Button, icons, StatusBadge } from "../components";
+import { setDisplayZone } from "../time";
 
 export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">) {
   const t = useT();
@@ -15,13 +16,17 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
     const controller = new AbortController();
     const load = () =>
       fetchProfile(controller.signal).then(
-        (p) => setProfile(p),
+        (p) => {
+          setProfile(p);
+          setDisplayZone(p.timezone);
+        },
         () => undefined,
       );
     void load();
     window.addEventListener(PROFILE_CHANGED_EVENT, load);
     return () => {
       controller.abort();
+      setDisplayZone("");
       window.removeEventListener(PROFILE_CHANGED_EVENT, load);
     };
   }, [user.username]);

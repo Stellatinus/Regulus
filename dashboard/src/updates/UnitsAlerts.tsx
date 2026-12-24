@@ -5,6 +5,7 @@ import { useT, type MessageKey } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
 import { errorMessage } from "../useApiList";
+import { formatDateTime } from "../time";
 
 const POLL_MS = 30_000;
 
@@ -99,7 +100,7 @@ export function UnitsAlerts({ subject }: { subject?: string }) {
           {closed.map((a) => (
             <div key={a.id}>
               <Text as="p" tone="muted">
-                {new Date(a.opened_at).toLocaleString()}: {ending(a)}
+                {formatDateTime(a.opened_at)}: {ending(a)}
               </Text>
               {text(a)}
             </div>
