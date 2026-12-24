@@ -15,6 +15,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/gpu"
 	"github.com/CodexCircle/Regulus/internal/inventory"
+	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
@@ -122,6 +123,7 @@ func runRootHelper(args []string) int {
 			return os.Getenv("REGULUS_INVENTORY_PRIVILEGED") == "1"
 		},
 	})
+	managers.RegisterHelperOps(srv, managers.HelperConfig{})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
