@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Agent } from "../api";
-import { ACTIONS, TRIGGERS, blankAutomation, dryRun, insideWindow, isCron, isTime, needsStepUpPermissions, parseAutomation, problems, type Automation, type DryWords } from "./model";
+import rawCases from "../../../internal/automation/testdata/v1_cases.json?raw";
+import { ACTIONS, ALERT_CONDITIONS, TRIGGERS, blankAutomation, dryRun, insideWindow, isCron, isTime, needsStepUpPermissions, parseAutomation, problems, type Automation, type DryWords } from "./model";
 
 const words: DryWords = { node: (id) => (id === "all" ? "all nodes" : id), kind: (k) => k };
 const agent = (id: string, status: Agent["status"], role = "agent"): Agent => ({ id, status, role, version: "1", connected_at: null, last_heartbeat: null, metrics_at: null, uptime_seconds: null });
@@ -26,6 +27,16 @@ describe("the automation model, version 1", () => {
     expect(isTime("03:00")).toBe(true);
     expect(isTime("24:00")).toBe(false);
     expect(isTime("3:00")).toBe(false);
+  });
+
+  // The hub's validator is the authority; these cases are read by its tests too (ARCH-6).
+  it("agrees with the hub on cron, times and alert conditions", () => {
+    const cases = JSON.parse(rawCases) as { cron: { valid: string[]; invalid: string[] }; time: { valid: string[]; invalid: string[] }; alertConditions: string[] };
+    for (const v of cases.cron.valid) expect(isCron(v), v).toBe(true);
+    for (const v of cases.cron.invalid) expect(isCron(v), v).toBe(false);
+    for (const v of cases.time.valid) expect(isTime(v), v).toBe(true);
+    for (const v of cases.time.invalid) expect(isTime(v), v).toBe(false);
+    expect(ALERT_CONDITIONS.map((c) => c.id)).toEqual(["any", ...cases.alertConditions]);
   });
 
   it("is a draft that cannot be enabled, and needs a name, a valid parameter and complete steps to save", () => {

@@ -462,6 +462,10 @@ export const users = {
   "users.event.failover_unstable": "failover paused due to flapping",
   "users.event.failover_unstable_cleared": "failover flapping pause cleared",
   "users.event.failover_conflict": "conflicting hub report during failover",
+  "users.perm.automations.read": "See automation definitions and their run plan",
+  "users.perm.automations.manage": "Create, edit and delete automation drafts",
+  "users.event.automation_saved": "automation draft saved",
+  "users.event.automation_deleted": "automation deleted",
   "users.event.delegation_renewed": "hub delegation certificate renewed",
   "users.event.delegation_revoked": "hub delegation certificate revoked",
 } as const;
