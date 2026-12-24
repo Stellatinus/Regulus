@@ -468,4 +468,6 @@ export const usersIt: Record<keyof typeof users, string> = {
     "troppe verifiche di token fallite da questo indirizzo",
   "users.detail.code.plugin_permission_denied":
     "{op} richiede {permission} ({reason})",
+  "users.event.delegation_renewed": "certificato di delega dell'hub rinnovato",
+  "users.event.delegation_revoked": "certificato di delega dell'hub revocato",
 };

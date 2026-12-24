@@ -454,4 +454,6 @@ export const users = {
     "too many failed token checks from this address",
   "users.detail.code.plugin_permission_denied":
     "{op} needs {permission} ({reason})",
+  "users.event.delegation_renewed": "hub delegation certificate renewed",
+  "users.event.delegation_revoked": "hub delegation certificate revoked",
 } as const;

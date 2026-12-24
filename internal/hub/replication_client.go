@@ -79,6 +79,7 @@ type ReplicationClient struct {
 	replicationCertDER []byte
 	caCertDER          []byte
 	conn               *grpc.ClientConn
+	lastRenewalErr     string
 }
 
 // PairWithActiveHub dials activeAddr using the candidate's enrolled agent
@@ -426,6 +427,39 @@ func (c *ReplicationClient) DelegationCertSerial() (string, error) {
 	return cert.SerialNumber.Text(16), nil
 }
 
+// DelegationStatus describes the health of the redundant hub's delegation
+// certificate (#1075).
+type DelegationStatus struct {
+	SerialHex        string    `json:"serial_hex,omitempty"`
+	NotAfter         time.Time `json:"not_after,omitzero"`
+	NeedsRenewal     bool      `json:"needs_renewal"`
+	Expired          bool      `json:"expired"`
+	LastRenewalError string    `json:"last_renewal_error,omitempty"`
+}
+
+// DelegationHealth returns the current validity and renewal status of the
+// client's delegation intermediate certificate.
+func (c *ReplicationClient) DelegationHealth(now time.Time) DelegationStatus {
+	c.mu.RLock()
+	der := c.delegationCertDER
+	lastErr := c.lastRenewalErr
+	c.mu.RUnlock()
+	if len(der) == 0 {
+		return DelegationStatus{LastRenewalError: lastErr}
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		return DelegationStatus{LastRenewalError: err.Error()}
+	}
+	return DelegationStatus{
+		SerialHex:        cert.SerialNumber.Text(16),
+		NotAfter:         cert.NotAfter,
+		NeedsRenewal:     cert.NotAfter.Sub(now) <= pki.DelegationValidity/3,
+		Expired:          !now.Before(cert.NotAfter),
+		LastRenewalError: lastErr,
+	}
+}
+
 // Run maintains the channel to the active hub, detecting connection drops via
 // keepalive/RPC errors and reconnecting with exponential back-off.
 func (c *ReplicationClient) Run(ctx context.Context, dst *sql.DB, onDisconnect, onReconnect func()) error {
@@ -470,6 +504,15 @@ func (c *ReplicationClient) Run(ctx context.Context, dst *sql.DB, onDisconnect, 
 			if onReconnect != nil {
 				onReconnect()
 			}
+		}
+		if _, rerr := c.RotateIfDue(ctx, time.Now(), false); rerr != nil {
+			c.mu.Lock()
+			c.lastRenewalErr = rerr.Error()
+			c.mu.Unlock()
+		} else {
+			c.mu.Lock()
+			c.lastRenewalErr = ""
+			c.mu.Unlock()
 		}
 		if dst != nil {
 			if !initialized {
