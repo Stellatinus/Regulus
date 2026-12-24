@@ -1,0 +1,18 @@
+{
+  "comment": "Shared by the hub's validator (Go) and the dashboard's copy of it (model.test.ts), so the two cannot differ unnoticed (ARCH-6).",
+  "cron": {
+    "valid": ["0 3 * * *", "*/5 8-18 * * 1,2", "59 23 31 12 7", "0 0 1 1 0", "0-30/10 */2 1-15,20 1-6 1-5", "05 03 * * *"],
+    "invalid": [
+      "", "0 3 * *", "0 3 * * * *", "@daily", "0 3 * * MON",
+      "60 * * * *", "* 24 * * *", "* * 0 * *", "* * 32 * *", "* * * 0 *", "* * * 13 *", "* * * * 8",
+      "30-10 * * * *", "1- * * * *", "-1 * * * *", "1-2-3 * * * *", ", * * * *", "1,,2 * * * *", "1, * * * *",
+      "*/0 * * * *", "*/ * * * *", "/5 * * * *", "5/15 * * * *", "*/60 * * * *", "** * * * *", "*-5 * * * *",
+      "001 * * * *", "1/2/3 * * * *"
+    ]
+  },
+  "time": {
+    "valid": ["00:00", "03:00", "23:59"],
+    "invalid": ["", "24:00", "12:60", "3:00", "+1:00", "-0:00", "01:+5", "0300", "03:00 "]
+  },
+  "alertConditions": ["agent_offline", "disk_full", "memory_high", "cpu_high", "certificate_ending", "update_failed", "hub_lock_lost", "units_behind"]
+}

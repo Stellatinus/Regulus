@@ -1,0 +1,186 @@
+package hub
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+	"testing/fstest"
+
+	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/automation"
+	"github.com/CodexCircle/Regulus/internal/storage/storagetest"
+)
+
+func TestAutomationsAPI(t *testing.T) {
+	db := storagetest.Open(t, t.TempDir())
+	store := automation.NewStore(db, db)
+	h := NewHandler(Deps{Automations: store})
+
+	// POST /api/automations with invalid payload returns 400 with code.
+	req := httptest.NewRequest(http.MethodPost, "/api/automations", bytes.NewBufferString(`{"version":2}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid definition, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// POST /api/automations with valid payload saves draft (enabled=false).
+	valid := `{"version":1,"id":"auto-1","name":"Nightly notify","enabled":true,"node":"all","trigger":{"kind":"schedule.daily","param":"03:00"},"condition":{"kind":"always"},"actions":[{"kind":"notify","detail":"hi"}]}`
+	req = httptest.NewRequest(http.MethodPost, "/api/automations", bytes.NewBufferString(valid))
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/automations = %d: %s", rec.Code, rec.Body.String())
+	}
+	var saved automation.Record
+	if err := json.NewDecoder(rec.Body).Decode(&saved); err != nil {
+		t.Fatalf("decode saved: %v", err)
+	}
+	if saved.Definition.Enabled {
+		t.Fatal("POST /api/automations must force enabled=false")
+	}
+
+	// GET /api/automations lists the saved draft.
+	req = httptest.NewRequest(http.MethodGet, "/api/automations", nil)
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/automations = %d", rec.Code)
+	}
+	var listResp struct {
+		Automations []automation.Record `json:"automations"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&listResp); err != nil || len(listResp.Automations) != 1 {
+		t.Fatalf("unexpected list response: %+v err=%v", listResp, err)
+	}
+
+	// DELETE /api/automations/{id} removes it.
+	req = httptest.NewRequest(http.MethodDelete, "/api/automations/auto-1", nil)
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("DELETE /api/automations/auto-1 = %d", rec.Code)
+	}
+	if _, err := store.Get(context.Background(), "auto-1"); err == nil {
+		t.Fatal("expected automation deleted")
+	}
+}
+
+func automationBody(id, name string) map[string]any {
+	return map[string]any{
+		"version": 1, "id": id, "name": name, "node": "all",
+		"trigger": map[string]any{"kind": "schedule.daily", "param": "03:00"},
+		"actions": []any{map[string]any{"kind": "notify", "detail": "secret-looking text"}},
+	}
+}
+
+// automationsHandler is the real router with authentication and the hub's store.
+func automationsAs(t *testing.T, h *Hub, role auth.Role) *api {
+	t.Helper()
+	a := newAPIOnce(t, h, role)
+	a.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Log: quiet(), Auth: h.auth, Automations: h.automations})
+	return a
+}
+
+func TestAutomationsCreateUpdateAndAudit(t *testing.T) {
+	h := startRemoteHub(t)
+	admin := automationsAs(t, h, auth.RoleAdmin)
+	want := func(rec *httptest.ResponseRecorder, status int) {
+		t.Helper()
+		if rec.Code != status {
+			t.Fatalf("status = %d, want %d: %s", rec.Code, status, rec.Body)
+		}
+	}
+	want(admin.do("PUT", "/api/automations/auto-1", automationBody("auto-1", "n")), http.StatusNotFound)
+	want(admin.do("POST", "/api/automations", automationBody("auto-1", "n")), http.StatusOK)
+	want(admin.do("POST", "/api/automations", automationBody("auto-1", "other")), http.StatusConflict)
+	want(admin.do("PUT", "/api/automations/auto-1", automationBody("auto-1", "renamed")), http.StatusOK)
+	want(admin.do("DELETE", "/api/automations/auto-1", struct{}{}), http.StatusOK)
+
+	rows, err := h.db.QueryContext(context.Background(), `SELECT event, detail FROM audit_log WHERE target = 'auto-1' ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var got []string
+	for rows.Next() {
+		var event, detail string
+		if err := rows.Scan(&event, &detail); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, event+" "+detail)
+	}
+	wantLog := []string{
+		"automation_saved fields: version, name, node, trigger, condition, actions",
+		"automation_saved fields: name",
+		"automation_deleted ",
+	}
+	if !slices.Equal(got, wantLog) {
+		t.Errorf("audit = %q, want %q", got, wantLog)
+	}
+}
+
+func TestAutomationsReadAndManageRoles(t *testing.T) {
+	h := startRemoteHub(t)
+	admin := automationsAs(t, h, auth.RoleAdmin)
+	users, err := h.auth.Users(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.auth.CreateRole(context.Background(), users[0], "reader", "", []string{auth.PermAutomationsRead}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := admin.do("POST", "/api/automations", automationBody("auto-1", "n")); rec.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	reader := automationsAs(t, h, "reader")
+	for _, r := range []struct {
+		method, path string
+		status       int
+	}{
+		{"GET", "/api/automations", http.StatusOK},
+		{"GET", "/api/automations/auto-1", http.StatusOK},
+		{"POST", "/api/automations", http.StatusForbidden},
+		{"PUT", "/api/automations/auto-1", http.StatusForbidden},
+		{"DELETE", "/api/automations/auto-1", http.StatusForbidden},
+	} {
+		if rec := reader.do(r.method, r.path, automationBody("auto-2", "n")); rec.Code != r.status {
+			t.Errorf("reader %s %s: %d, want %d", r.method, r.path, rec.Code, r.status)
+		}
+	}
+
+	// A token that holds automations.manage still cannot write.
+	rec := admin.do("POST", "/api/tokens", map[string]any{"name": "script", "permissions": []string{auth.PermAutomationsRead, auth.PermAutomationsManage}})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create token: %d %s", rec.Code, rec.Body)
+	}
+	var tok struct{ Token string }
+	if err := json.Unmarshal(rec.Body.Bytes(), &tok); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []struct {
+		method, path string
+		status       int
+	}{
+		{"GET", "/api/automations", http.StatusOK},
+		{"POST", "/api/automations", http.StatusForbidden},
+		{"PUT", "/api/automations/auto-1", http.StatusForbidden},
+		{"DELETE", "/api/automations/auto-1", http.StatusForbidden},
+	} {
+		b, _ := json.Marshal(automationBody("auto-2", "n"))
+		req := httptest.NewRequest(r.method, r.path, bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer "+tok.Token)
+		rec := httptest.NewRecorder()
+		admin.handler.ServeHTTP(rec, req)
+		if rec.Code != r.status {
+			t.Errorf("token %s %s: %d %s, want %d", r.method, r.path, rec.Code, rec.Body, r.status)
+		}
+	}
+}

@@ -1,13 +1,13 @@
 # Automation designer
 
-**Status: the editor is built and locked (alpha); the model, the runtime and everything it needs from the hub are design (#476, #803).** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
+**Status: the editor is built and locked (alpha). The hub has the version 1 model, its validator and an API that stores drafts (#1167); the runtime, and the editor on that API, are design (#476, #803, #1168).** This page is the design that [#476](https://github.com/Stellatinus/Regulus/issues/476) asks for: the model the editor writes, the first version's triggers, conditions and actions, what needs a password check, how an alert becomes a trigger, the dry run, the history of runs and the audit entry of each run. The choices and their principles are in [the decision](decisions/ecosystem/automations/0476-automation-designer.md). The look follows the maintainer's file, `design-system/regulus-console-v4.html` ([how it was matched](#the-look-matched-to-the-file)).
 
 ## What exists today, and what does not
 
 | | |
 |---|---|
-| **Exists** | The list and the visual editor in the dashboard (`dashboard/src/AutomationsPage.tsx`, `dashboard/src/automations/`, the pieces in `dashboard/src/components/Flow.tsx`), behind the *Automations* switch of Settings (off by default). They write a **draft** of the version 1 definition below and keep it **in this browser** (`localStorage`, key `regulus.automations.v1`). A **dry run** in the browser simulates the trigger, the condition and the requirements from the list of nodes the dashboard already has, and prints the plan. |
-| **Does not exist** | The runtime (nothing watches a trigger, nothing acts), a place on the hub for definitions, an API, the permission, the step-up on enabling, the history of runs, the audit events, the validator in Go ([#839](https://github.com/Stellatinus/Regulus/issues/839), [#1056](https://github.com/Stellatinus/Regulus/issues/1056)). |
+| **Exists** | The list and the visual editor in the dashboard (`dashboard/src/AutomationsPage.tsx`, `dashboard/src/automations/`, the pieces in `dashboard/src/components/Flow.tsx`), behind the *Automations* switch of Settings (off by default). They write a **draft** of the version 1 definition below and keep it **in this browser** (`localStorage`, key `regulus.automations.v1`). A **dry run** in the browser simulates the trigger, the condition and the requirements from the list of nodes the dashboard already has, and prints the plan. On the hub (#1167): the model and the validator in Go (`internal/automation`), `regulus automation check <file>`, drafts stored in the hub database and replicated, [their API](http-api.md#automations-1167), the permissions `automations.read` and `automations.manage`, and the audit events `automation_saved` and `automation_deleted`. |
+| **Does not exist** | The runtime (nothing watches a trigger, nothing acts), the editor using the hub's API, enabling and its step-up, the hub's dry run, the history of runs, the audit events of enabling and running, and the check of an owner's permissions at run time. |
 
 So, by UX-2 and UX-3: the page carries an **Alpha: drafts only** label and a notice on every screen, a draft **cannot be switched on** (the switch is drawn, disabled, with its reason), the "Last run" of a card says *none, nothing runs yet*, and the dry run says it is a simulation that executes, starts, stops and sends nothing. Nothing in the dashboard says or implies that an automation ran.
 
@@ -42,21 +42,23 @@ A definition is data with a `version`. JSON is the form the editor writes; the s
 
 | Key | Meaning |
 |---|---|
-| `id`, `name` | the hub's identifier and the administrator's name (80 characters) |
+| `id`, `name` | the identifier (1 to 64 of `a-z`, `0-9`, `-`, `_`) and the administrator's name (80 characters) |
 | `enabled` | **always `false` in a draft**: the editor cannot enable; enabling is a separate act that needs the password check (below) |
 | `node` | the nodes the trigger and the condition look at: `all` or an agent id (the hub's own server is `local`) |
 | `trigger` | one trigger: `kind` and one `param` (see the table) |
 | `condition` | none (`always`) or one condition (see the list); an array of conditions is a later, add-only extension |
-| `requires` | the things the automation needs to be on, **on which node**: `kind` is `app`, `container`, `service` or `plugin`; `whenOff` is the policy of #803 |
+| `requires` | the things the automation needs to be on, **on which node**: `kind` is `app`, `container`, `service` or `plugin`; `whenOff` is the policy of #803, `start` when omitted |
 | `actions` | an ordered list of the actions below; each has a `kind`, a `node` where it needs one, a `name` where it needs an app, and a free `detail` (the text of a message). **Never a secret and never a command** (SEC-6, ARCH-4). |
+
+**Bounds** (ENG-6): at most 256 automations, 32 requirements and 32 actions each; 64 bytes for a node, 128 for the name of a required thing or an app, 1024 for a `detail`; a definition is at most 64 KiB, as sent and as stored.
 
 ### Triggers of version 1 (the maintainer's decision of 2026-12-14)
 
 | Family | `kind` | `param` |
 |---|---|---|
-| **Scheduling** | `schedule.cron` | a five-field cron expression (`0 3 * * *`); digits, `*`, `/`, `,` and `-` |
+| **Scheduling** | `schedule.cron` | a five-field cron expression (`0 3 * * *`): minute 0-59, hour 0-23, day 1-31, month 1-12, weekday 0-7; each a list (`,`) of `*`, a number or an ascending range (`1-5`), with `/step` after `*` or a range; no names, no macros |
 | | `schedule.daily` | a time `HH:MM` in the hub's local time |
-| **Regulus alerts** | `alert.opened`, `alert.resolved` | an alert condition of [alerts.md](alerts.md) (`agent_offline`, `disk_full`, `memory_high`, `cpu_high`, `certificate_ending`, `update_failed`, `hub_lock_lost`) or `any` |
+| **Regulus alerts** | `alert.opened`, `alert.resolved` | an alert condition of [alerts.md](alerts.md) (`agent_offline`, `disk_full`, `memory_high`, `cpu_high`, `certificate_ending`, `update_failed`, `hub_lock_lost`, `units_behind`: the list of `internal/alerts`) or `any` |
 | **System events** | `event.app_update_available` | none |
 | | `event.job_finished` | a kind of job (`rollout`, `apt`, `backup`) or `any` |
 
@@ -104,7 +106,7 @@ The check is made **when the automation is enabled** and **again each time it ru
 A dry run **simulates the evaluation of the trigger and the condition, verifies `requires`, and prints the plan of the actions without executing**. It starts nothing, stops nothing, sends nothing, changes nothing on a node and writes no audit entry of a run (it did nothing). It is offered on a draft and on an enabled automation, with the permission to see automations.
 
 - **Today (browser):** the page does it from what it has (the list of nodes, the clock) and says so. For anything it cannot see (the state of an app, a service, a container) it prints **not reported**, never *ok* (UX-2). The result is a list of **checks** (each with a word, never colour alone: *ok*, *check*, *fails*, *not reported*) and the **plan**, in order, including the start of a required thing and the stop that `keep` adds at the end.
-- **With the runtime:** the same report from the hub (`POST /api/automations/{id}/dry-run`), which knows what is really on, and the dashboard stops simulating.
+- **With the runtime (not built):** the same report from the hub (`POST /api/automations/{id}/dry-run`), which knows what is really on, and the dashboard stops simulating.
 
 ## History of runs and the audit entry of each run
 

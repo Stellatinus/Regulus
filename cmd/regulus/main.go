@@ -89,6 +89,8 @@ func main() {
 		os.Exit(runPlugin(os.Args[2:]))
 	case "app":
 		os.Exit(runApp(os.Args[2:]))
+	case "automation":
+		os.Exit(runAutomationCmd(os.Args[2:], os.Stdout, os.Stderr))
 	case "host-sync":
 		os.Exit(runHostSync(os.Args[2:]))
 	case "node-access":

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/automation"
 	"github.com/CodexCircle/Regulus/internal/config"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/nodessh"
@@ -190,6 +191,27 @@ func TestReplicationEveryWritePathMatchesChecksums(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := h.ForgetAgent(ctx, admin.Username, creds1.AgentID, "web-01"); err != nil {
+		t.Fatal(err)
+	}
+
+	// 6. Automations: create, update, delete (#1167)
+	def := automation.Definition{
+		Version: 1, ID: "auto-1", Name: "n", Node: "all",
+		Trigger:   automation.Trigger{Kind: "schedule.daily", Param: "03:00"},
+		Condition: automation.Condition{Kind: "always"},
+		Actions:   []automation.Action{{Kind: "notify", Detail: "d"}},
+	}
+	for _, id := range []string{"auto-1", "auto-2"} {
+		def.ID = id
+		if _, err := h.automations.Create(ctx, admin.Username, def); err != nil {
+			t.Fatal(err)
+		}
+	}
+	def.Name = "renamed"
+	if _, _, err := h.automations.Update(ctx, admin.Username, def); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.automations.Delete(ctx, "auto-1"); err != nil {
 		t.Fatal(err)
 	}
 

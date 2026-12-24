@@ -5433,6 +5433,106 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /api/automations:
+    get:
+      x-regulus-permission: [automations.read]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: List saved automation drafts (needs automations.read)
+      responses:
+        "200":
+          description: Automation definitions.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      x-regulus-permission: [automations.manage]
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Create an automation draft (needs automations.manage)
+      responses:
+        "200":
+          description: Saved automation draft.
+          content:
+            application/json:
+              schema:
+                type: object
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: The id exists (`automation_exists`), or the hub holds 256 automations (`too_many_automations`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { description: The body is larger than 64 KiB. }
+  /api/automations/{id}:
+    get:
+      x-regulus-permission: [automations.read]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Get an automation definition (needs automations.read)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Automation definition.
+          content:
+            application/json:
+              schema:
+                type: object
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      x-regulus-permission: [automations.manage]
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Update an automation draft (needs automations.manage)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Updated automation draft.
+          content:
+            application/json:
+              schema:
+                type: object
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { description: The body is larger than 64 KiB. }
+    delete:
+      x-regulus-permission: [automations.manage]
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Delete an automation (needs automations.manage)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/failover/status:
     get:
       x-regulus-permission: [settings.view]

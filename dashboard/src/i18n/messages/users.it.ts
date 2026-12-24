@@ -476,4 +476,8 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.failover_unstable": "failover sospeso per oscillazioni ripetute",
   "users.event.failover_unstable_cleared": "sospensione per oscillazioni del failover rimossa",
   "users.event.failover_conflict": "segnalazione con hub in conflitto durante il failover",
+  "users.perm.automations.read": "Vedere le definizioni delle automazioni e il piano di esecuzione",
+  "users.perm.automations.manage": "Creare, modificare ed eliminare bozze di automazioni",
+  "users.event.automation_saved": "bozza di automazione salvata",
+  "users.event.automation_deleted": "automazione eliminata",
 };
