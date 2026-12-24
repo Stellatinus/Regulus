@@ -1084,10 +1084,19 @@ export interface MetricsPoint {
   uptime_seconds: number;
   disks: DiskUsage[];
   networks: NetworkUsage[];
+  gpus?: GpuMetrics[];
   // The parts of this report the agent could not read ("cpu", "load",
   // "memory", "disks", "network", "uptime"); their numbers are zero and mean
   // nothing. Absent when everything was read.
   unavailable?: string[];
+}
+
+export interface GpuMetrics {
+  name: string;
+  vendor: string;
+  usage_percent: number;
+  vram_total_bytes: number;
+  vram_used_bytes: number;
 }
 
 export interface DiskUsage {

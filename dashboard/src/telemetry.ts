@@ -1,13 +1,14 @@
-import type { Agent, MetricsPoint } from "./api";
+import type { Agent, GpuMetrics, MetricsPoint } from "./api";
 import { countedInterfaces } from "./networkInterfaces";
 import { missing } from "./limits";
 
 // The four metric cards of the General part of the node window, with the
 // thresholds and colours of design v3.2 (buildNodeGeneralTabHtml in
 // docs/design-system/regulus-console-v3.2.html): CPU and memory are what the
-// "essentials" level holds by default (the person chooses, #613), all four are "complete", and a card is "urgent" from its threshold.
-export type MetricId = "cpu" | "ram" | "disk" | "net";
-export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net"];
+// "essentials" level holds by default (the person chooses, #613), all of them are "complete", and a card is "urgent" from its threshold.
+// The GPU card (#1205) exists only for a node that reports a dedicated GPU.
+export type MetricId = "cpu" | "ram" | "disk" | "net" | "gpu";
+export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net", "gpu"];
 // The cards of the Essentials level until the person chooses others (#613).
 export const DEFAULT_ESSENTIALS: readonly MetricId[] = ["cpu", "ram"];
 
@@ -32,11 +33,11 @@ export interface MetricCard {
 
 // The design's thresholds: urgent from, and the colour turns amber from (CPU
 // and memory only).
-export const URGENT_FROM: Record<MetricId, number> = { cpu: 70, ram: 75, disk: 70, net: 75 };
+export const URGENT_FROM: Record<MetricId, number> = { cpu: 70, ram: 75, disk: 70, net: 75, gpu: 85 };
 export const AMBER_FROM = 75;
 // The colours are tokens, so the light theme has its own (#639).
 export const AMBER = "var(--chart-amber)";
-const COLORS: Record<MetricId, string> = { cpu: "var(--chart-cpu)", ram: "var(--chart-ram)", disk: "var(--chart-disk)", net: "var(--chart-net)" };
+const COLORS: Record<MetricId, string> = { cpu: "var(--chart-cpu)", ram: "var(--chart-ram)", disk: "var(--chart-disk)", net: "var(--chart-net)", gpu: "var(--chart-gpu)" };
 
 // The sparkline is a few dozen points, not the ten minutes of reports.
 const SPARK_POINTS = 40;
@@ -57,6 +58,16 @@ export function thin<T>(values: T[], max = SPARK_POINTS): T[] {
 export function diskPercent(p: MetricsPoint): number | null {
   const full = p.disks.filter((d) => d.total_bytes > 0).map((d) => percent(d.used_bytes, d.total_bytes));
   return full.length === 0 ? null : Math.max(...full);
+}
+
+// busiestGpu is the dedicated GPU with the highest utilisation of a report: the
+// card has one value, so its name, memory and line are that GPU's (#1205).
+export function busiestGpu(p: MetricsPoint): GpuMetrics | null {
+  return (p.gpus ?? []).reduce<GpuMetrics | null>((top, g) => (top === null || g.usage_percent > top.usage_percent ? g : top), null);
+}
+
+export function gpuUsage(p: MetricsPoint): number | null {
+  return busiestGpu(p)?.usage_percent ?? null;
 }
 
 // netRates is the received and sent rate of one report, summed over the
@@ -96,9 +107,9 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
   const net = ok("network") ? entries(points.flatMap((p, i) => (rates[i] === null ? [] : [{ v: (100 * (rates[i] as number)) / top, p }]))) : [];
   const netAvailable = ok("network") && known.length > 0;
 
-  const card = (id: MetricId, pct: number | null, list: Entry[], part: Parameters<typeof missing>[0], available = pct !== null): MetricCard => ({
+  const card = (id: MetricId, pct: number | null, list: Entry[], part: Parameters<typeof missing>[0] | null, available = pct !== null): MetricCard => ({
     id,
-    unreadable: unreadable(part),
+    unreadable: part ? unreadable(part) : false,
     available,
     pct,
     urgent: pct !== null && id !== "net" && pct >= URGENT_FROM[id],
@@ -106,17 +117,39 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
     history: list.map((e) => e.v),
     samples: list.map((e) => ({ at: Date.parse(e.p.at), report: e.p })),
   });
-  return [card("cpu", cpuNow, cpu, "cpu"), card("ram", ramNow, ram, "memory"), card("disk", diskNow, disk, "disks"), card("net", null, net, "network", netAvailable)];
+  const out: MetricCard[] = [
+    card("cpu", cpuNow, cpu, "cpu"),
+    card("ram", ramNow, ram, "memory"),
+    card("disk", diskNow, disk, "disks"),
+    card("net", null, net, "network", netAvailable),
+  ];
+  const gpuNow = latest ? gpuUsage(latest) : null;
+  if (gpuNow !== null) {
+    const gpu = entries(points.flatMap((p) => { const v = gpuUsage(p); return v === null ? [] : [{ v, p }]; }));
+    out.push(card("gpu", gpuNow, gpu, null));
+  }
+  return out;
 }
 
 // "essentials" was called "partial" until #613; nodePrefs reads the old stored value.
 export type MetricsMode = "essentials" | "complete" | "urgent";
 
+// essentialsHere is the person's choice as it applies to this node: without the
+// cards the node does not have (the GPU), and the default when nothing of the
+// choice is left, because a level with no card would show nothing.
+export function essentialsHere(cards: MetricCard[], essentials: readonly MetricId[]): readonly MetricId[] {
+  const here = essentials.filter((id) => cards.some((c) => c.id === id));
+  return here.length > 0 ? here : DEFAULT_ESSENTIALS;
+}
+
 // visibleCards applies the three levels: Essentials shows the cards the person
-// chose (CPU and memory by default), Complete all four, Urgent only those
+// chose (CPU and memory by default), Complete all of them, Urgent only those
 // past their threshold.
 export function visibleCards(cards: MetricCard[], mode: MetricsMode, online: boolean, essentials: readonly MetricId[] = DEFAULT_ESSENTIALS): MetricCard[] {
-  if (mode === "essentials") return cards.filter((c) => essentials.includes(c.id));
+  if (mode === "essentials") {
+    const chosen = essentialsHere(cards, essentials);
+    return cards.filter((c) => chosen.includes(c.id));
+  }
   if (mode === "urgent") return cards.filter((c) => c.urgent && online);
   return cards;
 }

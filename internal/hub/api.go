@@ -351,9 +351,18 @@ type pointJSON struct {
 	UptimeSeconds        uint64        `json:"uptime_seconds"`
 	Disks                []diskJSON    `json:"disks"`
 	Networks             []networkJSON `json:"networks"`
+	GPUs                 []gpuJSON     `json:"gpus,omitempty"`
 	// Unavailable names the parts of the report the agent could not read; their
 	// numbers are zero and mean nothing (#230). Absent when all was read.
 	Unavailable []string `json:"unavailable,omitempty"`
+}
+
+type gpuJSON struct {
+	Name           string  `json:"name"`
+	Vendor         string  `json:"vendor"`
+	UsagePercent   float64 `json:"usage_percent"`
+	VRAMTotalBytes uint64  `json:"vram_total_bytes"`
+	VRAMUsedBytes  uint64  `json:"vram_used_bytes"`
 }
 
 type diskJSON struct {
@@ -457,6 +466,15 @@ func toPoint(s MetricsSample, prev *MetricsSample) pointJSON {
 	}
 	for _, d := range r.GetDisks() {
 		p.Disks = append(p.Disks, diskJSON{d.GetMountPoint(), d.GetFilesystem(), d.GetTotalBytes(), d.GetUsedBytes()})
+	}
+	for _, g := range r.GetGpus() {
+		p.GPUs = append(p.GPUs, gpuJSON{
+			Name:           g.GetName(),
+			Vendor:         g.GetVendor(),
+			UsagePercent:   g.GetUsagePercent(),
+			VRAMTotalBytes: g.GetVramTotalBytes(),
+			VRAMUsedBytes:  g.GetVramUsedBytes(),
+		})
 	}
 
 	var before map[string]*agentv1.NetworkMetrics

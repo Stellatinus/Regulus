@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/gpu"
 )
 
 // realFilesystems are the filesystem types reported as disks. Pseudo
@@ -50,6 +51,9 @@ type LinuxCollector struct {
 	// identifiers are read (#148). They are empty in a container, where the
 	// host's disks are not the container's, and in most tests.
 	sysBlock, udevData string
+	// gpus reads the dedicated GPUs (#1205); nil in a container, as sysBlock is
+	// empty there, and in most tests.
+	gpus *gpu.Reader
 
 	mu      sync.Mutex
 	prevCPU cpuTimes
@@ -88,6 +92,7 @@ func NewLinuxCollector() *LinuxCollector {
 		c.groupCPUUsage(c.cgroup()) // the first reading, to compare the next one with
 	} else {
 		c.sysBlock, c.udevData = sysBlockDir, udevDataDir
+		c.gpus = gpu.NewReader()
 	}
 	return c
 }
@@ -109,7 +114,7 @@ func (c *LinuxCollector) read(name string) string {
 // report empty and is named in the report's unavailable list, so that the hub
 // can tell "cannot read" from "nothing there"; it fails only when neither the
 // CPU nor the memory can be read (for example on a system without /proc).
-func (c *LinuxCollector) Collect(context.Context) (*agentv1.MetricsReport, error) {
+func (c *LinuxCollector) Collect(ctx context.Context) (*agentv1.MetricsReport, error) {
 	now, err := parseCPUTimes(c.read("stat"))
 	var usage float64
 	c.mu.Lock()
@@ -181,6 +186,9 @@ func (c *LinuxCollector) Collect(context.Context) (*agentv1.MetricsReport, error
 		report.UptimeSeconds = parseUptime(uptime)
 	} else {
 		report.Unavailable = append(report.Unavailable, partUptime)
+	}
+	if c.gpus != nil {
+		report.Gpus = c.gpus.Read(ctx)
 	}
 	return report, nil
 }

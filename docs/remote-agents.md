@@ -30,7 +30,7 @@ Releases are built for **Linux on amd64 and arm64** only (`.deb`, `.rpm` and `ta
 | Linux container: LXC/LXD, systemd-nspawn, Docker, Podman | runs, limited | see below |
 | Another Unix (BSD, macOS) or Windows | not built | built by hand, the agent connects but uses the **basic collector**: time and uptime only |
 
-**What each part of a report needs.** The agent reads files, it runs no command:
+**What each part of a report needs.** The agent reads files and runs no command (the one exception is NVIDIA GPUs, below):
 
 | Part | Read from | Without it |
 |---|---|---|
@@ -40,9 +40,11 @@ Releases are built for **Linux on amd64 and arm64** only (`.deb`, `.rpm` and `ta
 | Disks | `/proc/mounts`, then `statfs` on each mount | "not available"; a mount that does not answer is left out ([below](#when-a-disk-or-the-collector-does-not-answer)) |
 | Network | `/proc/net/dev` | "not available" |
 | Uptime | `/proc/uptime` | "not available" |
+| AMD dedicated GPU (#1205) | `/sys/class/drm/card*/device` (`amdgpu`) | no GPU card |
+| NVIDIA dedicated GPU (#1205) | `nvidia-smi`, run by the root helper (`gpu.read`); asked only when `/proc/driver/nvidia/version` exists | no GPU card |
 | System facts (Hello) | `/etc/os-release`, `/proc/sys/kernel/osrelease`, `/proc/meminfo`, the Go runtime (CPU count, OS, architecture) | the field is left empty |
 
-None of these needs root or a capability; the hardened units (`PrivateDevices`, read-only system) do not hide them.
+None of the files needs root or a capability, and the hardened units (`PrivateDevices`, read-only system) do not hide them. `PrivateDevices` does hide the NVIDIA device nodes, which is why that query runs in the root helper ([why](decisions/monitoring/metrics/1205-gpu-telemetry.md)).
 
 **The agent says what it cannot read.** When `/proc/stat` cannot be read at start, the agent uses the **basic collector**, which sends only the time and the uptime. Every report names its collector (`linux` or `basic`) and lists the parts it could not read (`MetricsReport.unavailable`). The hub passes both on (`collector`, `unavailable` in `GET /api/agents` and in each metrics point), the **Servers** list and the server page mark the server "limited metrics", and each widget says "not available on this server" instead of showing zeros or an empty chart. "Nothing there" is not "not available": a container with no real filesystem reports no disks, which the Disk widget shows as such. An agent older than these fields sends neither, and looks as before.
 
@@ -71,6 +73,7 @@ An agent is a remote machine, and one that is compromised or buggy must not be a
 | Streams per connection | 8 | the extra stream is refused |
 | Texts (host name, versions, mount points, interface names…) | 256 bytes, no control characters | cut, cleaned |
 | Disks and network interfaces per report | 64 each | the rest is cut (logged once per stream) |
+| Dedicated GPUs per report | 16 | the rest is cut (logged once per stream) |
 | Reports | one per half of the metrics interval | the extra reports are dropped (logged once per stream) |
 | Replayed reports (#334) | 1,000 per stream, 100 a second; collected within the last hour, before the minute the stream started | the rest are dropped (logged once per stream); they do not count against the limit of the live reports |
 | Metrics kept for all agents together | about 256 MiB (estimated from the size of the reports) | the oldest reports of any agent are dropped first; each agent keeps at least its newest report |

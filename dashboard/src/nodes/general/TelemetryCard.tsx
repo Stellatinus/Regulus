@@ -6,7 +6,7 @@ import { caption, netValue, readings, type Latest } from "./readings";
 import { Sparkline } from "./Sparkline";
 import { Text } from "../../components";
 
-const CARD_LABEL = { cpu: "nodes.metric.cpu", ram: "nodes.metric.ram", disk: "nodes.metric.disk", net: "nodes.metric.net" } as const;
+const CARD_LABEL = { cpu: "nodes.metric.cpu", ram: "nodes.metric.ram", disk: "nodes.metric.disk", net: "nodes.metric.net", gpu: "nodes.metric.gpu" } as const;
 
 // TelemetryCard is one metric: its name and value, the history as a line and
 // a one-line caption (design: .telemetry-card).
