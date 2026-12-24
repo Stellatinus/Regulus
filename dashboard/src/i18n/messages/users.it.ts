@@ -468,4 +468,8 @@ export const usersIt: Record<keyof typeof users, string> = {
     "troppe verifiche di token fallite da questo indirizzo",
   "users.detail.code.plugin_permission_denied":
     "{op} richiede {permission} ({reason})",
+  "users.perm.automations.read": "Vedere le definizioni delle automazioni e il piano di esecuzione",
+  "users.perm.automations.manage": "Creare, modificare ed eliminare bozze di automazioni",
+  "users.event.automation_saved": "bozza di automazione salvata",
+  "users.event.automation_deleted": "automazione eliminata",
 };

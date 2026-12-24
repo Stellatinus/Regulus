@@ -454,4 +454,8 @@ export const users = {
     "too many failed token checks from this address",
   "users.detail.code.plugin_permission_denied":
     "{op} needs {permission} ({reason})",
+  "users.perm.automations.read": "See automation definitions and their run plan",
+  "users.perm.automations.manage": "Create, edit and delete automation drafts",
+  "users.event.automation_saved": "automation draft saved",
+  "users.event.automation_deleted": "automation deleted",
 } as const;

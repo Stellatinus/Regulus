@@ -100,6 +100,9 @@ const (
 	// built-in admin has it, operator and viewer do not. Starting a move and
 	// preparing the switch also need a recent proof of the password.
 	PermStorageMigrate = "storage.migrate"
+	// PermAutomationsRead and PermAutomationsManage govern automation definitions (#1167).
+	PermAutomationsRead   = "automations.read"
+	PermAutomationsManage = "automations.manage"
 )
 
 var catalogue = []Permission{
@@ -128,6 +131,8 @@ var catalogue = []Permission{
 	{PermStorageMigrate, "Move the hub's data between SQLite and PostgreSQL: check a target, copy and verify, and prepare the switch"},
 	{PermCoreUpdate, "See the updates of Regulus, check for them, download them and choose the update mode and channel"},
 	{PermCoreConfigure, "Change hub-wide settings and feature switches"},
+	{PermAutomationsRead, "See automation definitions and their run plan"},
+	{PermAutomationsManage, "Create, edit and delete automation drafts"},
 }
 
 // Permissions returns every permission the hub knows, in a stable order.
