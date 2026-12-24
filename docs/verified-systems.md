@@ -216,6 +216,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 - the old hub returns after a clean outage, after being killed, after a restore from a backup and after being cut off while alive: it starts read-only (fenced), learns the current term, never accepts a write after it has seen a higher term, and what it wrote that never reached the new hub is saved to an export the administrator can inspect (not applied, no secret value shown) (#110)
 - when the returned hub is in sync, the administrator is notified and can fail back or keep the new hub; nothing returns control by itself (#110)
 - the out-of-band channel (#112): a failover message arrives by email and by Telegram with no secret in it; a command from a linked Telegram account with the current TOTP and the right term is accepted once, and the same message, a stale term, an unlinked sender and a reused code are refused; only one hub polls the bot across a failover
+- **Failover of a redundant hub** (#1088; detection is not wired and pairing does not write the identity yet, so the line is run when both exist): the manual override on a redundant hub raises the term and survives a restart; it is refused on a standalone and on the active hub; it is in the audit log with who and from where; a notification channel that takes failover receives the message in English and in Italian; `GET /api/failover/status` shows the term and the reason
 
 **Automations (design only, not implemented: the engine is [#476](https://github.com/Stellatinus/Regulus/issues/476) and [#803](https://github.com/Stellatinus/Regulus/issues/803); the lines are run when the engine and the Store's reader of the automations index ship, #841)**
 
@@ -388,6 +389,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 
 - an agent in a container and on a machine without systemd (runs, no updates)
 - **The account's time zone** (#865; not run on a real system yet): after updating from the previous release, Settings, Time zone keeps the chosen zone after a reload and in another browser; the profile head and the dates and times of the pages (audit, backups, updates, nodes) are written in it, and in the browser's zone while none is chosen; quiet hours are locked as Alpha. On Updates, automatic mode, a time zone chosen for the maintenance window is saved and the window opens at those times in that zone; with none, in the server's time, also on a machine with no `tzdata` package; in English and Italian
+- **Failover of a redundant hub** (#1088; detection is not wired and pairing does not write the identity yet, so the line is run when both exist): the manual override on a redundant hub raises the term and survives a restart; it is refused on a standalone and on the active hub; it is in the audit log with who and from where; a notification channel that takes failover receives the message in English and in Italian; `GET /api/failover/status` shows the term and the reason
 
 ## Keeping the lists current
 

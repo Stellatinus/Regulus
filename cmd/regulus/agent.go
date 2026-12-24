@@ -15,6 +15,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/apt"
 	"github.com/CodexCircle/Regulus/internal/config"
+	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/logging"
 	"github.com/CodexCircle/Regulus/internal/pki"
@@ -112,11 +113,30 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	}
 	if cfg.Updates {
 		opts.UpdateDir = cfg.DataDir
-		opts.Verifier = &update.SigstoreVerifier{Trust: update.PublicTrustReporting(filepath.Join(cfg.DataDir, "tuf"), func(st update.TrustState) {
-			if st.Embedded {
-				log.Warn("the Sigstore trusted root could not be fetched: releases are verified with the root compiled into this binary, which does not know about keys revoked since", "reason", st.Reason)
-			}
-		})}
+		opts.Verifier = &update.SigstoreVerifier{Trust: update.RelayedTrustSource(
+			filepath.Join(cfg.DataDir, "tuf"),
+			func(ctx context.Context) ([]update.TufFile, error) {
+				conn, err := creds.Dial(cfg.Hub)
+				if err != nil {
+					return nil, err
+				}
+				defer func() { _ = conn.Close() }()
+				resp, err := agentv1.NewAgentServiceClient(conn).FetchTufMetadata(ctx, &agentv1.FetchTufMetadataRequest{})
+				if err != nil {
+					return nil, err
+				}
+				out := make([]update.TufFile, 0, len(resp.GetFiles()))
+				for _, f := range resp.GetFiles() {
+					out = append(out, update.TufFile{Path: f.GetPath(), Data: f.GetData()})
+				}
+				return out, nil
+			},
+			func(st update.TrustState) {
+				if st.Embedded {
+					log.Warn("the Sigstore trusted root could not be fetched: releases are verified with the root compiled into this binary, which does not know about keys revoked since", "reason", st.Reason)
+				}
+			},
+		)}
 	}
 	// Plugins are installed on the hubs only (#496, #566): an agent runs none.
 	// A plugins_dir left in an old configuration is ignored, and says so.

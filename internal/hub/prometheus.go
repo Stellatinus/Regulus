@@ -117,6 +117,7 @@ type promSource struct {
 	rollout      RolloutControl
 	dbProblem    func() string
 	stats        *Stats
+	failover     *FailoverDetector
 	now          func() time.Time
 }
 
@@ -174,7 +175,25 @@ func (p promSource) collect(ctx context.Context, w *promWriter) {
 	}
 	p.collectUpdates(ctx, w)
 	p.collectCertificates(ctx, w, now)
+	p.collectFailover(w, now)
 	p.collectServers(ctx, w)
+}
+
+func (p promSource) collectFailover(w *promWriter, now time.Time) {
+	if p.failover == nil {
+		return
+	}
+	st := p.failover.Status(now)
+	w.gauge("regulus_failover_term", "Current failover term of this hub.", float64(st.Term))
+	w.gauge("regulus_failover_fenced", "1 when this hub is fenced by a higher term.", b2f(st.Fenced))
+	w.gauge("regulus_failover_unstable", "1 when automatic failover is paused due to flapping.", b2f(st.Unstable))
+	w.gauge("regulus_failover_reporting_agents", "Agents currently reporting the active hub unreachable.", float64(st.ReportingAgents))
+	w.gauge("regulus_failover_voters", "Total voters in the Policy B majority calculation.", float64(st.Voters))
+	if st.SecondsSinceChange != nil {
+		w.gauge("regulus_failover_seconds_since_change", "Seconds since the last failover term change.", float64(*st.SecondsSinceChange))
+	}
+	w.counter("regulus_failover_refused_lower_terms_total", "Agent reports refused because their term was lower than this hub's term.", float64(st.RefusedLowerTerms))
+	w.counter("regulus_failover_conflicts_total", "Same-term different-hub conflicts observed.", float64(st.Conflicts))
 }
 
 func (p promSource) collectFleet(ctx context.Context, w *promWriter) {

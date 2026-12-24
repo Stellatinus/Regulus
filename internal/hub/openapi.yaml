@@ -5433,6 +5433,58 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "500": { $ref: "#/components/responses/InternalError" }
+  /api/failover/status:
+    get:
+      x-regulus-permission: [settings.view]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [nodes]
+      summary: Failover detector status (needs settings.view)
+      responses:
+        "200":
+          description: Current failover status.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/ServiceUnavailable" }
+  /api/failover/override:
+    post:
+      x-regulus-permission: [servers.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [nodes]
+      summary: Manually activate this redundant hub (needs servers.manage + step-up)
+      responses:
+        "200":
+          description: Redundant hub activated.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /api/failover/unstable/clear:
+    post:
+      x-regulus-permission: [servers.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [nodes]
+      summary: Clear failover flapping pause (needs servers.manage + step-up)
+      responses:
+        "200":
+          description: Unstable flag cleared.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /api/roles:
     get:
       x-regulus-permission:

@@ -25,6 +25,9 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 | `updates.github_token` | - | `REGULUS_UPDATES_GITHUB_TOKEN` (only; never in the file) | empty: the release list is asked anonymously |
 | `prometheus.enabled` (`true`, `false`) | - | `REGULUS_PROMETHEUS_ENABLED` | `false` |
 | `prometheus.token` (at least 32 characters) | - | `REGULUS_PROMETHEUS_TOKEN` (only; never in the file) | empty |
+| `failover.outage_time`, `failover.report_window`, `failover.hold_down` (durations) | - | - | `60s`, `30s`, `5m` (redundant hub only, see below) |
+| `failover.automatic` (`true`, `false`) | - | - | `true` |
+| `failover.flap_limit`, `failover.flap_window` (a number, a duration) | - | - | `3`, `1h` |
 | `console.tui` (`true`, `false`) | `--tui`, `--no-tui` (console commands only) | `REGULUS_NO_TUI=1` (the opposite) | `true` |
 
 `listen` is the address of the dashboard and the API. The default, `127.0.0.1:8080`, answers on the loopback interface only (#197): the port speaks plain HTTP unless `tls_cert` and `tls_key` are set, and a login, a session cookie or an enrollment token must not cross a network in the clear by default. A port alone (`:8080`) or `0.0.0.0:8080` listens on every interface; the hub then logs a warning at every start unless TLS is on. How to reach the dashboard from other machines (an SSH tunnel, a reverse proxy, or TLS here) is in [Installation](installation.md#reaching-the-dashboard). The agent port (`agent_listen`) is not affected: it is always mutual TLS.
@@ -40,6 +43,8 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 `disk_health_interval` and `disk_health_retention` (#149) are how often the hub **stores** a sample of each disk's S.M.A.R.T. health and how long it keeps them; samples older than 90 days are thinned to one a day. The agents read every 15 minutes whatever the interval. Both are read at start. See [Disk health](disk-health.md).
 
 `updates.github_token` is an optional GitHub token for the release list (#447). It only raises the rate limit of the GitHub API (60 requests an hour per address without it) for a hub behind a shared address, and the hub sends it to the GitHub API and to no other host. It plays no part in trust: updates are still trusted by the Sigstore signature of `checksums.txt` ([Updates](updates.md)). Like the database password it is read only from the environment (`REGULUS_UPDATES_GITHUB_TOKEN` in `/etc/regulus/regulus.env`), never shown by `regulus config` or the console, and read at start.
+
+The `failover.*` keys are the timings of [failure detection](decisions/redundancy/failover/0108-failure-detection-terms-and-split-brain.md) on a redundant hub (#1088). They are read from the file only, at start; `0` means the default and a negative value is refused. **Automatic failover does not work yet:** nothing in the hub detects an outage.
 
 `prometheus.enabled` turns on `GET /metrics` (#389, [Metrics for Prometheus](metrics.md)). It needs `prometheus.token`, a secret of at least 32 characters that Prometheus sends as a bearer token; like the database password it is read only from the environment (`REGULUS_PROMETHEUS_TOKEN` in `/etc/regulus/regulus.env`) and never shown by `regulus config` or the console, and the hub refuses to start with the endpoint on and no token. Both are read at start.
 
