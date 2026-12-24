@@ -9,6 +9,20 @@ A script or a cron job uses an [API token](api-tokens.md): `Authorization: Beare
 
 `GET /metrics` (not under `/api/`, no login) serves the hub's figures and each connected server's latest in the Prometheus text format when `prometheus.enabled` is set, for the bearer token in `REGULUS_PROMETHEUS_TOKEN`; without it the answer is `401`, and with the setting off the path does not exist. See [Metrics for Prometheus](metrics.md).
 
+## Automations (#1167)
+
+Drafts of the [version 1 automation model](automations-designer.md#the-model-version-1). Nothing runs them yet, and the editor does not use this API yet. A draft is always stored with `enabled: false`.
+
+| Route | Needs | Answer |
+|---|---|---|
+| `GET /api/automations` | `automations.read` | `{automations: [{definition, owner, created_at, updated_at}]}` |
+| `GET /api/automations/{id}` | `automations.read` | one of the above; `404` when there is none |
+| `POST /api/automations` | `automations.manage` | creates the definition of the body (JSON or YAML, sent as `application/json`); `409` `automation_exists`, or `too_many_automations` at 256 |
+| `PUT /api/automations/{id}` | `automations.manage` | replaces it (the path's id wins); `404` `automation_not_found` |
+| `DELETE /api/automations/{id}` | `automations.manage` | `{deleted: id}`; `404` |
+
+`owner` is who saved the draft last. An invalid definition is `400` with `{code, error, errors: [{code, field, message}]}`; a body over 64 KiB is `413`. **API tokens can read but never write**: `POST`, `PUT` and `DELETE` answer `403` `not_available_to_tokens`, whatever the token holds. The audit log records `automation_saved` with the names of the fields changed, and `automation_deleted`; never a value (SEC-12).
+
 ## Disk health (#149)
 
 `GET /api/agents/{id}/smart` (`inventory.read`) answers `{agent, state, smart_version?, message?, reported_at?, disks: [{key, device, vendor, model, transport, size_bytes, status, protocol, verdict, message?, block_size?, values: [{metric, source, raw, normalized?}], read_at, current}]}`. `state` is `ok`, `no_helper`, `not_granted`, `smartctl_missing`, `helper_failed`, `disabled` or `not_reported` (an agent older than #149, or nothing received yet; a client never shows that as healthy); a value it does not know is shown as it is. A disk's `status` is `ok`, `no_smart`, `standby` or `error`, `verdict` is `passed`, `failed` or empty, and `current` is false for a disk the server read before and does not report any more. `GET /api/disks/smart/history?key=&from=&to=&points=` (`inventory.read`) answers the history of one disk by identity key: `{key, agent, device, from, to, points: [{at, verdict?, block_size?, values: {metric: raw}, normalized?: {metric: value}}], sources: {metric: source}, total, thinned, interval_seconds, retention_days}`; `from` and `to` are RFC 3339 (default: everything stored, up to now), `points` is 2 to 5000 (default 500) and more samples are picked evenly, the newest always kept (`thinned`). Errors: `400` `invalid_range`, `404` `disk_health_unknown`. Both reads are audited as `disk_health_read`. See [Disk health](disk-health.md).

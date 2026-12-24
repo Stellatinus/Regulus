@@ -5454,7 +5454,7 @@ paths:
       x-regulus-step-up: false
       x-regulus-tokens: false
       tags: [apps]
-      summary: Save an automation draft (needs automations.manage)
+      summary: Create an automation draft (needs automations.manage)
       responses:
         "200":
           description: Saved automation draft.
@@ -5465,6 +5465,12 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: The id exists (`automation_exists`), or the hub holds 256 automations (`too_many_automations`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413": { description: The body is larger than 64 KiB. }
   /api/automations/{id}:
     get:
       x-regulus-permission: [automations.read]
@@ -5504,6 +5510,10 @@ paths:
               schema:
                 type: object
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "413": { description: The body is larger than 64 KiB. }
     delete:
       x-regulus-permission: [automations.manage]
       x-regulus-step-up: false

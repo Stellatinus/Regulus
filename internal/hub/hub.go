@@ -131,8 +131,8 @@ type Hub struct {
 	// pluginPinsMu serializes the pins setting (#517).
 	pluginPinsMu sync.Mutex
 	// apps is the Apps page's service (internal/apps).
-	apps         *apps.Service
-	automations  *automation.Store
+	apps        *apps.Service
+	automations *automation.Store
 	// appsOps is the state of the runtime install of each node (#796), shared
 	// by the hub's own service and the per-request services of remote nodes.
 	appsOps      *apps.Ops
@@ -1107,10 +1107,10 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/certificates", handler: need(auth.PermServersManage, certificatesHandler(d.Certificates)), needsAuth: true},
 		{pattern: "GET /api/redundancy/readiness", handler: need(auth.PermSettingsView, redundancyReadinessHandler(d.Agents))},
 		{pattern: "GET /api/automations", handler: need(auth.PermAutomationsRead, http.HandlerFunc(au.list))},
-		{pattern: "POST /api/automations", handler: need(auth.PermAutomationsManage, auth.RequireJSON(http.HandlerFunc(au.save)))},
+		{pattern: "POST /api/automations", handler: need(auth.PermAutomationsManage, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(au.create))))},
 		{pattern: "GET /api/automations/{id}", handler: need(auth.PermAutomationsRead, http.HandlerFunc(au.get))},
-		{pattern: "PUT /api/automations/{id}", handler: need(auth.PermAutomationsManage, auth.RequireJSON(http.HandlerFunc(au.save)))},
-		{pattern: "DELETE /api/automations/{id}", handler: need(auth.PermAutomationsManage, auth.RequireJSON(http.HandlerFunc(au.del)))},
+		{pattern: "PUT /api/automations/{id}", handler: need(auth.PermAutomationsManage, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(au.update))))},
+		{pattern: "DELETE /api/automations/{id}", handler: need(auth.PermAutomationsManage, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(au.del))))},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {

@@ -1,13 +1,17 @@
 package automation
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
+	"github.com/CodexCircle/Regulus/internal/alerts"
 	"gopkg.in/yaml.v3"
 )
 
@@ -24,7 +28,14 @@ const (
 	MaxActions = 32
 	// MaxDetailLen bounds the detail message on an action (ENG-6).
 	MaxDetailLen = 1024
-	// MaxDefinitionBytes bounds the raw JSON/YAML input parsed by Parse (ENG-6).
+	// MaxNodeLen bounds every field that names a node (ENG-6).
+	MaxNodeLen = 64
+	// MaxRefNameLen bounds the name of a required thing or of an app (ENG-6).
+	MaxRefNameLen = 128
+	// MaxParamLen bounds the parameter of a trigger (ENG-6).
+	MaxParamLen = 256
+	// MaxDefinitionBytes bounds the raw JSON/YAML input parsed by Parse, and
+	// the encoded size of a definition that is saved (ENG-6).
 	MaxDefinitionBytes = 64 << 10
 )
 
@@ -57,6 +68,30 @@ type Action struct {
 	Node   string `json:"node,omitempty" yaml:"node,omitempty"`
 	Name   string `json:"name,omitempty" yaml:"name,omitempty"`
 	Detail string `json:"detail,omitempty" yaml:"detail,omitempty"`
+}
+
+// normalize gives an omitted key its default (UPD-4).
+func (d *Definition) normalize() {
+	if d.Condition.Kind == "" {
+		d.Condition.Kind = "always"
+	}
+	for i := range d.Requires {
+		if d.Requires[i].WhenOff == "" {
+			d.Requires[i].WhenOff = "start"
+		}
+	}
+}
+
+// encode is the stored form of a definition: JSON that leaves <, > and & as
+// they are, so that what was accepted does not grow sixfold.
+func encode(def Definition) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(def); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
 }
 
 // Definition is the version 1 automation model of docs/automations-designer.md.
@@ -99,11 +134,13 @@ func Parse(data []byte) (Definition, error) {
 		if err := json.Unmarshal(data, &def); err != nil {
 			return Definition{}, fmt.Errorf("parse automation json: %w", err)
 		}
+		def.normalize()
 		return def, nil
 	}
 	if err := yaml.Unmarshal(data, &def); err != nil {
 		return Definition{}, fmt.Errorf("parse automation yaml: %w", err)
 	}
+	def.normalize()
 	return def, nil
 }
 
@@ -120,10 +157,10 @@ func Validate(def Definition) []ValidationError {
 	if def.ID == "" || len(def.ID) > MaxIDLen || !idPattern.MatchString(def.ID) {
 		add("invalid_id", "id", "id must be 1..64 lowercase alphanumeric, '-' or '_' characters")
 	}
-	if strings.TrimSpace(def.Name) == "" || len(def.Name) > MaxNameLen {
+	if strings.TrimSpace(def.Name) == "" || utf8.RuneCountInString(def.Name) > MaxNameLen {
 		add("invalid_name", "name", "name must be 1..80 characters")
 	}
-	if strings.TrimSpace(def.Node) == "" {
+	if strings.TrimSpace(def.Node) == "" || len(def.Node) > MaxNodeLen {
 		add("invalid_node", "node", "node must be 'all', 'local', or an agent id")
 	}
 
@@ -135,7 +172,7 @@ func Validate(def Definition) []ValidationError {
 	} else {
 		for i, req := range def.Requires {
 			pfx := fmt.Sprintf("requires[%d]", i)
-			if strings.TrimSpace(req.Node) == "" {
+			if strings.TrimSpace(req.Node) == "" || len(req.Node) > MaxNodeLen {
 				add("invalid_require_node", pfx+".node", "requirement node is required")
 			}
 			switch req.Kind {
@@ -143,7 +180,7 @@ func Validate(def Definition) []ValidationError {
 			default:
 				add("invalid_require_kind", pfx+".kind", "kind must be app, container, service, or plugin")
 			}
-			if strings.TrimSpace(req.Name) == "" {
+			if strings.TrimSpace(req.Name) == "" || len(req.Name) > MaxRefNameLen {
 				add("invalid_require_name", pfx+".name", "requirement name is required")
 			}
 			switch req.WhenOff {
@@ -163,6 +200,12 @@ func Validate(def Definition) []ValidationError {
 			pfx := fmt.Sprintf("actions[%d]", i)
 			if len(act.Detail) > MaxDetailLen {
 				add("detail_too_long", pfx+".detail", fmt.Sprintf("detail exceeds %d bytes", MaxDetailLen))
+			}
+			if len(act.Node) > MaxNodeLen {
+				add("invalid_node", pfx+".node", fmt.Sprintf("node exceeds %d bytes", MaxNodeLen))
+			}
+			if len(act.Name) > MaxRefNameLen {
+				add("invalid_name", pfx+".name", fmt.Sprintf("name exceeds %d bytes", MaxRefNameLen))
 			}
 			switch act.Kind {
 			case "notify":
@@ -186,6 +229,10 @@ func Validate(def Definition) []ValidationError {
 		}
 	}
 
+	if raw, err := encode(def); err == nil && len(raw) > MaxDefinitionBytes {
+		add("definition_too_large", "definition", fmt.Sprintf("the encoded definition exceeds %d bytes", MaxDefinitionBytes))
+	}
+
 	return errs
 }
 
@@ -200,9 +247,7 @@ func validateTrigger(t Trigger, add func(code, field, msg string)) {
 			add("invalid_trigger_param", "trigger.param", "schedule.daily requires HH:MM")
 		}
 	case "alert.opened", "alert.resolved":
-		switch t.Param {
-		case "any", "agent_offline", "disk_full", "memory_high", "cpu_high", "certificate_ending", "update_failed", "hub_lock_lost":
-		default:
+		if t.Param != "any" && !slices.Contains(alerts.Conditions(), alerts.Condition(t.Param)) {
 			add("invalid_trigger_param", "trigger.param", "unsupported alert condition")
 		}
 	case "event.app_update_available":
@@ -232,30 +277,56 @@ func validateCondition(c Condition, add func(code, field, msg string)) {
 	}
 }
 
-func validHHMM(s string) bool {
-	if len(s) != 5 || s[2] != ':' {
-		return false
-	}
-	hh, err1 := strconv.Atoi(s[:2])
-	mm, err2 := strconv.Atoi(s[3:])
-	return err1 == nil && err2 == nil && hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59
-}
+var hhmmPattern = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
+func validHHMM(s string) bool { return hhmmPattern.MatchString(s) }
+
+// cronFields are the bounds of minute, hour, day of month, month and day of
+// week (0 and 7 are both Sunday).
+var cronFields = [5]struct{ min, max int }{{0, 59}, {0, 23}, {1, 31}, {1, 12}, {0, 7}}
+
+// validCron5 accepts five fields, each a list of "*", a number or an ascending
+// range; "/step" follows only "*" or a range. Names and macros are not v1.
 func validCron5(s string) bool {
 	fields := strings.Fields(s)
-	if len(fields) != 5 {
+	if len(s) > MaxParamLen || len(fields) != len(cronFields) {
 		return false
 	}
-	for _, f := range fields {
-		if f == "" {
-			return false
-		}
-		for i := 0; i < len(f); i++ {
-			c := f[i]
-			if !((c >= '0' && c <= '9') || c == '*' || c == '/' || c == ',' || c == '-') {
-				return false
+	for i, f := range fields {
+		lo, hi := cronFields[i].min, cronFields[i].max
+		for _, item := range strings.Split(f, ",") {
+			base, step, stepped := strings.Cut(item, "/")
+			from, to, ranged := strings.Cut(base, "-")
+			if base != "*" {
+				a, ok := cronNumber(from, lo, hi)
+				if !ok {
+					return false
+				}
+				if ranged {
+					if _, ok := cronNumber(to, a, hi); !ok {
+						return false
+					}
+				}
+			}
+			if stepped {
+				if base != "*" && !ranged {
+					return false
+				}
+				if _, ok := cronNumber(step, 1, hi); !ok {
+					return false
+				}
 			}
 		}
 	}
 	return true
+}
+
+var cronNumberPattern = regexp.MustCompile(`^[0-9]{1,2}$`)
+
+func cronNumber(s string, lo, hi int) (int, bool) {
+	if !cronNumberPattern.MatchString(s) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s)
+	return n, err == nil && n >= lo && n <= hi
 }

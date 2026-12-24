@@ -161,10 +161,29 @@ export const needsStepUpPermissions = (a: Automation): string[] => [...new Set(a
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const isTime = (v: string): boolean => TIME.test(v);
 
-// A cron expression has five fields of digits, *, /, , and - (names and macros are not v1).
+// The bounds of minute, hour, day of month, month and day of week (0 and 7 are both Sunday).
+const CRON_FIELDS: [number, number][] = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+
+const cronNumber = (v: string, lo: number, hi: number): boolean => /^\d{1,2}$/.test(v) && Number(v) >= lo && Number(v) <= hi;
+
+// A copy of the hub's rule (internal/automation), tested on the same cases: five fields, each
+// a list of "*", a number or an ascending range; "/step" only after "*" or a range.
 export const isCron = (v: string): boolean => {
   const parts = v.trim().split(/\s+/);
-  return parts.length === 5 && parts.every((p) => /^[\d*/,-]+$/.test(p));
+  return (
+    parts.length === CRON_FIELDS.length &&
+    parts.every((field, i) => {
+      const [lo, hi] = CRON_FIELDS[i];
+      return field.split(",").every((item) => {
+        const m = /^(?:(\*)|(\d+)(?:-(\d+))?)(?:\/(\d+))?$/.exec(item);
+        if (!m) return false;
+        const [, star, from, to, step] = m;
+        if (!star && !cronNumber(from, lo, hi)) return false;
+        if (to !== undefined && !cronNumber(to, Number(from), hi)) return false;
+        return step === undefined || ((!!star || to !== undefined) && cronNumber(step, 1, hi));
+      });
+    })
+  );
 };
 
 export const defaultParam = (kind: TriggerKind): string => {
