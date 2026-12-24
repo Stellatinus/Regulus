@@ -41,6 +41,7 @@ const (
 	AgentService_RenewCertificate_FullMethodName = "/regulus.agent.v1.AgentService/RenewCertificate"
 	AgentService_Tunnel_FullMethodName           = "/regulus.agent.v1.AgentService/Tunnel"
 	AgentService_PairReplication_FullMethodName  = "/regulus.agent.v1.AgentService/PairReplication"
+	AgentService_FetchTufMetadata_FullMethodName = "/regulus.agent.v1.AgentService/FetchTufMetadata"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -88,6 +89,10 @@ type AgentServiceClient interface {
 	// matches the token, and whose delegation CSR key matches the pinned
 	// key fingerprint.
 	PairReplication(ctx context.Context, in *PairReplicationRequest, opts ...grpc.CallOption) (*PairReplicationResponse, error)
+	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
+	// so offline agents can verify root rotations against their embedded TUF root
+	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+	FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error)
 }
 
 type agentServiceClient struct {
@@ -163,6 +168,16 @@ func (c *agentServiceClient) PairReplication(ctx context.Context, in *PairReplic
 	return out, nil
 }
 
+func (c *agentServiceClient) FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FetchTufMetadataResponse)
+	err := c.cc.Invoke(ctx, AgentService_FetchTufMetadata_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -208,6 +223,10 @@ type AgentServiceServer interface {
 	// matches the token, and whose delegation CSR key matches the pinned
 	// key fingerprint.
 	PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error)
+	// FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
+	// so offline agents can verify root rotations against their embedded TUF root
+	// (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+	FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -232,6 +251,9 @@ func (UnimplementedAgentServiceServer) Tunnel(grpc.BidiStreamingServer[TunnelReq
 }
 func (UnimplementedAgentServiceServer) PairReplication(context.Context, *PairReplicationRequest) (*PairReplicationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PairReplication not implemented")
+}
+func (UnimplementedAgentServiceServer) FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method FetchTufMetadata not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -315,6 +337,24 @@ func _AgentService_PairReplication_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_FetchTufMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FetchTufMetadataRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).FetchTufMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_FetchTufMetadata_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).FetchTufMetadata(ctx, req.(*FetchTufMetadataRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -329,6 +369,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PairReplication",
 			Handler:    _AgentService_PairReplication_Handler,
+		},
+		{
+			MethodName: "FetchTufMetadata",
+			Handler:    _AgentService_FetchTufMetadata_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

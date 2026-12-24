@@ -68,6 +68,22 @@ service AgentService {
   // matches the token, and whose delegation CSR key matches the pinned
   // key fingerprint.
   rpc PairReplication(PairReplicationRequest) returns (PairReplicationResponse);
+
+  // FetchTufMetadata relays the Sigstore TUF metadata files cached by the hub
+  // so offline agents can verify root rotations against their embedded TUF root
+  // (#363, decision 0214). An older hub answers UNIMPLEMENTED.
+  rpc FetchTufMetadata(FetchTufMetadataRequest) returns (FetchTufMetadataResponse);
+}
+
+message FetchTufMetadataRequest {}
+
+message TufMetadataFile {
+  string path = 1;
+  bytes data = 2;
+}
+
+message FetchTufMetadataResponse {
+  repeated TufMetadataFile files = 1;
 }
 
 // TunnelRequest is a message from the agent on a tunnel.
