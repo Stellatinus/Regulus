@@ -10,26 +10,31 @@ import (
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
-// FetchTufMetadata relays the hub's cached Sigstore TUF metadata files over the
-// mTLS agent connection so offline agents can verify root rotations against
-// their embedded TUF root (#363, decision 0214).
+// tufRelay gives the Sigstore TUF files the hub relays (update.TufMirror).
+type tufRelay interface {
+	Files(ctx context.Context) ([]update.TufFile, error)
+}
+
+// FetchTufMetadata relays the Sigstore TUF metadata the hub fetched over the
+// mTLS agent connection, so offline agents can verify root rotations against
+// their embedded TUF root (#363, decision 0214). A hub that cannot fetch it
+// answers with nothing, and the agent uses its embedded snapshot.
 func (s *agentServer) FetchTufMetadata(ctx context.Context, _ *agentv1.FetchTufMetadataRequest) (*agentv1.FetchTufMetadataResponse, error) {
-	if _, ok := identityFrom(ctx); !ok {
+	id, ok := identityFrom(ctx)
+	if !ok {
 		return nil, status.Error(codes.Unauthenticated, "agent identity required")
 	}
-	if s.tufDir == "" {
-		return &agentv1.FetchTufMetadataResponse{}, nil
+	out := &agentv1.FetchTufMetadataResponse{}
+	if s.tuf == nil {
+		return out, nil
 	}
-	files, err := update.CollectTufMetadata(s.tufDir)
+	files, err := s.tuf.Files(ctx)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "read tuf metadata: %v", err)
+		s.log.Warn("no Sigstore TUF metadata to relay to the agent", "agent", id.ID, "err", err)
+		return out, nil
 	}
-	out := make([]*agentv1.TufMetadataFile, 0, len(files))
 	for _, f := range files {
-		out = append(out, &agentv1.TufMetadataFile{
-			Path: f.Path,
-			Data: f.Data,
-		})
+		out.Files = append(out.Files, &agentv1.TufMetadataFile{Path: f.Path, Data: f.Data})
 	}
-	return &agentv1.FetchTufMetadataResponse{Files: out}, nil
+	return out, nil
 }
