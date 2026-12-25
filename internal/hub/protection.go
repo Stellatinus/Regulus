@@ -3,7 +3,8 @@ package hub
 import (
 	"context"
 	"database/sql"
-	"sync"
+	"encoding/json"
+	"slices"
 	"time"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
@@ -11,64 +12,76 @@ import (
 	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
+// Bounds on what an agent reports (ENG-6).
 const (
-	maxReportedManagers   = 32      // ENG-6
-	maxManagerObsBytes    = 16 << 10 // ENG-6
+	maxReportedManagers = 32
+	maxManagerName      = 64
+	maxManagerVersion   = 128
+	maxManagerObsBytes  = 16 << 10
 )
 
+// protectionChangedEvent says that a server's protection managers changed. It
+// carries no observation data: the live stream is open to anyone who may see
+// the servers, and the data gets its own permission with its page (#766, SEC-1).
 type protectionChangedEvent struct {
 	Type     string            `json:"type"`
 	ID       string            `json:"id"`
 	Managers []managers.Report `json:"managers"`
 }
 
-// protectionStore stores the latest detected protection manager states per
-// server in memory and in the replicated protection_states table (#762).
+// protectionStore keeps the latest detected protection manager states per
+// server in the replicated protection_states table (#762). The table is the
+// only copy, so a redundant hub or a restarted one has them (NODE-6).
 type protectionStore struct {
-	db     *sql.DB
-	driver string
-
-	mu    sync.RWMutex
-	nodes map[string][]managers.Report
+	db *sql.DB
 }
 
-func newProtectionStore(db *sql.DB, driver string) *protectionStore {
-	return &protectionStore{
-		db:     db,
-		driver: driver,
-		nodes:  map[string][]managers.Report{},
-	}
-}
+func newProtectionStore(db *sql.DB) *protectionStore { return &protectionStore{db: db} }
 
+// Set replaces the server's states with reports (none removes them) and tells
+// whether anything changed. A manager that is no longer reported is deleted,
+// so a server never has more rows than one report may hold.
 func (p *protectionStore) Set(ctx context.Context, nodeID string, reports []managers.Report, at time.Time) (bool, error) {
 	if nodeID == "" {
 		return false, nil
 	}
-	cp := make([]managers.Report, len(reports))
-	copy(cp, reports)
-
-	p.mu.Lock()
-	prev := p.nodes[nodeID]
-	changed := !reportsEqual(prev, cp)
-	p.nodes[nodeID] = cp
-	p.mu.Unlock()
-
-	if !changed || p.db == nil {
-		return changed, nil
-	}
-	nowStr := at.UTC().Format(time.RFC3339Nano)
 	tx, err := p.db.BeginTx(ctx, nil)
 	if err != nil {
-		return changed, err
+		return false, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rec, err := storage.ShouldRecordReplication(ctx, tx)
+	old, err := readProtection(ctx, tx, nodeID)
 	if err != nil {
-		return changed, err
+		return false, err
 	}
-	for _, r := range cp {
-		_, err := tx.ExecContext(ctx, `
+	want := slices.Clone(reports)
+	slices.SortFunc(want, compareReports)
+	if slices.Equal(old, want) {
+		return false, nil
+	}
+	opts := storage.RecordOptions{Now: at.UTC()}
+	for _, r := range old {
+		if slices.ContainsFunc(want, func(w managers.Report) bool { return w.Manager == r.Manager }) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM protection_states WHERE node_id = ? AND manager = ?`, nodeID, r.Manager); err != nil {
+			return false, err
+		}
+		if err := storage.RecordRowDelete(ctx, tx, opts, "protection_states", map[string]any{"node_id": nodeID, "manager": r.Manager}); err != nil {
+			return false, err
+		}
+	}
+	stamp := at.UTC().Format(time.RFC3339Nano)
+	for _, r := range want {
+		if slices.Contains(old, r) {
+			continue
+		}
+		changed := 0
+		if r.BackendChanged {
+			changed = 1
+		}
+		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO protection_states (node_id, manager, backend, version, state, backend_changed, previous_backend, observation_json, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (node_id, manager) DO UPDATE SET
@@ -79,94 +92,126 @@ func (p *protectionStore) Set(ctx context.Context, nodeID string, reports []mana
 				previous_backend = excluded.previous_backend,
 				observation_json = excluded.observation_json,
 				updated_at = excluded.updated_at
-		`, nodeID, r.Manager, r.Backend, r.Version, string(r.State), r.BackendChanged, r.PreviousBackend, r.ObservationJSON, nowStr)
-		if err != nil {
-			return changed, err
+		`, nodeID, r.Manager, r.Backend, r.Version, string(r.State), changed, r.PreviousBackend, r.ObservationJSON, stamp); err != nil {
+			return false, err
 		}
-		if rec {
-			if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at.UTC()}, "protection_states", map[string]any{
-				"node_id": nodeID,
-				"manager": r.Manager,
-			}); err != nil {
-				return changed, err
-			}
+		if err := storage.RecordRowUpsert(ctx, tx, opts, "protection_states", map[string]any{"node_id": nodeID, "manager": r.Manager}); err != nil {
+			return false, err
 		}
 	}
-	return changed, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
-func (p *protectionStore) Get(nodeID string) []managers.Report {
-	p.mu.RLock()
-	defer p.mu.RUnlock()
-	src := p.nodes[nodeID]
-	if len(src) == 0 {
-		return nil
-	}
-	out := make([]managers.Report, len(src))
-	copy(out, src)
-	return out
+// Get returns the server's states by manager; none means not reported.
+func (p *protectionStore) Get(ctx context.Context, nodeID string) ([]managers.Report, error) {
+	return readProtection(ctx, p.db, nodeID)
 }
 
-func reportsEqual(a, b []managers.Report) bool {
-	if len(a) != len(b) {
-		return false
+func readProtection(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, nodeID string) ([]managers.Report, error) {
+	rows, err := q.QueryContext(ctx, `SELECT manager, backend, version, state, backend_changed, previous_backend, observation_json
+		FROM protection_states WHERE node_id = ?`, nodeID)
+	if err != nil {
+		return nil, err
 	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+	defer func() { _ = rows.Close() }()
+	var out []managers.Report
+	for rows.Next() {
+		var r managers.Report
+		var changed int
+		if err := rows.Scan(&r.Manager, &r.Backend, &r.Version, &r.State, &changed, &r.PreviousBackend, &r.ObservationJSON); err != nil {
+			return nil, err
 		}
+		r.BackendChanged = changed != 0
+		out = append(out, r)
 	}
-	return true
+	// Sorted here: the two databases do not collate alike.
+	slices.SortFunc(out, compareReports)
+	return out, rows.Err()
 }
 
-func sanitizeManagerStates(in []*agentv1.ManagerState) ([]managers.Report, bool) {
-	if len(in) == 0 {
-		return nil, false
+func compareReports(a, b managers.Report) int {
+	switch {
+	case a.Manager < b.Manager:
+		return -1
+	case a.Manager > b.Manager:
+		return 1
 	}
-	truncated := false
+	return 0
+}
+
+// sanitizeManagerStates bounds a report: too many managers, repeated or
+// overlong names and oversized or unreadable observations are dropped, and
+// truncated says so.
+func sanitizeManagerStates(in []*agentv1.ManagerState) (out []managers.Report, truncated bool) {
 	if len(in) > maxReportedManagers {
 		in = in[:maxReportedManagers]
 		truncated = true
 	}
-	out := make([]managers.Report, 0, len(in))
+	seen := map[string]bool{}
 	for _, m := range in {
-		if m == nil || m.GetManager() == "" {
+		r := managers.FromProto(m)
+		if r.Manager == "" || seen[r.Manager] {
 			continue
 		}
-		rep := managers.FromProto(m)
-		if len(rep.ObservationJSON) > maxManagerObsBytes {
-			rep.ObservationJSON = ""
+		if len(r.Manager) > maxManagerName || len(r.Backend) > maxManagerName || len(r.PreviousBackend) > maxManagerName ||
+			len(r.State) > maxManagerName || len(r.Version) > maxManagerVersion {
+			truncated = true
+			continue
+		}
+		if r.ObservationJSON != "" && (len(r.ObservationJSON) > maxManagerObsBytes || !json.Valid([]byte(r.ObservationJSON))) {
+			r.ObservationJSON = ""
 			truncated = true
 		}
-		out = append(out, rep)
+		seen[r.Manager] = true
+		out = append(out, r)
 	}
 	return out, truncated
 }
 
+// noteManagers stores what a heartbeat reports. A heartbeat without managers
+// says nothing new: the agent sends them only when they changed.
 func (s *agentServer) noteManagers(sess *session, states []*agentv1.ManagerState, now time.Time) {
-	if len(states) == 0 || sess == nil || sess.info.UpdateOnly {
+	if len(states) == 0 || sess.info.UpdateOnly {
 		return
 	}
 	reports, truncated := sanitizeManagerStates(states)
 	if truncated {
-		s.logReportProblem(sess, "an agent reported too many managers or oversized observation; excess was dropped")
+		s.logReportProblem(sess, "an agent reported too many managers or an oversized or unreadable one; it was dropped")
 	}
-	if len(reports) == 0 {
+	if len(reports) > 0 {
+		s.storeProtection(sess.info.ID, reports, now)
+	}
+}
+
+// storeProtection writes the states off the agent's stream (seen.go) and
+// publishes protection.changed once they are stored.
+func (s *agentServer) storeProtection(nodeID string, reports []managers.Report, at time.Time) {
+	if s.protection == nil {
 		return
 	}
-	if s.protection != nil {
-		changed, err := s.protection.Set(context.Background(), sess.info.ID, reports, now)
-		if err != nil {
-			s.log.Warn("store protection manager states", "agent", sess.info.ID, "err", err)
-			return
+	write := func(ctx context.Context) error {
+		changed, err := s.protection.Set(ctx, nodeID, reports, at)
+		if err != nil || !changed {
+			return err
 		}
-		if !changed {
-			return
+		ev := protectionChangedEvent{Type: "protection.changed", ID: nodeID, Managers: make([]managers.Report, 0, len(reports))}
+		for _, r := range reports {
+			r.ObservationJSON = ""
+			ev.Managers = append(ev.Managers, r)
 		}
+		s.events.publish(ev)
+		return nil
 	}
-	s.events.publish(protectionChangedEvent{
-		Type:     "protection.changed",
-		ID:       sess.info.ID,
-		Managers: reports,
-	})
+	if s.background != nil {
+		s.background("protection/"+nodeID, write)
+		return
+	}
+	if err := write(context.Background()); err != nil {
+		s.log.Warn("store protection manager states", "agent", nodeID, "err", err)
+	}
 }

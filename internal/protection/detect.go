@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"sort"
@@ -30,6 +31,7 @@ const (
 const (
 	maxObservationBytes = 16 << 10 // ENG-6
 	maxJails            = 64       // ENG-6
+	maxJailName         = 128      // ENG-6
 )
 
 // Probe abstracts host command execution, systemd service status, and file
@@ -37,7 +39,9 @@ const (
 type Probe interface {
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
 	ServiceActive(ctx context.Context, unit string) bool
-	StatModTime(path string) (time.Time, bool)
+	// StatModTime returns fs.ErrNotExist for a missing file; any other error
+	// means that the agent cannot tell (for example permission denied).
+	StatModTime(path string) (time.Time, error)
 	Now() time.Time
 }
 
@@ -57,12 +61,12 @@ func (OSProbe) ServiceActive(ctx context.Context, unit string) bool {
 	return err == nil && strings.TrimSpace(string(out)) == "active"
 }
 
-func (OSProbe) StatModTime(path string) (time.Time, bool) {
+func (OSProbe) StatModTime(path string) (time.Time, error) {
 	info, err := os.Stat(path)
 	if err != nil {
-		return time.Time{}, false
+		return time.Time{}, err
 	}
-	return info.ModTime().UTC(), true
+	return info.ModTime().UTC(), nil
 }
 
 func (OSProbe) Now() time.Time { return time.Now().UTC() }
@@ -106,17 +110,44 @@ func DetectAll(ctx context.Context, probe Probe, confirmed map[string]string) ([
 	return reps, nil
 }
 
-// PostureDetector reports the built-in posture manager (#762).
+// installed tells a tool that is not on the machine from one that is but did
+// not answer (a timeout, a refusal): only the first is "absent" (UX-2).
+func installed(err error) bool { return !errors.Is(err, exec.ErrNotFound) }
+
+// NewPrivilegedRegistry holds the detectors the root helper answers for when
+// the agent's own user cannot read the data: fail2ban's socket and AIDE's
+// database directory belong to root (#762, ARCH-4). allowed is asked on every
+// call: the node's local opt-in, which the hub cannot change.
+func NewPrivilegedRegistry(probe Probe, allowed func() bool) *managers.Registry {
+	if probe == nil {
+		probe = OSProbe{}
+	}
+	reg := managers.NewRegistry()
+	reg.Register(gated{&IntrusionDetector{Probe: probe}, allowed})
+	reg.Register(gated{&IntegrityDetector{Probe: probe}, allowed})
+	return reg
+}
+
+type gated struct {
+	managers.Detector
+	allowed func() bool
+}
+
+func (g gated) Detect(ctx context.Context) (managers.Report, error) {
+	if g.allowed == nil || !g.allowed() {
+		return managers.Report{}, errors.New("protection detection is not turned on for this node")
+	}
+	return g.Detector.Detect(ctx)
+}
+
+// PostureDetector reports the built-in posture manager (#762). No check
+// exists yet (#763), so it reports absent rather than claim one runs (UX-2).
 type PostureDetector struct{}
 
 func (*PostureDetector) ManagerID() string { return ManagerPosture }
 
 func (*PostureDetector) Detect(_ context.Context) (managers.Report, error) {
-	return managers.Report{
-		Manager: ManagerPosture,
-		Backend: "builtin",
-		State:   managers.StateActive,
-	}, nil
+	return managers.Report{Manager: ManagerPosture, State: managers.StateAbsent}, nil
 }
 
 // IntrusionDetector detects fail2ban (#762).
@@ -126,7 +157,7 @@ func (*IntrusionDetector) ManagerID() string { return ManagerIntrusion }
 
 func (d *IntrusionDetector) Detect(ctx context.Context) (managers.Report, error) {
 	out, err := d.Probe.Run(ctx, "fail2ban-client", "--version")
-	if err != nil {
+	if err != nil && !installed(err) {
 		return managers.Report{Manager: ManagerIntrusion, State: managers.StateAbsent}, nil
 	}
 	ver := parseFirstVersion(string(out))
@@ -140,64 +171,70 @@ func (d *IntrusionDetector) Detect(ctx context.Context) (managers.Report, error)
 		return rep, nil
 	}
 	rep.State = managers.StateActive
+	// fail2ban's socket is root's: without it the jails are not reported
+	// (never reported as none).
 	statusOut, err := d.Probe.Run(ctx, "fail2ban-client", "status")
-	if err == nil {
-		jails := parseFail2banJails(string(statusOut))
-		totalBans := 0
-		for _, j := range jails {
-			jOut, jErr := d.Probe.Run(ctx, "fail2ban-client", "status", j)
-			if jErr == nil {
-				totalBans += parseFail2banCurrentBans(string(jOut))
-			}
-		}
-		rep.ObservationJSON = marshalObservation(map[string]any{
-			"jails":        jails,
-			"current_bans": totalBans,
-		})
+	if err != nil {
+		return rep, nil
 	}
+	jails, truncated := parseFail2banJails(string(statusOut))
+	obs := map[string]any{"jails": jails}
+	if truncated {
+		obs["truncated"] = true
+	}
+	total, complete := 0, !truncated
+	for _, j := range jails {
+		jOut, jErr := d.Probe.Run(ctx, "fail2ban-client", "status", j)
+		n, ok := parseFail2banCurrentBans(string(jOut))
+		if jErr != nil || !ok {
+			complete = false
+			continue
+		}
+		total += n
+	}
+	// A partial sum is not the number of bans (UX-2).
+	if complete {
+		obs["current_bans"] = total
+	}
+	rep.ObservationJSON = marshalObservation(obs)
 	return rep, nil
 }
 
-func parseFail2banJails(out string) []string {
+// parseFail2banJails returns at most maxJails jail names and whether some
+// were left out (ENG-6). A name that looks like a flag is never passed on.
+func parseFail2banJails(out string) ([]string, bool) {
 	for _, line := range strings.Split(out, "\n") {
-		if !strings.Contains(line, "Jail list:") {
-			continue
-		}
 		_, rest, ok := strings.Cut(line, "Jail list:")
 		if !ok {
 			continue
 		}
-		parts := strings.Split(rest, ",")
-		var jails []string
-		for _, p := range parts {
+		jails, truncated := []string{}, false
+		for _, p := range strings.Split(rest, ",") {
 			p = strings.TrimSpace(p)
-			if p != "" {
+			switch {
+			case p == "":
+			case strings.HasPrefix(p, "-") || len(p) > maxJailName || len(jails) >= maxJails:
+				truncated = true
+			default:
 				jails = append(jails, p)
-				if len(jails) >= maxJails {
-					break
-				}
 			}
 		}
-		return jails
+		return jails, truncated
 	}
-	return nil
+	return []string{}, false
 }
 
-func parseFail2banCurrentBans(out string) int {
+func parseFail2banCurrentBans(out string) (int, bool) {
 	for _, line := range strings.Split(out, "\n") {
-		if !strings.Contains(line, "Currently banned:") {
-			continue
-		}
 		_, rest, ok := strings.Cut(line, "Currently banned:")
 		if !ok {
 			continue
 		}
-		n, err := strconv.Atoi(strings.TrimSpace(rest))
-		if err == nil && n >= 0 {
-			return n
+		if n, err := strconv.Atoi(strings.TrimSpace(rest)); err == nil && n >= 0 {
+			return n, true
 		}
 	}
-	return 0
+	return 0, false
 }
 
 // MalwareDetector detects ClamAV (clamd / freshclam) (#762).
@@ -207,9 +244,9 @@ func (*MalwareDetector) ManagerID() string { return ManagerMalware }
 
 func (d *MalwareDetector) Detect(ctx context.Context) (managers.Report, error) {
 	out, err := d.Probe.Run(ctx, "clamscan", "--version")
-	if err != nil {
+	if err != nil && !installed(err) {
 		out, err = d.Probe.Run(ctx, "clamd", "--version")
-		if err != nil {
+		if err != nil && !installed(err) {
 			return managers.Report{Manager: ManagerMalware, State: managers.StateAbsent}, nil
 		}
 	}
@@ -224,7 +261,7 @@ func (d *MalwareDetector) Detect(ctx context.Context) (managers.Report, error) {
 	}
 	obs := map[string]any{}
 	for _, p := range []string{"/var/lib/clamav/daily.cvd", "/var/lib/clamav/daily.cld"} {
-		if mt, ok := d.Probe.StatModTime(p); ok {
+		if mt, err := d.Probe.StatModTime(p); err == nil {
 			age := int(d.Probe.Now().Sub(mt).Hours())
 			if age < 0 {
 				age = 0
@@ -246,27 +283,34 @@ func (*IntegrityDetector) ManagerID() string { return ManagerIntegrity }
 
 func (d *IntegrityDetector) Detect(ctx context.Context) (managers.Report, error) {
 	out, err := d.Probe.Run(ctx, "aide", "--version")
-	if err != nil {
+	if err != nil && !installed(err) {
 		return managers.Report{Manager: ManagerIntegrity, State: managers.StateAbsent}, nil
 	}
-	dbPresent := false
+	dbPresent, unknown := false, false
 	for _, p := range []string{"/var/lib/aide/aide.db", "/var/lib/aide/aide.db.gz"} {
-		if _, ok := d.Probe.StatModTime(p); ok {
+		_, err := d.Probe.StatModTime(p)
+		if err == nil {
 			dbPresent = true
 			break
 		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			unknown = true
+		}
 	}
-	state := managers.StateInactive
+	rep := managers.Report{
+		Manager: ManagerIntegrity,
+		Backend: "aide",
+		Version: parseFirstVersion(string(out)),
+		State:   managers.StateInactive,
+	}
 	if dbPresent {
-		state = managers.StateActive
+		rep.State = managers.StateActive
 	}
-	return managers.Report{
-		Manager:         ManagerIntegrity,
-		Backend:         "aide",
-		Version:         parseFirstVersion(string(out)),
-		State:           state,
-		ObservationJSON: marshalObservation(map[string]any{"database_present": dbPresent}),
-	}, nil
+	// A database the agent cannot look for is not a missing one (UX-2).
+	if dbPresent || !unknown {
+		rep.ObservationJSON = marshalObservation(map[string]any{"database_present": dbPresent})
+	}
+	return rep, nil
 }
 
 // HardeningDetector detects Lynis (#762).
@@ -276,12 +320,12 @@ func (*HardeningDetector) ManagerID() string { return ManagerHardening }
 
 func (d *HardeningDetector) Detect(ctx context.Context) (managers.Report, error) {
 	out, err := d.Probe.Run(ctx, "lynis", "--version")
-	if err != nil {
+	if err != nil && !installed(err) {
 		return managers.Report{Manager: ManagerHardening, State: managers.StateAbsent}, nil
 	}
 	obs := map[string]any{}
 	state := managers.StateInactive
-	if mt, ok := d.Probe.StatModTime("/var/log/lynis-report.dat"); ok {
+	if mt, err := d.Probe.StatModTime("/var/log/lynis-report.dat"); err == nil {
 		state = managers.StateActive
 		obs["last_report"] = mt.Format(time.RFC3339)
 	}
@@ -311,5 +355,3 @@ func parseFirstVersion(s string) string {
 	}
 	return ""
 }
-
-var errNotInstalled = errors.New("tool not installed")

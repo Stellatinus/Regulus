@@ -13,6 +13,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/managers"
 )
 
 func forgetBody(name string) map[string]string { return map[string]string{"confirm_name": name} }
@@ -161,6 +162,11 @@ func TestForgetDeletesTheServerAndDetachesItsDisks(t *testing.T) {
 			t.Fatalf("%s: %v", q.sql, err)
 		}
 	}
+	for _, a := range []string{id, otherID} {
+		if _, err := h.agents.protection.Set(ctx, a, []managers.Report{{Manager: "malware", State: managers.StateAbsent}}, t0); err != nil {
+			t.Fatal(err)
+		}
+	}
 	diskKeys := map[string]string{}
 	for _, a := range []string{id, otherID} {
 		ds, _ := h.AgentDisks(ctx, a)
@@ -184,6 +190,7 @@ func TestForgetDeletesTheServerAndDetachesItsDisks(t *testing.T) {
 	// The record and what only made sense with it.
 	for _, q := range []string{
 		`SELECT COUNT(*) FROM agents WHERE id = ?`,
+		`SELECT COUNT(*) FROM protection_states WHERE node_id = ?`,
 		`SELECT COUNT(*) FROM disk_usage_agents WHERE agent_id = ?`,
 		`SELECT COUNT(*) FROM metric_buckets WHERE agent_id = ?`,
 		`SELECT COUNT(*) FROM alerts WHERE agent_id = ?`,
@@ -206,6 +213,7 @@ func TestForgetDeletesTheServerAndDetachesItsDisks(t *testing.T) {
 	// The other server is untouched.
 	for _, q := range []string{
 		`SELECT COUNT(*) FROM agents WHERE id = ?`,
+		`SELECT COUNT(*) FROM protection_states WHERE node_id = ?`,
 		`SELECT COUNT(*) FROM disk_usage_agents WHERE agent_id = ?`,
 		`SELECT COUNT(*) FROM metric_buckets WHERE agent_id = ?`,
 		`SELECT COUNT(*) FROM alerts WHERE agent_id = ?`,

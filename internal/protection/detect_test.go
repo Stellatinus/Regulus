@@ -3,7 +3,8 @@ package protection
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"io/fs"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -16,13 +17,14 @@ type fixtureProbe struct {
 	commands map[string]string
 	services map[string]bool
 	files    map[string]time.Time
+	denied   map[string]bool
 }
 
 func (f *fixtureProbe) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	key := name + " " + strings.Join(args, " ")
 	out, ok := f.commands[key]
 	if !ok {
-		return nil, errNotInstalled
+		return nil, exec.ErrNotFound
 	}
 	return []byte(out), nil
 }
@@ -31,9 +33,15 @@ func (f *fixtureProbe) ServiceActive(_ context.Context, unit string) bool {
 	return f.services[unit]
 }
 
-func (f *fixtureProbe) StatModTime(path string) (time.Time, bool) {
+func (f *fixtureProbe) StatModTime(path string) (time.Time, error) {
+	if f.denied[path] {
+		return time.Time{}, fs.ErrPermission
+	}
 	t, ok := f.files[path]
-	return t, ok
+	if !ok {
+		return time.Time{}, fs.ErrNotExist
+	}
+	return t, nil
 }
 
 func (f *fixtureProbe) Now() time.Time { return f.now }
@@ -48,12 +56,6 @@ func TestDetectAllAbsentWhenNoToolsInstalled(t *testing.T) {
 		t.Fatalf("expected 5 protection managers, got %d", len(reps))
 	}
 	for _, r := range reps {
-		if r.Manager == ManagerPosture {
-			if r.State != managers.StateActive || r.Backend != "builtin" {
-				t.Fatalf("posture = %+v", r)
-			}
-			continue
-		}
 		if r.State != managers.StateAbsent || r.Backend != "" || r.ObservationJSON != "" {
 			t.Fatalf("expected absent with nothing else for %s, got %+v", r.Manager, r)
 		}
@@ -65,13 +67,13 @@ func TestDetectAllWithFixturesAndBackendChanged(t *testing.T) {
 	probe := &fixtureProbe{
 		now: now,
 		commands: map[string]string{
-			"fail2ban-client --version": "Fail2Ban v1.0.2\n",
-			"fail2ban-client status":    "Status\n|- Number of jail:\t2\n`- Jail list:\tsshd, nginx-http-auth\n",
-			"fail2ban-client status sshd": "Status for the jail: sshd\n|- Filter\n|  |- Currently failed:\t3\n`- Actions\n   |- Currently banned:\t4\n",
+			"fail2ban-client --version":              "Fail2Ban v1.0.2\n",
+			"fail2ban-client status":                 "Status\n|- Number of jail:\t2\n`- Jail list:\tsshd, nginx-http-auth\n",
+			"fail2ban-client status sshd":            "Status for the jail: sshd\n|- Filter\n|  |- Currently failed:\t3\n`- Actions\n   |- Currently banned:\t4\n",
 			"fail2ban-client status nginx-http-auth": "Status for the jail: nginx-http-auth\n`- Actions\n   |- Currently banned:\t2\n",
-			"clamscan --version": "ClamAV 1.0.7/27480/Wed Dec 24 09:00:00 2026\n",
-			"aide --version":     "Aide 0.18.6\n",
-			"lynis --version":    "3.1.1\n",
+			"clamscan --version":                     "ClamAV 1.0.7/27480/Wed Dec 24 09:00:00 2026\n",
+			"aide --version":                         "Aide 0.18.6\n",
+			"lynis --version":                        "3.1.1\n",
 		},
 		services: map[string]bool{
 			"fail2ban":      true,
@@ -134,7 +136,7 @@ func TestDetectAllWithFixturesAndBackendChanged(t *testing.T) {
 	}
 }
 
-func TestDetectErrorsNeverLeak(t *testing.T) {
+func TestAideWithoutDatabaseIsInactive(t *testing.T) {
 	probe := &fixtureProbe{
 		commands: map[string]string{
 			"aide --version": "Aide 0.18.6\n",
@@ -148,5 +150,55 @@ func TestDetectErrorsNeverLeak(t *testing.T) {
 	if rep.State != managers.StateInactive || !strings.Contains(rep.ObservationJSON, `"database_present":false`) {
 		t.Fatalf("expected inactive aide without db, got %+v", rep)
 	}
-	_ = errors.New("unused")
+}
+
+func TestUnreadableDataIsNotReportedAsNone(t *testing.T) {
+	probe := &fixtureProbe{
+		commands: map[string]string{
+			"aide --version":            "Aide 0.18.6\n",
+			"fail2ban-client --version": "Fail2Ban v1.0.2\n",
+		},
+		services: map[string]bool{"fail2ban": true},
+		denied:   map[string]bool{"/var/lib/aide/aide.db": true},
+	}
+	rep, err := (&IntegrityDetector{Probe: probe}).Detect(context.Background())
+	if err != nil || rep.State != managers.StateInactive || rep.ObservationJSON != "" {
+		t.Fatalf("aide without access = %+v, %v", rep, err)
+	}
+	// "fail2ban-client status" is refused to an unprivileged user.
+	rep, err = (&IntrusionDetector{Probe: probe}).Detect(context.Background())
+	if err != nil || rep.State != managers.StateActive || rep.ObservationJSON != "" {
+		t.Fatalf("fail2ban without the socket = %+v, %v", rep, err)
+	}
+}
+
+func TestPartialFail2banReadingHasNoBanTotal(t *testing.T) {
+	probe := &fixtureProbe{
+		commands: map[string]string{
+			"fail2ban-client --version":   "Fail2Ban v1.0.2\n",
+			"fail2ban-client status":      "`- Jail list:\tsshd, broken, --flag\n",
+			"fail2ban-client status sshd": "   |- Currently banned:\t4\n",
+		},
+		services: map[string]bool{"fail2ban": true},
+	}
+	rep, err := (&IntrusionDetector{Probe: probe}).Detect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"jails":["sshd","broken"],"truncated":true}`; rep.ObservationJSON != want {
+		t.Fatalf("observation = %s, want %s", rep.ObservationJSON, want)
+	}
+}
+
+func TestPrivilegedRegistryNeedsTheLocalOptIn(t *testing.T) {
+	probe := &fixtureProbe{commands: map[string]string{"aide --version": "Aide 0.18.6\n"}}
+	on := false
+	reg := NewPrivilegedRegistry(probe, func() bool { return on })
+	if _, err := reg.CheckAllowed(context.Background(), ManagerIntegrity); err == nil {
+		t.Fatal("answered without the opt-in")
+	}
+	on = true
+	if rep, err := reg.CheckAllowed(context.Background(), ManagerIntegrity); err != nil || rep.Backend != "aide" {
+		t.Fatalf("with the opt-in: %+v, %v", rep, err)
+	}
 }

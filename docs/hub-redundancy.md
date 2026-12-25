@@ -98,7 +98,7 @@ sequenceDiagram
 
 | Class | What |
 |---|---|
-| Replicated | settings, users, roles, tokens (as hashes), the registry, the audit log, alerts, inventory, disks |
+| Replicated | settings, users, roles, tokens (as hashes), the registry, the audit log, alerts, inventory, disks, protection manager states |
 | Replicated and sealed again | TOTP secrets, notification-channel secrets, node SSH keys |
 | Replicated (state of people) | sessions, pending logins, passkey challenges (NODE-6) |
 | Not replicated | the metric history and SMART samples (rebuilt from heartbeats; a gap is shown as a gap) |

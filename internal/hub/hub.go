@@ -300,7 +300,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		backupTick:      time.Minute,
 		restartDelay:    time.Second,
 	}
-	h.agents.protection = newProtectionStore(db, "")
+	h.agents.protection = newProtectionStore(db)
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
 	h.seen = newSeenRecorder(log, h.agents.agents, func(info AgentInfo, at time.Time) seenWrite {
@@ -326,6 +326,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		}
 	}
 	h.agents.seen = h.seen.seen
+	h.agents.background = h.seen.put
 	h.inv = newInventoryState()
 	h.agents.inventory = h.onInventory
 	h.agents.disks = func(agentID string, disks []*agentv1.PhysicalDisk, at time.Time) {
@@ -783,6 +784,8 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 			Inventory:     agent.InventoryOptions{Enabled: true},
 			Smart:         h.smartOptions(),
 			DiskUsage:     agent.DiskUsageOptions{Enabled: true},
+			// Off unless the hub's own configuration turns it on (SEC-1).
+			Protection: agent.ProtectionOptions{Enabled: h.cfg.Protection},
 		})
 		if err != nil {
 			h.log.Error("built-in agent stopped", "err", err)
