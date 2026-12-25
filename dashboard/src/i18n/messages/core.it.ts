@@ -66,6 +66,9 @@ export const coreIt: Record<keyof typeof core, string> = {
   "request.network": "Nessuna risposta dall'hub a {method} {path}. Controlla la connessione di rete e che l'hub sia in funzione.",
 
   // The hub's answers that carry a code (#330): shown in the page's language.
+  "hub.error.planned_switch_unavailable": "Il cambio pianificato dell’hub non è disponibile su questo hub.",
+  "hub.error.planned_switch_refused": "Il cambio pianificato dell’hub è stato rifiutato.",
+  "hub.error.planned_switch_wipe_refused": "I dati del vecchio hub non sono stati cancellati.",
   "hub.error.user_not_found": "Quell'utente non esiste.",
   "hub.error.session_not_found": "Quella sessione non esiste o è già terminata.",
   "hub.error.role_not_found": "Quel ruolo non esiste.",

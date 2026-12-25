@@ -56,6 +56,13 @@ The procedure is the one already designed in [0977](../migration/0977-guided-hub
 
 **Agents keep their workloads untouched** during the change: only the hub connection moves ([0111](../degraded/0111-agent-without-hub-and-workloads-on-hubs.md)).
 
+**Implementation so far** ([#1094](https://github.com/Stellatinus/Regulus/issues/1094), not complete): a coordinator of the phases (`internal/hub/planned_switch.go`) and its API, tested with stand-in hooks only. **No hub wires it**: the API answers `503` `planned_switch_unavailable`, and there is no wizard. The rules it holds (NODE-2, ENG-5, SEC-4):
+
+- It starts only with every step supplied, and only towards the paired redundant hub.
+- If it is not known whether the new hub raised the term, the old hub is fenced, stays frozen and nothing is announced. Availability is given up before two active hubs are risked.
+- After the term, writes are released only when the fence holds.
+- Destroying the old hub's data needs `"confirm": "wipe"` besides step-up, and is audited.
+
 ## 5. Where users find the dashboard
 
 The hub address changes with a hub. **What Regulus guarantees** (maintainer): a fenced old hub that is still reachable answers a request for a page with an **HTTP redirect to the new hub**. **What it delegates** to the administrator: a **DNS name that the administrator moves** (recommended) or a **floating IP**, documented in the guide with the honest statement that Regulus moves neither.

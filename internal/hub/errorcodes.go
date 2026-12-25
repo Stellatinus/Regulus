@@ -120,6 +120,13 @@ func writeJSONErr(w http.ResponseWriter, status int, err error) {
 
 // allErrorCodes lists every code this package can write, for the test that
 // checks the dashboard has a text for each.
+// The planned switch of the active hub (#1094).
+const (
+	codePlannedSwitchUnavailable = "planned_switch_unavailable"
+	codePlannedSwitchRefused     = "planned_switch_refused"
+	codePlannedSwitchWipeRefused = "planned_switch_wipe_refused"
+)
+
 func allErrorCodes() []string {
 	codes := []string{
 		codeInternal, codeAgentNotFound, codeInvalidJSON, codeTokenNotFound, codeAgentNotEnrolled, codeInvalidTTLFormat,
@@ -131,6 +138,7 @@ func allErrorCodes() []string {
 		codeChannelNotFound, codeChannelInvalid, codeChannelNameTaken, codeChannelTestFailed, codeChannelsUnavail, codeChannelTestLimited,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 		update.CodeLowerLevel, update.CodeApplyBlocked, "update_policy_channel", "update_policy_major", codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable", "apt_unknown_package", "apt_selection_unsupported",
+		codePlannedSwitchUnavailable, codePlannedSwitchRefused, codePlannedSwitchWipeRefused,
 	}
 	codes = append(codes, backupKeptCodes()...)
 	codes = append(codes, migrationCodes()...)
