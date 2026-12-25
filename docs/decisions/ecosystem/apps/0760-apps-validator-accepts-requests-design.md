@@ -4,7 +4,7 @@
 - **Issues:** #760
 - **Date:** 2026-12-10 (first in git history)
 - **Principles:** ECO-1, ARCH-7, ARCH-6
-- **Contradicts:** ECO-1: Regulus-Apps keeps a second validator (`appctl`) beside this one (#1056; Regulus-Apps#21 replaces it with `regulus app check`, see [Plugin check command](../plugins/0500-plugin-check-command-index-fixture-pinned-identity.md))
+- **Contradicts:** ECO-1: Regulus now provides `regulus app check --json` as the single validator (#1056); Regulus-Apps#21 made `appctl` and its CI use it for the manifest rules, but `appctl` alone still checks `settings.yaml` (#746) (see [Plugin check command](../plugins/0500-plugin-check-command-index-fixture-pinned-identity.md))
 - **Moved from:** `docs/decisions.md`, "Apps: the validator accepts the requests of the design (#760)" (#990)
 
 - **The three keys of the design are accepted, not ignored.** `x-regulus.publish`, `limits` and `backup` were decoded as `*yaml.Node` in a decoder with `KnownFields(true)`, which reads a pointer to a node as a struct and refuses every key inside it: a manifest written as `docs/apps.md` shows it was refused with `regulus_key`, `field host not found in type yaml.Node`. They are now typed structs (`RegulusPublish`, `RegulusLimits`, `RegulusBackup`), checked field by field, and each refusal says which key and why. Found while writing the first app, ntfy (Regulus-Apps).
