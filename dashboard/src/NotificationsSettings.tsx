@@ -77,6 +77,7 @@ export function NotificationsSettings() {
             <li key={c.id}>
               <strong>{c.name}</strong> · {t(`settings.notify.kind.${c.kind}`)} · {t(c.enabled ? "settings.notify.on" : "settings.notify.off")}
               {c.events.includes("automations") && <> · {t("settings.notify.event.automations")}</>}
+              {c.events.includes("relay") && <> · {t("settings.notify.event.relay")}</>}
               {c.events.includes("failover") && <> · {t("settings.notify.event.failover")}</>}
               {c.ntfy?.minimal && <> · {t("settings.notify.minimal")}</>}
               <DialogActions>
@@ -136,7 +137,7 @@ export function NotificationsSettings() {
             setError("");
             setBusy("form");
             try {
-              const made = await createNtfyChannel({ ...values, events: [...(values.alerts ? ["alerts"] : []), ...(values.automations ? ["automations"] : [])] });
+              const made = await createNtfyChannel({ ...values, events: [...(values.alerts ? ["alerts"] : []), ...(values.automations ? ["automations"] : []), ...(values.relay ? ["relay"] : [])] });
               setAdding(false);
               if (made.generated_topic) setTopicOf({ name: made.name, server: values.server, topic: made.generated_topic });
               await load();
@@ -184,11 +185,12 @@ interface NtfyValues {
   allowHttp: boolean;
   alerts: boolean;
   automations: boolean;
+  relay: boolean;
 }
 
 function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: string; onCancel: () => void; onSubmit: (v: NtfyValues) => Promise<void> }) {
   const t = useT();
-  const [v, setV] = useState<NtfyValues>({ name: "", language: "en", server: "https://", topic: "", token: "", minimal: false, allowHttp: false, alerts: true, automations: false });
+  const [v, setV] = useState<NtfyValues>({ name: "", language: "en", server: "https://", topic: "", token: "", minimal: false, allowHttp: false, alerts: true, automations: false, relay: false });
   // The second step an http address needs: typing the word again.
   const [confirming, setConfirming] = useState(false);
   const [typed, setTyped] = useState("");
@@ -203,7 +205,7 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
       setConfirming(true);
       return;
     }
-    if (!v.alerts && !v.automations) {
+    if (!v.alerts && !v.automations && !v.relay) {
       setNoEvent(true);
       return;
     }
@@ -254,6 +256,7 @@ function NtfyForm({ busy, error, onCancel, onSubmit }: { busy: boolean; error: s
         <Field label={t("settings.notify.events")}>
           <Checkbox checked={v.alerts} onChange={(e) => set("alerts", e.target.checked)} label={t("settings.notify.event.alerts")} />
           <Checkbox checked={v.automations} onChange={(e) => set("automations", e.target.checked)} label={t("settings.notify.event.automations")} />
+          <Checkbox checked={v.relay} onChange={(e) => set("relay", e.target.checked)} label={t("settings.notify.event.relay")} />
         </Field>
         {noEvent && <Notice kind="error">{t("settings.notify.eventNone")}</Notice>}
         <Checkbox checked={v.minimal} onChange={(e) => set("minimal", e.target.checked)} label={t("settings.notify.minimalLabel")} />

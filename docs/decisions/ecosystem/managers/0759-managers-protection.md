@@ -1,9 +1,9 @@
 # Protection: security posture and protection managers (#759)
 
-- **Status:** decided (design only: nothing here is built), with the open points below
+- **Status:** decided; only the detection is built (#762), with the open points below
 - **Issues:** #759, #762 to #773, #771, #721, #287, #290, #298
 - **Date:** 2026-12-16 (the maintainer decided the direction on 2026-12-06 and approved the answers on 2026-12-14)
-- **Principles:** ARCH-3, ARCH-4, ARCH-7, ECO-2, ECO-3, ECO-6, ECO-8, SEC-2, UPD-1, UPD-2, UX-2, ENG-1
+- **Principles:** SEC-1, ENG-6, NODE-6, ARCH-3, ARCH-4, ARCH-7, ECO-2, ECO-3, ECO-6, ECO-8, SEC-2, UPD-1, UPD-2, UX-2, ENG-1
 - **Contradicts:** ECO-6 and ECO-8, in part (accepted exception, #1204): the posture checks, the findings, the score and the page stay in core rather than a plugin of [#721](../../node-ops/inventory/0721-security-collectors-for-security-posture.md), because core provides better performance and higher security; see "Decided: where the posture lives (#1204)".
 
 Regulus has no single place that answers "are my servers safe, and what should I do about it?". The pieces exist apart (listening ports, #282; the firewall, #290; system updates, #298; alerts, #386). **Protection** ties them into one view. It is the name of a **page and a function**, not a component ([glossary](../../../glossary.md)): the Protection page of the dashboard and `regulus protection` of the console.
@@ -37,10 +37,17 @@ In #1204, the maintainer answered that the choice depends on which option provid
 
 **Outcome:** Security posture checks, findings, score, and the Protection page remain in **core** (`#759`, `#763`, `#764`), recorded as an explicit `ECO-6` / `ECO-8` exception justified by performance and security (`#1204`).
 
+## How the detection is built (#762)
+
+- **Off by default, per node** (SEC-1): `protection: true` in the node's own `agent.yaml` (`config.yaml` for the hub's own server). A switch in the dashboard is not built.
+- **Root only where needed** (ARCH-3, ARCH-4): fail2ban's status and AIDE's database directory are read through `manager.detect` of the unified root helper, which answers only where the same local setting is on.
+- **Never fake** (UX-2): a fact that could not be read is left out; `posture` is `absent` until its checks exist (#763).
+- **Bounded, and one copy** (ENG-6, NODE-6): the hub bounds every reported string and the number of managers, keeps the latest states only in the replicated table, and drops them when the agent connects again until it reports. The live event carries no observation data until the data has its permission (#766).
+
 ## An installation of the previous version (UPD-1)
 
-Nothing is built, so nothing needs to be brought to an existing installation yet. The rule for the pull requests that build it: the operations are added to the executable's closed list and arrive with an update from the dashboard; the helper's socket, units and any file outside the executable belong to the unified helper's own `host-sync` work (#60, #1007 to #1013), and a pull request that adds one makes `internal/hostsync` bring it, idempotent and never overriding what an administrator set. The field the agent reports is add-only; an older agent sends nothing and is shown as "not reported", never as protected (UPD-2, UX-2). A server whose helper is not set up says so for the facts that need it.
+An update from the dashboard brings the detectors with the executable and the table with the migration; the root helper's units are already brought by `internal/hostsync`. The setting has a default in code (off), and no file is changed. The field the agent reports is add-only; an older agent sends nothing and is shown as "not reported", never as protected (UPD-2, UX-2). A node without the helper reports no jails and no AIDE database it cannot read. A rule for the pull requests that add operations: they are added to the executable's closed list, and one that adds a file outside the executable makes `internal/hostsync` bring it.
 
 ## Not verified
 
-No part of this is built or run on a real machine (ENG-1). The lines for each function are in [verified systems](../../../verified-systems.md) (Advanced and Complete), marked as not implemented, and the `[Test]` issue is #772.
+Nothing here has run on a real machine (ENG-1); only the detection of #762 is built, tested with fixtures of the tools' output. The lines for each function are in [verified systems](../../../verified-systems.md) (Advanced and Complete), marked with what is implemented, and the `[Test]` issue is #772.

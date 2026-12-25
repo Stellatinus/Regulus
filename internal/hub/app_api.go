@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"iter"
 	"maps"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/notify"
 )
 
 const (
@@ -406,7 +408,14 @@ func (h appAPIHandler) handleNotification(w http.ResponseWriter, r *http.Request
 	if err := h.state.onNotify(r.Context(), AppNotification{
 		AppID: id.AppID, NodeID: id.NodeID, Title: title, Body: body, Severity: req.Severity,
 	}); err != nil {
-		http.Error(w, "notification delivery failed", http.StatusBadGateway)
+		switch {
+		case errors.Is(err, errRelayRate):
+			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+		case errors.Is(err, notify.ErrNoChannel):
+			http.Error(w, "no channel takes relayed notifications", http.StatusServiceUnavailable)
+		default:
+			http.Error(w, "notification delivery failed", http.StatusBadGateway)
+		}
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

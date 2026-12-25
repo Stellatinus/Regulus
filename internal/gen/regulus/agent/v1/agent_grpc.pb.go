@@ -36,13 +36,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AgentService_Connect_FullMethodName          = "/regulus.agent.v1.AgentService/Connect"
-	AgentService_FetchUpdate_FullMethodName      = "/regulus.agent.v1.AgentService/FetchUpdate"
-	AgentService_RenewCertificate_FullMethodName = "/regulus.agent.v1.AgentService/RenewCertificate"
-	AgentService_Tunnel_FullMethodName           = "/regulus.agent.v1.AgentService/Tunnel"
-	AgentService_PairReplication_FullMethodName  = "/regulus.agent.v1.AgentService/PairReplication"
-	AgentService_RelayAppCall_FullMethodName     = "/regulus.agent.v1.AgentService/RelayAppCall"
-	AgentService_FetchTufMetadata_FullMethodName = "/regulus.agent.v1.AgentService/FetchTufMetadata"
+	AgentService_Connect_FullMethodName             = "/regulus.agent.v1.AgentService/Connect"
+	AgentService_FetchUpdate_FullMethodName         = "/regulus.agent.v1.AgentService/FetchUpdate"
+	AgentService_RenewCertificate_FullMethodName    = "/regulus.agent.v1.AgentService/RenewCertificate"
+	AgentService_Tunnel_FullMethodName              = "/regulus.agent.v1.AgentService/Tunnel"
+	AgentService_PairReplication_FullMethodName     = "/regulus.agent.v1.AgentService/PairReplication"
+	AgentService_RelayAppCall_FullMethodName        = "/regulus.agent.v1.AgentService/RelayAppCall"
+	AgentService_FetchTufMetadata_FullMethodName    = "/regulus.agent.v1.AgentService/FetchTufMetadata"
+	AgentService_PublishNotification_FullMethodName = "/regulus.agent.v1.AgentService/PublishNotification"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -99,6 +100,10 @@ type AgentServiceClient interface {
 	// files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
 	// hub answers UNIMPLEMENTED.
 	FetchTufMetadata(ctx context.Context, in *FetchTufMetadataRequest, opts ...grpc.CallOption) (*FetchTufMetadataResponse, error)
+	// PublishNotification relays a notification from an enrolled node through the
+	// hub's notification relay (#729) without exposing channel tokens to nodes.
+	// An older hub answers UNIMPLEMENTED.
+	PublishNotification(ctx context.Context, in *PublishNotificationRequest, opts ...grpc.CallOption) (*PublishNotificationResponse, error)
 }
 
 type agentServiceClient struct {
@@ -194,6 +199,16 @@ func (c *agentServiceClient) FetchTufMetadata(ctx context.Context, in *FetchTufM
 	return out, nil
 }
 
+func (c *agentServiceClient) PublishNotification(ctx context.Context, in *PublishNotificationRequest, opts ...grpc.CallOption) (*PublishNotificationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishNotificationResponse)
+	err := c.cc.Invoke(ctx, AgentService_PublishNotification_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -248,6 +263,10 @@ type AgentServiceServer interface {
 	// files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
 	// hub answers UNIMPLEMENTED.
 	FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error)
+	// PublishNotification relays a notification from an enrolled node through the
+	// hub's notification relay (#729) without exposing channel tokens to nodes.
+	// An older hub answers UNIMPLEMENTED.
+	PublishNotification(context.Context, *PublishNotificationRequest) (*PublishNotificationResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -278,6 +297,9 @@ func (UnimplementedAgentServiceServer) RelayAppCall(context.Context, *AppRelayRe
 }
 func (UnimplementedAgentServiceServer) FetchTufMetadata(context.Context, *FetchTufMetadataRequest) (*FetchTufMetadataResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method FetchTufMetadata not implemented")
+}
+func (UnimplementedAgentServiceServer) PublishNotification(context.Context, *PublishNotificationRequest) (*PublishNotificationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishNotification not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -397,6 +419,24 @@ func _AgentService_FetchTufMetadata_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_PublishNotification_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishNotificationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).PublishNotification(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_PublishNotification_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).PublishNotification(ctx, req.(*PublishNotificationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -419,6 +459,10 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FetchTufMetadata",
 			Handler:    _AgentService_FetchTufMetadata_Handler,
+		},
+		{
+			MethodName: "PublishNotification",
+			Handler:    _AgentService_PublishNotification_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

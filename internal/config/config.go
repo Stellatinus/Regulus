@@ -104,6 +104,9 @@ type Config struct {
 	// Workloads is the node-local opt-in to hosting container workloads (SEC-2);
 	// off by default (SEC-1). A pure hub never hosts workloads (NODE-1).
 	Workloads bool `yaml:"workloads"`
+	// Protection is the node-local opt-in to detecting the protection
+	// managers (#762); off by default (SEC-1).
+	Protection bool `yaml:"protection"`
 }
 
 // FailoverConfig configures failure detection and Policy B activation on a
@@ -639,6 +642,9 @@ type Agent struct {
 	// Workloads is the node-local opt-in to hosting container workloads (SEC-2);
 	// off by default (SEC-1).
 	Workloads bool `yaml:"workloads"`
+	// Protection is the node-local opt-in to detecting the protection
+	// managers (#762); off by default (SEC-1).
+	Protection bool `yaml:"protection"`
 	// EnrollOnly enrolls and exits without connecting. The installer uses it
 	// to enroll as the service user before the service starts. Command line
 	// only.
