@@ -6,8 +6,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -49,7 +52,7 @@ func TestPlannedSwitchSuccessAndMeasuredFreeze(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	coord := NewPlannedSwitchCoordinator(PlannedSwitchHooks{
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
 		CurrentTerm: func() uint64 { return oldTerm.Load() },
 		TargetHubID: func() string { return "hub-2" },
 		PreSync: func(ctx context.Context) error {
@@ -94,7 +97,7 @@ func TestPlannedSwitchSuccessAndMeasuredFreeze(t *testing.T) {
 			if err != nil {
 				return false, "", err
 			}
-			return len(s1) == len(s2), "matched", nil
+			return slices.Equal(s1, s2), "compared", nil
 		},
 		RaiseTermAndActivate: func(ctx context.Context, term uint64) error {
 			newTerm.Store(term)
@@ -109,7 +112,7 @@ func TestPlannedSwitchSuccessAndMeasuredFreeze(t *testing.T) {
 			oldRole = targetRole
 			return nil
 		},
-	})
+	}))
 
 	res, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{
 		QuiesceWindow:     2 * time.Second,
@@ -193,7 +196,7 @@ func TestPlannedSwitchAbortsCleanlyAtEachPhase(t *testing.T) {
 					EndQuiesce:           func(context.Context) error { q.Store(false); return nil },
 					FinalDelta:           func(context.Context) (int64, error) { return 10, nil },
 					VerifyChecksums:      func(context.Context, int64) (bool, string, error) { return true, "", nil },
-					RaiseTermAndActivate: func(context.Context, uint64) error { return errors.New("new hub crashed") },
+					RaiseTermAndActivate: func(context.Context, uint64) error { return fmt.Errorf("%w: new hub crashed", ErrTermNotRaised) },
 				}
 			},
 		},
@@ -205,7 +208,7 @@ func TestPlannedSwitchAbortsCleanlyAtEachPhase(t *testing.T) {
 			var term atomic.Uint64
 			term.Store(3)
 
-			coord := NewPlannedSwitchCoordinator(tc.hooks(&quiescing, &term))
+			coord := NewPlannedSwitchCoordinator(fillSwitchHooks(tc.hooks(&quiescing, &term)))
 			res, err := coord.Execute(context.Background(), "admin", tc.cfg)
 			if err == nil {
 				t.Fatal("expected abort error")
@@ -226,7 +229,7 @@ func TestPlannedSwitchAbortsCleanlyAtEachPhase(t *testing.T) {
 func TestPlannedSwitchPostTermFailureKeepsOldHubFenced(t *testing.T) {
 	var oldFenced atomic.Bool
 	var quiescing atomic.Bool
-	coord := NewPlannedSwitchCoordinator(PlannedSwitchHooks{
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
 		CurrentTerm:          func() uint64 { return 7 },
 		BeginQuiesce:         func(context.Context, time.Time) error { quiescing.Store(true); return nil },
 		EndQuiesce:           func(context.Context) error { quiescing.Store(false); return nil },
@@ -236,7 +239,7 @@ func TestPlannedSwitchPostTermFailureKeepsOldHubFenced(t *testing.T) {
 			oldFenced.Store(true)
 			return nil
 		},
-	})
+	}))
 
 	res, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{OldHubRole: OldHubRoleRedundant})
 	if err == nil {
@@ -248,10 +251,7 @@ func TestPlannedSwitchPostTermFailureKeepsOldHubFenced(t *testing.T) {
 }
 
 func TestPlannedSwitchHTTPAPI(t *testing.T) {
-	coord := NewPlannedSwitchCoordinator(PlannedSwitchHooks{
-		CurrentTerm: func() uint64 { return 1 },
-		TargetHubID: func() string { return "hub-2" },
-	})
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{}))
 	wiped := false
 	api := plannedSwitchAPI{
 		coord: coord,
@@ -272,10 +272,136 @@ func TestPlannedSwitchHTTPAPI(t *testing.T) {
 		t.Fatalf("unexpected response: %s err=%v", rec.Body.String(), err)
 	}
 
-	wReq := httptest.NewRequest(http.MethodPost, "/api/failover/planned-switch/confirm-wipe", bytes.NewBufferString(`{}`))
+	wReq := httptest.NewRequest(http.MethodPost, "/api/failover/planned-switch/confirm-wipe", bytes.NewBufferString(`{"confirm":"wipe"}`))
 	wRec := httptest.NewRecorder()
 	api.wipe(wRec, wReq)
 	if wRec.Code != http.StatusOK || !wiped {
 		t.Fatalf("POST confirm-wipe = %d wiped=%v body=%s", wRec.Code, wiped, wRec.Body.String())
+	}
+}
+
+// fillSwitchHooks gives every hook a test does not care about a no-op that
+// succeeds: the coordinator refuses to start with one missing.
+func fillSwitchHooks(h PlannedSwitchHooks) PlannedSwitchHooks {
+	if h.CurrentTerm == nil {
+		h.CurrentTerm = func() uint64 { return 1 }
+	}
+	if h.TargetHubID == nil {
+		h.TargetHubID = func() string { return "hub-2" }
+	}
+	if h.PreSync == nil {
+		h.PreSync = func(context.Context) error { return nil }
+	}
+	if h.BeginQuiesce == nil {
+		h.BeginQuiesce = func(context.Context, time.Time) error { return nil }
+	}
+	if h.EndQuiesce == nil {
+		h.EndQuiesce = func(context.Context) error { return nil }
+	}
+	if h.FinalDelta == nil {
+		h.FinalDelta = func(context.Context) (int64, error) { return 1, nil }
+	}
+	if h.VerifyChecksums == nil {
+		h.VerifyChecksums = func(context.Context, int64) (bool, string, error) { return true, "", nil }
+	}
+	if h.RaiseTermAndActivate == nil {
+		h.RaiseTermAndActivate = func(context.Context, uint64) error { return nil }
+	}
+	if h.AnnounceSwitch == nil {
+		h.AnnounceSwitch = func(context.Context, uint64, string) error { return nil }
+	}
+	if h.FenceOldHub == nil {
+		h.FenceOldHub = func(context.Context, uint64, time.Time, string) error { return nil }
+	}
+	if h.OnAudit == nil {
+		h.OnAudit = func(context.Context, string, string, string, string) {}
+	}
+	return h
+}
+
+func TestPlannedSwitchRefusesWithAHookMissing(t *testing.T) {
+	h := fillSwitchHooks(PlannedSwitchHooks{PreSync: func(context.Context) error {
+		t.Fatal("nothing may run without every hook")
+		return nil
+	}})
+	h.VerifyChecksums = nil
+	if _, err := NewPlannedSwitchCoordinator(h).Execute(context.Background(), "admin", PlannedSwitchConfig{}); !errors.Is(err, errPlannedSwitchNotWired) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestPlannedSwitchRefusesAnotherTarget(t *testing.T) {
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{}))
+	if _, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{TargetHubID: "intruder"}); !errors.Is(err, errPlannedSwitchRefused) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestPlannedSwitchUnknownOutcomeKeepsWritesHeld(t *testing.T) {
+	var quiescing, fenced, announced atomic.Bool
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
+		BeginQuiesce:         func(context.Context, time.Time) error { quiescing.Store(true); return nil },
+		EndQuiesce:           func(context.Context) error { quiescing.Store(false); return nil },
+		RaiseTermAndActivate: func(context.Context, uint64) error { return errors.New("connection lost") },
+		AnnounceSwitch:       func(context.Context, uint64, string) error { announced.Store(true); return nil },
+		FenceOldHub: func(context.Context, uint64, time.Time, string) error {
+			fenced.Store(true)
+			return nil
+		},
+	}))
+	res, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{})
+	if err == nil || !res.OutcomeUnknown || res.TermRaised || !res.WritesHeld {
+		t.Fatalf("res = %+v err = %v", res, err)
+	}
+	if !quiescing.Load() || !fenced.Load() || announced.Load() {
+		t.Fatalf("quiescing=%v fenced=%v announced=%v", quiescing.Load(), fenced.Load(), announced.Load())
+	}
+	if _, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{}); !errors.Is(err, errPlannedSwitchRefused) {
+		t.Fatalf("a second switch: err = %v", err)
+	}
+}
+
+func TestPlannedSwitchFailedFenceKeepsWritesHeld(t *testing.T) {
+	var quiescing atomic.Bool
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
+		BeginQuiesce: func(context.Context, time.Time) error { quiescing.Store(true); return nil },
+		EndQuiesce:   func(context.Context) error { quiescing.Store(false); return nil },
+		FenceOldHub: func(context.Context, uint64, time.Time, string) error {
+			return errors.New("disk full")
+		},
+	}))
+	res, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{})
+	if err == nil || !res.TermRaised || !res.WritesHeld || !quiescing.Load() {
+		t.Fatalf("res = %+v err = %v quiescing = %v", res, err, quiescing.Load())
+	}
+}
+
+func TestPlannedSwitchFencesWhenTheCallerGoesAway(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	var fenceCtxErr error
+	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
+		RaiseTermAndActivate: func(context.Context, uint64) error { cancel(); return nil },
+		FenceOldHub: func(c context.Context, _ uint64, _ time.Time, _ string) error {
+			fenceCtxErr = c.Err()
+			return nil
+		},
+	}))
+	if _, err := coord.Execute(ctx, "admin", PlannedSwitchConfig{}); err != nil || fenceCtxErr != nil {
+		t.Fatalf("err = %v, fence context = %v", err, fenceCtxErr)
+	}
+}
+
+func TestPlannedSwitchWipeNeedsConfirmation(t *testing.T) {
+	api := plannedSwitchAPI{
+		coord: NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{})),
+		confirmWipe: func(context.Context, string) error {
+			t.Fatal("wiped without confirmation")
+			return nil
+		},
+	}
+	rec := httptest.NewRecorder()
+	api.wipe(rec, httptest.NewRequest(http.MethodPost, "/api/failover/planned-switch/confirm-wipe", strings.NewReader(`{}`)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 }

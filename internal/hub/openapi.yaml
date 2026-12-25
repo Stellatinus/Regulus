@@ -5687,6 +5687,7 @@ paths:
       tags: [nodes]
       summary: Status and measured write freeze of the planned active hub switch (#1094)
       responses:
+        "503": { description: The planned switch is not available on this hub. }
         "200":
           description: Planned switch status.
           content:
@@ -5701,6 +5702,17 @@ paths:
       x-regulus-tokens: false
       tags: [nodes]
       summary: Run a planned active hub switch with data (needs servers.manage + step-up)
+      description: No hub wires the switch yet (#1094), so every request answers 503 planned_switch_unavailable.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quiesce_window_seconds: { type: integer, description: "Default 5, at most 30." }
+                rollback_retention_seconds: { type: integer, description: "Default 86400." }
+                old_hub_role: { type: string, enum: [hub-redundant, agent] }
+                target_hub_id: { type: string, description: "If set, must be the paired redundant hub." }
       responses:
         "200":
           description: Planned switch completed.
@@ -5710,7 +5722,9 @@ paths:
                 type: object
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "400": { description: The request is not valid. }
         "409": { $ref: "#/components/responses/Conflict" }
+        "503": { description: The planned switch is not available on this hub. }
   /api/failover/planned-switch/confirm-wipe:
     post:
       x-regulus-permission: [servers.manage]
@@ -5718,6 +5732,15 @@ paths:
       x-regulus-tokens: false
       tags: [nodes]
       summary: Confirm wiping retained hub data on an old hub demoted to agent (needs servers.manage + step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, enum: [wipe] }
       responses:
         "200":
           description: Old hub data wiped.
@@ -5727,7 +5750,9 @@ paths:
                 type: object
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "400": { description: The request is not valid or not confirmed. }
         "409": { $ref: "#/components/responses/Conflict" }
+        "503": { description: The wipe is not available on this hub. }
   /api/roles:
     get:
       x-regulus-permission:
