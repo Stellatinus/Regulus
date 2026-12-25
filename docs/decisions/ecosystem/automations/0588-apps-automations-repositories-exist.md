@@ -4,7 +4,7 @@
 - **Issues:** #588
 - **Date:** 2026-11-30
 - **Principles:** ECO-1, UPD-8, ECO-4, UPD-6, ENG-1
-- **Contradicts:** ECO-1: `tools/autoctl` in Regulus-Automations still keeps a provisional copy of the validator while `Regulus` now provides `regulus automation check --json` (#1056, #476)
+- **Contradicts:** ECO-1: Regulus now provides `regulus automation check --json` (#1056, #476); `tools/autoctl` in Regulus-Automations still needs to switch to it from its provisional copy
 - **Moved from:** `docs/decisions.md`, "The apps and automations repositories exist (2026-11-30, #588)" (#990)
 
 **What happened.** Stellatinus/Regulus-Apps and Stellatinus/Regulus-Automations were created on 2026-11-29 with the structure of Regulus-Plugins (a directory per item, a tag per release, a signed index on GitHub Pages, `main` as the only long-lived branch). Nothing in them has run on GitHub, nothing is released and no hub reads either index. The pages that called them "proposed" were brought up to date: [Glossary](../../../glossary.md), [Apps](../../../apps.md), [Direction of 2026-11-26](../../../ui-and-apps-direction.md), [Dashboard](../../../dashboard.md) and [The plugin store](../../../plugins/store.md).
