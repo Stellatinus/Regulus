@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"strconv"
@@ -315,3 +316,15 @@ func tarball(t *testing.T, files map[string]string) []byte {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// The names are the ones appctl of Regulus-Apps writes in the index.
+func TestIndexAppVersionQuickDeployFields(t *testing.T) {
+	var v IndexAppVersion
+	raw := `{"version":"1.0.0","tested":"partial","tested_on":"2026-12-10","quick_deploy":false,"required_inputs":["base_url"]}`
+	if err := json.Unmarshal([]byte(raw), &v); err != nil {
+		t.Fatal(err)
+	}
+	if v.Tested != "partial" || v.TestedOn != "2026-12-10" || v.QuickDeploy || len(v.RequiredInputs) != 1 {
+		t.Fatalf("v = %+v", v)
+	}
+}
