@@ -38,11 +38,27 @@ type ConfirmChangeArgs struct {
 	ChangeID string `json:"change_id"`
 }
 
+// RevertArgs identifies a pending commit-confirmed change to revert and
+// optionally carries the replayable operation and parameters (#1299).
+type RevertArgs struct {
+	ChangeID string          `json:"change_id"`
+	Op       string          `json:"op,omitempty"`
+	Params   json.RawMessage `json:"params,omitempty"`
+}
+
 // Applier executes a named operation for a manager and optionally provides a
 // revert closure for LevelCommitConfirmed operations.
 type Applier interface {
 	Level(op string) (GuardLevel, bool)
 	Apply(ctx context.Context, managerID, op string, params json.RawMessage) (revertFn func(context.Context) error, err error)
+}
+
+// PlanApplier is an optional extension of Applier that returns a replayable
+// RevertPlan for LevelCommitConfirmed operations so the revert can be
+// persisted on disk and driven by the agent across restarts (#1299).
+type PlanApplier interface {
+	Applier
+	ApplyWithPlan(ctx context.Context, managerID, op string, params json.RawMessage) (RevertPlan, error)
 }
 
 // HelperConfig wires manager detection, backend confirmation, operation
@@ -51,6 +67,12 @@ type HelperConfig struct {
 	Registry *Registry
 	Applier  Applier
 	Commits  *CommitConfirmed
+	// Store persists pending RevertPlan locks on disk so Level 1/2/3 ops stay
+	// blocked across helper restarts (#1299).
+	Store *PendingStore
+	// AgentDriven, when true, returns the RevertPlan to the agent instead of
+	// holding the revert timer in the root helper process (#1299).
+	AgentDriven bool
 	// Log receives the outcome of every commit-confirmed change and every
 	// failed revert; nil means slog.Default(). It replaces Commits.OnEvent
 	// when that is nil.
@@ -76,6 +98,18 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 	}
 	if cfg.Commits == nil {
 		cfg.Commits = NewCommitConfirmed(DefaultRevertTimeout)
+	}
+	if cfg.Store != nil && cfg.Commits.Store == nil {
+		cfg.Commits.Store = cfg.Store
+	}
+	if cfg.Commits.Runner == nil && cfg.Applier != nil {
+		cfg.Commits.Runner = func(ctx context.Context, plan RevertPlan) error {
+			if _, ok := cfg.Applier.Level(plan.Op); !ok {
+				return fmt.Errorf("unknown manager revert op %q", plan.Op)
+			}
+			_, err := cfg.Applier.Apply(ctx, plan.Manager, plan.Op, plan.Params)
+			return err
+		}
 	}
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
@@ -146,9 +180,53 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 			if !ok {
 				return roothelper.ErrorResponse(roothelper.CodeUnknownOperation, fmt.Sprintf("unknown manager op %q", args.Op))
 			}
+			if lvl >= LevelNormal && cfg.Commits.HasPending(req.ID) {
+				return roothelper.ErrorResponse(roothelper.CodeBusy, ErrManagerBusy.Error(), "change_pending")
+			}
 			if lvl == LevelCommitConfirmed {
 				if args.ChangeID == "" {
 					return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "change_id is required for commit-confirmed operations")
+				}
+				if cfg.AgentDriven {
+					pa, hasPlan := cfg.Applier.(PlanApplier)
+					if !hasPlan {
+						return roothelper.ErrorResponse(roothelper.CodeOperationFailed, "manager applier does not provide a replayable revert plan")
+					}
+					plan, err := pa.ApplyWithPlan(ctx, req.ID, args.Op, args.Params)
+					if err != nil {
+						return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
+					}
+					now := cfg.Commits.now()
+					plan.Manager = req.ID
+					plan.ChangeID = args.ChangeID
+					if plan.CreatedAt.IsZero() {
+						plan.CreatedAt = now
+					}
+					if plan.Deadline.IsZero() {
+						plan.Deadline = now.Add(cfg.Commits.timeoutDuration())
+					}
+					if cfg.Store != nil {
+						if err := cfg.Store.Save(plan); err != nil {
+							return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
+						}
+					}
+					return roothelper.OKResponse(map[string]any{
+						"pending_confirm": true,
+						"change_id":       args.ChangeID,
+						"revert_plan":     plan,
+					})
+				}
+				if pa, hasPlan := cfg.Applier.(PlanApplier); hasPlan {
+					plan, err := cfg.Commits.BeginPlan(ctx, req.ID, args.ChangeID, func(cctx context.Context) (RevertPlan, error) {
+						return pa.ApplyWithPlan(cctx, req.ID, args.Op, args.Params)
+					})
+					if errors.Is(err, ErrManagerBusy) {
+						return roothelper.ErrorResponse(roothelper.CodeBusy, err.Error(), "change_pending")
+					}
+					if err != nil {
+						return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
+					}
+					return roothelper.OKResponse(map[string]any{"pending_confirm": true, "change_id": args.ChangeID, "revert_plan": plan})
 				}
 				var revertFn func(context.Context) error
 				revert := func(rctx context.Context) error {
@@ -193,6 +271,12 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 			if err := json.Unmarshal(req.Args, &args); err != nil || args.ChangeID == "" {
 				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "change_id is required")
 			}
+			if cfg.AgentDriven && cfg.Store != nil && req.ID != "" {
+				if err := cfg.Store.Delete(req.ID, args.ChangeID); err != nil {
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
+				}
+				return roothelper.OKResponse(map[string]any{"confirmed": args.ChangeID})
+			}
 			if err := cfg.Commits.Confirm(args.ChangeID); err != nil {
 				return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
 			}
@@ -204,9 +288,29 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 		Name:  OpManagerRevert,
 		Level: roothelper.LevelAdmin,
 		Handler: func(ctx context.Context, req roothelper.Request) roothelper.Response {
-			var args ConfirmChangeArgs
+			var args RevertArgs
 			if err := json.Unmarshal(req.Args, &args); err != nil || args.ChangeID == "" {
 				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "change_id is required")
+			}
+			if args.Op != "" {
+				if req.ID == "" {
+					return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "manager id is required")
+				}
+				if cfg.Applier == nil {
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, "manager applier not configured")
+				}
+				if _, ok := cfg.Applier.Level(args.Op); !ok {
+					return roothelper.ErrorResponse(roothelper.CodeUnknownOperation, fmt.Sprintf("unknown manager op %q", args.Op))
+				}
+				_, err := cfg.Applier.Apply(ctx, req.ID, args.Op, args.Params)
+				if cfg.Store != nil {
+					_ = cfg.Store.Delete(req.ID, args.ChangeID)
+				}
+				if err != nil {
+					cfg.Log.Error("the revert of a change failed: the change is still in place", "manager", req.ID, "change_id", args.ChangeID, "err", err)
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
+				}
+				return roothelper.OKResponse(map[string]any{"reverted": args.ChangeID})
 			}
 			if err := cfg.Commits.RevertNow(ctx, args.ChangeID); err != nil {
 				return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())

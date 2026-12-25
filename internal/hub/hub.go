@@ -300,6 +300,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		backupTick:      time.Minute,
 		restartDelay:    time.Second,
 	}
+	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
+		if ev.GetError() != "" && h.auth != nil {
+			h.auth.Record(context.Background(), "agent:"+agentID, "manager.revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId())
+		}
+	}
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
 	h.seen = newSeenRecorder(log, h.agents.agents, func(info AgentInfo, at time.Time) seenWrite {
