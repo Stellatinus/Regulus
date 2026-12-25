@@ -855,6 +855,10 @@ type Deps struct {
 	// and POST /api/failover/unstable/clear (#1088).
 	Failover         FailoverControl
 	FailoverDetector *FailoverDetector
+	// PlannedSwitch serves GET/POST /api/failover/planned-switch and
+	// POST /api/failover/planned-switch/confirm-wipe (#1094).
+	PlannedSwitch     *PlannedSwitchCoordinator
+	PlannedSwitchWipe func(ctx context.Context, actor string) error
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -1024,6 +1028,7 @@ func apiRoutes(d Deps) []route {
 	ab := appsBindAPI{ctrl: d.AppsBind}
 	au := automationsAPI{store: d.Automations, engine: d.AutomationEngine, stepUp: stepUp, audit: auditApps}
 	fo := failoverAPI{ctrl: d.Failover}
+	ps := plannedSwitchAPI{coord: d.PlannedSwitch, confirmWipe: d.PlannedSwitchWipe}
 	routes := []route{
 		{pattern: "GET /api/agents", handler: need(auth.PermServersRead, agentsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
@@ -1152,6 +1157,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/failover/status", handler: need(auth.PermSettingsView, http.HandlerFunc(fo.status))},
 		{pattern: "POST /api/failover/override", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(fo.override))))},
 		{pattern: "POST /api/failover/unstable/clear", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(fo.clearUnstable))))},
+		{pattern: "GET /api/failover/planned-switch", handler: need(auth.PermSettingsView, http.HandlerFunc(ps.status))},
+		{pattern: "POST /api/failover/planned-switch", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.start))))},
+		{pattern: "POST /api/failover/planned-switch/confirm-wipe", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.wipe))))},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {
