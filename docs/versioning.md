@@ -95,6 +95,8 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `Heartbeat.managers` (10, `ManagerState`) was added for the common managers contract (#409, #287) without a new protocol version, add-only (`UPD-2`): an older hub ignores it and an older agent never sends it (shown as "not reported"). Each `ManagerState` carries `manager`, `backend`, `version`, `state` (`absent`, `inactive`, `active`), `backend_changed`, and `previous_backend`. The unified root helper exposes the closed operations `manager.detect`, `manager.confirm_backend`, `manager.apply`, `manager.confirm`, and `manager.revert`.
 
+`AgentService.PublishNotification` was added for #729 without a new protocol version (add-only, `UPD-2`): an older hub answers `UNIMPLEMENTED`, and an older agent never calls it.
+
 ## When you change something
 
 1. Changing a `.proto` file: add fields, never reuse a number. Run `make proto` and `make proto-breaking`.

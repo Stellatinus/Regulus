@@ -185,6 +185,8 @@ type agentServer struct {
 	renew func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error)
 	// pairReplication exchanges a promotion token for delegation + replication certs (#1073).
 	pairReplication func(ctx context.Context, req *agentv1.PairReplicationRequest) (*agentv1.PairReplicationResponse, error)
+	// notifyRelay delivers notifications published by enrolled nodes (#729).
+	notifyRelay *NotificationRelay
 	// sshEnrolled, when set, stores the SSH access an agent handed over and
 	// returns the public key to confirm to it; sshOff is told that an agent
 	// reports its SSH access off (nodessh.go). Neither is called for an

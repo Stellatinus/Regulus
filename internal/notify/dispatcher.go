@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -129,6 +130,33 @@ func (d *Dispatcher) Send(m Message) {
 		return
 	}
 	d.enqueue(task{msg: m, id: newID()})
+}
+
+// SendToChannels delivers m only to the named channel IDs when channelIDs is
+// non-empty, or falls back to channels matching m.Event (#729).
+func (d *Dispatcher) SendToChannels(ctx context.Context, channelIDs []string, m Message) error {
+	if d.closed.Load() {
+		return nil
+	}
+	if len(channelIDs) == 0 {
+		d.Send(m)
+		return nil
+	}
+	channels, err := d.store.All(ctx)
+	if err != nil {
+		return err
+	}
+	want := make(map[string]struct{}, len(channelIDs))
+	for _, id := range channelIDs {
+		want[id] = struct{}{}
+	}
+	for _, c := range channels {
+		if _, ok := want[fmt.Sprint(c.ID)]; ok {
+			c := c
+			d.enqueue(task{msg: m, id: newID(), channel: &c})
+		}
+	}
+	return nil
 }
 
 func (d *Dispatcher) enqueue(t task) {

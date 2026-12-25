@@ -534,6 +534,23 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.initAutomationEngine()
 	h.appTokens = apps.NewTokenStore(db, store.Read)
 	h.appAPI = newAppAPIState()
+	relay := NewNotificationRelay(h.notifier)
+	relay.OnDrop = func(ctx context.Context, sourceType, sourceID, reason string) {
+		if h.auth != nil {
+			h.auth.Record(ctx, sourceType+":"+sourceID, "notify.relay_dropped", sourceID, "reason="+reason)
+		}
+	}
+	h.appAPI.onNotify = func(ctx context.Context, n AppNotification) error {
+		_, err := relay.Publish(ctx, RelayRequest{
+			SourceType: "app",
+			SourceID:   n.NodeID + "/" + n.AppID,
+			Title:      n.Title,
+			Body:       n.Body,
+			Severity:   n.Severity,
+		})
+		return err
+	}
+	h.agents.notifyRelay = relay
 	h.appTokens.OnChange(h.appAPI.purge)
 	// Only the relay uses this handler, so it needs no rule for plain HTTP.
 	appHandler := newAppAPIHandler(h.appTokens, h.appAPI, h.demoted.Load, nil)
