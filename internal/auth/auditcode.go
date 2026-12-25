@@ -75,6 +75,8 @@ const (
 	CodeAlertChannelTestFailed = "alert_channel_test_failed"
 	// CodeAlertDeliveryFailed is a message that gave up (#414): the channel, its kind and the attempts.
 	CodeAlertDeliveryFailed = "alert_delivery_failed" // channel, kind, attempts
+	// CodeNotifyRelayDropped is a relayed notification that was dropped (#729).
+	CodeNotifyRelayDropped = "notify_relay_dropped" // reason: denied, size_limit, rate_limit, no_channel or unavailable; count
 
 	// The SSH terminal (docs/node-access.md, "Revision of 2026-12-02"). Never
 	// content: who, which node, why it ended, how long and how many bytes.

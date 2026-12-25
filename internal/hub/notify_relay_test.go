@@ -67,7 +67,7 @@ func TestNotificationRelayAppAndNodeWithLimitsAndDrops(t *testing.T) {
 	}
 
 	var drops []string
-	relay.OnDrop = func(_ context.Context, sourceType, sourceID, reason string) {
+	relay.OnDrop = func(_ context.Context, sourceType, sourceID, reason string, _ int) {
 		drops = append(drops, sourceType+":"+sourceID+":"+reason)
 	}
 
@@ -152,5 +152,88 @@ func TestNotificationRelayAppAndNodeWithLimitsAndDrops(t *testing.T) {
 	}
 	if len(drops) != 3 {
 		t.Fatalf("expected 3 audited drops, got %v", drops)
+	}
+}
+
+func TestNotificationRelayNeedsAChannelThatTakesIt(t *testing.T) {
+	ctx := context.Background()
+	db, err := storage.OpenSQLite(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	store, err := notify.NewStore(db, []byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(name string, enabled bool, event string) string {
+		t.Helper()
+		ch, err := store.Create(ctx, notify.Channel{
+			Name: name, Kind: notify.KindNtfy, Enabled: enabled, Language: notify.LangEN, Events: []string{event},
+			Ntfy: &notify.NtfyConfig{Server: "https://ntfy.example.org", Topic: "regulus-relay-test-topic-01"},
+		}, "admin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(ch.ID)
+	}
+	off := add("off", false, notify.EventRelay)
+	alertsOnly := add("alerts", true, notify.EventAlerts)
+
+	disp := notify.NewDispatcher(store, slog.New(slog.NewTextHandler(io.Discard, nil))) // not run: nothing leaves the queue
+	relay := NewNotificationRelay(disp)
+	req := RelayRequest{SourceType: "node", SourceID: "node-1", Title: "t", Body: "b"}
+	refused := func(reason string) {
+		t.Helper()
+		res, err := relay.Publish(ctx, req)
+		if err == nil || res.Accepted || res.Reason != reason {
+			t.Fatalf("want %s, got %+v err=%v", reason, res, err)
+		}
+	}
+	refused("no_channel")
+	// Naming a channel does not get past its switch or its kinds of event.
+	relay.SourceChannels["node:node-1"] = []string{off, alertsOnly}
+	refused("no_channel")
+	delete(relay.SourceChannels, "node:node-1")
+
+	// A source cannot fill the queue the hub's own alerts use.
+	add("on", true, notify.EventRelay)
+	relay.RateLimit = notify.QueueSize
+	for range notify.QueueSize / 2 {
+		if res, err := relay.Publish(ctx, req); err != nil {
+			t.Fatalf("publish: %+v %v", res, err)
+		}
+	}
+	refused("unavailable")
+	if got := relay.Stats().DroppedUndone; got != 3 {
+		t.Fatalf("dropped = %d, want 3", got)
+	}
+}
+
+func TestNotificationRelayAuditsOncePerWindowAndForgetsIdleSources(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	relay := NewNotificationRelay(notify.NewDispatcher(nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
+	relay.Now = func() time.Time { return now }
+	var audited []int
+	relay.OnDrop = func(_ context.Context, _, _, _ string, dropped int) { audited = append(audited, dropped) }
+	huge := RelayRequest{SourceType: "node", SourceID: "node-1", Title: "t", Category: strings.Repeat("c", maxRelayInputBytes+1)}
+	for range 100 {
+		_, _ = relay.Publish(context.Background(), huge)
+	}
+	now = now.Add(2 * time.Minute)
+	_, _ = relay.Publish(context.Background(), huge)
+	if len(audited) != 2 || audited[0] != 1 || audited[1] != 100 {
+		t.Fatalf("audited = %v, want [1 100]", audited)
+	}
+
+	for i := range maxRelaySourceTracked {
+		relay.allowRate(fmt.Sprint(i))
+	}
+	if relay.allowRate("newcomer") {
+		t.Fatal("a newcomer over the cap was let in")
+	}
+	now = now.Add(2 * time.Minute)
+	if !relay.allowRate("newcomer") {
+		t.Fatal("idle sources still hold their places")
 	}
 }

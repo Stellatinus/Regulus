@@ -62,7 +62,9 @@ type Hub struct {
 	alerts *alerts.Engine
 	// notifier delivers the messages of the alerts by email and webhook
 	// (#414); notifyStore keeps its channels.
-	notifier    *notify.Dispatcher
+	notifier *notify.Dispatcher
+	// relay is the door apps and nodes publish notifications through (#729).
+	relay       *NotificationRelay
 	notifyOpts  []notify.Option
 	notifyStore *notify.Store
 	alertEvery  time.Duration
@@ -535,11 +537,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.appTokens = apps.NewTokenStore(db, store.Read)
 	h.appAPI = newAppAPIState()
 	relay := NewNotificationRelay(h.notifier)
-	relay.OnDrop = func(ctx context.Context, sourceType, sourceID, reason string) {
-		if h.auth != nil {
-			h.auth.Record(ctx, sourceType+":"+sourceID, "notify.relay_dropped", sourceID, "reason="+reason)
-		}
-	}
+	h.relay = relay
+	relay.OnDrop = h.recordRelayDrop
 	h.appAPI.onNotify = func(ctx context.Context, n AppNotification) error {
 		_, err := relay.Publish(ctx, RelayRequest{
 			SourceType: "app",

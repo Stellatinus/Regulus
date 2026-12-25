@@ -1438,6 +1438,6 @@ message PublishNotificationRequest {
 // dropped the node's notification (#729).
 message PublishNotificationResponse {
   bool accepted = 1;
-  string reason = 2; // "rate_limit", "size_limit", "denied", "unavailable", "" when accepted
+  string reason = 2; // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
   bool truncated = 3;
 }

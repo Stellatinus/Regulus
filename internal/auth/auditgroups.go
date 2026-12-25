@@ -35,7 +35,7 @@ var auditGroupRules = []auditGroupRule{
 	{AuditGroupAccounts, []string{"user_", "role_"}, nil},
 	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_wake_", "node_power_", "inventory_"}, nil},
 	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_wake_", "node_power_", "disk_"}, nil},
-	{AuditGroupPlugins, []string{"plugin_", "app_", "apps_", "automation_", "features_"}, nil},
+	{AuditGroupPlugins, []string{"plugin_", "app_", "apps_", "automation_", "features_", "notify_"}, nil},
 }
 
 // AuditGroups lists the groups in the order the dashboard offers them.

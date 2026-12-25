@@ -165,7 +165,7 @@ The maintainer decided on 2026-11-29 that an administrator can choose **which ap
 
 ### The app API of the hub (#1103)
 
-**What is missing first.** Nothing issues tokens yet: installing an app gives it no token and no certificate file, so **no app can call this API**. There is no agent-side client either: the hub accepts a relayed call, and no agent makes one. No screen shows what an app reports, notifications are delivered nowhere, and none of this has run on a real system.
+**What is missing first.** Nothing issues tokens yet: installing an app gives it no token and no certificate file, so **no app can call this API**. There is no agent-side client either: the hub accepts a relayed call, and no agent makes one. No screen shows what an app reports, and none of this has run on a real system.
 
 The calls are `POST /api/app/v1/<operation>` with `Authorization: Bearer rgl_app_…` and a JSON body:
 
@@ -173,7 +173,7 @@ The calls are `POST /api/app/v1/<operation>` with `Authorization: Bearer rgl_app
 |---|---|---|
 | `health` | `status` (`ok`, `degraded`, `unhealthy`), `message` | message cut at 512 bytes |
 | `logs` | `lines` (1 to 100) | body 16 KiB; a line cut at 1 KiB; 500 lines and 64 KiB kept per app, the oldest discarded |
-| `notifications` | `title`, `body`, `severity` (empty, `info`, `warning`, `critical`) | title cut at 200 bytes, body at 2 KiB. **Answers 503**: no delivery exists |
+| `notifications` | `title`, `body`, `severity` (empty, `info`, `warning`, `critical`) | title cut at 200 bytes, body at 2 KiB; delivered through the [notification relay](notifications.md#the-notification-relay-729): 20 a minute per app, `429` over it, `503` when no channel takes relayed notifications |
 | `events` | `kind` (at most 64 bytes), `message` | message cut at 1 KiB; 200 events and 64 KiB kept per app |
 
 - A cut is on a character boundary and the answer says it (`truncated`, or `truncated_lines` and `discarded` for logs).

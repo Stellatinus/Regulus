@@ -22,7 +22,7 @@ const RULES: readonly [AuditGroup, RegExp][] = [
   ["nodes", /^(agent_|agents_|enroll_|update_|alert_|terminal_|node_ssh_|node_restart_|node_shutdown_|node_wake_|node_power_|disk_)/],
   // Plugins (the store), apps (Docker and the apps on the hub) and, later,
   // automations.
-  ["plugins", /^(plugin_|app_|apps_|automation_|features_)/],
+  ["plugins", /^(plugin_|app_|apps_|automation_|features_|notify_)/],
 ];
 
 // auditGroup is the group of an event.
