@@ -332,9 +332,10 @@ This first resolved the first item of #113 as "Docker or Podman"; the container 
 
 **Limits of the common contract as built (#409).** To be closed before the first backend that can change something:
 
-- **The revert runs in the root helper, not on the agent**, and its pending changes are **kept in memory only**. A restart, crash or update of the helper inside the 60 seconds loses the revert, and the change stays in place. Guard 2 above is not met yet.
 - **The confirmed backends are kept in memory only** and nothing loads them from the hub. After a restart of the helper no backend is confirmed, so `backend_changed` refuses nothing until one is confirmed again.
-- **A revert that fails is not retried**: it is written in the helper's log (journal) and the change stays.
+- **A revert that ran and failed is not retried**: the change stays, the journal has it, and the hub logs it and writes it in the audit log. A revert the agent could not deliver to the helper is tried again ([1299](decisions/ecosystem/managers/1299-managers-commit-confirmed-on-agent.md)).
+- **No command reaches the revert yet**: no hub command applies or confirms a manager change; it comes with the first backend that can change something.
+- **A report that waits for the hub is kept in the agent's memory**: a restart of the agent before the connection is back loses the report (not the revert).
 - **Nothing reports or shows the state**: no agent fills `Heartbeat.managers` and the hub does not read it.
 
 Milestones: the model, the apps, the container manager and the three managers named by the maintainer (firewall, VPN, wake) are in **M6**, because they define how plugins are used and need #261 (what a plugin can do) first. The other managers have no milestone yet.
