@@ -300,6 +300,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		backupTick:      time.Minute,
 		restartDelay:    time.Second,
 	}
+	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
+		if ev.GetError() != "" && h.auth != nil {
+			h.auth.Record(context.Background(), "agent:"+agentID, "manager_revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId())
+		}
+	}
 	h.agents.protection = newProtectionStore(db)
 	// Presence is written by a goroutine of its own, never on the agent's
 	// handshake (see seen.go).
@@ -772,9 +777,12 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 	go func() {
 		defer close(done)
 		err := agent.Run(agentCtx, conn, agent.Options{
-			Version: h.version,
-			ID:      BuiltinAgentID,
-			Log:     h.log.With("component", "builtin-agent"),
+			// The hub's own server reverts unconfirmed changes too (#1299).
+			// StateDir stays unset: the rest of it is for remote agents.
+			ManagerReverts: agent.NewManagerRevertRunner(filepath.Join(h.cfg.DataDir, "manager-reverts"), "", 0),
+			Version:        h.version,
+			ID:             BuiltinAgentID,
+			Log:            h.log.With("component", "builtin-agent"),
 			// `regulus node-access enable` on the hub's own machine leaves
 			// its handoff file in the hub's data directory.
 			SSHHandoffDir: h.cfg.DataDir,
@@ -859,6 +867,10 @@ type Deps struct {
 	// and POST /api/failover/unstable/clear (#1088).
 	Failover         FailoverControl
 	FailoverDetector *FailoverDetector
+	// PlannedSwitch serves GET/POST /api/failover/planned-switch and
+	// POST /api/failover/planned-switch/confirm-wipe (#1094).
+	PlannedSwitch     *PlannedSwitchCoordinator
+	PlannedSwitchWipe func(ctx context.Context, actor string) error
 	// Plugins reports the hub's own plugins. May be nil: GET /api/plugins then
 	// shows the hub's plugins as off.
 	Plugins PluginSource
@@ -1028,6 +1040,7 @@ func apiRoutes(d Deps) []route {
 	ab := appsBindAPI{ctrl: d.AppsBind}
 	au := automationsAPI{store: d.Automations, engine: d.AutomationEngine, stepUp: stepUp, audit: auditApps}
 	fo := failoverAPI{ctrl: d.Failover}
+	ps := plannedSwitchAPI{coord: d.PlannedSwitch, confirmWipe: d.PlannedSwitchWipe}
 	routes := []route{
 		{pattern: "GET /api/agents", handler: need(auth.PermServersRead, agentsHandler(d.Agents))},
 		{pattern: "GET /api/agents/{id}", handler: need(auth.PermServersRead, agentGetHandler(d.Agents))},
@@ -1156,6 +1169,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/failover/status", handler: need(auth.PermSettingsView, http.HandlerFunc(fo.status))},
 		{pattern: "POST /api/failover/override", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(fo.override))))},
 		{pattern: "POST /api/failover/unstable/clear", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(fo.clearUnstable))))},
+		{pattern: "GET /api/failover/planned-switch", handler: need(auth.PermSettingsView, http.HandlerFunc(ps.status))},
+		{pattern: "POST /api/failover/planned-switch", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.start))))},
+		{pattern: "POST /api/failover/planned-switch/confirm-wipe", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.wipe))))},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {

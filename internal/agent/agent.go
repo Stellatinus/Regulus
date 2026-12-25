@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"math/rand/v2"
+	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -124,6 +125,11 @@ type Options struct {
 	// PinnedCAFingerprint is the SHA-256 fingerprint of the cluster root CA,
 	// used to verify signed hub announcements and delegation revocations.
 	PinnedCAFingerprint string
+	// ManagerReverts drives commit-confirmed reverts on the agent and persists
+	// pending reverts across restarts (#1299). When nil and StateDir is set, a
+	// default runner backed by StateDir/manager-reverts is created.
+	ManagerReverts      *ManagerRevertRunner
+	ManagerRevertSocket string
 	// Protection turns on detection of the five protection managers (#762).
 	Protection ProtectionOptions
 }
@@ -216,6 +222,8 @@ type agent struct {
 	diskUsageMu      sync.Mutex
 	diskUsageCur     *agentv1.DiskUsageReport
 	diskUsageChanged chan struct{}
+
+	managerReverts *ManagerRevertRunner
 }
 
 // stableAfter is how long a connection must have lasted for the next retry to
@@ -260,6 +268,17 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 		smartChanged:     make(chan struct{}, 1),
 		diskUsageChanged: make(chan struct{}, 1),
 		offline:          make(chan struct{}, 1),
+		managerReverts:   opts.ManagerReverts,
+	}
+	if a.managerReverts == nil && opts.StateDir != "" {
+		a.managerReverts = NewManagerRevertRunner(filepath.Join(opts.StateDir, "manager-reverts"), opts.ManagerRevertSocket, 0)
+	}
+	if a.managerReverts != nil {
+		go func() {
+			if err := a.managerReverts.Recover(ctx); err != nil {
+				a.log.Error("manager commit-confirmed revert recovery failed", "err", err)
+			}
+		}()
 	}
 	a.replay.max = opts.ReplayRing
 	if a.replay.max == 0 {
@@ -605,6 +624,11 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			}
 			if len(backlog) == 0 {
 				replayTick = nil
+			}
+		case ev := <-a.revertEventsChan():
+			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{ManagerRevert: ev}}); err != nil {
+				a.managerReverts.enqueue(ev) // for the next connection
+				return true, sendErr(err)
 			}
 		case msg := <-msgs:
 			if rev := msg.GetRevocation(); rev != nil {
