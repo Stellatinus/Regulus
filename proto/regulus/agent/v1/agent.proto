@@ -200,6 +200,9 @@ message AgentMessage {
     // an older hub ignores it, and an older agent never sends it, which the
     // hub shows as "not reported".
     DiskUsageReport disk_usage = 12;
+    // Outcome of an agent-driven commit-confirmed revert (#1299). Added
+    // add-only (UPD-2): an older hub ignores it.
+    ManagerRevertEvent manager_revert = 13;
   }
 }
 
@@ -764,6 +767,16 @@ message ManagerState {
   string state = 4; // "absent", "inactive", "active"
   bool backend_changed = 5;
   string previous_backend = 6;
+}
+
+// ManagerRevertEvent reports the outcome of an agent-driven commit-confirmed
+// revert (#1299). A failed revert leaves the change in place and is surfaced on
+// the hub.
+message ManagerRevertEvent {
+  string manager = 1;
+  string change_id = 2;
+  string outcome = 3; // "confirmed", "reverted_manual", "reverted_timeout", "revert_failed"
+  string error = 4;
 }
 
 // OsReleaseState says whether the node can check for a newer release of its

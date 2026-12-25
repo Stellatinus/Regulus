@@ -212,6 +212,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.inventory_refresh": "esito: {outcome}",
   "users.perm.inventory.system":
     "Vedere l'inventario completo di un server: rete e porte in ascolto, hardware, driver, account e gruppi locali, pacchetti, servizi e impostazioni; e chiederne uno nuovo",
+  "users.event.manager_revert_failed": "ripristino di una modifica di sistema non riuscito",
   "users.event.node_ssh_enabled": "accesso SSH attivato su un server",
   "users.event.node_ssh_disabled": "accesso SSH disattivato su un server",
   "users.event.agent_enroll_failed": "iscrizione del server non riuscita",

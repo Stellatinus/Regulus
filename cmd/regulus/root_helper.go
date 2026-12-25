@@ -132,7 +132,9 @@ func runRootHelper(args []string) int {
 		},
 	})
 	managers.RegisterHelperOps(srv, managers.HelperConfig{
-		Log: slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		Store:       managers.NewPendingStore(filepath.Join(*stateDir, "managers")),
+		AgentDriven: true,
+		Log:         slog.New(slog.NewTextHandler(os.Stderr, nil)),
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
