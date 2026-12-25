@@ -1,15 +1,18 @@
 package apps
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"reflect"
+	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"time"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -21,17 +24,91 @@ const ProfileFormatVersion = 1
 
 const maxProfileBytes = 256 << 10 // ENG-6
 
-// SettingSpec describes one setting of an app version by setting id (#907).
+// Setting types of settings.yaml (Regulus-Apps, docs/app-settings.md).
+const (
+	SettingString = "string"
+	SettingNumber = "number"
+	SettingBool   = "bool"
+	SettingChoice = "choice"
+	SettingPath   = "path"
+	SettingSecret = "secret"
+)
+
+// Modes of a secret setting. A generated secret is made by Regulus and is
+// never asked for.
+const (
+	SecretGenerated = "generated"
+	SecretTyped     = "typed"
+	SecretOptional  = "optional"
+)
+
+// SettingSpec describes one setting of an app version by setting id, as the
+// signed apps index carries it (#907). Fields not used here are ignored.
 type SettingSpec struct {
-	ID            string   `json:"id" yaml:"id"`
-	Type          string   `json:"type" yaml:"type"` // string, bool, int, port, path, select, secret
-	Default       any      `json:"default,omitempty" yaml:"default,omitempty"`
-	Secret        bool     `json:"secret,omitempty" yaml:"secret,omitempty"`
-	Required      bool     `json:"required,omitempty" yaml:"required,omitempty"`
-	HostPath      bool     `json:"host_path,omitempty" yaml:"host_path,omitempty"`
-	AssignedPort  bool     `json:"assigned_port,omitempty" yaml:"assigned_port,omitempty"`
-	ValidateRegex string   `json:"validate,omitempty" yaml:"validate,omitempty"`
-	Options       []string `json:"options,omitempty" yaml:"options,omitempty"`
+	ID       string           `json:"id" yaml:"id"`
+	Type     string           `json:"type" yaml:"type"`
+	Default  any              `json:"default,omitempty" yaml:"default,omitempty"`
+	Secret   string           `json:"secret,omitempty" yaml:"secret,omitempty"`
+	Required bool             `json:"required,omitempty" yaml:"required,omitempty"`
+	Validate *SettingValidate `json:"validate,omitempty" yaml:"validate,omitempty"`
+	Choices  []ChoiceSpec     `json:"choices,omitempty" yaml:"choices,omitempty"`
+	Target   *SettingTarget   `json:"target,omitempty" yaml:"target,omitempty"`
+}
+
+// SettingValidate is the validation rule of a setting.
+type SettingValidate struct {
+	Pattern   string   `json:"pattern,omitempty" yaml:"pattern,omitempty"`
+	MaxLength int      `json:"max_length,omitempty" yaml:"max_length,omitempty"`
+	Min       *float64 `json:"min,omitempty" yaml:"min,omitempty"`
+	Max       *float64 `json:"max,omitempty" yaml:"max,omitempty"`
+}
+
+// ChoiceSpec is one value of a choice setting.
+type ChoiceSpec struct {
+	Value string `json:"value" yaml:"value"`
+}
+
+// SettingTarget is where an answer goes; only the host port matters here.
+type SettingTarget struct {
+	Port *SettingPort `json:"port,omitempty" yaml:"port,omitempty"`
+}
+
+// SettingPort is the container port whose host port a setting chooses.
+type SettingPort struct {
+	Service   string `json:"service" yaml:"service"`
+	Container int    `json:"container" yaml:"container"`
+}
+
+func (s SettingSpec) isSecret() bool { return s.Type == SettingSecret || s.Secret != "" }
+
+// portable says whether an answer may leave the node it was given on: never a
+// secret, a path or a host port (quick-deploy.md), and never a type this
+// version does not know (SEC-1).
+func (s SettingSpec) portable() bool {
+	if s.isSecret() || (s.Target != nil && s.Target.Port != nil) {
+		return false
+	}
+	switch s.Type {
+	case SettingString, SettingNumber, SettingBool, SettingChoice:
+		return true
+	}
+	return false
+}
+
+func settingsByID(specs []SettingSpec) map[string]SettingSpec {
+	m := make(map[string]SettingSpec, len(specs))
+	for _, s := range specs {
+		m[s.ID] = s
+	}
+	return m
+}
+
+// sameValue compares two answers as their JSON form, so that the same number
+// read from YAML (int) and from JSON (float64) is equal.
+func sameValue(a, b any) bool {
+	x, errA := json.Marshal(a)
+	y, errB := json.Marshal(b)
+	return errA == nil && errB == nil && bytes.Equal(x, y)
 }
 
 // AppProfile is a portable, secret-free, node-free export of an installed
@@ -84,12 +161,11 @@ func ParseProfile(data []byte) (AppProfile, error) {
 }
 
 // ExportProfile builds a portable AppProfile from stored install answers by
-// setting id, stripping secrets, host paths, node details, and assigned ports (#907).
+// setting id (#907). Only answers whose setting is known and portable are
+// exported: a secret, a path, a host port, a node detail or an id the specs do
+// not describe never leaves (SEC-1, SEC-6).
 func ExportProfile(appID, version string, answers map[string]any, secretIDs []string, specs []SettingSpec) AppProfile {
-	specByID := make(map[string]SettingSpec, len(specs))
-	for _, s := range specs {
-		specByID[s.ID] = s
-	}
+	specByID := settingsByID(specs)
 	secretsSet := map[string]bool{}
 	for _, id := range secretIDs {
 		if id != "" {
@@ -100,22 +176,23 @@ func ExportProfile(appID, version string, answers map[string]any, secretIDs []st
 	outAnswers := map[string]any{}
 	for id, val := range answers {
 		sp, known := specByID[id]
-		if known {
-			if sp.Secret || sp.Type == "secret" {
-				secretsSet[id] = true
-				continue
-			}
-			if sp.HostPath || sp.Type == "path" || sp.AssignedPort {
-				continue
-			}
-			if sp.Default != nil && reflect.DeepEqual(sp.Default, val) {
-				continue
-			}
+		if known && sp.isSecret() {
+			secretsSet[id] = true
+		}
+		if !known || secretsSet[id] || !sp.portable() {
+			continue
+		}
+		if sp.Default != nil && sameValue(sp.Default, val) {
+			continue
 		}
 		outAnswers[id] = val
 	}
 	secrets := make([]string, 0, len(secretsSet))
 	for id := range secretsSet {
+		// A new install generates its own.
+		if specByID[id].Secret == SecretGenerated {
+			continue
+		}
 		secrets = append(secrets, id)
 	}
 	sort.Strings(secrets)
@@ -138,14 +215,8 @@ func ApplyProfile(p AppProfile, targetApp, targetVersion string, targetSettings 
 		return ApplyProfilePlan{}, fmt.Errorf("profile is for app %q, not %q", p.App, targetApp)
 	}
 
-	targetByID := make(map[string]SettingSpec, len(targetSettings))
-	for _, s := range targetSettings {
-		targetByID[s.ID] = s
-	}
-	prevByID := make(map[string]SettingSpec, len(previousSpecs))
-	for _, s := range previousSpecs {
-		prevByID[s.ID] = s
-	}
+	targetByID := settingsByID(targetSettings)
+	prevByID := settingsByID(previousSpecs)
 
 	plan := ApplyProfilePlan{
 		App:             p.App,
@@ -166,34 +237,40 @@ func ApplyProfile(p AppProfile, targetApp, targetVersion string, targetSettings 
 			plan.IgnoredIDs = append(plan.IgnoredIDs, id)
 			continue
 		}
-		if sp.Secret || sp.Type == "secret" {
+		if sp.isSecret() {
+			// A value of a secret is never taken from a profile.
 			secretsSet[id] = true
 			continue
 		}
-		if sp.HostPath || sp.Type == "path" || sp.AssignedPort {
-			plan.AskAgainIDs = append(plan.AskAgainIDs, id)
-			continue
-		}
-		if !validSettingValue(sp, val) {
+		if !sp.portable() || !validSettingValue(sp, val) {
 			plan.AskAgainIDs = append(plan.AskAgainIDs, id)
 			continue
 		}
 		plan.ResolvedAnswers[id] = val
-		if prev, hadPrev := prevByID[id]; hadPrev && !reflect.DeepEqual(prev.Default, sp.Default) {
-			plan.ChangedDefaults = append(plan.ChangedDefaults, DefaultChange{
-				SettingID:   id,
-				ChosenValue: val,
-				NewDefault:  sp.Default,
-			})
-		}
 	}
 
 	for _, sp := range targetSettings {
-		if sp.Secret || sp.Type == "secret" {
-			if sp.Required || secretsSet[sp.ID] {
+		if sp.isSecret() {
+			switch {
+			case sp.Secret == SecretGenerated:
+				delete(secretsSet, sp.ID)
+			case sp.Secret == SecretTyped || sp.Required:
 				secretsSet[sp.ID] = true
 			}
 			continue
+		}
+		// A profile holds only what differed from the default, so a changed
+		// default is shown also for a setting it does not name.
+		if prev, had := prevByID[sp.ID]; had && !sameValue(prev.Default, sp.Default) {
+			chosen, ok := plan.ResolvedAnswers[sp.ID]
+			if !ok {
+				chosen = prev.Default
+			}
+			plan.ChangedDefaults = append(plan.ChangedDefaults, DefaultChange{
+				SettingID:   sp.ID,
+				ChosenValue: chosen,
+				NewDefault:  sp.Default,
+			})
 		}
 		if sp.Required {
 			if _, ok := plan.ResolvedAnswers[sp.ID]; !ok && sp.Default == nil {
@@ -215,30 +292,52 @@ func ApplyProfile(p AppProfile, targetApp, targetVersion string, targetSettings 
 	return plan, nil
 }
 
+// validSettingValue checks a value against the type and the rule of its
+// setting. An unknown type accepts nothing (SEC-1).
 func validSettingValue(sp SettingSpec, val any) bool {
-	if len(sp.Options) > 0 {
-		s := fmt.Sprint(val)
-		found := false
-		for _, o := range sp.Options {
-			if o == s {
-				found = true
-				break
-			}
-		}
-		if !found {
-			return false
-		}
+	rule := sp.Validate
+	if rule == nil {
+		rule = &SettingValidate{}
 	}
-	if sp.ValidateRegex != "" {
-		re, err := regexp.Compile(sp.ValidateRegex)
-		if err != nil {
+	switch sp.Type {
+	case SettingBool:
+		_, ok := val.(bool)
+		return ok
+	case SettingNumber:
+		n, ok := number(val)
+		return ok && (rule.Min == nil || n >= *rule.Min) && (rule.Max == nil || n <= *rule.Max)
+	case SettingChoice:
+		s, ok := val.(string)
+		return ok && slices.ContainsFunc(sp.Choices, func(c ChoiceSpec) bool { return c.Value == s })
+	case SettingString, SettingPath:
+		s, ok := val.(string)
+		if !ok || (rule.MaxLength > 0 && utf8.RuneCountInString(s) > rule.MaxLength) {
 			return false
 		}
-		if !re.MatchString(fmt.Sprint(val)) {
-			return false
+		if rule.Pattern == "" {
+			return true
 		}
+		re, err := regexp.Compile(rule.Pattern)
+		return err == nil && re.MatchString(s)
 	}
-	return true
+	return false
+}
+
+func number(val any) (float64, bool) {
+	var n float64
+	switch v := val.(type) {
+	case int:
+		n = float64(v)
+	case int64:
+		n = float64(v)
+	case uint64:
+		n = float64(v)
+	case float64:
+		n = v
+	default:
+		return 0, false
+	}
+	return n, !math.IsNaN(n) && !math.IsInf(n, 0)
 }
 
 // AnswerStore persists per-installation answers keyed by setting id in the
@@ -256,23 +355,40 @@ func NewAnswerStore(db *sql.DB) *AnswerStore {
 	}
 }
 
-// Save stores answers by setting id for (nodeID, appID) at version.
-func (s *AnswerStore) Save(ctx context.Context, nodeID, appID, version string, answers map[string]any, secretIDs []string) error {
+// Save stores answers by setting id for (nodeID, appID) at version. specs are
+// the settings of that version. The value of a secret is never stored, only its
+// id (SEC-6); an id the specs do not describe, or a value they refuse, stores
+// nothing. Errors name ids, never values.
+func (s *AnswerStore) Save(ctx context.Context, nodeID, appID, version string, answers map[string]any, specs []SettingSpec) error {
 	if s == nil || s.db == nil {
 		return errors.New("answer store not configured")
 	}
 	if nodeID == "" || appID == "" || version == "" {
 		return errors.New("node_id, app_id and version are required")
 	}
-	if answers == nil {
-		answers = map[string]any{}
+	specByID := settingsByID(specs)
+	kept := map[string]any{}
+	secretIDs := []string{}
+	for id, val := range answers {
+		sp, known := specByID[id]
+		switch {
+		case !known:
+			return fmt.Errorf("%s %s has no setting %q", appID, version, id)
+		case sp.isSecret():
+			secretIDs = append(secretIDs, id)
+		case !validSettingValue(sp, val):
+			return fmt.Errorf("the answer to setting %q is not valid", id)
+		default:
+			kept[id] = val
+		}
 	}
-	if secretIDs == nil {
-		secretIDs = []string{}
-	}
-	ansJSON, err := json.Marshal(answers)
+	sort.Strings(secretIDs)
+	ansJSON, err := json.Marshal(kept)
 	if err != nil {
 		return err
+	}
+	if len(ansJSON) > maxProfileBytes {
+		return fmt.Errorf("the answers exceed %d bytes", maxProfileBytes)
 	}
 	secJSON, err := json.Marshal(secretIDs)
 	if err != nil {

@@ -102,20 +102,20 @@ type AppNodesSummaryJSON struct {
 // architecture: a manifest is text and the program is the image, pulled by
 // digest.
 type IndexAppVersion struct {
-	Version     string           `json:"version"`
-	Channel     string           `json:"channel"`
-	ReleasedAt  string           `json:"released_at"`
-	Regulus     string           `json:"regulus"`
-	Images      []string         `json:"images"`
-	Permissions []string         `json:"permissions"`
-	Artifact    AppArtifact      `json:"artifact"`
+	Version        string           `json:"version"`
+	Channel        string           `json:"channel"`
+	ReleasedAt     string           `json:"released_at"`
+	Regulus        string           `json:"regulus"`
+	Images         []string         `json:"images"`
+	Permissions    []string         `json:"permissions"`
+	Artifact       AppArtifact      `json:"artifact"`
 	Yanked         bool             `json:"yanked"`
 	YankReason     string           `json:"yank_reason,omitempty"`
 	Update         *AppUpdatePolicy `json:"update,omitempty"`
 	QuickDeploy    bool             `json:"quick_deploy,omitempty"`
 	RequiredInputs []string         `json:"required_inputs,omitempty"`
 	Tested         string           `json:"tested,omitempty"`
-	TestedAt       string           `json:"tested_at,omitempty"`
+	TestedOn       string           `json:"tested_on,omitempty"`
 }
 
 // AppArtifact is the package of an app version.
@@ -181,7 +181,7 @@ type AppVersionJSON struct {
 	QuickDeploy        bool             `json:"quick_deploy"`
 	RequiredInputs     []string         `json:"required_inputs"`
 	Tested             string           `json:"tested,omitempty"`
-	TestedAt           string           `json:"tested_at,omitempty"`
+	TestedOn           string           `json:"tested_on,omitempty"`
 	NotTestedNotice    bool             `json:"not_tested_by_project"`
 }
 
@@ -252,7 +252,7 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 				Compatible: ok && !v.Yanked, IncompatibleReason: why, Yanked: v.Yanked,
 				Images: nonNilS(v.Images), Permissions: nonNilS(v.Permissions), Update: v.Update,
 				QuickDeploy: v.QuickDeploy, RequiredInputs: nonNilS(v.RequiredInputs),
-				Tested: v.Tested, TestedAt: v.TestedAt,
+				Tested: v.Tested, TestedOn: v.TestedOn,
 				NotTestedNotice: v.Tested != "pass",
 			}
 			if v.Yanked && why == "" {

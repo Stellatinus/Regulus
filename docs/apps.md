@@ -246,6 +246,8 @@ An agent of the previous release does not report apps and answers the command "u
 - **The blue notice.** The Apps section lists, in a blue box, the machines where Docker (or Compose) is not installed and says no app can be installed there until it is, naming the package (`docker.io`) and the Compose fallback; a machine that has not reported is listed apart as *not known yet*. Each name opens that machine's install step (it selects the machine in the *Server* list); the install dialog lists the same packages before it asks for the password.
 - **Apps are a section, not a card** (#794): a title with a count pill and, under it, one card per installed app, like Plugins; the Docker box, *Add a custom app* and the *Server* list are the section's head and notice.
 
+**Answers and profiles (#907, partly built).** The store reads `quick_deploy`, `required_inputs`, `tested` and `tested_on` of the signed index. `internal/apps` can keep the answers of an install by setting id (never the value of a secret) and export and apply a profile; the install lifecycle does not use it yet, and there is no API or screen ([decision](decisions/ecosystem/apps/0907-app-answers-by-setting-id-and-profiles.md)).
+
 **Not in this slice**, and designed in issues: networks shared between apps (#744), port conflicts and assignment (#745), the dynamic settings form drawn from `settings.yaml` (#746), other requirements and dependencies (#747), edit, import and secrets for custom apps (#749), the firewall and the reverse proxy, and moving an app between nodes (#733). Verified only by tests against a fake runtime, fake Sigstore verifier, and in-process agent/hub fixtures, not on a real Docker or a real remote node: see #741, #742 and #755.
 
 ## Automated apps (#810)
