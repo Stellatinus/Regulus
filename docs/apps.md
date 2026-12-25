@@ -165,7 +165,7 @@ The maintainer decided on 2026-11-29 that an administrator can choose **which ap
 
 ### The app API of the hub (#1103)
 
-**What is missing first.** Nothing issues tokens yet: installing an app gives it no token and no certificate file, so **no app can call this API**. There is no agent-side client either: the hub accepts a relayed call, and no agent makes one. No screen shows what an app reports, notifications are delivered nowhere, and none of this has run on a real system.
+**What is missing first.** Nothing issues tokens yet: installing an app gives it no token and no certificate file, so **no app can call this API**. There is no agent-side client either: the hub accepts a relayed call, and no agent makes one. No screen shows what an app reports, and none of this has run on a real system.
 
 The calls are `POST /api/app/v1/<operation>` with `Authorization: Bearer rgl_app_…` and a JSON body:
 
@@ -173,7 +173,7 @@ The calls are `POST /api/app/v1/<operation>` with `Authorization: Bearer rgl_app
 |---|---|---|
 | `health` | `status` (`ok`, `degraded`, `unhealthy`), `message` | message cut at 512 bytes |
 | `logs` | `lines` (1 to 100) | body 16 KiB; a line cut at 1 KiB; 500 lines and 64 KiB kept per app, the oldest discarded |
-| `notifications` | `title`, `body`, `severity` (empty, `info`, `warning`, `critical`) | title cut at 200 bytes, body at 2 KiB. **Answers 503**: no delivery exists |
+| `notifications` | `title`, `body`, `severity` (empty, `info`, `warning`, `critical`) | title cut at 200 bytes, body at 2 KiB; delivered through the [notification relay](notifications.md#the-notification-relay-729): 20 a minute per app, `429` over it, `503` when no channel takes relayed notifications |
 | `events` | `kind` (at most 64 bytes), `message` | message cut at 1 KiB; 200 events and 64 KiB kept per app |
 
 - A cut is on a character boundary and the answer says it (`truncated`, or `truncated_lines` and `discarded` for logs).
@@ -245,6 +245,8 @@ An agent of the previous release does not report apps and answers the command "u
 - **`GET /api/apps/runtimes`** (needs `apps.manage`) gives the runtime of the hub's machine and of every connected node in one answer (`id`, `known`, `runtime`, `reported_at`, `runtime_op`), from what each reported; it wakes no helper. A node that is not connected is not listed.
 - **The blue notice.** The Apps section lists, in a blue box, the machines where Docker (or Compose) is not installed and says no app can be installed there until it is, naming the package (`docker.io`) and the Compose fallback; a machine that has not reported is listed apart as *not known yet*. Each name opens that machine's install step (it selects the machine in the *Server* list); the install dialog lists the same packages before it asks for the password.
 - **Apps are a section, not a card** (#794): a title with a count pill and, under it, one card per installed app, like Plugins; the Docker box, *Add a custom app* and the *Server* list are the section's head and notice.
+
+**Answers and profiles (#907, partly built).** The store reads `quick_deploy`, `required_inputs`, `tested` and `tested_on` of the signed index. `internal/apps` can keep the answers of an install by setting id (never the value of a secret) and export and apply a profile; the install lifecycle does not use it yet, and there is no API or screen ([decision](decisions/ecosystem/apps/0907-app-answers-by-setting-id-and-profiles.md)).
 
 **Not in this slice**, and designed in issues: networks shared between apps (#744), port conflicts and assignment (#745), the dynamic settings form drawn from `settings.yaml` (#746), other requirements and dependencies (#747), edit, import and secrets for custom apps (#749), the firewall and the reverse proxy, and moving an app between nodes (#733). Verified only by tests against a fake runtime, fake Sigstore verifier, and in-process agent/hub fixtures, not on a real Docker or a real remote node: see #741, #742 and #755.
 

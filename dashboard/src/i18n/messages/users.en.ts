@@ -208,6 +208,7 @@ export const users = {
   "users.detail.code.inventory_refresh": "result: {outcome}",
   "users.perm.inventory.system":
     "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one",
+  "users.event.manager_revert_failed": "undo of a system change failed",
   "users.event.node_ssh_enabled": "SSH access turned on at a server",
   "users.event.node_ssh_disabled": "SSH access turned off at a server",
   "users.event.agent_enroll_failed": "server enrollment failed",
@@ -239,6 +240,7 @@ export const users = {
   "users.event.alert_rule_changed": "alert rule changed",
   "users.event.alert_channel_changed": "alert channel changed",
   "users.event.alert_delivery_failed": "alert delivery failed",
+  "users.event.notify_relay_dropped": "notifications dropped",
   "users.event.backup_restored": "restored from a backup",
   "users.event.api_token_auth_failed": "API token check failed",
   "users.event.api_token_changed": "API token changed",
@@ -441,6 +443,7 @@ export const users = {
   "users.alertSeverity.critical": "critical",
   "users.alertOn": "yes",
   "users.alertOff": "no",
+  "users.detail.code.notify_relay_dropped": "{count} notification(s) from an app or a node dropped ({reason})",
   "users.detail.code.alert_delivery_failed":
     "could not deliver to {channel} ({kind}) after {attempts} tries; see the hub log",
   "users.detail.code.backup_restored":

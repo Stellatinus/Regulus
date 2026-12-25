@@ -98,7 +98,7 @@ sequenceDiagram
 
 | Class | What |
 |---|---|
-| Replicated | settings, users, roles, tokens (as hashes), the registry, the audit log, alerts, inventory, disks |
+| Replicated | settings, users, roles, tokens (as hashes), the registry, the audit log, alerts, inventory, disks, protection manager states |
 | Replicated and sealed again | TOTP secrets, notification-channel secrets, node SSH keys |
 | Replicated (state of people) | sessions, pending logins, passkey challenges (NODE-6) |
 | Not replicated | the metric history and SMART samples (rebuilt from heartbeats; a gap is shown as a gap) |
@@ -143,7 +143,7 @@ What exists is code and tests only; no redundant hub can be set up by a person y
 
 ## 7. Changing the active hub ([#109](https://github.com/Stellatinus/Regulus/issues/109), [#977](https://github.com/Stellatinus/Regulus/issues/977))
 
-*Status: designed and approved by the maintainer (2026-12-14); the announcement, the convergence of offline nodes, the dashboard address and the clean start are decided in [0109](decisions/redundancy/failover/0109-announcing-and-switching-the-active-hub.md); the planned switch is in #977. Not implemented ([#1092](https://github.com/Stellatinus/Regulus/issues/1092) to [#1096](https://github.com/Stellatinus/Regulus/issues/1096)); **the peer query is blocked on a decision** (how one node reaches another without a hub). No downtime was measured.*
+*Status: designed and approved by the maintainer (2026-12-14); the announcement, the convergence of offline nodes, the dashboard address and the clean start are decided in [0109](decisions/redundancy/failover/0109-announcing-and-switching-the-active-hub.md); the planned switch is in #977. Not implemented ([#1092](https://github.com/Stellatinus/Regulus/issues/1092) to [#1096](https://github.com/Stellatinus/Regulus/issues/1096)). Of the planned switch with data ([#1094](https://github.com/Stellatinus/Regulus/issues/1094)) only the coordinator of the phases exists, with its API: no hub connects it to the replication, the quiesce, the term or the fence, so the API answers `503` `planned_switch_unavailable`, and there is no wizard; **the peer query is blocked on a decision** (how one node reaches another without a hub). No downtime was measured.*
 
 **Chosen by the maintainer (2026-12-14), announcement:** a **signed push** over the stream the agent already has, the **ordered list of hub addresses** held by every agent, and a **signed peer query**; LAN broadcast is a hint only, always verified. **Dashboard address:** an **HTTP redirect from the old hub** when it is reachable, plus a **DNS name or floating-IP guide**; Regulus guarantees the redirect, not the address. **Clean replacement:** a new CA and a guided re-enrolment with an explicit warning. A node converges to the highest term it can verify; a node on an old protocol does not follow and is flagged. Rejected: MQTT.
 

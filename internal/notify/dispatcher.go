@@ -5,8 +5,11 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -129,6 +132,48 @@ func (d *Dispatcher) Send(m Message) {
 		return
 	}
 	d.enqueue(task{msg: m, id: newID()})
+}
+
+// Errors of SendToChannels.
+var (
+	// ErrNoChannel: no channel that is on takes this kind of event.
+	ErrNoChannel = errors.New("no channel takes this message")
+	// ErrBusy: the queue has no room for it, or the dispatcher is not running.
+	ErrBusy = errors.New("the delivery queue has no room")
+)
+
+// SendToChannels queues m for the channels that are on and take m.Event,
+// narrowed to channelIDs when it is not empty: naming a channel never gets past
+// its switch or its kinds of event. It is for messages from outside the hub
+// (the relay, #729), so it says when nothing was queued, and it only fills half
+// of the queue: what a source publishes must not crowd out the hub's own alerts.
+// It reads the channels but never waits for a delivery.
+func (d *Dispatcher) SendToChannels(ctx context.Context, channelIDs []string, m Message) error {
+	if d.closed.Load() {
+		return ErrBusy
+	}
+	channels, err := d.store.All(ctx)
+	if err != nil {
+		return err
+	}
+	var to []Channel
+	for _, c := range channels {
+		if c.Takes(m.Event) && (len(channelIDs) == 0 || slices.Contains(channelIDs, strconv.FormatInt(c.ID, 10))) {
+			to = append(to, c)
+		}
+	}
+	if len(to) == 0 {
+		return ErrNoChannel
+	}
+	if len(d.queue)+len(to) > QueueSize/2 {
+		d.dropped.Add(1)
+		return ErrBusy
+	}
+	id := newID()
+	for _, c := range to {
+		d.enqueue(task{msg: m, id: id, channel: &c})
+	}
+	return nil
 }
 
 func (d *Dispatcher) enqueue(t task) {

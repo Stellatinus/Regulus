@@ -78,6 +78,11 @@ service AgentService {
   // files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
   // hub answers UNIMPLEMENTED.
   rpc FetchTufMetadata(FetchTufMetadataRequest) returns (FetchTufMetadataResponse);
+
+  // PublishNotification relays a notification from an enrolled node through the
+  // hub's notification relay (#729) without exposing channel tokens to nodes.
+  // An older hub answers UNIMPLEMENTED.
+  rpc PublishNotification(PublishNotificationRequest) returns (PublishNotificationResponse);
 }
 
 message AppRelayRequest {
@@ -200,6 +205,9 @@ message AgentMessage {
     // an older hub ignores it, and an older agent never sends it, which the
     // hub shows as "not reported".
     DiskUsageReport disk_usage = 12;
+    // Outcome of an agent-driven commit-confirmed revert (#1299). Added
+    // add-only (UPD-2): an older hub ignores it.
+    ManagerRevertEvent manager_revert = 13;
   }
 }
 
@@ -764,6 +772,19 @@ message ManagerState {
   string state = 4; // "absent", "inactive", "active"
   bool backend_changed = 5;
   string previous_backend = 6;
+  // Bounded JSON observation payload for the manager (e.g. jails, bans,
+  // signature age, database presence, last report; #762). Add-only (UPD-2).
+  string observation_json = 7;
+}
+
+// ManagerRevertEvent reports the outcome of an agent-driven commit-confirmed
+// revert (#1299). A failed revert leaves the change in place and is surfaced on
+// the hub.
+message ManagerRevertEvent {
+  string manager = 1;
+  string change_id = 2;
+  string outcome = 3; // "confirmed", "reverted_manual", "reverted_timeout", "revert_failed"
+  string error = 4;
 }
 
 // OsReleaseState says whether the node can check for a newer release of its
@@ -1418,4 +1439,21 @@ message FetchUpdateRequest {
 
 message FileChunk {
   bytes data = 1;
+}
+
+// PublishNotificationRequest is sent by an enrolled node to publish a
+// notification through the hub relay (#729).
+message PublishNotificationRequest {
+  string title = 1;
+  string body = 2;
+  string severity = 3; // "info", "warning", "critical"
+  string category = 4;
+}
+
+// PublishNotificationResponse reports whether the hub relay accepted or
+// dropped the node's notification (#729).
+message PublishNotificationResponse {
+  bool accepted = 1;
+  string reason = 2; // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
+  bool truncated = 3;
 }

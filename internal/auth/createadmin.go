@@ -106,6 +106,9 @@ const (
 	// EventAlertDeliveryFailed: a message about an alert could not be delivered
 	// to a channel after its last try (#414).
 	EventAlertDeliveryFailed = "alert_delivery_failed"
+	// EventNotifyRelayDropped: notifications an app or a node published were
+	// dropped (#729). Never their content.
+	EventNotifyRelayDropped = "notify_relay_dropped"
 	// EventFeaturesChanged: hub feature switches were changed (#1138).
 	EventFeaturesChanged = "features_changed"
 	// EventAppsBindChanged: default app port bind address was changed (#988).

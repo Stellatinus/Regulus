@@ -212,6 +212,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.detail.code.inventory_refresh": "esito: {outcome}",
   "users.perm.inventory.system":
     "Vedere l'inventario completo di un server: rete e porte in ascolto, hardware, driver, account e gruppi locali, pacchetti, servizi e impostazioni; e chiederne uno nuovo",
+  "users.event.manager_revert_failed": "ripristino di una modifica di sistema non riuscito",
   "users.event.node_ssh_enabled": "accesso SSH attivato su un server",
   "users.event.node_ssh_disabled": "accesso SSH disattivato su un server",
   "users.event.agent_enroll_failed": "iscrizione del server non riuscita",
@@ -249,6 +250,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.alert_rule_changed": "regola di allarme cambiata",
   "users.event.alert_channel_changed": "canale di allarme cambiato",
   "users.event.alert_delivery_failed": "consegna dell'allarme non riuscita",
+  "users.event.notify_relay_dropped": "notifiche scartate",
   "users.event.backup_restored": "ripristinato da un backup",
   "users.event.agent_enrolled": "server iscritto",
   "users.event.agent_forget_refused": "dimenticare un server rifiutato",
@@ -455,6 +457,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.alertSeverity.critical": "critico",
   "users.alertOn": "sì",
   "users.alertOff": "no",
+  "users.detail.code.notify_relay_dropped": "{count} notifiche di un'app o di un nodo scartate ({reason})",
   "users.detail.code.alert_delivery_failed":
     "consegna a {channel} ({kind}) non riuscita dopo {attempts} tentativi; vedi il log dell'hub",
   "users.detail.code.backup_restored":
