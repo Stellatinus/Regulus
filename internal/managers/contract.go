@@ -46,6 +46,7 @@ type Report struct {
 	State           State  `json:"state"`
 	BackendChanged  bool   `json:"backend_changed,omitempty"`
 	PreviousBackend string `json:"previous_backend,omitempty"`
+	ObservationJSON string `json:"observation_json,omitempty"`
 }
 
 // ToProto converts Report into the add-only agent protocol ManagerState.
@@ -57,6 +58,7 @@ func (r Report) ToProto() *agentv1.ManagerState {
 		State:           string(r.State),
 		BackendChanged:  r.BackendChanged,
 		PreviousBackend: r.PreviousBackend,
+		ObservationJson: r.ObservationJSON,
 	}
 }
 
@@ -72,6 +74,7 @@ func FromProto(m *agentv1.ManagerState) Report {
 		State:           State(m.GetState()),
 		BackendChanged:  m.GetBackendChanged(),
 		PreviousBackend: m.GetPreviousBackend(),
+		ObservationJSON: m.GetObservationJson(),
 	}
 }
 

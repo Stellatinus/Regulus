@@ -23,6 +23,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/power"
+	"github.com/CodexCircle/Regulus/internal/protection"
 	"github.com/CodexCircle/Regulus/internal/protocol"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -124,6 +125,15 @@ type Options struct {
 	// PinnedCAFingerprint is the SHA-256 fingerprint of the cluster root CA,
 	// used to verify signed hub announcements and delegation revocations.
 	PinnedCAFingerprint string
+	// Protection turns on detection of the five protection managers (#762).
+	Protection ProtectionOptions
+}
+
+// ProtectionOptions configure protection manager detection on the agent (#762).
+type ProtectionOptions struct {
+	Enabled   bool
+	Probe     protection.Probe
+	Confirmed map[string]string
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -762,6 +772,13 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	unitsMsg := a.unitsForHeartbeat(context.Background())
 	if unitsMsg != nil {
 		hb.Units = unitsMsg
+	}
+	if a.opts.Protection.Enabled {
+		if reps, err := protection.DetectAll(context.Background(), a.opts.Protection.Probe, a.opts.Protection.Confirmed); err == nil {
+			for _, r := range reps {
+				hb.Managers = append(hb.Managers, r.ToProto())
+			}
+		}
 	}
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
 		return err
