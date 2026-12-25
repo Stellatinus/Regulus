@@ -623,6 +623,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			}
 		case ev := <-a.revertEventsChan():
 			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{ManagerRevert: ev}}); err != nil {
+				a.managerReverts.enqueue(ev) // for the next connection
 				return true, sendErr(err)
 			}
 		case msg := <-msgs:

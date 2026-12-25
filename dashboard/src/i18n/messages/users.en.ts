@@ -208,6 +208,7 @@ export const users = {
   "users.detail.code.inventory_refresh": "result: {outcome}",
   "users.perm.inventory.system":
     "See the full inventory of a server: network and listening ports, hardware, drivers, local accounts and groups, packages, services and settings; and ask for a new one",
+  "users.event.manager_revert_failed": "undo of a system change failed",
   "users.event.node_ssh_enabled": "SSH access turned on at a server",
   "users.event.node_ssh_disabled": "SSH access turned off at a server",
   "users.event.agent_enroll_failed": "server enrollment failed",

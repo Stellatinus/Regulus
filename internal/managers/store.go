@@ -42,7 +42,7 @@ func validManagerName(name string) bool {
 	}
 	for i := 0; i < len(name); i++ {
 		c := name[i]
-		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' && c != '_' {
 			return false
 		}
 	}
@@ -112,7 +112,18 @@ func (s *PendingStore) Save(plan RevertPlan) error {
 		return err
 	}
 	cleanup = false
-	return nil
+	// The rename itself must survive a power loss: the change it undoes may be
+	// applied right after.
+	return syncDir(s.dir)
+}
+
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = d.Close() }()
+	return d.Sync()
 }
 
 // Get loads the pending RevertPlan for manager, if one exists on disk.
@@ -165,7 +176,8 @@ func (s *PendingStore) Delete(manager, changeID string) error {
 	return nil
 }
 
-// List returns all pending RevertPlans stored on disk.
+// List returns all pending RevertPlans stored on disk. A record that cannot be
+// read does not hide the others: they are returned together with its error.
 func (s *PendingStore) List() ([]RevertPlan, error) {
 	if s == nil || s.dir == "" {
 		return nil, nil
@@ -180,19 +192,26 @@ func (s *PendingStore) List() ([]RevertPlan, error) {
 		return nil, err
 	}
 	var out []RevertPlan
+	var bad []error
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") || strings.HasPrefix(e.Name(), ".tmp-") {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(s.dir, e.Name()))
 		if err != nil {
-			return nil, err
+			bad = append(bad, err)
+			continue
 		}
 		var plan RevertPlan
 		if err := json.Unmarshal(data, &plan); err != nil {
-			return nil, fmt.Errorf("decode %s: %w", e.Name(), err)
+			bad = append(bad, fmt.Errorf("decode %s: %w", e.Name(), err))
+			continue
+		}
+		if !validManagerName(plan.Manager) || e.Name() != plan.Manager+".json" {
+			bad = append(bad, fmt.Errorf("%s: names manager %q", e.Name(), plan.Manager))
+			continue
 		}
 		out = append(out, plan)
 	}
-	return out, nil
+	return out, errors.Join(bad...)
 }

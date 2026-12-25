@@ -42,7 +42,7 @@ func (f *fakeManagerApplier) Apply(_ context.Context, _ string, op string, _ jso
 	return nil, nil
 }
 
-func (f *fakeManagerApplier) ApplyWithPlan(_ context.Context, managerID, _ string, _ json.RawMessage) (managers.RevertPlan, error) {
+func (f *fakeManagerApplier) PlanRevert(_ context.Context, managerID, _ string, _ json.RawMessage) (managers.RevertPlan, error) {
 	return managers.RevertPlan{
 		Manager: managerID,
 		Op:      "restore_ssh",
@@ -142,4 +142,33 @@ type staticDetector struct{ id string }
 func (d *staticDetector) ManagerID() string { return d.id }
 func (d *staticDetector) Detect(_ context.Context) (managers.Report, error) {
 	return managers.Report{Manager: d.id, Backend: "ufw", State: managers.StateActive}, nil
+}
+
+func TestManagerRevertRunnerAdoptsAChangeItNeverHeardOf(t *testing.T) {
+	helperDir := t.TempDir()
+	applier := &fakeManagerApplier{}
+	reg := managers.NewRegistry()
+	reg.Register(&staticDetector{id: "firewall"})
+	sock, stop := startAgentTestHelper(t, reg, applier, helperDir, 40*time.Millisecond)
+	defer stop()
+
+	// The agent stopped before the answer of manager.apply: only the helper
+	// holds the change.
+	resp, err := roothelper.NewClient(sock).Call(context.Background(), managers.OpManagerApply, "firewall",
+		managers.ApplyArgs{ChangeID: "chg-lost", Op: "lock_ssh"})
+	if err != nil || !resp.OK {
+		t.Fatalf("apply: %+v err=%v", resp, err)
+	}
+	r := NewManagerRevertRunner(t.TempDir(), sock, 40*time.Millisecond)
+	if err := r.Recover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ev := <-r.Events:
+		if ev.GetChangeId() != "chg-lost" || ev.GetError() != "" {
+			t.Fatalf("unexpected event: %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("not reverted")
+	}
 }

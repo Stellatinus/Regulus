@@ -302,7 +302,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
 		if ev.GetError() != "" && h.auth != nil {
-			h.auth.Record(context.Background(), "agent:"+agentID, "manager.revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId())
+			h.auth.Record(context.Background(), "agent:"+agentID, "manager_revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId())
 		}
 	}
 	// Presence is written by a goroutine of its own, never on the agent's
@@ -775,9 +775,12 @@ func (h *Hub) startBuiltinAgent(ctx context.Context) (stop func(), err error) {
 	go func() {
 		defer close(done)
 		err := agent.Run(agentCtx, conn, agent.Options{
-			Version: h.version,
-			ID:      BuiltinAgentID,
-			Log:     h.log.With("component", "builtin-agent"),
+			// The hub's own server reverts unconfirmed changes too (#1299).
+			// StateDir stays unset: the rest of it is for remote agents.
+			ManagerReverts: agent.NewManagerRevertRunner(filepath.Join(h.cfg.DataDir, "manager-reverts"), "", 0),
+			Version:        h.version,
+			ID:             BuiltinAgentID,
+			Log:            h.log.With("component", "builtin-agent"),
 			// `regulus node-access enable` on the hub's own machine leaves
 			// its handoff file in the hub's data directory.
 			SSHHandoffDir: h.cfg.DataDir,
