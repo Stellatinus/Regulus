@@ -393,4 +393,11 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.appsBind.save": "Salva",
   "settings.appsBind.saved": "Indirizzo di bind predefinito salvato ({addr}).",
   "settings.feature.off": "Disattivata: accendila con l’interruttore qui sopra.",
+  "settings.plannedSwitch.title": "Cambio pianificato dell’hub attivo",
+  "settings.plannedSwitch.desc": "Passa l’hub attivo a un hub ridondante associato con pre-sincronizzazione, pausa limitata delle scritture, verifica finale dei checksum e incremento del termine.",
+  "settings.plannedSwitch.roleLabel": "Ruolo del vecchio hub dopo il cambio",
+  "settings.plannedSwitch.roleRedundant": "Hub ridondante",
+  "settings.plannedSwitch.roleAgent": "Agente semplice (mantieni i dati fino a conferma)",
+  "settings.plannedSwitch.start": "Avvia cambio pianificato",
+  "settings.plannedSwitch.confirmWipe": "Conferma rimozione dati del vecchio hub",
 };

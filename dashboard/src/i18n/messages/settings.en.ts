@@ -391,4 +391,11 @@ export const settings = {
   "settings.appsBind.save": "Save",
   "settings.appsBind.saved": "Default bind address saved ({addr}).",
   "settings.feature.off": "Switched off: turn it on with the switch above.",
+  "settings.plannedSwitch.title": "Planned hub switch",
+  "settings.plannedSwitch.desc": "Switch the active hub to a paired redundant hub with pre-sync, bounded write quiesce, final checksum check, and term increment.",
+  "settings.plannedSwitch.roleLabel": "Old hub role after switch",
+  "settings.plannedSwitch.roleRedundant": "Redundant hub",
+  "settings.plannedSwitch.roleAgent": "Plain agent (keep data until confirmed)",
+  "settings.plannedSwitch.start": "Start planned switch",
+  "settings.plannedSwitch.confirmWipe": "Confirm wipe of old hub data",
 } as const;

@@ -65,6 +65,9 @@ export const core = {
   "request.network": "No answer from the hub to {method} {path}. Check the network connection and that the hub is running.",
 
   // The hub's answers that carry a code (#330): shown in the page's language.
+  "hub.error.planned_switch_unavailable": "The planned hub switch is not available on this hub.",
+  "hub.error.planned_switch_refused": "The planned hub switch was refused.",
+  "hub.error.planned_switch_wipe_refused": "The old hub’s data was not wiped.",
   "hub.error.user_not_found": "That user does not exist.",
   "hub.error.session_not_found": "That session does not exist or has already ended.",
   "hub.error.role_not_found": "That role does not exist.",
