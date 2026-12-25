@@ -4359,6 +4359,9 @@ type ManagerState struct {
 	State           string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"` // "absent", "inactive", "active"
 	BackendChanged  bool                   `protobuf:"varint,5,opt,name=backend_changed,json=backendChanged,proto3" json:"backend_changed,omitempty"`
 	PreviousBackend string                 `protobuf:"bytes,6,opt,name=previous_backend,json=previousBackend,proto3" json:"previous_backend,omitempty"`
+	// Bounded JSON observation payload for the manager (e.g. jails, bans,
+	// signature age, database presence, last report; #762). Add-only (UPD-2).
+	ObservationJson string `protobuf:"bytes,7,opt,name=observation_json,json=observationJson,proto3" json:"observation_json,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -4431,6 +4434,13 @@ func (x *ManagerState) GetBackendChanged() bool {
 func (x *ManagerState) GetPreviousBackend() string {
 	if x != nil {
 		return x.PreviousBackend
+	}
+	return ""
+}
+
+func (x *ManagerState) GetObservationJson() string {
+	if x != nil {
+		return x.ObservationJson
 	}
 	return ""
 }
@@ -8515,14 +8525,15 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"os_release\x18\t \x01(\v2 .regulus.agent.v1.OsReleaseStateR\tosRelease\x12:\n" +
 	"\bmanagers\x18\n" +
-	" \x03(\v2\x1e.regulus.agent.v1.ManagerStateR\bmanagers\"\xc6\x01\n" +
+	" \x03(\v2\x1e.regulus.agent.v1.ManagerStateR\bmanagers\"\xf1\x01\n" +
 	"\fManagerState\x12\x18\n" +
 	"\amanager\x18\x01 \x01(\tR\amanager\x12\x18\n" +
 	"\abackend\x18\x02 \x01(\tR\abackend\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x14\n" +
 	"\x05state\x18\x04 \x01(\tR\x05state\x12'\n" +
 	"\x0fbackend_changed\x18\x05 \x01(\bR\x0ebackendChanged\x12)\n" +
-	"\x10previous_backend\x18\x06 \x01(\tR\x0fpreviousBackend\"{\n" +
+	"\x10previous_backend\x18\x06 \x01(\tR\x0fpreviousBackend\x12)\n" +
+	"\x10observation_json\x18\a \x01(\tR\x0fobservationJson\"{\n" +
 	"\x12ManagerRevertEvent\x12\x18\n" +
 	"\amanager\x18\x01 \x01(\tR\amanager\x12\x1b\n" +
 	"\tchange_id\x18\x02 \x01(\tR\bchangeId\x12\x18\n" +

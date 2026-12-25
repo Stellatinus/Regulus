@@ -41,6 +41,7 @@ var forgetDeletes = []string{
 	`DELETE FROM service_io_totals WHERE agent_id = ?`,
 	`DELETE FROM service_io_samples WHERE agent_id = ?`,
 	`DELETE FROM service_disk_space WHERE agent_id = ?`,
+	`DELETE FROM protection_states WHERE node_id = ?`,
 }
 
 // forgetSlotTables hold rows keyed by a disk's identity key; the key of a disk
@@ -188,6 +189,9 @@ func forgetStorage(ctx context.Context, tx *sql.Tx, id, detached string) error {
 		if err := storage.RecordWhereDeletes(ctx, tx, opts, del.table, []string{del.pk}, `agent_id = ?`, id); err != nil {
 			return err
 		}
+	}
+	if err := storage.RecordWhereDeletes(ctx, tx, opts, "protection_states", []string{"node_id", "manager"}, `node_id = ?`, id); err != nil {
+		return err
 	}
 	if err := storage.RecordWhereDeletes(ctx, tx, opts, "app_tokens", []string{"app_id", "node_id"}, `node_id = ?`, id); err != nil {
 		return err

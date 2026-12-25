@@ -176,6 +176,10 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	// of the apps and carries the hub's requests to the root helper of the apps
 	// (regulus-agent-apps.path), which does the work.
 	opts.Apps = agent.AppsOptions{Service: &apps.Service{DataDir: cfg.DataDir, Unit: "regulus-agent-apps.path", StageApp: store.StageApp}}
+	// Protection managers (#762) are detected only where this machine's own
+	// configuration turns it on (SEC-1); reading needs nothing outside the
+	// executable but the unified root helper, which host-sync brings.
+	opts.Protection = agent.ProtectionOptions{Enabled: cfg.Protection}
 	// The agent checks its own Regulus units (the same list host-sync uses) and
 	// reports what is missing, inactive or different to the hub; a repair the
 	// hub asks for goes to the agent's update helper (#643, #707, #791). It only

@@ -130,6 +130,8 @@ type Options struct {
 	// default runner backed by StateDir/manager-reverts is created.
 	ManagerReverts      *ManagerRevertRunner
 	ManagerRevertSocket string
+	// Protection turns on detection of the five protection managers (#762).
+	Protection ProtectionOptions
 }
 
 // RejectedError is returned by Run when the hub refuses the agent for good:
@@ -185,7 +187,8 @@ type agent struct {
 	// apps is the state of the node's apps and the single-run guard (apps.go).
 	apps appsState
 	// units is the last reading of the agent's own units (units.go).
-	units unitsState
+	units      unitsState
+	protection protectionState
 	// aptResend makes the next heartbeat carry the state even when it did not
 	// change: a command ended, and the hub waits for the answer.
 	aptResend atomic.Bool
@@ -371,6 +374,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	a.apps.reported = ""
 	a.apps.mu.Unlock()
 	a.resetUnitsReported()
+	a.resetProtectionReported()
 	a.resetInventory()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
 		ProtocolVersion:      protocol.Version,
@@ -787,6 +791,9 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if unitsMsg != nil {
 		hb.Units = unitsMsg
 	}
+	// The protection managers go only when they changed (protection.go).
+	protMsg := a.protectionForHeartbeat()
+	hb.Managers = protMsg
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: hb}}); err != nil {
 		return err
 	}
@@ -795,6 +802,9 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	}
 	if unitsMsg != nil {
 		a.unitsSent(unitsMsg)
+	}
+	if protMsg != nil {
+		a.protectionSent(protMsg)
 	}
 	if newResult {
 		*reported = cur

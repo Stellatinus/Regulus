@@ -767,6 +767,9 @@ message ManagerState {
   string state = 4; // "absent", "inactive", "active"
   bool backend_changed = 5;
   string previous_backend = 6;
+  // Bounded JSON observation payload for the manager (e.g. jails, bans,
+  // signature age, database presence, last report; #762). Add-only (UPD-2).
+  string observation_json = 7;
 }
 
 // ManagerRevertEvent reports the outcome of an agent-driven commit-confirmed

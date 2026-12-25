@@ -187,6 +187,11 @@ type agentServer struct {
 	pairReplication func(ctx context.Context, req *agentv1.PairReplicationRequest) (*agentv1.PairReplicationResponse, error)
 	// onManagerRevert is called when an agent reports a commit-confirmed revert outcome (#1299).
 	onManagerRevert func(agentID string, ev *agentv1.ManagerRevertEvent)
+	// protection stores latest protection manager states per node (#762);
+	// its writes are queued with background, never run on the agent's stream
+	// (nil: run at once, tests).
+	protection *protectionStore
+	background func(key string, w seenWrite)
 	// sshEnrolled, when set, stores the SSH access an agent handed over and
 	// returns the public key to confirm to it; sshOff is told that an agent
 	// reports its SSH access off (nodessh.go). Neither is called for an
@@ -570,6 +575,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.notePower(sess, p.Heartbeat.GetPower())
 		s.noteOsRelease(sess, p.Heartbeat.GetOsRelease())
 		s.noteApps(sess, p.Heartbeat.GetApps(), now)
+		s.noteManagers(sess, p.Heartbeat.GetManagers(), now)
 		s.noteUnits(sess, p.Heartbeat.GetUnits(), now)
 	case *agentv1.AgentMessage_SshEnrolled:
 		s.startSSHEnrolled(sess, p.SshEnrolled)
@@ -779,6 +785,11 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 	}
 	if s.connChanged != nil {
 		s.connChanged(sess.info.ID, true)
+	}
+	// The agent sends its protection states again on a new connection; one that
+	// no longer detects them must not leave the old ones standing (UX-2).
+	if !updateOnly {
+		s.storeProtection(id, nil, connected)
 	}
 	return sess
 }

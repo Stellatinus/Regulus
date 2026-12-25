@@ -19,6 +19,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/plugin"
+	"github.com/CodexCircle/Regulus/internal/protection"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -135,6 +136,15 @@ func runRootHelper(args []string) int {
 		Store:       managers.NewPendingStore(filepath.Join(*stateDir, "managers")),
 		AgentDriven: true,
 		Log:         slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		// The protection data only root can read (#762), and only where the
+		// node's own configuration turns detection on; read at every call.
+		Registry: protection.NewPrivilegedRegistry(nil, func() bool {
+			if cfg, err := config.LoadAgent([]string{"-config", "/etc/regulus/agent.yaml"}, os.Getenv, io.Discard); err == nil && cfg.Protection {
+				return true
+			}
+			cfg, err := config.Load([]string{"-config", "/etc/regulus/config.yaml"}, os.Getenv, io.Discard)
+			return err == nil && cfg.Protection
+		}),
 	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
