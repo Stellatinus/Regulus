@@ -4335,7 +4335,7 @@ paths:
             rules as the dashboard). `security` is sign-in, passwords, two-factor,
             sessions and API tokens; `accounts` is users and roles; `nodes` is
             servers (agents, enrollment), updates and alerts; `plugins` is plugins
-            and automations; `other` is every event no other group matches.
+            automations and relayed notifications; `other` is every event no other group matches.
           schema: { type: string, enum: [security, nodes, accounts, plugins, other] }
         - name: q
           in: query

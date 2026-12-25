@@ -140,6 +140,12 @@ func (h *Hub) recordDeliveryFailure(f notify.Failure) {
 	if h.auth == nil {
 		return
 	}
+	// A source can publish into a dead channel as fast as its rate allows: one
+	// entry a minute per channel is enough, or it would push out the rest of
+	// the audit log (SEC-12).
+	if f.Message.Event == notify.EventRelay && h.relay.dueAudit("delivery:"+f.Channel.Name) == 0 {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	h.auth.RecordCode(ctx, auth.SystemActor, auth.EventAlertDeliveryFailed, f.Channel.Name, "could not deliver to "+f.Channel.Name,

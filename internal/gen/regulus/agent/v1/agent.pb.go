@@ -8146,6 +8146,138 @@ func (x *FileChunk) GetData() []byte {
 	return nil
 }
 
+// PublishNotificationRequest is sent by an enrolled node to publish a
+// notification through the hub relay (#729).
+type PublishNotificationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Body          string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	Severity      string                 `protobuf:"bytes,3,opt,name=severity,proto3" json:"severity,omitempty"` // "info", "warning", "critical"
+	Category      string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishNotificationRequest) Reset() {
+	*x = PublishNotificationRequest{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[93]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishNotificationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishNotificationRequest) ProtoMessage() {}
+
+func (x *PublishNotificationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[93]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishNotificationRequest.ProtoReflect.Descriptor instead.
+func (*PublishNotificationRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{93}
+}
+
+func (x *PublishNotificationRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *PublishNotificationRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *PublishNotificationRequest) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *PublishNotificationRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+// PublishNotificationResponse reports whether the hub relay accepted or
+// dropped the node's notification (#729).
+type PublishNotificationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"` // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
+	Truncated     bool                   `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishNotificationResponse) Reset() {
+	*x = PublishNotificationResponse{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[94]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishNotificationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishNotificationResponse) ProtoMessage() {}
+
+func (x *PublishNotificationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[94]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishNotificationResponse.ProtoReflect.Descriptor instead.
+func (*PublishNotificationResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{94}
+}
+
+func (x *PublishNotificationResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *PublishNotificationResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PublishNotificationResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 var File_regulus_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_regulus_agent_v1_agent_proto_rawDesc = "" +
@@ -8838,13 +8970,22 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x120\n" +
 	"\x04file\x18\x02 \x01(\x0e2\x1c.regulus.agent.v1.UpdateFileR\x04file\"\x1f\n" +
 	"\tFileChunk\x12\x12\n" +
-	"\x04data\x18\x01 \x01(\fR\x04data*u\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\"~\n" +
+	"\x1aPublishNotificationRequest\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\x02 \x01(\tR\x04body\x12\x1a\n" +
+	"\bseverity\x18\x03 \x01(\tR\bseverity\x12\x1a\n" +
+	"\bcategory\x18\x04 \x01(\tR\bcategory\"o\n" +
+	"\x1bPublishNotificationResponse\x12\x1a\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated*u\n" +
 	"\n" +
 	"UpdateFile\x12\x1b\n" +
 	"\x17UPDATE_FILE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13UPDATE_FILE_ARCHIVE\x10\x01\x12\x19\n" +
 	"\x15UPDATE_FILE_CHECKSUMS\x10\x02\x12\x16\n" +
-	"\x12UPDATE_FILE_BUNDLE\x10\x032\x95\x05\n" +
+	"\x12UPDATE_FILE_BUNDLE\x10\x032\x89\x06\n" +
 	"\fAgentService\x12K\n" +
 	"\aConnect\x12\x1e.regulus.agent.v1.AgentMessage\x1a\x1c.regulus.agent.v1.HubMessage(\x010\x01\x12R\n" +
 	"\vFetchUpdate\x12$.regulus.agent.v1.FetchUpdateRequest\x1a\x1b.regulus.agent.v1.FileChunk0\x01\x12i\n" +
@@ -8852,7 +8993,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x06Tunnel\x12\x1f.regulus.agent.v1.TunnelRequest\x1a .regulus.agent.v1.TunnelResponse(\x010\x01\x12f\n" +
 	"\x0fPairReplication\x12(.regulus.agent.v1.PairReplicationRequest\x1a).regulus.agent.v1.PairReplicationResponse\x12U\n" +
 	"\fRelayAppCall\x12!.regulus.agent.v1.AppRelayRequest\x1a\".regulus.agent.v1.AppRelayResponse\x12i\n" +
-	"\x10FetchTufMetadata\x12).regulus.agent.v1.FetchTufMetadataRequest\x1a*.regulus.agent.v1.FetchTufMetadataResponseB\xca\x01\n" +
+	"\x10FetchTufMetadata\x12).regulus.agent.v1.FetchTufMetadataRequest\x1a*.regulus.agent.v1.FetchTufMetadataResponse\x12r\n" +
+	"\x13PublishNotification\x12,.regulus.agent.v1.PublishNotificationRequest\x1a-.regulus.agent.v1.PublishNotificationResponseB\xca\x01\n" +
 	"\x14com.regulus.agent.v1B\n" +
 	"AgentProtoP\x01ZDgithub.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1;agentv1\xa2\x02\x03RAX\xaa\x02\x10Regulus.Agent.V1\xca\x02\x10Regulus\\Agent\\V1\xe2\x02\x1cRegulus\\Agent\\V1\\GPBMetadata\xea\x02\x12Regulus::Agent::V1b\x06proto3"
 
@@ -8869,117 +9011,119 @@ func file_regulus_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_regulus_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_regulus_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 98)
+var file_regulus_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 100)
 var file_regulus_agent_v1_agent_proto_goTypes = []any{
-	(UpdateFile)(0),                    // 0: regulus.agent.v1.UpdateFile
-	(Reject_Reason)(0),                 // 1: regulus.agent.v1.Reject.Reason
-	(*AppRelayRequest)(nil),            // 2: regulus.agent.v1.AppRelayRequest
-	(*AppRelayResponse)(nil),           // 3: regulus.agent.v1.AppRelayResponse
-	(*FetchTufMetadataRequest)(nil),    // 4: regulus.agent.v1.FetchTufMetadataRequest
-	(*TufMetadataFile)(nil),            // 5: regulus.agent.v1.TufMetadataFile
-	(*FetchTufMetadataResponse)(nil),   // 6: regulus.agent.v1.FetchTufMetadataResponse
-	(*TunnelRequest)(nil),              // 7: regulus.agent.v1.TunnelRequest
-	(*TunnelResponse)(nil),             // 8: regulus.agent.v1.TunnelResponse
-	(*TunnelOpen)(nil),                 // 9: regulus.agent.v1.TunnelOpen
-	(*SshEnrolled)(nil),                // 10: regulus.agent.v1.SshEnrolled
-	(*SshAccess)(nil),                  // 11: regulus.agent.v1.SshAccess
-	(*RenewCertificateRequest)(nil),    // 12: regulus.agent.v1.RenewCertificateRequest
-	(*RenewCertificateResponse)(nil),   // 13: regulus.agent.v1.RenewCertificateResponse
-	(*AgentMessage)(nil),               // 14: regulus.agent.v1.AgentMessage
-	(*InventorySnapshot)(nil),          // 15: regulus.agent.v1.InventorySnapshot
-	(*InventorySection)(nil),           // 16: regulus.agent.v1.InventorySection
-	(*InventoryNote)(nil),              // 17: regulus.agent.v1.InventoryNote
-	(*InventoryNetwork)(nil),           // 18: regulus.agent.v1.InventoryNetwork
-	(*InventoryInterface)(nil),         // 19: regulus.agent.v1.InventoryInterface
-	(*InventoryRoute)(nil),             // 20: regulus.agent.v1.InventoryRoute
-	(*InventoryListener)(nil),          // 21: regulus.agent.v1.InventoryListener
-	(*InventoryHardware)(nil),          // 22: regulus.agent.v1.InventoryHardware
-	(*InventoryBlockDevice)(nil),       // 23: regulus.agent.v1.InventoryBlockDevice
-	(*InventoryDevice)(nil),            // 24: regulus.agent.v1.InventoryDevice
-	(*InventoryDrivers)(nil),           // 25: regulus.agent.v1.InventoryDrivers
-	(*InventoryModule)(nil),            // 26: regulus.agent.v1.InventoryModule
-	(*InventoryDeviceDriver)(nil),      // 27: regulus.agent.v1.InventoryDeviceDriver
-	(*InventoryUsers)(nil),             // 28: regulus.agent.v1.InventoryUsers
-	(*InventoryUser)(nil),              // 29: regulus.agent.v1.InventoryUser
-	(*InventoryGroup)(nil),             // 30: regulus.agent.v1.InventoryGroup
-	(*InventoryConfig)(nil),            // 31: regulus.agent.v1.InventoryConfig
-	(*InventoryPackage)(nil),           // 32: regulus.agent.v1.InventoryPackage
-	(*InventoryService)(nil),           // 33: regulus.agent.v1.InventoryService
-	(*InventoryTimer)(nil),             // 34: regulus.agent.v1.InventoryTimer
-	(*InventoryCronJob)(nil),           // 35: regulus.agent.v1.InventoryCronJob
-	(*InventoryFirewall)(nil),          // 36: regulus.agent.v1.InventoryFirewall
-	(*InventoryMount)(nil),             // 37: regulus.agent.v1.InventoryMount
-	(*HubMessage)(nil),                 // 38: regulus.agent.v1.HubMessage
-	(*SignedHubAnnouncement)(nil),      // 39: regulus.agent.v1.SignedHubAnnouncement
-	(*SignedDelegationRevocation)(nil), // 40: regulus.agent.v1.SignedDelegationRevocation
-	(*Hello)(nil),                      // 41: regulus.agent.v1.Hello
-	(*UpdateResult)(nil),               // 42: regulus.agent.v1.UpdateResult
-	(*SystemInfo)(nil),                 // 43: regulus.agent.v1.SystemInfo
-	(*Welcome)(nil),                    // 44: regulus.agent.v1.Welcome
-	(*HubEndpoint)(nil),                // 45: regulus.agent.v1.HubEndpoint
-	(*Reject)(nil),                     // 46: regulus.agent.v1.Reject
-	(*Heartbeat)(nil),                  // 47: regulus.agent.v1.Heartbeat
-	(*ManagerState)(nil),               // 48: regulus.agent.v1.ManagerState
-	(*ManagerRevertEvent)(nil),         // 49: regulus.agent.v1.ManagerRevertEvent
-	(*OsReleaseState)(nil),             // 50: regulus.agent.v1.OsReleaseState
-	(*UnitsState)(nil),                 // 51: regulus.agent.v1.UnitsState
-	(*UnitItem)(nil),                   // 52: regulus.agent.v1.UnitItem
-	(*UnitsRepair)(nil),                // 53: regulus.agent.v1.UnitsRepair
-	(*AptProgress)(nil),                // 54: regulus.agent.v1.AptProgress
-	(*AppsState)(nil),                  // 55: regulus.agent.v1.AppsState
-	(*PowerState)(nil),                 // 56: regulus.agent.v1.PowerState
-	(*AptState)(nil),                   // 57: regulus.agent.v1.AptState
-	(*AptPackage)(nil),                 // 58: regulus.agent.v1.AptPackage
-	(*MetricsReport)(nil),              // 59: regulus.agent.v1.MetricsReport
-	(*GpuMetrics)(nil),                 // 60: regulus.agent.v1.GpuMetrics
-	(*PhysicalDisk)(nil),               // 61: regulus.agent.v1.PhysicalDisk
-	(*BlockDevice)(nil),                // 62: regulus.agent.v1.BlockDevice
-	(*SmartReport)(nil),                // 63: regulus.agent.v1.SmartReport
-	(*SmartDisk)(nil),                  // 64: regulus.agent.v1.SmartDisk
-	(*SmartValue)(nil),                 // 65: regulus.agent.v1.SmartValue
-	(*DiskUsageReport)(nil),            // 66: regulus.agent.v1.DiskUsageReport
-	(*DiskIOStat)(nil),                 // 67: regulus.agent.v1.DiskIOStat
-	(*ServiceDiskIO)(nil),              // 68: regulus.agent.v1.ServiceDiskIO
-	(*ServiceDiskIOEntry)(nil),         // 69: regulus.agent.v1.ServiceDiskIOEntry
-	(*ServiceDiskSpace)(nil),           // 70: regulus.agent.v1.ServiceDiskSpace
-	(*ServiceDirectorySpace)(nil),      // 71: regulus.agent.v1.ServiceDirectorySpace
-	(*CpuMetrics)(nil),                 // 72: regulus.agent.v1.CpuMetrics
-	(*MemoryMetrics)(nil),              // 73: regulus.agent.v1.MemoryMetrics
-	(*DiskMetrics)(nil),                // 74: regulus.agent.v1.DiskMetrics
-	(*NetworkMetrics)(nil),             // 75: regulus.agent.v1.NetworkMetrics
-	(*Command)(nil),                    // 76: regulus.agent.v1.Command
-	(*WakeOnLan)(nil),                  // 77: regulus.agent.v1.WakeOnLan
-	(*UpdateClusterState)(nil),         // 78: regulus.agent.v1.UpdateClusterState
-	(*OsReleaseCheck)(nil),             // 79: regulus.agent.v1.OsReleaseCheck
-	(*HostRepair)(nil),                 // 80: regulus.agent.v1.HostRepair
-	(*InventoryRefresh)(nil),           // 81: regulus.agent.v1.InventoryRefresh
-	(*AppRequest)(nil),                 // 82: regulus.agent.v1.AppRequest
-	(*PowerRestart)(nil),               // 83: regulus.agent.v1.PowerRestart
-	(*PowerShutdown)(nil),              // 84: regulus.agent.v1.PowerShutdown
-	(*OpenTunnel)(nil),                 // 85: regulus.agent.v1.OpenTunnel
-	(*SshEnrolledAck)(nil),             // 86: regulus.agent.v1.SshEnrolledAck
-	(*AptRefresh)(nil),                 // 87: regulus.agent.v1.AptRefresh
-	(*AptUpgrade)(nil),                 // 88: regulus.agent.v1.AptUpgrade
-	(*Ping)(nil),                       // 89: regulus.agent.v1.Ping
-	(*SetIntervals)(nil),               // 90: regulus.agent.v1.SetIntervals
-	(*CommandResult)(nil),              // 91: regulus.agent.v1.CommandResult
-	(*ApplyUpdate)(nil),                // 92: regulus.agent.v1.ApplyUpdate
-	(*FetchUpdateRequest)(nil),         // 93: regulus.agent.v1.FetchUpdateRequest
-	(*FileChunk)(nil),                  // 94: regulus.agent.v1.FileChunk
-	nil,                                // 95: regulus.agent.v1.InventoryHardware.DmiEntry
-	nil,                                // 96: regulus.agent.v1.InventoryConfig.SshdEntry
-	nil,                                // 97: regulus.agent.v1.InventoryConfig.SysctlEntry
-	nil,                                // 98: regulus.agent.v1.UpdateResult.ArgsEntry
-	nil,                                // 99: regulus.agent.v1.CommandResult.ArgsEntry
-	(*timestamppb.Timestamp)(nil),      // 100: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),        // 101: google.protobuf.Duration
-	(*PairReplicationRequest)(nil),     // 102: regulus.agent.v1.PairReplicationRequest
-	(*PairReplicationResponse)(nil),    // 103: regulus.agent.v1.PairReplicationResponse
+	(UpdateFile)(0),                     // 0: regulus.agent.v1.UpdateFile
+	(Reject_Reason)(0),                  // 1: regulus.agent.v1.Reject.Reason
+	(*AppRelayRequest)(nil),             // 2: regulus.agent.v1.AppRelayRequest
+	(*AppRelayResponse)(nil),            // 3: regulus.agent.v1.AppRelayResponse
+	(*FetchTufMetadataRequest)(nil),     // 4: regulus.agent.v1.FetchTufMetadataRequest
+	(*TufMetadataFile)(nil),             // 5: regulus.agent.v1.TufMetadataFile
+	(*FetchTufMetadataResponse)(nil),    // 6: regulus.agent.v1.FetchTufMetadataResponse
+	(*TunnelRequest)(nil),               // 7: regulus.agent.v1.TunnelRequest
+	(*TunnelResponse)(nil),              // 8: regulus.agent.v1.TunnelResponse
+	(*TunnelOpen)(nil),                  // 9: regulus.agent.v1.TunnelOpen
+	(*SshEnrolled)(nil),                 // 10: regulus.agent.v1.SshEnrolled
+	(*SshAccess)(nil),                   // 11: regulus.agent.v1.SshAccess
+	(*RenewCertificateRequest)(nil),     // 12: regulus.agent.v1.RenewCertificateRequest
+	(*RenewCertificateResponse)(nil),    // 13: regulus.agent.v1.RenewCertificateResponse
+	(*AgentMessage)(nil),                // 14: regulus.agent.v1.AgentMessage
+	(*InventorySnapshot)(nil),           // 15: regulus.agent.v1.InventorySnapshot
+	(*InventorySection)(nil),            // 16: regulus.agent.v1.InventorySection
+	(*InventoryNote)(nil),               // 17: regulus.agent.v1.InventoryNote
+	(*InventoryNetwork)(nil),            // 18: regulus.agent.v1.InventoryNetwork
+	(*InventoryInterface)(nil),          // 19: regulus.agent.v1.InventoryInterface
+	(*InventoryRoute)(nil),              // 20: regulus.agent.v1.InventoryRoute
+	(*InventoryListener)(nil),           // 21: regulus.agent.v1.InventoryListener
+	(*InventoryHardware)(nil),           // 22: regulus.agent.v1.InventoryHardware
+	(*InventoryBlockDevice)(nil),        // 23: regulus.agent.v1.InventoryBlockDevice
+	(*InventoryDevice)(nil),             // 24: regulus.agent.v1.InventoryDevice
+	(*InventoryDrivers)(nil),            // 25: regulus.agent.v1.InventoryDrivers
+	(*InventoryModule)(nil),             // 26: regulus.agent.v1.InventoryModule
+	(*InventoryDeviceDriver)(nil),       // 27: regulus.agent.v1.InventoryDeviceDriver
+	(*InventoryUsers)(nil),              // 28: regulus.agent.v1.InventoryUsers
+	(*InventoryUser)(nil),               // 29: regulus.agent.v1.InventoryUser
+	(*InventoryGroup)(nil),              // 30: regulus.agent.v1.InventoryGroup
+	(*InventoryConfig)(nil),             // 31: regulus.agent.v1.InventoryConfig
+	(*InventoryPackage)(nil),            // 32: regulus.agent.v1.InventoryPackage
+	(*InventoryService)(nil),            // 33: regulus.agent.v1.InventoryService
+	(*InventoryTimer)(nil),              // 34: regulus.agent.v1.InventoryTimer
+	(*InventoryCronJob)(nil),            // 35: regulus.agent.v1.InventoryCronJob
+	(*InventoryFirewall)(nil),           // 36: regulus.agent.v1.InventoryFirewall
+	(*InventoryMount)(nil),              // 37: regulus.agent.v1.InventoryMount
+	(*HubMessage)(nil),                  // 38: regulus.agent.v1.HubMessage
+	(*SignedHubAnnouncement)(nil),       // 39: regulus.agent.v1.SignedHubAnnouncement
+	(*SignedDelegationRevocation)(nil),  // 40: regulus.agent.v1.SignedDelegationRevocation
+	(*Hello)(nil),                       // 41: regulus.agent.v1.Hello
+	(*UpdateResult)(nil),                // 42: regulus.agent.v1.UpdateResult
+	(*SystemInfo)(nil),                  // 43: regulus.agent.v1.SystemInfo
+	(*Welcome)(nil),                     // 44: regulus.agent.v1.Welcome
+	(*HubEndpoint)(nil),                 // 45: regulus.agent.v1.HubEndpoint
+	(*Reject)(nil),                      // 46: regulus.agent.v1.Reject
+	(*Heartbeat)(nil),                   // 47: regulus.agent.v1.Heartbeat
+	(*ManagerState)(nil),                // 48: regulus.agent.v1.ManagerState
+	(*ManagerRevertEvent)(nil),          // 49: regulus.agent.v1.ManagerRevertEvent
+	(*OsReleaseState)(nil),              // 50: regulus.agent.v1.OsReleaseState
+	(*UnitsState)(nil),                  // 51: regulus.agent.v1.UnitsState
+	(*UnitItem)(nil),                    // 52: regulus.agent.v1.UnitItem
+	(*UnitsRepair)(nil),                 // 53: regulus.agent.v1.UnitsRepair
+	(*AptProgress)(nil),                 // 54: regulus.agent.v1.AptProgress
+	(*AppsState)(nil),                   // 55: regulus.agent.v1.AppsState
+	(*PowerState)(nil),                  // 56: regulus.agent.v1.PowerState
+	(*AptState)(nil),                    // 57: regulus.agent.v1.AptState
+	(*AptPackage)(nil),                  // 58: regulus.agent.v1.AptPackage
+	(*MetricsReport)(nil),               // 59: regulus.agent.v1.MetricsReport
+	(*GpuMetrics)(nil),                  // 60: regulus.agent.v1.GpuMetrics
+	(*PhysicalDisk)(nil),                // 61: regulus.agent.v1.PhysicalDisk
+	(*BlockDevice)(nil),                 // 62: regulus.agent.v1.BlockDevice
+	(*SmartReport)(nil),                 // 63: regulus.agent.v1.SmartReport
+	(*SmartDisk)(nil),                   // 64: regulus.agent.v1.SmartDisk
+	(*SmartValue)(nil),                  // 65: regulus.agent.v1.SmartValue
+	(*DiskUsageReport)(nil),             // 66: regulus.agent.v1.DiskUsageReport
+	(*DiskIOStat)(nil),                  // 67: regulus.agent.v1.DiskIOStat
+	(*ServiceDiskIO)(nil),               // 68: regulus.agent.v1.ServiceDiskIO
+	(*ServiceDiskIOEntry)(nil),          // 69: regulus.agent.v1.ServiceDiskIOEntry
+	(*ServiceDiskSpace)(nil),            // 70: regulus.agent.v1.ServiceDiskSpace
+	(*ServiceDirectorySpace)(nil),       // 71: regulus.agent.v1.ServiceDirectorySpace
+	(*CpuMetrics)(nil),                  // 72: regulus.agent.v1.CpuMetrics
+	(*MemoryMetrics)(nil),               // 73: regulus.agent.v1.MemoryMetrics
+	(*DiskMetrics)(nil),                 // 74: regulus.agent.v1.DiskMetrics
+	(*NetworkMetrics)(nil),              // 75: regulus.agent.v1.NetworkMetrics
+	(*Command)(nil),                     // 76: regulus.agent.v1.Command
+	(*WakeOnLan)(nil),                   // 77: regulus.agent.v1.WakeOnLan
+	(*UpdateClusterState)(nil),          // 78: regulus.agent.v1.UpdateClusterState
+	(*OsReleaseCheck)(nil),              // 79: regulus.agent.v1.OsReleaseCheck
+	(*HostRepair)(nil),                  // 80: regulus.agent.v1.HostRepair
+	(*InventoryRefresh)(nil),            // 81: regulus.agent.v1.InventoryRefresh
+	(*AppRequest)(nil),                  // 82: regulus.agent.v1.AppRequest
+	(*PowerRestart)(nil),                // 83: regulus.agent.v1.PowerRestart
+	(*PowerShutdown)(nil),               // 84: regulus.agent.v1.PowerShutdown
+	(*OpenTunnel)(nil),                  // 85: regulus.agent.v1.OpenTunnel
+	(*SshEnrolledAck)(nil),              // 86: regulus.agent.v1.SshEnrolledAck
+	(*AptRefresh)(nil),                  // 87: regulus.agent.v1.AptRefresh
+	(*AptUpgrade)(nil),                  // 88: regulus.agent.v1.AptUpgrade
+	(*Ping)(nil),                        // 89: regulus.agent.v1.Ping
+	(*SetIntervals)(nil),                // 90: regulus.agent.v1.SetIntervals
+	(*CommandResult)(nil),               // 91: regulus.agent.v1.CommandResult
+	(*ApplyUpdate)(nil),                 // 92: regulus.agent.v1.ApplyUpdate
+	(*FetchUpdateRequest)(nil),          // 93: regulus.agent.v1.FetchUpdateRequest
+	(*FileChunk)(nil),                   // 94: regulus.agent.v1.FileChunk
+	(*PublishNotificationRequest)(nil),  // 95: regulus.agent.v1.PublishNotificationRequest
+	(*PublishNotificationResponse)(nil), // 96: regulus.agent.v1.PublishNotificationResponse
+	nil,                                 // 97: regulus.agent.v1.InventoryHardware.DmiEntry
+	nil,                                 // 98: regulus.agent.v1.InventoryConfig.SshdEntry
+	nil,                                 // 99: regulus.agent.v1.InventoryConfig.SysctlEntry
+	nil,                                 // 100: regulus.agent.v1.UpdateResult.ArgsEntry
+	nil,                                 // 101: regulus.agent.v1.CommandResult.ArgsEntry
+	(*timestamppb.Timestamp)(nil),       // 102: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),         // 103: google.protobuf.Duration
+	(*PairReplicationRequest)(nil),      // 104: regulus.agent.v1.PairReplicationRequest
+	(*PairReplicationResponse)(nil),     // 105: regulus.agent.v1.PairReplicationResponse
 }
 var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	5,   // 0: regulus.agent.v1.FetchTufMetadataResponse.files:type_name -> regulus.agent.v1.TufMetadataFile
 	9,   // 1: regulus.agent.v1.TunnelRequest.open:type_name -> regulus.agent.v1.TunnelOpen
-	100, // 2: regulus.agent.v1.RenewCertificateResponse.not_after:type_name -> google.protobuf.Timestamp
+	102, // 2: regulus.agent.v1.RenewCertificateResponse.not_after:type_name -> google.protobuf.Timestamp
 	41,  // 3: regulus.agent.v1.AgentMessage.hello:type_name -> regulus.agent.v1.Hello
 	47,  // 4: regulus.agent.v1.AgentMessage.heartbeat:type_name -> regulus.agent.v1.Heartbeat
 	59,  // 5: regulus.agent.v1.AgentMessage.metrics:type_name -> regulus.agent.v1.MetricsReport
@@ -8989,7 +9133,7 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	63,  // 9: regulus.agent.v1.AgentMessage.smart:type_name -> regulus.agent.v1.SmartReport
 	66,  // 10: regulus.agent.v1.AgentMessage.disk_usage:type_name -> regulus.agent.v1.DiskUsageReport
 	49,  // 11: regulus.agent.v1.AgentMessage.manager_revert:type_name -> regulus.agent.v1.ManagerRevertEvent
-	100, // 12: regulus.agent.v1.InventorySnapshot.collected_at:type_name -> google.protobuf.Timestamp
+	102, // 12: regulus.agent.v1.InventorySnapshot.collected_at:type_name -> google.protobuf.Timestamp
 	16,  // 13: regulus.agent.v1.InventorySnapshot.sections:type_name -> regulus.agent.v1.InventorySection
 	18,  // 14: regulus.agent.v1.InventorySnapshot.network:type_name -> regulus.agent.v1.InventoryNetwork
 	22,  // 15: regulus.agent.v1.InventorySnapshot.hardware:type_name -> regulus.agent.v1.InventoryHardware
@@ -9003,23 +9147,23 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	23,  // 23: regulus.agent.v1.InventoryHardware.block_devices:type_name -> regulus.agent.v1.InventoryBlockDevice
 	24,  // 24: regulus.agent.v1.InventoryHardware.pci:type_name -> regulus.agent.v1.InventoryDevice
 	24,  // 25: regulus.agent.v1.InventoryHardware.usb:type_name -> regulus.agent.v1.InventoryDevice
-	95,  // 26: regulus.agent.v1.InventoryHardware.dmi:type_name -> regulus.agent.v1.InventoryHardware.DmiEntry
-	100, // 27: regulus.agent.v1.InventoryHardware.boot_time:type_name -> google.protobuf.Timestamp
+	97,  // 26: regulus.agent.v1.InventoryHardware.dmi:type_name -> regulus.agent.v1.InventoryHardware.DmiEntry
+	102, // 27: regulus.agent.v1.InventoryHardware.boot_time:type_name -> google.protobuf.Timestamp
 	26,  // 28: regulus.agent.v1.InventoryDrivers.modules:type_name -> regulus.agent.v1.InventoryModule
 	27,  // 29: regulus.agent.v1.InventoryDrivers.devices:type_name -> regulus.agent.v1.InventoryDeviceDriver
 	29,  // 30: regulus.agent.v1.InventoryUsers.users:type_name -> regulus.agent.v1.InventoryUser
 	30,  // 31: regulus.agent.v1.InventoryUsers.groups:type_name -> regulus.agent.v1.InventoryGroup
-	100, // 32: regulus.agent.v1.InventoryUser.last_login:type_name -> google.protobuf.Timestamp
+	102, // 32: regulus.agent.v1.InventoryUser.last_login:type_name -> google.protobuf.Timestamp
 	32,  // 33: regulus.agent.v1.InventoryConfig.packages:type_name -> regulus.agent.v1.InventoryPackage
 	33,  // 34: regulus.agent.v1.InventoryConfig.services:type_name -> regulus.agent.v1.InventoryService
 	34,  // 35: regulus.agent.v1.InventoryConfig.timers:type_name -> regulus.agent.v1.InventoryTimer
 	35,  // 36: regulus.agent.v1.InventoryConfig.cron:type_name -> regulus.agent.v1.InventoryCronJob
 	36,  // 37: regulus.agent.v1.InventoryConfig.firewall:type_name -> regulus.agent.v1.InventoryFirewall
-	96,  // 38: regulus.agent.v1.InventoryConfig.sshd:type_name -> regulus.agent.v1.InventoryConfig.SshdEntry
+	98,  // 38: regulus.agent.v1.InventoryConfig.sshd:type_name -> regulus.agent.v1.InventoryConfig.SshdEntry
 	37,  // 39: regulus.agent.v1.InventoryConfig.mounts:type_name -> regulus.agent.v1.InventoryMount
-	97,  // 40: regulus.agent.v1.InventoryConfig.sysctl:type_name -> regulus.agent.v1.InventoryConfig.SysctlEntry
-	100, // 41: regulus.agent.v1.InventoryTimer.next:type_name -> google.protobuf.Timestamp
-	100, // 42: regulus.agent.v1.InventoryTimer.last:type_name -> google.protobuf.Timestamp
+	99,  // 40: regulus.agent.v1.InventoryConfig.sysctl:type_name -> regulus.agent.v1.InventoryConfig.SysctlEntry
+	102, // 41: regulus.agent.v1.InventoryTimer.next:type_name -> google.protobuf.Timestamp
+	102, // 42: regulus.agent.v1.InventoryTimer.last:type_name -> google.protobuf.Timestamp
 	44,  // 43: regulus.agent.v1.HubMessage.welcome:type_name -> regulus.agent.v1.Welcome
 	46,  // 44: regulus.agent.v1.HubMessage.reject:type_name -> regulus.agent.v1.Reject
 	76,  // 45: regulus.agent.v1.HubMessage.command:type_name -> regulus.agent.v1.Command
@@ -9027,16 +9171,16 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	40,  // 47: regulus.agent.v1.HubMessage.revocation:type_name -> regulus.agent.v1.SignedDelegationRevocation
 	43,  // 48: regulus.agent.v1.Hello.system:type_name -> regulus.agent.v1.SystemInfo
 	42,  // 49: regulus.agent.v1.Hello.update_result:type_name -> regulus.agent.v1.UpdateResult
-	98,  // 50: regulus.agent.v1.UpdateResult.args:type_name -> regulus.agent.v1.UpdateResult.ArgsEntry
-	100, // 51: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
-	101, // 52: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	101, // 53: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
-	101, // 54: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
+	100, // 50: regulus.agent.v1.UpdateResult.args:type_name -> regulus.agent.v1.UpdateResult.ArgsEntry
+	102, // 51: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
+	103, // 52: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	103, // 53: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
+	103, // 54: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
 	45,  // 55: regulus.agent.v1.Welcome.hubs:type_name -> regulus.agent.v1.HubEndpoint
 	40,  // 56: regulus.agent.v1.Welcome.revocations:type_name -> regulus.agent.v1.SignedDelegationRevocation
 	39,  // 57: regulus.agent.v1.Welcome.announcement:type_name -> regulus.agent.v1.SignedHubAnnouncement
 	1,   // 58: regulus.agent.v1.Reject.reason:type_name -> regulus.agent.v1.Reject.Reason
-	100, // 59: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
+	102, // 59: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
 	42,  // 60: regulus.agent.v1.Heartbeat.update_result:type_name -> regulus.agent.v1.UpdateResult
 	11,  // 61: regulus.agent.v1.Heartbeat.ssh_access:type_name -> regulus.agent.v1.SshAccess
 	57,  // 62: regulus.agent.v1.Heartbeat.apt:type_name -> regulus.agent.v1.AptState
@@ -9048,10 +9192,10 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	48,  // 68: regulus.agent.v1.Heartbeat.managers:type_name -> regulus.agent.v1.ManagerState
 	52,  // 69: regulus.agent.v1.UnitsState.items:type_name -> regulus.agent.v1.UnitItem
 	53,  // 70: regulus.agent.v1.UnitsState.repair:type_name -> regulus.agent.v1.UnitsRepair
-	100, // 71: regulus.agent.v1.UnitsRepair.at:type_name -> google.protobuf.Timestamp
-	100, // 72: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
+	102, // 71: regulus.agent.v1.UnitsRepair.at:type_name -> google.protobuf.Timestamp
+	102, // 72: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
 	58,  // 73: regulus.agent.v1.AptState.packages:type_name -> regulus.agent.v1.AptPackage
-	100, // 74: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
+	102, // 74: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
 	72,  // 75: regulus.agent.v1.MetricsReport.cpu:type_name -> regulus.agent.v1.CpuMetrics
 	73,  // 76: regulus.agent.v1.MetricsReport.memory:type_name -> regulus.agent.v1.MemoryMetrics
 	74,  // 77: regulus.agent.v1.MetricsReport.disks:type_name -> regulus.agent.v1.DiskMetrics
@@ -9059,15 +9203,15 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	61,  // 79: regulus.agent.v1.MetricsReport.physical_disks:type_name -> regulus.agent.v1.PhysicalDisk
 	62,  // 80: regulus.agent.v1.MetricsReport.disk_layers:type_name -> regulus.agent.v1.BlockDevice
 	60,  // 81: regulus.agent.v1.MetricsReport.gpus:type_name -> regulus.agent.v1.GpuMetrics
-	100, // 82: regulus.agent.v1.SmartReport.read_at:type_name -> google.protobuf.Timestamp
+	102, // 82: regulus.agent.v1.SmartReport.read_at:type_name -> google.protobuf.Timestamp
 	64,  // 83: regulus.agent.v1.SmartReport.disks:type_name -> regulus.agent.v1.SmartDisk
 	61,  // 84: regulus.agent.v1.SmartDisk.disk:type_name -> regulus.agent.v1.PhysicalDisk
 	65,  // 85: regulus.agent.v1.SmartDisk.values:type_name -> regulus.agent.v1.SmartValue
-	100, // 86: regulus.agent.v1.DiskUsageReport.collected_at:type_name -> google.protobuf.Timestamp
+	102, // 86: regulus.agent.v1.DiskUsageReport.collected_at:type_name -> google.protobuf.Timestamp
 	67,  // 87: regulus.agent.v1.DiskUsageReport.disks:type_name -> regulus.agent.v1.DiskIOStat
 	68,  // 88: regulus.agent.v1.DiskUsageReport.services_io:type_name -> regulus.agent.v1.ServiceDiskIO
 	70,  // 89: regulus.agent.v1.DiskUsageReport.services_space:type_name -> regulus.agent.v1.ServiceDiskSpace
-	100, // 90: regulus.agent.v1.DiskUsageReport.space_collected_at:type_name -> google.protobuf.Timestamp
+	102, // 90: regulus.agent.v1.DiskUsageReport.space_collected_at:type_name -> google.protobuf.Timestamp
 	61,  // 91: regulus.agent.v1.DiskIOStat.disk:type_name -> regulus.agent.v1.PhysicalDisk
 	69,  // 92: regulus.agent.v1.ServiceDiskIO.entries:type_name -> regulus.agent.v1.ServiceDiskIOEntry
 	61,  // 93: regulus.agent.v1.ServiceDiskIOEntry.disk:type_name -> regulus.agent.v1.PhysicalDisk
@@ -9088,26 +9232,28 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	78,  // 108: regulus.agent.v1.Command.update_cluster_state:type_name -> regulus.agent.v1.UpdateClusterState
 	77,  // 109: regulus.agent.v1.Command.wake_on_lan:type_name -> regulus.agent.v1.WakeOnLan
 	45,  // 110: regulus.agent.v1.UpdateClusterState.hubs:type_name -> regulus.agent.v1.HubEndpoint
-	101, // 111: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
-	101, // 112: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
-	99,  // 113: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
+	103, // 111: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
+	103, // 112: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
+	101, // 113: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
 	0,   // 114: regulus.agent.v1.FetchUpdateRequest.file:type_name -> regulus.agent.v1.UpdateFile
 	14,  // 115: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
 	93,  // 116: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
 	12,  // 117: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
 	7,   // 118: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
-	102, // 119: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
+	104, // 119: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
 	2,   // 120: regulus.agent.v1.AgentService.RelayAppCall:input_type -> regulus.agent.v1.AppRelayRequest
 	4,   // 121: regulus.agent.v1.AgentService.FetchTufMetadata:input_type -> regulus.agent.v1.FetchTufMetadataRequest
-	38,  // 122: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
-	94,  // 123: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
-	13,  // 124: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
-	8,   // 125: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
-	103, // 126: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
-	3,   // 127: regulus.agent.v1.AgentService.RelayAppCall:output_type -> regulus.agent.v1.AppRelayResponse
-	6,   // 128: regulus.agent.v1.AgentService.FetchTufMetadata:output_type -> regulus.agent.v1.FetchTufMetadataResponse
-	122, // [122:129] is the sub-list for method output_type
-	115, // [115:122] is the sub-list for method input_type
+	95,  // 122: regulus.agent.v1.AgentService.PublishNotification:input_type -> regulus.agent.v1.PublishNotificationRequest
+	38,  // 123: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
+	94,  // 124: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
+	13,  // 125: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
+	8,   // 126: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
+	105, // 127: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
+	3,   // 128: regulus.agent.v1.AgentService.RelayAppCall:output_type -> regulus.agent.v1.AppRelayResponse
+	6,   // 129: regulus.agent.v1.AgentService.FetchTufMetadata:output_type -> regulus.agent.v1.FetchTufMetadataResponse
+	96,  // 130: regulus.agent.v1.AgentService.PublishNotification:output_type -> regulus.agent.v1.PublishNotificationResponse
+	123, // [123:131] is the sub-list for method output_type
+	115, // [115:123] is the sub-list for method input_type
 	115, // [115:115] is the sub-list for extension type_name
 	115, // [115:115] is the sub-list for extension extendee
 	0,   // [0:115] is the sub-list for field type_name
@@ -9169,7 +9315,7 @@ func file_regulus_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_agent_v1_agent_proto_rawDesc), len(file_regulus_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   98,
+			NumMessages:   100,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -62,7 +62,9 @@ type Hub struct {
 	alerts *alerts.Engine
 	// notifier delivers the messages of the alerts by email and webhook
 	// (#414); notifyStore keeps its channels.
-	notifier    *notify.Dispatcher
+	notifier *notify.Dispatcher
+	// relay is the door apps and nodes publish notifications through (#729).
+	relay       *NotificationRelay
 	notifyOpts  []notify.Option
 	notifyStore *notify.Store
 	alertEvery  time.Duration
@@ -541,6 +543,20 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.initAutomationEngine()
 	h.appTokens = apps.NewTokenStore(db, store.Read)
 	h.appAPI = newAppAPIState()
+	relay := NewNotificationRelay(h.notifier)
+	h.relay = relay
+	relay.OnDrop = h.recordRelayDrop
+	h.appAPI.onNotify = func(ctx context.Context, n AppNotification) error {
+		_, err := relay.Publish(ctx, RelayRequest{
+			SourceType: "app",
+			SourceID:   n.NodeID + "/" + n.AppID,
+			Title:      n.Title,
+			Body:       n.Body,
+			Severity:   n.Severity,
+		})
+		return err
+	}
+	h.agents.notifyRelay = relay
 	h.appTokens.OnChange(h.appAPI.purge)
 	// Only the relay uses this handler, so it needs no rule for plain HTTP.
 	appHandler := newAppAPIHandler(h.appTokens, h.appAPI, h.demoted.Load, nil)

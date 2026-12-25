@@ -177,6 +177,7 @@ export const settings = {
   "settings.notify.event.alerts": "Alerts",
   "settings.notify.event.automations": "Automations (the notify action)",
   "settings.notify.event.failover": "Failover (out-of-band redundancy)",
+  "settings.notify.event.relay": "Apps and nodes (relayed notifications)",
   "settings.notify.eventNone": "Choose at least one kind of message.",
   "settings.notify.minimalLabel": "Minimal text: no server name and no detail",
   "settings.notify.mode.intro": "Choose how to set up the channel.",

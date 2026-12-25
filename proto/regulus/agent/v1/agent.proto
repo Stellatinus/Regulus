@@ -78,6 +78,11 @@ service AgentService {
   // files, 512 KiB each and 3 MiB in all; empty when the hub has none. An older
   // hub answers UNIMPLEMENTED.
   rpc FetchTufMetadata(FetchTufMetadataRequest) returns (FetchTufMetadataResponse);
+
+  // PublishNotification relays a notification from an enrolled node through the
+  // hub's notification relay (#729) without exposing channel tokens to nodes.
+  // An older hub answers UNIMPLEMENTED.
+  rpc PublishNotification(PublishNotificationRequest) returns (PublishNotificationResponse);
 }
 
 message AppRelayRequest {
@@ -1434,4 +1439,21 @@ message FetchUpdateRequest {
 
 message FileChunk {
   bytes data = 1;
+}
+
+// PublishNotificationRequest is sent by an enrolled node to publish a
+// notification through the hub relay (#729).
+message PublishNotificationRequest {
+  string title = 1;
+  string body = 2;
+  string severity = 3; // "info", "warning", "critical"
+  string category = 4;
+}
+
+// PublishNotificationResponse reports whether the hub relay accepted or
+// dropped the node's notification (#729).
+message PublishNotificationResponse {
+  bool accepted = 1;
+  string reason = 2; // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
+  bool truncated = 3;
 }

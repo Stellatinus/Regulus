@@ -192,6 +192,8 @@ type agentServer struct {
 	// (nil: run at once, tests).
 	protection *protectionStore
 	background func(key string, w seenWrite)
+	// notifyRelay delivers notifications published by enrolled nodes (#729).
+	notifyRelay *NotificationRelay
 	// sshEnrolled, when set, stores the SSH access an agent handed over and
 	// returns the public key to confirm to it; sshOff is told that an agent
 	// reports its SSH access off (nodessh.go). Neither is called for an
