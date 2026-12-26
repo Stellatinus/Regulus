@@ -10,6 +10,7 @@ import (
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/power"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
 // PowerOptions configure the restart and shutdown of the agent's machine from
@@ -109,6 +110,19 @@ func (a *agent) doPower(ctx context.Context, op string) error {
 		return err
 	}
 	id := power.NewID()
+	if roothelper.Available(roothelper.DefaultSocketPath) {
+		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, op, id, power.HelperArgs{
+			Role:        "agent",
+			RequestedBy: "hub",
+		})
+		if err != nil {
+			return err
+		}
+		if !resp.OK {
+			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+		return nil
+	}
 	if err := power.WriteRequest(o.Dir, power.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC()}); err != nil {
 		return err
 	}

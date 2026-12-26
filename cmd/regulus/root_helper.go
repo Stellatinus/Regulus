@@ -19,6 +19,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/plugin"
+	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protection"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/store"
@@ -74,6 +75,18 @@ func runRootHelper(args []string) int {
 		PolicyFile:   *policyFile,
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
+	})
+	power.RegisterHelperOps(srv, power.HelperConfig{
+		HubDataDir:   *hubDataDir,
+		AgentDataDir: *agentDataDir,
+		PrivilegedAllowed: func(role string) bool {
+			if role == "agent" {
+				cfg, err := config.LoadAgent([]string{"-config", "/etc/regulus/agent.yaml"}, os.Getenv, io.Discard)
+				return err == nil && cfg.PrivilegedActions
+			}
+			cfg, err := config.Load([]string{"-config", "/etc/regulus/config.yaml"}, os.Getenv, io.Discard)
+			return err == nil && cfg.PrivilegedActions
+		},
 	})
 	gpu.RegisterHelperOps(srv)
 	plugin.RegisterPureHubOps(srv, plugin.PureHubHelperConfig{
