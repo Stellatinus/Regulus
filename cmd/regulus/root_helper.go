@@ -72,7 +72,6 @@ func runRootHelper(args []string) int {
 		StateDir:     *stateDir,
 		Binary:       bin,
 		PolicyFile:   *policyFile,
-		PostSync:     syncHost,
 		RepairHost:   repairHost,
 	})
 	gpu.RegisterHelperOps(srv)

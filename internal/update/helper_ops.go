@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 	"time"
@@ -40,13 +41,17 @@ type HelperConfig struct {
 	AgentDataDir string
 	StateDir     string
 	Binary       string
-	PolicyFile   string
-	HubUnit      string
-	AgentUnit    string
-	Verifier     Verifier
-	Run          Runner
-	PostSync     func(ctx context.Context) error
-	RepairHost   func(ctx context.Context, items []string) ([]string, error)
+	PolicyFile    string
+	Policy        *Policy
+	HubUnit       string
+	AgentUnit     string
+	HelperUnit    string
+	Verifier      Verifier
+	Run           Runner
+	Probe         func(ctx context.Context, deadline time.Time) (string, error)
+	PostSync      func(ctx context.Context) error
+	RestartHelper func(ctx context.Context) error
+	RepairHost    func(ctx context.Context, items []string) ([]string, error)
 	// SyncApply runs update.apply synchronously when true (used in tests).
 	SyncApply bool
 	// wg tracks background apply goroutines for clean shutdown/tests.
@@ -69,12 +74,40 @@ func (c *HelperConfig) defaults() {
 	if c.AgentUnit == "" {
 		c.AgentUnit = "regulus-agent.service"
 	}
+	if c.HelperUnit == "" {
+		c.HelperUnit = "regulus-helper.service"
+	}
 	if c.PolicyFile == "" {
 		c.PolicyFile = PolicyFile
 	}
 	if c.Verifier == nil {
 		c.Verifier = &SigstoreVerifier{Trust: PublicTrust(filepath.Join(c.StateDir, "tuf"))}
 	}
+}
+
+func (c *HelperConfig) runHostSync(ctx context.Context) error {
+	if c.PostSync != nil {
+		return c.PostSync(ctx)
+	}
+	if c.Binary == "" {
+		return nil
+	}
+	if c.Run != nil {
+		_, err := c.Run(ctx, c.Binary, "host-sync")
+		return err
+	}
+	return exec.CommandContext(ctx, c.Binary, "host-sync").Run()
+}
+
+func (c *HelperConfig) restartHelper(ctx context.Context) error {
+	if c.RestartHelper != nil {
+		return c.RestartHelper(ctx)
+	}
+	if c.Run != nil {
+		_, err := c.Run(ctx, "systemctl", "try-restart", "--no-block", c.HelperUnit)
+		return err
+	}
+	return exec.CommandContext(ctx, "systemctl", "try-restart", "--no-block", c.HelperUnit).Run()
 }
 
 func (c *HelperConfig) newInstaller(role string) *Installer {
@@ -85,7 +118,13 @@ func (c *HelperConfig) newInstaller(role string) *Installer {
 		dataDir = c.AgentDataDir
 		unit = c.AgentUnit
 	}
-	policy, policyErr := LoadPolicy(c.PolicyFile, true)
+	var policy Policy
+	var policyErr error
+	if c.Policy != nil {
+		policy = *c.Policy
+	} else {
+		policy, policyErr = LoadPolicy(c.PolicyFile, true)
+	}
 	return &Installer{
 		Policy:    policy,
 		PolicyErr: policyErr,
@@ -96,6 +135,7 @@ func (c *HelperConfig) newInstaller(role string) *Installer {
 		Agent:     isAgent,
 		Verifier:  c.Verifier,
 		Run:       c.Run,
+		Probe:     c.Probe,
 	}
 }
 
@@ -142,8 +182,11 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 					RequestedBy: args.RequestedBy,
 					RequestedAt: time.Now().UTC(),
 				})
-				if err == nil && cfg.PostSync != nil {
-					_ = cfg.PostSync(applyCtx)
+				if err == nil {
+					_ = cfg.runHostSync(applyCtx)
+					if res.Outcome == OutcomeApplied {
+						_ = cfg.restartHelper(applyCtx)
+					}
 				}
 				return res, err
 			}
@@ -198,11 +241,14 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				return roothelper.ErrorResponse(roothelper.CodeOperationFailed, rerr.Error())
 			}
 			if cfg.RepairHost != nil {
-				if _, didRepair := in.RunRepair(ctx, cfg.RepairHost); !didRepair && cfg.PostSync != nil {
-					_ = cfg.PostSync(ctx)
+				if _, didRepair := in.RunRepair(ctx, cfg.RepairHost); !didRepair {
+					_ = cfg.runHostSync(ctx)
 				}
-			} else if cfg.PostSync != nil {
-				_ = cfg.PostSync(ctx)
+			} else {
+				_ = cfg.runHostSync(ctx)
+			}
+			if did {
+				_ = cfg.restartHelper(ctx)
 			}
 			return roothelper.OKResponse(map[string]any{
 				"recovered": did,
