@@ -59,14 +59,91 @@ type AppsIndex struct {
 
 // IndexApp is one app of an index.
 type IndexApp struct {
-	ID          string            `json:"id"`
-	Title       Text              `json:"title"`
-	Description Text              `json:"description"`
-	Category    string            `json:"category"`
-	Suggested   bool              `json:"suggested"`
-	Upstream    string            `json:"upstream"`
-	Homepage    string            `json:"homepage"`
-	Versions    []IndexAppVersion `json:"versions"`
+	ID           string            `json:"id"`
+	Title        Text              `json:"title"`
+	Description  Text              `json:"description"`
+	Category     string            `json:"category"`
+	Suggested    bool              `json:"suggested"`
+	Integrated   bool              `json:"integrated,omitempty"`
+	Upstream     string            `json:"upstream"`
+	Homepage     string            `json:"homepage"`
+	Sheet        *AppSheet         `json:"sheet,omitempty"`
+	Internet     *AppInternet      `json:"internet,omitempty"`
+	Access       *AppAccess        `json:"access,omitempty"`
+	Requirements *AppRequirements  `json:"requirements,omitempty"`
+	Versions     []IndexAppVersion `json:"versions"`
+}
+
+// The types below are the sheet of catalog.yaml as the signed index carries it
+// (docs/app-sheet.md of Regulus-Apps, #906).
+
+// AppSheet is the page of an app.
+type AppSheet struct {
+	Tagline     Text            `json:"tagline"`
+	Description Text            `json:"description"`
+	License     string          `json:"license,omitempty"`
+	Links       AppLinks        `json:"links"`
+	Screenshots []AppScreenshot `json:"screenshots,omitempty"`
+}
+
+// AppLinks are the pages of the upstream project.
+type AppLinks struct {
+	Home      string `json:"home,omitempty"`
+	Source    string `json:"source,omitempty"`
+	Docs      string `json:"docs,omitempty"`
+	Support   string `json:"support,omitempty"`
+	Changelog string `json:"changelog,omitempty"`
+}
+
+// AppScreenshot is a screenshot on the upstream project's site. The hub serves
+// it only when the index also gives its SHA-256 (SEC-8, SEC-13); appctl does
+// not write one yet.
+type AppScreenshot struct {
+	URL     string `json:"url"`
+	SHA256  string `json:"sha256,omitempty"`
+	Source  string `json:"source,omitempty"`
+	Caption Text   `json:"caption"`
+	Alt     Text   `json:"alt"`
+}
+
+// AppInternet says whether the running app needs the internet: runtime is
+// "none", "optional" or "required".
+type AppInternet struct {
+	Runtime string `json:"runtime"`
+	Why     Text   `json:"why"`
+}
+
+// AppAccess is how a person or Regulus talks to the app.
+type AppAccess struct {
+	Interfaces []AppInterface `json:"interfaces"`
+}
+
+// AppInterface is one of them: a web panel, an API, a command.
+type AppInterface struct {
+	Kind       string `json:"kind"`
+	Name       Text   `json:"name"`
+	Docs       string `json:"docs,omitempty"`
+	Auth       string `json:"auth,omitempty"`
+	ProvidedBy string `json:"provided_by,omitempty"`
+	Note       Text   `json:"note"`
+}
+
+// AppRequirements are hints for the page; nothing enforces them.
+type AppRequirements struct {
+	Architectures []string `json:"architectures,omitempty"`
+	MemoryMiB     int      `json:"memory_mib,omitempty"`
+	DiskMiB       int      `json:"disk_mib,omitempty"`
+}
+
+// AppCompanion is a part that must be updated together with the app.
+type AppCompanion struct {
+	Name  Text   `json:"name"`
+	Kind  string `json:"kind"`
+	App   string `json:"app,omitempty"`
+	Link  string `json:"link,omitempty"`
+	Rule  string `json:"rule"`
+	Range string `json:"range,omitempty"`
+	Note  Text   `json:"note"`
 }
 
 // AppUpdatePolicy is the author's update confirmation policy for an app version
@@ -116,6 +193,8 @@ type IndexAppVersion struct {
 	RequiredInputs []string         `json:"required_inputs,omitempty"`
 	Tested         string           `json:"tested,omitempty"`
 	TestedOn       string           `json:"tested_on,omitempty"`
+	Instructions   []Text           `json:"instructions,omitempty"`
+	Companions     []AppCompanion   `json:"companions,omitempty"`
 }
 
 // AppArtifact is the package of an app version.
@@ -183,6 +262,8 @@ type AppVersionJSON struct {
 	Tested             string           `json:"tested,omitempty"`
 	TestedOn           string           `json:"tested_on,omitempty"`
 	NotTestedNotice    bool             `json:"not_tested_by_project"`
+	Instructions       []Text           `json:"instructions,omitempty"`
+	Companions         []AppCompanion   `json:"companions,omitempty"`
 }
 
 // AppJSON is an app as the store page shows it.
@@ -192,13 +273,87 @@ type AppJSON struct {
 	Description   Text               `json:"description"`
 	Category      string             `json:"category"`
 	Suggested     bool               `json:"suggested"`
+	Integrated    bool               `json:"integrated,omitempty"`
 	Upstream      string             `json:"upstream,omitempty"`
 	Homepage      string             `json:"homepage,omitempty"`
 	Source        string             `json:"source"`
+	Sheet         *AppSheetView      `json:"sheet,omitempty"`
+	Internet      *AppInternet       `json:"internet,omitempty"`
+	Access        *AppAccess         `json:"access,omitempty"`
+	Requirements  *AppRequirements   `json:"requirements,omitempty"`
 	Installed     *InstalledJSON     `json:"installed"`
 	Installations []InstalledAppNode `json:"installations"`
 	Latest        *string            `json:"latest"`
 	Versions      []AppVersionJSON   `json:"versions"`
+}
+
+// AppSheetView is the app sheet returned by the hub API (#906). It holds no
+// address the browser would load from a third party (SEC-13): the links are
+// https pages a person opens, and a screenshot is served by the hub or is not
+// available.
+type AppSheetView struct {
+	Tagline     Text                `json:"tagline"`
+	Description Text                `json:"description"`
+	License     string              `json:"license,omitempty"`
+	Links       AppLinks            `json:"links"`
+	Screenshots []AppScreenshotView `json:"screenshots,omitempty"`
+	// ScreenshotsTotal is how many the index lists; Truncated says that only
+	// the first MaxAppScreenshots are given (ENG-6).
+	ScreenshotsTotal     int  `json:"screenshots_total,omitempty"`
+	ScreenshotsTruncated bool `json:"screenshots_truncated,omitempty"`
+}
+
+// AppScreenshotView is one screenshot. Available is false, with no src, when
+// the index gives nothing to verify the image against (UX-2).
+type AppScreenshotView struct {
+	Index     int    `json:"index"`
+	Available bool   `json:"available"`
+	Src       string `json:"src,omitempty"`
+	// Source is the page of the upstream project that holds the image.
+	Source  string `json:"source,omitempty"`
+	Caption Text   `json:"caption"`
+	Alt     Text   `json:"alt"`
+}
+
+// webLink keeps an address only when it is https: it ends up in a link.
+func webLink(s string) string {
+	if strings.HasPrefix(s, "https://") {
+		return s
+	}
+	return ""
+}
+
+func sheetView(id string, sh *AppSheet) *AppSheetView {
+	if sh == nil {
+		return nil
+	}
+	l := sh.Links
+	sv := &AppSheetView{
+		Tagline: sh.Tagline, Description: sh.Description, License: sh.License,
+		Links:                AppLinks{Home: webLink(l.Home), Source: webLink(l.Source), Docs: webLink(l.Docs), Support: webLink(l.Support), Changelog: webLink(l.Changelog)},
+		ScreenshotsTotal:     len(sh.Screenshots),
+		ScreenshotsTruncated: len(sh.Screenshots) > MaxAppScreenshots,
+	}
+	for idx, ss := range sh.Screenshots[:min(len(sh.Screenshots), MaxAppScreenshots)] {
+		v := AppScreenshotView{Index: idx, Source: webLink(ss.Source), Caption: ss.Caption, Alt: ss.Alt}
+		if ss.hash() != "" && webLink(ss.URL) != "" {
+			v.Available = true
+			v.Src = fmt.Sprintf("/api/store/apps/%s/screenshots/%d", id, idx)
+		}
+		sv.Screenshots = append(sv.Screenshots, v)
+	}
+	return sv
+}
+
+func accessView(a *AppAccess) *AppAccess {
+	if a == nil {
+		return nil
+	}
+	out := &AppAccess{Interfaces: append([]AppInterface{}, a.Interfaces...)}
+	for i := range out.Interfaces {
+		out.Interfaces[i].Docs = webLink(out.Interfaces[i].Docs)
+	}
+	return out
 }
 
 // CheckAppVersion says whether this hub can run a version of an app, and why
@@ -254,6 +409,7 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 				QuickDeploy: v.QuickDeploy, RequiredInputs: nonNilS(v.RequiredInputs),
 				Tested: v.Tested, TestedOn: v.TestedOn,
 				NotTestedNotice: v.Tested != "pass",
+				Instructions:    v.Instructions, Companions: v.Companions,
 			}
 			if v.Yanked && why == "" {
 				dto.IncompatibleReason = "this version was withdrawn (yanked)"
@@ -266,9 +422,11 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 		sort.SliceStable(items, func(i, j int) bool { return items[i].v.Compare(items[j].v) > 0 })
 		aj := AppJSON{
 			ID: a.ID, Title: a.Title, Description: a.Description, Category: a.Category, Suggested: a.Suggested,
-			Upstream: a.Upstream, Homepage: a.Homepage, Source: source,
+			Integrated: a.Integrated, Upstream: a.Upstream, Homepage: a.Homepage, Source: source,
 			Installations: []InstalledAppNode{}, Versions: []AppVersionJSON{},
 		}
+		aj.Sheet = sheetView(a.ID, a.Sheet)
+		aj.Internet, aj.Access, aj.Requirements = a.Internet, accessView(a.Access), a.Requirements
 		for _, it := range items {
 			aj.Versions = append(aj.Versions, it.dto)
 			if aj.Latest == nil && it.dto.Compatible {
@@ -509,4 +667,32 @@ func manifestOf(pkg []byte, id string) (string, error) {
 		}
 		return string(b), nil
 	}
+}
+
+// AppScreenshot looks up screenshot idx for app id from valid signed app indices (#906).
+func (s *Service) AppScreenshot(ctx context.Context, id string, idx int) (AppScreenshot, bool) {
+	if idx < 0 || idx >= MaxAppScreenshots {
+		return AppScreenshot{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.o.Now()
+	for _, src := range s.o.AppSources {
+		st := s.appState(ctx, src, now)
+		if !st.have || !now.Before(st.expires) {
+			continue
+		}
+		for _, a := range st.apps.Apps {
+			if a.ID != id || a.Sheet == nil {
+				continue
+			}
+			if idx < len(a.Sheet.Screenshots) {
+				ss := a.Sheet.Screenshots[idx]
+				if ss.URL != "" && ss.hash() != "" {
+					return ss, true
+				}
+			}
+		}
+	}
+	return AppScreenshot{}, false
 }

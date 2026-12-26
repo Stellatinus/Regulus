@@ -14,13 +14,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
-	"syscall"
 	"time"
+
+	"github.com/CodexCircle/Regulus/internal/publicnet"
 )
 
 // Statuses of an ImageResolution, stable for the dashboard.
@@ -171,41 +171,11 @@ func (g *Registry) now() time.Time {
 	return time.Now().UTC()
 }
 
-// publicDialer refuses to connect to an address that is not public: the hub
-// must not be a way to reach its own network through a registry address.
-func publicDialer() *net.Dialer {
-	return &net.Dialer{
-		Timeout: registryWait,
-		Control: func(_, address string, _ syscall.RawConn) error {
-			host, _, err := net.SplitHostPort(address)
-			if err != nil {
-				return errBlockedAddress
-			}
-			ip := net.ParseIP(host)
-			if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
-				return errBlockedAddress
-			}
-			return nil
-		},
-	}
-}
-
-var errBlockedAddress = errors.New("address not allowed")
-
 func (g *Registry) client() *http.Client {
 	if g.Client != nil {
 		return g.Client
 	}
-	return &http.Client{
-		Timeout:   registryWait,
-		Transport: &http.Transport{DialContext: publicDialer().DialContext, TLSHandshakeTimeout: registryWait, ResponseHeaderTimeout: registryWait, MaxIdleConns: 2, DisableKeepAlives: true},
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) > maxRegistryHops || req.URL.Scheme != "https" {
-				return http.ErrUseLastResponse
-			}
-			return nil
-		},
-	}
+	return publicnet.Client(registryWait, maxRegistryHops)
 }
 
 var manifestAccept = strings.Join([]string{
@@ -317,7 +287,7 @@ func (g *Registry) fetch(ctx context.Context, u, token, accept string, limit int
 	}
 	resp, err := g.client().Do(req)
 	if err != nil {
-		if errors.Is(err, errBlockedAddress) {
+		if errors.Is(err, publicnet.ErrBlockedAddress) {
 			return nil, nil, ReasonBlocked
 		}
 		return nil, nil, ReasonUnreach
