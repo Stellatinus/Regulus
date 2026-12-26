@@ -148,7 +148,9 @@ A page of the whole fleet, not of one node: an `id`, a `title` in `en` and `it`,
 
 ## `notifications` (#717)
 
-Declares that the plugin may send notification requests to the host relay (`PluginHostService.Notify` over `REGULUS_HOST_SOCKET`):
+**Plugin notifications are not delivered yet.** The key is parsed and validated, and has no other effect: no permission is granted, the host creates no socket, plugins do not get `REGULUS_HOST_SOCKET` and `sdk.Notify` returns an error. A hub older than the key refuses a manifest that has it, as it refuses any unknown key, so do not add it to a published plugin until delivery exists.
+
+The planned form, for a plugin that sends notification requests to the host (`PluginHostService.Notify`):
 
 ```yaml
 notifications:
@@ -159,5 +161,5 @@ notifications:
 ```
 
 - `categories` (required, non-empty): allowlist of category identifiers (`[a-z][a-z0-9._-]{0,63}`).
-- `max_per_hour` (optional, default 60, max 1000): hourly rate cap enforced **by the host**; requests exceeding it are dropped and audited.
-- `permission` (optional): permission ID associated with the plugin's notification capability.
+- `max_per_hour` (optional, default 60, max 1000): hourly rate cap the host is to enforce, dropping and auditing what exceeds it.
+- `permission` (optional): permission ID associated with the plugin's notification capability. Nothing checks it yet.

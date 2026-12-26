@@ -120,5 +120,7 @@ func TestHostNotifyServerEnforcesCategoryAndRateLimit(t *testing.T) {
 	}()
 	time.Sleep(30 * time.Millisecond)
 	cancel()
-	<-done
+	if err := <-done; err != nil {
+		t.Fatalf("ServeUnix: %v", err)
+	}
 }

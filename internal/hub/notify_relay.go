@@ -124,7 +124,7 @@ func (r *NotificationRelay) Publish(ctx context.Context, req RelayRequest) (Rela
 	if r == nil || r.Dispatcher == nil {
 		return RelayResult{Accepted: false, Reason: "unavailable"}, errors.New("notification relay not configured")
 	}
-	if req.SourceID == "" || (req.SourceType != "app" && req.SourceType != "node" && req.SourceType != "plugin") ||
+	if req.SourceID == "" || (req.SourceType != "app" && req.SourceType != "node") ||
 		(r.SourceAllowed != nil && !r.SourceAllowed(req.SourceType, req.SourceID)) {
 		return r.drop(ctx, req, &r.droppedDenied, "denied", errRelayDenied)
 	}

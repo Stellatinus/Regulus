@@ -21,6 +21,10 @@ type NotifyDropAuditFunc func(ctx context.Context, pluginID, reason, category st
 
 // HostNotifyServer serves PluginHostService for one plugin, enforcing its
 // manifest's declared categories and max_per_hour limit on the host side (#717).
+//
+// Nothing builds or serves it yet: no host socket is created, plugins do not get
+// REGULUS_HOST_SOCKET and no notification is delivered. Wiring it must also
+// check who connects to the socket (SEC-1).
 type HostNotifyServer struct {
 	pluginv1.UnimplementedPluginHostServiceServer
 

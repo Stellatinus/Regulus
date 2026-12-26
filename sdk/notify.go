@@ -32,11 +32,13 @@ type NotifyResult struct {
 }
 
 // Notify sends a notification request to the Regulus host over REGULUS_HOST_SOCKET (#717).
-// The host enforces declared categories, hourly rate limits, and channel routing.
+//
+// No Regulus host sets REGULUS_HOST_SOCKET yet, so Notify returns an error:
+// nothing is delivered.
 func Notify(ctx context.Context, req NotifyRequest) (NotifyResult, error) {
 	sock := os.Getenv(EnvHostSocket)
 	if sock == "" {
-		return NotifyResult{}, fmt.Errorf("%s is not set", EnvHostSocket)
+		return NotifyResult{}, fmt.Errorf("%s is not set: the host does not deliver plugin notifications yet", EnvHostSocket)
 	}
 	return NotifyOnSocket(ctx, sock, req)
 }

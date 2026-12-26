@@ -104,7 +104,8 @@ type Manifest struct {
 	// enforced when running on a pure hub (#1076).
 	MemoryLimit string `yaml:"memory_limit"`
 	// Notifications declares the notification categories, optional permission,
-	// and host-enforced hourly rate cap for this plugin (#717).
+	// and host-enforced hourly rate cap for this plugin (#717). It is only
+	// validated: the host does not deliver plugin notifications yet.
 	Notifications *NotificationsSpec `yaml:"notifications"`
 }
 

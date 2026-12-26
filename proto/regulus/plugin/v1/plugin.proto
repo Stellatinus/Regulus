@@ -73,6 +73,7 @@ message CallResponse {
 
 // PluginHostService is served by the host on REGULUS_HOST_SOCKET so a plugin
 // can ask the host to relay a notification without holding channel secrets (#717).
+// No host serves it yet.
 service PluginHostService {
   rpc Notify(HostNotifyRequest) returns (HostNotifyResponse);
 }

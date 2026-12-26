@@ -296,6 +296,7 @@ const (
 //
 // PluginHostService is served by the host on REGULUS_HOST_SOCKET so a plugin
 // can ask the host to relay a notification without holding channel secrets (#717).
+// No host serves it yet.
 type PluginHostServiceClient interface {
 	Notify(ctx context.Context, in *HostNotifyRequest, opts ...grpc.CallOption) (*HostNotifyResponse, error)
 }
@@ -324,6 +325,7 @@ func (c *pluginHostServiceClient) Notify(ctx context.Context, in *HostNotifyRequ
 //
 // PluginHostService is served by the host on REGULUS_HOST_SOCKET so a plugin
 // can ask the host to relay a notification without holding channel secrets (#717).
+// No host serves it yet.
 type PluginHostServiceServer interface {
 	Notify(context.Context, *HostNotifyRequest) (*HostNotifyResponse, error)
 	mustEmbedUnimplementedPluginHostServiceServer()
