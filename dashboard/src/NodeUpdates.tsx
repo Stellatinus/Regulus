@@ -7,7 +7,6 @@ import {
   checkForUpdates,
   checkOsRelease,
   downloadUpdate,
-  fetchAgent,
   fetchApt,
   fetchRollout,
   fetchUpdates,
@@ -16,88 +15,40 @@ import {
   stopApt,
   type Agent,
   type AptPackage,
-  type AptProgress,
-  type AptRun,
   type AptScope,
-  type AptServer,
   type AptStatus,
-  type OsReleaseCheck,
   type RolloutStatus,
   type UpdateStatus,
 } from "./api";
-import { needsUpdate, versionNote } from "./AgentList";
-import { formatAgo } from "./format";
-import { Button, Notice, StatusBadge, Text, Dot, ProgressBar } from "./components";
+import { Button, Notice } from "./components";
 import { useT } from "./i18n";
 import { useConnection } from "./live";
 import { useSession } from "./session";
 import { ApplyDialog } from "./updates/ApplyDialog";
+import { AptSteps } from "./updates/AptSteps";
+import { nodeRowOf, NodeUpdatesReadOnly, useFreshAgent } from "./updates/NodeUpdatesReadOnly";
+import { SystemCard, type ReleaseCheckState } from "./updates/SystemCard";
 import { UnitsAlerts } from "./updates/UnitsAlerts";
 import { UnitsCard } from "./updates/UnitsCard";
 import { AptCard } from "./updates/AptCard";
 import { MeshCard } from "./updates/MeshCard";
-import type { ServerRow } from "./updates/rows";
 import { errorMessage } from "./useApiList";
-
-// Over 300 lines on purpose: the node's Updates part. The job, its polling and the package
-// choice are one state that the apt card, its steps and its dialogs read.
 
 const POLL_MS = 2000;
 const IDLE_POLL_MS = 5000;
 const HUB_ID = "local";
-// A package list shown while apt works: more than this are summarised.
-const LIST_SHOWN = 12;
 
-// NodeUpdates is the "Updates hub" of the node window (design V4, "Hub
-// Aggiornamenti"): the apt packages, the system, and Regulus Mesh of ONE node,
-// each with its button and its progress. It does what the Updates page of
-// Settings does for every server at once, for the node you are looking at:
-// the same hub calls (GET /api/updates/apt, the rollout of one agent), so no
-// new backend. It needs core.update; without it the node shows only its version.
 export function NodeUpdates({ agent, online }: { agent: Agent; online: boolean }) {
   const session = useSession();
-  return can(session?.user, "core.update") ? <Full agent={agent} online={online} /> : <ReadOnly agent={agent} online={online} />;
+  return can(session?.user, "core.update") ? <Full agent={agent} online={online} /> : <NodeUpdatesReadOnly agent={agent} online={online} />;
 }
-
-// useFreshAgent is the node as the hub says it now. The agent the window was
-// given comes from the live list, which does not carry a new units report until
-// the list is read again; the units card needs it as it is, and quickly after a
-// repair was asked for.
-function useFreshAgent(agent: Agent, enabled: boolean, fast: boolean): [Agent, () => void] {
-  const [fresh, setFresh] = useState<Agent | null>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    const read = () => fetchAgent(agent.id, controller.signal).then(setFresh, () => undefined);
-    read();
-    const timer = window.setInterval(read, fast ? POLL_MS : IDLE_POLL_MS);
-    return () => {
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [agent.id, enabled, fast, tick]);
-  const merged = fresh && fresh.id === agent.id ? { ...agent, units: fresh.units, os_release: fresh.os_release } : agent;
-  return [merged, () => setTick((n) => n + 1)];
-}
-
-// rowOf is the node as the shared cards want it.
-const rowOf = (agent: Agent, online: boolean): ServerRow => ({
-  id: agent.id,
-  name: agent.name || agent.hostname || agent.id,
-  online,
-  version: agent.version,
-  isHub: agent.id === HUB_ID,
-  updateOnly: agent.update_only === true,
-  reportedAt: agent.version ? (agent.connected_at ?? agent.last_seen_at ?? null) : null,
-});
 
 function Full({ agent, online }: { agent: Agent; online: boolean }) {
   const t = useT();
   const session = useSession();
   const expired = session?.expired;
   const connection = useConnection();
-  const row = useMemo(() => rowOf(agent, online), [agent, online]);
+  const row = useMemo(() => nodeRowOf(agent, online), [agent, online]);
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [rollout, setRollout] = useState<RolloutStatus | null>(null);
   const [apt, setApt] = useState<AptStatus | null>(null);
@@ -382,240 +333,6 @@ function Full({ agent, online }: { agent: Agent; online: boolean }) {
           }}
         />
       )}
-    </div>
-  );
-}
-
-// AptSteps lists the packages an apply was asked to upgrade, and says for each
-// whether it is done. While it works the root helper reports the package apt is
-// on and the ones it has finished (#871), which the hub keeps with the run and
-// this list shows as it changes: done, being installed now, waiting. An agent
-// that does not report them (an older one) leaves every package "waiting" under
-// one moving bar. When the run ends the packages that are no longer upgradable
-// are marked updated and the ones that stayed say so.
-function AptSteps({
-  packages,
-  remaining,
-  progress,
-  run,
-  agentId,
-  onStop,
-  busy,
-}: {
-  packages: AptPackage[];
-  remaining: AptPackage[];
-  progress?: AptProgress;
-  run: AptRun | null;
-  agentId: string;
-  onStop: () => void;
-  busy: boolean;
-}) {
-  const t = useT();
-  const mine = run?.servers.find((s) => s.id === agentId);
-  const running = run?.state === "running" && (mine?.status === "running" || mine?.status === "pending");
-  const finished = run?.kind === "apply" && run.state !== "running";
-  const left = new Set(remaining.map((p) => p.name));
-  if (packages.length === 0 || run?.kind !== "apply") return null;
-  const shown = packages.slice(0, LIST_SHOWN);
-  const updated = packages.filter((p) => !left.has(p.name)).length;
-  const doneNow = new Set(progress?.done ?? []);
-  // Live: what the helper says it has finished, and what it is on.
-  const live = running && progress !== undefined;
-  const total = progress?.total || packages.length;
-  const percent = Math.min(100, Math.round(((progress?.done.length ?? 0) / Math.max(1, total)) * 100));
-  return (
-    <div className="update-card" role="group" aria-label={t("nodes.updates.steps.label")}>
-      <div className="update-card-head">
-        <div>
-          <div className="update-title-row">
-            <span className="update-title">{t("nodes.updates.steps.title")}</span>
-            {finished && (
-              <StatusBadge variant="pill" tone="ok">{t("nodes.updates.steps.done", { done: updated, total: packages.length })}</StatusBadge>
-            )}
-          </div>
-          <p className="update-desc">
-            {running ? t(live ? "nodes.updates.steps.workingLive" : "nodes.updates.steps.working") : t("nodes.updates.steps.result")}
-          </p>
-        </div>
-        {running && (
-          <Button variant="action" disabled={busy} onClick={onStop}>
-            {t("updates.apt.stop")}
-          </Button>
-        )}
-      </div>
-      {running && (
-        <ProgressBar tone="apt" label={t(live ? "nodes.updates.steps.workingLive" : "nodes.updates.steps.working")} percent={live ? percent : undefined} />
-      )}
-      {live && (
-        <p className="update-desc apt-live" role="status">
-          {progress?.current
-            ? t("nodes.updates.steps.now", { name: progress.current, done: progress.done.length, total })
-            : t("nodes.updates.steps.between", { done: progress?.done.length ?? 0, total })}
-        </p>
-      )}
-      <ul className="apt-steps">
-        {shown.map((p) => {
-          const state = running
-            ? live && doneNow.has(p.name)
-              ? "updated"
-              : live && progress?.current === p.name
-                ? "current"
-                : "waiting"
-            : left.has(p.name)
-              ? "stayed"
-              : "updated";
-          return (
-            <li key={p.name} className={`apt-step ${state}`}>
-              <Text mono>{p.name}</Text>
-              <Text tone="muted" mono>
-                {p.old_version} → {p.new_version}
-              </Text>
-              <span className="apt-step-state">{t(`nodes.updates.steps.${state}` as "nodes.updates.steps.waiting")}</span>
-            </li>
-          );
-        })}
-        {packages.length > shown.length && (
-          <Text as="li" tone="muted">{t("updates.apt.more", { count: packages.length - shown.length })}</Text>
-        )}
-      </ul>
-      {mine?.status === "failed" && <p role="alert" className="update-desc">{mine.message}</p>}
-    </div>
-  );
-}
-
-// ReleaseCheckState is where the check for a newer release of the distribution
-// stands on the card (#911): not asked, running, answered, or failed with the
-// reason the hub gave.
-type ReleaseCheckState =
-  | { state: "idle" }
-  | { state: "checking" }
-  | { state: "done"; result: OsReleaseCheck }
-  | { state: "error"; message: string };
-
-// SystemCard is the design's "Ubuntu system" card: which system the node runs,
-// and whether that system has updates to install (#911). The button that used
-// to be drawn disabled ("Update OS", #870) is a real check: it refreshes the
-// node's package lists, which is what says whether the system has updates. An
-// upgrade to a newer release of the distribution is still not done by Regulus:
-// the same button asks the node whether a newer release exists (the read-only
-// do-release-upgrade -c, #911) and the card says so, nothing more.
-// A restart that apt asked for is shown, never done.
-function SystemCard({
-  agent,
-  info,
-  run,
-  busy,
-  release,
-  onCheck,
-}: {
-  agent: Agent;
-  info: AptServer | undefined;
-  run: AptRun | null;
-  busy: boolean;
-  release: ReleaseCheckState;
-  onCheck: () => void;
-}) {
-  const t = useT();
-  const system = agent.os_version ?? agent.os ?? "";
-  const ready = info && info.reporting && info.supported ? info : null;
-  const mine = run?.servers.find((s) => s.id === agent.id);
-  const checking =
-    (run?.kind === "refresh" &&
-      run.state === "running" &&
-      (mine?.status === "running" || mine?.status === "pending")) ||
-    release.state === "checking";
-  const rebootRequired = ready?.reboot_required === true;
-
-  // One line only: what is wrong or what is waiting, and when it was last
-  // checked. A system with nothing to install says nothing.
-  let result = "";
-  if (!info || !info.reporting) result = t("nodes.updates.system.notReporting");
-  else if (!ready) result = t("nodes.updates.system.noApt");
-  else if (ready.upgradable > 0)
-    result =
-      ready.security > 0
-        ? t("nodes.updates.system.availableSecurity", { count: ready.upgradable, security: ready.security })
-        : t("nodes.updates.system.available", { count: ready.upgradable });
-  const checked = ready
-    ? ready.refreshed_at
-      ? t("updates.lastCheck", { ago: formatAgo(ready.refreshed_at, undefined, t) })
-      : t("updates.version.notChecked")
-    : "";
-
-  // The distribution's release: what the node said it can do, then what the
-  // last check found. A node that does not say is "not reported", never "up
-  // to date".
-  let releaseLine = "";
-  let releaseAlert = false;
-  if (release.state === "done") {
-    const current = release.result.current || agent.os_version || "";
-    releaseLine = release.result.newer
-      ? t("nodes.updates.system.release.available", { version: release.result.version ?? "?" })
-      : t("nodes.updates.system.release.none", { version: current || "?" });
-  } else if (release.state === "error") {
-    releaseLine = t("nodes.updates.system.release.failed", { reason: release.message });
-    releaseAlert = true;
-  } else if (ready && !agent.os_release) releaseLine = t("nodes.updates.system.release.notReporting");
-  else if (ready && agent.os_release?.supported === false) releaseLine = t("nodes.updates.system.release.noTool");
-
-  return (
-    <div className="update-card">
-      <div className="update-card-head">
-        <div>
-          <div className="update-title-row">
-            <Dot color="var(--accent-ubuntu)" />
-            <span className="update-title">{t("nodes.updates.system.title")}</span>
-            {rebootRequired ? <StatusBadge variant="pill" tone="warn">{t("updates.apt.pill.reboot")}</StatusBadge> : <StatusBadge variant="pill" tone="ok">{system || "?"}</StatusBadge>}
-          </div>
-          {(result || checked) && (
-            <p className="update-desc" role="status">
-              {[result, checked].filter(Boolean).join(" ")}
-            </p>
-          )}
-          {releaseLine && (
-            <p className="update-desc" role={releaseAlert ? "alert" : "status"}>
-              {releaseLine}
-            </p>
-          )}
-        </div>
-        {ready && (
-          <span className="update-card-actions">
-            <Button className="update-run-btn ubuntu" busy={checking} disabled={busy} onClick={onCheck}>
-              {checking ? t("nodes.updates.system.checking") : t("nodes.updates.system.check")}
-            </Button>
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ReadOnly is the node's version for a person without core.update, who cannot
-// see the packages or start anything.
-function ReadOnly({ agent, online }: { agent: Agent; online: boolean }) {
-  const t = useT();
-  const behind = needsUpdate(agent);
-  const note = versionNote(agent, t);
-  return (
-    <div>
-      <div className="ws-section-head">
-        <span className="ws-section-title">{t("nodes.updates.title")}</span>
-      </div>
-      <div className="updates-stack">
-        <div className="update-card">
-          <div className="update-card-head">
-            <div>
-              <div className="update-title-row">
-                <Dot color="var(--accent-mesh)" />
-                <span className="update-title">{t("nodes.updates.mesh")}</span>
-                <StatusBadge variant="pill" tone={behind ? "mesh" : "ok"}>{agent.version || t("nodes.badge.noVersion")}</StatusBadge>
-              </div>
-              <p className="update-desc">{behind ? note || t("nodes.updates.behind") : note || t("nodes.updates.current")}</p>
-            </div>
-          </div>
-        </div>
-        {online && agent.id !== HUB_ID && agent.role !== "hub" && <UnitsCard agent={agent} canRepair={false} />}
-      </div>
     </div>
   );
 }
