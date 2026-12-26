@@ -98,6 +98,13 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 					mu.Unlock()
 					return roothelper.ErrorResponse(roothelper.CodeBusy, "an apt operation is already running on this node")
 				}
+				// The helper is not restarted while apt runs (an update
+				// restarts it at its end).
+				release, ok := srv.Hold()
+				if !ok {
+					mu.Unlock()
+					return roothelper.ErrorResponse(roothelper.CodeBusy, "the root helper is about to restart after an update")
+				}
 				busy[dir] = true
 				mu.Unlock()
 
@@ -114,6 +121,7 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 						mu.Lock()
 						delete(busy, dir)
 						mu.Unlock()
+						release()
 					}()
 					return h.RunRequest(runCtx, aptReq)
 				}

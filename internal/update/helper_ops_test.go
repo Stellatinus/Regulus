@@ -2,9 +2,17 @@ package update
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
@@ -99,5 +107,94 @@ func TestHelperOpsHostRepairAndRecover(t *testing.T) {
 	}
 	if !resp.OK {
 		t.Fatalf("recover failed: %s: %s", resp.Code, resp.Message)
+	}
+}
+
+func TestHelperOpsUpdateRunsNewBinaryHostSyncAndRestartsHelper(t *testing.T) {
+	dir := t.TempDir()
+	dataDir := filepath.Join(dir, "data")
+	stateDir := filepath.Join(dir, "state")
+	binPath := filepath.Join(dir, "regulus")
+	marker := filepath.Join(dir, "host-sync-marker")
+	if err := os.MkdirAll(ApplyDir(dataDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	oldScript := "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo \"1.0.0\"; exit 0; fi\nif [ \"$1\" = \"host-sync\" ]; then echo \"old\" > " + marker + "; exit 0; fi\nexit 1\n"
+	if err := os.WriteFile(binPath, []byte(oldScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	newScript := "#!/bin/sh\nif [ \"$1\" = \"version\" ]; then echo \"1.1.0\"; exit 0; fi\nif [ \"$1\" = \"host-sync\" ]; then echo \"new\" > " + marker + "; exit 0; fi\nexit 1\n"
+
+	v, _ := ParseVersion("1.1.0")
+	archive := tarball(t, map[string]string{"LICENSE": "license", "regulus": newScript})
+	name := ArchiveName(v, runtime.GOOS, runtime.GOARCH)
+	sum := sha256.Sum256(archive)
+	stageDir := filepath.Join(dataDir, "updates", "1.1.0")
+	if err := os.MkdirAll(stageDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	meta, _ := json.Marshal(Staged{Version: "1.1.0", Tag: "v1.1.0", Archive: name, Verified: VerifiedSignature, Signed: true})
+	for file, data := range map[string][]byte{
+		name:          archive,
+		checksumsName: []byte(hex.EncodeToString(sum[:]) + "  " + name + "\n"),
+		bundleName:    []byte("{}"),
+		metaName:      meta,
+	} {
+		if err := os.WriteFile(filepath.Join(stageDir, file), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var cmds []string
+	sock := startUpdateHelperServer(t, HelperConfig{
+		HubDataDir: dataDir,
+		StateDir:   stateDir,
+		Binary:     binPath,
+		Policy:     &Policy{},
+		SyncApply:  true,
+		Verifier:   &fakeVerifier{},
+		Run: func(ctx context.Context, cmd string, args ...string) ([]byte, error) {
+			cmds = append(cmds, cmd+" "+strings.Join(args, " "))
+			if cmd == "systemctl" {
+				return nil, nil
+			}
+			if cmd == binPath || strings.HasSuffix(cmd, ".regulus.update") {
+				return exec.CommandContext(ctx, cmd, args...).CombinedOutput()
+			}
+			return nil, errors.New("unexpected command " + cmd)
+		},
+		Probe: func(context.Context, time.Time) (string, error) {
+			return "1.1.0", nil
+		},
+	})
+
+	c := roothelper.NewClient(sock)
+	resp, err := c.Call(context.Background(), OpUpdateApply, "1.1.0", UpdateHelperArgs{Role: "hub", RequestedBy: "admin"})
+	if err != nil {
+		t.Fatalf("Call update.apply: %v", err)
+	}
+	if !resp.OK {
+		t.Fatalf("update.apply failed: %s: %s", resp.Code, resp.Message)
+	}
+
+	gotMarker, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("host-sync marker not written: %v", err)
+	}
+	if strings.TrimSpace(string(gotMarker)) != "new" {
+		t.Fatalf("host-sync ran from %q, want \"new\"", strings.TrimSpace(string(gotMarker)))
+	}
+
+	wantRestart := "systemctl try-restart --no-block regulus-helper.service"
+	foundRestart := false
+	for _, cmd := range cmds {
+		if cmd == wantRestart {
+			foundRestart = true
+			break
+		}
+	}
+	if !foundRestart {
+		t.Fatalf("expected %q in commands %v", wantRestart, cmds)
 	}
 }
