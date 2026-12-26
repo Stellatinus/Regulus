@@ -145,3 +145,19 @@ The manifest is part of the plugin API (`api`). Adding an optional key is compat
 ## Planned: `components.ui.page` (#719, not accepted yet)
 
 A page of the whole fleet, not of one node: an `id`, a `title` in `en` and `it`, an `icon` from a fixed set of names and the module. The parser does not accept the key today (an unknown key is an error); it will when the page is built. See [the decision](../decisions/ecosystem/plugins/0719-fleet-wide-plugin-pages-inside-services.md).
+
+## `notifications` (#717)
+
+Declares that the plugin may send notification requests to the host relay (`PluginHostService.Notify` over `REGULUS_HOST_SOCKET`):
+
+```yaml
+notifications:
+  permission: disks.notify
+  max_per_hour: 60
+  categories:
+    - disk.health
+```
+
+- `categories` (required, non-empty): allowlist of category identifiers (`[a-z][a-z0-9._-]{0,63}`).
+- `max_per_hour` (optional, default 60, max 1000): hourly rate cap enforced **by the host**; requests exceeding it are dropped and audited.
+- `permission` (optional): permission ID associated with the plugin's notification capability.

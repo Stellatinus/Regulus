@@ -285,3 +285,111 @@ var PluginCallService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "regulus/plugin/v1/plugin.proto",
 }
+
+const (
+	PluginHostService_Notify_FullMethodName = "/regulus.plugin.v1.PluginHostService/Notify"
+)
+
+// PluginHostServiceClient is the client API for PluginHostService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// PluginHostService is served by the host on REGULUS_HOST_SOCKET so a plugin
+// can ask the host to relay a notification without holding channel secrets (#717).
+type PluginHostServiceClient interface {
+	Notify(ctx context.Context, in *HostNotifyRequest, opts ...grpc.CallOption) (*HostNotifyResponse, error)
+}
+
+type pluginHostServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewPluginHostServiceClient(cc grpc.ClientConnInterface) PluginHostServiceClient {
+	return &pluginHostServiceClient{cc}
+}
+
+func (c *pluginHostServiceClient) Notify(ctx context.Context, in *HostNotifyRequest, opts ...grpc.CallOption) (*HostNotifyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(HostNotifyResponse)
+	err := c.cc.Invoke(ctx, PluginHostService_Notify_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PluginHostServiceServer is the server API for PluginHostService service.
+// All implementations must embed UnimplementedPluginHostServiceServer
+// for forward compatibility.
+//
+// PluginHostService is served by the host on REGULUS_HOST_SOCKET so a plugin
+// can ask the host to relay a notification without holding channel secrets (#717).
+type PluginHostServiceServer interface {
+	Notify(context.Context, *HostNotifyRequest) (*HostNotifyResponse, error)
+	mustEmbedUnimplementedPluginHostServiceServer()
+}
+
+// UnimplementedPluginHostServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedPluginHostServiceServer struct{}
+
+func (UnimplementedPluginHostServiceServer) Notify(context.Context, *HostNotifyRequest) (*HostNotifyResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Notify not implemented")
+}
+func (UnimplementedPluginHostServiceServer) mustEmbedUnimplementedPluginHostServiceServer() {}
+func (UnimplementedPluginHostServiceServer) testEmbeddedByValue()                           {}
+
+// UnsafePluginHostServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to PluginHostServiceServer will
+// result in compilation errors.
+type UnsafePluginHostServiceServer interface {
+	mustEmbedUnimplementedPluginHostServiceServer()
+}
+
+func RegisterPluginHostServiceServer(s grpc.ServiceRegistrar, srv PluginHostServiceServer) {
+	// If the following call panics, it indicates UnimplementedPluginHostServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&PluginHostService_ServiceDesc, srv)
+}
+
+func _PluginHostService_Notify_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(HostNotifyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PluginHostServiceServer).Notify(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PluginHostService_Notify_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PluginHostServiceServer).Notify(ctx, req.(*HostNotifyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// PluginHostService_ServiceDesc is the grpc.ServiceDesc for PluginHostService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var PluginHostService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "regulus.plugin.v1.PluginHostService",
+	HandlerType: (*PluginHostServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Notify",
+			Handler:    _PluginHostService_Notify_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "regulus/plugin/v1/plugin.proto",
+}

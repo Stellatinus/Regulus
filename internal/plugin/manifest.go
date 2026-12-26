@@ -103,6 +103,17 @@ type Manifest struct {
 	// MemoryLimit declares the systemd MemoryMax ceiling (e.g. "128M", "1G")
 	// enforced when running on a pure hub (#1076).
 	MemoryLimit string `yaml:"memory_limit"`
+	// Notifications declares the notification categories, optional permission,
+	// and host-enforced hourly rate cap for this plugin (#717).
+	Notifications *NotificationsSpec `yaml:"notifications"`
+}
+
+// NotificationsSpec declares what notifications a plugin may publish through
+// the host relay (#717). Limits are always enforced by the host.
+type NotificationsSpec struct {
+	Permission string   `yaml:"permission"`
+	MaxPerHour int      `yaml:"max_per_hour"`
+	Categories []string `yaml:"categories"`
 }
 
 // Need is one capability a plugin needs from another.
@@ -384,6 +395,43 @@ func (m Manifest) Validate() error {
 	}
 	if m.MemoryLimit != "" && !ValidMemoryLimit(m.MemoryLimit) {
 		return fmt.Errorf("memory_limit %q must be a positive size with unit K, M or G (for example 128M)", m.MemoryLimit)
+	}
+	if m.Notifications != nil {
+		if err := m.Notifications.validate(); err != nil {
+			return fmt.Errorf("notifications: %w", err)
+		}
+	}
+	return nil
+}
+
+const (
+	// MaxPluginNotifyPerHour caps what a plugin manifest may request (ENG-6).
+	MaxPluginNotifyPerHour = 1000
+	// DefaultPluginNotifyPerHour is used when max_per_hour is omitted (0).
+	DefaultPluginNotifyPerHour = 60
+)
+
+var notifyCategoryRE = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,63}$`)
+
+func (n NotificationsSpec) validate() error {
+	if n.Permission != "" && !permRE.MatchString(n.Permission) {
+		return fmt.Errorf("permission %q is not a permission id", n.Permission)
+	}
+	if n.MaxPerHour < 0 || n.MaxPerHour > MaxPluginNotifyPerHour {
+		return fmt.Errorf("max_per_hour %d must be between 0 and %d", n.MaxPerHour, MaxPluginNotifyPerHour)
+	}
+	if len(n.Categories) == 0 {
+		return errors.New("categories must list at least one category")
+	}
+	seen := make(map[string]bool, len(n.Categories))
+	for _, cat := range n.Categories {
+		if !notifyCategoryRE.MatchString(cat) {
+			return fmt.Errorf("category %q must be 1 to 64 lower-case letters, digits, dots, underscores or hyphens", cat)
+		}
+		if seen[cat] {
+			return fmt.Errorf("category %q is listed twice", cat)
+		}
+		seen[cat] = true
 	}
 	return nil
 }
