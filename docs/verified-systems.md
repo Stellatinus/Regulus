@@ -250,7 +250,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 
 **Managers: the automatic revert (no backend can change anything yet; the line is run when the first one ships, [1299](decisions/ecosystem/managers/1299-managers-commit-confirmed-on-agent.md))**
 
-- a change that can cut the server off, left unconfirmed, is undone after 60 seconds, also when the agent, the root helper or the machine is restarted inside the window; a confirmed one stays; a revert that fails shows in the hub's audit log (#1299)
+- a change that can cut the server off, left unconfirmed, is undone after 60 seconds, also when the agent, the root helper or the machine is restarted inside the window; a confirmed one stays; a revert that fails shows in the hub's audit log (#1299), also when the hub was unreachable and the agent was restarted before it came back (#1312)
 
 ## Complete
 

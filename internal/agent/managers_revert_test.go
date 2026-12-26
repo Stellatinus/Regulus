@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
+	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
@@ -96,7 +98,8 @@ func TestManagerRevertRunnerSurvivesAgentAndHelperRestart(t *testing.T) {
 	}
 
 	select {
-	case ev := <-r2.Events:
+	case <-r2.wake:
+		ev := r2.pendingReports()[0].event()
 		if ev.GetOutcome() != managers.OutcomeRevertedByTime || ev.GetError() != "" {
 			t.Fatalf("unexpected revert event: %+v", ev)
 		}
@@ -128,7 +131,8 @@ func TestManagerRevertRunnerReportsFailedRevertToHub(t *testing.T) {
 	}
 
 	select {
-	case ev := <-r.Events:
+	case <-r.wake:
+		ev := r.pendingReports()[0].event()
 		if ev.GetOutcome() != "revert_failed" || ev.GetError() == "" || ev.GetManager() != "firewall" || ev.GetChangeId() != "chg-fail-1" {
 			t.Fatalf("expected revert_failed event with error, got %+v", ev)
 		}
@@ -164,11 +168,65 @@ func TestManagerRevertRunnerAdoptsAChangeItNeverHeardOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case ev := <-r.Events:
+	case <-r.wake:
+		ev := r.pendingReports()[0].event()
 		if ev.GetChangeId() != "chg-lost" || ev.GetError() != "" {
 			t.Fatalf("unexpected event: %+v", ev)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("not reverted")
+	}
+}
+
+// A report that waits for the hub survives a restart of the agent, is sent
+// again until a session has outlived it, and only then leaves the disk (#1312).
+func TestRevertReportSurvivesARestartUntilTheHubHasIt(t *testing.T) {
+	dir := t.TempDir()
+	r1 := NewManagerRevertRunner(dir, "", time.Minute)
+	r1.onEvent("firewall", "chg-1", managers.OutcomeRevertedByTime, errors.New("nftables failed"))
+
+	r2 := NewManagerRevertRunner(dir, "", time.Minute)
+	var sent []*agentv1.ManagerRevertEvent
+	send := func(ev *agentv1.ManagerRevertEvent) error { sent = append(sent, ev); return nil }
+
+	broken := &reportSender{runner: r2, settle: time.Hour, send: func(*agentv1.ManagerRevertEvent) error { return errors.New("stream closed") }}
+	if err := broken.flush(); err == nil {
+		t.Fatal("a failed send was not reported")
+	}
+	// Sent, but the session ends before it has settled.
+	short := &reportSender{runner: r2, send: send, settle: time.Hour}
+	if err := short.flush(); err != nil {
+		t.Fatal(err)
+	}
+	short.settled()
+
+	r3 := NewManagerRevertRunner(dir, "", time.Minute)
+	long := &reportSender{runner: r3, send: send, settle: time.Millisecond}
+	if err := long.flush(); err != nil {
+		t.Fatal(err)
+	}
+	<-long.due
+	long.settled()
+
+	if len(sent) != 2 || sent[1].GetChangeId() != "chg-1" || sent[1].GetOutcome() != "revert_failed" || sent[1].GetError() != "nftables failed" {
+		t.Fatalf("unexpected reports sent: %v", sent)
+	}
+	if left := NewManagerRevertRunner(dir, "", time.Minute).pendingReports(); len(left) != 0 {
+		t.Fatalf("a delivered report is still on disk: %v", left)
+	}
+	if plans, err := r3.Store.List(); err != nil || len(plans) != 0 {
+		t.Fatalf("the reports are read as revert plans: %v %v", plans, err)
+	}
+}
+
+func TestRevertReportsAreBounded(t *testing.T) {
+	dir := t.TempDir()
+	r := NewManagerRevertRunner(dir, "", time.Minute)
+	for i := range maxRevertEventQueue + 5 {
+		r.onEvent("firewall", strconv.Itoa(i), managers.OutcomeConfirmed, nil)
+	}
+	left := NewManagerRevertRunner(dir, "", time.Minute).pendingReports()
+	if len(left) != maxRevertEventQueue || left[0].ChangeID != "0" {
+		t.Fatalf("%d reports, first %+v: the newcomer is refused, not the incumbent", len(left), left[0])
 	}
 }

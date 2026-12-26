@@ -535,6 +535,13 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 
 	// handoffSent is the public key of the handoff this connection has sent.
 	handoffSent := ""
+	// The outcomes of commit-confirmed changes that this session sends.
+	reverts := &reportSender{runner: a.managerReverts, send: func(ev *agentv1.ManagerRevertEvent) error {
+		return stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{ManagerRevert: ev}})
+	}}
+	if a.managerReverts != nil {
+		reverts.settle = a.managerReverts.settle
+	}
 
 	// Report right away so the hub has data without waiting for a full interval.
 	if err := a.sendHeartbeat(stream, &reported); err != nil {
@@ -557,6 +564,10 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		// A key the node left for the hub goes along with every new connection
 		// until the hub confirms it.
 		if err := a.sendHandoff(stream, &handoffSent); err != nil {
+			return true, sendErr(err)
+		}
+		// What waits for the hub, also from before a restart (#1312).
+		if err := reverts.flush(); err != nil {
 			return true, sendErr(err)
 		}
 	}
@@ -630,11 +641,14 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 			if len(backlog) == 0 {
 				replayTick = nil
 			}
-		case ev := <-a.revertEventsChan():
-			if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{ManagerRevert: ev}}); err != nil {
-				a.managerReverts.enqueue(ev) // for the next connection
-				return true, sendErr(err)
+		case <-a.revertWake():
+			if !updateOnly {
+				if err := reverts.flush(); err != nil {
+					return true, sendErr(err)
+				}
 			}
+		case <-reverts.due:
+			reverts.settled()
 		case msg := <-msgs:
 			if rev := msg.GetRevocation(); rev != nil {
 				a.applyRevocations([]*agentv1.SignedDelegationRevocation{rev})
