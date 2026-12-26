@@ -25,6 +25,9 @@ import (
 // OpRead is the one operation of the helper: read every physical disk.
 const OpRead = "smart.read"
 
+// OpDiskSmartRead is the level-0 operation name on the unified root helper (#1012).
+const OpDiskSmartRead = "disk.smart_read"
+
 // Outcomes of a request.
 const (
 	OutcomeDone   = "done"
@@ -48,6 +51,9 @@ const (
 	maxTotalOutput = 8 << 20
 	// maxResultFile is the largest result the agent reads.
 	maxResultFile = maxTotalOutput + 1<<20
+	// MaxResponseBytes is the largest answer of disk.smart_read the agent
+	// reads from the unified helper: a result, with its JSON escaping.
+	MaxResponseBytes = 2 * maxResultFile
 	// deviceTimeout bounds smartctl for one disk.
 	deviceTimeout = 30 * time.Second
 )
@@ -283,16 +289,23 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 	if !present {
 		return Result{}, ErrNoRequest
 	}
+	if !valid {
+		res := Result{ID: clip(req.ID, 64), Outcome: OutcomeFailed, Code: CodeInvalidRequest, Message: "the disk health request could not be read; it was removed", At: h.now()}
+		_ = writeResult(h.Dir, res)
+		return res, errors.New(res.Message)
+	}
+	return h.RunRequest(ctx, req)
+}
+
+// RunRequest executes a validated S.M.A.R.T. read request and writes result.json (#1012).
+func (h Helper) RunRequest(ctx context.Context, req Request) (Result, error) {
 	res := Result{ID: clip(req.ID, 64), At: h.now()}
 	fail := func(code, msg string) (Result, error) {
 		res.Outcome, res.Code, res.Message, res.At = OutcomeFailed, code, msg, h.now()
 		_ = writeResult(h.Dir, res)
 		return res, errors.New(msg)
 	}
-	if !valid {
-		return fail(CodeInvalidRequest, "the disk health request could not be read; it was removed")
-	}
-	if req.Op != OpRead {
+	if req.Op != OpRead && req.Op != OpDiskSmartRead {
 		return fail(CodeUnknownOp, "this operation is not one the helper runs")
 	}
 	smartctl := h.Smartctl
