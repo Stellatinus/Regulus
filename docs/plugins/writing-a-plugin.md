@@ -107,3 +107,4 @@ A plugin does not have to be written in Go. It must:
 - [ ] It handles `SIGTERM`, and the processes it starts are in its process group (the default), so they stop with it.
 - [ ] Its output is useful in the agent's log, without secrets.
 - [ ] The package comment says what it does and what it does not (CI's linter asks for one).
+- [ ] It does not rely on notifications: the host does not deliver them yet (#717, [`notifications`](manifest.md#notifications-717)).
