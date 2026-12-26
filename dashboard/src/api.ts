@@ -217,6 +217,7 @@ const HUB_ERROR_CODES = new Set([
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",
+  "fenced",
   "maintenance",
   "hub_demoted",
   "migration_unavailable",
