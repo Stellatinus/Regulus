@@ -15,7 +15,7 @@ import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Card, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
+import { Button, Card, CardGrid, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -208,7 +208,7 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
 function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
   const t = useT();
   return (
-    <div className="apps-grid">
+    <CardGrid>
       {plugins.map((p) => {
         const label = STATE_LABEL[p.state];
         const hintKey = STATE_HINT[p.state];
@@ -248,6 +248,6 @@ function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
           </Card>
         );
       })}
-    </div>
+    </CardGrid>
   );
 }

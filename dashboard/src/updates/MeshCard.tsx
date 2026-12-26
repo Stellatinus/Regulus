@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { type RolloutStatus, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, StatusBadge, Text, Notice, Dot } from "../components";
+import { Button, StatusBadge, Notice, Dot, ProgressBar } from "../components";
 import { ApplyConfirm } from "./ApplyConfirm";
 import { formatAgo } from "../format";
 import { ServerRow } from "./rows";
@@ -316,22 +316,12 @@ export function MeshProgress({ agentId, rollout, reportedVersion }: { agentId: s
   if (!running && mine.status === "updated" && reportedVersion !== undefined && reportedVersion !== rollout?.target) return null;
   const failed = mine.status === "failed";
   return (
-    <div className="update-progress-box" role="status" aria-label={t("updates.mesh.progress")}>
-      <div className="update-progress-meta">
-        <span>{t(`updates.agent.${mine.status}` as MessageKey)}</span>
-        <Text mono>{pct}%</Text>
-      </div>
-      <div
-        className={`progress-track${failed ? " failed" : ""}`}
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct}
-      >
-        {/* The width is the computed percent. */}
-        <div className="progress-fill" style={{ width: `${pct}%`, background: "var(--accent-mesh)" }} />
-      </div>
-      {failed && mine.message && <p className="update-desc">{mine.message}</p>}
-    </div>
+    <ProgressBar
+      label={t("updates.mesh.progress")}
+      text={t(`updates.agent.${mine.status}` as MessageKey)}
+      percent={pct}
+      tone={failed ? "failed" : "mesh"}
+      message={failed ? mine.message : undefined}
+    />
   );
 }

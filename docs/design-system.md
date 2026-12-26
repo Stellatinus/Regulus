@@ -181,7 +181,7 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 | Component | When to use it |
 |---|---|
 | `Button` | every button (variants, sizes) |
-| `Card`, `PageHeader` | a titled block (Settings, panel); the head of a page or a panel |
+| `Card`, `CardGrid`, `PageHeader` | a titled block (Settings, panel); the head of a page or a panel |
 | `Box`, `Row`, `Stack` | spacing and placing, instead of inline styles |
 | `Text`, `Dot`, `Hint` | a toned or monospace piece of text, its coloured dot, the grey line under a control |
 | `Field`, `FormGrid`, `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | every form |
@@ -211,7 +211,7 @@ The variants and props of each are in `components/README.md` (#834).
 Each stylesheet sits next to what uses it (#860):
 
 - `components/<Name>.css` (or `<Name>.<part>.css`): the look of a component, and every rule two areas share (the control bar, the catalog, the update card).
-- An area's folder (`apps/`, `auth/`, `chrome/`, `nodes/`, `nodes/terminals/`, `settings/`, `updates/`, `users/`, `widgets/`), or `src/` for a page at the root (`StoreRequest.css`): the rules only that area uses.
+- An area's folder (`apps/`, `auth/`, `chrome/`, `nodes/`, `nodes/terminals/`, `settings/`, `updates/`, `users/`, `widgets/`), or `src/` for a page at the root (`StoreRequest.css`): the rules only that area uses. The screens of the node window that sit at the root (`NodeAccess.tsx`, `NodeInventory.tsx`, `NodePower.tsx`, `NodeUpdates.tsx`, `PluginFrame.tsx`) are part of the `nodes/` area and use its files.
 - `styles/`: the tokens, the base elements, the focus ring, `responsive.css` and `phone.css`.
 
 **The order is one list, `styles/index.css`.** The cascade depends on it: a media query does not raise specificity and some rules override another by order alone. We keep an explicit ordered list rather than `@layer`, so that moving a file changes nothing in the built CSS. A new file goes into the list where its rules must win: before `phone.css` if the phone layout overrides it. A `.css` file under `src/` that is not listed fails a test (`test-css.ts`); `fonts.css` is the one exception (`main.tsx` imports it). The list has two parts, the shared styles and then the shell, nodes and pages, which the style tests read separately.

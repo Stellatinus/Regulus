@@ -151,7 +151,7 @@ export function ApiTokens() {
               className: "wrap",
               render: (tk) => (
                 <>
-                  {tk.name} <span className="mono hint">{tk.prefix}…</span>
+                  {tk.name} <Hint as="span" mono>{tk.prefix}…</Hint>
                 </>
               ),
             },
@@ -181,7 +181,7 @@ export function ApiTokens() {
               render: (tk) => (
                 <>
                   {tk.last_used_at ? formatAgo(tk.last_used_at, undefined, t) : t("account.tokens.neverUsed")}
-                  {tk.last_used_ip ? <span className="mono hint"> {tk.last_used_ip}</span> : null}
+                  {tk.last_used_ip ? <Hint as="span" mono> {tk.last_used_ip}</Hint> : null}
                 </>
               ),
             },
