@@ -154,6 +154,10 @@ The maintainer decided on 2026-11-29 that an administrator can choose **which ap
 - **Not decided:** one window or one per app, custom apps (excluded unless added by hand), whether an app can declare it must never update by itself, and the replication of the parameters on a redundant hub (#103).
 - **Blocked on** the automation format and engine (#476, #475) and on the app lifecycle with rollback (#288). The implementation issue is #587; nothing of it exists.
 
+## App settings (#897, not available yet)
+
+Changing the settings of an installed app **does not work yet**. `GET` and `PUT /api/apps/{id}/settings` answer `503 app_settings_unavailable`: nothing is read, changed or audited (UX-2, ENG-5). The code holds only the first pieces: the rules (port conflicts, secrets never read back, audit of field names) against a store that lives in memory and that no hub uses, and a dialog that **no page shows**. Missing before it can be turned on: the settings read from the installed app, stored in the database (NODE-6) with secrets sealed (SEC-6), applied to the app by the root helper, also on a remote node, and the dialog on the Apps page.
+
 ## How the hub and an app talk (#731)
 
 **Agreed on 2026-12-14; only the hub side of the app API is built ([below](#the-app-api-of-the-hub-1103)), and no app can use it yet.** The rule of the first phases, "an app is isolated from the hub", is dropped; the Docker socket stays closed. The full design is [the decision](decisions/ecosystem/apps/0731-app-hub-channel-and-automatic-ntfy-setup.md); this is what a reader of this page needs.

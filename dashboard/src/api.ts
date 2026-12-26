@@ -214,6 +214,9 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "app_settings_unavailable",
+  "port_conflict",
+  "invalid_setting",
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",
@@ -3393,3 +3396,34 @@ export interface StoreAppDetail {
 
 export const fetchStoreAppDetail = (id: string, signal?: AbortSignal) =>
   request<StoreAppDetail>("GET", `/api/store/apps/${encodeURIComponent(id)}`, undefined, signal);
+
+export interface AppSettingsField {
+  id: string;
+  label_en: string;
+  label_it: string;
+  type: "text" | "port" | "secret" | "boolean";
+  value?: string;
+  secret_set?: boolean;
+  requires_recreate?: boolean;
+}
+
+export interface AppSettingsView {
+  id: string;
+  kind: "store" | "custom" | "automated";
+  fields: AppSettingsField[];
+}
+
+export const fetchAppSettings = (id: string, node?: string, signal?: AbortSignal) => {
+  const qs = node ? `?node=${encodeURIComponent(node)}` : "";
+  return request<AppSettingsView>("GET", `/api/apps/${encodeURIComponent(id)}/settings${qs}`, undefined, signal);
+};
+
+export const applyAppSettings = (id: string, values: Record<string, string>, node?: string) => {
+  const qs = node ? `?node=${encodeURIComponent(node)}` : "";
+  return request<{ id: string; recreate_needed: boolean; changed_fields: string[] }>(
+    "PUT",
+    `/api/apps/${encodeURIComponent(id)}/settings${qs}`,
+    { values },
+  );
+};
+
