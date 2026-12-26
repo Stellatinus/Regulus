@@ -161,14 +161,21 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 	if !present {
 		return Result{}, ErrNoRequest
 	}
+	if !valid {
+		res := Result{ID: req.ID, Op: req.Op, Outcome: OutcomeFailed, Code: CodeInvalidRequest, Message: "the power request could not be read; it was removed", At: h.now()}
+		_ = writeResult(h.Dir, res)
+		return res, errors.New(res.Message)
+	}
+	return h.RunRequest(ctx, req)
+}
+
+// RunRequest executes a validated power request and writes result.json (#1008).
+func (h Helper) RunRequest(ctx context.Context, req Request) (Result, error) {
 	res := Result{ID: req.ID, Op: req.Op, At: h.now()}
 	fail := func(code, msg string) (Result, error) {
 		res.Outcome, res.Code, res.Message, res.At = OutcomeFailed, code, msg, h.now()
 		_ = writeResult(h.Dir, res)
 		return res, errors.New(msg)
-	}
-	if !valid {
-		return fail(CodeInvalidRequest, "the power request could not be read; it was removed")
 	}
 	if !ValidOp(req.Op) {
 		res.Op = "" // never echo what the request said
