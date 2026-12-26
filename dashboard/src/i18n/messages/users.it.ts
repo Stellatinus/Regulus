@@ -486,4 +486,9 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.automation_deleted": "automazione eliminata",
   "users.event.delegation_renewed": "certificato di delega dell'hub rinnovato",
   "users.event.delegation_revoked": "certificato di delega dell'hub revocato",
+  "users.perm.hub.failover": "Eseguire comandi di failover e stato out-of-band",
+  "users.event.oob_account_linked": "account out-of-band collegato",
+  "users.event.oob_account_unlinked": "account out-of-band scollegato",
+  "users.event.oob_command_accepted": "comando out-of-band accettato",
+  "users.event.oob_command_refused": "comando out-of-band rifiutato",
 };

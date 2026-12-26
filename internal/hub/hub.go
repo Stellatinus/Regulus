@@ -165,6 +165,7 @@ type Hub struct {
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune  func(*grpc.Server)
 	promotionTokens  *promotionTokenStore
+	oob              *OOBManager
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
 
@@ -354,6 +355,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
 	h.agents.pairReplication = h.pairReplication
+	h.oob = NewOOBManager(OOBHooks{
+		Auth: authn,
+		Audit: func(ctx context.Context, actor, event, target, detail string) {
+			h.auth.Record(ctx, actor, event, target, detail)
+		},
+	})
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)
@@ -636,7 +643,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Failover: h, FailoverDetector: h.failover}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -879,6 +886,8 @@ type Deps struct {
 	Inventory InventoryControl
 	// RedundancyPair registers a candidate hub's promotion token (#1073).
 	RedundancyPair func(ctx context.Context, by, agentID, token, keyFingerprint string) error
+	// OOB serves /api/account/oob/link (#1151).
+	OOB *OOBManager
 	// Failover serves GET /api/failover/status, POST /api/failover/override,
 	// and POST /api/failover/unstable/clear (#1088).
 	Failover         FailoverControl
@@ -1131,6 +1140,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
 		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},
+		{pattern: "GET /api/account/oob/link", handler: oobLinkStatusHandler(d.OOB), needsAuth: true},
+		{pattern: "POST /api/account/oob/link", handler: stepUp(auth.RequireJSON(oobLinkStartHandler(d.OOB))), needsAuth: true},
+		{pattern: "DELETE /api/account/oob/link", handler: stepUp(auth.RequireJSON(oobUnlinkHandler(d.OOB))), needsAuth: true},
 		{pattern: "GET /api/updates", handler: need(auth.PermCoreUpdate, http.HandlerFunc(u.status)), needsAuth: true},
 		{pattern: "PUT /api/updates/settings", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.settings)))), needsAuth: true},
 		{pattern: "POST /api/updates/check", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(u.check))), needsAuth: true},

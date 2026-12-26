@@ -472,4 +472,9 @@ export const users = {
   "users.event.automation_deleted": "automation deleted",
   "users.event.delegation_renewed": "hub delegation certificate renewed",
   "users.event.delegation_revoked": "hub delegation certificate revoked",
+  "users.perm.hub.failover": "Execute out-of-band failover and status commands",
+  "users.event.oob_account_linked": "out-of-band account linked",
+  "users.event.oob_account_unlinked": "out-of-band account unlinked",
+  "users.event.oob_command_accepted": "out-of-band command accepted",
+  "users.event.oob_command_refused": "out-of-band command refused",
 } as const;
