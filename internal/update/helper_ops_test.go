@@ -147,3 +147,44 @@ func TestHelperOpsHostRepairRequiresPrivilegedOptIn(t *testing.T) {
 		t.Fatalf("host-repair when allowed failed: %s: %s", resp.Code, resp.Message)
 	}
 }
+
+// Without the node's opt-in the Repair button of the hub still works, through
+// the request the update helper reads (#1011).
+func TestHostRepairFallsBackToTheUpdateHelperWhenRefused(t *testing.T) {
+	r := newApplyRig(t)
+	ran := false
+	r.m.opts.HelperSocket = startUpdateHelperServer(t, HelperConfig{
+		HubDataDir: t.TempDir(),
+		StateDir:   t.TempDir(),
+		RepairHost: func(_ context.Context, items []string) ([]string, error) {
+			ran = true
+			return items, nil
+		},
+		PrivilegedAllowed: func(string) bool { return false },
+	})
+	if _, err := r.m.RequestHostRepair(t.Context(), "admin", []string{"unit:regulus-apps.path"}); err != nil {
+		t.Fatalf("RequestHostRepair: %v", err)
+	}
+	req, ok := ReadRequest(r.m.opts.ApplyDir)
+	if !ok || req.Action != ActionHostRepair {
+		t.Fatalf("request = %+v (%v), want a host repair left for the update helper", req, ok)
+	}
+	if ran {
+		t.Fatal("the unified helper repaired without the opt-in")
+	}
+}
+
+func TestHostRepairTaken(t *testing.T) {
+	for code, want := range map[string]struct{ taken, failed bool }{
+		"":                              {taken: true},
+		roothelper.CodeRefused:          {},
+		roothelper.CodeUnknownOperation: {},
+		roothelper.CodeBusy:             {failed: true},
+	} {
+		resp := roothelper.Response{OK: code == "", Code: code}
+		taken, err := HostRepairTaken(resp)
+		if taken != want.taken || (err != nil) != want.failed {
+			t.Errorf("%q: taken=%v err=%v", code, taken, err)
+		}
+	}
+}

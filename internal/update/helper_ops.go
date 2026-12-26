@@ -36,15 +36,15 @@ type HostRepairHelperArgs struct {
 // All paths and service unit names come from the root-owned helper config,
 // never from a caller's request (ARCH-4).
 type HelperConfig struct {
-	HubDataDir   string
-	AgentDataDir string
-	StateDir     string
-	Binary       string
-	PolicyFile   string
-	HubUnit      string
-	AgentUnit    string
-	Verifier     Verifier
-	Run          Runner
+	HubDataDir        string
+	AgentDataDir      string
+	StateDir          string
+	Binary            string
+	PolicyFile        string
+	HubUnit           string
+	AgentUnit         string
+	Verifier          Verifier
+	Run               Runner
 	PostSync          func(ctx context.Context) error
 	RepairHost        func(ctx context.Context, items []string) ([]string, error)
 	PrivilegedAllowed func(role string) bool

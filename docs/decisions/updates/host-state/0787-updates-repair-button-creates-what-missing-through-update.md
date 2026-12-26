@@ -5,6 +5,7 @@
 - **Issues:** #787, #1011
 - **Date:** 2026-12-06 (updated 2026-12-26)
 - **Principles:** ARCH-4, UPD-1, UPD-6, ARCH-6, SEC-4, ARCH-3, SEC-2
+- **Contradicts:** ARCH-3 and SEC-2, until the update helper's path is removed (#1013): a node without `privileged_actions` is still repaired through it, so that the button of an existing installation keeps working (#1011)
 - **Moved from:** `docs/decisions.md`, "Updates: the Repair button creates what is missing, through the update helper (#787)" (#990)
 
 **Why.** Telling an administrator to run `host-sync` or `install.sh` in a terminal is not acceptable on a server with data in it. Repairing from the dashboard is one way among others; the commands stay documented, and a backup is recommended before them.

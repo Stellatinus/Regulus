@@ -108,7 +108,7 @@ type Config struct {
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
 	// PrivilegedActions is the node-local opt-in to privileged root-helper
-	// operations (host repair, apt, power, S.M.A.R.T., #1011); off by default (SEC-1, SEC-2).
+	// operations (host repair, apt, power, S.M.A.R.T., #1007); off by default (SEC-1, SEC-2).
 	PrivilegedActions bool `yaml:"privileged_actions"`
 }
 
@@ -649,7 +649,7 @@ type Agent struct {
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
 	// PrivilegedActions is the node-local opt-in to privileged root-helper
-	// operations (host repair, apt, power, S.M.A.R.T., #1011); off by default (SEC-1, SEC-2).
+	// operations (host repair, apt, power, S.M.A.R.T., #1007); off by default (SEC-1, SEC-2).
 	PrivilegedActions bool `yaml:"privileged_actions"`
 	// EnrollOnly enrolls and exits without connecting. The installer uses it
 	// to enroll as the service user before the service starts. Command line
