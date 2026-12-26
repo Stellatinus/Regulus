@@ -21,8 +21,8 @@ import (
 
 // Options of Enable, Disable and Status.
 type Options struct {
-	// NoSudo leaves the account without sudo (Enable) and removes the sudoers
-	// file of an earlier run.
+	// NoSudo is the --no-sudo flag. It is accepted and does nothing: the
+	// account never gets sudo (ARCH-3, #1006).
 	NoSudo bool
 	// Rotate makes a new key pair even when access is already on.
 	Rotate bool
@@ -262,40 +262,27 @@ func userExists(ctx context.Context, h Host) bool {
 	return err == nil
 }
 
-// sudoMode is what to do with the sudoers file.
-type sudoMode int
+// managed reports whether the file at path carries Regulus' marker. A file
+// without it is the administrator's and is never removed (#1006, UPD-6).
+func managed(path string) bool {
+	data, err := os.ReadFile(path)
+	return err == nil && strings.HasPrefix(string(data), configHeader)
+}
 
-const (
-	sudoRemoveManaged sudoMode = iota // remove only if written by Regulus (configHeader)
-	sudoRemove                        // delete it unconditionally (Disable)
-)
-
-// applyConfig writes the sshd drop-in and handles the sudoers drop-in as wanted,
-// returning what changed. Nothing is validated here.
-func applyConfig(ctx context.Context, h Host, mode sudoMode, u *undo) (changes []string, err error) {
+// applyConfig writes the sshd drop-in and removes the sudoers drop-in an
+// earlier version wrote, returning what changed. Nothing is validated here.
+func applyConfig(h Host, u *undo) (changes []string, err error) {
 	if !fileIs(p(h, DropInPath), dropInContent) {
 		if err := writeFile(p(h, DropInPath), []byte(dropInContent), 0o644, u); err != nil {
 			return changes, err
 		}
 		changes = append(changes, "wrote "+DropInPath)
 	}
-	sudoers := p(h, SudoersPath)
-	switch mode {
-	case sudoRemove:
-		if ok, err := removeFile(sudoers, u); err != nil {
+	if managed(p(h, SudoersPath)) {
+		if ok, err := removeFile(p(h, SudoersPath), u); err != nil {
 			return changes, err
 		} else if ok {
 			changes = append(changes, "removed "+SudoersPath)
-		}
-	case sudoRemoveManaged:
-		// Only remove a sudoers drop-in that Regulus wrote (identified by
-		// configHeader); never touch one the administrator wrote (#1006, UPD-6).
-		if data, rerr := os.ReadFile(sudoers); rerr == nil && strings.HasPrefix(string(data), configHeader) {
-			if ok, err := removeFile(sudoers, u); err != nil {
-				return changes, err
-			} else if ok {
-				changes = append(changes, "removed "+SudoersPath)
-			}
 		}
 	}
 	return changes, nil
@@ -315,7 +302,7 @@ func validateAndReload(ctx context.Context, h Host, sshd, reload string) error {
 }
 
 // ErrNotRoot is returned by Enable and Disable when the process is not root.
-var ErrNotRoot = errors.New("this changes users, sshd and sudo, so it needs root: run it with sudo")
+var ErrNotRoot = errors.New("this changes users and sshd, so it needs root: run it with sudo")
 
 // Enable turns SSH access on (see the package comment). When it is already on
 // it keeps the key and the handoff, and only restores what is missing, unless
@@ -416,7 +403,7 @@ func Enable(ctx context.Context, h Host, opts Options) (Result, error) {
 		res.Changes = append(res.Changes, "wrote the public key to "+AuthorizedKeysPath)
 	}
 
-	changes, err := applyConfig(ctx, h, sudoRemoveManaged, &tx)
+	changes, err := applyConfig(h, &tx)
 	res.Changes = append(res.Changes, changes...)
 	if err != nil {
 		return fail(err)
@@ -508,7 +495,7 @@ func writeHandoff(h Host, o Options, hf Handoff) error {
 }
 
 // Disable turns SSH access off: it removes the authorized key, the sshd
-// drop-in, the sudoers file and any handoff file, locks the account (or
+// drop-in, the sudoers file an earlier version wrote and any handoff file, locks the account (or
 // deletes it with opts.Purge) and reloads sshd. It is safe to run when access
 // is already off, and it does not need sshd to be present.
 func Disable(ctx context.Context, h Host, opts Options) (Result, error) {
@@ -530,7 +517,12 @@ func Disable(ctx context.Context, h Host, opts Options) (Result, error) {
 	removed(AuthorizedKeysPath, AuthorizedKeysPath)
 	_ = os.Remove(p(h, KeyDir)) // only when empty
 	removed(DropInPath, DropInPath)
-	removed(SudoersPath, SudoersPath)
+	switch _, err := os.Stat(p(h, SudoersPath)); {
+	case managed(p(h, SudoersPath)):
+		removed(SudoersPath, SudoersPath)
+	case err == nil:
+		res.Warnings = append(res.Warnings, SudoersPath+" was not written by Regulus and was left in place")
+	}
 	if opts.AgentDataDir != "" {
 		removed(filepath.Join(opts.AgentDataDir, HandoffFile), "the handoff file")
 	}
@@ -568,17 +560,17 @@ func Disable(ctx context.Context, h Host, opts Options) (Result, error) {
 }
 
 // Reassert is what host-sync runs after an update. On a node where SSH access
-// is on (the authorized key file is not empty) it rewrites the sshd drop-in,
-// and the sudoers file when there is one, if their content differs from what
-// this version writes, checks sshd and reloads it; if that fails it puts the
-// old files back and returns the error. On a node where access is off it does
-// nothing at all.
+// is on (the authorized key file is not empty) it rewrites the sshd drop-in if
+// its content differs from what this version writes and removes the sudoers
+// drop-in an earlier version wrote, checks sshd and reloads it; if that fails it
+// puts the old files back and returns the error. On a node where access is off
+// it does nothing at all.
 func Reassert(ctx context.Context, h Host) ([]string, error) {
 	if !AccessEnabled(p(h, AuthorizedKeysPath)) {
 		return nil, nil
 	}
 	var tx undo
-	changes, err := applyConfig(ctx, h, sudoRemoveManaged, &tx)
+	changes, err := applyConfig(h, &tx)
 	if err != nil {
 		tx.rollback()
 		return nil, err

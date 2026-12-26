@@ -236,10 +236,10 @@ var it = strs{
 	HelpHubEdit:          "invio verifica e salva  esc annulla",
 
 	ActSSH:        "Attiva l'accesso SSH per il terminale della dashboard",
-	ActSSHInfo:    "Crea l'utente regulus-ssh (solo accesso con chiave, sudo senza password) e invia la sua chiave privata all'hub, così un amministratore può aprire un terminale su questo server dalla dashboard. Spento finché non lo fai qui. Servono root o sudo senza password.",
+	ActSSHInfo:    "Crea l'utente regulus-ssh (solo accesso con chiave, senza sudo) e invia la sua chiave privata all'hub, così un amministratore può aprire un terminale su questo server dalla dashboard. Spento finché non lo fai qui. Servono root o sudo senza password.",
 	ActSSHOff:     "Disattiva l'accesso SSH per il terminale della dashboard",
-	ActSSHOffInfo: "Rimuove la chiave, le impostazioni di sshd e di sudo e blocca l'utente regulus-ssh. L'hub non potrà più aprire un terminale qui. Servono root o sudo senza password.",
-	SSHAsk:        "Creare l'utente regulus-ssh (sudo senza password) e inviare la sua chiave privata all'hub?",
+	ActSSHOffInfo: "Rimuove la chiave e le impostazioni di sshd e blocca l'utente regulus-ssh. L'hub non potrà più aprire un terminale qui. Servono root o sudo senza password.",
+	SSHAsk:        "Creare l'utente regulus-ssh (senza sudo) e inviare la sua chiave privata all'hub?",
 	SSHOffAsk:     "Disattivare l'accesso SSH e bloccare l'utente regulus-ssh?",
 	SSHNow:        "Ora: %s",
 	SSHLabel:      "Accesso SSH",

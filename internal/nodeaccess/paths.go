@@ -21,7 +21,8 @@ const (
 	KeyDir = "/etc/regulus/ssh"
 	// AuthorizedKeysPath is the one file sshd reads for the account.
 	AuthorizedKeysPath = KeyDir + "/authorized_keys"
-	// SudoersPath is the sudoers drop-in (absent with --no-sudo).
+	// SudoersPath is the sudoers drop-in earlier versions wrote. It is never
+	// written now, only removed when it is ours.
 	SudoersPath = "/etc/sudoers.d/regulus-ssh"
 	// DropInPath is the sshd drop-in with the Match block of the account.
 	DropInPath = "/etc/ssh/sshd_config.d/50-regulus.conf"
@@ -53,7 +54,7 @@ const dropInContent = configHeader + `Match User ` + Username + `
     PermitTTY yes
 `
 
-// sudoersContent lets the account use sudo without a password.
+// sudoersContent is what earlier versions wrote there; the tests remove it.
 const sudoersContent = configHeader + Username + ` ALL=(ALL) NOPASSWD:ALL
 `
 

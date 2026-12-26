@@ -75,15 +75,15 @@ func TestSyncCreatesNothingWhereSSHAccessIsOff(t *testing.T) {
 	}
 }
 
-// Where it is on, the update brings the drop-in and the sudoers file up to
-// date, on a server that has none of the hub's helpers, and leaves the
+// Where it is on, the update brings the drop-in up to date and removes the
+// sudoers file an earlier version wrote, on a server that has none of the hub's helpers, and leaves the
 // administrator's own files alone.
 func TestSyncReassertsSSHAccessWhereItIsOn(t *testing.T) {
 	h, o := nodeAccessRig(t)
 	h.write(t, nodeaccess.AuthorizedKeysPath, "restrict,pty ssh-ed25519 AAAA regulus-ssh\n")
 	h.write(t, nodeaccess.DropInPath, "# an older version\nMatch User regulus-ssh\n    PermitTTY yes\n")
 	h.write(t, "/etc/ssh/sshd_config.d/10-mine.conf", "# mine\n")
-	h.write(t, nodeaccess.SudoersPath, "regulus-ssh ALL=(ALL) NOPASSWD:ALL\n")
+	h.write(t, nodeaccess.SudoersPath, "# Managed by Regulus (regulus node-access). Do not edit: host-sync rewrites this file after an update.\nregulus-ssh ALL=(ALL) NOPASSWD:ALL\n")
 
 	changes, err := Sync(context.Background(), o)
 	if err != nil {
@@ -94,6 +94,9 @@ func TestSyncReassertsSSHAccessWhereItIsOn(t *testing.T) {
 	}
 	if !strings.Contains(h.read(nodeaccess.DropInPath), "AllowTcpForwarding no") {
 		t.Error("the drop-in was not rewritten")
+	}
+	if h.exists(nodeaccess.SudoersPath) {
+		t.Error("the sudoers file of an earlier version was not removed")
 	}
 	if h.read("/etc/ssh/sshd_config.d/10-mine.conf") != "# mine\n" {
 		t.Error("the administrator's file changed")

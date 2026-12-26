@@ -732,3 +732,24 @@ func TestSshdStateSaysMissingStoppedOrRunning(t *testing.T) {
 		t.Errorf("not installed: %q", got)
 	}
 }
+
+// A sudoers file without Regulus' marker is the administrator's: Disable leaves
+// it and says so (UPD-6).
+func TestDisableLeavesAnAdministratorsSudoersFile(t *testing.T) {
+	f := newHost(t)
+	if _, err := Enable(context.Background(), f, opts()); err != nil {
+		t.Fatal(err)
+	}
+	const mine = "regulus-ssh ALL=(ALL) ALL\n"
+	f.write(SudoersPath, mine, 0o440)
+	res, err := Disable(context.Background(), f, opts())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := f.read(SudoersPath); !ok || got != mine {
+		t.Errorf("the administrator's sudoers file changed: %v %q", ok, got)
+	}
+	if len(res.Warnings) == 0 || !strings.Contains(res.Warnings[len(res.Warnings)-1], SudoersPath) {
+		t.Errorf("warnings = %v", res.Warnings)
+	}
+}
