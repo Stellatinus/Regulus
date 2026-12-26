@@ -409,6 +409,134 @@ func (x *CallResponse) GetErrorMessage() string {
 	return ""
 }
 
+type HostNotifyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Body          string                 `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	Severity      string                 `protobuf:"bytes,3,opt,name=severity,proto3" json:"severity,omitempty"` // "info", "warning", "critical"
+	Category      string                 `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HostNotifyRequest) Reset() {
+	*x = HostNotifyRequest{}
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostNotifyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostNotifyRequest) ProtoMessage() {}
+
+func (x *HostNotifyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostNotifyRequest.ProtoReflect.Descriptor instead.
+func (*HostNotifyRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_plugin_v1_plugin_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *HostNotifyRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *HostNotifyRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *HostNotifyRequest) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *HostNotifyRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+type HostNotifyResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"` // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
+	Truncated     bool                   `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HostNotifyResponse) Reset() {
+	*x = HostNotifyResponse{}
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HostNotifyResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HostNotifyResponse) ProtoMessage() {}
+
+func (x *HostNotifyResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HostNotifyResponse.ProtoReflect.Descriptor instead.
+func (*HostNotifyResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_plugin_v1_plugin_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *HostNotifyResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *HostNotifyResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *HostNotifyResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 var File_regulus_plugin_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
@@ -439,12 +567,23 @@ const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
 	"\tdata_json\x18\x01 \x01(\fR\bdataJson\x12\x1d\n" +
 	"\n" +
 	"error_code\x18\x02 \x01(\tR\terrorCode\x12#\n" +
-	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage2\xb3\x01\n" +
+	"\rerror_message\x18\x03 \x01(\tR\ferrorMessage\"u\n" +
+	"\x11HostNotifyRequest\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\x02 \x01(\tR\x04body\x12\x1a\n" +
+	"\bseverity\x18\x03 \x01(\tR\bseverity\x12\x1a\n" +
+	"\bcategory\x18\x04 \x01(\tR\bcategory\"f\n" +
+	"\x12HostNotifyResponse\x12\x1a\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated2\xb3\x01\n" +
 	"\rPluginService\x12S\n" +
 	"\bDescribe\x12\".regulus.plugin.v1.DescribeRequest\x1a#.regulus.plugin.v1.DescribeResponse\x12M\n" +
 	"\x06Health\x12 .regulus.plugin.v1.HealthRequest\x1a!.regulus.plugin.v1.HealthResponse2\\\n" +
 	"\x11PluginCallService\x12G\n" +
-	"\x04Call\x12\x1e.regulus.plugin.v1.CallRequest\x1a\x1f.regulus.plugin.v1.CallResponseB\xcd\x01\n" +
+	"\x04Call\x12\x1e.regulus.plugin.v1.CallRequest\x1a\x1f.regulus.plugin.v1.CallResponse2j\n" +
+	"\x11PluginHostService\x12U\n" +
+	"\x06Notify\x12$.regulus.plugin.v1.HostNotifyRequest\x1a%.regulus.plugin.v1.HostNotifyResponseB\xcd\x01\n" +
 	"\x15com.regulus.plugin.v1B\vPluginProtoP\x01ZAgithub.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1;pluginv1\xa2\x02\x03RPX\xaa\x02\x11Regulus.Plugin.V1\xca\x02\x11Regulus\\Plugin\\V1\xe2\x02\x1dRegulus\\Plugin\\V1\\GPBMetadata\xea\x02\x13Regulus::Plugin::V1b\x06proto3"
 
 var (
@@ -460,7 +599,7 @@ func file_regulus_plugin_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_regulus_plugin_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_regulus_plugin_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_regulus_plugin_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_regulus_plugin_v1_plugin_proto_goTypes = []any{
 	(HealthResponse_Status)(0), // 0: regulus.plugin.v1.HealthResponse.Status
 	(*DescribeRequest)(nil),    // 1: regulus.plugin.v1.DescribeRequest
@@ -469,17 +608,21 @@ var file_regulus_plugin_v1_plugin_proto_goTypes = []any{
 	(*HealthResponse)(nil),     // 4: regulus.plugin.v1.HealthResponse
 	(*CallRequest)(nil),        // 5: regulus.plugin.v1.CallRequest
 	(*CallResponse)(nil),       // 6: regulus.plugin.v1.CallResponse
+	(*HostNotifyRequest)(nil),  // 7: regulus.plugin.v1.HostNotifyRequest
+	(*HostNotifyResponse)(nil), // 8: regulus.plugin.v1.HostNotifyResponse
 }
 var file_regulus_plugin_v1_plugin_proto_depIdxs = []int32{
 	0, // 0: regulus.plugin.v1.HealthResponse.status:type_name -> regulus.plugin.v1.HealthResponse.Status
 	1, // 1: regulus.plugin.v1.PluginService.Describe:input_type -> regulus.plugin.v1.DescribeRequest
 	3, // 2: regulus.plugin.v1.PluginService.Health:input_type -> regulus.plugin.v1.HealthRequest
 	5, // 3: regulus.plugin.v1.PluginCallService.Call:input_type -> regulus.plugin.v1.CallRequest
-	2, // 4: regulus.plugin.v1.PluginService.Describe:output_type -> regulus.plugin.v1.DescribeResponse
-	4, // 5: regulus.plugin.v1.PluginService.Health:output_type -> regulus.plugin.v1.HealthResponse
-	6, // 6: regulus.plugin.v1.PluginCallService.Call:output_type -> regulus.plugin.v1.CallResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
+	7, // 4: regulus.plugin.v1.PluginHostService.Notify:input_type -> regulus.plugin.v1.HostNotifyRequest
+	2, // 5: regulus.plugin.v1.PluginService.Describe:output_type -> regulus.plugin.v1.DescribeResponse
+	4, // 6: regulus.plugin.v1.PluginService.Health:output_type -> regulus.plugin.v1.HealthResponse
+	6, // 7: regulus.plugin.v1.PluginCallService.Call:output_type -> regulus.plugin.v1.CallResponse
+	8, // 8: regulus.plugin.v1.PluginHostService.Notify:output_type -> regulus.plugin.v1.HostNotifyResponse
+	5, // [5:9] is the sub-list for method output_type
+	1, // [1:5] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -496,9 +639,9 @@ func file_regulus_plugin_v1_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_plugin_v1_plugin_proto_rawDesc), len(file_regulus_plugin_v1_plugin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
-			NumServices:   2,
+			NumServices:   3,
 		},
 		GoTypes:           file_regulus_plugin_v1_plugin_proto_goTypes,
 		DependencyIndexes: file_regulus_plugin_v1_plugin_proto_depIdxs,
