@@ -45,8 +45,9 @@ type HelperConfig struct {
 	AgentUnit    string
 	Verifier     Verifier
 	Run          Runner
-	PostSync     func(ctx context.Context) error
-	RepairHost   func(ctx context.Context, items []string) ([]string, error)
+	PostSync          func(ctx context.Context) error
+	RepairHost        func(ctx context.Context, items []string) ([]string, error)
+	PrivilegedAllowed func(role string) bool
 	// SyncApply runs update.apply synchronously when true (used in tests).
 	SyncApply bool
 	// wg tracks background apply goroutines for clean shutdown/tests.
@@ -223,6 +224,9 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 			}
 			if args.Role != "" && args.Role != "hub" && args.Role != "agent" {
 				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, fmt.Sprintf("invalid role %q", args.Role))
+			}
+			if cfg.PrivilegedAllowed != nil && !cfg.PrivilegedAllowed(args.Role) {
+				return roothelper.ErrorResponse(roothelper.CodeRefused, "privileged-actions is not enabled on this node (SEC-2)")
 			}
 			if !validItems(args.Items) {
 				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "the repair request names no items, or too many")

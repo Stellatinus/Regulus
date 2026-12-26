@@ -107,3 +107,43 @@ func TestHelperOpsHostRepairAndRecover(t *testing.T) {
 		t.Fatalf("recover failed: %s: %s", resp.Code, resp.Message)
 	}
 }
+
+func TestHelperOpsHostRepairRequiresPrivilegedOptIn(t *testing.T) {
+	dir := t.TempDir()
+	allowed := false
+	sock := startUpdateHelperServer(t, HelperConfig{
+		HubDataDir: dir,
+		StateDir:   filepath.Join(dir, "state"),
+		RepairHost: func(_ context.Context, items []string) ([]string, error) {
+			return items, nil
+		},
+		PrivilegedAllowed: func(role string) bool {
+			return allowed
+		},
+	})
+	c := roothelper.NewClient(sock)
+	ctx := context.Background()
+
+	resp, err := c.Call(ctx, OpUpdateHostRepair, "", HostRepairHelperArgs{
+		Role:  "agent",
+		Items: []string{"unit:regulus-helper.socket"},
+	})
+	if err != nil {
+		t.Fatalf("Call host-repair: %v", err)
+	}
+	if resp.OK || resp.Code != roothelper.CodeRefused {
+		t.Fatalf("got ok=%v code=%q, want %q", resp.OK, resp.Code, roothelper.CodeRefused)
+	}
+
+	allowed = true
+	resp, err = c.Call(ctx, OpUpdateHostRepair, "", HostRepairHelperArgs{
+		Role:  "agent",
+		Items: []string{"unit:regulus-helper.socket"},
+	})
+	if err != nil {
+		t.Fatalf("Call host-repair when allowed: %v", err)
+	}
+	if !resp.OK {
+		t.Fatalf("host-repair when allowed failed: %s: %s", resp.Code, resp.Message)
+	}
+}

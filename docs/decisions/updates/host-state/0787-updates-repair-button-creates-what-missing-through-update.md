@@ -1,11 +1,10 @@
 # Updates: the Repair button creates what is missing, through the update helper (#787)
 
-- **Status:** partly superseded
-- **Superseded by:** [The units of an agent](0643-units-agent-reported-heartbeat-shown-core-repaired-through.md), for the open item on agents: an agent now checks its own units, reports them and is repaired through its own helper (#643, #791)
-- **Issues:** #787
-- **Date:** 2026-12-06 (first in git history)
+- **Status:** accepted (updated for unified root helper in #1011)
+- **Superseded by:** [The units of an agent](0643-units-agent-reported-heartbeat-shown-core-repaired-through.md), for the open item on agents: an agent now checks its own units, reports them and is repaired through `update.host-repair` on the unified root helper (#643, #791, #1011)
+- **Issues:** #787, #1011
+- **Date:** 2026-12-06 (updated 2026-12-26)
 - **Principles:** ARCH-4, UPD-1, UPD-6, ARCH-6, SEC-4, ARCH-3, SEC-2
-- **Contradicts:** ARCH-3 and SEC-2: the repair goes through the update helper's path unit and `ExecStopPost=+`, with no local opt-in on the node (being rewritten in #1011; the update helper in #1013)
 - **Moved from:** `docs/decisions.md`, "Updates: the Repair button creates what is missing, through the update helper (#787)" (#990)
 
 **Why.** Telling an administrator to run `host-sync` or `install.sh` in a terminal is not acceptable on a server with data in it. Repairing from the dashboard is one way among others; the commands stay documented, and a backup is recommended before them.

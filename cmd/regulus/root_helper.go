@@ -74,6 +74,14 @@ func runRootHelper(args []string) int {
 		PolicyFile:   *policyFile,
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
+		PrivilegedAllowed: func(role string) bool {
+			if role == "agent" {
+				cfg, err := config.LoadAgent([]string{"-config", "/etc/regulus/agent.yaml"}, os.Getenv, io.Discard)
+				return err == nil && cfg.PrivilegedActions
+			}
+			cfg, err := config.Load([]string{"-config", "/etc/regulus/config.yaml"}, os.Getenv, io.Discard)
+			return err == nil && cfg.PrivilegedActions
+		},
 	})
 	gpu.RegisterHelperOps(srv)
 	plugin.RegisterPureHubOps(srv, plugin.PureHubHelperConfig{
