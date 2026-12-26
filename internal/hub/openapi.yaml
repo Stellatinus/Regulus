@@ -3121,6 +3121,49 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/settings:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Settings of an installed app (needs apps.manage); not available yet
+      description: |
+        Not available yet (#897): no hub keeps or applies app settings, so every request answers
+        503 `app_settings_unavailable`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: "Always, for now: app_settings_unavailable.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    put:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Change the settings of an installed app (needs apps.manage); not available yet
+      description: |
+        Not available yet (#897): every request answers 503 `app_settings_unavailable`; nothing is
+        read from the body, changed or audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                values: { type: object, additionalProperties: { type: string } }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: "Always, for now: app_settings_unavailable.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/apps/runtimes:
     get:
       x-regulus-permission:

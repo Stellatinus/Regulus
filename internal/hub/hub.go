@@ -172,6 +172,7 @@ type Hub struct {
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune  func(*grpc.Server)
 	promotionTokens  *promotionTokenStore
+	appSettings      AppSettingsStore
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
 
@@ -649,7 +650,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, Fence: h.fencedBy, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil)}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, Fence: h.fencedBy, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -929,6 +930,9 @@ type Deps struct {
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
+	// AppSettings serves GET/PUT /api/apps/{id}/settings (#897). No hub sets
+	// it yet: while nil the routes answer that the settings are not available.
+	AppSettings AppSettingsStore
 	// Automations serves /api/automations (#1167, #1168).
 	Automations      AutomationStore
 	AutomationEngine *automation.Engine
@@ -1133,6 +1137,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/{id}/stop", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStop)))},
 		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpRestart))))},
 		{pattern: "PUT /api/apps/{id}/update-policy", handler: need(auth.PermAppsManage, auth.RequireJSON(appsUpdatePolicyHandler(d.Apps, policy, cat, auditApps)))},
+		{pattern: "GET /api/apps/{id}/settings", handler: need(auth.PermAppsManage, appsSettingsGetHandler(d.AppSettings))},
+		{pattern: "PUT /api/apps/{id}/settings", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsSettingsPutHandler(d.AppSettings))))},
 		{pattern: "DELETE /api/apps/{id}", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRemoveHandler(d.Apps, policy))))},
 		{pattern: "GET /api/plugins", handler: need(auth.PermPluginsManage, pluginsHandler(d.Plugins))},
 		{pattern: "POST /api/hub/pure-hub", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(pureHubSwitchHandler(d.PureHub))))},

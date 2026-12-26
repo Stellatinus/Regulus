@@ -138,6 +138,7 @@ func allErrorCodes() []string {
 		codeBackupBusy, codeBackupFailed, codePassphraseShort, codeBackupUnavailable,
 		codeAlertNotFound, codeAlertNotOpen, codeAlertRuleBad, codeAlertCondition, codeAlertsUnavailab, codeAlertState, "invalid_limit",
 		codeChannelNotFound, codeChannelInvalid, codeChannelNameTaken, codeChannelTestFailed, codeChannelsUnavail, codeChannelTestLimited,
+		codeAppSettingsUnavailable, codeAppPortConflict, codeAppSettingInvalid,
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 		update.CodeLowerLevel, update.CodeApplyBlocked, "update_policy_channel", "update_policy_major", codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable", "apt_unknown_package", "apt_selection_unsupported",
 		codePlannedSwitchUnavailable, codePlannedSwitchRefused, codePlannedSwitchWipeRefused,
