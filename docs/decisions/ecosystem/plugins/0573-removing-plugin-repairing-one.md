@@ -1,10 +1,9 @@
 # Removing a plugin, and repairing one (#573, 2026-11-29)
 
 - **Status:** decided
-- **Issues:** #573
-- **Date:** 2026-11-29
-- **Principles:** ARCH-4, ECO-5, SEC-4, UPD-1, ENG-4
-- **Contradicts:** ARCH-3: the plugin helper is a privileged helper of its own (`regulus-plugin-apply.path`), not the one root helper (being rewritten in #1010)
+- **Issues:** #573, #1010
+- **Date:** 2026-11-29 (updated 2026-12-26)
+- **Principles:** ARCH-3, ARCH-4, ECO-2, ECO-5, SEC-4, UPD-1, ENG-4
 - **Moved from:** `docs/decisions.md`, "Removing a plugin, and repairing one (#573, 2026-11-29)" (#990)
 
 Found on a real hub: the store showed Disks installed and **Remove** failed with "the hub only accepts JSON requests". The cause was as suspected: the dashboard sent `DELETE /api/store/plugins/{id}` with no body, hence no `Content-Type`, and the route is behind `auth.RequireJSON`. The tests did not see it: their `do` helper always sets the header. Choices made, open to correction:
