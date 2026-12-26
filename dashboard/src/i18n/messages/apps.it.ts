@@ -321,4 +321,12 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.error.helper.apps_pure_hub_refused": "Le app non possono essere eseguite su un pure hub.",
   "apps.error.workloads_opt_in_required": "I carichi di lavoro non sono abilitati localmente su questo nodo.",
   "apps.error.pure_hub_refused": "Le app non possono essere eseguite su un pure hub.",
+  "apps.settings.button": "Impostazioni",
+  "apps.settings.title": "Impostazioni di {name}",
+  "apps.settings.save": "Salva impostazioni",
+  "apps.settings.cancel": "Annulla",
+  "apps.settings.secretSet": "Segreto impostato (lascia vuoto per mantenere il valore attuale)",
+  "apps.settings.recreateWarning": "Il salvataggio di queste modifiche ricreerà il container; i dati nei volumi vengono mantenuti.",
+  "apps.settings.saved": "Impostazioni aggiornate.",
+  "apps.settings.empty": "Questa app non ha impostazioni configurabili.",
 };

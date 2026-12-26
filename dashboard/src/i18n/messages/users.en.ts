@@ -472,4 +472,5 @@ export const users = {
   "users.event.automation_deleted": "automation deleted",
   "users.event.delegation_renewed": "hub delegation certificate renewed",
   "users.event.delegation_revoked": "hub delegation certificate revoked",
+  "users.event.app_settings_changed": "app settings changed",
 } as const;

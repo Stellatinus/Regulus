@@ -3331,3 +3331,33 @@ export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
 export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
+export interface AppSettingsField {
+  id: string;
+  label_en: string;
+  label_it: string;
+  type: "text" | "port" | "secret" | "boolean";
+  value?: string;
+  secret_set?: boolean;
+  requires_recreate?: boolean;
+}
+
+export interface AppSettingsView {
+  id: string;
+  kind: "store" | "custom" | "automated";
+  fields: AppSettingsField[];
+}
+
+export const fetchAppSettings = (id: string, node?: string, signal?: AbortSignal) => {
+  const qs = node ? `?node=${encodeURIComponent(node)}` : "";
+  return request<AppSettingsView>("GET", `/api/apps/${encodeURIComponent(id)}/settings${qs}`, undefined, signal);
+};
+
+export const applyAppSettings = (id: string, values: Record<string, string>, node?: string) => {
+  const qs = node ? `?node=${encodeURIComponent(node)}` : "";
+  return request<{ id: string; recreate_needed: boolean; changed_fields: string[] }>(
+    "PUT",
+    `/api/apps/${encodeURIComponent(id)}/settings${qs}`,
+    { values },
+  );
+};
+
