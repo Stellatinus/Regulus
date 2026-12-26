@@ -108,7 +108,9 @@ type PlannedSwitchResult struct {
 // Now are required: a coordinator with one missing refuses to start. Hooks
 // must return when their context ends. BeginQuiesce must stop every write of
 // this hub, not only the API's, and FenceOldHub must be durable: it has to
-// hold after a restart. No production code supplies these hooks yet.
+// hold after a restart. No production code supplies these hooks yet; the ones
+// that raise the term or change the hub list must publish it with
+// Hub.SetClusterState (#1248).
 type PlannedSwitchHooks struct {
 	Now                  func() time.Time
 	CurrentTerm          func() uint64
