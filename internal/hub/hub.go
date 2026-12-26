@@ -118,6 +118,7 @@ type Hub struct {
 	agentAddr atomic.Value    // string: where the agent listener is bound, once it is
 	listener  listenerState   // the agent listener, started by Serve or from the dashboard
 	agents    *agentServer
+	cluster   *clusterRegistry
 	seen      *seenRecorder     // writes agent presence off the handshake path
 	transport *inproc.Transport // lets the built-in agent reach the hub without a network port
 	plugins   atomic.Value      // *pluginRunner while plugins_dir is set and Serve runs
@@ -292,6 +293,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		unlockDir:       unlockDir,
 		ui:              ui,
 		agents:          newAgentServer(log),
+		cluster:         newClusterRegistry(store),
 		promotionTokens: newPromotionTokenStore(),
 		stats:           &Stats{},
 		transport:       inproc.New(),
@@ -301,6 +303,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		restartReq:      make(chan struct{}, 1),
 		backupTick:      time.Minute,
 		restartDelay:    time.Second,
+	}
+	h.agents.clusterState = func(agentID string) (string, bool, uint64, []*agentv1.HubEndpoint) {
+		return h.cluster.stateFor(context.Background(), agentID)
 	}
 	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
 		if ev.GetError() != "" && h.auth != nil {
