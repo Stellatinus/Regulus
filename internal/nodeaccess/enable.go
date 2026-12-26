@@ -266,13 +266,12 @@ func userExists(ctx context.Context, h Host) bool {
 type sudoMode int
 
 const (
-	sudoCreate sudoMode = iota // write it
-	sudoKeep                   // rewrite it only if it is there (host-sync)
-	sudoRemove                 // delete it
+	sudoRemoveManaged sudoMode = iota // remove only if written by Regulus (configHeader)
+	sudoRemove                        // delete it unconditionally (Disable)
 )
 
-// applyConfig writes the sshd drop-in and the sudoers file as wanted, and
-// returns what changed. Nothing is validated here.
+// applyConfig writes the sshd drop-in and handles the sudoers drop-in as wanted,
+// returning what changed. Nothing is validated here.
 func applyConfig(ctx context.Context, h Host, mode sudoMode, u *undo) (changes []string, err error) {
 	if !fileIs(p(h, DropInPath), dropInContent) {
 		if err := writeFile(p(h, DropInPath), []byte(dropInContent), 0o644, u); err != nil {
@@ -288,34 +287,16 @@ func applyConfig(ctx context.Context, h Host, mode sudoMode, u *undo) (changes [
 		} else if ok {
 			changes = append(changes, "removed "+SudoersPath)
 		}
-	case sudoKeep, sudoCreate:
-		if mode == sudoKeep {
-			if _, err := os.Stat(sudoers); err != nil {
-				break
+	case sudoRemoveManaged:
+		// Only remove a sudoers drop-in that Regulus wrote (identified by
+		// configHeader); never touch one the administrator wrote (#1006, UPD-6).
+		if data, rerr := os.ReadFile(sudoers); rerr == nil && strings.HasPrefix(string(data), configHeader) {
+			if ok, err := removeFile(sudoers, u); err != nil {
+				return changes, err
+			} else if ok {
+				changes = append(changes, "removed "+SudoersPath)
 			}
 		}
-		if fileIs(sudoers, sudoersContent) {
-			break
-		}
-		// sudo ignores a file whose name has a dot, so the check can read the
-		// candidate before it takes the place of the real one.
-		candAbs := SudoersPath + ".check"
-		cand := p(h, candAbs)
-		if err := os.MkdirAll(filepath.Dir(cand), 0o755); err != nil {
-			return changes, err
-		}
-		if err := os.WriteFile(cand, []byte(sudoersContent), 0o440); err != nil {
-			return changes, err
-		}
-		cerr := run(ctx, h, "visudo", "-cf", candAbs)
-		_ = os.Remove(cand)
-		if cerr != nil {
-			return changes, fmt.Errorf("the sudoers file did not pass visudo: %w", cerr)
-		}
-		if err := writeFile(sudoers, []byte(sudoersContent), 0o440, u); err != nil {
-			return changes, err
-		}
-		changes = append(changes, "wrote "+SudoersPath)
 	}
 	return changes, nil
 }
@@ -435,11 +416,7 @@ func Enable(ctx context.Context, h Host, opts Options) (Result, error) {
 		res.Changes = append(res.Changes, "wrote the public key to "+AuthorizedKeysPath)
 	}
 
-	mode := sudoCreate
-	if opts.NoSudo {
-		mode = sudoRemove
-	}
-	changes, err := applyConfig(ctx, h, mode, &tx)
+	changes, err := applyConfig(ctx, h, sudoRemoveManaged, &tx)
 	res.Changes = append(res.Changes, changes...)
 	if err != nil {
 		return fail(err)
@@ -601,7 +578,7 @@ func Reassert(ctx context.Context, h Host) ([]string, error) {
 		return nil, nil
 	}
 	var tx undo
-	changes, err := applyConfig(ctx, h, sudoKeep, &tx)
+	changes, err := applyConfig(ctx, h, sudoRemoveManaged, &tx)
 	if err != nil {
 		tx.rollback()
 		return nil, err

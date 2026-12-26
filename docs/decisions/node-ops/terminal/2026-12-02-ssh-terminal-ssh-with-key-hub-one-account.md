@@ -1,10 +1,9 @@
 # SSH terminal: SSH with a key on the hub, one account per node, turned on at the node (2026-12-02)
 
-- **Status:** decided
-- **Issues:** none named in the heading (see the text)
-- **Date:** 2026-12-02
+- **Status:** decided (updated in #1006)
+- **Issues:** #1006
+- **Date:** 2026-12-02 (updated 2026-12-26)
 - **Principles:** ARCH-3, ARCH-4, SEC-2, SEC-4, SEC-6, SEC-3, NODE-6
-- **Contradicts:** ARCH-3 and ARCH-4, `NOPASSWD` sudo for `regulus-ssh` and root-equivalent keys on the hub (being rewritten in #1006)
 - **Moved from:** `docs/decisions.md`, "SSH terminal: SSH with a key on the hub, one account per node, turned on at the node (2026-12-02)" (#990)
 
 Decided by the maintainer, replacing the PAM design of [Web terminal and file browser](0236-web-terminal-file-browser.md) **for the terminal**. The file browser (#237) is still a proposal. Full text, protocol and handoff: [node-access.md](../../../node-access.md), "Revision of 2026-12-02".

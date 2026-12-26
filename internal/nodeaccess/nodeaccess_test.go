@@ -144,11 +144,8 @@ func TestEnableCreatesWhatTheFeatureNeeds(t *testing.T) {
 	if m := f.mode(AuthorizedKeysPath); m != 0o644 {
 		t.Errorf("authorized_keys mode %o", m)
 	}
-	if m := f.mode(SudoersPath); m != 0o440 {
-		t.Errorf("sudoers mode %o", m)
-	}
-	if s, _ := f.read(SudoersPath); !strings.Contains(s, "regulus-ssh ALL=(ALL) NOPASSWD:ALL") {
-		t.Errorf("sudoers = %q", s)
+	if _, ok := f.read(SudoersPath); ok {
+		t.Error("Enable must not create the sudoers drop-in by default")
 	}
 	dropin, _ := f.read(DropInPath)
 	for _, want := range []string{"Match User regulus-ssh", "AuthorizedKeysFile /etc/regulus/ssh/authorized_keys", "PasswordAuthentication no", "AllowTcpForwarding no", "AllowAgentForwarding no", "X11Forwarding no", "PermitTTY yes"} {
@@ -159,7 +156,7 @@ func TestEnableCreatesWhatTheFeatureNeeds(t *testing.T) {
 	if m := f.mode("/etc/regulus"); m&0o001 == 0 {
 		t.Errorf("/etc/regulus must be searchable by the account, mode %o", m)
 	}
-	for _, c := range []string{"useradd --system --create-home --home-dir /var/lib/regulus-ssh --shell /bin/bash --user-group regulus-ssh", "usermod --password * --shell /bin/bash regulus-ssh", "visudo -cf /etc/sudoers.d/regulus-ssh.check", "/usr/sbin/sshd -t", "systemctl reload ssh"} {
+	for _, c := range []string{"useradd --system --create-home --home-dir /var/lib/regulus-ssh --shell /bin/bash --user-group regulus-ssh", "usermod --password * --shell /bin/bash regulus-ssh", "/usr/sbin/sshd -t", "systemctl reload ssh"} {
 		if !f.ran(c) {
 			t.Errorf("did not run %q; ran %q", c, f.runs)
 		}
@@ -305,16 +302,14 @@ func TestEnableRollsBackWhenSshdCannotReload(t *testing.T) {
 	}
 }
 
-func TestEnableRollsBackWhenVisudoRejectsTheFile(t *testing.T) {
+func TestEnableRemovesManagedSudoersDropIn(t *testing.T) {
 	f := newHost(t)
-	f.fail["visudo"] = errors.New("exit 1")
-	if _, err := Enable(context.Background(), f, opts()); err == nil || !strings.Contains(err.Error(), "visudo") {
-		t.Fatalf("err = %v", err)
+	f.write(SudoersPath, sudoersContent, 0o440)
+	if _, err := Enable(context.Background(), f, opts()); err != nil {
+		t.Fatalf("Enable: %v", err)
 	}
-	for _, abs := range []string{AuthorizedKeysPath, DropInPath, SudoersPath, SudoersPath + ".check"} {
-		if _, ok := f.read(abs); ok {
-			t.Errorf("%s was left behind", abs)
-		}
+	if _, ok := f.read(SudoersPath); ok {
+		t.Error("Enable must remove a Regulus-managed sudoers drop-in")
 	}
 }
 
@@ -461,7 +456,7 @@ func TestStatus(t *testing.T) {
 	}
 	f.euid = 1000
 	st = Status(ctx, f, opts())
-	if !st.Enabled || !st.UserExists || !st.DropIn || !st.Sudo || !st.HandoffPending || len(st.Problems) != 0 || !strings.HasPrefix(st.Reason, "on:") {
+	if !st.Enabled || !st.UserExists || !st.DropIn || st.Sudo || !st.HandoffPending || len(st.Problems) != 0 || !strings.HasPrefix(st.Reason, "on:") {
 		t.Errorf("enabled node: %+v", st)
 	}
 	_ = os.Remove(f.Path(DropInPath))
@@ -521,9 +516,10 @@ func TestReassert(t *testing.T) {
 		t.Fatalf("on and right: %v %v %q", changes, err, f.runs)
 	}
 
-	// On, with files of an older version: they are rewritten.
+	// On, with files of an older version: sshd drop-in is rewritten, and a
+	// Regulus-managed sudoers drop-in (with configHeader) is removed (#1006).
 	f.write(DropInPath, "Match User regulus-ssh\n    PermitTTY no\n", 0o644)
-	f.write(SudoersPath, "regulus-ssh ALL=(ALL) ALL\n", 0o440)
+	f.write(SudoersPath, sudoersContent, 0o440)
 	f.write("/etc/ssh/sshd_config.d/10-admin.conf", "# the administrator's own\n", 0o644)
 	changes, err = Reassert(ctx, f)
 	if err != nil || len(changes) != 2 {
@@ -532,8 +528,8 @@ func TestReassert(t *testing.T) {
 	if got, _ := f.read(DropInPath); got != dropInContent {
 		t.Error("the drop-in was not rewritten")
 	}
-	if got, _ := f.read(SudoersPath); got != sudoersContent {
-		t.Error("the sudoers file was not rewritten")
+	if _, ok := f.read(SudoersPath); ok {
+		t.Error("the Regulus-managed sudoers file was not removed")
 	}
 	if got, _ := f.read("/etc/ssh/sshd_config.d/10-admin.conf"); got != "# the administrator's own\n" {
 		t.Error("the administrator's file was touched")
@@ -542,14 +538,15 @@ func TestReassert(t *testing.T) {
 		t.Error("sshd was not reloaded")
 	}
 
-	// A node that chose --no-sudo does not get a sudoers file from an update.
-	_ = os.Remove(f.Path(SudoersPath))
+	// An administrator-written sudoers file (without configHeader) is never
+	// touched by host-sync (UPD-6, #1006).
+	f.write(SudoersPath, "# admin rule\nregulus-ssh ALL=(ALL) ALL\n", 0o440)
 	f.write(DropInPath, "stale\n", 0o644)
 	if _, err := Reassert(ctx, f); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := f.read(SudoersPath); ok {
-		t.Error("host-sync must not create the sudoers file")
+	if got, ok := f.read(SudoersPath); !ok || got != "# admin rule\nregulus-ssh ALL=(ALL) ALL\n" {
+		t.Errorf("host-sync touched admin sudoers file: ok=%v got=%q", ok, got)
 	}
 
 	// A failing check puts the old file back.

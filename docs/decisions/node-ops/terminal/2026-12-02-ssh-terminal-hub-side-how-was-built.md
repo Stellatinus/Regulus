@@ -1,10 +1,9 @@
 # SSH terminal, hub side: how it was built (2026-12-02)
 
-- **Status:** decided
-- **Issues:** none named in the heading (see the text)
-- **Date:** 2026-12-02
-- **Principles:** SEC-6, ARCH-3, SEC-3, SEC-12, ENG-6, NODE-6, ENG-1
-- **Contradicts:** ARCH-3, the sudoers drop-in of `regulus-ssh` (being rewritten in #1006)
+- **Status:** decided (updated in #1006)
+- **Issues:** #1006
+- **Date:** 2026-12-02 (updated 2026-12-26)
+- **Principles:** SEC-6, ARCH-3, ARCH-4, SEC-2, SEC-4, SEC-3, SEC-12, ENG-6, NODE-6, ENG-1
 - **Moved from:** `docs/decisions.md`, "SSH terminal, hub side: how it was built (2026-12-02)" (#990)
 
 What the hub side of [SSH terminal: SSH with a key on the hub](2026-12-02-ssh-terminal-ssh-with-key-hub-one-account.md) decided where the agreed text left room. Tested with a fake agent and an in-process `sshd`; **not verified on a real machine** (#81).
