@@ -200,6 +200,17 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 	if !present {
 		return Result{}, ErrNoRequest
 	}
+	if !valid {
+		res := Result{ID: req.ID, Op: req.Op, StartedAt: h.now(), Outcome: OutcomeFailed, Code: CodeInvalidRequest, Message: "the apt request could not be read; it was removed", At: h.now()}
+		_ = writeResult(h.Dir, res)
+		return res, errors.New(res.Message)
+	}
+	return h.RunRequest(ctx, req)
+}
+
+// RunRequest executes a validated apt request, writes progress and result.json,
+// and returns the result (#1007).
+func (h Helper) RunRequest(ctx context.Context, req Request) (Result, error) {
 	res := Result{ID: req.ID, Op: req.Op, StartedAt: h.now()}
 	fail := func(code, msg string, kv ...string) (Result, error) {
 		res.Outcome, res.Message, res.Code, res.At = OutcomeFailed, msg, code, h.now()
@@ -211,9 +222,6 @@ func (h Helper) Apply(ctx context.Context) (Result, error) {
 		}
 		_ = writeResult(h.Dir, res)
 		return res, errors.New(msg)
-	}
-	if !valid {
-		return fail(CodeInvalidRequest, "the apt request could not be read; it was removed")
 	}
 	if !ValidOp(req.Op) {
 		// The name is cut and cleaned before it is written anywhere.

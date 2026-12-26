@@ -37,10 +37,10 @@ type HostRepairHelperArgs struct {
 // All paths and service unit names come from the root-owned helper config,
 // never from a caller's request (ARCH-4).
 type HelperConfig struct {
-	HubDataDir   string
-	AgentDataDir string
-	StateDir     string
-	Binary       string
+	HubDataDir    string
+	AgentDataDir  string
+	StateDir      string
+	Binary        string
 	PolicyFile    string
 	Policy        *Policy
 	HubUnit       string
@@ -85,18 +85,44 @@ func (c *HelperConfig) defaults() {
 	}
 }
 
-func (c *HelperConfig) runHostSync(ctx context.Context) error {
-	if c.PostSync != nil {
-		return c.PostSync(ctx)
+// runHostSync runs the new executable's host-sync. Its output and a failure go
+// to the journal of the helper; a failure does not fail the update.
+func (c *HelperConfig) runHostSync(ctx context.Context) {
+	var err error
+	switch {
+	case c.PostSync != nil:
+		err = c.PostSync(ctx)
+	case c.Binary == "":
+	case c.Run != nil:
+		var out []byte
+		out, err = c.Run(ctx, c.Binary, "host-sync")
+		_, _ = os.Stdout.Write(out)
+	default:
+		cmd := exec.CommandContext(ctx, c.Binary, "host-sync")
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		err = cmd.Run()
 	}
-	if c.Binary == "" {
-		return nil
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "regulus: host-sync after update: %v\n", err)
 	}
-	if c.Run != nil {
-		_, err := c.Run(ctx, c.Binary, "host-sync")
-		return err
+}
+
+// drainTimeout is longer than the longest operation the helper runs in the
+// background (apt, 45 minutes).
+const drainTimeout = 50 * time.Minute
+
+// restartAfterDrain restarts the helper, so that it runs the new executable,
+// once no operation is running in it: a restart would kill them.
+func (c *HelperConfig) restartAfterDrain(srv *roothelper.Server) {
+	ctx, cancel := context.WithTimeout(context.Background(), drainTimeout)
+	defer cancel()
+	err := srv.Drain(ctx)
+	if err == nil {
+		err = c.restartHelper(ctx)
 	}
-	return exec.CommandContext(ctx, c.Binary, "host-sync").Run()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "regulus: the root helper was not restarted: %v\n", err)
+	}
 }
 
 func (c *HelperConfig) restartHelper(ctx context.Context) error {
@@ -183,16 +209,26 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 					RequestedAt: time.Now().UTC(),
 				})
 				if err == nil {
-					_ = cfg.runHostSync(applyCtx)
-					if res.Outcome == OutcomeApplied {
-						_ = cfg.restartHelper(applyCtx)
-					}
+					cfg.runHostSync(applyCtx)
 				}
 				return res, err
+			}
+			release, ok := srv.Hold()
+			if !ok {
+				return roothelper.ErrorResponse(roothelper.CodeBusy, "the root helper is about to restart after an update")
+			}
+			// applied ends the hold and restarts the helper when the
+			// executable was replaced.
+			applied := func(res ApplyResult, err error) {
+				release()
+				if err == nil && res.Outcome == OutcomeApplied {
+					cfg.restartAfterDrain(srv)
+				}
 			}
 
 			if cfg.SyncApply {
 				res, err := runApply(ctx)
+				applied(res, err)
 				if err != nil {
 					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
 				}
@@ -204,7 +240,7 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				defer cfg.wg.Done()
 				bgCtx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 				defer cancel()
-				_, _ = runApply(bgCtx)
+				applied(runApply(bgCtx))
 			}()
 			return roothelper.OKResponse(map[string]string{
 				"outcome": OutcomeInstalling,
@@ -242,13 +278,14 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 			}
 			if cfg.RepairHost != nil {
 				if _, didRepair := in.RunRepair(ctx, cfg.RepairHost); !didRepair {
-					_ = cfg.runHostSync(ctx)
+					cfg.runHostSync(ctx)
 				}
 			} else {
-				_ = cfg.runHostSync(ctx)
+				cfg.runHostSync(ctx)
 			}
 			if did {
-				_ = cfg.restartHelper(ctx)
+				// Not waited for: the caller gets its answer first.
+				go cfg.restartAfterDrain(srv)
 			}
 			return roothelper.OKResponse(map[string]any{
 				"recovered": did,

@@ -52,6 +52,11 @@ type Server struct {
 	allowed map[uint32]bool
 	mu      sync.RWMutex
 	ops     map[string]OpSpec
+
+	// holds and draining are Hold and Drain's state.
+	holdMu   sync.Mutex
+	holds    int
+	draining bool
 }
 
 // NewServer creates a Server with the given options.
@@ -94,6 +99,54 @@ func (s *Server) Operations() []OpSpec {
 	}
 	return out
 }
+
+// Hold marks a piece of work that must not be interrupted by a restart of the
+// helper, such as an operation that goes on after its answer. release ends it
+// and may be called once. ok is false while the server is draining: the work
+// must then be refused, not started.
+func (s *Server) Hold() (release func(), ok bool) {
+	s.holdMu.Lock()
+	defer s.holdMu.Unlock()
+	if s.draining {
+		return nil, false
+	}
+	s.holds++
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.holdMu.Lock()
+			s.holds--
+			s.holdMu.Unlock()
+		})
+	}, true
+}
+
+// Drain refuses new held work and waits for what is running to end. It is
+// called before the helper is restarted. When ctx ends first, the server takes
+// work again and the error says so.
+func (s *Server) Drain(ctx context.Context) error {
+	s.holdMu.Lock()
+	s.draining = true
+	s.holdMu.Unlock()
+	for {
+		s.holdMu.Lock()
+		n := s.holds
+		s.holdMu.Unlock()
+		if n == 0 {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			s.holdMu.Lock()
+			s.draining = false
+			s.holdMu.Unlock()
+			return fmt.Errorf("%d operations still running: %w", n, ctx.Err())
+		case <-time.After(drainPoll):
+		}
+	}
+}
+
+const drainPoll = 100 * time.Millisecond
 
 // ListenAndServe opens the socket (using systemd LISTEN_FDS if present, or
 // binding SocketPath otherwise) and serves until ctx is cancelled.
