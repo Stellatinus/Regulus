@@ -148,6 +148,10 @@ func transportOf(dir, udevBus, vendor, model string) (transport string, virtual 
 		transport = "nvme"
 	case strings.Contains(path, "/virtio"):
 		transport, virtual = "virtio", true
+	case strings.Contains(path, "/vbd-"):
+		// A Xen paravirtual disk (xvda) has neither vendor nor model: only its
+		// bus says what it is.
+		virtual = true
 	case strings.Contains(path, "/end_device-") || strings.Contains(path, "/port-"):
 		transport = "sas"
 	case strings.Contains(path, "/ata"):

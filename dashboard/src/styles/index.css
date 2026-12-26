@@ -39,9 +39,10 @@
 @import "../components/TitleActions.css";
 @import "../components/Copy.box.css";
 @import "../components/Card.css";
-@import "../apps/installed.css";
+@import "../components/Card.grid.css";
 /* == The shell, the nodes and the pages: everything above is shared and loads first. == */
 @import "../chrome/notch.css";
+@import "../components/Avatar.small.css";
 @import "../components/FloatingMenu.css";
 @import "../chrome/account-menu.css";
 @import "../components/Menu.css";
@@ -56,6 +57,7 @@
 @import "../NodesTopology.css";
 @import "../components/Modal.backdrop.css";
 @import "../nodes/node-window.css";
+@import "../components/Modal.close.css";
 @import "../components/Section.css";
 @import "../nodes/node-window-panes.css";
 @import "../components/Bulk.progress.css";
@@ -93,6 +95,7 @@
 @import "../components/Flow.editor.css";
 @import "../apps/config-rows.css";
 @import "../StoreRequest.css";
+@import "../apps/automated-document.css";
 @import "../apps/automated-apps-narrow.css";
 @import "../components/Tag.css";
 @import "../components/Avatar.css";

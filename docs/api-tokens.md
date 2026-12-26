@@ -68,6 +68,7 @@ The permissions are chosen when the token is made, from the ones its owner holds
 | `GET /api/agents`, `GET /api/agents/{id}/metrics`, `GET /api/agents/{id}/history` | `servers.read` |
 | `GET /api/disks`, the inventory of the servers | `inventory.read` |
 | `GET /api/alerts` | `alerts.read` |
+| `GET /api/plugins` | `plugins.manage` (it was `servers.read`, [#1266](https://github.com/Stellatinus/Regulus/issues/1266); the same permission also lets a token pin and unpin a plugin version) |
 | `POST /api/alerts/{id}/acknowledge` | `alerts.acknowledge` |
 | `GET /api/audit` | `audit.read` |
 | `GET /api/updates` | `core.update` |

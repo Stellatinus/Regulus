@@ -7,9 +7,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 func TestManifestPureHubAllowedAndMemoryLimit(t *testing.T) {
@@ -82,12 +82,8 @@ func TestPluginSetMemoryLimitHelperOp(t *testing.T) {
 			return nil
 		},
 	})
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for !roothelper.Available(sock) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	ctx := context.Background()
+	roothelpertest.Serve(t, srv, sock)
 
 	c := roothelper.NewClient(sock)
 

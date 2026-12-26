@@ -10,12 +10,12 @@ import {
   type PluginsStatus,
   type PluginStatus,
 } from "./api";
-import { formatAgo } from "./format";
+import { formatAgo, formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Card, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
+import { Button, Card, CardGrid, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -208,7 +208,7 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
 function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
   const t = useT();
   return (
-    <div className="apps-grid">
+    <CardGrid>
       {plugins.map((p) => {
         const label = STATE_LABEL[p.state];
         const hintKey = STATE_HINT[p.state];
@@ -223,6 +223,10 @@ function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
               {t("plugins.column.restarts")}: {p.restarts}
               {" · "}
               {t("plugins.column.since")}: {p.since ? formatAgo(p.since, undefined, t) : "–"}
+            </Text>
+            {/* A plugin that is only a page ("loaded") has no process to measure. */}
+            <Text as="div" tone="muted">
+              {t("plugins.column.memory")}: {p.state === "loaded" ? t("plugins.memory.noProcess") : p.memory_bytes ? formatBytes(p.memory_bytes) : t("plugins.memory.unknown")}
             </Text>
             {p.last_error && (
               <>
@@ -244,6 +248,6 @@ function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
           </Card>
         );
       })}
-    </div>
+    </CardGrid>
   );
 }

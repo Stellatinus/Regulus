@@ -71,3 +71,23 @@ message CallResponse {
   string error_message = 3;
 }
 
+// PluginHostService is served by the host on REGULUS_HOST_SOCKET so a plugin
+// can ask the host to relay a notification without holding channel secrets (#717).
+// No host serves it yet.
+service PluginHostService {
+  rpc Notify(HostNotifyRequest) returns (HostNotifyResponse);
+}
+
+message HostNotifyRequest {
+  string title = 1;
+  string body = 2;
+  string severity = 3; // "info", "warning", "critical"
+  string category = 4;
+}
+
+message HostNotifyResponse {
+  bool accepted = 1;
+  string reason = 2; // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
+  bool truncated = 3;
+}
+

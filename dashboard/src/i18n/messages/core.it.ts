@@ -66,6 +66,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "request.network": "Nessuna risposta dall'hub a {method} {path}. Controlla la connessione di rete e che l'hub sia in funzione.",
 
   // The hub's answers that carry a code (#330): shown in the page's language.
+  "hub.error.fenced": "Un altro hub è subentrato: questo hub rifiuta le modifiche. Usa l’indirizzo del nuovo hub.",
   "hub.error.planned_switch_unavailable": "Il cambio pianificato dell’hub non è disponibile su questo hub.",
   "hub.error.planned_switch_refused": "Il cambio pianificato dell’hub è stato rifiutato.",
   "hub.error.planned_switch_wipe_refused": "I dati del vecchio hub non sono stati cancellati.",
@@ -131,6 +132,9 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.disk_health_unknown": "L'hub non ha dati sulla salute di questo disco.",
   "hub.error.maintenance": "L'hub è in manutenzione mentre sposta il database: le modifiche sono rifiutate finché non ha finito.",
   "hub.error.hub_demoted": "Un altro hub detiene il blocco di hub attivo su questo database: questo hub è in sola lettura e rifiuta le modifiche.",
+  "hub.error.app_settings_unavailable": "Le impostazioni delle app non sono ancora disponibili.",
+  "hub.error.port_conflict": "Un'altra app installata usa già questa porta.",
+  "hub.error.invalid_setting": "Un'impostazione ha un valore non valido.",
   "hub.error.apps_auto_update_unavailable": "Gli aggiornamenti automatici delle app non sono ancora disponibili.",
   "hub.error.confirm_install_required": "L'attivazione degli aggiornamenti automatici delle app installa un'automazione: prima va confermata.",
   "hub.error.invalid_window": "La finestra di aggiornamento deve essere un orario scritto come HH:MM.",

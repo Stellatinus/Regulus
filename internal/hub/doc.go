@@ -10,6 +10,9 @@
 //   - https.go: how the dashboard port is exposed: HTTPS from tls_cert and
 //     tls_key (reloaded when the files change), or plain HTTP with a warning
 //     at start when that port reaches other machines.
+//   - fence.go: an old hub that a verified announcement replaced refuses the
+//     changes of its API and redirects the dashboard's pages to the announced
+//     address. Nothing delivers that announcement to a running hub yet.
 //   - headers.go: the browser security headers (CSP, framing, sniffing, referrer,
 //     HSTS) set on every response.
 //   - disks.go: the physical disks the agents report, matched to an identity

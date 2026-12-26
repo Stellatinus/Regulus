@@ -9,6 +9,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 func TestUnifiedRootHelperPluginInstallUpdateRollbackRemove(t *testing.T) {
@@ -26,18 +27,8 @@ func TestUnifiedRootHelperPluginInstallUpdateRollbackRemove(t *testing.T) {
 		StateDir: t.TempDir(), Verifier: e.ver, OwnerUID: os.Getuid(), Now: e.app.Now,
 	})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = srv.ListenAndServe(ctx) }()
-
-	// Wait for the Unix socket to appear.
-	deadline := time.Now().Add(2 * time.Second)
-	for !roothelper.Available(sock) && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !roothelper.Available(sock) {
-		t.Fatalf("roothelper socket %s did not appear", sock)
-	}
+	ctx := context.Background()
+	roothelpertest.Serve(t, srv, sock)
 
 	e.inst.HelperClient = roothelper.NewClient(sock)
 

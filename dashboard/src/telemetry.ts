@@ -6,7 +6,8 @@ import { missing } from "./limits";
 // thresholds and colours of design v3.2 (buildNodeGeneralTabHtml in
 // docs/design-system/regulus-console-v3.2.html): CPU and memory are what the
 // "essentials" level holds by default (the person chooses, #613), all of them are "complete", and a card is "urgent" from its threshold.
-// The GPU card (#1205) exists only for a node that reports a dedicated GPU.
+// The GPU card (#1205) exists for a node that reports a dedicated GPU, and says
+// "not reported" for one that cannot tell (#1278); a node without one has none.
 export type MetricId = "cpu" | "ram" | "disk" | "net" | "gpu";
 export const METRIC_IDS: readonly MetricId[] = ["cpu", "ram", "disk", "net", "gpu"];
 // The cards of the Essentials level until the person chooses others (#613).
@@ -17,6 +18,9 @@ export interface MetricCard {
   // True when the agent cannot read this part on its server (#230): the card
   // says so and shows a dash, never a zero.
   unreadable: boolean;
+  // True when the agent does not say whether there is anything to measure
+  // (the GPU of an older agent): not the same as having none.
+  notReported?: boolean;
   // False when there is nothing to show: unreadable, or no report yet.
   available: boolean;
   // The value as a number of percent; null for the traffic, which has no
@@ -127,6 +131,8 @@ export function metricCards(agent: Agent, points: MetricsPoint[]): MetricCard[] 
   if (gpuNow !== null) {
     const gpu = entries(points.flatMap((p) => { const v = gpuUsage(p); return v === null ? [] : [{ v, p }]; }));
     out.push(card("gpu", gpuNow, gpu, null));
+  } else if (latest && !latest.gpus_reported) {
+    out.push({ ...card("gpu", null, [], null), notReported: true });
   }
   return out;
 }

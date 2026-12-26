@@ -174,3 +174,41 @@ func TestCollectorReportsPhysicalDisks(t *testing.T) {
 		t.Fatalf("version %d, %d disks", rep.DiskIdentityVersion, len(rep.PhysicalDisks))
 	}
 }
+
+// The virtual flag (#1211): a hypervisor's disk is virtual even when its serial
+// looks real, and a real SATA disk is not.
+func TestVirtualDisks(t *testing.T) {
+	root := t.TempDir()
+	sys := filepath.Join(root, "sys", "block")
+	if err := os.MkdirAll(sys, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	add := func(name, path, vendor, model, serial string) {
+		t.Helper()
+		real := filepath.Join(root, "sys", "devices", path, "block", name)
+		writeFile(t, filepath.Join(real, "size"), "41943040\n")
+		writeFile(t, filepath.Join(real, "device", "vendor"), vendor+"\n")
+		writeFile(t, filepath.Join(real, "device", "model"), model+"\n")
+		writeFile(t, filepath.Join(real, "device", "serial"), serial+"\n")
+		if err := os.Symlink(real, filepath.Join(sys, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const scsi = "pci0000:00/0000:00:10.0/host2/target2:0:0/2:0:0:0"
+	add("sda", "pci0000:00/0000:00:1f.2/ata1/host0/target0:0:0/0:0:0:0", "ATA", "ST4000VN008-2DR1", "ZA1ABC23")
+	add("sdb", "LNXSYSTM:00/VMBUS:00/00000000-0000/host1/target1:0:0/1:0:0:0", "Msft", "Virtual Disk", "600224800a1b")
+	add("sdc", scsi, "VMware", "Virtual disk", "6000c29f1a2b3c4d")
+	add("sdd", "pci0000:00/0000:00:01.1/ata2/host3/target3:0:0/3:0:0:0", "ATA", "QEMU HARDDISK", "QM00001")
+	add("sde", "pci0000:00/0000:00:0d.0/ata3/host4/target4:0:0/4:0:0:0", "ATA", "VBOX HARDDISK", "VB1234-5678")
+	add("xvda", "vbd-51712", "", "", "")
+
+	got := map[string]bool{}
+	for _, d := range readPhysicalDisks(sys, "") {
+		got[d.Device] = d.Virtual
+	}
+	for name, want := range map[string]bool{"sda": false, "sdb": true, "sdc": true, "sdd": true, "sde": true, "xvda": true} {
+		if virtual, ok := got[name]; !ok || virtual != want {
+			t.Errorf("%s: virtual = %v (reported %v), want %v", name, virtual, ok, want)
+		}
+	}
+}

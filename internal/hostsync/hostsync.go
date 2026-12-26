@@ -49,7 +49,7 @@ type Options struct {
 	Units fs.FS
 	// Run runs a command (systemctl); nil uses the real one.
 	Run func(ctx context.Context, name string, args ...string) error
-	// NodeAccess re-asserts the sshd drop-in and the sudoers file of SSH access
+	// NodeAccess re-asserts the sshd drop-in of SSH access
 	// on a node where it is already on, and does nothing where it is off
 	// (nodeaccess.Reassert). Nil skips the step.
 	NodeAccess func(ctx context.Context) ([]string, error)
@@ -110,9 +110,9 @@ var (
 	smartAgentUnits = []string{"regulus-agent-smart.path", "regulus-agent-smart.service"}
 )
 
-// pluginUnits are the files of the plugin store's helper and the isolated
-// plugin template unit (#1125).
-var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service", "regulus-plugin@.service"}
+// pluginUnits is the isolated plugin template unit (#1125); plugin install,
+// update, remove, repair and rollback run through the unified root helper (#1010).
+var pluginUnits = []string{"regulus-plugin@.service"}
 
 // helperUnits are the files of the unified Go root helper (#60, #1013).
 var helperUnits = []string{"regulus-helper.socket", "regulus-helper.service"}
@@ -134,7 +134,7 @@ func run(ctx context.Context, name string, args ...string) error {
 // plugins_dir, the plugin store's helper enabled), on a hub and on an agent that
 // install theirs the root helper of the system packages (#451), a drop-in for
 // each helper unit when data_dir is not the default (#378), and, on any
-// node where SSH access is already on, its sshd drop-in and sudoers file.
+// node where SSH access is already on, its sshd drop-in (and removes the old sudoers file).
 func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	return repair(ctx, o, scope{all: true})
 }
@@ -196,6 +196,7 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 	}
 	if isHub || isAgent {
 		syncUnits(ctx, o, sc, helperUnits, true, note, fail)
+		syncNetlink(ctx, o, isHub, isAgent, sc, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }
@@ -326,13 +327,13 @@ func syncPlugins(ctx context.Context, o Options, sc scope, note func(string, ...
 			fail(rerr)
 		}
 	}
-	// Sync enables the helper whatever its state; a repair only the one it
-	// has just written (an enabled helper an administrator disabled stays so).
-	if (sc.all || wroteUnit) && o.Run(ctx, "systemctl", "is-enabled", "--quiet", "regulus-plugin-apply.path") != nil {
-		if eerr := o.Run(ctx, "systemctl", "enable", "--now", "regulus-plugin-apply.path"); eerr != nil {
-			fail(eerr)
+	// Retire the legacy path-unit helper on Sync (#1010): plugin operations now
+	// run through the unified root helper (regulus-helper.socket).
+	if sc.all && o.Run(ctx, "systemctl", "is-enabled", "--quiet", "regulus-plugin-apply.path") == nil {
+		if derr := o.Run(ctx, "systemctl", "disable", "--now", "regulus-plugin-apply.path"); derr != nil {
+			fail(derr)
 		} else {
-			note("enabled regulus-plugin-apply.path")
+			note("disabled legacy regulus-plugin-apply.path")
 		}
 	}
 	// The hub reads plugins_dir once, when it starts.

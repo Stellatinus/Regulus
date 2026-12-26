@@ -10,131 +10,33 @@ import {
   stopRollout,
   type Agent,
   type AptRun,
-  type AptServer,
   type AptStatus,
-  type RolloutAgent,
   type RolloutStatus,
 } from "../api";
 import { displayName } from "../AgentList";
-import { levelLowers, versionLabel } from "../format";
-import { rolloutMessageText } from "../hubTexts";
-import { useT, type MessageKey } from "../i18n";
+import { useT } from "../i18n";
 import { useConnection } from "../live";
 import { useSession } from "../session";
-import { Button, Field, Notice, ProgressBar, Select, Text, Row } from "../components";
 import { errorMessage } from "../useApiList";
-import { ApplyConfirm } from "../updates/ApplyConfirm";
 import { ApplyDialog } from "../updates/ApplyDialog";
-import { MESH_PHASE } from "../updates/MeshCard";
-import { aptCount, runMessage, type ServerRow } from "../updates/rows";
-import { IDLE_POLL_MS, LEVELS_DOC_URL, POLL_MS } from "../updates/shared";
-import { WaitingServers } from "../updates/WaitingServers";
+import { IDLE_POLL_MS, POLL_MS } from "../updates/shared";
+import {
+  aptPlan,
+  computeNodeProgress,
+  everythingSkips,
+  lookup,
+  meshPlan,
+  rowOf,
+  type BulkAction,
+  type Dialog,
+  type Job,
+  type NodeProgress,
+  type Skip,
+} from "./bulkPlan";
+import { MeshConfirm } from "./MeshConfirm";
 
-// Over 300 lines on purpose: the apt and Mesh plans, their confirm dialogs and the
-// progress of the job read the state of one hook, useBulkUpdates.
-
-// Actions on several nodes at once, from the Nodes page (#883). It does what the
-// per-server cards of Settings, Mesh updates did, for the nodes ticked in the
-// list, with the hub calls that exist (GET /api/updates/apt, the refresh and
-// apply of apt, the rollout with `agents`): no new backend. A node that cannot
-// take the action (offline, not reporting packages, connected only to be
-// updated, nothing to do) is named and left out, which is not an error.
-
-const HUB_ID = "local";
-
-export type BulkAction = "refresh" | "security" | "all" | "mesh" | "everything";
-type Reason = "offline" | "updateOnly" | "noApt" | "nothingApt" | "hub" | "current" | "cannotMesh" | "unreported" | "nothingAll" | "notTried";
-
-interface Skip {
-  id: string;
-  name: string;
-  reason: Reason;
-  version?: string;
-}
-
-// A group action from the moment it starts until the person closes its summary.
-interface Job {
-  action: BulkAction;
-  // The nodes the first step works on (the only one, except for "everything").
-  ids: string[];
-  // The nodes the Mesh step works on.
-  meshIds: string[];
-  wave: number;
-  lowers: boolean;
-  skipped: Skip[];
-  names: Record<string, string>;
-  phase: "apt" | "mesh" | "end";
-  // started_at of the runs this job started (undefined: not started): they tie
-  // the job to its runs, so an answer about an older run is not taken for them.
-  aptRun?: string | null;
-  meshRun?: string | null;
-  notStarted: boolean;
-  // Nothing could take the action: no run was started.
-  nothing: boolean;
-}
-
-type Dialog =
-  | { kind: "apt"; scope: "security" | "all"; everything: boolean }
-  | { kind: "mesh"; everything: boolean; aptIds: string[] };
-
-const online = (a: Agent) => a.status === "connected" && a.update_only !== true;
-
-const rowOf = (a: Agent): ServerRow => ({
-  id: a.id,
-  name: displayName(a),
-  online: online(a),
-  version: a.version,
-  isHub: a.id === HUB_ID,
-  updateOnly: a.update_only === true,
-  reportedAt: a.version ? (a.connected_at ?? a.last_seen_at ?? null) : null,
-});
-
-const lookup = (apt: AptStatus | null, id: string): AptServer | undefined => (Array.isArray(apt?.servers) ? apt.servers : []).find((s) => s.id === id);
-
-// aptPlan splits the nodes ticked into those the packages action takes and
-// those it leaves out, with the reason.
-function aptPlan(nodes: Agent[], apt: AptStatus | null, scope: "refresh" | "security" | "all") {
-  const take: Agent[] = [];
-  const skip: Skip[] = [];
-  for (const a of nodes) {
-    const info = lookup(apt, a.id);
-    const base = { id: a.id, name: displayName(a) };
-    if (a.update_only) skip.push({ ...base, reason: "updateOnly" });
-    else if (a.status !== "connected") skip.push({ ...base, reason: "offline" });
-    else if (!info || !info.reporting || !info.supported) skip.push({ ...base, reason: "noApt" });
-    else if (scope !== "refresh" && aptCount(info, scope) === 0) skip.push({ ...base, reason: "nothingApt" });
-    else take.push(a);
-  }
-  return { take, skip };
-}
-
-// meshPlan: the nodes the hub's rollout offers an update to are its candidates.
-function meshPlan(nodes: Agent[], rollout: RolloutStatus | null) {
-  const take: { agent: Agent; from: RolloutAgent }[] = [];
-  const skip: Skip[] = [];
-  const candidates = Array.isArray(rollout?.candidates) ? rollout.candidates : [];
-  for (const a of nodes) {
-    const base = { id: a.id, name: displayName(a), version: a.version || "?" };
-    const from = candidates.find((c) => c.id === a.id);
-    if (from) take.push({ agent: a, from });
-    else if (a.id === HUB_ID) skip.push({ ...base, reason: "hub" });
-    else if (a.status !== "connected") skip.push({ ...base, reason: "offline" });
-    // A server that has not said which version it runs is never called current (#695).
-    else if (!a.version) skip.push({ ...base, reason: "unreported" });
-    else if (rollout && a.version === rollout.target) skip.push({ ...base, reason: "current" });
-    else skip.push({ ...base, reason: "cannotMesh" });
-  }
-  return { take, skip };
-}
-
-// Progress of one node while a run works on it, or after it, until the summary is closed.
-export interface NodeProgress {
-  label: string;
-  text: string;
-  percent?: number;
-  tone: "mesh" | "apt" | "failed";
-  message?: string;
-}
+export type { BulkAction, NodeProgress } from "./bulkPlan";
+export { BulkActions, BulkStatus, NodeProgressBar } from "./BulkStatus";
 
 export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: Agent[]; enabled: boolean; selected: Set<string>; clear: () => void }) {
   const t = useT();
@@ -161,9 +63,6 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
   const meshRunning = rollout?.state === "running";
   const active = selected.size > 0 || job !== null || aptRunning || meshRunning;
 
-  // "Update all" goes on from one step to the next when an answer of the hub
-  // says the packages run ended; the function that does it is kept in a ref so
-  // the polling below always calls the latest one.
   const jobRef = useRef<Job | null>(null);
   const advanceRef = useRef<(a: AptStatus, j: Job | null) => void>(() => undefined);
   const load = useCallback((signal: AbortSignal) => {
@@ -174,7 +73,6 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
         setAptMissing(false);
       },
       (err: unknown) => {
-        // A hub without the endpoint answers 404: no packages actions.
         if (!signal.aborted && err instanceof ApiError && err.status === 404) setAptMissing(true);
       },
     );
@@ -244,18 +142,16 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
     }
   };
 
-  // "Update all": the packages first and, only when that run ended well, Mesh,
-  // which restarts the agent and would cut an apt run short.
   const handled = useRef<string | null>(null);
-  const advance = (a: AptStatus, job: Job | null) => {
-    if (!job || job.action !== "everything" || job.phase !== "apt" || job.aptRun === undefined) return;
+  const advance = (a: AptStatus, curJob: Job | null) => {
+    if (!curJob || curJob.action !== "everything" || curJob.phase !== "apt" || curJob.aptRun === undefined) return;
     const run = a.run;
-    if (!run || run.started_at !== job.aptRun || run.state === "running") return;
-    const key = `${job.aptRun}/${run.state}`;
+    if (!run || run.started_at !== curJob.aptRun || run.state === "running") return;
+    const key = `${curJob.aptRun}/${run.state}`;
     if (handled.current === key) return;
     handled.current = key;
-    if (run.state === "done" && job.meshIds.length > 0) void startMesh(job);
-    else setJob({ ...job, phase: "end", notStarted: job.meshIds.length > 0 });
+    if (run.state === "done" && curJob.meshIds.length > 0) void startMesh(curJob);
+    else setJob({ ...curJob, phase: "end", notStarted: curJob.meshIds.length > 0 });
   };
   useEffect(() => {
     jobRef.current = job;
@@ -276,7 +172,8 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
       clear();
       void startApt(j, "refresh");
     } else if (action === "security" || action === "all") {
-      if (aptPlan(nodes, apt, action).take.length === 0) return nothing(aptPlan(nodes, apt, action).skip, action);
+      const plan = aptPlan(nodes, apt, action);
+      if (plan.take.length === 0) return nothing(plan.skip, action);
       setDialog({ kind: "apt", scope: action, everything: false });
     } else if (action === "mesh") {
       const { take, skip } = meshPlan(nodes, rollout);
@@ -289,13 +186,6 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
       setDialog(a.take.length > 0 ? { kind: "apt", scope: "all", everything: true } : { kind: "mesh", everything: true, aptIds: [] });
     }
   };
-
-  // The nodes neither step takes, with the reason that fits: offline and
-  // update-only say it as it is; the rest has nothing to update.
-  const everythingSkips = (aptSkip: Skip[], meshSkip: Skip[]): Skip[] =>
-    aptSkip
-      .filter((s) => meshSkip.some((m) => m.id === s.id))
-      .map((s) => (s.reason === "offline" || s.reason === "updateOnly" ? s : { ...s, reason: "nothingAll" as Reason }));
 
   const stop = async () => {
     setError("");
@@ -310,51 +200,20 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
     }
   };
 
-  // The state of the run this job started, from the last answers of the hub.
   const tiedApt: AptRun | null = job && job.aptRun !== undefined && apt?.run && apt.run.started_at === job.aptRun ? apt.run : null;
   const tiedMesh: RolloutStatus | null = job && job.meshRun !== undefined && rollout && rollout.started_at === job.meshRun ? rollout : null;
 
-  const progressOf = (id: string): NodeProgress | null => {
-    const label = t("bulk.progress", { name: nameOf(id) });
-    const meshAgents = meshRunning ? rollout.agents : tiedMesh?.agents;
-    const meshMine = (Array.isArray(meshAgents) ? meshAgents : []).find((a) => a.id === id);
-    if (meshMine && MESH_PHASE[meshMine.status] !== undefined) {
-      const failed = meshMine.status === "failed";
-      return {
-        label,
-        text: t(`updates.agent.${meshMine.status}` as MessageKey),
-        percent: MESH_PHASE[meshMine.status],
-        tone: failed ? "failed" : "mesh",
-        message: failed ? rolloutMessageText(t, meshMine) : undefined,
-      };
-    }
-    const aptRun = aptRunning ? apt.run : tiedApt;
-    const aptMine = aptRun?.servers.find((s) => s.id === id);
-    if (!aptMine) return null;
-    const message = runMessage(t, aptMine);
-    const text = t(`updates.apt.status.${aptMine.status}` as MessageKey);
-    if (aptMine.status === "failed") return { label, text, percent: 100, tone: "failed", message };
-    if (aptMine.status === "done") return { label, text, percent: 100, tone: "apt" };
-    if (aptMine.status === "skipped") return { label, text, tone: "apt", message };
-    // While the server works, the package it is on and how far it is (#871).
-    const live = aptMine.status === "running" ? aptMine.progress : undefined;
-    if (live?.current) {
-      const percent = live.total > 0 ? Math.round((live.done.length / live.total) * 100) : undefined;
-      return { label, text: t("updates.apt.run.nowShort", { name: live.current }), percent, tone: "apt" };
-    }
-    return { label, text, tone: "apt" };
-  };
+  const progressOf = (id: string): NodeProgress | null =>
+    computeNodeProgress({ id, name: nameOf(id), t, meshRunning, rollout, tiedMesh, aptRunning, apt, tiedApt });
 
   const finished = (() => {
     if (!job) return false;
     if (job.nothing || job.phase === "end") return true;
     if (job.phase === "mesh") return tiedMesh !== null && tiedMesh.state !== "running";
-    // "Update all" goes on to Mesh, or ends, by the effect above.
     return job.action !== "everything" && tiedApt !== null && tiedApt.state !== "running";
   })();
   const running = aptRunning || meshRunning || (job !== null && !finished);
   const working = busy || running;
-
   const openMesh = (aptIds: string[]) => setDialog((d) => (d && d.kind === "apt" ? { kind: "mesh", everything: true, aptIds } : d));
 
   const dialogs = (): ReactNode => {
@@ -440,226 +299,3 @@ export function useBulkUpdates({ agents, enabled, selected, clear }: { agents: A
 }
 
 export type Bulk = ReturnType<typeof useBulkUpdates>;
-
-// MeshConfirm is the one confirmation of a Mesh update of a group (#693): the
-// nodes and the version each runs, the tick to move to a less stable level
-// (asked once for the group, #487) and how many to update at a time. It is the
-// ApplyConfirm dialog every update uses.
-function MeshConfirm({
-  plan,
-  rollout,
-  then,
-  busy,
-  onCancel,
-  onStart,
-}: {
-  plan: ReturnType<typeof meshPlan>;
-  rollout: RolloutStatus | null;
-  then: boolean;
-  busy: boolean;
-  onCancel: () => void;
-  onStart: (wave: number, lowers: boolean) => void;
-}) {
-  const t = useT();
-  const [wave, setWave] = useState(1);
-  const target = rollout?.target ?? "";
-  const targetLevel = rollout?.target_level ?? "stable";
-  const lowering = plan.take.filter((x) => x.from.lowers_level ?? (rollout ? levelLowers(x.from.from, rollout.target) : false));
-  const lowerFrom = [...new Set(lowering.map((x) => versionLabel(x.from.from)))].join(", ");
-  const toLevelName = t(`updates.channel.${targetLevel}` as MessageKey);
-  const waiting = rollout?.waiting ?? [];
-  const n = plan.take.length;
-  return (
-    <ApplyConfirm
-      title={t("updates.rollout.confirmTitle", { target })}
-      text={
-        <>
-          {t(n === 1 ? "updates.rollout.confirmOne" : "updates.rollout.confirmMany", { count: n, target, wave })}
-          {then ? ` ${t("bulk.mesh.then")}` : ""}
-        </>
-      }
-      lowerLabel={
-        lowering.length > 0 ? (
-          <>
-            {t("updates.lower.serversConfirm")} ({lowerFrom} → {versionLabel(target)}){" "}
-            <a href={LEVELS_DOC_URL} target="_blank" rel="noreferrer">
-              {t("updates.lower.levelsLink")}
-            </a>
-          </>
-        ) : undefined
-      }
-      busy={busy}
-      onConfirm={(lowerOk) => onStart(wave, lowering.length > 0 && lowerOk)}
-      onCancel={onCancel}
-    >
-      <ul aria-label={t("updates.rollout.behindLabel")}>
-        {plan.take.map((x) => (
-          <li key={x.agent.id}>{t("updates.rollout.runs", { name: displayName(x.agent), version: x.from.from })}</li>
-        ))}
-      </ul>
-      {plan.skip.length > 0 && <Text as="p" tone="muted">{t("bulk.mesh.skipped", { count: plan.skip.length })}</Text>}
-      {waiting.length > 0 && <WaitingServers waiting={waiting} />}
-      {lowering.length > 0 && (
-        <Notice kind="warn" look="note" role="alert" as="div" aria-label={t("updates.lower.label")}>
-          <p>
-            <strong>
-              {t(lowering.length === 1 ? "updates.lower.serversOne" : "updates.lower.serversMany", { count: lowering.length, toLevel: toLevelName, versions: lowerFrom })}
-            </strong>
-          </p>
-          <p>{t("updates.lower.serversMeaning", { toLevel: toLevelName })}</p>
-        </Notice>
-      )}
-      {n > 1 && (
-        <Field label={t("updates.rollout.atATime")}>
-          <Select
-            value={wave}
-            onChange={(e) => setWave(Number(e.target.value))}
-            options={[
-              { value: 1, label: "1" },
-              { value: 3, label: "3" },
-              { value: 10, label: "10" },
-              { value: 100, label: t("updates.rollout.all") },
-            ]}
-          />
-        </Field>
-      )}
-    </ApplyConfirm>
-  );
-}
-
-const ACTION_LABEL: Record<BulkAction, MessageKey> = {
-  refresh: "bulk.refresh",
-  security: "bulk.upgradeSecurity",
-  all: "bulk.upgradeAll",
-  mesh: "bulk.mesh",
-  everything: "bulk.updateAll",
-};
-
-// BulkActions are the buttons of the bar. Packages actions are left out on a
-// hub that does not have the packages endpoint (an older one).
-export function BulkActions({ bulk }: { bulk: Bulk }) {
-  const t = useT();
-  const off = bulk.working;
-  const aptOff = off || !bulk.aptReady;
-  // The hub is updated first, then the servers (#823): the hub refuses a rollout
-  // meanwhile, so the two buttons that start one say why they are off.
-  const hubFirst = bulk.rollout?.hub_updating === true;
-  return (
-    <>
-      {!bulk.aptMissing && (
-        <>
-          <Button variant="action" disabled={aptOff} onClick={() => bulk.ask("refresh")}>
-            {t("bulk.refresh")}
-          </Button>
-          <Button variant="action" disabled={aptOff} onClick={() => bulk.ask("all")}>
-            {t("bulk.upgradeAll")}
-          </Button>
-          <Button variant="action" disabled={aptOff} onClick={() => bulk.ask("security")}>
-            {t("bulk.upgradeSecurity")}
-          </Button>
-        </>
-      )}
-      <Button variant="action" disabled={off || bulk.rollout === null || hubFirst} title={hubFirst ? t("bulk.hubFirst") : undefined} onClick={() => bulk.ask("mesh")}>
-        {t("bulk.mesh")}
-      </Button>
-      {!bulk.aptMissing && (
-        <Button variant="action" disabled={aptOff || bulk.rollout === null || hubFirst} title={hubFirst ? t("bulk.hubFirst") : t("bulk.updateAllHint")} onClick={() => bulk.ask("everything")}>
-          {t("bulk.updateAll")}
-        </Button>
-      )}
-      {hubFirst && (
-        <Text tone="muted" role="status">
-          {t("bulk.hubFirst")}
-        </Text>
-      )}
-    </>
-  );
-}
-
-// BulkStatus is what a group action says while it works and after it: a line
-// with its state, a stop while it runs, and when it ends the summary: how many
-// nodes are done, which failed and why, and which were skipped and why.
-export function BulkStatus({ bulk }: { bulk: Bulk }) {
-  const t = useT();
-  const { job } = bulk;
-  if (!job && !bulk.error && !bulk.running) return null;
-  const reason = (s: Skip) => t(`bulk.reason.${s.reason}` as MessageKey, { version: s.version ?? "" });
-  const results = job && bulk.finished ? resultsOf(job, bulk, t) : null;
-  const skipped = job ? [...job.skipped, ...(results?.notTried ?? [])] : [];
-  const taken = job ? new Set([...job.ids, ...job.meshIds]).size : 0;
-  const failed = results?.failed ?? [];
-  const state = bulk.finished ? finalState(job, bulk) : "running";
-  return (
-    <div className="bulk-status" role="group" aria-label={t("bulk.status")}>
-      {bulk.error && <Notice kind="error">{bulk.error}</Notice>}
-      {job && (
-        <>
-          <Notice kind={failed.length > 0 || state === "failed" ? "error" : "success"}>
-            <strong>{t(ACTION_LABEL[job.action])}</strong>: {job.nothing ? t("bulk.nothing") : state === "running" ? t("bulk.running") : t(`updates.apt.run.${state}` as MessageKey)}
-          </Notice>
-          {bulk.finished && !job.nothing && (
-            <p>{t("bulk.summary", { ok: results?.ok ?? 0, total: taken + job.skipped.length, failed: failed.length, skipped: skipped.length })}</p>
-          )}
-          {job.notStarted && <Notice kind="error">{t("bulk.notStarted")}</Notice>}
-          {bulk.finished && failed.length > 0 && (
-            <ul aria-label={t("bulk.failedLabel")}>
-              {failed.map((f) => (
-                <li key={f.id}>{f.message ? t("bulk.failedRow", { name: f.name, message: f.message }) : t("bulk.failedRowNoMessage", { name: f.name })}</li>
-              ))}
-            </ul>
-          )}
-          {skipped.length > 0 && (
-            <>
-              <Text as="p" tone="muted">{t("bulk.skippedIntro", { count: skipped.length })}</Text>
-              <ul aria-label={t("bulk.skippedLabel")}>
-                {skipped.map((s) => (
-                  <li key={s.id}>{t("bulk.skippedRow", { name: s.name, reason: reason(s) })}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </>
-      )}
-      <Row actions as="p">
-        {bulk.running && (
-          <Button disabled={bulk.busy} onClick={bulk.stop}>
-            {t("bulk.stop")}
-          </Button>
-        )}
-        {bulk.finished && <Button onClick={bulk.dismiss}>{t("bulk.dismiss")}</Button>}
-      </Row>
-    </div>
-  );
-}
-
-type Tr = ReturnType<typeof useT>;
-
-// What each node ended with, from the runs this job started: done when every
-// step it was given ended well, failed when one did, not tried otherwise (the
-// run was stopped before it).
-function resultsOf(job: Job, bulk: Bulk, t: Tr) {
-  const failed: { id: string; name: string; message: string }[] = [];
-  const notTried: Skip[] = [];
-  let ok = 0;
-  for (const id of new Set([...job.ids, ...job.meshIds])) {
-    const name = job.names[id] ?? id;
-    const a = job.ids.includes(id) ? bulk.tiedApt?.servers.find((s) => s.id === id) : undefined;
-    const m = job.meshIds.includes(id) ? bulk.tiedMesh?.agents.find((s) => s.id === id) : undefined;
-    if (a?.status === "failed") failed.push({ id, name, message: runMessage(t, a) ?? "" });
-    else if (m?.status === "failed") failed.push({ id, name, message: rolloutMessageText(t, m) ?? "" });
-    else if ((!job.ids.includes(id) || a?.status === "done") && (!job.meshIds.includes(id) || m?.status === "updated")) ok++;
-    else notTried.push({ id, name, reason: "notTried" });
-  }
-  return { ok, failed, notTried };
-}
-
-const finalState = (job: Job | null, bulk: Bulk): "done" | "failed" | "stopped" => {
-  const states = [bulk.tiedApt?.state, bulk.tiedMesh?.state].filter((s) => s && s !== "running" && s !== "idle");
-  if (states.includes("failed") || (job?.notStarted && !states.includes("stopped"))) return "failed";
-  return states.includes("stopped") ? "stopped" : "done";
-};
-
-// NodeProgressBar is the bar under a node of the list while a run works on it.
-export function NodeProgressBar({ progress }: { progress: NodeProgress }) {
-  return <ProgressBar label={progress.label} text={progress.text} percent={progress.percent} tone={progress.tone} message={progress.message} />;
-}

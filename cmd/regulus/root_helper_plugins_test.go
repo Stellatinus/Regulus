@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 	"github.com/CodexCircle/Regulus/internal/store"
 )
 
@@ -102,12 +103,8 @@ func TestRootHelperPluginWiring(t *testing.T) {
 	sock := filepath.Join(root, "h.sock")
 	srv := roothelper.NewServer(roothelper.Options{SocketPath: sock, AllowedUIDs: []uint32{uint32(os.Getuid())}})
 	store.RegisterHelperOps(srv, cfg)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for deadline := time.Now().Add(2 * time.Second); !roothelper.Available(sock) && time.Now().Before(deadline); {
-		time.Sleep(10 * time.Millisecond)
-	}
+	ctx := context.Background()
+	roothelpertest.Serve(t, srv, sock)
 
 	old := syscall.Umask(0o077)
 	defer syscall.Umask(old)

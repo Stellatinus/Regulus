@@ -472,6 +472,7 @@ export const users = {
   "users.event.automation_deleted": "automation deleted",
   "users.event.delegation_renewed": "hub delegation certificate renewed",
   "users.event.delegation_revoked": "hub delegation certificate revoked",
+  "users.event.app_settings_changed": "app settings changed",
   "users.event.apps_auto_update_configured": "automatic app updates configured",
   "users.event.apps_auto_update_run": "automatic app update run",
   "users.event.apps_auto_update_notice": "automatic app update needs approval",

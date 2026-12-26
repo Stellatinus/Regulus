@@ -1,7 +1,7 @@
 # Security collectors in the agent, for Security Posture (#721)
 
-- **Status:** decided (design only: nothing here is built)
-- **Issues:** #721, #149, #282, #290, #451, #479, #60, #62
+- **Status:** partly done (`unattended-upgrades`, #1115; the rest is design)
+- **Issues:** #721, #1115, #149, #282, #290, #451, #479, #60, #62
 - **Date:** 2026-12-15 (the maintainer approved the proposal on 2026-12-14)
 - **Principles:** ARCH-3, ARCH-4, ARCH-7, SEC-1, SEC-2, SEC-6, SEC-13, NODE-3, UPD-1, UPD-2, UPD-4, UX-2, ENG-4
 
@@ -30,6 +30,14 @@ Security Posture (a plugin of Regulus-Plugins) gives each node a score from fact
 - **Cost on a small node (ARCH-8).** Collected at connection and then every 30 minutes like the apt state, sent only when it changed, each read bounded in time and size (ENG-6).
 - **An existing installation (UPD-1).** The agent is updated from the dashboard and reports the new field after the update. The helper operations arrive with the executable; the units and the helper's socket are the part of the unified helper's own `host-sync` work. If an installation has no helper yet, the SSH, key and login facts say "not reported: helper not set up" and the rest still work.
 - **The plugin may show** only what is reported: the score is computed from the facts present and says which were missing.
+
+## Built so far (#1115)
+
+- **The message** is `Heartbeat.security_facts` (`SecurityFacts`, field 11); each fact is `optional`, so "off" and "could not tell" differ (UPD-2, UX-2). The next facts are fields of the same message.
+- **`unattended-upgrades` is read without root**: the program, apt's effective configuration from `apt-config dump` (not the files, which would miss the merge order) and the links that enable or mask `apt-daily-upgrade.timer`.
+- **Served with the inventory** (`security_facts`, `inventory.system`), not with the server list: it says how well a server is defended, which not everyone who sees the servers needs (SEC-1).
+- **Kept for the connection only**: the agent sends the facts again after every connection, so there is no table and no migration yet, and an offline server is "not reported" (#1112 asks for the storage; a history or the facts of an offline server would need it).
+- **An existing installation** gets it with the agent's update: nothing is added outside the executable, so `host-sync` has nothing to do (UPD-1).
 
 ## Rejected
 

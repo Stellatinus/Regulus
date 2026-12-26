@@ -65,6 +65,7 @@ export const core = {
   "request.network": "No answer from the hub to {method} {path}. Check the network connection and that the hub is running.",
 
   // The hub's answers that carry a code (#330): shown in the page's language.
+  "hub.error.fenced": "Another hub has taken over: this hub refuses changes. Use the address of the new hub.",
   "hub.error.planned_switch_unavailable": "The planned hub switch is not available on this hub.",
   "hub.error.planned_switch_refused": "The planned hub switch was refused.",
   "hub.error.planned_switch_wipe_refused": "The old hub’s data was not wiped.",
@@ -130,6 +131,9 @@ export const core = {
   "hub.error.disk_health_unknown": "The hub has no health record of this disk.",
   "hub.error.maintenance": "The hub is in maintenance while it moves its database: changes are refused until it is done.",
   "hub.error.hub_demoted": "Another hub holds the active-hub lock of this database: this hub is read-only and refuses changes.",
+  "hub.error.app_settings_unavailable": "App settings are not available yet.",
+  "hub.error.port_conflict": "Another installed app already uses this port.",
+  "hub.error.invalid_setting": "A setting has an invalid value.",
   "hub.error.apps_auto_update_unavailable": "Automatic app updates are not available yet.",
   "hub.error.confirm_install_required": "Turning on automatic app updates installs an automation: confirm it first.",
   "hub.error.invalid_window": "The update window must be a time written as HH:MM.",
