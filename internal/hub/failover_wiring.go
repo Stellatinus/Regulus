@@ -336,6 +336,21 @@ func (h *Hub) commitFailover(_, next FailoverState) (err error) {
 	if err := SaveFailoverState(h.cfg.DataDir, next); err != nil {
 		return errors.Join(err, store.Save(prev))
 	}
+	// The activation is already persisted: a registry that cannot be written
+	// does not undo it, and the next start writes it again.
+	ctx, cancel := context.WithTimeout(context.Background(), clusterStateTimeout)
+	if err := h.syncClusterRegistry(ctx, node); err != nil && h.log != nil {
+		h.log.Warn("cluster registry not updated after the failover", "err", err)
+	}
+	cancel()
+	if h.agents != nil {
+		// Not on this goroutine: the detector's lock is held.
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), clusterStateTimeout)
+			defer cancel()
+			h.agents.pushClusterState(ctx)
+		}()
+	}
 	return nil
 }
 

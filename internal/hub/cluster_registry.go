@@ -78,7 +78,8 @@ func (r *clusterRegistry) stateFor(ctx context.Context, nodeID string) (role str
 }
 
 // setClusterState stores the cluster term and ordered hub endpoint list. A
-// term lower than the stored term is refused (NODE-2).
+// term lower than the stored term is refused (NODE-2). A nil list keeps the
+// stored one; an empty, non-nil list clears it.
 func (r *clusterRegistry) setClusterState(ctx context.Context, term uint64, hubs []noderole.HubEndpoint) error {
 	if r == nil || r.db == nil || r.db.Write == nil {
 		return errors.New("cluster registry is not available")
@@ -86,23 +87,28 @@ func (r *clusterRegistry) setClusterState(ctx context.Context, term uint64, hubs
 	if term == 0 {
 		return errors.New("term must be >= 1")
 	}
-	b, err := json.Marshal(hubs)
-	if err != nil {
-		return err
-	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	at := time.Now().UTC()
+	now := at.Format(time.RFC3339Nano)
 	tx, err := r.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
 	var cur int64
-	err = tx.QueryRowContext(ctx, `SELECT term FROM cluster_state WHERE id = 1`).Scan(&cur)
+	hubsJSON := "[]"
+	err = tx.QueryRowContext(ctx, `SELECT term, hubs_json FROM cluster_state WHERE id = 1`).Scan(&cur, &hubsJSON)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
 	if err == nil && int64(term) < cur {
 		return fmt.Errorf("stale term %d (current is %d)", term, cur)
+	}
+	if hubs != nil {
+		b, err := json.Marshal(hubs)
+		if err != nil {
+			return err
+		}
+		hubsJSON = string(b)
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO cluster_state (id, term, hubs_json, updated_at)
@@ -111,7 +117,10 @@ func (r *clusterRegistry) setClusterState(ctx context.Context, term uint64, hubs
 			term = excluded.term,
 			hubs_json = excluded.hubs_json,
 			updated_at = excluded.updated_at
-	`, int64(term), string(b), now); err != nil {
+	`, int64(term), hubsJSON, now); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "cluster_state", map[string]any{"id": 1}); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -137,16 +146,62 @@ func (r *clusterRegistry) setNodeRole(ctx context.Context, nodeID string, role n
 	if pureHub {
 		pure = 1
 	}
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	_, err := r.db.Write.ExecContext(ctx, `
+	at := time.Now().UTC()
+	tx, err := r.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO cluster_nodes (node_id, role, pure_hub, updated_at)
 		VALUES (?, ?, ?, ?)
 		ON CONFLICT (node_id) DO UPDATE SET
 			role = excluded.role,
 			pure_hub = excluded.pure_hub,
 			updated_at = excluded.updated_at
-	`, nodeID, string(role), pure, now)
-	return err
+	`, nodeID, string(role), pure, at.Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "cluster_nodes", map[string]any{"node_id": nodeID}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// clusterStateTimeout bounds the publication of a new cluster state to the
+// connected agents.
+const clusterStateTimeout = 30 * time.Second
+
+// syncClusterRegistry copies what this hub's own node state record says (role,
+// pure_hub, term, ordered hub list) into the replicated registry. Only an
+// active hub writes: a redundant hub or a demoted one holds a copy of the
+// active hub's registry. A term below the stored one is refused (NODE-2).
+func (h *Hub) syncClusterRegistry(ctx context.Context, st noderole.State) error {
+	if h.cluster == nil || (st.Role != "" && st.Role != noderole.RoleHub) {
+		return nil
+	}
+	var errs []error
+	if st.Term > 0 {
+		errs = append(errs, h.cluster.setClusterState(ctx, st.Term, st.Hubs))
+	}
+	if st.Role == noderole.RoleHub {
+		errs = append(errs, h.cluster.setNodeRole(ctx, BuiltinAgentID, st.Role, st.PureHub))
+	}
+	return errors.Join(errs...)
+}
+
+// seedClusterRegistry brings the registry up to date at startup: an
+// installation that had its term, hub list or pure_hub before the registry
+// existed has them only in the node state record (UPD-1). A failure leaves the
+// stored registry as it is and does not stop the hub.
+func (h *Hub) seedClusterRegistry(ctx context.Context) {
+	st, ok, err := noderole.NewStore(h.cfg.DataDir).Load()
+	if err == nil && ok {
+		err = h.syncClusterRegistry(ctx, st)
+	}
+	if err != nil && h.log != nil {
+		h.log.Warn("cluster registry not updated from the node state", "err", err)
+	}
 }
 
 // pushClusterState sends Command_UpdateClusterState to the named connected

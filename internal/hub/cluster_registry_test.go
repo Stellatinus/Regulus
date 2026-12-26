@@ -131,3 +131,48 @@ func TestClusterRegistryWelcomeAndPushUpdate(t *testing.T) {
 		t.Fatal("expected error when setting stale term 4 < 6")
 	}
 }
+
+// The registry is filled from the node state at startup and on a failover, so
+// an installation that had a term or a pure hub before it keeps them (UPD-1),
+// and the term never goes down (NODE-2).
+func TestClusterRegistrySeededFromNodeState(t *testing.T) {
+	dir := t.TempDir()
+	db := storagetest.Open(t, filepath.Join(dir, "hub.db"))
+	h := &Hub{cluster: newClusterRegistry(&storage.HubDB{Read: db, Write: db})}
+	h.cfg.DataDir = dir
+	ctx := context.Background()
+	save := func(st noderole.State) {
+		t.Helper()
+		if err := noderole.NewStore(dir).Save(st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(step string, wantPure bool, wantTerm uint64, wantHubs int) {
+		t.Helper()
+		role, pure, term, hubs := h.cluster.stateFor(ctx, BuiltinAgentID)
+		if role != "hub" || pure != wantPure || term != wantTerm || len(hubs) != wantHubs {
+			t.Fatalf("%s: role=%q pure=%t term=%d hubs=%d, want hub %t %d %d", step, role, pure, term, len(hubs), wantPure, wantTerm, wantHubs)
+		}
+	}
+
+	h.seedClusterRegistry(ctx)
+	check("no node state", false, 1, 0)
+
+	save(noderole.State{Role: noderole.RoleHub, PureHub: true, Term: 7, Hubs: []noderole.HubEndpoint{{ID: "hub-a", Address: "a.example:8444"}}})
+	h.seedClusterRegistry(ctx)
+	check("pure hub", true, 7, 1)
+
+	save(noderole.State{Role: noderole.RoleHub, PureHub: true, Term: 3})
+	h.seedClusterRegistry(ctx)
+	check("lower term", true, 7, 1)
+
+	save(noderole.State{Role: noderole.RoleHubRedundant, Term: 9})
+	h.seedClusterRegistry(ctx)
+	check("redundant hub writes nothing", true, 7, 1)
+
+	save(noderole.State{Role: noderole.RoleHubRedundant, Term: 7, SelfHubID: "hub-b"})
+	if err := h.commitFailover(FailoverState{}, FailoverState{Term: 8, ActiveHubID: "hub-b"}); err != nil {
+		t.Fatalf("commitFailover: %v", err)
+	}
+	check("failover", false, 8, 1)
+}

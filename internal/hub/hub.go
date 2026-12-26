@@ -571,6 +571,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err := h.initFailover(); err != nil {
 		return fail(fmt.Errorf("failover: %w", err))
 	}
+	h.seedClusterRegistry(ctx)
 	return h, nil
 }
 
