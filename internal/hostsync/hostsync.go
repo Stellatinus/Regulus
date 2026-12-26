@@ -196,6 +196,7 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 	}
 	if isHub || isAgent {
 		syncUnits(ctx, o, sc, helperUnits, true, note, fail)
+		syncNetlink(ctx, o, isHub, isAgent, sc, note, fail)
 	}
 	return changes, errors.Join(errs...)
 }
