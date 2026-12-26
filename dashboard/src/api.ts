@@ -2082,7 +2082,7 @@ export const applyApt = (
 export const stopApt = () =>
   request<AptStatus>("POST", "/api/updates/apt/stop", {});
 
-// Plugins: what the hub and each agent run (GET /api/plugins, servers.read).
+// Plugins: what the hub runs (GET /api/plugins, plugins.manage, #1266).
 // See docs/plugins/runtime.md for the states. An agent of a newer release may
 // report a state this dashboard does not know: show it as it is. "invalid" is
 // a directory that is not a usable plugin: its id is the directory name, its

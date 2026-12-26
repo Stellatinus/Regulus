@@ -87,7 +87,7 @@ What a plugin prints goes to the host's log (agent or hub), one entry per line, 
 
 Where they are shown:
 
-- **`GET /api/plugins`** (permission `servers.read`): the hub's plugins and, for each connected agent with a plugins directory, the plugins it reported with its last metrics (every metrics interval, 10 s by default). See [HTTP API](../http-api.md) and `internal/hub/openapi.yaml`.
+- **`GET /api/plugins`** (permission `plugins.manage`, #1266): the hub's plugins. See [HTTP API](../http-api.md) and `internal/hub/openapi.yaml`.
 - **`/api/stream`**: a `plugins.changed` event (`source` `hub`, or `agent` with its `id`) when a plugin of the hub changes state, restart count or last error, or when an agent's report differs from its last one. It carries no state; the client reads `GET /api/plugins` again.
 - **The console** (Status tab) and **`regulus status`** (text, `--plain` as `plugin.<id>=<state> <version> restarts=<n>`, `--json`): the hub's plugins, when the hub has a plugins directory. The **Health** tab has a `plugins` check that warns when one is `failed`, `incompatible` or `invalid`, or when the directory cannot be read.
 - **The agent protocol** (#566, #662): `MetricsReport.plugins` and `plugins_enabled` were **removed**: an agent runs no plugin and reports none, and the hub ignores what an older agent still sends. The numbers 7 and 8 and the names `plugins` and `plugins_enabled` are **reserved** in `agent.proto` and the message `PluginStatus` is gone, so nothing can reuse them by mistake. An agent of a previous release that still sends them is read as unknown fields, which is what add-only means ([Versioning](../versioning.md), "The agent protocol").

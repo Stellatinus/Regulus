@@ -2883,22 +2883,21 @@ paths:
   /api/plugins:
     get:
       x-regulus-permission:
-        - servers.read
+        - plugins.manage
       x-regulus-step-up: false
       x-regulus-tokens: true
       tags: [plugins]
-      summary: The state of the plugins of the hub and of the agents (needs servers.read)
+      summary: The state of the plugins of the hub (needs plugins.manage)
       description: |
         `hub` is the hub's own plugins (`plugins_dir`, role `hub`); `enabled` is
-        false when the hub has no plugins directory. `agents` lists the connected
-        agents that report a plugins directory, ordered by id, with what they
-        last reported (every metrics interval). Agents without one, the built-in
-        agent, agents admitted only to be updated and agents older than this
-        report are not listed. The lists are empty, never null. A directory in
-        the plugins directory that is not a usable plugin (a missing or invalid
-        `plugin.yaml`, a name that is not the id, a symbolic link) is listed with
-        the state `invalid`, its directory name as `id`, an empty `version` and
-        the reason in `last_error`. See docs/plugins/runtime.md for the states.
+        false when the hub has no plugins directory. The list is empty, never
+        null. A directory in the plugins directory that is not a usable plugin
+        (a missing or invalid `plugin.yaml`, a name that is not the id, a
+        symbolic link) is listed with the state `invalid`, its directory name as
+        `id`, an empty `version` and the reason in `last_error`. Plugins run on
+        hubs only, so there is no list of the agents' plugins. Needed
+        `servers.read` until #1266: a token or a role without `plugins.manage`
+        is now refused. See docs/plugins/runtime.md for the states.
       responses:
         "200":
           description: The plugins.
@@ -6984,7 +6983,7 @@ components:
             - type: "null"
     Plugins:
       type: object
-      required: [hub, agents]
+      required: [hub]
       properties:
         hub:
           type: object

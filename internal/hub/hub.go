@@ -1123,7 +1123,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpRestart))))},
 		{pattern: "PUT /api/apps/{id}/update-policy", handler: need(auth.PermAppsManage, auth.RequireJSON(appsUpdatePolicyHandler(d.Apps, policy, cat, auditApps)))},
 		{pattern: "DELETE /api/apps/{id}", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRemoveHandler(d.Apps, policy))))},
-		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins))},
+		{pattern: "GET /api/plugins", handler: need(auth.PermPluginsManage, pluginsHandler(d.Plugins))},
 		{pattern: "POST /api/hub/pure-hub", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(pureHubSwitchHandler(d.PureHub))))},
 		{pattern: "POST /api/plugins/{id}/pure-hub-approval", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(pureHubPluginApprovalHandler(d.PureHub))))},
 		{pattern: "GET /api/plugins/ui", handler: http.HandlerFunc(pui.list)},
