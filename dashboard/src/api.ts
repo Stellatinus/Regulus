@@ -3331,26 +3331,55 @@ export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
 export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
+export interface AppText {
+  en: string;
+  it: string;
+}
+
 export interface AppScreenshotView {
   index: number;
-  src: string;
-  caption?: { en: string; it: string };
+  /** false, with no src, when the index gives nothing to verify the image against. */
+  available: boolean;
+  src?: string;
+  source?: string;
+  caption: AppText;
+  alt: AppText;
 }
 
 export interface AppSheetView {
-  tagline?: { en: string; it: string };
-  description?: { en: string; it: string };
-  icon?: string;
+  tagline: AppText;
+  description: AppText;
+  license?: string;
+  links: { home?: string; source?: string; docs?: string; support?: string; changelog?: string };
   screenshots?: AppScreenshotView[];
-  internet?: { needed: boolean; reason?: { en: string; it: string } };
-  access?: { web_panel?: string; api?: string; api_docs?: string; cli?: string };
+  screenshots_total?: number;
+  screenshots_truncated?: boolean;
+}
+
+export interface AppInterface {
+  kind: string;
+  name: AppText;
+  docs?: string;
+  auth?: string;
+  provided_by?: string;
+  note: AppText;
+}
+
+export interface AppVersionDetail {
+  version: string;
+  instructions?: AppText[];
+  companions?: { name: AppText; kind: string; app?: string; link?: string; rule: string; range?: string; note: AppText }[];
+}
+
+export interface StoreAppDetail {
+  id: string;
+  integrated?: boolean;
+  sheet?: AppSheetView;
+  internet?: { runtime: string; why: AppText };
+  access?: { interfaces: AppInterface[] };
+  requirements?: { architectures?: string[]; memory_mib?: number; disk_mib?: number };
+  versions: AppVersionDetail[];
 }
 
 export const fetchStoreAppDetail = (id: string, signal?: AbortSignal) =>
-  request<{ id: string; integrated?: boolean; sheet?: AppSheetView }>(
-    "GET",
-    `/api/store/apps/${encodeURIComponent(id)}`,
-    undefined,
-    signal,
-  );
-
+  request<StoreAppDetail>("GET", `/api/store/apps/${encodeURIComponent(id)}`, undefined, signal);

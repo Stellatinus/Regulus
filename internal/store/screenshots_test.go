@@ -5,10 +5,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/CodexCircle/Regulus/internal/update"
 )
 
 // minimal 1x1 PNG
@@ -95,4 +99,40 @@ func TestScreenshotCacheVerificationAndCaps(t *testing.T) {
 
 func stringsRepeat(s string, n int) string {
 	return string(bytes.Repeat([]byte(s), n))
+}
+
+// The sheet of a real index (docs/app-sheet.md of Regulus-Apps): nothing is
+// dropped, a screenshot without a checksum is listed as not available, and the
+// cap is reported.
+func TestSheetOfARealIndexEntry(t *testing.T) {
+	var a IndexApp
+	shot := `{"url":"https://example.org/a.png","source":"https://example.org/docs","caption":{"en":"c","it":"c"},"alt":{"en":"a","it":"a"}}`
+	raw := `{"id":"ntfy","integrated":true,
+		"sheet":{"tagline":{"en":"t","it":"t"},"description":{"en":"d","it":"d"},"license":"Apache-2.0",
+			"links":{"home":"https://ntfy.sh","docs":"javascript:alert(1)"},"logo":{"file":"icon.svg"},
+			"screenshots":[` + strings.Repeat(shot+",", MaxAppScreenshots) + shot + `]},
+		"internet":{"runtime":"optional","why":{"en":"w","it":"w"}},
+		"access":{"interfaces":[{"kind":"web","name":{"en":"Web","it":"Web"},"provided_by":"upstream","auth":"user"}]},
+		"requirements":{"architectures":["arm64"],"memory_mib":256},
+		"versions":[{"version":"1.0.0","instructions":[{"en":"i","it":"i"}],"companions":[{"kind":"mobile","rule":"same-minor","name":{"en":"m","it":"m"}}]}]}`
+	if err := json.Unmarshal([]byte(raw), &a); err != nil {
+		t.Fatal(err)
+	}
+	got := AppsCatalogue(AppsIndex{Apps: []IndexApp{a}}, "regulus-apps", update.Stable, Env{})[0]
+	sv := got.Sheet
+	if sv.License != "Apache-2.0" || sv.Links.Home != "https://ntfy.sh" || sv.Links.Docs != "" {
+		t.Fatalf("sheet = %+v", sv)
+	}
+	if len(sv.Screenshots) != MaxAppScreenshots || sv.ScreenshotsTotal != MaxAppScreenshots+1 || !sv.ScreenshotsTruncated {
+		t.Fatalf("screenshots = %d of %d, truncated=%t", len(sv.Screenshots), sv.ScreenshotsTotal, sv.ScreenshotsTruncated)
+	}
+	if s := sv.Screenshots[0]; s.Available || s.Src != "" || s.Alt.IT != "a" || s.Source != "https://example.org/docs" {
+		t.Fatalf("screenshot without a checksum = %+v", s)
+	}
+	if got.Internet.Runtime != "optional" || got.Access.Interfaces[0].ProvidedBy != "upstream" || got.Requirements.MemoryMiB != 256 {
+		t.Fatalf("internet, access, requirements = %+v %+v %+v", got.Internet, got.Access, got.Requirements)
+	}
+	if v := got.Versions[0]; len(v.Instructions) != 1 || len(v.Companions) != 1 {
+		t.Fatalf("version = %+v", v)
+	}
 }

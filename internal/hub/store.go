@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -168,8 +168,8 @@ func storeAppScreenshotHandler(ss StoreAppScreenshots, cache *store.ScreenshotCa
 		}
 		id := r.PathValue("id")
 		idxStr := r.PathValue("index")
-		var idx int
-		if _, err := fmt.Sscanf(idxStr, "%d", &idx); err != nil {
+		idx, err := strconv.Atoi(idxStr)
+		if err != nil {
 			http.NotFound(w, r)
 			return
 		}

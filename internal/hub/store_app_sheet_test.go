@@ -62,7 +62,7 @@ func TestStoreAppSheetAndVerifiedScreenshotOrigin(t *testing.T) {
 					Sheet: &store.AppSheetView{
 						Tagline: store.Text{EN: "Push notifications", IT: "Notifiche push"},
 						Screenshots: []store.AppScreenshotView{
-							{Index: 0, Src: "/api/store/apps/ntfy/screenshots/0"},
+							{Index: 0, Available: true, Src: "/api/store/apps/ntfy/screenshots/0"},
 						},
 					},
 				},

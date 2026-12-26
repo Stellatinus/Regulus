@@ -3596,6 +3596,60 @@ paths:
                       at: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/store/apps/{id}:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: One app of the store with its sheet (needs apps.manage)
+      description: |
+        The same object as an entry of `apps` in `GET /api/store`, from the
+        signed index: `sheet` (tagline, description, license, https links,
+        screenshots), `internet`, `access`, `requirements` and, per version,
+        `instructions` and `companions`; a part the index does not give is
+        absent. A screenshot has `available: true` and a `src` on this hub only
+        when the index gives its SHA-256, otherwise `available: false`. At most
+        6 screenshots are listed; `screenshots_total` counts those of the index
+        and `screenshots_truncated` says that some are left out.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: No source offers the app. }
+  /api/store/apps/{id}/screenshots/{index}:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: A screenshot of a store app, served by the hub (needs apps.manage)
+      description: |
+        The hub downloads the image from the upstream project (public https
+        addresses only, at most 2 MiB), checks it against the SHA-256 of the
+        signed index and serves a PNG, JPEG or WebP from its own origin. Every
+        failure answers 404.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 5 } }
+      responses:
+        "200":
+          description: The image.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: The screenshot is not available. }
   /api/store/apps/{id}/install:
     post:
       x-regulus-permission:

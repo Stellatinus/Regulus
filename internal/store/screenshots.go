@@ -11,6 +11,9 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/CodexCircle/Regulus/internal/publicnet"
 )
 
 const (
@@ -20,14 +23,28 @@ const (
 	MaxScreenshotBytes = 2 << 20
 	// maxCachedScreenshotBytes caps total memory used by cached screenshots (ENG-6).
 	maxCachedScreenshotBytes = 32 << 20
+	// screenshotWait and maxScreenshotHops bound one download.
+	screenshotWait    = 10 * time.Second
+	maxScreenshotHops = 3
 )
 
+// Why a screenshot is not served.
 var (
 	ErrScreenshotInvalid  = errors.New("screenshot is missing a valid sha256 or url")
 	ErrScreenshotTooLarge = errors.New("screenshot exceeds maximum size")
 	ErrScreenshotMismatch = errors.New("screenshot sha256 mismatch")
 	ErrScreenshotType     = errors.New("screenshot is not a supported image type")
 )
+
+// hash is the screenshot's SHA-256 in lower-case hex, or empty when the index
+// gives none that could verify it.
+func (s AppScreenshot) hash() string {
+	h := strings.ToLower(strings.TrimSpace(s.SHA256))
+	if b, err := hex.DecodeString(h); err != nil || len(b) != sha256.Size {
+		return ""
+	}
+	return h
+}
 
 // VerifiedScreenshot is a hub-verified screenshot ready to serve from the hub's
 // own origin (SEC-8, SEC-11, SEC-13).
@@ -49,10 +66,11 @@ type ScreenshotCache struct {
 	totalBytes int
 }
 
-// NewScreenshotCache creates a bounded ScreenshotCache.
+// NewScreenshotCache creates a bounded ScreenshotCache. A nil client, the only
+// one production passes, reaches public https addresses only (publicnet).
 func NewScreenshotCache(client *http.Client) *ScreenshotCache {
 	if client == nil {
-		client = &http.Client{}
+		client = publicnet.Client(screenshotWait, maxScreenshotHops)
 	}
 	return &ScreenshotCache{
 		Client:  client,
@@ -66,11 +84,9 @@ func (c *ScreenshotCache) Get(ctx context.Context, appID string, idx int, ss App
 	if idx < 0 || idx >= MaxAppScreenshots {
 		return VerifiedScreenshot{}, ErrScreenshotInvalid
 	}
-	hashHex := strings.ToLower(strings.TrimSpace(ss.SHA256))
-	if len(hashHex) != 64 || ss.URL == "" {
-		return VerifiedScreenshot{}, ErrScreenshotInvalid
-	}
-	if !strings.HasPrefix(ss.URL, "https://") && !(c.AllowHTTP && strings.HasPrefix(ss.URL, "http://")) {
+	hashHex := ss.hash()
+	allowed := strings.HasPrefix(ss.URL, "https://") || (c.AllowHTTP && strings.HasPrefix(ss.URL, "http://"))
+	if hashHex == "" || !allowed {
 		return VerifiedScreenshot{}, ErrScreenshotInvalid
 	}
 
@@ -123,13 +139,12 @@ func (c *ScreenshotCache) Get(ctx context.Context, appID string, idx int, ss App
 		Caption:     ss.Caption,
 	}
 
+	// Over the cap the newcomer is not kept; what is cached stays (ENG-6).
 	c.mu.Lock()
-	if c.totalBytes+len(raw) > maxCachedScreenshotBytes {
-		clear(c.entries)
-		c.totalBytes = 0
+	if _, ok := c.entries[cacheKey]; !ok && c.totalBytes+len(raw) <= maxCachedScreenshotBytes {
+		c.entries[cacheKey] = vs
+		c.totalBytes += len(raw)
 	}
-	c.entries[cacheKey] = vs
-	c.totalBytes += len(raw)
 	c.mu.Unlock()
 
 	return vs, nil
