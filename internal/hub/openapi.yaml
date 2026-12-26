@@ -7131,6 +7131,13 @@ components:
           type: string
           description: Why it last stopped, failed or cannot run. Absent while it runs normally.
         since: { type: string, format: date-time, description: "When it entered this state" }
+        memory_bytes:
+          type: integer
+          format: int64
+          description: |
+            Resident memory of the plugin's process when the list was read.
+            Absent when not known (no process, not running or not readable),
+            never 0.
     Agent:
       type: object
       required: [id, version, status, connected_at, last_heartbeat, metrics_at, uptime_seconds]

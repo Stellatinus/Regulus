@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -418,4 +419,17 @@ func TestInvalidPluginDirectoriesAreListed(t *testing.T) {
 	if n := changes.Load(); n < 4 {
 		t.Errorf("OnChange was called %d times", n)
 	}
+}
+
+// A running plugin reports the resident memory of its process (#603); one
+// without a process reports none.
+func TestARunningPluginReportsItsMemory(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("plugins run on Linux only")
+	}
+	root := t.TempDir()
+	pluginDir(t, root, "good", "good")
+	rs := startSupervisor(t, root)
+	waitFor(t, "running", func() bool { return rs.state("good").State == StateRunning })
+	waitFor(t, "its memory", func() bool { return rs.state("good").MemoryBytes > 0 })
 }

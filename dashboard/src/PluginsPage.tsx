@@ -10,7 +10,7 @@ import {
   type PluginsStatus,
   type PluginStatus,
 } from "./api";
-import { formatAgo } from "./format";
+import { formatAgo, formatBytes } from "./format";
 import { useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
@@ -223,6 +223,10 @@ function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
               {t("plugins.column.restarts")}: {p.restarts}
               {" · "}
               {t("plugins.column.since")}: {p.since ? formatAgo(p.since, undefined, t) : "–"}
+            </Text>
+            {/* A plugin that is only a page ("loaded") has no process to measure. */}
+            <Text as="div" tone="muted">
+              {t("plugins.column.memory")}: {p.state === "loaded" ? t("plugins.memory.noProcess") : p.memory_bytes ? formatBytes(p.memory_bytes) : t("plugins.memory.unknown")}
             </Text>
             {p.last_error && (
               <>

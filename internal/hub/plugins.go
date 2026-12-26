@@ -170,6 +170,8 @@ type pluginJSON struct {
 	Restarts  int        `json:"restarts"`
 	LastError string     `json:"last_error,omitempty"`
 	Since     *time.Time `json:"since,omitempty"`
+	// MemoryBytes is absent when not known, never 0 (UX-2, #603).
+	MemoryBytes uint64 `json:"memory_bytes,omitempty"`
 }
 
 type hubPluginsJSON struct {
@@ -204,7 +206,7 @@ func pluginsHandler(src PluginSource) http.HandlerFunc {
 			for _, st := range hp.Plugins {
 				out.Hub.Plugins = append(out.Hub.Plugins, pluginJSON{
 					ID: st.ID, Version: st.Version, State: st.State, Restarts: st.Restarts,
-					LastError: st.LastError, Since: sinceJSON(st.Since),
+					LastError: st.LastError, Since: sinceJSON(st.Since), MemoryBytes: st.MemoryBytes,
 				})
 			}
 		}

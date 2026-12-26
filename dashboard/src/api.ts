@@ -2106,6 +2106,9 @@ export interface PluginStatus {
   last_error?: string;
   // When it entered this state (RFC 3339).
   since?: string;
+  // Resident memory of its process when the list was read (#603). Absent is
+  // "not known", never 0.
+  memory_bytes?: number;
 }
 
 export interface PluginsStatus {

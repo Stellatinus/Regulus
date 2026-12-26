@@ -90,6 +90,24 @@ describe("PluginsPage", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
+  it("shows the memory of each process, and never 0 for what is not known (#603)", async () => {
+    mockPlugins({
+      hub: {
+        enabled: true,
+        plugins: [
+          { id: "measured", version: "1", state: "running", restarts: 0, memory_bytes: 11 * 1024 * 1024 },
+          { id: "unread", version: "1", state: "running", restarts: 0 },
+          { id: "page", version: "1", state: "loaded", restarts: 0 },
+        ],
+      },
+    });
+    renderPage();
+    const card = async (id: string) => within(await screen.findByRole("region", { name: id }));
+    expect((await card("measured")).getByText(/Memory: 11\.0 MiB/)).toBeInTheDocument();
+    expect((await card("unread")).getByText(/Memory: not known/)).toBeInTheDocument();
+    expect((await card("page")).getByText(/Memory: no process of its own/)).toBeInTheDocument();
+  });
+
   it("lists a directory that is not a usable plugin, with its error", async () => {
     mockPlugins({
       hub: {

@@ -22,6 +22,9 @@ export const pluginsIt: Record<keyof typeof plugins, string> = {
   "plugins.remove.refusal": "Se l'hub rifiuta (per esempio perché un altro plugin ha bisogno di questo), il motivo viene mostrato e non viene rimosso nulla.",
   "plugins.remove.dialogLabel": "Rimuovi {name} da questo hub",
   "plugins.column.since": "Da",
+  "plugins.column.memory": "Memoria",
+  "plugins.memory.noProcess": "nessun processo proprio",
+  "plugins.memory.unknown": "non nota",
 
   "plugins.state.starting": "in avvio",
   "plugins.state.running": "in esecuzione",
