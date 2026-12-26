@@ -107,6 +107,9 @@ type Config struct {
 	// Protection is the node-local opt-in to detecting the protection
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
+	// Smart is the node-local opt-in to reading S.M.A.R.T. disk health
+	// through the unified root helper (#1012); off by default (SEC-1, SEC-2).
+	Smart bool `yaml:"smart"`
 }
 
 // FailoverConfig configures failure detection and Policy B activation on a
@@ -645,6 +648,9 @@ type Agent struct {
 	// Protection is the node-local opt-in to detecting the protection
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
+	// Smart is the node-local opt-in to reading S.M.A.R.T. disk health
+	// through the unified root helper (#1012); off by default (SEC-1, SEC-2).
+	Smart bool `yaml:"smart"`
 	// EnrollOnly enrolls and exits without connecting. The installer uses it
 	// to enroll as the service user before the service starts. Command line
 	// only.

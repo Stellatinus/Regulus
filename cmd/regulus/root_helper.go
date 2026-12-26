@@ -21,6 +21,7 @@ import (
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/protection"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/smart"
 	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -74,6 +75,18 @@ func runRootHelper(args []string) int {
 		PolicyFile:   *policyFile,
 		PostSync:     syncHost,
 		RepairHost:   repairHost,
+	})
+	smart.RegisterHelperOps(srv, smart.HelperConfig{
+		HubDataDir:   *hubDataDir,
+		AgentDataDir: *agentDataDir,
+		Allowed: func(role string) bool {
+			if role == "agent" {
+				cfg, err := config.LoadAgent([]string{"-config", "/etc/regulus/agent.yaml"}, os.Getenv, io.Discard)
+				return err == nil && cfg.Smart
+			}
+			cfg, err := config.Load([]string{"-config", "/etc/regulus/config.yaml"}, os.Getenv, io.Discard)
+			return err == nil && cfg.Smart
+		},
 	})
 	gpu.RegisterHelperOps(srv)
 	plugin.RegisterPureHubOps(srv, plugin.PureHubHelperConfig{

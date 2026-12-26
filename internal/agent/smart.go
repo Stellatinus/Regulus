@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/smart"
 )
 
@@ -100,39 +102,59 @@ func (a *agent) smartUnitInstalled() bool {
 func (a *agent) readSmart(ctx context.Context) *agentv1.SmartReport {
 	o := a.opts.Smart
 	rep := &agentv1.SmartReport{SmartVersion: smart.Version}
-	if o.Dir == "" || !a.smartUnitInstalled() {
-		rep.State, rep.Message = smartNoHelper, "the helper that reads disk health is not installed on this server: run `sudo regulus host-sync`, or install the package again"
-		return rep
-	}
-	if err := os.MkdirAll(o.Dir, 0o700); err != nil {
-		rep.State, rep.Message = smartHelperFailed, "the directory shared with the helper cannot be made"
-		return rep
-	}
-	// A request left from an earlier read the helper did not take: the helper
-	// was off then. Take it back and ask again.
-	smart.RemoveRequest(o.Dir)
 	id := smart.NewID()
-	if err := smart.WriteRequest(o.Dir, smart.Request{ID: id, Op: smart.OpRead, RequestedAt: time.Now().UTC()}); err != nil {
-		rep.State, rep.Message = smartHelperFailed, "the request for the helper cannot be written"
-		return rep
-	}
-	poll := durOr(o.Poll, 500*time.Millisecond)
-	if !waitFor(ctx, durOr(o.PickupTimeout, 20*time.Second), poll, func() bool { return !smart.RequestPending(o.Dir) }) {
-		smart.RemoveRequest(o.Dir)
-		rep.State, rep.Message = smartNotGranted, "reading disk health is not turned on on this server: an administrator turns it on with `sudo systemctl enable --now "+o.Unit+"`"
-		return rep
-	}
 	var res smart.Result
-	if !waitFor(ctx, durOr(o.ResultTimeout, 10*time.Minute), poll, func() bool {
-		r, ok := smart.ReadResult(o.Dir)
-		if ok && r.ID == id {
-			res = r
-			return true
+	if roothelper.Available(roothelper.DefaultSocketPath) {
+		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, smart.OpDiskSmartRead, id, smart.HelperArgs{Role: "agent"})
+		if err != nil {
+			rep.State, rep.Message = smartHelperFailed, clipText(err.Error(), 200)
+			return rep
 		}
-		return false
-	}) {
-		rep.State, rep.Message = smartHelperFailed, "the helper took the request but wrote no result in time"
-		return rep
+		if !resp.OK {
+			if resp.Code == roothelper.CodeRefused {
+				rep.State, rep.Message = smartNotGranted, "reading disk health is not turned on on this server (set smart: true in the node config)"
+				return rep
+			}
+			rep.State, rep.Message = smartHelperFailed, clipText(resp.Message, 200)
+			return rep
+		}
+		if err := json.Unmarshal(resp.Data, &res); err != nil {
+			rep.State, rep.Message = smartHelperFailed, "the helper returned an unreadable result"
+			return rep
+		}
+	} else {
+		if o.Dir == "" || !a.smartUnitInstalled() {
+			rep.State, rep.Message = smartNoHelper, "the helper that reads disk health is not installed on this server: run `sudo regulus host-sync`, or install the package again"
+			return rep
+		}
+		if err := os.MkdirAll(o.Dir, 0o700); err != nil {
+			rep.State, rep.Message = smartHelperFailed, "the directory shared with the helper cannot be made"
+			return rep
+		}
+		// A request left from an earlier read the helper did not take: the helper
+		// was off then. Take it back and ask again.
+		smart.RemoveRequest(o.Dir)
+		if err := smart.WriteRequest(o.Dir, smart.Request{ID: id, Op: smart.OpRead, RequestedAt: time.Now().UTC()}); err != nil {
+			rep.State, rep.Message = smartHelperFailed, "the request for the helper cannot be written"
+			return rep
+		}
+		poll := durOr(o.Poll, 500*time.Millisecond)
+		if !waitFor(ctx, durOr(o.PickupTimeout, 20*time.Second), poll, func() bool { return !smart.RequestPending(o.Dir) }) {
+			smart.RemoveRequest(o.Dir)
+			rep.State, rep.Message = smartNotGranted, "reading disk health is not turned on on this server: an administrator turns it on with `sudo systemctl enable --now "+o.Unit+"`"
+			return rep
+		}
+		if !waitFor(ctx, durOr(o.ResultTimeout, 10*time.Minute), poll, func() bool {
+			r, ok := smart.ReadResult(o.Dir)
+			if ok && r.ID == id {
+				res = r
+				return true
+			}
+			return false
+		}) {
+			rep.State, rep.Message = smartHelperFailed, "the helper took the request but wrote no result in time"
+			return rep
+		}
 	}
 	if res.Outcome != smart.OutcomeDone {
 		rep.State, rep.Message = smartHelperFailed, clipText(res.Message, 200)

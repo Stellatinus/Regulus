@@ -1,10 +1,9 @@
 # Disk health: S.M.A.R.T. through an opt-in read-only root helper, a long history on the hub (#149)
 
-- **Status:** decided
-- **Issues:** #149
-- **Date:** 2026-12-10 (first in git history)
+- **Status:** decided (updated for unified root helper in #1012)
+- **Issues:** #149, #1012
+- **Date:** 2026-12-10 (updated 2026-12-26)
 - **Principles:** ARCH-3, ARCH-4, SEC-2, UX-2, UPD-2, ENG-6, SEC-12, UPD-1, ENG-1
-- **Contradicts:** ARCH-3 and SEC-2, a path-unit helper of its own enabled with `systemctl` (being rewritten in #1012)
 - **Moved from:** `docs/decisions.md`, "Disk health: S.M.A.R.T. through an opt-in read-only root helper, a long history on the hub (#149)" (#990)
 
 - **A root helper with one fixed operation, installed off.** Reading S.M.A.R.T. needs root for most devices. The agent stays unprivileged; `regulus smart-read` (systemd path unit, like the power and apt helpers) lists the disks itself, runs `smartctl` from a fixed path with fixed arguments and returns its raw output. Unlike the other helpers, the package, `install.sh` and `host-sync` **install the units and do not enable them**: running a disk tool as root on every server is a choice an administrator makes per server (`systemctl enable --now regulus-agent-smart.path`). The agent tells "not installed" (no unit file), "not allowed" (the request is not picked up in 20 seconds) and "no smartctl" apart, and the page says what to do for each. **For the maintainer:** whether it should be on by default, or offered by a button and the update helper.
