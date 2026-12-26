@@ -347,3 +347,62 @@ func TestReplicationKeepsBytesAndLargeIntegers(t *testing.T) {
 		t.Fatalf("replica has user_id %d and picture %q, want %d and %q", gotID, got, userID, picture)
 	}
 }
+
+// An entry that waits longer than 24 hours for an acknowledgement sets
+// resync_needed, on a write and when nothing is written (0106 section 7).
+func TestReplicationLogAgeBound(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1700000000, 0).UTC()
+	for _, byWrite := range []bool{true, false} {
+		db := storagetest.Open(t, filepath.Join(t.TempDir(), "aged"))
+		if err := storage.PairReplicationPeer(ctx, db, "hub-standby", now); err != nil {
+			t.Fatal(err)
+		}
+		write := func(at time.Time, key string) {
+			t.Helper()
+			tx, err := db.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := storage.RecordChange(ctx, tx, storage.RecordOptions{Term: 1, Now: at}, storage.Change{
+				Table:  "settings",
+				Op:     storage.ReplicationOpDelete,
+				RowKey: map[string]any{"key": key},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := tx.Commit(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		status := func() storage.ReplicationStatus {
+			t.Helper()
+			st, err := storage.ReadReplicationStatus(ctx, db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return st
+		}
+		check := func(at time.Time) {
+			t.Helper()
+			if byWrite {
+				write(at, "later")
+				return
+			}
+			if err := storage.EnforceLogAge(ctx, db, storage.LogBounds{}, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		write(now, "first")
+		check(now.Add(24 * time.Hour))
+		if st := status(); st.ResyncNeeded {
+			t.Fatalf("at 24 hours (write=%v): %+v", byWrite, st)
+		}
+		before := status().PendingRows
+		check(now.Add(24*time.Hour + time.Second))
+		if st := status(); !st.ResyncNeeded || st.PendingRows != before {
+			t.Fatalf("past 24 hours (write=%v): %+v, want resync_needed and nothing evicted or added", byWrite, st)
+		}
+	}
+}

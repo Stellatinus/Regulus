@@ -217,6 +217,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 **Backup node and switching (not implemented yet: #103)**
 
 - a redundant hub is added and keeps up with the active hub
+- a redundant hub kept off for more than 24 hours while the active hub is in use is told to take a snapshot when it comes back, and catches up (#1247; run when the pairing is wired)
 - switching from the active hub to the backup node, and back, with the agents following
 - a network split leaves one active hub at most
 - the old hub returns after a clean outage, after being killed, after a restore from a backup and after being cut off while alive: it starts read-only (fenced), learns the current term, never accepts a write after it has seen a higher term, and what it wrote that never reached the new hub is saved to an export the administrator can inspect (not applied, no secret value shown) (#110)
