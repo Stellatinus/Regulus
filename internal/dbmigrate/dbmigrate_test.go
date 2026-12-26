@@ -159,7 +159,8 @@ func TestRunAndSwitchBothWays(t *testing.T) {
 		t.Errorf("second run: %v", err)
 	}
 	env := filepath.Join(t.TempDir(), "regulus.env")
-	if err := WritePending(src.DataDir, Pending{Target: TargetOf(pg), Schema: res.Report.Schema, Tables: res.Report.Tables}); err != nil {
+	// As the hub and `regulus db migrate` prepare it: with the source of the run.
+	if err := WritePending(src.DataDir, Pending{Target: TargetOf(pg), Source: res.Source, Schema: res.Report.Schema, Tables: res.Report.Tables}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ApplyPending(ctx, src.DataDir, env); err != nil {
@@ -172,7 +173,7 @@ func TestRunAndSwitchBothWays(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(src.DataDir, PendingFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Error("the prepared switch is still there")
 	}
-	if rec, ok := ReadMoveRecord(src.DataDir); !ok || rec.From == "" || rec.To != pg.Describe() || rec.Action != "switch" {
+	if rec, ok := ReadMoveRecord(src.DataDir); !ok || rec.From != src.Describe() || rec.To != pg.Describe() || rec.Action != "switch" {
 		t.Errorf("move record after the switch = %+v (%v)", rec, ok)
 	}
 	// The way back: the untouched SQLite file.
