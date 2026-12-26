@@ -214,6 +214,9 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "apps_auto_update_unavailable",
+  "confirm_install_required",
+  "invalid_window",
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",
@@ -3332,6 +3335,8 @@ export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
 export interface AppsAutoUpdateConfig {
+  // False while the hub cannot turn the feature on.
+  available: boolean;
   apps: string[];
   window: string;
   automation_installed: boolean;

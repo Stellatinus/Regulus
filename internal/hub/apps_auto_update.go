@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"sort"
 	"strings"
@@ -24,13 +25,26 @@ const (
 	EventAppsAutoUpdateNotice     = "apps_auto_update_notice"
 )
 
+// Codes of the answers of the automatic update routes.
+const (
+	codeAutoUpdateUnavailable    = "apps_auto_update_unavailable"
+	codeAutoUpdateConfirmInstall = "confirm_install_required"
+	codeAutoUpdateInvalidWindow  = "invalid_window"
+)
+
+const autoUpdateNotYet = "automatic app updates are not available yet"
+
 var (
+	ErrAutoUpdateUnavailable    = errors.New(autoUpdateNotYet)
 	ErrAutoUpdateConfirmInstall = errors.New("confirm_install is required to install app-auto-update")
 	ErrAutoUpdateBadWindow      = errors.New("invalid schedule window")
 )
 
 // AppsAutoUpdateConfig holds which apps update automatically and when (#587).
 type AppsAutoUpdateConfig struct {
+	// Available is false while the hub cannot install the automation: the
+	// feature then cannot be turned on.
+	Available           bool     `json:"available"`
 	Apps                []string `json:"apps"`
 	Window              string   `json:"window"` // "HH:MM"
 	AutomationInstalled bool     `json:"automation_installed"`
@@ -65,6 +79,11 @@ type AppsAutoUpdateHooks struct {
 
 // AppsAutoUpdateManager manages automatic app update selection, first-time
 // automation installation warning, and engine update guards (#587).
+//
+// The feature is not available yet: the hub sets no InstallAutomation hook and
+// no scheduler runs, so turning it on is refused and nothing is kept. Before
+// the hook is wired, the selection and window must move to the database
+// (NODE-6) and something must run the updates.
 type AppsAutoUpdateManager struct {
 	mu                  sync.Mutex
 	hooks               AppsAutoUpdateHooks
@@ -92,6 +111,7 @@ func (m *AppsAutoUpdateManager) Get() AppsAutoUpdateConfig {
 	}
 	sort.Strings(list)
 	return AppsAutoUpdateConfig{
+		Available:           m.hooks.InstallAutomation != nil,
 		Apps:                list,
 		Window:              m.window,
 		AutomationInstalled: m.automationInstalled,
@@ -102,11 +122,20 @@ func (m *AppsAutoUpdateManager) Get() AppsAutoUpdateConfig {
 }
 
 // Set updates the automatic app update list and schedule window (#587).
+// Without an InstallAutomation hook only a request that changes nothing (the
+// feature off) is accepted; any other gets ErrAutoUpdateUnavailable.
 // Turning it on for the first time requires ConfirmInstall == true and installs
 // app-auto-update atomically (if install fails, nothing is half-installed).
 func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsAutoUpdateRequest) (AppsAutoUpdateConfig, error) {
 	if req.Window != "" && !validHHMM(req.Window) {
 		return AppsAutoUpdateConfig{}, fmt.Errorf("%w: window must be HH:MM", ErrAutoUpdateBadWindow)
+	}
+	if m.hooks.InstallAutomation == nil {
+		cur := m.Get()
+		if len(req.Apps) > 0 || (req.Window != "" && req.Window != cur.Window) {
+			return AppsAutoUpdateConfig{}, ErrAutoUpdateUnavailable
+		}
+		return cur, nil // already off: nothing changes, nothing to audit
 	}
 	m.mu.Lock()
 	needInstall := len(req.Apps) > 0 && !m.automationInstalled
@@ -116,10 +145,8 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 		if !req.ConfirmInstall {
 			return AppsAutoUpdateConfig{}, ErrAutoUpdateConfirmInstall
 		}
-		if m.hooks.InstallAutomation != nil {
-			if err := m.hooks.InstallAutomation(ctx, actor, AppAutoUpdateAutomationID, AppAutoUpdateAutomationVersion); err != nil {
-				return AppsAutoUpdateConfig{}, err
-			}
+		if err := m.hooks.InstallAutomation(ctx, actor, AppAutoUpdateAutomationID, AppAutoUpdateAutomationVersion); err != nil {
+			return AppsAutoUpdateConfig{}, err
 		}
 	}
 
@@ -134,14 +161,20 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 			next[id] = true
 		}
 	}
+	var changed []string
+	if !maps.Equal(m.apps, next) {
+		changed = append(changed, "apps")
+	}
 	m.apps = next
-	if req.Window != "" {
+	if req.Window != "" && req.Window != m.window {
+		changed = append(changed, "window")
 		m.window = req.Window
 	}
 	m.mu.Unlock()
 
-	if m.hooks.Audit != nil {
-		m.hooks.Audit(ctx, actor, EventAppsAutoUpdateConfigured, AppAutoUpdateAutomationID, fmt.Sprintf("fields: apps_count=%d, window=%s", len(next), req.Window))
+	// Field names only, never values (SEC-12).
+	if len(changed) > 0 && m.hooks.Audit != nil {
+		m.hooks.Audit(ctx, actor, EventAppsAutoUpdateConfigured, AppAutoUpdateAutomationID, "fields: "+strings.Join(changed, ", "))
 	}
 	return m.Get(), nil
 }
@@ -150,6 +183,9 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 // - newer manifest version only (never an unchanged version digest)
 // - never a less stable channel
 // - never an update that asks for a new permission
+//
+// A refusal is audited as a notice. Allowing runs nothing, so it records no
+// run: whoever applies the update does (EventAppsAutoUpdateRun).
 func (m *AppsAutoUpdateManager) CheckCandidate(ctx context.Context, actor string, c AppAutoUpdateCandidate) (allowed bool, reason string) {
 	curV, err1 := update.ParseVersion(c.CurrentVersion)
 	newV, err2 := update.ParseVersion(c.NewVersion)
@@ -170,9 +206,6 @@ func (m *AppsAutoUpdateManager) CheckCandidate(ctx context.Context, actor string
 			m.auditNotice(ctx, actor, c.AppID, "new_permission_required")
 			return false, "update requests a new permission and requires manual approval"
 		}
-	}
-	if m.hooks.Audit != nil {
-		m.hooks.Audit(ctx, actor, EventAppsAutoUpdateRun, c.AppID, "fields: version="+c.NewVersion)
 	}
 	return true, ""
 }
@@ -210,7 +243,7 @@ func validHHMM(s string) bool {
 func appsAutoUpdateGetHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if m == nil {
-			writeJSONError(w, http.StatusNotFound, "automatic app updates are not available")
+			writeJSONErrorCode(w, http.StatusServiceUnavailable, autoUpdateNotYet, codeAutoUpdateUnavailable)
 			return
 		}
 		writeJSONBody(w, http.StatusOK, m.Get())
@@ -220,7 +253,7 @@ func appsAutoUpdateGetHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
 func appsAutoUpdatePutHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if m == nil {
-			writeJSONError(w, http.StatusNotFound, "automatic app updates are not available")
+			writeJSONErrorCode(w, http.StatusServiceUnavailable, autoUpdateNotYet, codeAutoUpdateUnavailable)
 			return
 		}
 		var req AppsAutoUpdateRequest
@@ -233,10 +266,12 @@ func appsAutoUpdatePutHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
 		switch {
 		case err == nil:
 			writeJSONBody(w, http.StatusOK, cfg)
+		case errors.Is(err, ErrAutoUpdateUnavailable):
+			writeJSONErrorCode(w, http.StatusServiceUnavailable, autoUpdateNotYet, codeAutoUpdateUnavailable)
 		case errors.Is(err, ErrAutoUpdateConfirmInstall):
-			writeJSONErrorCode(w, http.StatusConflict, err.Error(), "confirm_install_required")
+			writeJSONErrorCode(w, http.StatusConflict, err.Error(), codeAutoUpdateConfirmInstall)
 		case errors.Is(err, ErrAutoUpdateBadWindow):
-			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), "invalid_window")
+			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), codeAutoUpdateInvalidWindow)
 		default:
 			writeJSONError(w, http.StatusBadGateway, err.Error())
 		}

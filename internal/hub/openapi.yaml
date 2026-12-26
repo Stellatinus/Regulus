@@ -3122,6 +3122,61 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/auto-update:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Automatic app updates (needs apps.manage); not available yet
+      description: |
+        Not available yet (#587): `available` is false, `apps` is empty and
+        `automation_installed` is false. No scheduler updates any app.
+      responses:
+        "200":
+          description: The current selection.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available: { type: boolean }
+                  apps: { type: array, items: { type: string } }
+                  window: { type: string, description: HH:MM }
+                  automation_installed: { type: boolean }
+                  automation_id: { type: string }
+                  automation_version: { type: string }
+                  required_permission: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    put:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Turn automatic app updates on or off (needs apps.manage); turning on is not available yet
+      description: |
+        Not available yet (#587): a request that names an app or another window answers
+        503 `apps_auto_update_unavailable` and keeps nothing. A request that leaves the
+        feature off (no apps, the current window) answers 200 and changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                apps: { type: array, items: { type: string } }
+                window: { type: string, description: HH:MM }
+                confirm_install: { type: boolean }
+      responses:
+        "200": { description: The feature stays off. }
+        "400": { description: "invalid_json or invalid_window.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: "apps_auto_update_unavailable.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/apps/runtimes:
     get:
       x-regulus-permission:

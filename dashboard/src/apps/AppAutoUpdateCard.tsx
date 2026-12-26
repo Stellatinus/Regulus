@@ -97,8 +97,13 @@ export function AppAutoUpdateCard({ installedApps }: AppAutoUpdateCardProps) {
             placeholder="03:00"
           />
         </Field>
+        {cfg && !cfg.available && (
+          <Notice box kind="warn">
+            {t("hub.error.apps_auto_update_unavailable")}
+          </Notice>
+        )}
         {err && <Notice box kind="error">{err}</Notice>}
-        <Button variant="primary" onClick={handleSaveClick} disabled={busy || !cfg}>
+        <Button variant="primary" onClick={handleSaveClick} disabled={busy || !cfg?.available}>
           {t("apps.autoUpdate.save")}
         </Button>
       </Stack>
