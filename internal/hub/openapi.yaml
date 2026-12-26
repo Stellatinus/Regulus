@@ -6667,6 +6667,18 @@ components:
           type: object
           nullable: true
           description: The InventorySnapshot in the protobuf JSON form.
+        security_facts:
+          type: object
+          description: |
+            Security facts the connected agent reported; they are not part of
+            the snapshot. Absent for a server that is not connected, an older
+            agent and a machine without apt: not reported.
+          properties:
+            unattended_upgrades:
+              type: boolean
+              description: |
+                unattended-upgrades installs updates by itself. Absent when the
+                agent could not tell.
     Error:
       type: object
       required: [error]

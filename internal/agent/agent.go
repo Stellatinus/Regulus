@@ -180,8 +180,12 @@ type agent struct {
 	aptMu       sync.Mutex
 	aptCur      *agentv1.AptState
 	aptReported *agentv1.AptState
-	aptChanged  chan struct{}
-	aptBusy     atomic.Bool
+	// The security facts read with the state of the packages (#1115), and
+	// those the hub has on this connection.
+	factsCur      *agentv1.SecurityFacts
+	factsReported *agentv1.SecurityFacts
+	aptChanged    chan struct{}
+	aptBusy       atomic.Bool
 	// powerBusy is set from a power command until the machine goes down (power.go).
 	powerBusy atomic.Bool
 	// apps is the state of the node's apps and the single-run guard (apps.go).
@@ -369,6 +373,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	reported := a.lastUpdateResult()
 	// A new connection tells the hub the state of the packages again.
 	a.aptReported = nil
+	a.factsReported = nil
 	a.aptProgReported = nil
 	a.apps.mu.Lock()
 	a.apps.reported = ""
@@ -776,6 +781,12 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	if newApt {
 		hb.Apt = apState
 	}
+	// The security facts go when they changed (#1115).
+	facts := a.securityFacts()
+	newFacts := facts != nil && !proto.Equal(facts, a.factsReported)
+	if newFacts {
+		hb.SecurityFacts = facts
+	}
 	// The package the helper is working on goes when it changed (#871).
 	prog := a.aptProgress()
 	newProg := prog != nil && !proto.Equal(prog, a.aptProgReported)
@@ -811,6 +822,9 @@ func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reporte
 	}
 	if newApt {
 		a.aptReported = apState
+	}
+	if newFacts {
+		a.factsReported = facts
 	}
 	if newProg {
 		a.aptProgReported = prog

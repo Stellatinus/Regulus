@@ -94,6 +94,9 @@ type Observer struct {
 	StampFile  string
 	ListsDir   string
 	Dir        string
+	// Root is the directory UnattendedUpgrades looks for files under; empty
+	// means "/".
+	Root string
 }
 
 func (o Observer) runner() Runner {

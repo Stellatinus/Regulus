@@ -2434,6 +2434,9 @@ export interface Inventory {
   collected_at: string | null;
   received_at: string | null;
   snapshot: InventorySnapshot | null;
+  // What the connected agent says of the server's security (#721); an absent
+  // object or fact was not reported.
+  security_facts?: { unattended_upgrades?: boolean };
 }
 
 export const fetchInventory = (id: string, signal?: AbortSignal) =>

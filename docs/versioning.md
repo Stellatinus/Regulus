@@ -87,6 +87,8 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `MetricsReport.gpus_reported` (16) was added for #1278 without a new protocol version, add-only (`UPD-2`): an older hub ignores it, and for an older agent, which sends none, the dashboard shows GPUs as "not reported", never as "no GPU".
 
+`Heartbeat.security_facts` (11, `SecurityFacts` with `optional bool unattended_upgrades`) was added for #1115 (#721) without a new protocol version, add-only (`UPD-2`): an older hub ignores it, and an older agent never sends it, which the hub answers as "not reported". An unset fact is "could not tell", never false.
+
 ## Apps on a node
 
 `Heartbeat.units` (7, `UnitsState`, with `UnitItem` and `UnitsRepair`) and `Command.host_repair` (14, `HostRepair`) were added for #643, #707 and #791 without a new protocol version, add-only like the fields above: an older hub ignores the field, an older agent never sends it (the dashboard shows "not reported", never "ok") and answers the command "unsupported command" (`units_agent_too_old`). The numbers 8 (heartbeat) and 12 and 13 (command) are used or left for other changes of the file. `UnitItem.status` is `ok`, `missing`, `inactive` or `differs` and a reader shows a value it does not know as it is; ids (`unit:<name>`) are what a repair names, never a path or a command. The `request.json` of the update helper gets `action: "host-repair"` and `items` on an agent too (already add-only, #787); the update contract is untouched.

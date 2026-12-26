@@ -88,6 +88,7 @@ function inventoryOf(n: DemoNode) {
     trigger: "change",
     collected_at: at,
     received_at: at,
+    security_facts: connected ? { unattended_upgrades: true } : undefined,
     snapshot: {
       inventory_version: 1,
       collected_at: at,
