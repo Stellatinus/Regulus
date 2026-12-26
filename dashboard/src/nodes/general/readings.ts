@@ -40,6 +40,7 @@ export function netValue(latest: Latest): string {
 export function caption(card: MetricCard, agent: Agent, latest: Latest, t: Translator): string {
   if (card.unreadable) return t("servers.metrics.notAvailable");
   if (!latest) return t("servers.widget.waiting");
+  if (card.notReported) return t("nodes.metric.notReported");
   if (!card.available) return t("servers.metrics.notAvailable");
   switch (card.id) {
     case "cpu":

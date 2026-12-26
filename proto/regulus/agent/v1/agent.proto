@@ -960,6 +960,13 @@ message MetricsReport {
   // Dedicated GPUs reported by the agent (#1205). Empty on systems without a
   // dedicated GPU or from an older agent (UPD-2). Integrated GPUs are excluded.
   repeated GpuMetrics gpus = 15;
+  // The agent looked for dedicated GPUs and every source answered (#1278): gpus
+  // is then complete, and empty means the machine has none. False from an agent
+  // older than this field, from one that does not look (in a container, or on a
+  // system without /proc) and when a driver did not answer: the hub then says
+  // "not reported", never "no GPU" (UPD-2). Added in protocol 1 without a new
+  // version.
+  bool gpus_reported = 16;
   // The report was collected while the agent had no session (or was sent just
   // before a session was lost) and is sent again after the agent reconnected
   // (#334). The hub stores it in the persistent history under collected_at

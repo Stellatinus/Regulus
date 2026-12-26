@@ -1088,6 +1088,9 @@ export interface MetricsPoint {
   disks: DiskUsage[];
   networks: NetworkUsage[];
   gpus?: GpuMetrics[];
+  // True when gpus is a complete answer, so none means no dedicated GPU. Absent
+  // from an older agent and from one that could not look: not reported (#1278).
+  gpus_reported?: boolean;
   // The parts of this report the agent could not read ("cpu", "load",
   // "memory", "disks", "network", "uptime"); their numbers are zero and mean
   // nothing. Absent when everything was read.

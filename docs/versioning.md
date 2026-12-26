@@ -85,6 +85,8 @@ The end-to-end test (`make e2e`, #233) runs the real hub and agent binaries of t
 
 `Hello.supports_wake_on_lan` (9) and `Command.wake_on_lan` (23, `WakeOnLan`: `mac_address`, `subnet`) were added for #706 without a new protocol version, add-only: an older hub ignores the field, and the hub sends the command only to an agent that set it (an older agent is never asked to wake another node; it can still be woken, from the inventory it reports). The addresses and networks are read from `InventorySnapshot.network`, which did not change. The schema change is migration 0039 (`node_power`, expand-only).
 
+`MetricsReport.gpus_reported` (16) was added for #1278 without a new protocol version, add-only (`UPD-2`): an older hub ignores it, and for an older agent, which sends none, the dashboard shows GPUs as "not reported", never as "no GPU".
+
 ## Apps on a node
 
 `Heartbeat.units` (7, `UnitsState`, with `UnitItem` and `UnitsRepair`) and `Command.host_repair` (14, `HostRepair`) were added for #643, #707 and #791 without a new protocol version, add-only like the fields above: an older hub ignores the field, an older agent never sends it (the dashboard shows "not reported", never "ok") and answers the command "unsupported command" (`units_agent_too_old`). The numbers 8 (heartbeat) and 12 and 13 (command) are used or left for other changes of the file. `UnitItem.status` is `ok`, `missing`, `inactive` or `differs` and a reader shows a value it does not know as it is; ids (`unit:<name>`) are what a repair names, never a path or a command. The `request.json` of the update helper gets `action: "host-repair"` and `items` on an agent too (already add-only, #787); the update contract is untouched.

@@ -55,6 +55,7 @@ function point(n: DemoNode, t: number, k: number) {
     load_15: Math.round(((n.base.cpu / 100) * n.cpus + 0.2) * 100) / 100,
     memory_total_bytes: n.mem,
     memory_used_bytes: Math.round(memUsed),
+    gpus_reported: true,
     memory_available_bytes: Math.round(n.mem - memUsed),
     swap_total_bytes: swapTotal,
     swap_used_bytes: Math.round(swapTotal * 0.05),

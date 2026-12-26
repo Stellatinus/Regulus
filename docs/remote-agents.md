@@ -40,8 +40,8 @@ Releases are built for **Linux on amd64 and arm64** only (`.deb`, `.rpm` and `ta
 | Disks | `/proc/mounts`, then `statfs` on each mount | "not available"; a mount that does not answer is left out ([below](#when-a-disk-or-the-collector-does-not-answer)) |
 | Network | `/proc/net/dev` | "not available" |
 | Uptime | `/proc/uptime` | "not available" |
-| AMD dedicated GPU (#1205) | `/sys/class/drm/card*/device` (`amdgpu`) | no GPU card |
-| NVIDIA dedicated GPU (#1205) | `nvidia-smi`, run by the root helper (`gpu.read`); asked only when `/proc/driver/nvidia/version` exists | no GPU card |
+| AMD dedicated GPU (#1205) | `/sys/class/drm/card*/device` (`amdgpu`) | no card without `amdgpu`; *Not reported* when a card's files cannot be read (#1278) |
+| NVIDIA dedicated GPU (#1205) | `nvidia-smi`, run by the root helper (`gpu.read`); asked only when `/proc/driver/nvidia/version` exists | no card without the driver; *Not reported* when the query fails (#1278) |
 | System facts (Hello) | `/etc/os-release`, `/proc/sys/kernel/osrelease`, `/proc/meminfo`, the Go runtime (CPU count, OS, architecture) | the field is left empty |
 
 None of the files needs root or a capability, and the hardened units (`PrivateDevices`, read-only system) do not hide them. `PrivateDevices` does hide the NVIDIA device nodes, which is why that query runs in the root helper ([why](decisions/monitoring/metrics/1205-gpu-telemetry.md)).

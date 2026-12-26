@@ -5211,6 +5211,13 @@ type MetricsReport struct {
 	// Dedicated GPUs reported by the agent (#1205). Empty on systems without a
 	// dedicated GPU or from an older agent (UPD-2). Integrated GPUs are excluded.
 	Gpus []*GpuMetrics `protobuf:"bytes,15,rep,name=gpus,proto3" json:"gpus,omitempty"`
+	// The agent looked for dedicated GPUs and every source answered (#1278): gpus
+	// is then complete, and empty means the machine has none. False from an agent
+	// older than this field, from one that does not look (in a container, or on a
+	// system without /proc) and when a driver did not answer: the hub then says
+	// "not reported", never "no GPU" (UPD-2). Added in protocol 1 without a new
+	// version.
+	GpusReported bool `protobuf:"varint,16,opt,name=gpus_reported,json=gpusReported,proto3" json:"gpus_reported,omitempty"`
 	// The report was collected while the agent had no session (or was sent just
 	// before a session was lost) and is sent again after the agent reconnected
 	// (#334). The hub stores it in the persistent history under collected_at
@@ -5342,6 +5349,13 @@ func (x *MetricsReport) GetGpus() []*GpuMetrics {
 		return x.Gpus
 	}
 	return nil
+}
+
+func (x *MetricsReport) GetGpusReported() bool {
+	if x != nil {
+		return x.GpusReported
+	}
+	return false
 }
 
 func (x *MetricsReport) GetReplayed() bool {
@@ -8721,7 +8735,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"oldVersion\x12\x1f\n" +
 	"\vnew_version\x18\x03 \x01(\tR\n" +
 	"newVersion\x12\x1a\n" +
-	"\bsecurity\x18\x04 \x01(\bR\bsecurity\"\xf0\x05\n" +
+	"\bsecurity\x18\x04 \x01(\bR\bsecurity\"\x95\x06\n" +
 	"\rMetricsReport\x12=\n" +
 	"\fcollected_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vcollectedAt\x12.\n" +
 	"\x03cpu\x18\x02 \x01(\v2\x1c.regulus.agent.v1.CpuMetricsR\x03cpu\x127\n" +
@@ -8737,7 +8751,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x13disk_layers_version\x18\r \x01(\rR\x11diskLayersVersion\x12>\n" +
 	"\vdisk_layers\x18\x0e \x03(\v2\x1d.regulus.agent.v1.BlockDeviceR\n" +
 	"diskLayers\x120\n" +
-	"\x04gpus\x18\x0f \x03(\v2\x1c.regulus.agent.v1.GpuMetricsR\x04gpus\x12\x1a\n" +
+	"\x04gpus\x18\x0f \x03(\v2\x1c.regulus.agent.v1.GpuMetricsR\x04gpus\x12#\n" +
+	"\rgpus_reported\x18\x10 \x01(\bR\fgpusReported\x12\x1a\n" +
 	"\breplayed\x18\x1e \x01(\bR\breplayedJ\x04\b\a\x10\bJ\x04\b\b\x10\tR\apluginsR\x0fplugins_enabled\"\xaf\x01\n" +
 	"\n" +
 	"GpuMetrics\x12\x12\n" +

@@ -7413,6 +7413,25 @@ components:
               tx_bytes: { type: integer }
               rx_bytes_per_sec: { type: [number, "null"] }
               tx_bytes_per_sec: { type: [number, "null"] }
+        gpus:
+          type: array
+          description: The dedicated GPUs. Absent when there is none or none was read.
+          items:
+            type: object
+            required: [name, vendor, usage_percent, vram_total_bytes, vram_used_bytes]
+            properties:
+              name: { type: string }
+              vendor: { type: string, example: nvidia }
+              usage_percent: { type: number }
+              vram_total_bytes: { type: integer }
+              vram_used_bytes: { type: integer }
+        gpus_reported:
+          type: boolean
+          description: |
+            True when the agent looked for dedicated GPUs and got an answer, so
+            no `gpus` means the machine has none. Absent from an older agent, in
+            a container and when a driver did not answer: not reported, not "no
+            GPU".
         unavailable:
           type: array
           items: { type: string, example: memory }
