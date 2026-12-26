@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 type fakeHelperRunner struct{}
@@ -24,14 +25,7 @@ func startAppsHelperServer(t *testing.T, cfg HelperConfig) string {
 		AllowedUIDs: []uint32{uint32(os.Getuid())},
 	})
 	RegisterHelperOps(srv, cfg)
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for !roothelper.Available(sock) {
-		if ctx.Err() != nil {
-			t.Fatal("server did not start")
-		}
-	}
+	roothelpertest.Serve(t, srv, sock)
 	return sock
 }
 

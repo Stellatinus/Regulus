@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 type fakeDetector struct {
@@ -137,14 +138,8 @@ func TestRootHelperManagerOps(t *testing.T) {
 	})
 	RegisterHelperOps(srv, HelperConfig{Registry: reg, Applier: applier, Commits: commits})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = srv.ListenAndServe(ctx) }()
-
-	deadline := time.Now().Add(2 * time.Second)
-	for !roothelper.Available(sock) && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
-	}
+	ctx := context.Background()
+	roothelpertest.Serve(t, srv, sock)
 	client := roothelper.NewClient(sock)
 
 	// 1. Detect all managers.
@@ -341,12 +336,8 @@ func startTestHelper(t *testing.T, reg *Registry, applier Applier, store *Pendin
 		Store:       store,
 		AgentDriven: true,
 	})
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for deadline := time.Now().Add(2 * time.Second); !roothelper.Available(sock) && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return roothelper.NewClient(sock), cancel
+	stop := roothelpertest.Serve(t, srv, sock)
+	return roothelper.NewClient(sock), stop
 }
 
 func TestHelperBlocksLevel1WhileLevel2PendingAcrossRestart(t *testing.T) {

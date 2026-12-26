@@ -9,6 +9,7 @@ import (
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 func write(t *testing.T, path, content string) {
@@ -83,21 +84,7 @@ func TestReadAsksTheRootHelper(t *testing.T) {
 	sock := filepath.Join(dir, "helper.sock")
 	srv := roothelper.NewServer(roothelper.Options{SocketPath: sock, AllowedUIDs: []uint32{uint32(os.Getuid())}})
 	registerHelperOps(srv, func(context.Context) ([]*agentv1.GpuMetrics, bool) { return one(), true }, time.Second)
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- srv.ListenAndServe(ctx) }()
-	defer func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Error(err)
-		}
-	}()
-	for i := 0; !roothelper.Available(sock); i++ {
-		if i > 200 {
-			t.Fatal("no socket")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	roothelpertest.Serve(t, srv, sock)
 	proc := filepath.Join(dir, "version")
 	write(t, proc, "NVRM\n")
 	r := &Reader{drm: dir, nvidiaProc: proc, helperSocket: sock, timeout: time.Second,

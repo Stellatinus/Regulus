@@ -13,6 +13,7 @@ import (
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 type fakeManagerApplier struct {
@@ -66,12 +67,7 @@ func startAgentTestHelper(t *testing.T, reg *managers.Registry, applier managers
 		AgentDriven: true,
 		Commits:     managers.NewCommitConfirmed(timeout),
 	})
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for deadline := time.Now().Add(2 * time.Second); !roothelper.Available(sock) && time.Now().Before(deadline); {
-		time.Sleep(5 * time.Millisecond)
-	}
-	return sock, cancel
+	return sock, roothelpertest.Serve(t, srv, sock)
 }
 
 func TestManagerRevertRunnerSurvivesAgentAndHelperRestart(t *testing.T) {
