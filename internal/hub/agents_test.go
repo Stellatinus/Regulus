@@ -20,7 +20,7 @@ import (
 )
 
 // startHub runs a hub with short agent intervals and stops it with the test.
-func startHub(t *testing.T) *Hub {
+func startHub(t *testing.T, opts ...Option) *Hub {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -30,7 +30,8 @@ func startHub(t *testing.T) *Hub {
 	cfg.Updates.Check = false // tests never reach for the network
 	cfg.BuiltinAgent = false  // these tests drive the agent side by hand
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	h, err := New(ctx, cfg, log, fstest.MapFS{}, WithAgentIntervals(100*time.Millisecond, 100*time.Millisecond))
+	h, err := New(ctx, cfg, log, fstest.MapFS{},
+		append([]Option{WithAgentIntervals(100*time.Millisecond, 100*time.Millisecond)}, opts...)...)
 	if err != nil {
 		cancel()
 		t.Fatal(err)

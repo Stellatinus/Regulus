@@ -99,8 +99,9 @@ Later, after the internal plugin system is stable: extra index sources, an **all
 
 - **Measured cost** (2026-11-30, `linux/amd64`): `plugins/example-hello` has a **10.8 MB** binary and **11.1 MB RSS** resident memory beside a **36.7 MB** hub (~11 MB of RAM per plugin with a program).
 - **UI-only plugins cost 0 MB of hub RAM:** a plugin with only `components.ui` (no program) spawns no OS process; its cost is a file on disk and bytes in the browser.
-- **Per-plugin measured RAM on the Plugins page (design):** the supervisor (`internal/plugin`) reports each running plugin process's measured RSS in `GET /api/plugins` and on the **Plugins** page (UI-only plugins show no process / 0 MB).
-- **`small` hub warning flag (design):** a plugin with a program is not blocked on a `small` hub, but the Store and **Plugins** page show a warning flag that a program plugin is not recommended on `small` hubs.
+- **What was not measured:** `arm64`, and a plugin doing real work (the example does none). The figures above are one plugin on one machine, not a limit.
+- **Per-plugin RAM in the product:** `GET /api/plugins` (`memory_bytes`) and the **Plugins** page show the resident memory (`VmRSS`) of each running plugin's process when the list is read; the supervisor finds the process from its socket (`internal/plugin/memory_linux.go`). Only that process is counted, not what it may have started. Absent is *not known*, never 0; a UI-only plugin has no process. The page reads the list again when a plugin changes, not on a timer, so the value is the one of that moment.
+- **Warning on a `small` hub (decided, not built):** a plugin with a program is not to be blocked there, only warned about. Regulus has **no marking of a hub as small** today (`pure-hub` means something else), so there is nothing to hang the warning on and none is shown.
 - **No shared plugin process (`ECO-2`):** plugins stay separate isolated processes rather than sharing one supervisor process, so isolation is preserved ([decision](../decisions/ecosystem/plugins/0603-plugin-ram-cost-and-small-hubs.md)).
 
 ## Open questions

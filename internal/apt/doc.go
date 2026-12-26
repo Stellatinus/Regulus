@@ -11,7 +11,9 @@
 //   - Observe (observe.go, parse.go) runs as the agent's unprivileged user. It
 //     reads "apt list --upgradable", a simulation ("apt-get -s upgrade", which
 //     needs no root), the holds ("apt-mark showhold") and /var/run/reboot-required,
-//     and returns a State. It changes nothing.
+//     and returns a State. It changes nothing. UnattendedUpgrades
+//     (unattended.go) says, the same way, whether the machine installs updates
+//     by itself.
 //   - Helper (helper.go, select.go, progress.go) is the root half. The agent
 //     leaves a request that names one of four operations (apt.update,
 //     apt.upgrade, apt.upgrade_security, apt.upgrade_selected); systemd starts

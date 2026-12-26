@@ -31,6 +31,14 @@ const CLASSES = {
   "section-header": "<PageHeader>",
   "empty-state": "<EmptyState>",
   "catalog-icon": "<CatalogIcon>",
+  "apps-grid": "<CardGrid>",
+  "account-avatar": '<Avatar size="sm">',
+  hint: "<Hint>",
+  "store-note": '<Hint variant="section">',
+  "store-note-inline": '<Hint variant="fine">',
+  "update-progress-box": "<ProgressBar>",
+  "progress-track": "<ProgressBar>",
+  "progress-fill": "<ProgressBar>",
   "dot-indicator": "<Dot>",
 };
 

@@ -60,6 +60,11 @@ func TestNoStaleRepositoryName(t *testing.T) {
 			if strings.Contains(line, goModule+"/packaging") { // the embedded unit files (packaging/embed.go)
 				continue
 			}
+			// The table of who signed the old alphas, and whom they trust (#1267).
+			if rel == filepath.Join("docs", "releases.md") &&
+				(strings.Contains(line, "v0.1.0-alpha.1") || strings.Contains(line, "v0.2.0-alpha.1")) {
+				continue
+			}
 			t.Errorf("%s:%d names the old repository: %s", rel, i+1, strings.TrimSpace(line))
 		}
 		return nil

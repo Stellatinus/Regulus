@@ -150,8 +150,8 @@ func (h *Hub) HubPlugins() HubPlugins {
 // pluginsEvent is "plugins.changed" on GET /api/stream: the plugins of the hub
 // (source "hub") or of one agent (source "agent", with its id) changed state,
 // restart count or last error, or appeared. It carries no state: the client
-// reads GET /api/plugins again, which applies the same permission and names
-// the agents. A client also reads it again after a snapshot (a new or
+// reads GET /api/plugins again, which checks plugins.manage, or the pages of
+// the plugins (GET /api/plugins/ui), which any signed-in user may read. A client also reads it again after a snapshot (a new or
 // resumed stream may have missed events) and when an agent connects or
 // disconnects (its plugins come and go with it).
 type pluginsEvent struct {
@@ -170,6 +170,8 @@ type pluginJSON struct {
 	Restarts  int        `json:"restarts"`
 	LastError string     `json:"last_error,omitempty"`
 	Since     *time.Time `json:"since,omitempty"`
+	// MemoryBytes is absent when not known, never 0 (UX-2, #603).
+	MemoryBytes uint64 `json:"memory_bytes,omitempty"`
 }
 
 type hubPluginsJSON struct {
@@ -190,7 +192,8 @@ func sinceJSON(t time.Time) *time.Time {
 	return &t
 }
 
-// pluginsHandler serves GET /api/plugins: the state of the hub's plugins.
+// pluginsHandler serves GET /api/plugins: the state of the hub's plugins, to
+// who holds plugins.manage (#1266).
 // Plugins are installed on the hubs only (#496, #566): an agent runs none and
 // reports none, so there is no list of agents' plugins; an older agent that still
 // sends the report is ignored.
@@ -203,7 +206,7 @@ func pluginsHandler(src PluginSource) http.HandlerFunc {
 			for _, st := range hp.Plugins {
 				out.Hub.Plugins = append(out.Hub.Plugins, pluginJSON{
 					ID: st.ID, Version: st.Version, State: st.State, Restarts: st.Restarts,
-					LastError: st.LastError, Since: sinceJSON(st.Since),
+					LastError: st.LastError, Since: sinceJSON(st.Since), MemoryBytes: st.MemoryBytes,
 				})
 			}
 		}

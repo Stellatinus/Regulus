@@ -180,7 +180,7 @@ jobs:
         with:
           go-version-file: go.mod
       - if: needs.changes.outputs.skip_backend != 'true'
-        run: go test -race ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/hub/... ./internal/update/... ./cmd/...
+        run: go test -race ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/dbmigrate/... ./internal/hub/... ./internal/update/... ./cmd/...
 
   postgres-tls:
     name: Go tests on PostgreSQL with TLS (verify-full)

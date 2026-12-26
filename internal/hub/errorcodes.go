@@ -125,6 +125,8 @@ const (
 	codePlannedSwitchUnavailable = "planned_switch_unavailable"
 	codePlannedSwitchRefused     = "planned_switch_refused"
 	codePlannedSwitchWipeRefused = "planned_switch_wipe_refused"
+	// An old hub that another one has replaced (fence.go).
+	codeFenced = "fenced"
 )
 
 func allErrorCodes() []string {
@@ -139,6 +141,7 @@ func allErrorCodes() []string {
 		codeUpstream, "rollout_wave_size", "name_too_long", "name_control_chars", "token_ttl_range",
 		update.CodeLowerLevel, update.CodeApplyBlocked, "update_policy_channel", "update_policy_major", codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable", "apt_unknown_package", "apt_selection_unsupported",
 		codePlannedSwitchUnavailable, codePlannedSwitchRefused, codePlannedSwitchWipeRefused,
+		codeFenced,
 	}
 	codes = append(codes, backupKeptCodes()...)
 	codes = append(codes, migrationCodes()...)

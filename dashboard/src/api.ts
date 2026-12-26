@@ -217,6 +217,7 @@ const HUB_ERROR_CODES = new Set([
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",
+  "fenced",
   "maintenance",
   "hub_demoted",
   "migration_unavailable",
@@ -1088,6 +1089,9 @@ export interface MetricsPoint {
   disks: DiskUsage[];
   networks: NetworkUsage[];
   gpus?: GpuMetrics[];
+  // True when gpus is a complete answer, so none means no dedicated GPU. Absent
+  // from an older agent and from one that could not look: not reported (#1278).
+  gpus_reported?: boolean;
   // The parts of this report the agent could not read ("cpu", "load",
   // "memory", "disks", "network", "uptime"); their numbers are zero and mean
   // nothing. Absent when everything was read.
@@ -2078,7 +2082,7 @@ export const applyApt = (
 export const stopApt = () =>
   request<AptStatus>("POST", "/api/updates/apt/stop", {});
 
-// Plugins: what the hub and each agent run (GET /api/plugins, servers.read).
+// Plugins: what the hub runs (GET /api/plugins, plugins.manage, #1266).
 // See docs/plugins/runtime.md for the states. An agent of a newer release may
 // report a state this dashboard does not know: show it as it is. "invalid" is
 // a directory that is not a usable plugin: its id is the directory name, its
@@ -2102,6 +2106,9 @@ export interface PluginStatus {
   last_error?: string;
   // When it entered this state (RFC 3339).
   since?: string;
+  // Resident memory of its process when the list was read (#603). Absent is
+  // "not known", never 0.
+  memory_bytes?: number;
 }
 
 export interface PluginsStatus {
@@ -2431,6 +2438,9 @@ export interface Inventory {
   collected_at: string | null;
   received_at: string | null;
   snapshot: InventorySnapshot | null;
+  // What the connected agent says of the server's security (#721); an absent
+  // object or fact was not reported.
+  security_facts?: { unattended_upgrades?: boolean };
 }
 
 export const fetchInventory = (id: string, signal?: AbortSignal) =>

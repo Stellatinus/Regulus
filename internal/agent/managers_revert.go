@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
-	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
@@ -28,8 +28,16 @@ type ManagerRevertRunner struct {
 	// CallHelper invokes the unified root helper; nil uses SocketPath.
 	CallHelper func(ctx context.Context, op, id string, args any) (roothelper.Response, error)
 	SocketPath string
-	// Events receives outcomes (including revert failures) to forward to the hub.
-	Events chan *agentv1.ManagerRevertEvent
+	// The outcomes (including revert failures) that wait for the hub, kept
+	// under dir until it has them (managers_reports.go).
+	dir     string
+	mu      sync.Mutex
+	reports []revertReport
+	seq     uint64
+	// wake tells the session loop that there is a new report.
+	wake chan struct{}
+	// settle overrides reportSettle in tests.
+	settle time.Duration
 }
 
 // NewManagerRevertRunner creates a ManagerRevertRunner backed by stateDir.
@@ -41,8 +49,11 @@ func NewManagerRevertRunner(stateDir, socketPath string, timeout time.Duration) 
 	r := &ManagerRevertRunner{
 		Store:      store,
 		SocketPath: socketPath,
-		Events:     make(chan *agentv1.ManagerRevertEvent, maxRevertEventQueue),
+		dir:        stateDir,
+		wake:       make(chan struct{}, 1),
+		settle:     reportSettle,
 	}
+	r.loadReports()
 	cc := managers.NewCommitConfirmed(timeout)
 	cc.Store = store
 	cc.Runner = r.runRevert
@@ -80,16 +91,12 @@ func refusal(resp roothelper.Response) error {
 }
 
 func (r *ManagerRevertRunner) onEvent(manager, id, outcome string, err error) {
-	ev := &agentv1.ManagerRevertEvent{
-		Manager:  manager,
-		ChangeId: id,
-		Outcome:  outcome,
-	}
+	rep := revertReport{Manager: manager, ChangeID: id, Outcome: outcome}
 	if err != nil {
-		ev.Outcome = "revert_failed"
-		ev.Error = clipError(err.Error())
+		rep.Outcome = "revert_failed"
+		rep.Error = clipError(err.Error())
 	}
-	r.enqueue(ev)
+	r.enqueue(rep)
 }
 
 func clipError(s string) string {
@@ -97,18 +104,6 @@ func clipError(s string) string {
 		return strings.ToValidUTF8(s[:maxRevertError], "") + " [cut]"
 	}
 	return s
-}
-
-// enqueue keeps ev for the hub. The queue is bounded: when it is full the
-// newcomer is dropped (ENG-6); the helper's journal still has it.
-func (r *ManagerRevertRunner) enqueue(ev *agentv1.ManagerRevertEvent) {
-	if r.Events == nil {
-		return
-	}
-	select {
-	case r.Events <- ev:
-	default:
-	}
 }
 
 // Recover reloads persisted pending reverts after an agent restart, reverting
@@ -202,9 +197,9 @@ func (r *ManagerRevertRunner) Confirm(ctx context.Context, managerID, changeID s
 	})
 }
 
-func (a *agent) revertEventsChan() <-chan *agentv1.ManagerRevertEvent {
+func (a *agent) revertWake() <-chan struct{} {
 	if a.managerReverts == nil {
 		return nil
 	}
-	return a.managerReverts.Events
+	return a.managerReverts.wake
 }

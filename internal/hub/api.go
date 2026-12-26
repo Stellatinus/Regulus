@@ -352,6 +352,10 @@ type pointJSON struct {
 	Disks                []diskJSON    `json:"disks"`
 	Networks             []networkJSON `json:"networks"`
 	GPUs                 []gpuJSON     `json:"gpus,omitempty"`
+	// GPUsReported says that gpus is a complete answer, so empty means no
+	// dedicated GPU. Absent (false) from an older agent and from one that could
+	// not look (#1278).
+	GPUsReported bool `json:"gpus_reported,omitempty"`
 	// Unavailable names the parts of the report the agent could not read; their
 	// numbers are zero and mean nothing (#230). Absent when all was read.
 	Unavailable []string `json:"unavailable,omitempty"`
@@ -463,6 +467,7 @@ func toPoint(s MetricsSample, prev *MetricsSample) pointJSON {
 		Disks:                []diskJSON{},
 		Networks:             []networkJSON{},
 		Unavailable:          r.GetUnavailable(),
+		GPUsReported:         r.GetGpusReported(),
 	}
 	for _, d := range r.GetDisks() {
 		p.Disks = append(p.Disks, diskJSON{d.GetMountPoint(), d.GetFilesystem(), d.GetTotalBytes(), d.GetUsedBytes()})

@@ -188,7 +188,7 @@ func (c *LinuxCollector) Collect(ctx context.Context) (*agentv1.MetricsReport, e
 		report.Unavailable = append(report.Unavailable, partUptime)
 	}
 	if c.gpus != nil {
-		report.Gpus = c.gpus.Read(ctx)
+		report.Gpus, report.GpusReported = c.gpus.Read(ctx)
 	}
 	return report, nil
 }

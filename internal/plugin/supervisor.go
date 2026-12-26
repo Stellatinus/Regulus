@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"os/exec"
@@ -72,6 +73,10 @@ type Status struct {
 	LastError string
 	PID       int
 	Since     time.Time
+	// MemoryBytes is the resident memory of the plugin's process when the
+	// status was asked for; 0 is not known (no process, or it could not be
+	// read). It does not count as a change for OnChange.
+	MemoryBytes uint64
 }
 
 // Supervisor runs the component of one role of every plugin in Dir.
@@ -209,10 +214,17 @@ func (s *Supervisor) Run(ctx context.Context) error {
 // Status returns the state of every plugin of this role, by id.
 func (s *Supervisor) Status() []Status {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	out := make([]Status, 0, len(s.status))
 	for _, st := range s.status {
 		out = append(out, *st)
+	}
+	sockets := maps.Clone(s.sockets)
+	s.mu.Unlock()
+	// Read outside the lock: it asks the kernel about each running plugin.
+	for i := range out {
+		if socket := sockets[out[i].ID]; socket != "" && out[i].State == StateRunning {
+			out[i].MemoryBytes = residentBytes(socket)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out

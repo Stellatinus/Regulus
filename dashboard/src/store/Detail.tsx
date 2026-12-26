@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { diagnoseStorePlugin, type StoreDiagnosis, type StoreProgress, type StorePlugin } from "../api";
 import { useLanguage, useT, type MessageKey } from "../i18n";
-import { Button, Modal, StatusBadge, Text } from "../components";
+import { Button, Modal, StatusBadge, Text, Hint } from "../components";
 import { PermissionsAndNeeds, UnmetNeeds } from "./ActionConfirm";
 import { ActionStatus } from "./ActionStatus";
 import { PluginIcon, Channel } from "./PluginCard";
@@ -79,11 +79,11 @@ export function Detail({
         return desc ? <p className="catalog-desc">{desc}</p> : null;
       })()}
       {p.homepage && (
-        <Text as="p" className="store-note-inline" mt={8}>
+        <Hint variant="fine" mt={8}>
           <a href={p.homepage} target="_blank" rel="noreferrer noopener">
             {t("store.detail.homepage")}
           </a>
-        </Text>
+        </Hint>
       )}
 
       <PermissionsAndNeeds version={v} needs={needs} />
@@ -99,7 +99,7 @@ export function Detail({
             ))}
           </div>
         ) : (
-          <p className="store-note-inline">{t("store.detail.none")}</p>
+          <Hint variant="fine">{t("store.detail.none")}</Hint>
         )}
       </div>
 
@@ -121,7 +121,7 @@ export function Detail({
       </div>
 
       <ActionStatus working={working} notice={notice} progress={progress} />
-      {pinned && p.installed && <p className="store-note">{t("store.detail.pinnedHint", { version: p.installed.version })}</p>}
+      {pinned && p.installed && <Hint variant="section">{t("store.detail.pinnedHint", { version: p.installed.version })}</Hint>}
       {confirmRollback && p.installed && previous && (
         <div role="alertdialog" aria-labelledby="store-rollback-title" className="update-card">
           <h4 id="store-rollback-title" className="update-title">

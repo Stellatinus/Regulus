@@ -8,9 +8,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 func TestPluginUser(t *testing.T) {
@@ -128,12 +128,8 @@ components:
 			return nil
 		},
 	})
-	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(cancel)
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for !roothelper.Available(sock) {
-		time.Sleep(5 * time.Millisecond)
-	}
+	ctx := context.Background()
+	roothelpertest.Serve(t, srv, sock)
 
 	c := roothelper.NewClient(sock)
 	// Unknown plugin is refused.

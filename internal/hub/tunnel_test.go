@@ -167,7 +167,10 @@ func (a *grpcAgent) open(t *testing.T, id string) (agentv1.AgentService_TunnelCl
 		cancel()
 		t.Fatal(err)
 	}
-	if err := s.Send(&agentv1.TunnelRequest{Frame: &agentv1.TunnelRequest_Open{Open: &agentv1.TunnelOpen{TunnelId: id}}}); err != nil {
+	// io.EOF from Send means the hub already ended the stream: a refusal that
+	// needs no first frame (a revoked agent) can arrive before it is sent. The
+	// status is what Recv returns (#1302).
+	if err := s.Send(&agentv1.TunnelRequest{Frame: &agentv1.TunnelRequest_Open{Open: &agentv1.TunnelOpen{TunnelId: id}}}); err != nil && !errors.Is(err, io.EOF) {
 		cancel()
 		t.Fatal(err)
 	}

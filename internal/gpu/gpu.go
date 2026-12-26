@@ -41,7 +41,7 @@ const (
 type Reader struct {
 	drm, nvidiaProc, helperSocket string
 	timeout                       time.Duration
-	smi                           func(context.Context) []*agentv1.GpuMetrics
+	smi                           func(context.Context) ([]*agentv1.GpuMetrics, bool)
 
 	all flight
 }
@@ -52,41 +52,51 @@ func NewReader() *Reader {
 }
 
 // Read returns the dedicated GPUs, NVIDIA first. It returns within the
-// reader's timeout: when the driver does not answer, or an earlier reading has
-// still not returned, the result is nil ("not reported").
-func (r *Reader) Read(ctx context.Context) []*agentv1.GpuMetrics {
+// reader's timeout. complete is false when a driver did not answer, an earlier
+// reading has still not returned or a card could not be read: the list then
+// cannot say that the machine has no GPU ("not reported").
+func (r *Reader) Read(ctx context.Context) (gpus []*agentv1.GpuMetrics, complete bool) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	// NVIDIA and AMD are waited for apart, so a hung driver of one does not
 	// hide the other.
-	nvidia := make(chan []*agentv1.GpuMetrics, 1)
-	go func() { nvidia <- r.nvidia(ctx) }()
-	amd, _ := r.all.do(ctx, func() []*agentv1.GpuMetrics { return readAMD(r.drm) })
-	out := append(<-nvidia, amd...)
+	type result struct {
+		gpus []*agentv1.GpuMetrics
+		ok   bool
+	}
+	nvidia := make(chan result, 1)
+	go func() {
+		g, ok := r.nvidia(ctx)
+		nvidia <- result{g, ok}
+	}()
+	amd, amdOK := r.all.do(ctx, func() ([]*agentv1.GpuMetrics, bool) { return readAMD(r.drm) })
+	n := <-nvidia
+	out := append(n.gpus, amd...)
 	if len(out) > maxGPUs {
 		out = out[:maxGPUs]
 	}
-	return out
+	return out, n.ok && amdOK
 }
 
 // nvidia asks the root helper, and runs nvidia-smi itself only where there is
-// no helper (an agent started by hand).
-func (r *Reader) nvidia(ctx context.Context) []*agentv1.GpuMetrics {
+// no helper (an agent started by hand). Without the driver there is nothing to
+// ask, which is a complete answer.
+func (r *Reader) nvidia(ctx context.Context) ([]*agentv1.GpuMetrics, bool) {
 	if _, err := os.Stat(r.nvidiaProc); err != nil {
-		return nil
+		return nil, errors.Is(err, os.ErrNotExist)
 	}
 	if !roothelper.Available(r.helperSocket) {
 		return r.smi(ctx)
 	}
 	resp, err := roothelper.NewClient(r.helperSocket).Call(ctx, OpRead, "", nil)
 	if err != nil || !resp.OK {
-		return nil
+		return nil, false
 	}
 	var gpus []*agentv1.GpuMetrics
 	if json.Unmarshal(resp.Data, &gpus) != nil {
-		return nil
+		return nil, false
 	}
-	return gpus
+	return gpus, true
 }
 
 // RegisterHelperOps registers gpu.read on the root helper.
@@ -94,7 +104,7 @@ func RegisterHelperOps(srv *roothelper.Server) {
 	registerHelperOps(srv, queryNvidia, readTimeout)
 }
 
-func registerHelperOps(srv *roothelper.Server, smi func(context.Context) []*agentv1.GpuMetrics, timeout time.Duration) {
+func registerHelperOps(srv *roothelper.Server, smi func(context.Context) ([]*agentv1.GpuMetrics, bool), timeout time.Duration) {
 	var one flight
 	srv.Register(roothelper.OpSpec{
 		Name:  OpRead,
@@ -102,7 +112,7 @@ func registerHelperOps(srv *roothelper.Server, smi func(context.Context) []*agen
 		Handler: func(ctx context.Context, _ roothelper.Request) roothelper.Response {
 			ctx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
-			gpus, ok := one.do(ctx, func() []*agentv1.GpuMetrics { return smi(ctx) })
+			gpus, ok := one.do(ctx, func() ([]*agentv1.GpuMetrics, bool) { return smi(ctx) })
 			if !ok {
 				return roothelper.ErrorResponse(roothelper.CodeBusy, "the GPU driver has not answered")
 			}
@@ -120,8 +130,9 @@ type flight struct {
 }
 
 // do runs read on its own goroutine and waits for it until ctx ends. ok is
-// false when it did not answer, or an earlier one has still not returned.
-func (f *flight) do(ctx context.Context, read func() []*agentv1.GpuMetrics) (gpus []*agentv1.GpuMetrics, ok bool) {
+// false when it did not answer, an earlier one has still not returned, or read
+// itself says it failed.
+func (f *flight) do(ctx context.Context, read func() ([]*agentv1.GpuMetrics, bool)) (gpus []*agentv1.GpuMetrics, ok bool) {
 	f.mu.Lock()
 	if f.busy {
 		f.mu.Unlock()
@@ -129,31 +140,37 @@ func (f *flight) do(ctx context.Context, read func() []*agentv1.GpuMetrics) (gpu
 	}
 	f.busy = true
 	f.mu.Unlock()
-	done := make(chan []*agentv1.GpuMetrics, 1)
+	type result struct {
+		gpus []*agentv1.GpuMetrics
+		ok   bool
+	}
+	done := make(chan result, 1)
 	go func() {
-		out := read()
+		g, ok := read()
 		f.mu.Lock()
 		f.busy = false
 		f.mu.Unlock()
-		done <- out
+		done <- result{g, ok}
 	}()
 	select {
-	case gpus = <-done:
-		return gpus, true
+	case r := <-done:
+		return r.gpus, r.ok
 	case <-ctx.Done():
 		return nil, false
 	}
 }
 
-func queryNvidia(ctx context.Context) []*agentv1.GpuMetrics {
+func queryNvidia(ctx context.Context) ([]*agentv1.GpuMetrics, bool) {
 	bin, err := exec.LookPath("nvidia-smi")
 	if err != nil {
-		return nil
+		return nil, false
 	}
 	return runNvidiaSMI(ctx, bin)
 }
 
-func runNvidiaSMI(ctx context.Context, bin string) []*agentv1.GpuMetrics {
+// runNvidiaSMI runs the query. It failed when nvidia-smi did, or when it
+// listed cards and none could be read.
+func runNvidiaSMI(ctx context.Context, bin string) ([]*agentv1.GpuMetrics, bool) {
 	cmd := exec.CommandContext(ctx, bin,
 		"--query-gpu=name,utilization.gpu,memory.total,memory.used",
 		"--format=csv,noheader,nounits",
@@ -161,9 +178,10 @@ func runNvidiaSMI(ctx context.Context, bin string) []*agentv1.GpuMetrics {
 	cmd.WaitDelay = waitDelay
 	raw, err := cmd.Output()
 	if err != nil && !errors.Is(err, exec.ErrWaitDelay) {
-		return nil
+		return nil, false
 	}
-	return parseNvidiaSMI(string(raw))
+	gpus := parseNvidiaSMI(string(raw))
+	return gpus, len(gpus) > 0 || strings.TrimSpace(string(raw)) == ""
 }
 
 // parseNvidiaSMI reads the CSV of the query. A card with a value the driver
@@ -192,14 +210,15 @@ func parseNvidiaSMI(out string) []*agentv1.GpuMetrics {
 	return gpus
 }
 
-// readAMD reads the dedicated cards of the amdgpu driver.
-func readAMD(drm string) []*agentv1.GpuMetrics {
+// readAMD reads the dedicated cards of the amdgpu driver. ok is false when a
+// dedicated card is there and its values cannot be read.
+func readAMD(drm string) (gpus []*agentv1.GpuMetrics, ok bool) {
 	cards, err := filepath.Glob(filepath.Join(drm, "card[0-9]*", "device"))
 	if err != nil {
-		return nil
+		return nil, false
 	}
+	ok = true
 	sort.Strings(cards)
-	var gpus []*agentv1.GpuMetrics
 	for _, dev := range cards {
 		// Entries like card0-DP-1 are the connectors of a card.
 		if len(gpus) >= maxGPUs || strings.Contains(filepath.Base(filepath.Dir(dev)), "-") {
@@ -212,6 +231,7 @@ func readAMD(drm string) []*agentv1.GpuMetrics {
 		used, err2 := strconv.ParseUint(readLine(filepath.Join(dev, "mem_info_vram_used")), 10, 64)
 		busy, err3 := strconv.ParseFloat(readLine(filepath.Join(dev, "gpu_busy_percent")), 64)
 		if err1 != nil || err2 != nil || err3 != nil || total == 0 || math.IsNaN(busy) {
+			ok = false
 			continue
 		}
 		name := readLine(filepath.Join(dev, "product_name"))
@@ -226,7 +246,7 @@ func readAMD(drm string) []*agentv1.GpuMetrics {
 			VramUsedBytes:  used,
 		})
 	}
-	return gpus
+	return gpus, ok
 }
 
 // dedicatedAMD tells a card from a processor's integrated GPU. The size of the

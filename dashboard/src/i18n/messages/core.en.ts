@@ -65,6 +65,7 @@ export const core = {
   "request.network": "No answer from the hub to {method} {path}. Check the network connection and that the hub is running.",
 
   // The hub's answers that carry a code (#330): shown in the page's language.
+  "hub.error.fenced": "Another hub has taken over: this hub refuses changes. Use the address of the new hub.",
   "hub.error.planned_switch_unavailable": "The planned hub switch is not available on this hub.",
   "hub.error.planned_switch_refused": "The planned hub switch was refused.",
   "hub.error.planned_switch_wipe_refused": "The old hub’s data was not wiped.",

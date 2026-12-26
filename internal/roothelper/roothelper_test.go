@@ -22,27 +22,17 @@ func startTestServer(t *testing.T, opts Options, register func(*Server)) string 
 	if register != nil {
 		register(srv)
 	}
+	// Listen before returning: the socket file exists from bind(2), and a
+	// call made before listen(2) is refused (#1287). roothelpertest does the
+	// same for other packages; it cannot be imported from inside this one.
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	errCh := make(chan error, 1)
-	go func() {
-		errCh <- srv.ListenAndServe(ctx)
-	}()
-	// Wait for socket to appear.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		if Available(sock) {
-			return sock
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	select {
-	case err := <-errCh:
-		t.Fatalf("server exited early: %v", err)
-	default:
-	}
-	t.Fatalf("socket %s did not become available", sock)
-	return ""
+	go func() { _ = srv.Serve(ctx, ln) }()
+	return sock
 }
 
 func TestServerAllowsAuthorizedPeer(t *testing.T) {
@@ -175,5 +165,37 @@ func TestExchangeKeepsTheRefusalWhenTheWriteFails(t *testing.T) {
 	}
 	if _, err := exchange(closedPeer{strings.NewReader("")}, []byte("{}\n")); !errors.Is(err, syscall.EPIPE) {
 		t.Fatalf("got %v, want the write error when there is no answer", err)
+	}
+}
+
+func TestListenAndServeAnswersAndRemovesItsSocket(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "helper.sock")
+	srv := NewServer(Options{SocketPath: sock, AllowedUIDs: []uint32{uint32(os.Getuid())}})
+	srv.Register(OpSpec{Name: "ping", Level: LevelRead, Handler: func(context.Context, Request) Response { return OKResponse(nil) }})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- srv.ListenAndServe(ctx) }()
+	// Ready is when a connection is accepted, not when the file exists.
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		conn, err := net.Dial("unix", sock)
+		if err == nil {
+			_ = conn.Close()
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the server does not listen: %v", err)
+		}
+	}
+	resp, err := NewClient(sock).Call(ctx, "ping", "", nil)
+	if err != nil || !resp.OK {
+		t.Fatalf("Call: %+v, %v", resp, err)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if Available(sock) {
+		t.Error("the socket is still there")
 	}
 }

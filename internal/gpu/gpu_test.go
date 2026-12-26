@@ -9,6 +9,7 @@ import (
 
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 func write(t *testing.T, path, content string) {
@@ -60,7 +61,10 @@ func TestReadAMDExcludesIntegrated(t *testing.T) {
 	dgpu := card("card4", "0x1002", "samsung", "21458059264")
 	write(t, filepath.Join(dgpu, "product_name"), "AMD Radeon RX 7900 XT\n")
 
-	gpus := readAMD(root)
+	gpus, ok := readAMD(root)
+	if !ok {
+		t.Fatal("a readable machine is not complete")
+	}
 	if len(gpus) != 1 {
 		t.Fatalf("got %d GPUs, want 1: %v", len(gpus), gpus)
 	}
@@ -79,34 +83,23 @@ func TestReadAsksTheRootHelper(t *testing.T) {
 	dir := t.TempDir()
 	sock := filepath.Join(dir, "helper.sock")
 	srv := roothelper.NewServer(roothelper.Options{SocketPath: sock, AllowedUIDs: []uint32{uint32(os.Getuid())}})
-	registerHelperOps(srv, func(context.Context) []*agentv1.GpuMetrics { return one() }, time.Second)
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan error, 1)
-	go func() { done <- srv.ListenAndServe(ctx) }()
-	defer func() {
-		cancel()
-		if err := <-done; err != nil {
-			t.Error(err)
-		}
-	}()
-	for i := 0; !roothelper.Available(sock); i++ {
-		if i > 200 {
-			t.Fatal("no socket")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	registerHelperOps(srv, func(context.Context) ([]*agentv1.GpuMetrics, bool) { return one(), true }, time.Second)
+	roothelpertest.Serve(t, srv, sock)
 	proc := filepath.Join(dir, "version")
 	write(t, proc, "NVRM\n")
 	r := &Reader{drm: dir, nvidiaProc: proc, helperSocket: sock, timeout: time.Second,
-		smi: func(context.Context) []*agentv1.GpuMetrics { t.Error("nvidia-smi run by the agent"); return nil }}
-	got := r.Read(context.Background())
-	if len(got) != 1 || got[0].GetName() != "RTX" || got[0].GetVramUsedBytes() != 10 || got[0].GetUsagePercent() != 7 {
+		smi: func(context.Context) ([]*agentv1.GpuMetrics, bool) {
+			t.Error("nvidia-smi run by the agent")
+			return nil, false
+		}}
+	got, complete := r.Read(context.Background())
+	if !complete || len(got) != 1 || got[0].GetName() != "RTX" || got[0].GetVramUsedBytes() != 10 || got[0].GetUsagePercent() != 7 {
 		t.Fatalf("got %v", got)
 	}
 	// Without the driver nothing is asked.
 	r.nvidiaProc = filepath.Join(dir, "absent")
-	if got := r.Read(context.Background()); len(got) != 0 {
-		t.Fatalf("got %v without a driver", got)
+	if got, complete := r.Read(context.Background()); len(got) != 0 || !complete {
+		t.Fatalf("got %v, complete %v without a driver: that is a complete answer", got, complete)
 	}
 }
 
@@ -120,14 +113,13 @@ func TestReadDoesNotWaitForAHungDriver(t *testing.T) {
 	started := make(chan struct{}, 2)
 	var stuck flight
 	r := &Reader{drm: dir, nvidiaProc: proc, helperSocket: filepath.Join(dir, "none"), timeout: 50 * time.Millisecond}
-	r.smi = func(ctx context.Context) []*agentv1.GpuMetrics {
-		gpus, _ := stuck.do(ctx, func() []*agentv1.GpuMetrics { started <- struct{}{}; <-release; return one() })
-		return gpus
+	r.smi = func(ctx context.Context) ([]*agentv1.GpuMetrics, bool) {
+		return stuck.do(ctx, func() ([]*agentv1.GpuMetrics, bool) { started <- struct{}{}; <-release; return one(), true })
 	}
 	for range 2 {
 		begin := time.Now()
-		if got := r.Read(context.Background()); len(got) != 0 {
-			t.Fatalf("got %v from a hung driver", got)
+		if got, complete := r.Read(context.Background()); len(got) != 0 || complete {
+			t.Fatalf("got %v, complete %v from a hung driver", got, complete)
 		}
 		if time.Since(begin) > time.Second {
 			t.Fatal("the report waited for the driver")
@@ -147,10 +139,34 @@ func TestRunNvidiaSMITimesOut(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	begin := time.Now()
-	if got := runNvidiaSMI(ctx, bin); len(got) != 0 {
+	if got, ok := runNvidiaSMI(ctx, bin); len(got) != 0 || ok {
 		t.Fatalf("got %v", got)
 	}
 	if time.Since(begin) > 3*time.Second {
 		t.Fatal("waited for the child of a killed nvidia-smi")
+	}
+}
+
+// What could not be read is not "no GPU" (#1278): a driver that fails, one that
+// lists only cards without values, and an AMD card with unreadable files.
+func TestReadIsNotCompleteWhenACardCannotBeRead(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "nvidia-smi")
+	for script, want := range map[string]bool{
+		"exit 9":                           false,
+		"echo 'Orin, 3, [N/A], [N/A]'":     false,
+		"true":                             true,
+		"echo 'NVIDIA L4, 1, 23034, 1024'": true,
+	} {
+		write(t, bin, "#!/bin/sh\n"+script+"\n")
+		if _, ok := runNvidiaSMI(context.Background(), bin); ok != want {
+			t.Errorf("%q: complete %v, want %v", script, ok, want)
+		}
+	}
+	dev := filepath.Join(dir, "card0", "device")
+	write(t, filepath.Join(dev, "vendor"), "0x1002\n")
+	write(t, filepath.Join(dev, "mem_info_vram_vendor"), "samsung\n")
+	if gpus, ok := readAMD(dir); len(gpus) != 0 || ok {
+		t.Fatalf("got %v, complete %v for an unreadable card", gpus, ok)
 	}
 }

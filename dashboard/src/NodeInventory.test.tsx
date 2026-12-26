@@ -150,6 +150,19 @@ describe("Inventory tab (#62)", () => {
     expect(await screen.findByText(/The inventory could not be loaded/)).toBeInTheDocument();
   });
 
+  it.each([
+    [{ unattended_upgrades: true }, "Enabled"],
+    [{ unattended_upgrades: false }, "Disabled"],
+    [{}, "Not reported"],
+    [undefined, "Not reported"],
+  ])("says whether unattended-upgrades is on (#1115): %j", async (security_facts, text) => {
+    mockHub([], { ...reported, security_facts });
+    renderPart();
+    fireEvent.click(await screen.findByRole("button", { name: /Configuration/ }));
+    const name = await screen.findByText("Automatic updates (unattended-upgrades)");
+    expect(name.parentElement).toHaveTextContent(text);
+  });
+
   it("is in Italian", async () => {
     window.localStorage.setItem("regulus.language", "it");
     mockHub([], reported);

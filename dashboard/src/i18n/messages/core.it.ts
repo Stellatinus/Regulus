@@ -66,6 +66,7 @@ export const coreIt: Record<keyof typeof core, string> = {
   "request.network": "Nessuna risposta dall'hub a {method} {path}. Controlla la connessione di rete e che l'hub sia in funzione.",
 
   // The hub's answers that carry a code (#330): shown in the page's language.
+  "hub.error.fenced": "Un altro hub è subentrato: questo hub rifiuta le modifiche. Usa l’indirizzo del nuovo hub.",
   "hub.error.planned_switch_unavailable": "Il cambio pianificato dell’hub non è disponibile su questo hub.",
   "hub.error.planned_switch_refused": "Il cambio pianificato dell’hub è stato rifiutato.",
   "hub.error.planned_switch_wipe_refused": "I dati del vecchio hub non sono stati cancellati.",

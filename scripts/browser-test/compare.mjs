@@ -56,7 +56,9 @@ page is within the tolerance, 1 when one is not, 2 on an error.`;
 // fails is written in the capture log and the page is still photographed, so
 // a screen that stops opening shows as a difference instead of ending the run.
 // `ignore` lists CSS selectors of live parts that are hidden before the
-// screenshot (see LIVE); a page adds its own to the shared ones.
+// screenshot (see LIVE); a page adds its own to the shared ones. `mock` maps
+// an API path to the answer of a GET, for a screen that a fresh hub with one
+// agent cannot fill (no disks, no app helper); both builds get the same one.
 // ---------------------------------------------------------------------------
 const settings = (c) => ({ id: `settings-${c}`, route: `#/settings/${c}` });
 
@@ -67,6 +69,40 @@ const openNode = async (page) => {
 const nodeTab = (name) => async (page) => {
   await openNode(page);
   await page.getByRole("tab", { name }).click(); // by role: the class of the tabs changed in #851
+};
+
+const click = (name) => (p) => p.getByRole("button", { name, exact: true }).click();
+
+// One made-up disk, and an app helper that is ready with one installed app.
+const DISK = {
+  key: "wwn:5000c500a1b2c3d4", kind: "disk", identifiable: true, conflict: false, contested: false, agent: "local", device: "sda",
+  vendor: "ATA", model: "Example 4TB", serial: "EX123456", wwn: "5000c500a1b2c3d4", transport: "sata", size_bytes: 4000787030016,
+  virtual: false, present: true, first_seen: "2025-01-15T10:00:00Z", last_seen: "2026-01-15T10:00:00Z", status: "active", age_days: 365,
+};
+const DISKS = {
+  "/api/disks": {
+    disks: [DISK],
+    reports: {
+      total_disks: 1, active_disks: 1, not_seen_disks: 0, retired_disks: 0, failed_disks: 0, avg_lifetime_days: 0,
+      replacement_rate_per_year: 0, projected_cost_next_year_cents: 0, total_spent_cents: 0, currency: "EUR",
+    },
+  },
+};
+const APPS = {
+  "/api/apps": {
+    helper: "ready",
+    runtime: { backend: "docker", installed: true, compose: true, running: true, checked: true, ready: true, missing: [], install: { supported: true } },
+    apps: [{ id: "example", title: "Example app", custom: true, installed_at: "2026-01-10T10:00:00Z", status: "running" }],
+  },
+};
+const openDisk = (p) => p.getByRole("button", { name: /Example 4TB/ }).click();
+const userProfile = async (p) => {
+  await p.getByRole("button", { name: "Actions for admin" }).click();
+  await click("View profile")(p);
+};
+const editNode = async (p) => {
+  await openNode(p);
+  await click("Edit the node")(p);
 };
 
 // `signedOut` pages are opened without a session: the sign-in form, and (with
@@ -93,11 +129,24 @@ export const PAGES = [
   { id: "nodes-filter-panel", route: "#/servers", steps: (p) => p.getByRole("button", { name: "Filter", exact: true }).click() },
   { id: "nodes-add-panel", route: "#/servers", steps: (p) => p.getByRole("button", { name: "Add a server", exact: true }).click() },
   { id: "account-menu", route: "#/", steps: (p) => p.getByRole("button", { name: /^Account: / }).click() },
+  // The disks page, empty and with a disk, and the automated app builder (#1264).
+  { id: "disks", route: "#/disks" },
+  { id: "disks-filled", route: "#/disks", mock: DISKS },
+  { id: "services-apps", route: "#/plugins", mock: APPS },
+  { id: "app-builder", route: "#/plugins", mock: APPS, steps: click("Add an automated app") },
+  // Dialogs.
+  { id: "dialog-disk", route: "#/disks", mock: DISKS, steps: openDisk },
+  { id: "dialog-custom-app", route: "#/plugins", mock: APPS, steps: click("Add a custom app") },
+  { id: "dialog-add-user", route: "#/users", steps: click("Add a user") },
+  { id: "dialog-user-profile", route: "#/users", steps: userProfile },
+  { id: "dialog-add-role", route: "#/users/roles", steps: click("Add a role") },
+  { id: "dialog-edit-node", route: "#/servers", steps: editNode },
+  { id: "dialog-add-ntfy", route: "#/settings/notifications", steps: click("Add an ntfy channel") },
 ];
 
-// Not covered (docs/development.md): dialogs and menus other than the three
+// Not covered (docs/development.md): dialogs and menus other than the ones
 // above, a hub with several agents, Italian, the Store with a real catalogue,
-// the terminal in use, a hub with HTTPS.
+// runs in progress, the terminal in use, a hub with HTTPS.
 
 const VIEWPORTS = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
@@ -282,6 +331,12 @@ async function shoot(browser, hub, state, page, vpName, theme, file) {
       for (const f of ["automations", "apps", "plugins"]) localStorage.setItem(`regulus.feature.${f}`, "on");
     }, theme);
     await context.clock.setFixedTime(FIXED_TIME);
+    for (const [path, json] of Object.entries(page.mock ?? {})) {
+      await context.route(
+        (url) => url.pathname === path,
+        (route) => (route.request().method() === "GET" ? route.fulfill({ json }) : route.continue()),
+      );
+    }
     const p = await context.newPage();
     p.setDefaultTimeout(10000);
     p.on("pageerror", (e) => notes.push(`pageerror: ${e.message}`));
@@ -416,7 +471,7 @@ function report(o, outDir, results, revLabel) {
   }
   const within = results.filter((r) => r.pass && r.status !== "identical");
   if (within.length) lines.push(`${within.length} screenshot(s) differ within the tolerance: ${within.map((r) => r.name).join(", ")}.`, "");
-  lines.push("Not covered: a hub with several agents, Italian, the Store with a real catalogue, dialogs and menus other than the Filter and Add panels and the account menu, the terminal in use, a hub with HTTPS. See docs/development.md.", "");
+  lines.push("Not covered: a hub with several agents, Italian, the Store with a real catalogue, dialogs and menus other than the ones in PAGES, runs in progress, the terminal in use, a hub with HTTPS. See docs/development.md.", "");
   writeFileSync(join(outDir, "report.md"), lines.join("\n"));
   writeFileSync(join(outDir, "report.json"), JSON.stringify({ rev: revLabel, threshold: o.threshold, tolerance: o.tolerance, differing: failed.length, total: results.length, results }, null, 2) + "\n");
   return failed;

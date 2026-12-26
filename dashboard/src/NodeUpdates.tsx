@@ -27,7 +27,7 @@ import {
 } from "./api";
 import { needsUpdate, versionNote } from "./AgentList";
 import { formatAgo } from "./format";
-import { Button, Notice, StatusBadge, Text, Dot } from "./components";
+import { Button, Notice, StatusBadge, Text, Dot, ProgressBar } from "./components";
 import { useT } from "./i18n";
 import { useConnection } from "./live";
 import { useSession } from "./session";
@@ -444,15 +444,7 @@ function AptSteps({
         )}
       </div>
       {running && (
-        <div className="update-progress-box">
-          <div className={live ? "progress-track" : "progress-track indeterminate"}>
-            {/* The width is the computed percent. */}
-            <div
-              className="progress-fill"
-              style={live ? { background: "var(--accent-apt)", width: `${percent}%` } : { background: "var(--accent-apt)" }}
-            />
-          </div>
-        </div>
+        <ProgressBar tone="apt" label={t(live ? "nodes.updates.steps.workingLive" : "nodes.updates.steps.working")} percent={live ? percent : undefined} />
       )}
       {live && (
         <p className="update-desc apt-live" role="status">

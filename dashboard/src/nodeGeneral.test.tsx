@@ -46,6 +46,7 @@ const point: MetricsPoint = {
   load_15: 1,
   memory_total_bytes: 8 * 2 ** 30,
   memory_used_bytes: 2 * 2 ** 30,
+  gpus_reported: true,
   memory_available_bytes: 6 * 2 ** 30,
   swap_total_bytes: 0,
   swap_used_bytes: 0,
