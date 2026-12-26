@@ -103,6 +103,8 @@ const (
 	// PermAutomationsRead and PermAutomationsManage govern automation definitions (#1167).
 	PermAutomationsRead   = "automations.read"
 	PermAutomationsManage = "automations.manage"
+	// PermHubPromote approves or cancels hub promotion requests and demotes hubs (#105).
+	PermHubPromote = "hub.promote"
 )
 
 var catalogue = []Permission{
@@ -133,6 +135,7 @@ var catalogue = []Permission{
 	{PermCoreConfigure, "Change hub-wide settings and feature switches"},
 	{PermAutomationsRead, "See automation definitions and their run plan"},
 	{PermAutomationsManage, "Create, edit and delete automation drafts"},
+	{PermHubPromote, "Approve or cancel hub promotion requests and demote hubs (not available yet)"},
 }
 
 // Permissions returns every permission the hub knows, in a stable order.

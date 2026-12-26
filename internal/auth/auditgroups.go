@@ -31,7 +31,7 @@ type auditGroupRule struct {
 // auditGroupRules are checked in order; the first that matches wins. The order
 // and the content follow auditGroups.ts.
 var auditGroupRules = []auditGroupRule{
-	{AuditGroupSecurity, []string{"login", "password_", "recovery_", "session_", "reset_", "two_factor_", "passkey_", "step_up_", "api_token_", "backup_", "database_", "replication_", "failover_", "delegation_"}, []string{"reauthenticated", "setup"}},
+	{AuditGroupSecurity, []string{"login", "password_", "recovery_", "session_", "reset_", "two_factor_", "passkey_", "step_up_", "api_token_", "backup_", "database_", "replication_", "failover_", "delegation_", "hub_promote_", "hub_demoted"}, []string{"reauthenticated", "setup"}},
 	{AuditGroupAccounts, []string{"user_", "role_"}, nil},
 	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_wake_", "node_power_", "inventory_"}, nil},
 	{AuditGroupNodes, []string{"agent_", "agents_", "enroll_", "update_", "alert_", "terminal_", "node_ssh_", "node_restart_", "node_shutdown_", "node_wake_", "node_power_", "disk_", "manager_"}, nil},

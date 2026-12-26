@@ -104,6 +104,9 @@ type Options struct {
 	// distribution (osrelease.go, #911). The zero value reports nothing and
 	// refuses OsReleaseCheck.
 	OsRelease OsReleaseOptions
+	// AcceptPromotionAutonomously reports the node's local opt-in to
+	// autonomous promotion (#105, SEC-2, NODE-3).
+	AcceptPromotionAutonomously bool
 	// ReplayRing is how many reports the agent keeps to send again after the
 	// hub was away (replay.go, #334): 0 is DefaultReplayRing, a negative
 	// number keeps none.
@@ -782,7 +785,13 @@ func (a *agent) startUpdate(ctx context.Context, id string, au *agentv1.ApplyUpd
 // that refuses a request changes nothing and does not restart the agent, so no
 // Hello would tell the hub.
 func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reported **agentv1.UpdateResult) error {
-	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess(), Power: a.powerState(), OsRelease: a.osReleaseState()}
+	hb := &agentv1.Heartbeat{
+		SentAt:                      timestamppb.Now(),
+		SshAccess:                   a.sshAccess(),
+		Power:                       a.powerState(),
+		OsRelease:                   a.osReleaseState(),
+		AcceptPromotionAutonomously: a.opts.AcceptPromotionAutonomously,
+	}
 	cur := a.lastUpdateResult()
 	newResult := cur != nil && !proto.Equal(cur, *reported)
 	if newResult {

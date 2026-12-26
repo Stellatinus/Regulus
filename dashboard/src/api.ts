@@ -3344,6 +3344,48 @@ export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
 export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
+export interface PendingPromotionView {
+  agent_id: string;
+  agent_name: string;
+  requested_at: string;
+  expires_at: string;
+  autonomous: boolean;
+  requires_token: boolean;
+}
+
+export interface PromotionStatus {
+  pending?: PendingPromotionView;
+  autonomous_nodes: Record<string, boolean>;
+}
+
+export interface PromoteApprovePayload {
+  agent_id: string;
+  token?: string;
+  target: "hub-redundant" | "hub";
+  transfer_data?: boolean;
+  old_hub_role?: "hub-redundant" | "agent";
+  confirm_name: string;
+}
+
+export const fetchPromotionStatus = (signal?: AbortSignal) =>
+  request<PromotionStatus>("GET", "/api/redundancy/promote", undefined, signal);
+
+export const approvePromotion = (payload: PromoteApprovePayload) =>
+  request<{ agent_id: string; target: string; transition: string }>(
+    "POST",
+    "/api/redundancy/promote/approve",
+    payload,
+  );
+
+export const cancelPromotion = (agentID: string) =>
+  request<{ status: string }>("POST", "/api/redundancy/promote/cancel", { agent_id: agentID });
+
+export const demoteNode = (agentID: string, confirmName: string) =>
+  request<{ agent_id: string; role: string; transition: string }>(
+    "POST",
+    "/api/redundancy/demote",
+    { agent_id: agentID, confirm_name: confirmName },
+  );
 export interface AppText {
   en: string;
   it: string;

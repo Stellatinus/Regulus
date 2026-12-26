@@ -198,6 +198,8 @@ type agentServer struct {
 	background func(key string, w seenWrite)
 	// notifyRelay delivers notifications published by enrolled nodes (#729).
 	notifyRelay *NotificationRelay
+	// promote tracks pending promotion requests and autonomous opt-in facts (#105).
+	promote *PromoteManager
 	// sshEnrolled, when set, stores the SSH access an agent handed over and
 	// returns the public key to confirm to it; sshOff is told that an agent
 	// reports its SSH access off (nodessh.go). Neither is called for an
@@ -586,6 +588,9 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.noteApps(sess, p.Heartbeat.GetApps(), now)
 		s.noteManagers(sess, p.Heartbeat.GetManagers(), now)
 		s.noteUnits(sess, p.Heartbeat.GetUnits(), now)
+		if s.promote != nil {
+			s.promote.NoteAutonomous(sess.info.ID, p.Heartbeat.GetAcceptPromotionAutonomously())
+		}
 	case *agentv1.AgentMessage_SshEnrolled:
 		s.startSSHEnrolled(sess, p.SshEnrolled)
 	case *agentv1.AgentMessage_Metrics:

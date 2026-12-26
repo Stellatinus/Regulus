@@ -4250,8 +4250,12 @@ type Heartbeat struct {
 	// connection. Absent from an older agent and on a machine without apt, which
 	// the hub reads as "not reported". Added in protocol 1 without a new version.
 	SecurityFacts *SecurityFacts `protobuf:"bytes,11,opt,name=security_facts,json=securityFacts,proto3" json:"security_facts,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Whether this node locally opted in to autonomous promotion (#105, SEC-2,
+	// NODE-3). Reported as a fact by the node; never writable from the hub.
+	// Absent from an older agent, which defaults to false.
+	AcceptPromotionAutonomously bool `protobuf:"varint,12,opt,name=accept_promotion_autonomously,json=acceptPromotionAutonomously,proto3" json:"accept_promotion_autonomously,omitempty"`
+	unknownFields               protoimpl.UnknownFields
+	sizeCache                   protoimpl.SizeCache
 }
 
 func (x *Heartbeat) Reset() {
@@ -4359,6 +4363,13 @@ func (x *Heartbeat) GetSecurityFacts() *SecurityFacts {
 		return x.SecurityFacts
 	}
 	return nil
+}
+
+func (x *Heartbeat) GetAcceptPromotionAutonomously() bool {
+	if x != nil {
+		return x.AcceptPromotionAutonomously
+	}
+	return false
 }
 
 // SecurityFacts are facts about the security of a node; each one is unset when
@@ -8353,6 +8364,202 @@ func (x *PublishNotificationResponse) GetTruncated() bool {
 	return false
 }
 
+// RequestPromotionRequest registers a candidate's pending promotion request
+// on the active hub (#105).
+type RequestPromotionRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Lower-case hex SHA-256 of the single-use promotion token generated locally.
+	TokenHash string `protobuf:"bytes,1,opt,name=token_hash,json=tokenHash,proto3" json:"token_hash,omitempty"`
+	// Requested expiry timestamp (capped at 6 hours by the hub, ENG-6).
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestPromotionRequest) Reset() {
+	*x = RequestPromotionRequest{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[96]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestPromotionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestPromotionRequest) ProtoMessage() {}
+
+func (x *RequestPromotionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[96]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestPromotionRequest.ProtoReflect.Descriptor instead.
+func (*RequestPromotionRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{96}
+}
+
+func (x *RequestPromotionRequest) GetTokenHash() string {
+	if x != nil {
+		return x.TokenHash
+	}
+	return ""
+}
+
+func (x *RequestPromotionRequest) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type RequestPromotionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestPromotionResponse) Reset() {
+	*x = RequestPromotionResponse{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[97]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestPromotionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestPromotionResponse) ProtoMessage() {}
+
+func (x *RequestPromotionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[97]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestPromotionResponse.ProtoReflect.Descriptor instead.
+func (*RequestPromotionResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{97}
+}
+
+func (x *RequestPromotionResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
+func (x *RequestPromotionResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RequestPromotionResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type CancelPromotionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelPromotionRequest) Reset() {
+	*x = CancelPromotionRequest{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[98]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelPromotionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelPromotionRequest) ProtoMessage() {}
+
+func (x *CancelPromotionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[98]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelPromotionRequest.ProtoReflect.Descriptor instead.
+func (*CancelPromotionRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{98}
+}
+
+type CancelPromotionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cancelled     bool                   `protobuf:"varint,1,opt,name=cancelled,proto3" json:"cancelled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelPromotionResponse) Reset() {
+	*x = CancelPromotionResponse{}
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[99]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelPromotionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelPromotionResponse) ProtoMessage() {}
+
+func (x *CancelPromotionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_agent_v1_agent_proto_msgTypes[99]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelPromotionResponse.ProtoReflect.Descriptor instead.
+func (*CancelPromotionResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_agent_v1_agent_proto_rawDescGZIP(), []int{99}
+}
+
+func (x *CancelPromotionResponse) GetCancelled() bool {
+	if x != nil {
+		return x.Cancelled
+	}
+	return false
+}
+
 var File_regulus_agent_v1_agent_proto protoreflect.FileDescriptor
 
 const file_regulus_agent_v1_agent_proto_rawDesc = "" +
@@ -8718,7 +8925,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12'\n" +
 	"#REASON_UNSUPPORTED_PROTOCOL_VERSION\x10\x01\x12\x17\n" +
 	"\x13REASON_UNAUTHORIZED\x10\x02\x12\x18\n" +
-	"\x14REASON_AGENT_TOO_OLD\x10\x03\"\x8f\x05\n" +
+	"\x14REASON_AGENT_TOO_OLD\x10\x03\"\xd3\x05\n" +
 	"\tHeartbeat\x123\n" +
 	"\asent_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06sentAt\x12C\n" +
 	"\rupdate_result\x18\x02 \x01(\v2\x1e.regulus.agent.v1.UpdateResultR\fupdateResult\x12:\n" +
@@ -8733,7 +8940,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"os_release\x18\t \x01(\v2 .regulus.agent.v1.OsReleaseStateR\tosRelease\x12:\n" +
 	"\bmanagers\x18\n" +
 	" \x03(\v2\x1e.regulus.agent.v1.ManagerStateR\bmanagers\x12F\n" +
-	"\x0esecurity_facts\x18\v \x01(\v2\x1f.regulus.agent.v1.SecurityFactsR\rsecurityFacts\"]\n" +
+	"\x0esecurity_facts\x18\v \x01(\v2\x1f.regulus.agent.v1.SecurityFactsR\rsecurityFacts\x12B\n" +
+	"\x1daccept_promotion_autonomously\x18\f \x01(\bR\x1bacceptPromotionAutonomously\"]\n" +
 	"\rSecurityFacts\x124\n" +
 	"\x13unattended_upgrades\x18\x01 \x01(\bH\x00R\x12unattendedUpgrades\x88\x01\x01B\x16\n" +
 	"\x14_unattended_upgrades\"\xf1\x01\n" +
@@ -9059,13 +9267,26 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x1bPublishNotificationResponse\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated*u\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"s\n" +
+	"\x17RequestPromotionRequest\x12\x1d\n" +
+	"\n" +
+	"token_hash\x18\x01 \x01(\tR\ttokenHash\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x89\x01\n" +
+	"\x18RequestPromotionResponse\x12\x1a\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x18\n" +
+	"\x16CancelPromotionRequest\"7\n" +
+	"\x17CancelPromotionResponse\x12\x1c\n" +
+	"\tcancelled\x18\x01 \x01(\bR\tcancelled*u\n" +
 	"\n" +
 	"UpdateFile\x12\x1b\n" +
 	"\x17UPDATE_FILE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13UPDATE_FILE_ARCHIVE\x10\x01\x12\x19\n" +
 	"\x15UPDATE_FILE_CHECKSUMS\x10\x02\x12\x16\n" +
-	"\x12UPDATE_FILE_BUNDLE\x10\x032\x89\x06\n" +
+	"\x12UPDATE_FILE_BUNDLE\x10\x032\xdc\a\n" +
 	"\fAgentService\x12K\n" +
 	"\aConnect\x12\x1e.regulus.agent.v1.AgentMessage\x1a\x1c.regulus.agent.v1.HubMessage(\x010\x01\x12R\n" +
 	"\vFetchUpdate\x12$.regulus.agent.v1.FetchUpdateRequest\x1a\x1b.regulus.agent.v1.FileChunk0\x01\x12i\n" +
@@ -9074,7 +9295,9 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x0fPairReplication\x12(.regulus.agent.v1.PairReplicationRequest\x1a).regulus.agent.v1.PairReplicationResponse\x12U\n" +
 	"\fRelayAppCall\x12!.regulus.agent.v1.AppRelayRequest\x1a\".regulus.agent.v1.AppRelayResponse\x12i\n" +
 	"\x10FetchTufMetadata\x12).regulus.agent.v1.FetchTufMetadataRequest\x1a*.regulus.agent.v1.FetchTufMetadataResponse\x12r\n" +
-	"\x13PublishNotification\x12,.regulus.agent.v1.PublishNotificationRequest\x1a-.regulus.agent.v1.PublishNotificationResponseB\xca\x01\n" +
+	"\x13PublishNotification\x12,.regulus.agent.v1.PublishNotificationRequest\x1a-.regulus.agent.v1.PublishNotificationResponse\x12i\n" +
+	"\x10RequestPromotion\x12).regulus.agent.v1.RequestPromotionRequest\x1a*.regulus.agent.v1.RequestPromotionResponse\x12f\n" +
+	"\x0fCancelPromotion\x12(.regulus.agent.v1.CancelPromotionRequest\x1a).regulus.agent.v1.CancelPromotionResponseB\xca\x01\n" +
 	"\x14com.regulus.agent.v1B\n" +
 	"AgentProtoP\x01ZDgithub.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1;agentv1\xa2\x02\x03RAX\xaa\x02\x10Regulus.Agent.V1\xca\x02\x10Regulus\\Agent\\V1\xe2\x02\x1cRegulus\\Agent\\V1\\GPBMetadata\xea\x02\x12Regulus::Agent::V1b\x06proto3"
 
@@ -9091,7 +9314,7 @@ func file_regulus_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_regulus_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_regulus_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 101)
+var file_regulus_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 105)
 var file_regulus_agent_v1_agent_proto_goTypes = []any{
 	(UpdateFile)(0),                     // 0: regulus.agent.v1.UpdateFile
 	(Reject_Reason)(0),                  // 1: regulus.agent.v1.Reject.Reason
@@ -9191,20 +9414,24 @@ var file_regulus_agent_v1_agent_proto_goTypes = []any{
 	(*FileChunk)(nil),                   // 95: regulus.agent.v1.FileChunk
 	(*PublishNotificationRequest)(nil),  // 96: regulus.agent.v1.PublishNotificationRequest
 	(*PublishNotificationResponse)(nil), // 97: regulus.agent.v1.PublishNotificationResponse
-	nil,                                 // 98: regulus.agent.v1.InventoryHardware.DmiEntry
-	nil,                                 // 99: regulus.agent.v1.InventoryConfig.SshdEntry
-	nil,                                 // 100: regulus.agent.v1.InventoryConfig.SysctlEntry
-	nil,                                 // 101: regulus.agent.v1.UpdateResult.ArgsEntry
-	nil,                                 // 102: regulus.agent.v1.CommandResult.ArgsEntry
-	(*timestamppb.Timestamp)(nil),       // 103: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),         // 104: google.protobuf.Duration
-	(*PairReplicationRequest)(nil),      // 105: regulus.agent.v1.PairReplicationRequest
-	(*PairReplicationResponse)(nil),     // 106: regulus.agent.v1.PairReplicationResponse
+	(*RequestPromotionRequest)(nil),     // 98: regulus.agent.v1.RequestPromotionRequest
+	(*RequestPromotionResponse)(nil),    // 99: regulus.agent.v1.RequestPromotionResponse
+	(*CancelPromotionRequest)(nil),      // 100: regulus.agent.v1.CancelPromotionRequest
+	(*CancelPromotionResponse)(nil),     // 101: regulus.agent.v1.CancelPromotionResponse
+	nil,                                 // 102: regulus.agent.v1.InventoryHardware.DmiEntry
+	nil,                                 // 103: regulus.agent.v1.InventoryConfig.SshdEntry
+	nil,                                 // 104: regulus.agent.v1.InventoryConfig.SysctlEntry
+	nil,                                 // 105: regulus.agent.v1.UpdateResult.ArgsEntry
+	nil,                                 // 106: regulus.agent.v1.CommandResult.ArgsEntry
+	(*timestamppb.Timestamp)(nil),       // 107: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),         // 108: google.protobuf.Duration
+	(*PairReplicationRequest)(nil),      // 109: regulus.agent.v1.PairReplicationRequest
+	(*PairReplicationResponse)(nil),     // 110: regulus.agent.v1.PairReplicationResponse
 }
 var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	5,   // 0: regulus.agent.v1.FetchTufMetadataResponse.files:type_name -> regulus.agent.v1.TufMetadataFile
 	9,   // 1: regulus.agent.v1.TunnelRequest.open:type_name -> regulus.agent.v1.TunnelOpen
-	103, // 2: regulus.agent.v1.RenewCertificateResponse.not_after:type_name -> google.protobuf.Timestamp
+	107, // 2: regulus.agent.v1.RenewCertificateResponse.not_after:type_name -> google.protobuf.Timestamp
 	41,  // 3: regulus.agent.v1.AgentMessage.hello:type_name -> regulus.agent.v1.Hello
 	47,  // 4: regulus.agent.v1.AgentMessage.heartbeat:type_name -> regulus.agent.v1.Heartbeat
 	60,  // 5: regulus.agent.v1.AgentMessage.metrics:type_name -> regulus.agent.v1.MetricsReport
@@ -9214,7 +9441,7 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	64,  // 9: regulus.agent.v1.AgentMessage.smart:type_name -> regulus.agent.v1.SmartReport
 	67,  // 10: regulus.agent.v1.AgentMessage.disk_usage:type_name -> regulus.agent.v1.DiskUsageReport
 	50,  // 11: regulus.agent.v1.AgentMessage.manager_revert:type_name -> regulus.agent.v1.ManagerRevertEvent
-	103, // 12: regulus.agent.v1.InventorySnapshot.collected_at:type_name -> google.protobuf.Timestamp
+	107, // 12: regulus.agent.v1.InventorySnapshot.collected_at:type_name -> google.protobuf.Timestamp
 	16,  // 13: regulus.agent.v1.InventorySnapshot.sections:type_name -> regulus.agent.v1.InventorySection
 	18,  // 14: regulus.agent.v1.InventorySnapshot.network:type_name -> regulus.agent.v1.InventoryNetwork
 	22,  // 15: regulus.agent.v1.InventorySnapshot.hardware:type_name -> regulus.agent.v1.InventoryHardware
@@ -9228,23 +9455,23 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	23,  // 23: regulus.agent.v1.InventoryHardware.block_devices:type_name -> regulus.agent.v1.InventoryBlockDevice
 	24,  // 24: regulus.agent.v1.InventoryHardware.pci:type_name -> regulus.agent.v1.InventoryDevice
 	24,  // 25: regulus.agent.v1.InventoryHardware.usb:type_name -> regulus.agent.v1.InventoryDevice
-	98,  // 26: regulus.agent.v1.InventoryHardware.dmi:type_name -> regulus.agent.v1.InventoryHardware.DmiEntry
-	103, // 27: regulus.agent.v1.InventoryHardware.boot_time:type_name -> google.protobuf.Timestamp
+	102, // 26: regulus.agent.v1.InventoryHardware.dmi:type_name -> regulus.agent.v1.InventoryHardware.DmiEntry
+	107, // 27: regulus.agent.v1.InventoryHardware.boot_time:type_name -> google.protobuf.Timestamp
 	26,  // 28: regulus.agent.v1.InventoryDrivers.modules:type_name -> regulus.agent.v1.InventoryModule
 	27,  // 29: regulus.agent.v1.InventoryDrivers.devices:type_name -> regulus.agent.v1.InventoryDeviceDriver
 	29,  // 30: regulus.agent.v1.InventoryUsers.users:type_name -> regulus.agent.v1.InventoryUser
 	30,  // 31: regulus.agent.v1.InventoryUsers.groups:type_name -> regulus.agent.v1.InventoryGroup
-	103, // 32: regulus.agent.v1.InventoryUser.last_login:type_name -> google.protobuf.Timestamp
+	107, // 32: regulus.agent.v1.InventoryUser.last_login:type_name -> google.protobuf.Timestamp
 	32,  // 33: regulus.agent.v1.InventoryConfig.packages:type_name -> regulus.agent.v1.InventoryPackage
 	33,  // 34: regulus.agent.v1.InventoryConfig.services:type_name -> regulus.agent.v1.InventoryService
 	34,  // 35: regulus.agent.v1.InventoryConfig.timers:type_name -> regulus.agent.v1.InventoryTimer
 	35,  // 36: regulus.agent.v1.InventoryConfig.cron:type_name -> regulus.agent.v1.InventoryCronJob
 	36,  // 37: regulus.agent.v1.InventoryConfig.firewall:type_name -> regulus.agent.v1.InventoryFirewall
-	99,  // 38: regulus.agent.v1.InventoryConfig.sshd:type_name -> regulus.agent.v1.InventoryConfig.SshdEntry
+	103, // 38: regulus.agent.v1.InventoryConfig.sshd:type_name -> regulus.agent.v1.InventoryConfig.SshdEntry
 	37,  // 39: regulus.agent.v1.InventoryConfig.mounts:type_name -> regulus.agent.v1.InventoryMount
-	100, // 40: regulus.agent.v1.InventoryConfig.sysctl:type_name -> regulus.agent.v1.InventoryConfig.SysctlEntry
-	103, // 41: regulus.agent.v1.InventoryTimer.next:type_name -> google.protobuf.Timestamp
-	103, // 42: regulus.agent.v1.InventoryTimer.last:type_name -> google.protobuf.Timestamp
+	104, // 40: regulus.agent.v1.InventoryConfig.sysctl:type_name -> regulus.agent.v1.InventoryConfig.SysctlEntry
+	107, // 41: regulus.agent.v1.InventoryTimer.next:type_name -> google.protobuf.Timestamp
+	107, // 42: regulus.agent.v1.InventoryTimer.last:type_name -> google.protobuf.Timestamp
 	44,  // 43: regulus.agent.v1.HubMessage.welcome:type_name -> regulus.agent.v1.Welcome
 	46,  // 44: regulus.agent.v1.HubMessage.reject:type_name -> regulus.agent.v1.Reject
 	77,  // 45: regulus.agent.v1.HubMessage.command:type_name -> regulus.agent.v1.Command
@@ -9252,16 +9479,16 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	40,  // 47: regulus.agent.v1.HubMessage.revocation:type_name -> regulus.agent.v1.SignedDelegationRevocation
 	43,  // 48: regulus.agent.v1.Hello.system:type_name -> regulus.agent.v1.SystemInfo
 	42,  // 49: regulus.agent.v1.Hello.update_result:type_name -> regulus.agent.v1.UpdateResult
-	101, // 50: regulus.agent.v1.UpdateResult.args:type_name -> regulus.agent.v1.UpdateResult.ArgsEntry
-	103, // 51: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
-	104, // 52: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
-	104, // 53: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
-	104, // 54: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
+	105, // 50: regulus.agent.v1.UpdateResult.args:type_name -> regulus.agent.v1.UpdateResult.ArgsEntry
+	107, // 51: regulus.agent.v1.UpdateResult.at:type_name -> google.protobuf.Timestamp
+	108, // 52: regulus.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	108, // 53: regulus.agent.v1.Welcome.metrics_interval:type_name -> google.protobuf.Duration
+	108, // 54: regulus.agent.v1.Welcome.replay_window:type_name -> google.protobuf.Duration
 	45,  // 55: regulus.agent.v1.Welcome.hubs:type_name -> regulus.agent.v1.HubEndpoint
 	40,  // 56: regulus.agent.v1.Welcome.revocations:type_name -> regulus.agent.v1.SignedDelegationRevocation
 	39,  // 57: regulus.agent.v1.Welcome.announcement:type_name -> regulus.agent.v1.SignedHubAnnouncement
 	1,   // 58: regulus.agent.v1.Reject.reason:type_name -> regulus.agent.v1.Reject.Reason
-	103, // 59: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
+	107, // 59: regulus.agent.v1.Heartbeat.sent_at:type_name -> google.protobuf.Timestamp
 	42,  // 60: regulus.agent.v1.Heartbeat.update_result:type_name -> regulus.agent.v1.UpdateResult
 	11,  // 61: regulus.agent.v1.Heartbeat.ssh_access:type_name -> regulus.agent.v1.SshAccess
 	58,  // 62: regulus.agent.v1.Heartbeat.apt:type_name -> regulus.agent.v1.AptState
@@ -9274,10 +9501,10 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	48,  // 69: regulus.agent.v1.Heartbeat.security_facts:type_name -> regulus.agent.v1.SecurityFacts
 	53,  // 70: regulus.agent.v1.UnitsState.items:type_name -> regulus.agent.v1.UnitItem
 	54,  // 71: regulus.agent.v1.UnitsState.repair:type_name -> regulus.agent.v1.UnitsRepair
-	103, // 72: regulus.agent.v1.UnitsRepair.at:type_name -> google.protobuf.Timestamp
-	103, // 73: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
+	107, // 72: regulus.agent.v1.UnitsRepair.at:type_name -> google.protobuf.Timestamp
+	107, // 73: regulus.agent.v1.AptState.refreshed_at:type_name -> google.protobuf.Timestamp
 	59,  // 74: regulus.agent.v1.AptState.packages:type_name -> regulus.agent.v1.AptPackage
-	103, // 75: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
+	107, // 75: regulus.agent.v1.MetricsReport.collected_at:type_name -> google.protobuf.Timestamp
 	73,  // 76: regulus.agent.v1.MetricsReport.cpu:type_name -> regulus.agent.v1.CpuMetrics
 	74,  // 77: regulus.agent.v1.MetricsReport.memory:type_name -> regulus.agent.v1.MemoryMetrics
 	75,  // 78: regulus.agent.v1.MetricsReport.disks:type_name -> regulus.agent.v1.DiskMetrics
@@ -9285,15 +9512,15 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	62,  // 80: regulus.agent.v1.MetricsReport.physical_disks:type_name -> regulus.agent.v1.PhysicalDisk
 	63,  // 81: regulus.agent.v1.MetricsReport.disk_layers:type_name -> regulus.agent.v1.BlockDevice
 	61,  // 82: regulus.agent.v1.MetricsReport.gpus:type_name -> regulus.agent.v1.GpuMetrics
-	103, // 83: regulus.agent.v1.SmartReport.read_at:type_name -> google.protobuf.Timestamp
+	107, // 83: regulus.agent.v1.SmartReport.read_at:type_name -> google.protobuf.Timestamp
 	65,  // 84: regulus.agent.v1.SmartReport.disks:type_name -> regulus.agent.v1.SmartDisk
 	62,  // 85: regulus.agent.v1.SmartDisk.disk:type_name -> regulus.agent.v1.PhysicalDisk
 	66,  // 86: regulus.agent.v1.SmartDisk.values:type_name -> regulus.agent.v1.SmartValue
-	103, // 87: regulus.agent.v1.DiskUsageReport.collected_at:type_name -> google.protobuf.Timestamp
+	107, // 87: regulus.agent.v1.DiskUsageReport.collected_at:type_name -> google.protobuf.Timestamp
 	68,  // 88: regulus.agent.v1.DiskUsageReport.disks:type_name -> regulus.agent.v1.DiskIOStat
 	69,  // 89: regulus.agent.v1.DiskUsageReport.services_io:type_name -> regulus.agent.v1.ServiceDiskIO
 	71,  // 90: regulus.agent.v1.DiskUsageReport.services_space:type_name -> regulus.agent.v1.ServiceDiskSpace
-	103, // 91: regulus.agent.v1.DiskUsageReport.space_collected_at:type_name -> google.protobuf.Timestamp
+	107, // 91: regulus.agent.v1.DiskUsageReport.space_collected_at:type_name -> google.protobuf.Timestamp
 	62,  // 92: regulus.agent.v1.DiskIOStat.disk:type_name -> regulus.agent.v1.PhysicalDisk
 	70,  // 93: regulus.agent.v1.ServiceDiskIO.entries:type_name -> regulus.agent.v1.ServiceDiskIOEntry
 	62,  // 94: regulus.agent.v1.ServiceDiskIOEntry.disk:type_name -> regulus.agent.v1.PhysicalDisk
@@ -9314,31 +9541,37 @@ var file_regulus_agent_v1_agent_proto_depIdxs = []int32{
 	79,  // 109: regulus.agent.v1.Command.update_cluster_state:type_name -> regulus.agent.v1.UpdateClusterState
 	78,  // 110: regulus.agent.v1.Command.wake_on_lan:type_name -> regulus.agent.v1.WakeOnLan
 	45,  // 111: regulus.agent.v1.UpdateClusterState.hubs:type_name -> regulus.agent.v1.HubEndpoint
-	104, // 112: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
-	104, // 113: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
-	102, // 114: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
+	108, // 112: regulus.agent.v1.SetIntervals.heartbeat_interval:type_name -> google.protobuf.Duration
+	108, // 113: regulus.agent.v1.SetIntervals.metrics_interval:type_name -> google.protobuf.Duration
+	106, // 114: regulus.agent.v1.CommandResult.args:type_name -> regulus.agent.v1.CommandResult.ArgsEntry
 	0,   // 115: regulus.agent.v1.FetchUpdateRequest.file:type_name -> regulus.agent.v1.UpdateFile
-	14,  // 116: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
-	94,  // 117: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
-	12,  // 118: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
-	7,   // 119: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
-	105, // 120: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
-	2,   // 121: regulus.agent.v1.AgentService.RelayAppCall:input_type -> regulus.agent.v1.AppRelayRequest
-	4,   // 122: regulus.agent.v1.AgentService.FetchTufMetadata:input_type -> regulus.agent.v1.FetchTufMetadataRequest
-	96,  // 123: regulus.agent.v1.AgentService.PublishNotification:input_type -> regulus.agent.v1.PublishNotificationRequest
-	38,  // 124: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
-	95,  // 125: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
-	13,  // 126: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
-	8,   // 127: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
-	106, // 128: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
-	3,   // 129: regulus.agent.v1.AgentService.RelayAppCall:output_type -> regulus.agent.v1.AppRelayResponse
-	6,   // 130: regulus.agent.v1.AgentService.FetchTufMetadata:output_type -> regulus.agent.v1.FetchTufMetadataResponse
-	97,  // 131: regulus.agent.v1.AgentService.PublishNotification:output_type -> regulus.agent.v1.PublishNotificationResponse
-	124, // [124:132] is the sub-list for method output_type
-	116, // [116:124] is the sub-list for method input_type
-	116, // [116:116] is the sub-list for extension type_name
-	116, // [116:116] is the sub-list for extension extendee
-	0,   // [0:116] is the sub-list for field type_name
+	107, // 116: regulus.agent.v1.RequestPromotionRequest.expires_at:type_name -> google.protobuf.Timestamp
+	107, // 117: regulus.agent.v1.RequestPromotionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	14,  // 118: regulus.agent.v1.AgentService.Connect:input_type -> regulus.agent.v1.AgentMessage
+	94,  // 119: regulus.agent.v1.AgentService.FetchUpdate:input_type -> regulus.agent.v1.FetchUpdateRequest
+	12,  // 120: regulus.agent.v1.AgentService.RenewCertificate:input_type -> regulus.agent.v1.RenewCertificateRequest
+	7,   // 121: regulus.agent.v1.AgentService.Tunnel:input_type -> regulus.agent.v1.TunnelRequest
+	109, // 122: regulus.agent.v1.AgentService.PairReplication:input_type -> regulus.agent.v1.PairReplicationRequest
+	2,   // 123: regulus.agent.v1.AgentService.RelayAppCall:input_type -> regulus.agent.v1.AppRelayRequest
+	4,   // 124: regulus.agent.v1.AgentService.FetchTufMetadata:input_type -> regulus.agent.v1.FetchTufMetadataRequest
+	96,  // 125: regulus.agent.v1.AgentService.PublishNotification:input_type -> regulus.agent.v1.PublishNotificationRequest
+	98,  // 126: regulus.agent.v1.AgentService.RequestPromotion:input_type -> regulus.agent.v1.RequestPromotionRequest
+	100, // 127: regulus.agent.v1.AgentService.CancelPromotion:input_type -> regulus.agent.v1.CancelPromotionRequest
+	38,  // 128: regulus.agent.v1.AgentService.Connect:output_type -> regulus.agent.v1.HubMessage
+	95,  // 129: regulus.agent.v1.AgentService.FetchUpdate:output_type -> regulus.agent.v1.FileChunk
+	13,  // 130: regulus.agent.v1.AgentService.RenewCertificate:output_type -> regulus.agent.v1.RenewCertificateResponse
+	8,   // 131: regulus.agent.v1.AgentService.Tunnel:output_type -> regulus.agent.v1.TunnelResponse
+	110, // 132: regulus.agent.v1.AgentService.PairReplication:output_type -> regulus.agent.v1.PairReplicationResponse
+	3,   // 133: regulus.agent.v1.AgentService.RelayAppCall:output_type -> regulus.agent.v1.AppRelayResponse
+	6,   // 134: regulus.agent.v1.AgentService.FetchTufMetadata:output_type -> regulus.agent.v1.FetchTufMetadataResponse
+	97,  // 135: regulus.agent.v1.AgentService.PublishNotification:output_type -> regulus.agent.v1.PublishNotificationResponse
+	99,  // 136: regulus.agent.v1.AgentService.RequestPromotion:output_type -> regulus.agent.v1.RequestPromotionResponse
+	101, // 137: regulus.agent.v1.AgentService.CancelPromotion:output_type -> regulus.agent.v1.CancelPromotionResponse
+	128, // [128:138] is the sub-list for method output_type
+	118, // [118:128] is the sub-list for method input_type
+	118, // [118:118] is the sub-list for extension type_name
+	118, // [118:118] is the sub-list for extension extendee
+	0,   // [0:118] is the sub-list for field type_name
 }
 
 func init() { file_regulus_agent_v1_agent_proto_init() }
@@ -9398,7 +9631,7 @@ func file_regulus_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_agent_v1_agent_proto_rawDesc), len(file_regulus_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   101,
+			NumMessages:   105,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
