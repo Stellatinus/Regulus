@@ -131,3 +131,7 @@ Existing: [#1085](https://github.com/Stellatinus/Regulus/issues/1085) the replic
 ## Not verified
 
 Everything here is design. Nothing receives a message today, no Telegram transport exists, and no vendor documentation was read.
+
+## Partial code (#1151), disabled
+
+A skeleton of the command authentication exists in `internal/hub/oob.go`: the link routes, the message handler, the TOTP check, the `hub.failover` permission and the audit events. It follows the **proposed** scheme and does not answer question 2. **It is not available:** no transport, hub identity, term or command execution is wired, so `/api/account/oob/link` answers `501` and messages are refused. Before it is enabled: the answer to question 2, the Telegram transport, keeping links and replay state in the shared database instead of one hub's memory (NODE-6), and the dashboard and TUI screens.
