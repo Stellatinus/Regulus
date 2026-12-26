@@ -329,4 +329,11 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.settings.recreateWarning": "Il salvataggio di queste modifiche ricreerà il container; i dati nei volumi vengono mantenuti.",
   "apps.settings.saved": "Impostazioni aggiornate.",
   "apps.settings.empty": "Questa app non ha impostazioni configurabili.",
+  "apps.autoUpdate.title": "Aggiornamenti automatici delle app",
+  "apps.autoUpdate.window": "Finestra di aggiornamento (HH:MM)",
+  "apps.autoUpdate.save": "Salva pianificazione",
+  "apps.autoUpdate.warnTitle": "Installare l'automazione {id}?",
+  "apps.autoUpdate.warnBody": "L'attivazione degli aggiornamenti automatici delle app installa l'automazione {id} (versione {version}), che richiede il permesso {permission}. Apparirà in Automazioni e può essere rimossa lì.",
+  "apps.autoUpdate.warnConfirm": "Installa e attiva",
+  "apps.autoUpdate.cancel": "Annulla",
 };

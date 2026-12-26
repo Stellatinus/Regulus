@@ -217,6 +217,9 @@ const HUB_ERROR_CODES = new Set([
   "app_settings_unavailable",
   "port_conflict",
   "invalid_setting",
+  "apps_auto_update_unavailable",
+  "confirm_install_required",
+  "invalid_window",
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",
@@ -3426,4 +3429,24 @@ export const applyAppSettings = (id: string, values: Record<string, string>, nod
     { values },
   );
 };
+
+export interface AppsAutoUpdateConfig {
+  // False while the hub cannot turn the feature on.
+  available: boolean;
+  apps: string[];
+  window: string;
+  automation_installed: boolean;
+  automation_id: string;
+  automation_version: string;
+  required_permission: string;
+}
+
+export const fetchAppsAutoUpdate = (signal?: AbortSignal) =>
+  request<AppsAutoUpdateConfig>("GET", "/api/apps/auto-update", undefined, signal);
+
+export const saveAppsAutoUpdate = (payload: {
+  apps: string[];
+  window: string;
+  confirm_install?: boolean;
+}) => request<AppsAutoUpdateConfig>("PUT", "/api/apps/auto-update", payload);
 

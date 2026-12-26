@@ -173,6 +173,7 @@ type Hub struct {
 	agentServerTune  func(*grpc.Server)
 	promotionTokens  *promotionTokenStore
 	appSettings      AppSettingsStore
+	appsAutoUpdate   *AppsAutoUpdateManager
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
 
@@ -366,6 +367,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
 	h.agents.pairReplication = h.pairReplication
+	h.appsAutoUpdate = NewAppsAutoUpdateManager(AppsAutoUpdateHooks{
+		Audit: func(ctx context.Context, actor, event, target, detail string) {
+			h.auth.Record(ctx, actor, event, target, detail)
+		},
+	})
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)
@@ -650,7 +656,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, Fence: h.fencedBy, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, Fence: h.fencedBy, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -933,6 +939,8 @@ type Deps struct {
 	// AppSettings serves GET/PUT /api/apps/{id}/settings (#897). No hub sets
 	// it yet: while nil the routes answer that the settings are not available.
 	AppSettings AppSettingsStore
+	// AppsAutoUpdate serves GET/PUT /api/apps/auto-update (#587).
+	AppsAutoUpdate *AppsAutoUpdateManager
 	// Automations serves /api/automations (#1167, #1168).
 	Automations      AutomationStore
 	AutomationEngine *automation.Engine
@@ -1125,6 +1133,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, storeAppInstallHandler(d.StoreApps, d.Apps)))))},
 		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat))},
+		{pattern: "GET /api/apps/auto-update", handler: need(auth.PermAppsManage, appsAutoUpdateGetHandler(d.AppsAutoUpdate))},
+		{pattern: "PUT /api/apps/auto-update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsAutoUpdatePutHandler(d.AppsAutoUpdate))))},
 		{pattern: "GET /api/apps/runtimes", handler: need(auth.PermAppsManage, appsRuntimesHandler(d.Apps))},
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps, policy, cat)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsRuntimeInstallHandler(d.Apps)))))},

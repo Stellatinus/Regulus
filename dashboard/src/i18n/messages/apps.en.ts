@@ -329,4 +329,11 @@ export const apps = {
   "apps.settings.recreateWarning": "Saving these changes will recreate the container; data in named volumes is preserved.",
   "apps.settings.saved": "Settings updated.",
   "apps.settings.empty": "This app has no configurable settings.",
+  "apps.autoUpdate.title": "Automatic app updates",
+  "apps.autoUpdate.window": "Update window (HH:MM)",
+  "apps.autoUpdate.save": "Save schedule",
+  "apps.autoUpdate.warnTitle": "Install {id} automation?",
+  "apps.autoUpdate.warnBody": "Turning on automatic app updates installs the {id} automation (version {version}), which requests permission {permission}. It appears under Automations and can be removed there.",
+  "apps.autoUpdate.warnConfirm": "Install and enable",
+  "apps.autoUpdate.cancel": "Cancel",
 } as const;

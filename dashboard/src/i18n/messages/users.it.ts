@@ -487,4 +487,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.delegation_renewed": "certificato di delega dell'hub rinnovato",
   "users.event.delegation_revoked": "certificato di delega dell'hub revocato",
   "users.event.app_settings_changed": "impostazioni dell'app modificate",
+  "users.event.apps_auto_update_configured": "aggiornamenti automatici delle app configurati",
+  "users.event.apps_auto_update_run": "aggiornamento automatico dell'app eseguito",
+  "users.event.apps_auto_update_notice": "aggiornamento automatico dell'app richiede approvazione",
 };

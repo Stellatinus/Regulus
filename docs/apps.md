@@ -152,7 +152,9 @@ The maintainer decided on 2026-11-29 that an administrator can choose **which ap
 - **The warning** names the automation, its version and the permission it asks (`apps.update`), says it appears under Automations and can be removed there, and is asked once. Turning off the last app does not remove it.
 - **The guards belong to the engine, not to the manifest:** only a newer manifest version of the catalog, never a new digest of an unchanged version (a notice), never a less stable channel, never an update that asks for a new permission or resource (a notice), rollback when the app is not healthy, and no retry loop. Every run is audited and a failure is notified.
 - **Not decided:** one window or one per app, custom apps (excluded unless added by hand), whether an app can declare it must never update by itself, and the replication of the parameters on a redundant hub (#103).
-- **Blocked on** the automation format and engine (#476, #475) and on the app lifecycle with rollback (#288). The implementation issue is #587; nothing of it exists.
+- **Blocked on** the automation format and engine (#476, #475) and on the app lifecycle with rollback (#288). The implementation issue is #587.
+
+**Not available yet (#587):** no app is updated automatically. The hub has the guards (newer version only, no less stable channel, no new permission), the routes `GET` and `PUT /api/apps/auto-update` and a card that **no page shows**, but it installs no automation and runs no scheduler: `GET` answers `available: false` and turning it on is refused with `503 apps_auto_update_unavailable`. Missing: the installation of `app-auto-update`, the scheduler that applies updates with rollback, the selection and window kept in the database (NODE-6), and the card on the Apps page.
 
 ## App settings (#897, not available yet)
 
