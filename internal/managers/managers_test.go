@@ -540,8 +540,18 @@ func TestUndeliveredRevertIsKeptAndTriedAgain(t *testing.T) {
 	if err := next(); err != nil || calls.Load() != 3 {
 		t.Fatalf("second event: %v after %d calls", err, calls.Load())
 	}
-	if _, ok, _ := store.Get("firewall"); ok || cc.PendingCount() != 0 {
-		t.Fatal("the change is still pending")
+	// The outcome is told before the plan is deleted (#1312), so wait for the
+	// deletion.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		_, ok, _ := store.Get("firewall")
+		if !ok && cc.PendingCount() == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the change is still pending")
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 
