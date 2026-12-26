@@ -306,7 +306,7 @@ func (h *Hub) aptOptions() agent.AptOptions {
 // down the hub's own server (#705): through the root helper of the power
 // commands, which comes with the hub's installation of updates.
 func (h *Hub) powerOptions() agent.PowerOptions {
-	o := agent.PowerOptions{Enabled: true, Unit: "regulus-power.path"}
+	o := agent.PowerOptions{Enabled: true, Unit: "regulus-power.path", Role: "hub"}
 	if h.cfg.Updates.Apply {
 		o.Dir = power.Dir(h.cfg.DataDir)
 	}

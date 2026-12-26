@@ -9,6 +9,9 @@
 //   - The agent (unprivileged, with NoNewPrivileges) leaves a request that names
 //     one of two operations, system.reboot or system.poweroff, and nothing else
 //     (WriteRequest); systemd starts `regulus power-apply` when the file exists.
+//   - The same two operations are on the unified root helper (helper_ops.go),
+//     behind the node's privileged_actions opt-in; the agent tries it first and
+//     leaves the request file when it refuses or does not know them (#1008).
 //   - Helper (helper.go) is the root half: it takes the request, checks the name
 //     against that fixed list, writes a result saying it accepted, and then runs
 //     the one command that belongs to the operation. The result comes first
