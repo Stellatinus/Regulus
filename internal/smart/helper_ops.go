@@ -78,7 +78,9 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				Op:          OpDiskSmartRead,
 				RequestedAt: time.Now().UTC(),
 			})
-			if err != nil {
+			// A result with a code (smartctl is missing) goes to the agent as it
+			// is, as the result file does, so it reports the same state.
+			if err != nil && res.Code == "" {
 				return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
 			}
 			return roothelper.OKResponse(res)

@@ -51,6 +51,9 @@ const (
 	maxTotalOutput = 8 << 20
 	// maxResultFile is the largest result the agent reads.
 	maxResultFile = maxTotalOutput + 1<<20
+	// MaxResponseBytes is the largest answer of disk.smart_read the agent
+	// reads from the unified helper: a result, with its JSON escaping.
+	MaxResponseBytes = 2 * maxResultFile
 	// deviceTimeout bounds smartctl for one disk.
 	deviceTimeout = 30 * time.Second
 )

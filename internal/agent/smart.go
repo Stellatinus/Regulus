@@ -27,6 +27,12 @@ type SmartOptions struct {
 	Dir string
 	// UnitDirs are where unit files live; nil is the three places of systemd.
 	UnitDirs []string
+	// Role says whose configuration and data the unified root helper reads:
+	// "hub" for the built-in agent; empty means "agent".
+	Role string
+	// HelperSocket is the socket of the unified root helper; empty is the
+	// default one. Tests change it.
+	HelperSocket string
 	// Interval is how often the disks are read (default 15 minutes). The hub
 	// decides how often it keeps a sample (disk_health_interval).
 	Interval time.Duration
@@ -102,47 +108,64 @@ func (a *agent) smartUnitInstalled() bool {
 func (a *agent) readSmart(ctx context.Context) *agentv1.SmartReport {
 	o := a.opts.Smart
 	rep := &agentv1.SmartReport{SmartVersion: smart.Version}
+	fail := func(state, msg string) *agentv1.SmartReport {
+		rep.State, rep.Message = state, msg
+		return rep
+	}
+	role, nodeConfig := "agent", "/etc/regulus/agent.yaml"
+	if o.Role == "hub" {
+		role, nodeConfig = "hub", "/etc/regulus/config.yaml"
+	}
+	optIn := "set `smart: true` in " + nodeConfig
 	id := smart.NewID()
 	var res smart.Result
-	if roothelper.Available(roothelper.DefaultSocketPath) {
-		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, smart.OpDiskSmartRead, id, smart.HelperArgs{Role: "agent"})
-		if err != nil {
-			rep.State, rep.Message = smartHelperFailed, clipText(err.Error(), 200)
-			return rep
-		}
-		if !resp.OK {
-			if resp.Code == roothelper.CodeRefused {
-				rep.State, rep.Message = smartNotGranted, "reading disk health is not turned on on this server (set smart: true in the node config)"
-				return rep
-			}
-			rep.State, rep.Message = smartHelperFailed, clipText(resp.Message, 200)
-			return rep
-		}
-		if err := json.Unmarshal(resp.Data, &res); err != nil {
-			rep.State, rep.Message = smartHelperFailed, "the helper returned an unreadable result"
-			return rep
-		}
-	} else {
-		if o.Dir == "" || !a.smartUnitInstalled() {
-			rep.State, rep.Message = smartNoHelper, "the helper that reads disk health is not installed on this server: run `sudo regulus host-sync`, or install the package again"
-			return rep
-		}
+	// Made by the agent before anything else: a directory the root helper made
+	// would be root's, and the path unit's request could not be written in it.
+	if o.Dir != "" {
 		if err := os.MkdirAll(o.Dir, 0o700); err != nil {
-			rep.State, rep.Message = smartHelperFailed, "the directory shared with the helper cannot be made"
-			return rep
+			return fail(smartHelperFailed, "the directory shared with the helper cannot be made")
+		}
+	}
+	// The unified helper is used where the node's opt-in allows it. When it
+	// refuses, or is an older one still running that does not know the
+	// operation, the request goes to the path unit as before (UPD-1, UPD-6).
+	done, refused := false, false
+	if roothelper.Available(o.HelperSocket) {
+		client := roothelper.NewClient(o.HelperSocket)
+		client.Timeout = durOr(o.ResultTimeout, 10*time.Minute)
+		client.MaxResponseBytes = smart.MaxResponseBytes
+		resp, err := client.Call(ctx, smart.OpDiskSmartRead, id, smart.HelperArgs{Role: role})
+		switch {
+		case err != nil:
+			return fail(smartHelperFailed, clipText(err.Error(), 200))
+		case resp.OK:
+			if err := json.Unmarshal(resp.Data, &res); err != nil {
+				return fail(smartHelperFailed, "the helper returned an unreadable result")
+			}
+			done = true
+		case resp.Code != roothelper.CodeRefused && resp.Code != roothelper.CodeUnknownOperation:
+			return fail(smartHelperFailed, clipText(resp.Message, 200))
+		default:
+			refused = true
+		}
+	}
+	if !done {
+		if o.Dir == "" || !a.smartUnitInstalled() {
+			if refused {
+				return fail(smartNotGranted, "reading disk health is not turned on on this server: "+optIn)
+			}
+			return fail(smartNoHelper, "the helper that reads disk health is not installed on this server: run `sudo regulus host-sync`, or install the package again")
 		}
 		// A request left from an earlier read the helper did not take: the helper
 		// was off then. Take it back and ask again.
 		smart.RemoveRequest(o.Dir)
 		if err := smart.WriteRequest(o.Dir, smart.Request{ID: id, Op: smart.OpRead, RequestedAt: time.Now().UTC()}); err != nil {
-			rep.State, rep.Message = smartHelperFailed, "the request for the helper cannot be written"
-			return rep
+			return fail(smartHelperFailed, "the request for the helper cannot be written")
 		}
 		poll := durOr(o.Poll, 500*time.Millisecond)
 		if !waitFor(ctx, durOr(o.PickupTimeout, 20*time.Second), poll, func() bool { return !smart.RequestPending(o.Dir) }) {
 			smart.RemoveRequest(o.Dir)
-			rep.State, rep.Message = smartNotGranted, "reading disk health is not turned on on this server: an administrator turns it on with `sudo systemctl enable --now "+o.Unit+"`"
-			return rep
+			return fail(smartNotGranted, "reading disk health is not turned on on this server: an administrator turns it on with `sudo systemctl enable --now "+o.Unit+"`, or "+optIn)
 		}
 		if !waitFor(ctx, durOr(o.ResultTimeout, 10*time.Minute), poll, func() bool {
 			r, ok := smart.ReadResult(o.Dir)
@@ -152,8 +175,7 @@ func (a *agent) readSmart(ctx context.Context) *agentv1.SmartReport {
 			}
 			return false
 		}) {
-			rep.State, rep.Message = smartHelperFailed, "the helper took the request but wrote no result in time"
-			return rep
+			return fail(smartHelperFailed, "the helper took the request but wrote no result in time")
 		}
 	}
 	if res.Outcome != smart.OutcomeDone {
