@@ -49,7 +49,7 @@ type Options struct {
 	Units fs.FS
 	// Run runs a command (systemctl); nil uses the real one.
 	Run func(ctx context.Context, name string, args ...string) error
-	// NodeAccess re-asserts the sshd drop-in and the sudoers file of SSH access
+	// NodeAccess re-asserts the sshd drop-in of SSH access
 	// on a node where it is already on, and does nothing where it is off
 	// (nodeaccess.Reassert). Nil skips the step.
 	NodeAccess func(ctx context.Context) ([]string, error)
@@ -134,7 +134,7 @@ func run(ctx context.Context, name string, args ...string) error {
 // plugins_dir, the plugin store's helper enabled), on a hub and on an agent that
 // install theirs the root helper of the system packages (#451), a drop-in for
 // each helper unit when data_dir is not the default (#378), and, on any
-// node where SSH access is already on, its sshd drop-in and sudoers file.
+// node where SSH access is already on, its sshd drop-in (and removes the old sudoers file).
 func Sync(ctx context.Context, o Options) (changes []string, err error) {
 	return repair(ctx, o, scope{all: true})
 }
