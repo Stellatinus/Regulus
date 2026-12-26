@@ -29,6 +29,12 @@ type PowerOptions struct {
 	Unit string
 	// UnitDirs are where unit files live; nil is the three places of systemd.
 	UnitDirs []string
+	// Role says whose configuration and data the unified root helper reads:
+	// "hub" for the built-in agent; empty means "agent".
+	Role string
+	// HelperSocket is the socket of the unified root helper; empty is the
+	// default one. Tests change it.
+	HelperSocket string
 	// PickupTimeout is how long a request may wait for the helper to take it
 	// (default 60 seconds), and Poll how often the agent looks (default 500 ms).
 	PickupTimeout, Poll time.Duration
@@ -110,18 +116,28 @@ func (a *agent) doPower(ctx context.Context, op string) error {
 		return err
 	}
 	id := power.NewID()
-	if roothelper.Available(roothelper.DefaultSocketPath) {
-		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, op, id, power.HelperArgs{
-			Role:        "agent",
+	role, nodeConfig := "agent", "/etc/regulus/agent.yaml"
+	if o.Role == "hub" {
+		role, nodeConfig = "hub", "/etc/regulus/config.yaml"
+	}
+	// The unified helper is used where the node's opt-in allows it. When it
+	// refuses, or is an older one still running that does not know the
+	// operation, the request goes to the path unit as before (UPD-1, UPD-6).
+	var refused string
+	if roothelper.Available(o.HelperSocket) {
+		resp, err := roothelper.NewClient(o.HelperSocket).Call(ctx, op, id, power.HelperArgs{
+			Role:        role,
 			RequestedBy: "hub",
 		})
-		if err != nil {
+		switch {
+		case err != nil:
 			return err
-		}
-		if !resp.OK {
+		case resp.OK:
+			return nil
+		case resp.Code != roothelper.CodeRefused && resp.Code != roothelper.CodeUnknownOperation:
 			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
 		}
-		return nil
+		refused = resp.Message
 	}
 	if err := power.WriteRequest(o.Dir, power.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC()}); err != nil {
 		return err
@@ -145,7 +161,11 @@ func (a *agent) doPower(ctx context.Context, op string) error {
 		}
 		if time.Since(start) > pickup {
 			power.RemoveRequest(o.Dir)
-			return fmt.Errorf("the root helper did not take the request within %s: is %s enabled on this server?", pickup, o.Unit)
+			err := fmt.Errorf("the root helper did not take the request within %s: is %s enabled on this server?", pickup, o.Unit)
+			if refused != "" {
+				err = fmt.Errorf("%w The unified helper did not run it either (%s): set privileged_actions: true in %s", err, refused, nodeConfig)
+			}
+			return err
 		}
 	}
 }

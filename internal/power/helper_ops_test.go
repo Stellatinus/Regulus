@@ -2,6 +2,7 @@ package power
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -23,14 +24,14 @@ func startPowerHelperServer(t *testing.T, cfg HelperConfig) string {
 		AllowedUIDs: []uint32{uint32(os.Getuid())},
 	})
 	RegisterHelperOps(srv, cfg)
+	// Listen before returning: the socket file exists before listen(2) (#1287).
+	ln, err := net.ListenUnix("unix", &net.UnixAddr{Name: sock, Net: "unix"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for !roothelper.Available(sock) {
-		if ctx.Err() != nil {
-			t.Fatal("server did not start")
-		}
-	}
+	go func() { _ = srv.Serve(ctx, ln) }()
 	return sock
 }
 
