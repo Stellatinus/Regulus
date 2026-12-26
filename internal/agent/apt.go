@@ -13,6 +13,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
 // AptOptions configure what the agent does about the packages of its machine
@@ -222,7 +223,19 @@ func (a *agent) doApt(ctx context.Context, op string, packages []string) error {
 		return err
 	}
 	id := apt.NewID()
-	if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
+	if roothelper.Available(roothelper.DefaultSocketPath) {
+		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, op, id, apt.HelperArgs{
+			Role:        "agent",
+			Packages:    packages,
+			RequestedBy: "hub",
+		})
+		if err != nil {
+			return err
+		}
+		if !resp.OK {
+			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+	} else if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
 		return err
 	}
 	opTimeout := durOr(o.RefreshTimeout, 10*time.Minute)
