@@ -7353,7 +7353,14 @@ components:
         wwn: { type: string, description: WWN, EUI-64 or NGUID as lowercase hexadecimal; empty when the drive reports none. }
         transport: { type: string }
         size_bytes: { type: integer }
-        virtual: { type: boolean }
+        virtual:
+          type: boolean
+          description: |
+            The server's system says the disk is a hypervisor's. It does not
+            depend on `identifiable`: a virtual disk with a world-wide name is
+            identified and virtual. Every agent that reports disks sends it
+            (an agent older than disk identity sends no disks), so false never
+            stands for "not reported".
         present: { type: boolean }
         first_seen: { type: string, format: date-time }
         last_seen: { type: string, format: date-time }

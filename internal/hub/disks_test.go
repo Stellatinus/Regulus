@@ -154,6 +154,30 @@ func TestOnlyTheMostRecentMovesAreKept(t *testing.T) {
 	}
 }
 
+// The API says of every disk whether it is virtual, also one with a plausible
+// serial number that is still identified by it (#1211).
+func TestAgentDisksExposeTheVirtualFlag(t *testing.T) {
+	h := startHub(t)
+	vmware := &agentv1.PhysicalDisk{Device: "sdb", Vendor: "VMware", Model: "Virtual disk", Wwn: "6000c29f1a2b3c4d5e6f708192a3b4c5", WwnKind: "wwn", Virtual: true}
+	recordDisks(t, h, "a", time.Now(), sata("sda", "Z1"), vmware)
+	rec := newAPI(t, h, auth.RoleAdmin).do("GET", "/api/agents/a/disks", nil)
+	var body struct {
+		Disks []struct {
+			Device       string `json:"device"`
+			Identifiable bool   `json:"identifiable"`
+			Virtual      *bool  `json:"virtual"`
+		} `json:"disks"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Disks) != 2 {
+		t.Fatalf("body = %s (%v)", rec.Body, err)
+	}
+	for _, d := range body.Disks {
+		if d.Virtual == nil || *d.Virtual != (d.Device == "sdb") || !d.Identifiable {
+			t.Errorf("%s: %s", d.Device, rec.Body)
+		}
+	}
+}
+
 func TestDisksAreOnlyShownWithInventoryRead(t *testing.T) {
 	h := startHub(t)
 	recordDisks(t, h, "a", time.Now(), sata("sda", "SECRET-SERIAL"))

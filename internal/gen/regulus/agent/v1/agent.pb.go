@@ -5463,7 +5463,9 @@ type PhysicalDisk struct {
 	// "sata", "sas", "nvme", "usb", "virtio", "scsi" or empty when unknown.
 	Transport string `protobuf:"bytes,8,opt,name=transport,proto3" json:"transport,omitempty"`
 	// The system says the disk is a virtual one (a hypervisor's disk). Such a
-	// disk usually has a made-up or missing serial.
+	// disk usually has a made-up or missing serial. It is part of
+	// disk_identity_version 1: every agent that sends a PhysicalDisk fills it, so
+	// false is an answer (an older agent sends no disks at all).
 	Virtual       bool `protobuf:"varint,9,opt,name=virtual,proto3" json:"virtual,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
