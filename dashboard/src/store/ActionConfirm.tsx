@@ -1,6 +1,6 @@
 import { type StorePlugin, type StoreVersion } from "../api";
 import { useLanguage, useT } from "../i18n";
-import { Dialog, StatusBadge } from "../components";
+import { Dialog, StatusBadge, Hint } from "../components";
 import { Action, needsOf, offered, providersOf } from "./logic";
 
 // ActionConfirm is what a card's button asks before it acts: the permissions
@@ -61,7 +61,7 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
     <>
       <div className="prereq-block">
         <span className="prereq-label">{t("store.detail.permissions")}</span>
-        <p className="store-note-inline">{t("store.detail.permissionsNote")}</p>
+        <Hint variant="fine">{t("store.detail.permissionsNote")}</Hint>
         {v?.permissions && v.permissions.length > 0 ? (
           <ul className="plain">
             {v.permissions.map((perm) => (
@@ -72,13 +72,13 @@ export function PermissionsAndNeeds({ version: v, needs }: { version: StoreVersi
             ))}
           </ul>
         ) : (
-          <p className="store-note-inline">{t("store.detail.noPermissions")}</p>
+          <Hint variant="fine">{t("store.detail.noPermissions")}</Hint>
         )}
       </div>
       <div className="prereq-block">
         <span className="prereq-label">{t("store.detail.needs")}</span>
         {needs.length === 0 ? (
-          <p className="store-note-inline">{t("store.detail.none")}</p>
+          <Hint variant="fine">{t("store.detail.none")}</Hint>
         ) : (
           <div className="prereq-pills">
             {needs.map((n) => (

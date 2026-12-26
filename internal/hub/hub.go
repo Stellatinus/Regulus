@@ -91,6 +91,12 @@ type Hub struct {
 	// demoted is set when another hub took the active-hub lock of the
 	// database (#344); stopTimers ends the timers that must run in one place.
 	demoted atomic.Bool
+	// fence is set when a verified announcement said that another hub is
+	// active at a higher term (fence.go); fenceMu guards fenceTerm and the
+	// writes of both.
+	fence     atomic.Pointer[fenceTarget]
+	fenceMu   sync.Mutex
+	fenceTerm uint64
 	// dbChecking is set while a check of the database asked for from the
 	// dashboard runs (dbcheck_api.go): one at a time.
 	dbChecking atomic.Bool
@@ -118,6 +124,7 @@ type Hub struct {
 	agentAddr atomic.Value    // string: where the agent listener is bound, once it is
 	listener  listenerState   // the agent listener, started by Serve or from the dashboard
 	agents    *agentServer
+	cluster   *clusterRegistry
 	seen      *seenRecorder     // writes agent presence off the handshake path
 	transport *inproc.Transport // lets the built-in agent reach the hub without a network port
 	plugins   atomic.Value      // *pluginRunner while plugins_dir is set and Serve runs
@@ -166,6 +173,7 @@ type Hub struct {
 	agentServerTune  func(*grpc.Server)
 	promotionTokens  *promotionTokenStore
 	oob              *OOBManager
+	appSettings      AppSettingsStore
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
 
@@ -293,6 +301,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		unlockDir:       unlockDir,
 		ui:              ui,
 		agents:          newAgentServer(log),
+		cluster:         newClusterRegistry(store),
 		promotionTokens: newPromotionTokenStore(),
 		stats:           &Stats{},
 		transport:       inproc.New(),
@@ -302,6 +311,9 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		restartReq:      make(chan struct{}, 1),
 		backupTick:      time.Minute,
 		restartDelay:    time.Second,
+	}
+	h.agents.clusterState = func(agentID string) (string, bool, uint64, []*agentv1.HubEndpoint) {
+		return h.cluster.stateFor(context.Background(), agentID)
 	}
 	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
 		if ev.GetError() != "" && h.auth != nil {
@@ -573,6 +585,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	if err := h.initFailover(); err != nil {
 		return fail(fmt.Errorf("failover: %w", err))
 	}
+	h.loadFence()
+	h.seedClusterRegistry(ctx)
 	return h, nil
 }
 
@@ -643,7 +657,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Failover: h, FailoverDetector: h.failover}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -918,10 +932,16 @@ type Deps struct {
 	// StoreInstaller installs, updates and removes plugins from the store.
 	// May be nil: those routes then answer that plugins are off.
 	StoreInstaller StoreInstaller
+	// StoreAppScreenshots and Screenshots serve hub-verified app screenshots (#906).
+	StoreAppScreenshots StoreAppScreenshots
+	Screenshots         *pluginstore.ScreenshotCache
 	// Apps serves the Apps page (internal/apps): Docker, custom apps and the
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
+	// AppSettings serves GET/PUT /api/apps/{id}/settings (#897). No hub sets
+	// it yet: while nil the routes answer that the settings are not available.
+	AppSettings AppSettingsStore
 	// Automations serves /api/automations (#1167, #1168).
 	Automations      AutomationStore
 	AutomationEngine *automation.Engine
@@ -980,6 +1000,9 @@ type Deps struct {
 	// Demoted reports whether another hub holds the PostgreSQL active-hub
 	// lock (#1043, NODE-2): this hub is read-only and refuses changes.
 	Demoted func() bool
+	// Fence returns what fenced this hub (fence.go), nil while it is not.
+	// Nil means never.
+	Fence func() *fenceTarget
 	// Terminal serves the SSH state of a node and the terminal (terminal.go).
 	// May be nil: the routes then answer 404 terminal_unavailable.
 	Terminal TerminalControl
@@ -1106,6 +1129,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storePinHandler(d.StoreInstaller)))},
 		{pattern: "DELETE /api/store/plugins/{id}/pin", handler: need(auth.PermPluginsManage, auth.RequireJSON(storeUnpinHandler(d.StoreInstaller)))},
 		{pattern: "DELETE /api/store/plugins/{id}", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(storeRemoveHandler(d.StoreInstaller))))},
+		{pattern: "GET /api/store/apps/{id}", handler: need(auth.PermAppsManage, storeAppDetailHandler(d.Store))},
+		{pattern: "GET /api/store/apps/{id}/screenshots/{index}", handler: need(auth.PermAppsManage, storeAppScreenshotHandler(d.StoreAppScreenshots, d.Screenshots))},
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, storeAppInstallHandler(d.StoreApps, d.Apps)))))},
 		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat))},
@@ -1121,8 +1146,10 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/{id}/stop", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStop)))},
 		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpRestart))))},
 		{pattern: "PUT /api/apps/{id}/update-policy", handler: need(auth.PermAppsManage, auth.RequireJSON(appsUpdatePolicyHandler(d.Apps, policy, cat, auditApps)))},
+		{pattern: "GET /api/apps/{id}/settings", handler: need(auth.PermAppsManage, appsSettingsGetHandler(d.AppSettings))},
+		{pattern: "PUT /api/apps/{id}/settings", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsSettingsPutHandler(d.AppSettings))))},
 		{pattern: "DELETE /api/apps/{id}", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsRemoveHandler(d.Apps, policy))))},
-		{pattern: "GET /api/plugins", handler: need(auth.PermServersRead, pluginsHandler(d.Plugins))},
+		{pattern: "GET /api/plugins", handler: need(auth.PermPluginsManage, pluginsHandler(d.Plugins))},
 		{pattern: "POST /api/hub/pure-hub", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(pureHubSwitchHandler(d.PureHub))))},
 		{pattern: "POST /api/plugins/{id}/pure-hub-approval", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(pureHubPluginApprovalHandler(d.PureHub))))},
 		{pattern: "GET /api/plugins/ui", handler: http.HandlerFunc(pui.list)},
@@ -1287,7 +1314,7 @@ func NewHandler(d Deps) http.Handler {
 		}
 		files.ServeHTTP(w, r)
 	})
-	return withSecurityHeaders(demotedGuard(d.Demoted, maintenanceGuard(d.Maintenance, mux)))
+	return withSecurityHeaders(fenceGuard(d.Fence, demotedGuard(d.Demoted, maintenanceGuard(d.Maintenance, mux))))
 }
 
 // stillAllowed makes the check an open stream repeats (see streamHandler); nil

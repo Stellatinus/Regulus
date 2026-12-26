@@ -40,7 +40,7 @@ test:
 # Each test gets its own schema, dropped when it ends.
 test-postgres:
 	@test -n "$(REGULUS_TEST_DATABASE_URL)" || { echo 'set REGULUS_TEST_DATABASE_URL (see the comment above this target)'; exit 2; }
-	REGULUS_TEST_DATABASE_URL='$(REGULUS_TEST_DATABASE_URL)' go test -race ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/hub/... ./internal/update/... ./cmd/...
+	REGULUS_TEST_DATABASE_URL='$(REGULUS_TEST_DATABASE_URL)' go test -race ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/dbmigrate/... ./internal/hub/... ./internal/update/... ./cmd/...
 
 # Run the hub tests with one SQLite connection for reads and writes (no read
 # pool): a query made while the code holds a transaction or a result set of

@@ -491,4 +491,5 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.oob_account_unlinked": "account out-of-band scollegato",
   "users.event.oob_command_accepted": "comando out-of-band accettato",
   "users.event.oob_command_refused": "comando out-of-band rifiutato",
+  "users.event.app_settings_changed": "impostazioni dell'app modificate",
 };

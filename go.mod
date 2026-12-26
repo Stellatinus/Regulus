@@ -2,6 +2,10 @@ module github.com/CodexCircle/Regulus
 
 go 1.27.3
 
+// npm packages can carry Go files (flatted does): they are not part of this
+// module, so `./...` must not see them (#1265).
+ignore node_modules
+
 require (
 	filippo.io/age v1.4.0
 	github.com/Stellatinus/Regulus/sdk v0.0.0

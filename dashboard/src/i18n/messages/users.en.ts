@@ -477,4 +477,5 @@ export const users = {
   "users.event.oob_account_unlinked": "out-of-band account unlinked",
   "users.event.oob_command_accepted": "out-of-band command accepted",
   "users.event.oob_command_refused": "out-of-band command refused",
+  "users.event.app_settings_changed": "app settings changed",
 } as const;

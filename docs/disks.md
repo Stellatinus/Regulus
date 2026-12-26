@@ -19,6 +19,8 @@ Never used: the device name (`sda`, `nvme0n1`), a filesystem or partition UUID, 
 
 A disk is **not identifiable**, and gets no key, when it has no reliable identifier: nothing reported (`no-identifier`), a serial that is a filler (`0`, `000000`, `To Be Filled By O.E.M.`: `placeholder-serial`), a disk a hypervisor presents with no WWN (`virtual`: its serial is made up or copied from a template), or a USB enclosure with no WWN (`usb-bridge`: the serial is the bridge's). Such a disk is tracked **per server and slot** only (`slot:<agent>:<device>`) and its record goes when the slot does. Two disks of one report with the same identifier are a **conflict**: both are flagged, both are `duplicate` and not identifiable. There is no guessing.
 
+**Virtual disks** (#1211). The agent marks a disk `virtual` when it is on the virtio or Xen (`vbd-`) bus, or when its vendor or model names a hypervisor (QEMU, VMware, VirtualBox, Msft, Xen, "virtual disk"). The flag is independent of the identity: a virtual disk with a WWN is identified and still virtual. `GET /api/agents/{id}/disks` answers it for every disk. Every agent that reports disks fills it (an agent older than disk identity reports none), so `false` is never a stand-in for "not reported".
+
 ## What the hub does
 
 The report is not kept in the metrics history. When the disks of an agent change, the hub (in the writer of `seen.go`, never on the agent's stream) matches each disk to a known identity and stores it in `disks`. A disk that was last reported by **another server** is a **move**, recorded in `disk_moves` (the newest 5000 are kept). The migration only adds tables and is expand-only ([Updates](updates.md#rollback-and-the-schema-range)).

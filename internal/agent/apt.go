@@ -13,6 +13,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
 // AptOptions configure what the agent does about the packages of its machine
@@ -72,6 +73,32 @@ func (a *agent) aptSnapshot() *agentv1.AptState {
 	return a.aptCur
 }
 
+// securityFacts are the last ones read, or nil: not read yet, or no apt.
+func (a *agent) securityFacts() *agentv1.SecurityFacts {
+	a.aptMu.Lock()
+	defer a.aptMu.Unlock()
+	return a.factsCur
+}
+
+// readSecurityFacts reads the facts that go with the packages (#1115). A fact
+// that cannot be told is left unset, which the hub reads as not known.
+func (a *agent) readSecurityFacts(ctx context.Context, obs apt.Observer) {
+	if !obs.Supported() {
+		return
+	}
+	cur := &agentv1.SecurityFacts{UnattendedUpgrades: obs.UnattendedUpgrades(ctx)}
+	a.aptMu.Lock()
+	changed := !proto.Equal(a.factsCur, cur)
+	a.factsCur = cur
+	a.aptMu.Unlock()
+	if changed {
+		select {
+		case a.aptChanged <- struct{}{}:
+		default:
+		}
+	}
+}
+
 // aptProgress is the last progress of an apt operation, or nil.
 func (a *agent) aptProgress() *agentv1.AptProgress {
 	a.aptMu.Lock()
@@ -124,6 +151,8 @@ func (a *agent) readApt(ctx context.Context) {
 	if obs.Dir == "" {
 		obs.Dir = a.opts.Apt.Dir
 	}
+	// Read on its own: it does not depend on the packages being listed.
+	a.readSecurityFacts(ctx, obs)
 	st, err := obs.Observe(ctx)
 	if err != nil {
 		// The protocol reports numbers, and "unknown" is not one: keep the last
@@ -222,7 +251,19 @@ func (a *agent) doApt(ctx context.Context, op string, packages []string) error {
 		return err
 	}
 	id := apt.NewID()
-	if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
+	if roothelper.Available(roothelper.DefaultSocketPath) {
+		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, op, id, apt.HelperArgs{
+			Role:        "agent",
+			Packages:    packages,
+			RequestedBy: "hub",
+		})
+		if err != nil {
+			return err
+		}
+		if !resp.OK {
+			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		}
+	} else if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
 		return err
 	}
 	opTimeout := durOr(o.RefreshTimeout, 10*time.Minute)

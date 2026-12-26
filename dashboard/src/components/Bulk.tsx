@@ -61,26 +61,63 @@ export function BulkBar({
   );
 }
 
-// ProgressBar is the bar of one step of a run (V4 .update-progress-box): the
-// words say the phase, `percent` how far, and without it the bar only moves
-// (nobody measured how far). `tone` failed turns it red.
-export function ProgressBar({ label, text, percent, tone = "mesh", message }: { label: string; text: string; percent?: number; tone?: "mesh" | "apt" | "failed"; message?: string }) {
-  const failed = tone === "failed";
+// ProgressBar is the bar of one step of a run (V4 .update-progress-box): `text`
+// says the phase (left out when the page says it elsewhere), `percent` how far,
+// and without it the bar only moves (nobody measured how far).
+//
+//   tone "mesh", "apt"  the colour of what is being updated
+//   tone "failed"       the track is marked failed and keeps the mesh colour
+//   tone "step"         a step of the Store, in its own violet; with `failed`
+//                       the bar is full and red
+//
+// `announce` says what a screen reader hears by itself: the box ("box", a
+// status), only the text as it changes ("text"), or nothing ("none", the
+// default without a text). `valueText` is what the bar says as its value.
+export function ProgressBar({
+  label,
+  text,
+  percent,
+  tone = "mesh",
+  failed,
+  message,
+  announce = text === undefined ? "none" : "box",
+  valueText,
+}: {
+  label: string;
+  text?: string;
+  percent?: number;
+  tone?: "mesh" | "apt" | "failed" | "step";
+  failed?: boolean;
+  message?: string;
+  announce?: "box" | "text" | "none";
+  valueText?: string;
+}) {
+  const step = tone === "step";
+  const broken = tone === "failed" || failed;
+  const moving = percent === undefined && !broken;
+  const width = step && broken ? 100 : percent;
   return (
-    <div className="update-progress-box" role="status" aria-label={label}>
-      <div className="update-progress-meta">
-        <span>{text}</span>
-        {percent !== undefined && <span className="mono">{percent}%</span>}
-      </div>
+    <div className="update-progress-box" role={announce === "box" ? "status" : undefined} aria-label={announce === "box" ? label : undefined}>
+      {text !== undefined && (
+        <div className="update-progress-meta">
+          <span aria-live={announce === "text" ? "polite" : undefined}>{text}</span>
+          {percent !== undefined && <span className="mono">{percent}%</span>}
+        </div>
+      )}
       <div
-        className={`progress-track${failed ? " failed" : ""}${percent === undefined ? " indeterminate" : ""}`}
+        className={`progress-track${broken ? " failed" : ""}${moving ? " indeterminate" : ""}`}
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
+        aria-valuetext={valueText}
       >
-        <div className="progress-fill" style={{ ...(percent === undefined ? {} : { width: `${percent}%` }), background: tone === "apt" ? "var(--accent-apt)" : "var(--accent-mesh)" }} />
+        {/* The width is the computed percent. */}
+        <div
+          className={step ? "progress-fill mesh" : "progress-fill"}
+          style={{ ...(width === undefined ? {} : { width: `${width}%` }), ...(step ? {} : { background: tone === "apt" ? "var(--accent-apt)" : "var(--accent-mesh)" }) }}
+        />
       </div>
       {message && <p className="update-desc">{message}</p>}
     </div>

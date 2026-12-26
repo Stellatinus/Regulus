@@ -10,6 +10,12 @@ import { space, type SpaceProps } from "./Layout";
 //                    Settings: an h3 title, with `actions` at its right
 //
 // `as="form"` makes the card a form (give it onSubmit).
+// CardGrid lays cards side by side, as many per row as fit: the installed apps
+// and plugins (#794, #902).
+export function CardGrid({ children }: { children: ReactNode }) {
+  return <div className="apps-grid">{children}</div>;
+}
+
 export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "onSubmit" | "style" | "className">, SpaceProps {
   // title may be left out for a card that is only a framed field.
   title?: ReactNode;

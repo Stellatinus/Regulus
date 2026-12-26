@@ -2,7 +2,7 @@ import { useState } from "react";
 import { type AptRun, type AptScope, type AptServer } from "../api";
 import { formatAgo } from "../format";
 import { useT } from "../i18n";
-import { Button, PickList, StatusBadge, Text, Dot } from "../components";
+import { Button, PickList, StatusBadge, Text, Dot, ProgressBar } from "../components";
 import { ServerRow, runMessage } from "./rows";
 
 // How many package names a card shows before "+N more".
@@ -229,21 +229,12 @@ export function AptCard({
         </div>
       )}
       {(working || queued) && (
-        <div className="update-progress-box">
-          <div className="update-progress-meta">
-            <span>
-              {t(
-                run?.kind === "refresh"
-                  ? "updates.apt.refreshing"
-                  : "updates.apt.working",
-              )}
-            </span>
-          </div>
-          <div className="progress-track indeterminate">
-            {/* The bar of an unknown percent, in the colour of apt. */}
-            <div className="progress-fill" style={{ background: "#06b6d4" }} />
-          </div>
-        </div>
+        // The bar of an unknown percent, in the colour of apt.
+        <ProgressBar
+          tone="apt"
+          label={t(run?.kind === "refresh" ? "updates.apt.refreshing" : "updates.apt.working")}
+          text={t(run?.kind === "refresh" ? "updates.apt.refreshing" : "updates.apt.working")}
+        />
       )}
       {failed && mine && (
         <p role="alert" className="update-desc">

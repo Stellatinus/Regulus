@@ -21,6 +21,9 @@ export const plugins = {
   "plugins.remove.refusal": "If the hub refuses (for example because another plugin needs this one), the reason is shown and nothing is removed.",
   "plugins.remove.dialogLabel": "Remove {name} from this hub",
   "plugins.column.since": "Since",
+  "plugins.column.memory": "Memory",
+  "plugins.memory.noProcess": "no process of its own",
+  "plugins.memory.unknown": "not known",
 
   "plugins.state.starting": "starting",
   "plugins.state.running": "running",

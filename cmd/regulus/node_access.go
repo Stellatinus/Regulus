@@ -18,7 +18,7 @@ import (
 
 // runNodeAccess implements `regulus node-access enable|disable|status`: the
 // local switch of SSH access for the dashboard's terminal on this node. enable
-// and disable change users, sshd and sudo, so they need root; status does not.
+// and disable change users and sshd, so they need root; status does not.
 func runNodeAccess(args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -30,11 +30,11 @@ const nodeAccessUsage = `Usage: regulus node-access <enable|disable|status> [fla
 SSH access for the dashboard's terminal on THIS server. It is off until you turn
 it on here; nothing the hub sends can turn it on.
 
-  enable   create the account regulus-ssh (key login only, sudo without a
-           password unless --no-sudo), generate its key, and let sshd accept it.
-           The private key goes to the hub, through the agent, and is deleted
-           from this server. Needs root. Flags: --no-sudo, --rotate
-  disable  remove the key, the sshd and sudo settings, and lock the account
+  enable   create the account regulus-ssh (key login only, no sudo), generate
+           its key, and let sshd accept it. The private key goes to the hub,
+           through the agent, and is deleted from this server. Needs root.
+           Flags: --rotate (--no-sudo is accepted and does nothing)
+  disable  remove the key and the sshd settings, and lock the account
            (--purge deletes it). Needs root.
   status   say whether it is on and why (--json for scripts). Needs no root.
 
@@ -60,7 +60,7 @@ func nodeAccessCommand(ctx context.Context, args []string, h nodeaccess.Host, st
 	fs.StringVar(&o.AgentUser, "agent-user", nodeaccess.DefaultAgentUser, "the user the agent runs as")
 	switch sub {
 	case "enable":
-		fs.BoolVar(&o.NoSudo, "no-sudo", false, "do not give the account sudo")
+		fs.BoolVar(&o.NoSudo, "no-sudo", false, "accepted for compatibility: the account never gets sudo")
 		fs.BoolVar(&o.Rotate, "rotate", false, "make a new key even if access is already on")
 	case "disable":
 		fs.BoolVar(&o.Purge, "purge", false, "delete the account and its home instead of locking it")
@@ -90,7 +90,7 @@ func nodeAccessCommand(ctx context.Context, args []string, h nodeaccess.Host, st
 	switch sub {
 	case "enable":
 		res, err := nodeaccess.Enable(ctx, h, o)
-		return reportNodeAccess(stdout, stderr, res, err, enableDone(o, res))
+		return reportNodeAccess(stdout, stderr, res, err, enableDone(res))
 	case "disable":
 		res, err := nodeaccess.Disable(ctx, h, o)
 		return reportNodeAccess(stdout, stderr, res, err, "SSH access is off on this server.")
@@ -111,18 +111,14 @@ func nodeAccessCommand(ctx context.Context, args []string, h nodeaccess.Host, st
 	return 0
 }
 
-func enableDone(o nodeaccess.Options, res nodeaccess.Result) string {
+func enableDone(res nodeaccess.Result) string {
 	var b strings.Builder
 	if res.KeyHandedOff {
 		b.WriteString("SSH access is on. The private key was handed to the agent, which sends it to the hub and then deletes it from this server; this server keeps only the public key.\n")
 	} else {
 		b.WriteString("SSH access is on. The key was kept (use --rotate for a new one).\n")
 	}
-	if o.NoSudo {
-		b.WriteString("The account has no sudo (--no-sudo).")
-	} else {
-		b.WriteString("The account regulus-ssh can use sudo without a password: whoever holds the hub's key for this server is root here. Turn it off with: sudo regulus node-access disable")
-	}
+	b.WriteString("The account regulus-ssh has no sudo. Whoever holds the hub's key for this server can log in as that account. Turn it off with: sudo regulus node-access disable")
 	return b.String()
 }
 

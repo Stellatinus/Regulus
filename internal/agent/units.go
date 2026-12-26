@@ -169,6 +169,7 @@ func (a *agent) stageRepair(ctx context.Context, hr *agentv1.HostRepair) error {
 		return err
 	}
 	req := update.ApplyRequest{Action: update.ActionHostRepair, Items: slices.Clone(ids), RequestedBy: by, RequestedAt: time.Now().UTC()}
+	handled := false
 	if roothelper.Available(roothelper.DefaultSocketPath) {
 		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, update.OpUpdateHostRepair, "", update.HostRepairHelperArgs{
 			Role:        "agent",
@@ -178,11 +179,14 @@ func (a *agent) stageRepair(ctx context.Context, hr *agentv1.HostRepair) error {
 		if err != nil {
 			return err
 		}
-		if !resp.OK {
-			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		if handled, err = update.HostRepairTaken(resp); err != nil {
+			return err
 		}
-	} else if err := update.WriteRequest(applyDir, req); err != nil {
-		return err
+	}
+	if !handled {
+		if err := update.WriteRequest(applyDir, req); err != nil {
+			return err
+		}
 	}
 	// The next reading and heartbeat show what the helper did.
 	a.units.mu.Lock()

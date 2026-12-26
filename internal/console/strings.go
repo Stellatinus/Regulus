@@ -392,10 +392,10 @@ var en = strs{
 	HelpHubEdit:          "enter test & save  esc cancel",
 
 	ActSSH:        "Turn on SSH access for the dashboard terminal",
-	ActSSHInfo:    "Creates the user regulus-ssh (key login only, sudo without a password) and sends its private key to the hub, so an administrator can open a terminal on this server from the dashboard. Off until you do this here. Needs root or sudo without a password.",
+	ActSSHInfo:    "Creates the user regulus-ssh (key login only, no sudo) and sends its private key to the hub, so an administrator can open a terminal on this server from the dashboard. Off until you do this here. Needs root or sudo without a password.",
 	ActSSHOff:     "Turn off SSH access for the dashboard terminal",
-	ActSSHOffInfo: "Removes the key, the sshd and sudo settings and locks the user regulus-ssh. The hub can no longer open a terminal here. Needs root or sudo without a password.",
-	SSHAsk:        "Create the user regulus-ssh (sudo without a password) and send its private key to the hub?",
+	ActSSHOffInfo: "Removes the key and the sshd settings and locks the user regulus-ssh. The hub can no longer open a terminal here. Needs root or sudo without a password.",
+	SSHAsk:        "Create the user regulus-ssh (no sudo) and send its private key to the hub?",
 	SSHOffAsk:     "Turn off SSH access and lock the user regulus-ssh?",
 	SSHNow:        "Now: %s",
 	SSHLabel:      "SSH access",

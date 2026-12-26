@@ -20,9 +20,10 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `StatusList` | lines that each start with a word on a badge (the checks of a dry run, the history of runs); `items` with `tone`, `word` and optional quiet `details` |
 
 | `Button` | every button; `variant`: default, primary, danger, danger-solid, link, action, action-danger, cta, bare (the caller's class draws it); `size` short, mini, icon; `tone` rose; `busy` |
+| `CardGrid` | cards side by side, as many per row as fit (installed apps and plugins) |
 | `Card` | a block with a title: `title`, `description`, `variant` plain or ruled (Settings) or panel (the bordered group of the console's pages, `actions` at the right of the title), `stack`, `as` section/div/form |
 | `PageHeader` | the head of a page or a panel (`level`, `subtitle`, `actions`; `look="v4"` draws it as the V4 file does: actions centred, 20 px title) |
-| `Field`, `FormGrid`, `Hint` | a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
+| `Field`, `FormGrid`, `Hint` | (`Hint` `variant` section, fine for the Store's grey lines; `mono`, `busy`) a label, its control and its `hint`/`error`/`required` (`layout` stack or inline; `id` names the control and `<id>-hint`); two columns of fields |
 | `Input`, `Select`, `Textarea`, `Checkbox`, `Radio` | the controls of a form: wired to the Field around them (id, aria-describedby, required, invalid); `mono`, `compact`, `width` auto/narrow; `Select` takes `options` as data; `Checkbox` and `Radio` carry their own label (`variant` check, choice) |
 | `ZoneSelect` | a `Select` of IANA time zones; the empty value means none chosen and `defaultLabel` says what is used then |
 | `SettingRow`, `Switch` | a Settings row and its on/off switch (`tone="ok"`: green when on, the V4 switch of a list row) |
@@ -42,7 +43,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | `WidgetGroup`, `WidgetOption` | the widget picker: an app's group and one widget's switch |
 | `ChoiceCard`, `ChoiceGrid` | an option shown as a card (a theme, a channel), `selected` and `disabled` with a reason |
 | `SelectBox`, `BulkBar` | the tick of a list row, and the strip above a list with select-all, the count and the actions of the group (Nodes page, #883) |
-| `ProgressBar` | one step of a run: phase words, optional percent, `tone` mesh, apt or failed |
+| `ProgressBar` | one step of a run: phase words (optional), optional percent, `tone` mesh, apt, failed or step (the Store's, with `failed`), `announce` box, text or none |
 | `FlowCard`, `FlowList`, `FlowStrip`, `FlowChip`, `FlowArrow` | the list of automations (V4 `.auto-card`): a row with a name, a badge, a mono meta line, a strip of chips (`variant` trigger, requires, action) and the actions; `paused` dims it |
 | `FlowCanvas`, `FlowNode`, `FlowConnector` | the dotted board of the flow and its boxes (`variant` trigger, requires, action; `mono` for the detail; `joined` draws the connector above); colours are tokens, the board has `--canvas` and `--canvas-dot` |
 | `EditorShell`, `EditorAside`, `EditorPanel`, `EditorBar`, `StepCard` | an editor: the form and its preview side by side (`EditorShell` is a form with `onSubmit`), the framed column, a heading line with one action, one numbered step with its remove button |

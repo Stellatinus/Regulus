@@ -1,4 +1,4 @@
-/* The installed apps, one card each (#794). */
+/* CardGrid: one card each, as many per row as fit (installed apps and plugins, #794, #902). */
 .apps-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));

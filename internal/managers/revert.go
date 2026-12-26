@@ -298,6 +298,11 @@ func (c *CommitConfirmed) finish(ctx context.Context, id string, p *pendingChang
 		}
 		return err
 	}
+	// Told before the plan is dropped: a restart in between runs the revert
+	// again, which finds nothing pending, instead of losing the outcome.
+	if !errors.Is(err, ErrNotPending) {
+		c.event(p.manager, id, outcome, err)
+	}
 	if c.Store != nil {
 		_ = c.Store.Delete(p.manager, id)
 	}
@@ -305,7 +310,6 @@ func (c *CommitConfirmed) finish(ctx context.Context, id string, p *pendingChang
 	if errors.Is(err, ErrNotPending) {
 		return nil
 	}
-	c.event(p.manager, id, outcome, err)
 	return err
 }
 

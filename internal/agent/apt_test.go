@@ -374,3 +374,33 @@ func TestAptOffByDefault(t *testing.T) {
 		t.Fatalf("result = %v", r)
 	}
 }
+
+// The security facts go with a heartbeat once they are read, and are not
+// repeated while they do not change (#1115).
+func TestHeartbeatCarriesTheSecurityFacts(t *testing.T) {
+	m := &aptMachine{}
+	m.set(twoPending, twoSim)
+	o := aptOptions(m, "")
+	o.Apt.Observer.Root = t.TempDir() // no unattended-upgrades here
+	hub, conn := newAptHub(t)
+	runAgent(t, conn, o)
+
+	seen := 0
+	deadline := time.After(500 * time.Millisecond)
+	for {
+		select {
+		case hb := <-hub.heartbeats:
+			if f := hb.GetSecurityFacts(); f != nil {
+				seen++
+				if f.UnattendedUpgrades == nil || f.GetUnattendedUpgrades() {
+					t.Fatalf("facts = %v, want unattended_upgrades false", f)
+				}
+			}
+		case <-deadline:
+			if seen != 1 {
+				t.Fatalf("the facts were sent %d times, want once", seen)
+			}
+			return
+		}
+	}
+}

@@ -1,10 +1,9 @@
 # The plugin store: the client here, the catalog there (2026-11-25, proposed)
 
 - **Status:** partly done
-- **Issues:** none named in the heading (see the text)
-- **Date:** 2026-11-25
-- **Principles:** ECO-1, SEC-8, SEC-10, UPD-8, UPD-9, ECO-4, UX-3
-- **Contradicts:** ARCH-3: the client installs "as root through the update helper"; it was built with a helper of its own, `regulus plugin-apply` ([The store backend, install, update and remove (2026-11-26)](2026-11-26-store-backend-install-update-remove.md)), not the one root helper (being rewritten in #1010)
+- **Issues:** #1010
+- **Date:** 2026-11-25 (updated 2026-12-26)
+- **Principles:** ARCH-3, ARCH-4, ECO-1, ECO-2, SEC-8, SEC-10, UPD-8, UPD-9, ECO-4, UX-3
 - **Moved from:** `docs/decisions.md`, "The plugin store: the client here, the catalog there (2026-11-25, proposed)" (#990)
 
 The maintainer's decision: **regulus-plugins holds only plugins** (source, CI, releases, and the CI that writes and signs the official index), and **the store lives in Regulus**: the Store page, the index reader, installation, updates, requirements, and the list of sources. This refines the decision above, which put "the store" in regulus-plugins without separating the code that *uses* a catalog from the catalog. The reasons of the decision above still hold for the catalog; the client has to be here because it is core code (it installs software as root through the update helper, it is part of the hub's trust) and must work with **any** source, so that a person can publish their own plugins with the same layout and give their address to a hub (regulus-plugins#3). The official catalog is a source like the others, only built in and trusted by a pinned signing identity.

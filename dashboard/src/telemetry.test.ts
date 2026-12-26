@@ -16,6 +16,7 @@ const point = (over: Partial<MetricsPoint> = {}): MetricsPoint => ({
   swap_total_bytes: 0,
   swap_used_bytes: 0,
   uptime_seconds: 60,
+  gpus_reported: true,
   disks: [{ mount_point: "/", filesystem: "ext4", total_bytes: 1000, used_bytes: 500 }],
   networks: [{ interface: "eth0", rx_bytes: 0, tx_bytes: 0, rx_bytes_per_sec: 100, tx_bytes_per_sec: 50 }],
   ...over,
@@ -98,6 +99,18 @@ describe("visibleCards", () => {
     expect(visibleCards(gpuCards, "complete", true).map((c) => c.id)).toContain("gpu");
     expect(visibleCards(gpuCards, "essentials", true, ["cpu", "gpu"]).map((c) => c.id)).toEqual(["cpu", "gpu"]);
     expect(visibleCards(gpuCards, "urgent", true).map((c) => c.id)).toContain("gpu");
+  });
+
+  it("tells a node without a GPU from an agent that does not report GPUs (#1278)", () => {
+    // Looked and found none: no card.
+    expect(metricCards(agent, [point()]).some((c) => c.id === "gpu")).toBe(false);
+    // An older agent sends neither GPUs nor the flag: the card says so.
+    const old = metricCards(agent, [point({ gpus_reported: undefined })]);
+    expect(byId(old, "gpu")).toMatchObject({ notReported: true, available: false, pct: null, urgent: false });
+    expect(visibleCards(old, "complete", true).map((c) => c.id)).toContain("gpu");
+    expect(visibleCards(old, "urgent", true).map((c) => c.id)).not.toContain("gpu");
+    // No report yet: nothing is claimed either way.
+    expect(metricCards(agent, []).some((c) => c.id === "gpu")).toBe(false);
   });
 
   it("takes the GPU card's value from the busiest GPU", () => {

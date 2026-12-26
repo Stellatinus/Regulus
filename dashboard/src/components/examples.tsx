@@ -8,6 +8,7 @@ import {
   BulkBar,
   Button,
   Card,
+  CardGrid,
   CatalogIcon,
   Checkbox,
   ChoiceCard,
@@ -169,18 +170,24 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
           <Switch id="ex-switch" checked onChange={noop} />
         </SettingRow>
         <Hint>Helper hint text.</Hint>
+        <Hint variant="section">A grey line that introduces a block.</Hint>
+        <Hint variant="fine">A small, faint line.</Hint>
       </>
     ),
   },
   {
     name: "Card & PageHeader",
-    exports: ["Card", "PageHeader", "PanelBoundary"],
+    exports: ["Card", "CardGrid", "PageHeader", "PanelBoundary"],
     render: () => (
       <PanelBoundary name="Example">
         <PageHeader title="Example Page" subtitle="Page subtitle" />
         <Card title="Ruled Card" description="Card description" variant="ruled">
           Card body
         </Card>
+        <CardGrid>
+          <Card title="One card">Body</Card>
+          <Card title="Another card">Body</Card>
+        </CardGrid>
       </PanelBoundary>
     ),
   },
@@ -324,6 +331,7 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
           <Button>Update</Button>
         </BulkBar>
         <ProgressBar label="Progress" text="65%" percent={65} />
+        <ProgressBar label="Step" tone="step" text="Installing" announce="text" />
       </div>
     ),
   },

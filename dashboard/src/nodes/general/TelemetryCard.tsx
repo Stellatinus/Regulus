@@ -26,7 +26,7 @@ export function TelemetryCard({ card, agent, online, latest }: { card: MetricCar
       </div>
       <div className="telemetry-sub">
         <span>{caption(card, agent, latest, t)}</span>
-        {card.urgent && online ? <Text tone="warn">{t("nodes.metric.high")}</Text> : <span>{t("nodes.metric.live")}</span>}
+        {card.urgent && online ? <Text tone="warn">{t("nodes.metric.high")}</Text> : !card.notReported && <span>{t("nodes.metric.live")}</span>}
       </div>
     </div>
   );

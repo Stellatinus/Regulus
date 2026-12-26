@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
+	"github.com/CodexCircle/Regulus/internal/roothelper/roothelpertest"
 )
 
 func TestInventoryHelperOpsConsentAndMetadataOnly(t *testing.T) {
@@ -58,15 +58,8 @@ func TestInventoryHelperOpsConsentAndMetadataOnly(t *testing.T) {
 		},
 	})
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go func() { _ = srv.ListenAndServe(ctx) }()
-	for range 50 {
-		if _, err := os.Stat(sock); err == nil {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	ctx := context.Background()
+	roothelpertest.Serve(t, srv, sock)
 
 	client := roothelper.NewClient(sock)
 

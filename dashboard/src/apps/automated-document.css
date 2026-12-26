@@ -1,0 +1,31 @@
+/* The automated app builder: the Compose document, its notes and components. */
+.code-editor-area {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 360px;
+  padding: 16px;
+  background: #0b0d11;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  outline: none;
+  resize: vertical;
+  color: var(--ink);
+  font-family: var(--f-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.automated-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.automated-components {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}

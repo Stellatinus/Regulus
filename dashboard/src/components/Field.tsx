@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, type ReactNode } from "react";
+import { space } from "./Layout";
 
 // What a Field tells its control: the id the label points at, the ids of the
 // hint and the error to describe it with, and its state. Input, Select and
@@ -72,10 +73,38 @@ export function FormGrid({ children }: { children: ReactNode }) {
   return <div className="form-grid-2">{children}</div>;
 }
 
-// Hint is the small grey text under a control.
-export function Hint({ id, flush, as: As = "p", role, children }: { id?: string; flush?: boolean; as?: "p" | "span" | "div"; role?: "status" | "note"; children: ReactNode }) {
+// Hint is a quiet line of text.
+//
+//   (no variant)    the grey line under a control (.hint)
+//   "section"       the grey line that introduces or closes a block of the Store (.store-note)
+//   "fine"          the small, faint line inside a card or a dialog (.store-note-inline)
+//
+// `mono` for an id or an address, `busy` while what it says is still running.
+export function Hint({
+  id,
+  flush,
+  mt,
+  as: As = "p",
+  role,
+  variant,
+  mono,
+  busy,
+  children,
+}: {
+  id?: string;
+  flush?: boolean;
+  mt?: number;
+  as?: "p" | "span" | "div";
+  role?: "status" | "note";
+  variant?: "section" | "fine";
+  mono?: boolean;
+  busy?: boolean;
+  children: ReactNode;
+}) {
+  const look = variant === "section" ? "store-note" : variant === "fine" ? "store-note-inline" : "hint";
+  const style = space({ mt, flush });
   return (
-    <As id={id} role={role} className="hint" style={flush ? { margin: 0 } : undefined}>
+    <As id={id} role={role} aria-busy={busy || undefined} className={mono ? `mono ${look}` : look} style={Object.keys(style).length ? style : undefined}>
       {children}
     </As>
   );

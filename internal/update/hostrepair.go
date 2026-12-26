@@ -169,6 +169,7 @@ func (m *Manager) RequestHostRepair(ctx context.Context, by string, ids []string
 		return Status{}, err
 	}
 	req := ApplyRequest{Action: ActionHostRepair, Items: ids, RequestedBy: by, RequestedAt: m.opts.Now().UTC()}
+	handled := false
 	if sock := m.helperSocket(); roothelper.Available(sock) {
 		resp, err := roothelper.NewClient(sock).Call(ctx, OpUpdateHostRepair, "", HostRepairHelperArgs{
 			Role:        "hub",
@@ -178,15 +179,33 @@ func (m *Manager) RequestHostRepair(ctx context.Context, by string, ids []string
 		if err != nil {
 			return Status{}, err
 		}
-		if !resp.OK {
-			return Status{}, fmt.Errorf("%s: %s", resp.Code, resp.Message)
+		if handled, err = HostRepairTaken(resp); err != nil {
+			return Status{}, err
 		}
-	} else if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
-		return Status{}, err
+	}
+	if !handled {
+		if err := WriteRequest(m.opts.ApplyDir, req); err != nil {
+			return Status{}, err
+		}
 	}
 	m.audit(ctx, by, EventHostRepairRequested, "host", fmt.Sprintf("%d items", len(ids)))
 	m.opts.Log.Info("host repair requested", "items", ids, "by", by)
 	return m.Status(ctx)
+}
+
+// HostRepairTaken reads the unified root helper's answer to
+// update.host-repair. It reports false, with no error, when the caller has to
+// leave the request for the update helper instead: the node has not turned
+// privileged_actions on, or the running helper predates the operation. The
+// Repair button of an existing installation then keeps working (#1011).
+func HostRepairTaken(resp roothelper.Response) (bool, error) {
+	switch {
+	case resp.OK:
+		return true, nil
+	case resp.Code == roothelper.CodeRefused, resp.Code == roothelper.CodeUnknownOperation:
+		return false, nil
+	}
+	return false, fmt.Errorf("%s: %s", resp.Code, resp.Message)
 }
 
 // syncRepair records the helper's repair result in the audit log once.

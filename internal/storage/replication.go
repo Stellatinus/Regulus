@@ -42,6 +42,7 @@ const (
 const (
 	DefaultMaxLogBytes int64 = 64 << 20 // 64 MiB
 	DefaultMaxLogRows  int64 = 500_000
+	DefaultMaxLogAge         = 24 * time.Hour
 )
 
 // tableClasses is the single authoritative classification of every table in
@@ -65,6 +66,8 @@ var tableClasses = map[string]TableClass{
 	"automation_keep_state":     ClassReplicated,
 	"protection_states":         ClassReplicated,
 	"app_install_answers":       ClassReplicated,
+	"cluster_state":             ClassReplicated,
+	"cluster_nodes":             ClassReplicated,
 	"node_power":                ClassReplicated,
 	"enrollment_tokens":         ClassReplicated,
 	"password_resets":           ClassReplicated,
@@ -127,10 +130,13 @@ func (c TableClass) ShouldReplicate() bool {
 
 // LogBounds sets the maximum number of rows and total bytes kept in
 // replication_log before recording stops and resync_needed is set (ENG-6).
-// Zero values fall back to DefaultMaxLogRows and DefaultMaxLogBytes.
+// Zero values fall back to DefaultMaxLogRows, DefaultMaxLogBytes and
+// DefaultMaxLogAge.
 type LogBounds struct {
 	MaxRows  int64
 	MaxBytes int64
+	// MaxAge bounds how long an entry may wait for an acknowledgement.
+	MaxAge time.Duration
 }
 
 func (b LogBounds) effective() (rows, bytes int64) {
@@ -248,20 +254,17 @@ func RecordChange(ctx context.Context, tx *sql.Tx, opts RecordOptions, change Ch
 		return fmt.Errorf("measure replication log: %w", err)
 	}
 	if curRows+1 > maxRows || curBytes+entryBytes > maxBytes {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO replication_state (id, resync_needed, reason)
-			VALUES (1, 1, ?)
-			ON CONFLICT (id) DO UPDATE SET resync_needed = 1, reason = excluded.reason`,
-			"replication log cap reached",
-		); err != nil {
-			return fmt.Errorf("set resync_needed: %w", err)
-		}
-		return nil
+		return setResyncNeeded(ctx, tx, "replication log cap reached")
 	}
 
 	now := opts.Now
 	if now.IsZero() {
 		now = time.Now()
+	}
+	if old, err := logTooOld(ctx, tx, opts.Bounds, now); err != nil {
+		return err
+	} else if old {
+		return setResyncNeeded(ctx, tx, logAgeReason)
 	}
 	schemaVer := opts.SchemaVersion
 	if schemaVer <= 0 {
@@ -278,6 +281,60 @@ func RecordChange(ctx context.Context, tx *sql.Tx, opts RecordOptions, change Ch
 		return fmt.Errorf("insert replication log: %w", err)
 	}
 	return nil
+}
+
+const logAgeReason = "replication log entry older than the age bound"
+
+// execQuerier is what a transaction and a database both do.
+type execQuerier interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+func setResyncNeeded(ctx context.Context, q execQuerier, reason string) error {
+	if _, err := q.ExecContext(ctx, `
+		INSERT INTO replication_state (id, resync_needed, reason)
+		VALUES (1, 1, ?)
+		ON CONFLICT (id) DO UPDATE SET resync_needed = 1, reason = excluded.reason`,
+		reason,
+	); err != nil {
+		return fmt.Errorf("set resync_needed: %w", err)
+	}
+	return nil
+}
+
+// logTooOld reports whether the oldest entry of replication_log, which some
+// peer has not acknowledged (an acknowledged one is pruned), has waited longer
+// than the age bound.
+func logTooOld(ctx context.Context, q execQuerier, bounds LogBounds, now time.Time) (bool, error) {
+	maxAge := bounds.MaxAge
+	if maxAge <= 0 {
+		maxAge = DefaultMaxLogAge
+	}
+	var created string
+	err := q.QueryRowContext(ctx, `SELECT created_at FROM replication_log ORDER BY seq LIMIT 1`).Scan(&created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("read oldest replication entry: %w", err)
+	}
+	at, err := time.Parse(time.RFC3339, created)
+	if err != nil {
+		return false, fmt.Errorf("read oldest replication entry: %w", err)
+	}
+	return now.Sub(at) > maxAge, nil
+}
+
+// EnforceLogAge sets resync_needed when the oldest unacknowledged entry is
+// older than the age bound. RecordChange does the same on a write; this is for
+// a peer that comes back to a hub that has written nothing since.
+func EnforceLogAge(ctx context.Context, db *sql.DB, bounds LogBounds, now time.Time) error {
+	old, err := logTooOld(ctx, db, bounds, now)
+	if err != nil || !old {
+		return err
+	}
+	return setResyncNeeded(ctx, db, logAgeReason)
 }
 
 // ShouldRecordReplication reports whether tx should record changes to

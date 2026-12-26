@@ -3,6 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -261,12 +262,38 @@ func TestAnOlderAgentsPluginReportIsIgnored(t *testing.T) {
 	}
 }
 
-// Every signed-in user with servers.read sees the plugins, viewers included.
-func TestPluginsNeedServersRead(t *testing.T) {
+// The list of the plugins is for who manages them (#1266): the same people
+// the dashboard draws it for. servers.read alone, with a session or with a
+// token, is refused.
+func TestPluginsNeedPluginsManage(t *testing.T) {
 	h := startRemoteHub(t)
-	viewer := newAPI(t, h, auth.RoleViewer)
-	if rec := viewer.do("GET", "/api/plugins", nil); rec.Code != http.StatusOK {
-		t.Errorf("viewer: %d %s", rec.Code, rec.Body)
+	admin := newAPI(t, h, auth.RoleAdmin)
+	if rec := admin.do("GET", "/api/plugins", nil); rec.Code != http.StatusOK {
+		t.Errorf("admin: %d %s", rec.Code, rec.Body)
+	}
+	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
+		if rec := newAPI(t, startRemoteHub(t), role).do("GET", "/api/plugins", nil); rec.Code != http.StatusForbidden {
+			t.Errorf("%s: %d %s", role, rec.Code, rec.Body)
+		}
+	}
+	for perm, want := range map[string]int{auth.PermServersRead: http.StatusForbidden, auth.PermPluginsManage: http.StatusOK} {
+		rec := admin.do("POST", "/api/tokens", map[string]any{"name": perm, "permissions": []string{perm}})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("create token: %d %s", rec.Code, rec.Body)
+		}
+		var out struct {
+			Token string `json:"token"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest("GET", "/api/plugins", nil)
+		req.Header.Set("Authorization", "Bearer "+out.Token)
+		got := httptest.NewRecorder()
+		admin.handler.ServeHTTP(got, req)
+		if got.Code != want {
+			t.Errorf("token with %s: %d, want %d: %s", perm, got.Code, want, got.Body)
+		}
 	}
 	rec := get(t, NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Plugins: h, Auth: h.auth, Log: quiet()}), "/api/plugins")
 	if rec.Code != http.StatusUnauthorized {

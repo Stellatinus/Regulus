@@ -1,6 +1,6 @@
 import { type AppsApp } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, DialogActions, Hint, SettingRow, StatusBadge, Switch, Text } from "../components";
+import { Button, Card, CardGrid, DialogActions, Hint, SettingRow, StatusBadge, Switch, Text } from "../components";
 import { loadAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { portText } from "../AppsShared";
 
@@ -57,7 +57,7 @@ export function AppCards({
 }) {
   const t = useT();
   return (
-    <div className="apps-grid">
+    <CardGrid>
       {apps.map((a) => {
         const name = a.title || a.id;
         const label = (action: "start" | "stop" | "restart" | "remove" | "open" | "update") => t("apps.action.of", { action: t(`apps.action.${action}` as MessageKey), name });
@@ -149,6 +149,6 @@ export function AppCards({
           </Card>
         );
       })}
-    </div>
+    </CardGrid>
   );
 }
