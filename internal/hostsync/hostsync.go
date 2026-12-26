@@ -110,9 +110,9 @@ var (
 	smartAgentUnits = []string{"regulus-agent-smart.path", "regulus-agent-smart.service"}
 )
 
-// pluginUnits are the files of the plugin store's helper and the isolated
-// plugin template unit (#1125).
-var pluginUnits = []string{"regulus-plugin-apply.path", "regulus-plugin-apply.service", "regulus-plugin@.service"}
+// pluginUnits is the isolated plugin template unit (#1125); plugin install,
+// update, remove, repair and rollback run through the unified root helper (#1010).
+var pluginUnits = []string{"regulus-plugin@.service"}
 
 // helperUnits are the files of the unified Go root helper (#60, #1013).
 var helperUnits = []string{"regulus-helper.socket", "regulus-helper.service"}
@@ -326,13 +326,13 @@ func syncPlugins(ctx context.Context, o Options, sc scope, note func(string, ...
 			fail(rerr)
 		}
 	}
-	// Sync enables the helper whatever its state; a repair only the one it
-	// has just written (an enabled helper an administrator disabled stays so).
-	if (sc.all || wroteUnit) && o.Run(ctx, "systemctl", "is-enabled", "--quiet", "regulus-plugin-apply.path") != nil {
-		if eerr := o.Run(ctx, "systemctl", "enable", "--now", "regulus-plugin-apply.path"); eerr != nil {
-			fail(eerr)
+	// Retire the legacy path-unit helper on Sync (#1010): plugin operations now
+	// run through the unified root helper (regulus-helper.socket).
+	if sc.all && o.Run(ctx, "systemctl", "is-enabled", "--quiet", "regulus-plugin-apply.path") == nil {
+		if derr := o.Run(ctx, "systemctl", "disable", "--now", "regulus-plugin-apply.path"); derr != nil {
+			fail(derr)
 		} else {
-			note("enabled regulus-plugin-apply.path")
+			note("disabled legacy regulus-plugin-apply.path")
 		}
 	}
 	// The hub reads plugins_dir once, when it starts.

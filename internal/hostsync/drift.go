@@ -17,8 +17,6 @@ var hubUnits = []string{
 	"regulus-update.service",
 	"regulus-update-recover.service",
 	"regulus-update-confirm.service",
-	"regulus-plugin-apply.path",
-	"regulus-plugin-apply.service",
 	"regulus-apt.path",
 	"regulus-apt.service",
 	"regulus-power.path",

@@ -24,7 +24,7 @@ func TestCheckListsWhatAnOldInstallationLacks(t *testing.T) {
 	for _, id := range []string{
 		"unit:regulus-apps.path", "unit:regulus-apps.service",
 		"unit:regulus-power.path", "unit:regulus-apt.service",
-		"unit:regulus-plugin-apply.path",
+		"unit:regulus-helper.socket",
 		"dir:" + r.o.PluginsDir, "setting:plugins_dir",
 	} {
 		it, ok := got[id]
