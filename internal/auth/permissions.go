@@ -135,7 +135,7 @@ var catalogue = []Permission{
 	{PermCoreConfigure, "Change hub-wide settings and feature switches"},
 	{PermAutomationsRead, "See automation definitions and their run plan"},
 	{PermAutomationsManage, "Create, edit and delete automation drafts"},
-	{PermHubPromote, "Approve or cancel hub promotion requests and demote hubs"},
+	{PermHubPromote, "Approve or cancel hub promotion requests and demote hubs (not available yet)"},
 }
 
 // Permissions returns every permission the hub knows, in a stable order.

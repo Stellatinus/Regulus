@@ -18,6 +18,7 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 | `disk_health_interval` (`15m` to `24h`), `disk_health_retention` (days such as `3650d`, at least `30d`) | - | `REGULUS_DISK_HEALTH_INTERVAL`, `REGULUS_DISK_HEALTH_RETENTION` | `1h`, `3650d` |
 | `plugins_dir` | `--plugins-dir` | `REGULUS_PLUGINS_DIR` | empty: the hub runs no plugin |
 | `protection` (`true`, `false`) | - | - | `false`: the hub's own server does not detect the [protection managers](managers-and-apps.md#protection-759); a remote node has the same key in `agent.yaml` |
+| `accept_promotion_autonomously` (`agent.yaml` of a node) | - | - | `false`; **has no effect yet**: [promotion of a hub](hub-redundancy.md#13-promotion-and-demotion-flow-105) is not available |
 | `log.level` (`debug`, `info`, `warn`, `error`) | `--log-level` | `REGULUS_LOG_LEVEL` | `info` |
 | `log.format` (`text`, `json`) | `--log-format` | `REGULUS_LOG_FORMAT` | `text` |
 | `updates.check` (`true`, `false`) | - | `REGULUS_UPDATES_CHECK` | `true` |

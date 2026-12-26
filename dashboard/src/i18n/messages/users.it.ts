@@ -486,7 +486,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.automation_deleted": "automazione eliminata",
   "users.event.delegation_renewed": "certificato di delega dell'hub rinnovato",
   "users.event.delegation_revoked": "certificato di delega dell'hub revocato",
-  "users.perm.hub.promote": "Approvare o annullare le richieste di promozione dell'hub e retrocedere gli hub (richiede di nuovo la password)",
+  "users.perm.hub.promote": "Approvare o annullare le richieste di promozione dell'hub e retrocedere gli hub (non ancora disponibile; richiede di nuovo la password)",
   "users.event.hub_promote_requested": "promozione dell'hub richiesta",
   "users.event.hub_promote_approved": "promozione dell'hub approvata",
   "users.event.hub_promote_cancelled": "promozione dell'hub annullata",

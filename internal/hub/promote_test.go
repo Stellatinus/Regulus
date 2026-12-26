@@ -167,7 +167,8 @@ func TestPromoteManagerFlowAndSecurity(t *testing.T) {
 func TestPromoteExpiryAndRateLimit(t *testing.T) {
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	mgr := NewPromoteManager(PromoteHooks{
-		Now: func() time.Time { return now },
+		Now:       func() time.Time { return now },
+		ApplyRole: func(context.Context, string, noderole.Role, bool, string) error { return nil },
 	})
 	raw, hashHex, _ := NewPromotionToken()
 	if _, err := mgr.Request(context.Background(), "node-1", "alpha", hashHex, now.Add(time.Hour)); err != nil {
@@ -226,9 +227,40 @@ func TestPromoteHTTPRequiresPermAndStepUp(t *testing.T) {
 		t.Fatalf("without step-up status = %d (%s), want 403", rec.Code, rec.Body.String())
 	}
 
-	// GET /api/redundancy/promote succeeds for authenticated admin.
+	// The hub wires no role transition yet: it says so, even to an admin.
 	grec := admin.do(http.MethodGet, "/api/redundancy/promote", nil)
-	if grec.Code != http.StatusOK {
+	if grec.Code != http.StatusNotImplemented {
 		t.Fatalf("GET /api/redundancy/promote status = %d (%s)", grec.Code, grec.Body.String())
+	}
+}
+
+// Without a role transition wired, nothing is stored, consumed or audited.
+func TestPromoteUnavailableFailsClosed(t *testing.T) {
+	var audited int
+	mgr := NewPromoteManager(PromoteHooks{
+		Audit: func(context.Context, string, string, string, string) { audited++ },
+	})
+	ctx := context.Background()
+	raw, hashHex, err := NewPromotionToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.Request(ctx, "node-1", "alpha", hashHex, time.Time{}); !errors.Is(err, ErrPromotionUnavailable) {
+		t.Fatalf("Request err = %v", err)
+	}
+	mgr.NoteAutonomous("node-1", true)
+	if _, err := mgr.Approve(ctx, "admin", "127.0.0.1", PromoteApproveRequest{
+		AgentID: "node-1", Token: raw, Target: PromoteTargetRedundant, ConfirmName: "node-1",
+	}); !errors.Is(err, ErrPromotionUnavailable) {
+		t.Fatalf("Approve err = %v", err)
+	}
+	if _, err := mgr.Demote(ctx, "admin", DemoteRequest{AgentID: "node-1", ConfirmName: "node-1"}); !errors.Is(err, ErrPromotionUnavailable) {
+		t.Fatalf("Demote err = %v", err)
+	}
+	if err := mgr.Cancel(ctx, "admin", ""); !errors.Is(err, ErrPromotionUnavailable) {
+		t.Fatalf("Cancel err = %v", err)
+	}
+	if mgr.Status().Pending != nil || audited != 0 {
+		t.Fatalf("pending = %v, audited = %d", mgr.Status().Pending, audited)
 	}
 }

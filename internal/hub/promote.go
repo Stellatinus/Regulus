@@ -45,6 +45,9 @@ var (
 	ErrPromotionTokenInvalid = errors.New("invalid or expired promotion token")
 	ErrPromotionRateLimited  = errors.New("too many failed promotion token attempts")
 	ErrDemoteRefused         = errors.New("cannot demote node")
+	// ErrPromotionUnavailable answers every promotion action while no role
+	// transition is wired (PromoteHooks.ApplyRole is nil).
+	ErrPromotionUnavailable = errors.New("promotion and demotion of hubs are not available yet")
 )
 
 // NewPromotionToken generates a 192-bit single-use promotion token and its
@@ -76,12 +79,12 @@ type PendingPromotion struct {
 
 // PendingPromotionView is the public view of a pending promotion request.
 type PendingPromotionView struct {
-	AgentID            string    `json:"agent_id"`
-	AgentName          string    `json:"agent_name"`
-	RequestedAt        time.Time `json:"requested_at"`
-	ExpiresAt          time.Time `json:"expires_at"`
-	Autonomous         bool      `json:"autonomous"`
-	RequiresToken      bool      `json:"requires_token"`
+	AgentID       string    `json:"agent_id"`
+	AgentName     string    `json:"agent_name"`
+	RequestedAt   time.Time `json:"requested_at"`
+	ExpiresAt     time.Time `json:"expires_at"`
+	Autonomous    bool      `json:"autonomous"`
+	RequiresToken bool      `json:"requires_token"`
 }
 
 // PromotionStatus is returned by GET /api/redundancy/promote.
@@ -125,16 +128,22 @@ type DemoteResult struct {
 // PromoteHooks integrates the promotion flow with the node registry, auth rate
 // limiter, and role transition executor.
 type PromoteHooks struct {
-	Now          func() time.Time
-	Auth         *auth.Service
-	LookupNode   func(agentID string) (name string, role noderole.Role, online bool, ok bool)
-	CountHubs    func() int
-	ApplyRole    func(ctx context.Context, agentID string, target noderole.Role, transferData bool, oldHubRole string) error
-	Audit        func(ctx context.Context, actor, event, target, detail string)
+	Now        func() time.Time
+	Auth       *auth.Service
+	LookupNode func(agentID string) (name string, role noderole.Role, online bool, ok bool)
+	CountHubs  func() int
+	ApplyRole  func(ctx context.Context, agentID string, target noderole.Role, transferData bool, oldHubRole string) error
+	Audit      func(ctx context.Context, actor, event, target, detail string)
 }
 
 // PromoteManager coordinates node promotion requests, constant-time token
 // verification, autonomous opt-in facts, and demotions (#105).
+//
+// The flow is not finished. Without PromoteHooks.ApplyRole, which the hub does
+// not set, every action is refused with ErrPromotionUnavailable: nothing is
+// stored, no token is consumed and no success is audited (UX-2, SEC-1).
+// Pending requests live in memory only, so ApplyRole must not be wired before
+// they are kept in the shared database (NODE-6).
 type PromoteManager struct {
 	mu         sync.Mutex
 	hooks      PromoteHooks
@@ -153,6 +162,11 @@ func NewPromoteManager(hooks PromoteHooks) *PromoteManager {
 		autonomous: make(map[string]bool),
 		localFail:  make(map[string][]time.Time),
 	}
+}
+
+// Available reports whether a promotion or demotion can actually be applied.
+func (m *PromoteManager) Available() bool {
+	return m.hooks.ApplyRole != nil
 }
 
 func (m *PromoteManager) now() time.Time {
@@ -190,6 +204,9 @@ func (m *PromoteManager) IsAutonomous(agentID string) bool {
 // Request registers a candidate's pending promotion request (#105). Only one
 // pending request is allowed per group (ENG-6).
 func (m *PromoteManager) Request(ctx context.Context, agentID, agentName, tokenHash string, expiresAt time.Time) (PendingPromotion, error) {
+	if !m.Available() {
+		return PendingPromotion{}, ErrPromotionUnavailable
+	}
 	if agentID == "" || !isValidSHA256Hex(tokenHash) {
 		return PendingPromotion{}, fmt.Errorf("%w: agent_id and valid sha256 token_hash are required", ErrPromotionBadInput)
 	}
@@ -300,6 +317,9 @@ func (m *PromoteManager) beginAttempt(actor, remoteAddr string) (*auth.Attempt, 
 // Approve validates confirmation, token (unless autonomous), executes the chosen
 // promotion transition (T3 or T4), and audits the outcome (#105).
 func (m *PromoteManager) Approve(ctx context.Context, actor, remoteAddr string, req PromoteApproveRequest) (PromoteResult, error) {
+	if !m.Available() {
+		return PromoteResult{}, ErrPromotionUnavailable
+	}
 	if req.AgentID == "" {
 		return PromoteResult{}, fmt.Errorf("%w: agent_id is required", ErrPromotionBadInput)
 	}
@@ -393,11 +413,9 @@ func (m *PromoteManager) Approve(ctx context.Context, actor, remoteAddr string, 
 	}
 	m.mu.Unlock()
 
-	if m.hooks.ApplyRole != nil {
-		if err := m.hooks.ApplyRole(ctx, req.AgentID, targetRole, transferData, oldHubRole); err != nil {
-			m.recordAudit(ctx, actor, EventHubPromoteFailed, req.AgentID, "fields: target, apply_error")
-			return PromoteResult{}, err
-		}
+	if err := m.hooks.ApplyRole(ctx, req.AgentID, targetRole, transferData, oldHubRole); err != nil {
+		m.recordAudit(ctx, actor, EventHubPromoteFailed, req.AgentID, "fields: target, apply_error")
+		return PromoteResult{}, err
 	}
 
 	m.recordAudit(ctx, actor, EventHubPromoteApproved, req.AgentID, fmt.Sprintf("fields: target=%s, transition=%s, autonomous=%t", targetRole, transition, autonomous))
@@ -412,6 +430,9 @@ func (m *PromoteManager) Approve(ctx context.Context, actor, remoteAddr string, 
 
 // Cancel cancels a pending promotion request from the hub side (#105).
 func (m *PromoteManager) Cancel(ctx context.Context, actor, agentID string) error {
+	if !m.Available() {
+		return ErrPromotionUnavailable
+	}
 	m.mu.Lock()
 	m.expireLocked(m.now())
 	if m.pending == nil || (agentID != "" && m.pending.AgentID != agentID) {
@@ -427,11 +448,14 @@ func (m *PromoteManager) Cancel(ctx context.Context, actor, agentID string) erro
 
 // Demote demotes a redundant hub (T8) or active hub (T6) back to a plain agent (#105).
 func (m *PromoteManager) Demote(ctx context.Context, actor string, req DemoteRequest) (DemoteResult, error) {
+	if !m.Available() {
+		return DemoteResult{}, ErrPromotionUnavailable
+	}
 	if req.AgentID == "" {
 		return DemoteResult{}, fmt.Errorf("%w: agent_id is required", ErrPromotionBadInput)
 	}
 	nodeName := req.AgentID
-	var curRole noderole.Role = noderole.RoleHubRedundant
+	curRole := noderole.RoleHubRedundant
 	if m.hooks.LookupNode != nil {
 		name, role, _, ok := m.hooks.LookupNode(req.AgentID)
 		if !ok {
@@ -455,10 +479,8 @@ func (m *PromoteManager) Demote(ctx context.Context, actor string, req DemoteReq
 			return DemoteResult{}, fmt.Errorf("%w: cannot demote the last active hub", ErrDemoteRefused)
 		}
 	}
-	if m.hooks.ApplyRole != nil {
-		if err := m.hooks.ApplyRole(ctx, req.AgentID, noderole.RoleAgent, false, ""); err != nil {
-			return DemoteResult{}, err
-		}
+	if err := m.hooks.ApplyRole(ctx, req.AgentID, noderole.RoleAgent, false, ""); err != nil {
+		return DemoteResult{}, err
 	}
 	m.recordAudit(ctx, actor, EventHubDemoted, req.AgentID, fmt.Sprintf("fields: from=%s, transition=%s", curRole, transition))
 	return DemoteResult{
@@ -480,7 +502,7 @@ func isValidSHA256Hex(s string) bool {
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
 			return false
 		}
 	}
@@ -491,6 +513,10 @@ func promoteStatusHandler(m *PromoteManager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if m == nil {
 			writeJSONError(w, http.StatusNotFound, "promotion is not available")
+			return
+		}
+		if !m.Available() {
+			writeJSONError(w, http.StatusNotImplemented, ErrPromotionUnavailable.Error())
 			return
 		}
 		writeJSONBody(w, http.StatusOK, m.Status())
@@ -519,6 +545,8 @@ func promoteApproveHandler(m *PromoteManager) http.HandlerFunc {
 			writeJSONError(w, http.StatusUnauthorized, err.Error())
 		case errors.Is(err, ErrPromotionBadInput):
 			writeJSONError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrPromotionUnavailable):
+			writeJSONError(w, http.StatusNotImplemented, err.Error())
 		default:
 			writeJSONError(w, http.StatusInternalServerError, "cannot approve promotion")
 		}
@@ -545,6 +573,8 @@ func promoteCancelHandler(m *PromoteManager) http.HandlerFunc {
 			writeJSONBody(w, http.StatusOK, map[string]string{"status": "cancelled"})
 		case errors.Is(err, ErrPromotionNotFound):
 			writeJSONError(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrPromotionUnavailable):
+			writeJSONError(w, http.StatusNotImplemented, err.Error())
 		default:
 			writeJSONError(w, http.StatusInternalServerError, "cannot cancel promotion")
 		}
@@ -571,6 +601,8 @@ func promoteDemoteHandler(m *PromoteManager) http.HandlerFunc {
 			writeJSONError(w, http.StatusBadRequest, err.Error())
 		case errors.Is(err, ErrDemoteRefused):
 			writeJSONError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, ErrPromotionUnavailable):
+			writeJSONError(w, http.StatusNotImplemented, err.Error())
 		default:
 			writeJSONError(w, http.StatusInternalServerError, "cannot demote node")
 		}

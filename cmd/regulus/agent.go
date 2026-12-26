@@ -99,11 +99,11 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 	opts := agent.Options{
 		Version:                     version,
 		AcceptPromotionAutonomously: cfg.AcceptPromotionAutonomously,
-		ID:                  creds.AgentID,
-		Log:                 log,
-		SSHHandoffDir:       cfg.DataDir,
-		StateDir:            cfg.DataDir,
-		PinnedCAFingerprint: pki.Fingerprint(creds.CADER),
+		ID:                          creds.AgentID,
+		Log:                         log,
+		SSHHandoffDir:               cfg.DataDir,
+		StateDir:                    cfg.DataDir,
+		PinnedCAFingerprint:         pki.Fingerprint(creds.CADER),
 	}
 	// A renewed certificate and its new key become the ones on disk once the
 	// hub has accepted the agent with them (#653).
