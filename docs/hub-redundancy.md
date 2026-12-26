@@ -33,6 +33,8 @@ What does not exist in the code today: a list of hub addresses on the agent, the
 
 **Where it is stored:** the hub registry decides what a node is (NODE-3); the node keeps a small state record written atomically (last role told, `pure_hub`, the highest term it has seen, the ordered hub list, a journal of the transition in progress), mirrored in the hub database. A transition is prepared, committed in one atomic write, then announced; after a crash it is undone before the commit and completed after it. How each transition is triggered, what it needs, what is saved and who is told is the table in [the decision](decisions/redundancy/roles/0104-node-roles-and-state-machine.md#the-transitions).
 
+**What the registry holds today** ([#1248](https://github.com/Stellatinus/Regulus/issues/1248); tested in CI only): the hub database keeps the term and the ordered hub list (`cluster_state`) and the role and `pure_hub` of a node (`cluster_nodes`), replicated to a redundant hub, and tells them to agents in `Welcome` and, to agents that support it, in a later update. An active hub fills them from its state record at every start, so an existing installation, pure hubs included, needs no step (UPD-1), and again when a failover activates it; the stored term is never lowered (NODE-2). A redundant hub writes nothing before it is activated. The planned switch is not wired, so it publishes nothing yet.
+
 ```mermaid
 stateDiagram-v2
     direction LR
