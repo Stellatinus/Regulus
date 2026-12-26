@@ -317,7 +317,7 @@ func (h *Hub) powerOptions() agent.PowerOptions {
 // server's disks (#149): through the root helper regulus-smart.path, which the
 // package installs off until an administrator turns it on.
 func (h *Hub) smartOptions() agent.SmartOptions {
-	return agent.SmartOptions{Unit: "regulus-smart.path", Dir: smart.Dir(h.cfg.DataDir)}
+	return agent.SmartOptions{Unit: "regulus-smart.path", Dir: smart.Dir(h.cfg.DataDir), Role: "hub"}
 }
 
 func aptTime(ts *timestamppb.Timestamp) *time.Time {

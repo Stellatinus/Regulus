@@ -19,6 +19,7 @@ The hub reads, in increasing priority: defaults, a YAML file (`--config` or `REG
 | `plugins_dir` | `--plugins-dir` | `REGULUS_PLUGINS_DIR` | empty: the hub runs no plugin |
 | `protection` (`true`, `false`) | - | - | `false`: the hub's own server does not detect the [protection managers](managers-and-apps.md#protection-759); a remote node has the same key in `agent.yaml` |
 | `privileged_actions` (`true`, `false`) | - | - | `false`: the node's local opt-in to privileged operations of the unified root helper, such as host repair and restart and shut down ([node power](node-power.md)); a remote node has the same key in `agent.yaml`. Set it only as root on the node; while it is `false`, repair, restart and shut down are still asked through the path units of an existing installation. See below |
+| `smart` (`true`, `false`) | - | - | `false`: the node's local opt-in to reading [disk health](disk-health.md) through the unified root helper; an agent has the same key in `agent.yaml`. A server whose `regulus-smart.path` (`regulus-agent-smart.path`) is enabled keeps reading through it while this is `false` |
 | `log.level` (`debug`, `info`, `warn`, `error`) | `--log-level` | `REGULUS_LOG_LEVEL` | `info` |
 | `log.format` (`text`, `json`) | `--log-format` | `REGULUS_LOG_FORMAT` | `text` |
 | `updates.check` (`true`, `false`) | - | `REGULUS_UPDATES_CHECK` | `true` |

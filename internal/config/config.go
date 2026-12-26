@@ -108,8 +108,11 @@ type Config struct {
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
 	// PrivilegedActions is the node-local opt-in to privileged root-helper
-	// operations (host repair, apt, power, S.M.A.R.T., #1007); off by default (SEC-1, SEC-2).
+	// operations (host repair, apt, power, #1007); off by default (SEC-1, SEC-2).
 	PrivilegedActions bool `yaml:"privileged_actions"`
+	// Smart is the node-local opt-in to reading S.M.A.R.T. disk health
+	// through the unified root helper (#1012); off by default (SEC-1, SEC-2).
+	Smart bool `yaml:"smart"`
 }
 
 // FailoverConfig configures failure detection and Policy B activation on a
@@ -649,8 +652,11 @@ type Agent struct {
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
 	// PrivilegedActions is the node-local opt-in to privileged root-helper
-	// operations (host repair, apt, power, S.M.A.R.T., #1007); off by default (SEC-1, SEC-2).
+	// operations (host repair, apt, power, #1007); off by default (SEC-1, SEC-2).
 	PrivilegedActions bool `yaml:"privileged_actions"`
+	// Smart is the node-local opt-in to reading S.M.A.R.T. disk health
+	// through the unified root helper (#1012); off by default (SEC-1, SEC-2).
+	Smart bool `yaml:"smart"`
 	// EnrollOnly enrolls and exits without connecting. The installer uses it
 	// to enroll as the service user before the service starts. Command line
 	// only.

@@ -15,6 +15,9 @@ import (
 type Client struct {
 	SocketPath string
 	Timeout    time.Duration
+	// MaxResponseBytes bounds the answer read (ENG-6); zero is the size of a
+	// request, which an operation that returns data may exceed.
+	MaxResponseBytes int64
 }
 
 // NewClient returns a Client targeting socketPath (or DefaultSocketPath if empty).
@@ -79,16 +82,25 @@ func (c *Client) Call(ctx context.Context, op, id string, args any) (Response, e
 		_ = conn.SetDeadline(time.Now().Add(timeout))
 	}
 
-	return exchange(conn, payload)
+	limit := c.MaxResponseBytes
+	if limit <= 0 {
+		limit = maxRequestBytes
+	}
+	return exchangeUpTo(conn, payload, limit)
 }
 
-// exchange writes the request and reads the answer. The helper refuses an
+// exchange is exchangeUpTo with the default bound on the answer.
+func exchange(conn io.ReadWriter, payload []byte) (Response, error) {
+	return exchangeUpTo(conn, payload, maxRequestBytes)
+}
+
+// exchangeUpTo writes the request and reads the answer. The helper refuses an
 // unauthorised peer without reading its request and closes, so the write can
 // fail although the refusal is already waiting to be read: the answer wins over
 // the write error.
-func exchange(conn io.ReadWriter, payload []byte) (Response, error) {
+func exchangeUpTo(conn io.ReadWriter, payload []byte, limit int64) (Response, error) {
 	_, writeErr := conn.Write(payload)
-	line, err := bufio.NewReader(io.LimitReader(conn, maxRequestBytes)).ReadBytes('\n')
+	line, err := bufio.NewReader(io.LimitReader(conn, limit)).ReadBytes('\n')
 	var resp Response
 	if err == nil || len(line) > 0 {
 		if err = json.Unmarshal(line, &resp); err == nil {
