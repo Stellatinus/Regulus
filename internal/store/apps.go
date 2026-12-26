@@ -64,9 +64,43 @@ type IndexApp struct {
 	Description Text              `json:"description"`
 	Category    string            `json:"category"`
 	Suggested   bool              `json:"suggested"`
+	Integrated  bool              `json:"integrated,omitempty"`
 	Upstream    string            `json:"upstream"`
 	Homepage    string            `json:"homepage"`
+	Sheet       *AppSheet         `json:"sheet,omitempty"`
 	Versions    []IndexAppVersion `json:"versions"`
+}
+
+// AppSheet holds the store page metadata from catalog.yaml carried in the
+// signed index (#906).
+type AppSheet struct {
+	Tagline     Text             `json:"tagline,omitempty"`
+	Description Text             `json:"description,omitempty"`
+	Icon        string           `json:"icon,omitempty"`
+	Screenshots []AppScreenshot  `json:"screenshots,omitempty"`
+	Internet    *AppInternetInfo `json:"internet,omitempty"`
+	Access      *AppAccessInfo   `json:"access,omitempty"`
+}
+
+// AppScreenshot is a hub-fetched, SHA-256-verified screenshot reference (#906, SEC-8, SEC-13).
+type AppScreenshot struct {
+	URL     string `json:"url"`
+	SHA256  string `json:"sha256"`
+	Caption Text   `json:"caption,omitempty"`
+}
+
+// AppInternetInfo describes when and why an app needs internet access.
+type AppInternetInfo struct {
+	Needed bool `json:"needed"`
+	Reason Text `json:"reason,omitempty"`
+}
+
+// AppAccessInfo describes how an administrator uses the app (web, API, CLI).
+type AppAccessInfo struct {
+	WebPanel string `json:"web_panel,omitempty"`
+	API      string `json:"api,omitempty"`
+	APIDocs  string `json:"api_docs,omitempty"`
+	CLI      string `json:"cli,omitempty"`
 }
 
 // AppUpdatePolicy is the author's update confirmation policy for an app version
@@ -192,13 +226,33 @@ type AppJSON struct {
 	Description   Text               `json:"description"`
 	Category      string             `json:"category"`
 	Suggested     bool               `json:"suggested"`
+	Integrated    bool               `json:"integrated,omitempty"`
 	Upstream      string             `json:"upstream,omitempty"`
 	Homepage      string             `json:"homepage,omitempty"`
 	Source        string             `json:"source"`
+	Sheet         *AppSheetView      `json:"sheet,omitempty"`
 	Installed     *InstalledJSON     `json:"installed"`
 	Installations []InstalledAppNode `json:"installations"`
 	Latest        *string            `json:"latest"`
 	Versions      []AppVersionJSON   `json:"versions"`
+}
+
+// AppSheetView is the browser-safe app sheet returned by the hub API (#906, SEC-13).
+// Screenshots point only to the hub's own origin, never third-party URLs.
+type AppSheetView struct {
+	Tagline     Text                `json:"tagline,omitempty"`
+	Description Text                `json:"description,omitempty"`
+	Icon        string              `json:"icon,omitempty"`
+	Screenshots []AppScreenshotView `json:"screenshots,omitempty"`
+	Internet    *AppInternetInfo    `json:"internet,omitempty"`
+	Access      *AppAccessInfo      `json:"access,omitempty"`
+}
+
+// AppScreenshotView is a hub-origin screenshot entry (#906, SEC-13).
+type AppScreenshotView struct {
+	Index   int    `json:"index"`
+	Src     string `json:"src"`
+	Caption Text   `json:"caption,omitempty"`
 }
 
 // CheckAppVersion says whether this hub can run a version of an app, and why
@@ -266,8 +320,31 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 		sort.SliceStable(items, func(i, j int) bool { return items[i].v.Compare(items[j].v) > 0 })
 		aj := AppJSON{
 			ID: a.ID, Title: a.Title, Description: a.Description, Category: a.Category, Suggested: a.Suggested,
-			Upstream: a.Upstream, Homepage: a.Homepage, Source: source,
+			Integrated: a.Integrated, Upstream: a.Upstream, Homepage: a.Homepage, Source: source,
 			Installations: []InstalledAppNode{}, Versions: []AppVersionJSON{},
+		}
+		if a.Sheet != nil {
+			sv := &AppSheetView{
+				Tagline:     a.Sheet.Tagline,
+				Description: a.Sheet.Description,
+				Icon:        a.Sheet.Icon,
+				Internet:    a.Sheet.Internet,
+				Access:      a.Sheet.Access,
+			}
+			for idx, ss := range a.Sheet.Screenshots {
+				if idx >= MaxAppScreenshots {
+					break
+				}
+				if ss.SHA256 == "" || ss.URL == "" {
+					continue
+				}
+				sv.Screenshots = append(sv.Screenshots, AppScreenshotView{
+					Index:   idx,
+					Src:     fmt.Sprintf("/api/store/apps/%s/screenshots/%d", a.ID, idx),
+					Caption: ss.Caption,
+				})
+			}
+			aj.Sheet = sv
 		}
 		for _, it := range items {
 			aj.Versions = append(aj.Versions, it.dto)
@@ -509,4 +586,32 @@ func manifestOf(pkg []byte, id string) (string, error) {
 		}
 		return string(b), nil
 	}
+}
+
+// AppScreenshot looks up screenshot idx for app id from valid signed app indices (#906).
+func (s *Service) AppScreenshot(ctx context.Context, id string, idx int) (AppScreenshot, bool) {
+	if idx < 0 || idx >= MaxAppScreenshots {
+		return AppScreenshot{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.o.Now()
+	for _, src := range s.o.AppSources {
+		st := s.appState(ctx, src, now)
+		if !st.have || !now.Before(st.expires) {
+			continue
+		}
+		for _, a := range st.apps.Apps {
+			if a.ID != id || a.Sheet == nil {
+				continue
+			}
+			if idx < len(a.Sheet.Screenshots) {
+				ss := a.Sheet.Screenshots[idx]
+				if ss.URL != "" && ss.SHA256 != "" {
+					return ss, true
+				}
+			}
+		}
+	}
+	return AppScreenshot{}, false
 }

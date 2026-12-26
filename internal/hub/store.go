@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -129,6 +130,65 @@ func storeHandler(src StoreSource, in StoreInstaller) http.HandlerFunc {
 // *store.Service implements it.
 type StoreAppSource interface {
 	AppPackage(ctx context.Context, id, version string) (store.AppPackage, error)
+}
+
+// StoreAppScreenshots looks up verified screenshot metadata from signed app indices (#906).
+type StoreAppScreenshots interface {
+	AppScreenshot(ctx context.Context, id string, idx int) (store.AppScreenshot, bool)
+}
+
+// storeAppDetailHandler serves GET /api/store/apps/{id}: returns the single app
+// sheet from the signed index with hub-origin screenshot URLs only (#906, SEC-13).
+func storeAppDetailHandler(src StoreSource) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if src == nil {
+			writeJSONError(w, http.StatusNotFound, "app not found")
+			return
+		}
+		id := r.PathValue("id")
+		cat := src.Catalogue(r.Context())
+		for _, a := range cat.Apps {
+			if a.ID == id {
+				writeJSONBody(w, http.StatusOK, a)
+				return
+			}
+		}
+		writeJSONError(w, http.StatusNotFound, "app not found")
+	}
+}
+
+// storeAppScreenshotHandler serves GET /api/store/apps/{id}/screenshots/{index}:
+// fetches the screenshot on the hub, verifies its SHA-256 against the signed
+// index, and serves it from the hub's own origin (#906, SEC-8, SEC-13).
+func storeAppScreenshotHandler(ss StoreAppScreenshots, cache *store.ScreenshotCache) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if ss == nil || cache == nil {
+			http.NotFound(w, r)
+			return
+		}
+		id := r.PathValue("id")
+		idxStr := r.PathValue("index")
+		var idx int
+		if _, err := fmt.Sscanf(idxStr, "%d", &idx); err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		meta, ok := ss.AppScreenshot(r.Context(), id, idx)
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		vs, err := cache.Get(r.Context(), id, idx, meta)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", vs.ContentType)
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(vs.Data)
+	}
 }
 
 // storeAppInstallHandler serves POST /api/store/apps/{id}/install with the

@@ -3331,3 +3331,26 @@ export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
 export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
+export interface AppScreenshotView {
+  index: number;
+  src: string;
+  caption?: { en: string; it: string };
+}
+
+export interface AppSheetView {
+  tagline?: { en: string; it: string };
+  description?: { en: string; it: string };
+  icon?: string;
+  screenshots?: AppScreenshotView[];
+  internet?: { needed: boolean; reason?: { en: string; it: string } };
+  access?: { web_panel?: string; api?: string; api_docs?: string; cli?: string };
+}
+
+export const fetchStoreAppDetail = (id: string, signal?: AbortSignal) =>
+  request<{ id: string; integrated?: boolean; sheet?: AppSheetView }>(
+    "GET",
+    `/api/store/apps/${encodeURIComponent(id)}`,
+    undefined,
+    signal,
+  );
+
