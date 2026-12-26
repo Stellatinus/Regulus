@@ -355,9 +355,6 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
 	h.agents.pairReplication = h.pairReplication
-	h.appSettings = NewMemoryAppSettingsStore(func(ctx context.Context, actor, event, target, detail string) {
-		h.auth.Record(ctx, actor, event, target, detail)
-	})
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)
@@ -917,7 +914,8 @@ type Deps struct {
 	// lifecycle on the hub's machine. May be nil: those routes then answer
 	// that apps are not available.
 	Apps AppsNodes
-	// AppSettings serves GET/PUT /api/apps/{id}/settings (#897).
+	// AppSettings serves GET/PUT /api/apps/{id}/settings (#897). No hub sets
+	// it yet: while nil the routes answer that the settings are not available.
 	AppSettings AppSettingsStore
 	// Automations serves /api/automations (#1167, #1168).
 	Automations      AutomationStore

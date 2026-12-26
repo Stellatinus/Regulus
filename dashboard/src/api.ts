@@ -214,6 +214,9 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "app_settings_unavailable",
+  "port_conflict",
+  "invalid_setting",
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",

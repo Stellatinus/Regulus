@@ -88,3 +88,27 @@ func TestAppSettingsFlowSecretsPortsAndRecreate(t *testing.T) {
 		t.Fatal("expected app_settings_changed audit entry")
 	}
 }
+
+// No hub wires a settings store yet: both routes refuse, and nothing is
+// audited for a change that did not happen.
+func TestAppSettingsNotAvailableYet(t *testing.T) {
+	h := startRemoteHub(t)
+	admin := newAPI(t, h, auth.RoleAdmin)
+	for _, rec := range []*httptest.ResponseRecorder{
+		admin.do(http.MethodGet, "/api/apps/ntfy/settings", nil),
+		admin.do(http.MethodPut, "/api/apps/ntfy/settings", map[string]any{"values": map[string]string{"api_key": "a-secret"}}),
+	} {
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), codeAppSettingsUnavailable) {
+			t.Fatalf("settings = %d %s, want 503 %s", rec.Code, rec.Body, codeAppSettingsUnavailable)
+		}
+	}
+	entries, err := h.auth.Audit(context.Background(), 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.Event == EventAppSettingsChanged {
+			t.Fatal("a refused change was audited")
+		}
+	}
+}

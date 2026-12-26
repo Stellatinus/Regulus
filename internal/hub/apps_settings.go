@@ -14,6 +14,19 @@ import (
 	"github.com/CodexCircle/Regulus/internal/auth"
 )
 
+// Settings of installed apps (#897) are not available yet: no hub wires an
+// AppSettingsStore, so both routes answer 503 app_settings_unavailable and
+// nothing is read, changed or audited.
+
+// Codes of the answers of the app settings routes.
+const (
+	codeAppSettingsUnavailable = "app_settings_unavailable"
+	codeAppPortConflict        = "port_conflict"
+	codeAppSettingInvalid      = "invalid_setting"
+)
+
+const appSettingsNotYet = "app settings are not available yet"
+
 // Audit event for installed app settings changes (#897, SEC-12).
 // Records only field names, never values or secrets.
 const EventAppSettingsChanged = "app_settings_changed"
@@ -56,7 +69,10 @@ type AppSettingsStore interface {
 }
 
 // MemoryAppSettingsStore is a thread-safe, port-conflict-checking store for
-// installed app settings (#897).
+// installed app settings (#897). The hub does not use it: it keeps its state
+// only in memory, applies nothing to an app and drops secret values, so it
+// only exercises the rules in tests. A store the hub wires must keep settings
+// in the database (NODE-6), seal secrets (SEC-6) and apply them to the app.
 type MemoryAppSettingsStore struct {
 	mu    sync.Mutex
 	apps  map[string]AppSettingsView
@@ -207,7 +223,7 @@ func (s *MemoryAppSettingsStore) ApplySettings(ctx context.Context, actor, node,
 func appsSettingsGetHandler(st AppSettingsStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if st == nil {
-			writeJSONError(w, http.StatusNotFound, "app settings are not available")
+			writeJSONErrorCode(w, http.StatusServiceUnavailable, appSettingsNotYet, codeAppSettingsUnavailable)
 			return
 		}
 		v, err := st.GetSettings(r.Context(), appsNode(r), r.PathValue("id"))
@@ -226,7 +242,7 @@ func appsSettingsGetHandler(st AppSettingsStore) http.HandlerFunc {
 func appsSettingsPutHandler(st AppSettingsStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if st == nil {
-			writeJSONError(w, http.StatusNotFound, "app settings are not available")
+			writeJSONErrorCode(w, http.StatusServiceUnavailable, appSettingsNotYet, codeAppSettingsUnavailable)
 			return
 		}
 		var req struct {
@@ -244,9 +260,9 @@ func appsSettingsPutHandler(st AppSettingsStore) http.HandlerFunc {
 		case errors.Is(err, ErrAppSettingsNotFound):
 			writeJSONError(w, http.StatusNotFound, err.Error())
 		case errors.Is(err, ErrAppPortConflict):
-			writeJSONErrorCode(w, http.StatusConflict, err.Error(), "port_conflict")
+			writeJSONErrorCode(w, http.StatusConflict, err.Error(), codeAppPortConflict)
 		case errors.Is(err, ErrAppSettingsInvalid):
-			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), "invalid_setting")
+			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), codeAppSettingInvalid)
 		default:
 			writeJSONError(w, http.StatusInternalServerError, "cannot apply app settings")
 		}
