@@ -327,6 +327,7 @@ For a reading map of the biggest files, see [code-map.md](code-map.md).
 | `internal/storage` | SQLite and PostgreSQL backends, migrations, `Check`; `storagetest` opens a test database on either |
 | `internal/auth` | local accounts, roles, sessions, two-factor, reset, and the HTTP login endpoints |
 | `internal/pki` | the hub's certificate authority, agent keys, fingerprint pinning |
+| `internal/publicnet` | reading an address that comes from outside (image registries, app screenshots): public addresses only, https redirects, timeout |
 | `internal/fleet` | enrollment tokens, the registry of remote agents, revocation |
 | `internal/hub` | the hub: HTTP server and API, agent service, live stream, rollout |
 | `internal/update` | finding releases, the download cache and its checks, installing with a rollback (hub and agent) |

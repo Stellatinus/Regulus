@@ -2883,22 +2883,21 @@ paths:
   /api/plugins:
     get:
       x-regulus-permission:
-        - servers.read
+        - plugins.manage
       x-regulus-step-up: false
       x-regulus-tokens: true
       tags: [plugins]
-      summary: The state of the plugins of the hub and of the agents (needs servers.read)
+      summary: The state of the plugins of the hub (needs plugins.manage)
       description: |
         `hub` is the hub's own plugins (`plugins_dir`, role `hub`); `enabled` is
-        false when the hub has no plugins directory. `agents` lists the connected
-        agents that report a plugins directory, ordered by id, with what they
-        last reported (every metrics interval). Agents without one, the built-in
-        agent, agents admitted only to be updated and agents older than this
-        report are not listed. The lists are empty, never null. A directory in
-        the plugins directory that is not a usable plugin (a missing or invalid
-        `plugin.yaml`, a name that is not the id, a symbolic link) is listed with
-        the state `invalid`, its directory name as `id`, an empty `version` and
-        the reason in `last_error`. See docs/plugins/runtime.md for the states.
+        false when the hub has no plugins directory. The list is empty, never
+        null. A directory in the plugins directory that is not a usable plugin
+        (a missing or invalid `plugin.yaml`, a name that is not the id, a
+        symbolic link) is listed with the state `invalid`, its directory name as
+        `id`, an empty `version` and the reason in `last_error`. Plugins run on
+        hubs only, so there is no list of the agents' plugins. Needed
+        `servers.read` until #1266: a token or a role without `plugins.manage`
+        is now refused. See docs/plugins/runtime.md for the states.
       responses:
         "200":
           description: The plugins.
@@ -3122,6 +3121,49 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/settings:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Settings of an installed app (needs apps.manage); not available yet
+      description: |
+        Not available yet (#897): no hub keeps or applies app settings, so every request answers
+        503 `app_settings_unavailable`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: "Always, for now: app_settings_unavailable.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    put:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [apps]
+      summary: Change the settings of an installed app (needs apps.manage); not available yet
+      description: |
+        Not available yet (#897): every request answers 503 `app_settings_unavailable`; nothing is
+        read from the body, changed or audited.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { $ref: "#/components/parameters/AppsNode" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                values: { type: object, additionalProperties: { type: string } }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { description: "Always, for now: app_settings_unavailable.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/apps/runtimes:
     get:
       x-regulus-permission:
@@ -3596,6 +3638,60 @@ paths:
                       at: { type: string, format: date-time }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/store/apps/{id}:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: One app of the store with its sheet (needs apps.manage)
+      description: |
+        The same object as an entry of `apps` in `GET /api/store`, from the
+        signed index: `sheet` (tagline, description, license, https links,
+        screenshots), `internet`, `access`, `requirements` and, per version,
+        `instructions` and `companions`; a part the index does not give is
+        absent. A screenshot has `available: true` and a `src` on this hub only
+        when the index gives its SHA-256, otherwise `available: false`. At most
+        6 screenshots are listed; `screenshots_total` counts those of the index
+        and `screenshots_truncated` says that some are left out.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The app.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: No source offers the app. }
+  /api/store/apps/{id}/screenshots/{index}:
+    get:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: A screenshot of a store app, served by the hub (needs apps.manage)
+      description: |
+        The hub downloads the image from the upstream project (public https
+        addresses only, at most 2 MiB), checks it against the SHA-256 of the
+        signed index and serves a PNG, JPEG or WebP from its own origin. Every
+        failure answers 404.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0, maximum: 5 } }
+      responses:
+        "200":
+          description: The image.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { description: The screenshot is not available. }
   /api/store/apps/{id}/install:
     post:
       x-regulus-permission:
@@ -6741,6 +6837,18 @@ components:
           type: object
           nullable: true
           description: The InventorySnapshot in the protobuf JSON form.
+        security_facts:
+          type: object
+          description: |
+            Security facts the connected agent reported; they are not part of
+            the snapshot. Absent for a server that is not connected, an older
+            agent and a machine without apt: not reported.
+          properties:
+            unattended_upgrades:
+              type: boolean
+              description: |
+                unattended-upgrades installs updates by itself. Absent when the
+                agent could not tell.
     Error:
       type: object
       required: [error]
@@ -7046,7 +7154,7 @@ components:
             - type: "null"
     Plugins:
       type: object
-      required: [hub, agents]
+      required: [hub]
       properties:
         hub:
           type: object
@@ -7194,6 +7302,13 @@ components:
           type: string
           description: Why it last stopped, failed or cannot run. Absent while it runs normally.
         since: { type: string, format: date-time, description: "When it entered this state" }
+        memory_bytes:
+          type: integer
+          format: int64
+          description: |
+            Resident memory of the plugin's process when the list was read.
+            Absent when not known (no process, not running or not readable),
+            never 0.
     Agent:
       type: object
       required: [id, version, status, connected_at, last_heartbeat, metrics_at, uptime_seconds]
@@ -7427,7 +7542,14 @@ components:
         wwn: { type: string, description: WWN, EUI-64 or NGUID as lowercase hexadecimal; empty when the drive reports none. }
         transport: { type: string }
         size_bytes: { type: integer }
-        virtual: { type: boolean }
+        virtual:
+          type: boolean
+          description: |
+            The server's system says the disk is a hypervisor's. It does not
+            depend on `identifiable`: a virtual disk with a world-wide name is
+            identified and virtual. Every agent that reports disks sends it
+            (an agent older than disk identity sends no disks), so false never
+            stands for "not reported".
         present: { type: boolean }
         first_seen: { type: string, format: date-time }
         last_seen: { type: string, format: date-time }
@@ -7487,6 +7609,25 @@ components:
               tx_bytes: { type: integer }
               rx_bytes_per_sec: { type: [number, "null"] }
               tx_bytes_per_sec: { type: [number, "null"] }
+        gpus:
+          type: array
+          description: The dedicated GPUs. Absent when there is none or none was read.
+          items:
+            type: object
+            required: [name, vendor, usage_percent, vram_total_bytes, vram_used_bytes]
+            properties:
+              name: { type: string }
+              vendor: { type: string, example: nvidia }
+              usage_percent: { type: number }
+              vram_total_bytes: { type: integer }
+              vram_used_bytes: { type: integer }
+        gpus_reported:
+          type: boolean
+          description: |
+            True when the agent looked for dedicated GPUs and got an answer, so
+            no `gpus` means the machine has none. Absent from an older agent, in
+            a container and when a driver did not answer: not reported, not "no
+            GPU".
         unavailable:
           type: array
           items: { type: string, example: memory }

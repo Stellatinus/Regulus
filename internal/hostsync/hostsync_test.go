@@ -109,7 +109,7 @@ func TestAnOldInstallationGetsTheHelper(t *testing.T) {
 	if st, _ := os.Stat(r.o.EnvFile); st.Mode().Perm() != 0o640 {
 		t.Errorf("the environment file's mode changed to %v", st.Mode().Perm())
 	}
-	for _, want := range []string{"systemctl daemon-reload", "systemctl enable --now regulus-plugin-apply.path", "systemctl try-restart regulus.service"} {
+	for _, want := range []string{"systemctl daemon-reload", "systemctl enable --now regulus-helper.socket", "systemctl try-restart regulus.service"} {
 		if !r.called(want) {
 			t.Errorf("did not run %q (ran %v)", want, r.calls)
 		}
@@ -153,7 +153,7 @@ func TestAnOldInstallationGetsTheHelper(t *testing.T) {
 			t.Errorf("the disk health helper must stay off, ran %q", c)
 		}
 	}
-	if len(changes) != 22 { // the units (3), the two directories, plugins_dir, the helper, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them, the disk health units (2), the unified root helper units (2) and enabling socket
+	if len(changes) != 19 { // regulus-plugin@.service (1), the two directories, plugins_dir, the restart, the apt units (2) and enabling them, the power units (2) and enabling them, the apps units (2) and enabling them, the disk health units (2), the unified root helper units (2) and enabling socket
 		t.Errorf("changes = %v", changes)
 	}
 }
@@ -273,7 +273,7 @@ func TestAFailureDoesNotStopTheOtherSteps(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no bus") {
 		t.Fatalf("the failure was not returned: %v", err)
 	}
-	if !r.called("systemctl enable --now regulus-plugin-apply.path") || len(changes) == 0 {
+	if !r.called("systemctl enable --now regulus-helper.socket") || len(changes) == 0 {
 		t.Errorf("the steps after the failure did not run: %v %v", changes, r.calls)
 	}
 }

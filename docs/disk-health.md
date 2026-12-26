@@ -4,23 +4,18 @@ Part of the inventory epic (#147), after the disk identity of [Disks](disks.md) 
 
 ## Reading S.M.A.R.T. needs root, so it is off until an administrator allows it
 
-Most drives answer S.M.A.R.T. only to root (an ioctl on the device node), and the agent runs as an unprivileged user. Regulus does **not** give the agent the privilege. It uses a **fixed-operation root helper**, like the power and the apt helpers ([Node power](node-power.md)):
+Most drives answer S.M.A.R.T. only to root (an ioctl on the device node), and the agent runs as an unprivileged user. Regulus does **not** give the agent the privilege. A root helper with a **fixed operation** reads the disks:
 
-- the agent writes `request.json` with the single operation `smart.read` in `<data dir>/smart-read/` (`/var/lib/regulus-agent/smart-read` on an agent, `/var/lib/regulus/smart-read` for the hub's own server);
-- a systemd path unit starts `regulus smart-read` as root, which lists the disks itself from `/sys/block` (only names like `sda`, `vda`, `xvda`, `hda`, `nvme0n1`; at most 64; no partition, loop, RAM or device-mapper device), runs `smartctl --json=c --all --nocheck=standby /dev/<name>` for each, from a fixed path (`/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl`, `/usr/local/sbin/smartctl`), with a fixed `PATH`, `LC_ALL=C`, 30 seconds a disk, at most 512 KiB of output a disk and 8 MiB in all, and writes the raw output to `result.json`;
-- the agent, unprivileged again, **parses** the output (`internal/smart`): root never parses anything a drive sent.
+- the agent asks the unified root helper (`regulus root-helper`, a local socket) for `disk.smart_read`, which runs where the node's configuration has `smart: true`;
+- where that helper is not there, refuses (no `smart: true`) or is an older one that does not know the operation, the agent writes `request.json` with the single operation `smart.read` in `<data dir>/smart-read/` (`/var/lib/regulus-agent/smart-read` on an agent, `/var/lib/regulus/smart-read` for the hub's own server) and a systemd path unit, if enabled, starts `regulus smart-read` as root;
+- either way root lists the disks itself from `/sys/block` (only names like `sda`, `vda`, `xvda`, `hda`, `nvme0n1`; at most 64; no partition, loop, RAM or device-mapper device), runs `smartctl --json=c --xall --nocheck=standby /dev/<name>` for each, from a fixed path (`/usr/sbin/smartctl`, `/usr/bin/smartctl`, `/sbin/smartctl`, `/usr/local/sbin/smartctl`), with a fixed `PATH`, `LC_ALL=C`, 30 seconds a disk, at most 512 KiB of output a disk and 8 MiB in all;
+- the agent, unprivileged, **parses** the output (`internal/smart`): root never parses anything a drive sent.
 
-The request names no device, no option and no path; the helper refuses any other operation. Its unit is sandboxed (`ProtectSystem=strict`, `PrivateNetwork`, `PrivateTmp`, `ProtectHome`, `NoNewPrivileges`, `CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_OVERRIDE`, `DevicePolicy=closed` with `DeviceAllow` for disk devices only, `MemoryDenyWriteExecute`, `SystemCallFilter=@system-service`, writes only to its own directory).
+The request names no device, no option and no path; the helper refuses any other operation. The service of the path unit is sandboxed (`ProtectSystem=strict`, `PrivateNetwork`, `PrivateTmp`, `ProtectHome`, `NoNewPrivileges`, `CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN CAP_DAC_OVERRIDE`, `DevicePolicy=closed` with `DeviceAllow` for disk devices only, `MemoryDenyWriteExecute`, `SystemCallFilter=@system-service`, writes only to its own directory).
 
-**The units are installed, and are off.** The package, `install.sh` and `regulus host-sync` put them on the machine but do not enable them. To allow the reading on a server:
+**Reading is off until an administrator turns it on** on each server: install smartmontools (`sudo apt install smartmontools`), then add `smart: true` to `/etc/regulus/agent.yaml` (a server with an agent) or `/etc/regulus/config.yaml` (the hub's own server) ([Configuration](configuration.md)).
 
-```sh
-sudo apt install smartmontools                          # smartctl
-sudo systemctl enable --now regulus-agent-smart.path    # a server with an agent
-sudo systemctl enable --now regulus-smart.path          # the hub's own server
-```
-
-`systemctl disable --now` takes it back. Until then the server reports its disks' identity and size only.
+A server turned on the earlier way keeps working after an update: the package, `install.sh` and `regulus host-sync` install the path units **without enabling them**, and where `regulus-agent-smart.path` (`regulus-smart.path` on the hub's server) was enabled it is still used. `systemctl disable --now` takes that back. Until either is on, the server reports its disks' identity and size only.
 
 ## What a server reports
 
@@ -30,7 +25,7 @@ The agent reads every **15 minutes** (and once after it starts) and sends a `Sma
 |---|---|---|
 | `ok` | the helper ran | the disks |
 | `no_helper` | the unit file is not on the machine | run `sudo regulus host-sync` |
-| `not_granted` | the request was not picked up within 20 seconds: the path unit is not enabled | the `systemctl enable` command above |
+| `not_granted` | neither `smart: true` nor the path unit is on | how to turn it on |
 | `smartctl_missing` | the helper found no `smartctl` | install smartmontools |
 | `helper_failed` | the helper failed or its answer could not be read | the message |
 | `not_reported` | the hub has nothing: an agent older than #149, or one that has not sent it yet | "does not report disk health", never "healthy" |

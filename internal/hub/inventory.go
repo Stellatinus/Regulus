@@ -94,6 +94,15 @@ type InventoryBody struct {
 	// Snapshot is the InventorySnapshot in the protobuf JSON form (field names
 	// as in the .proto, 64-bit numbers as strings); null when none is stored.
 	Snapshot json.RawMessage `json:"snapshot"`
+	// SecurityFacts is absent when the server's agent is not connected or
+	// reported none. It is not part of the stored snapshot.
+	SecurityFacts *SecurityFactsBody `json:"security_facts,omitempty"`
+}
+
+// SecurityFactsBody is what the agent reported of the security of its server
+// (#721). A fact that is not there was not reported.
+type SecurityFactsBody struct {
+	UnattendedUpgrades *bool `json:"unattended_upgrades,omitempty"`
 }
 
 // InventoryControl is what the HTTP API needs for the inventory. *Hub
@@ -259,6 +268,9 @@ func (h *Hub) inventoryBody(ctx context.Context, agentID string, rec *inventoryR
 		b.State = InventoryNotReported
 		if info.Inventory.Reported {
 			b.State, b.CanRefresh = InventoryReported, true
+		}
+		if f := info.SecurityFacts; f != nil {
+			b.SecurityFacts = &SecurityFactsBody{UnattendedUpgrades: f.UnattendedUpgrades}
 		}
 	}
 	if rec == nil {

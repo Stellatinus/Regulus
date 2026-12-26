@@ -98,7 +98,7 @@ A plugin does not have to be written in Go. It must:
 
 ## Checklist for a new internal plugin
 
-- [ ] **Prefer UI-only when no backend process is needed (#603):** a UI-only plugin (`components.ui` only) costs **0 MB** of hub RAM, whereas a Go plugin program adds **~11 MB RSS** (measured `11.1 MB RSS`, `10.8 MB` binary on `linux/amd64`) and triggers a warning flag on `small` hubs.
+- [ ] **Prefer UI-only when no backend process is needed (#603):** a UI-only plugin (`components.ui` only) costs **0 MB** of hub RAM, whereas a Go plugin program adds **~11 MB RSS** (measured `11.1 MB RSS`, `10.8 MB` binary on `linux/amd64`) (not measured on `arm64` or with real work). The **Plugins** page shows each running plugin's memory.
 - [ ] `plugins/<id>/plugin.yaml`, with the directory named after the id (see [Manifest](manifest.md)).
 - [ ] The constants in the program match the manifest. A test that reads the manifest and compares is cheap.
 - [ ] `requires` names the Regulus releases you tested with, and `api` is the current plugin API.
@@ -107,3 +107,4 @@ A plugin does not have to be written in Go. It must:
 - [ ] It handles `SIGTERM`, and the processes it starts are in its process group (the default), so they stop with it.
 - [ ] Its output is useful in the agent's log, without secrets.
 - [ ] The package comment says what it does and what it does not (CI's linter asks for one).
+- [ ] It does not rely on notifications: the host does not deliver them yet (#717, [`notifications`](manifest.md#notifications-717)).

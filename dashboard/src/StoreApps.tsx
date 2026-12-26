@@ -96,17 +96,23 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
       <div className="ws-section-head">
         <span className="ws-section-title">{t("store.apps.title")}</span>
       </div>
-      <p className="store-note-inline">{t("store.apps.sub")}</p>
-      {!canInstall && <p className="store-note">{t("store.apps.noPermission", { permission: APPS_PERMISSION })}</p>}
+      <Hint variant="fine">{t("store.apps.sub")}</Hint>
+      {!canInstall && <Hint variant="section">{t("store.apps.noPermission", { permission: APPS_PERMISSION })}</Hint>}
       {working && (
-        <p role="status" aria-busy="true" className="store-note">
+        <Hint variant="section" role="status" busy>
           {t(working.kind === "update" ? "store.apps.updateWorking" : "store.apps.working", { name: title(working.app) })}
-        </p>
+        </Hint>
       )}
       {!working && notice && (
-        <p role={notice.kind === "error" ? "alert" : "status"} className={notice.kind === "error" ? "offline-banner" : "store-note"}>
-          {notice.text}
-        </p>
+        notice.kind === "error" ? (
+          <p role="alert" className="offline-banner">
+            {notice.text}
+          </p>
+        ) : (
+          <Hint variant="section" role="status">
+            {notice.text}
+          </Hint>
+        )
       )}
       <ul className="catalog-grid">
         {apps.map((a) => {
@@ -309,7 +315,7 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
             ))}
           </ul>
         ) : (
-          <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
+          <Hint variant="fine">{t("store.apps.confirmNone")}</Hint>
         )}
       </div>
       <div className="prereq-block">
@@ -323,12 +329,12 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
             ))}
           </div>
         ) : (
-          <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
+          <Hint variant="fine">{t("store.apps.confirmNone")}</Hint>
         )}
       </div>
       <div className="prereq-block">
         <span className="prereq-label" id="store-app-target">{t("store.apps.target.label")}</span>
-        {!targets && <p role="status" className="store-note-inline">{t("store.apps.target.loading")}</p>}
+        {!targets && <Hint variant="fine" role="status">{t("store.apps.target.loading")}</Hint>}
         {targets && (
           <ul className="plain" role="radiogroup" aria-labelledby="store-app-target">
             {targets.map((x) => (
@@ -389,7 +395,7 @@ function AppUpdateConfirm({
             ))}
           </ul>
         ) : (
-          <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
+          <Hint variant="fine">{t("store.apps.confirmNone")}</Hint>
         )}
       </div>
       <div className="prereq-block">
@@ -403,7 +409,7 @@ function AppUpdateConfirm({
             ))}
           </div>
         ) : (
-          <p className="store-note-inline">{t("store.apps.confirmNone")}</p>
+          <Hint variant="fine">{t("store.apps.confirmNone")}</Hint>
         )}
       </div>
       {outdated.length > 1 && (

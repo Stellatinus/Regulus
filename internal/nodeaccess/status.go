@@ -89,7 +89,7 @@ func Status(ctx context.Context, h Host, opts Options) State {
 	}
 	sudo := "without sudo"
 	if st.Sudo {
-		sudo = "with sudo without a password"
+		sudo = "with a sudo rule in " + SudoersPath
 	}
 	if len(st.Problems) == 0 {
 		st.Reason = fmt.Sprintf("on: the account %s logs in with a key only, %s, through sshd on port %d", Username, sudo, st.Port)

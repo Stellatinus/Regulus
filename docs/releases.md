@@ -17,12 +17,15 @@ sha256sum --check --ignore-missing checksums.txt
 
 ## Which release can update to which
 
-A server verifies the signature of a release with the signing identity that was current when its own binary was built (`update.Repository`). The repository moved between organizations twice in the alpha series, so:
+A server verifies the signature of a release with the signing identity that was current when its own binary was built (`update.Repository`). The repository moved from the organization CodexCircle to `Stellatinus/Regulus` during the alpha series, so who signed a release and whom its binary trusts are not the same for every release:
 
-| Installed | Signed as | Can update itself (hub or agent, from the dashboard) to |
-|---|---|---|
-| `v0.1.0-alpha.1`, `v0.2.0-alpha.1` | the former repository (organization CodexCircle) | **nothing newer**: it refuses `v0.3.0-alpha.1` and later (the Updates page and the rollout say the signature is not valid for `Stellatinus/Regulus`) |
-| `v0.3.0-alpha.1` and later | `Stellatinus/Regulus` | every later release signed as `Stellatinus/Regulus` |
+| Installed | Its own release is signed as | It accepts releases signed as | Can update itself (hub or agent, from the dashboard) to |
+|---|---|---|---|
+| `v0.1.0-alpha.1` | `CodexCircle/Regulus` | `CodexCircle/Regulus` | **nothing newer**: every later release is signed as `Stellatinus/Regulus`, which it refuses (the Updates page and the rollout say the signature is not valid) |
+| `v0.2.0-alpha.1` | `Stellatinus/Regulus` | `CodexCircle/Regulus` | **nothing newer**: the same refusal |
+| `v0.3.0-alpha.1` and later | `Stellatinus/Regulus` | `Stellatinus/Regulus` | every later release signed as `Stellatinus/Regulus` |
+
+The second column is what the certificate in each release's `checksums.txt.sigstore.json` names (read on 2026-12-26 from the 28 published releases that carry one: only `v0.1.0-alpha.1` names `CodexCircle/Regulus`; the signatures of `v0.1.0-alpha.1`, `v0.2.0-alpha.1` and `v0.3.0-alpha.1` were also verified against these identities). To verify a download of `v0.1.0-alpha.1` by hand, use `CodexCircle/Regulus` in the command above.
 
 A hub of `v0.2.0-alpha.1` is in the same position as an agent of it: its own update fails the same way, because both use the same check. The way out is by hand, once per server: run the installer of the new release (`install.sh --version VERSION`, see [Updates](updates.md#after-the-move-of-the-repository)), which keeps the data and, for an agent, its certificate. A rollout that includes such an agent fails for it with the signature message and stops there; the hub does not hide those servers from the list, because the version number is the only thing it knows about them.
 

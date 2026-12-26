@@ -41,16 +41,16 @@ func TestUnitDriftSaysWhatAnUpdateLeftBehind(t *testing.T) {
 		"regulus.service":                "new service",
 		"regulus-update.path":            "same path",
 		"regulus-update.service":         "new update service",
-		"regulus-plugin-apply.path":      "plugin path",
+		"regulus-apt.path":               "apt path",
 		"regulus-agent.service":          "agent: not looked at",
 		"regulus-update-recover.service": "recover",
 	})
 	put(t, pkg, "regulus.service", "old service")
 	put(t, pkg, "regulus-update.path", "same path")
 	put(t, pkg, "regulus-update.service", "old update service")
-	// regulus-plugin-apply.path and regulus-update-recover.service: not installed.
+	// regulus-apt.path and regulus-update-recover.service: not installed.
 	got := UnitDrift(o)
-	want := Drift{Differ: []string{"regulus-update.service", "regulus.service"}, Missing: []string{"regulus-plugin-apply.path", "regulus-update-recover.service"}}
+	want := Drift{Differ: []string{"regulus-update.service", "regulus.service"}, Missing: []string{"regulus-apt.path", "regulus-update-recover.service"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("drift = %+v, want %+v", got, want)
 	}

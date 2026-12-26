@@ -1,10 +1,9 @@
 # Plugin operations on the unified root helper (#466)
 
-- **Status:** partly done
+- **Status:** accepted (#466, #1010)
 - **Issues:** #466, #1010
-- **Date:** 2026-12-24
-- **Principles:** ARCH-3, ARCH-4, ARCH-6, SEC-8, UPD-1, ENG-1
-- **Contradicts:** ARCH-3: `regulus plugin-apply` and its units are still there beside the one root helper, for installations without its socket (#1010)
+- **Date:** 2026-12-24 (updated 2026-12-26)
+- **Principles:** ARCH-3, ARCH-4, ARCH-6, ECO-2, SEC-8, UPD-1, ENG-1
 
 `plugin.install`, `plugin.remove`, `plugin.repair` and `plugin.rollback` are named operations of `regulus root-helper`. They run the same `store.Applier` as `plugin-apply` ([The store backend, install, update and remove](2026-11-26-store-backend-install-update-remove.md)).
 

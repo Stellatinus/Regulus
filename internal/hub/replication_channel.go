@@ -427,6 +427,10 @@ func (s replicationServer) PullLog(ctx context.Context, req *agentv1.PullLogRequ
 	if limit <= 0 || limit > MaxPullLogEntries {
 		limit = MaxPullLogEntries
 	}
+	// After the ack, so that what this pull acknowledges does not count.
+	if err := storage.EnforceLogAge(ctx, s.hub.db, storage.LogBounds{}, now); err != nil {
+		return nil, status.Errorf(codes.Internal, "check replication log age: %v", err)
+	}
 	st, err := storage.ReadReplicationStatus(ctx, s.hub.db)
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "read replication status: %v", err)

@@ -183,6 +183,11 @@ func (h *Hub) SetPureHub(ctx context.Context, pure bool) (PureHubSwitchResult, e
 	if _, err := stStore.ApplyHubState(next.Role, next.PureHub, next.Term, next.Hubs); err != nil {
 		return PureHubSwitchResult{}, err
 	}
+	if h.cluster != nil {
+		if err := h.SetNodeClusterRole(ctx, BuiltinAgentID, next.Role, next.PureHub); err != nil {
+			return PureHubSwitchResult{}, err
+		}
+	}
 	return PureHubSwitchResult{PureHub: next.PureHub}, nil
 }
 

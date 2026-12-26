@@ -7,6 +7,10 @@
 //     there is, smart.read (WriteRequest); systemd starts `regulus smart-read`
 //     as root when the file exists, but only on a machine where the
 //     administrator turned the helper on: its path unit is installed off.
+//   - The same read is disk.smart_read on the unified root helper
+//     (helper_ops.go), behind the node's `smart` opt-in; the agent tries it
+//     first and leaves the request file when it refuses or does not know it
+//     (#1012).
 //   - Helper (helper.go) is the root half. It takes no device name, path or
 //     command from the request: it lists the disks itself from /sys/block,
 //     keeps only names of a closed pattern (sda, nvme0n1, vda, ...), and runs

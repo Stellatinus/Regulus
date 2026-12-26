@@ -71,6 +71,13 @@ The hub address changes with a hub. **What Regulus guarantees** (maintainer): a 
 - A hub that is down cannot redirect; there the DNS name is what works, and the guide says so (UX-2: the page does not promise a redirect it cannot give).
 - The dashboard texts are in English and Italian (UX-1). Work: [#1093](https://github.com/Stellatinus/Regulus/issues/1093).
 
+**Chosen while writing the hub's side** (#1093; SEC-3, SEC-6, ENG-1, ENG-5, ENG-6):
+
+- The announcement's addresses are the ones agents dial (`host:port`), which a browser cannot use. The redirect goes to the first announced address written as `https://host[:port]`, with no user, path or query; without one nothing is redirected, and nothing is derived from the other addresses. Whoever signs the announcement must list the dashboard address **after** the agents' one, because agents keep the first. **This convention is for the maintainer to confirm** before the announcements are produced.
+- A verified announcement is kept in `fenced-announcement.json` in the hub's data directory and verified again at start, against the time it was accepted, so that neither a restart nor the later expiry of a certificate lifts the fence. The hub writes the file itself: nothing for `regulus host-sync` (UPD-1).
+- **Nothing delivers the announcement to a running hub yet.** `AcceptSwitchAnnouncement` is the entry point for #1089 and #1094; until they call it, no hub is fenced this way.
+- The fence covers the HTTP port only; stopping the other writes of an old hub is #1089.
+
 ## 6. Replacement without data (clean start)
 
 Maintainer: **a new CA and a guided re-enrolment, with an explicit warning**. A clean start is **a different group** (0107, section 3): the agents' pin does not match, so they refuse it and must be enrolled again; the old group's users, settings, history and audit log are **not** carried.

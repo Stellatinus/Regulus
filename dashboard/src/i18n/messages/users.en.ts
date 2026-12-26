@@ -478,4 +478,5 @@ export const users = {
   "users.event.hub_promote_cancelled": "hub promotion cancelled",
   "users.event.hub_promote_failed": "hub promotion failed",
   "users.event.hub_demoted": "hub demoted to agent",
+  "users.event.app_settings_changed": "app settings changed",
 } as const;

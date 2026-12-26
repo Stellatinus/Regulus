@@ -772,10 +772,23 @@ message Heartbeat {
   // Absent from an older agent, which the hub reads as "not reported".
   repeated ManagerState managers = 10;
 
+  // The security facts that no other message carries (#721). Sent only when
+  // they changed since the last ones the hub has, and again after every
+  // connection. Absent from an older agent and on a machine without apt, which
+  // the hub reads as "not reported". Added in protocol 1 without a new version.
+  SecurityFacts security_facts = 11;
+
   // Whether this node locally opted in to autonomous promotion (#105, SEC-2,
   // NODE-3). Reported as a fact by the node; never writable from the hub.
   // Absent from an older agent, which defaults to false.
-  bool accept_promotion_autonomously = 11;
+  bool accept_promotion_autonomously = 12;
+}
+
+// SecurityFacts are facts about the security of a node; each one is unset when
+// the agent could not tell, never false or zero.
+message SecurityFacts {
+  // unattended-upgrades installs updates by itself on this machine (#1115).
+  optional bool unattended_upgrades = 1;
 }
 
 // ManagerState reports the detected backend and status of one system manager
@@ -975,6 +988,13 @@ message MetricsReport {
   // Dedicated GPUs reported by the agent (#1205). Empty on systems without a
   // dedicated GPU or from an older agent (UPD-2). Integrated GPUs are excluded.
   repeated GpuMetrics gpus = 15;
+  // The agent looked for dedicated GPUs and every source answered (#1278): gpus
+  // is then complete, and empty means the machine has none. False from an agent
+  // older than this field, from one that does not look (in a container, or on a
+  // system without /proc) and when a driver did not answer: the hub then says
+  // "not reported", never "no GPU" (UPD-2). Added in protocol 1 without a new
+  // version.
+  bool gpus_reported = 16;
   // The report was collected while the agent had no session (or was sent just
   // before a session was lost) and is sent again after the agent reconnected
   // (#334). The hub stores it in the persistent history under collected_at
@@ -1014,7 +1034,9 @@ message PhysicalDisk {
   // "sata", "sas", "nvme", "usb", "virtio", "scsi" or empty when unknown.
   string transport = 8;
   // The system says the disk is a virtual one (a hypervisor's disk). Such a
-  // disk usually has a made-up or missing serial.
+  // disk usually has a made-up or missing serial. It is part of
+  // disk_identity_version 1: every agent that sends a PhysicalDisk fills it, so
+  // false is an answer (an older agent sends no disks at all).
   bool virtual = 9;
 }
 

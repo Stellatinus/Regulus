@@ -492,4 +492,5 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.hub_promote_cancelled": "promozione dell'hub annullata",
   "users.event.hub_promote_failed": "promozione dell'hub non riuscita",
   "users.event.hub_demoted": "hub retrocesso ad agente",
+  "users.event.app_settings_changed": "impostazioni dell'app modificate",
 };

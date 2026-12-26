@@ -1,11 +1,10 @@
 # System packages (apt): observe, then three fixed operations (#451)
 
-- **Status:** partly superseded
+- **Status:** accepted (updated for unified root helper in #1007)
 - **Superseded by:** [Apt: the package `regulus`, chosen packages and live progress](0683-apt-package-regulus-chosen-packages-live-progress.md), for "no request carries a package name": `apt.upgrade_selected` carries the names chosen (#711, 2026-12-09)
-- **Issues:** #451
-- **Date:** 2026-12-02 (first in git history)
+- **Issues:** #451, #1007
+- **Date:** 2026-12-02 (updated 2026-12-26)
 - **Principles:** ARCH-4, ARCH-3, SEC-2, UPD-8, UPD-2, ARCH-8, ENG-1
-- **Contradicts:** ARCH-3 and SEC-2, a path-unit helper of its own and no local opt-in (being rewritten in #1007)
 - **Moved from:** `docs/decisions.md`, "System packages (apt): observe, then three fixed operations (#451)" (#990)
 
 **Decided by the maintainer (2026-12-02), built in #451.** The Updates page manages two kinds of software per server: Regulus Mesh and the operating system's packages through apt. What was chosen, and why:

@@ -1,10 +1,9 @@
 # The store backend, install, update and remove (2026-11-26)
 
 - **Status:** decided
-- **Issues:** none named in the heading (see the text)
-- **Date:** 2026-11-26
-- **Principles:** ARCH-4, SEC-8, SEC-4, SEC-5, ECO-5, ECO-2, UPD-1
-- **Contradicts:** ARCH-3: `regulus plugin-apply` and its units are a privileged helper of their own, not the one root helper (being rewritten in #1010)
+- **Issues:** #1010
+- **Date:** 2026-11-26 (updated 2026-12-26)
+- **Principles:** ARCH-3, ARCH-4, SEC-8, SEC-4, SEC-5, ECO-5, ECO-2, UPD-1
 - **Moved from:** `docs/decisions.md`, "The store backend, install, update and remove (2026-11-26)" (#990)
 
 `store.Installer` (the hub) and `store.Applier` (the root helper, `regulus plugin-apply`) install, update and remove plugins; `POST /api/store/plugins/{id}/install|update` and `DELETE /api/store/plugins/{id}` replace the 501 stub. Rollback, pinning and the requirements between plugins were added later ([Rollback, pinning and requirements (#517, #518)](0517-plugin-rollback-pin-requirements.md)); the automatic mode is still later. Choices made, open to correction:

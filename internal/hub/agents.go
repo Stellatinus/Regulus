@@ -95,6 +95,10 @@ type AgentInfo struct {
 	Apt *agentv1.AptState
 	// AptAt is when the hub received it.
 	AptAt time.Time
+	// SecurityFacts are the security facts the agent reported on this
+	// connection (Heartbeat.security_facts, #1115); nil until it reports them,
+	// which is also what an older agent and a machine without apt look like.
+	SecurityFacts *agentv1.SecurityFacts
 	// AptProgress is the last progress of an apt operation the agent reported
 	// (Heartbeat.apt_progress, #871), and AptProgressAt when the hub received
 	// it; nil from an agent that does not report each package.
@@ -563,6 +567,9 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		s.storeSSHReportLocked(sess, p.Heartbeat.GetSshAccess())
 		if apState != nil {
 			sess.info.Apt, sess.info.AptAt = apState, now
+		}
+		if f := p.Heartbeat.GetSecurityFacts(); f != nil && !sess.info.UpdateOnly {
+			sess.info.SecurityFacts = f
 		}
 		if pr := p.Heartbeat.GetAptProgress(); pr != nil && !sess.info.UpdateOnly && sanitizeAptProgress(pr) {
 			sess.info.AptProgress, sess.info.AptProgressAt = pr, now

@@ -118,7 +118,7 @@ export function InventoryPart({ agentId }: { agentId: string }) {
               {section === "hardware" && <HardwareView snap={snap} />}
               {section === "drivers" && <DriversView snap={snap} />}
               {section === "users" && <UsersView snap={snap} />}
-              {section === "config" && <ConfigView snap={snap} />}
+              {section === "config" && <ConfigView snap={snap} facts={inv.security_facts} />}
             </PanelBoundary>
           </>
         )}
@@ -348,8 +348,9 @@ function UsersView({ snap }: { snap: InventorySnapshot }) {
   );
 }
 
-function ConfigView({ snap }: { snap: InventorySnapshot }) {
+function ConfigView({ snap, facts }: { snap: InventorySnapshot; facts: Inventory["security_facts"] }) {
   const t = useT();
+  const unattended = facts?.unattended_upgrades;
   const c = snap.config ?? {};
   const [pkgFilter, setPkgFilter] = useState("");
   const failed = (c.services ?? []).filter((s) => s.active === "failed");
@@ -362,6 +363,10 @@ function ConfigView({ snap }: { snap: InventorySnapshot }) {
           {
             name: t("servers.inventory.pending"),
             value: c.pending_reported ? t("servers.inventory.pendingValue", { count: c.pending_updates ?? 0, security: c.pending_security ?? 0 }) + (c.reboot_required ? ` · ${t("servers.inventory.reboot")}` : "") : t("servers.inventory.pendingUnknown"),
+          },
+          {
+            name: t("servers.inventory.unattended"),
+            value: unattended === undefined ? t("servers.inventory.unattendedUnknown") : t(unattended ? "servers.inventory.unattendedOn" : "servers.inventory.unattendedOff"),
           },
           { name: t("servers.inventory.firewall"), value: c.firewall ? `${c.firewall.tool ?? "-"} · ${c.firewall.state ?? "-"} · ${t("servers.inventory.rulesNeedGrant")}` : "-" },
           { name: t("servers.inventory.failedServices"), value: failed.length ? failed.map((s) => s.name).join(", ") : t("servers.inventory.noneFailed") },

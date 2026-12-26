@@ -89,7 +89,7 @@ A migration **expands** the schema and an older program refuses a newer schema (
 
 ## 7. Limits
 
-Everything the channel carries is bounded (ENG-6): the size of a batch, the entries per second and the snapshot rate (so a small hub is not starved), and the size of the log (proposal: 64 MiB or 24 hours of entries, whichever first). **When the log is full** it does not evict entries still waiting and it does not refuse the hub's writes: it stops recording, the state becomes `resync-needed` with the reason, and the redundant hub takes a snapshot when it can. A snapshot never holds the active hub's writes. What replication costs on a Raspberry Pi Zero 2 W is **not measured**.
+Everything the channel carries is bounded (ENG-6): the size of a batch, the entries per second and the snapshot rate (so a small hub is not starved), and the size of the log (proposal: 64 MiB or 24 hours of entries, whichever first). **When the log is full** it does not evict entries still waiting and it does not refuse the hub's writes: it stops recording, the state becomes `resync-needed` with the reason, and the redundant hub takes a snapshot when it can. A snapshot never holds the active hub's writes. The age is the oldest unacknowledged entry's, checked at every recorded write and every pull of the log (#1247). What replication costs on a Raspberry Pi Zero 2 W is **not measured**.
 
 ## Open for the maintainer
 
