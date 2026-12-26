@@ -7,9 +7,11 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -153,5 +155,33 @@ func TestOOBThreatTableAndFlow(t *testing.T) {
 	}
 	if len(executed) != 1 {
 		t.Fatalf("executed = %v, want 1 command", executed)
+	}
+}
+
+// Without a transport and command execution wired, nothing is linked or kept.
+func TestOOBUnavailableFailsClosed(t *testing.T) {
+	h := startRemoteHub(t)
+	api := newAPI(t, h, auth.RoleAdmin)
+	// The manager the hub itself builds.
+	api.handler = NewHandler(Deps{UI: fstest.MapFS{}, Log: quiet(), Auth: h.auth, OOB: h.oob})
+	for _, m := range []string{"GET", "POST", "DELETE"} {
+		var body any
+		if m != "GET" {
+			body = map[string]any{}
+		}
+		rec := api.do(m, "/api/account/oob/link", body)
+		// State changes ask for step-up first.
+		if rec.Code != 501 && (m == "GET" || rec.Code != 403) {
+			t.Fatalf("%s: %d %s", m, rec.Code, rec.Body)
+		}
+	}
+
+	oob := NewOOBManager(OOBHooks{})
+	if _, _, err := oob.StartLink(auth.User{ID: 1, Username: "admin"}); !errors.Is(err, ErrOOBUnavailable) {
+		t.Fatalf("StartLink err = %v", err)
+	}
+	res := oob.HandleMessage(context.Background(), "424242", "/link CODE")
+	if res.Linked || res.Accepted || res.RefusalReason == "" {
+		t.Fatalf("HandleMessage = %+v", res)
 	}
 }

@@ -4550,6 +4550,44 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/account/oob/link:
+    get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Out-of-band account link status (not available yet)
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: the out-of-band channel is not available yet. Nothing is changed." }
+    post:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Start linking an out-of-band account (not available yet)
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: the out-of-band channel is not available yet. Nothing is changed." }
+    delete:
+      x-regulus-permission: []
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Unlink the out-of-band account (not available yet)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                revoke_sessions: { type: boolean }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: the out-of-band channel is not available yet. Nothing is changed." }
   /api/account/password:
     post:
       x-regulus-permission: []

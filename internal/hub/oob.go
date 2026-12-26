@@ -41,6 +41,9 @@ var (
 	ErrOOBWrongTerm     = errors.New("wrong hub id or term")
 	ErrOOBInvalidTOTP   = errors.New("invalid or replayed TOTP code")
 	ErrOOBConfirmNeeded = errors.New("second TOTP confirmation required")
+	// ErrOOBUnavailable answers everything while no transport, hub identity,
+	// term or command execution is wired.
+	ErrOOBUnavailable = errors.New("the out-of-band channel is not available yet")
 )
 
 type oobPendingLink struct {
@@ -67,26 +70,32 @@ type oobLinkedAccount struct {
 
 // OOBHooks connects OOBManager to auth, hub identity/term, and command execution.
 type OOBHooks struct {
-	Now        func() time.Time
-	Auth       *auth.Service
-	HubID      func() string
-	Term       func() uint64
-	Execute    func(ctx context.Context, actor, cmd, hubID string, term uint64) (string, error)
-	Audit      func(ctx context.Context, actor, event, target, detail string)
+	Now     func() time.Time
+	Auth    *auth.Service
+	HubID   func() string
+	Term    func() uint64
+	Execute func(ctx context.Context, actor, cmd, hubID string, term uint64) (string, error)
+	Audit   func(ctx context.Context, actor, event, target, detail string)
 }
 
 // OOBResult is returned by HandleMessage for tests and transport adapters.
 type OOBResult struct {
-	Ignored          bool   `json:"ignored,omitempty"`
-	Linked           bool   `json:"linked,omitempty"`
-	Accepted         bool   `json:"accepted,omitempty"`
-	NeedsConfirm     bool   `json:"needs_confirm,omitempty"`
-	Reply            string `json:"reply,omitempty"`
-	RefusalReason    string `json:"refusal_reason,omitempty"`
+	Ignored       bool   `json:"ignored,omitempty"`
+	Linked        bool   `json:"linked,omitempty"`
+	Accepted      bool   `json:"accepted,omitempty"`
+	NeedsConfirm  bool   `json:"needs_confirm,omitempty"`
+	Reply         string `json:"reply,omitempty"`
+	RefusalReason string `json:"refusal_reason,omitempty"`
 }
 
 // OOBManager handles Telegram out-of-band account linking, allowlisting,
 // replay-protected TOTP verification, second confirmation, and audit (#1151).
+//
+// The channel is not finished: no transport exists. Unless OOBHooks.HubID, Term
+// and Execute are all set, which the hub does not do, it refuses with
+// ErrOOBUnavailable and keeps nothing (UX-2, SEC-1). Links are held in memory
+// only, so it must not be enabled before they are in the shared database
+// (NODE-6).
 type OOBManager struct {
 	mu              sync.Mutex
 	hooks           OOBHooks
@@ -116,11 +125,19 @@ func NewOOBManager(hooks OOBHooks) *OOBManager {
 
 func (m *OOBManager) now() time.Time { return m.hooks.Now() }
 
+// Available reports whether commands can be checked and executed.
+func (m *OOBManager) Available() bool {
+	return m.hooks.HubID != nil && m.hooks.Term != nil && m.hooks.Execute != nil
+}
+
 func (m *OOBManager) UnlinkedDropped() int64 { return m.unlinkedDropped.Load() }
 func (m *OOBManager) UnknownCommands() int64 { return m.unknownCommands.Load() }
 
 // StartLink generates a one-time linking code for user (requires step-up at HTTP layer).
 func (m *OOBManager) StartLink(user auth.User) (string, time.Time, error) {
+	if !m.Available() {
+		return "", time.Time{}, ErrOOBUnavailable
+	}
 	var b [10]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", time.Time{}, err
@@ -176,6 +193,9 @@ func (m *OOBManager) Unlink(ctx context.Context, user auth.User, revokeSessions 
 
 // HandleMessage processes an incoming Telegram message with verified numeric senderID.
 func (m *OOBManager) HandleMessage(ctx context.Context, senderID, text string) OOBResult {
+	if !m.Available() {
+		return OOBResult{Ignored: true, RefusalReason: ErrOOBUnavailable.Error()}
+	}
 	senderID = strings.TrimSpace(senderID)
 	if !isNumericSenderID(senderID) {
 		m.unlinkedDropped.Add(1)
@@ -259,14 +279,8 @@ func (m *OOBManager) HandleMessage(ctx context.Context, senderID, text string) O
 	}
 
 	// Hub ID and term check.
-	curHubID := ""
-	if m.hooks.HubID != nil {
-		curHubID = m.hooks.HubID()
-	}
-	var curTerm uint64
-	if m.hooks.Term != nil {
-		curTerm = m.hooks.Term()
-	}
+	curHubID := m.hooks.HubID()
+	curTerm := m.hooks.Term()
 	if (curHubID != "" && hubID != curHubID) || term != curTerm {
 		if att != nil {
 			att.Failed()
@@ -336,14 +350,10 @@ func (m *OOBManager) HandleMessage(ctx context.Context, senderID, text string) O
 		att.Succeeded()
 	}
 
-	reply := "ok"
-	if m.hooks.Execute != nil {
-		var execErr error
-		reply, execErr = m.hooks.Execute(ctx, acc.Username, cmd, hubID, term)
-		if execErr != nil {
-			m.recordAudit(ctx, acc.Username, EventOOBCommandRefused, cmd, "reason: execute_failed")
-			return OOBResult{RefusalReason: execErr.Error()}
-		}
+	reply, execErr := m.hooks.Execute(ctx, acc.Username, cmd, hubID, term)
+	if execErr != nil {
+		m.recordAudit(ctx, acc.Username, EventOOBCommandRefused, cmd, "reason: execute_failed")
+		return OOBResult{RefusalReason: execErr.Error()}
 	}
 
 	m.recordAudit(ctx, acc.Username, EventOOBCommandAccepted, cmd, fmt.Sprintf("fields: hub_id=%s, term=%d", hubID, term))
@@ -413,6 +423,10 @@ func oobLinkStatusHandler(m *OOBManager) http.HandlerFunc {
 			writeJSONError(w, http.StatusNotFound, "out-of-band linking is not available")
 			return
 		}
+		if !m.Available() {
+			writeJSONError(w, http.StatusNotImplemented, ErrOOBUnavailable.Error())
+			return
+		}
 		user, _ := auth.UserFrom(r.Context())
 		linked, senderID := m.LinkStatus(user.ID)
 		writeJSONBody(w, http.StatusOK, map[string]any{
@@ -426,6 +440,10 @@ func oobLinkStartHandler(m *OOBManager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if m == nil {
 			writeJSONError(w, http.StatusNotFound, "out-of-band linking is not available")
+			return
+		}
+		if !m.Available() {
+			writeJSONError(w, http.StatusNotImplemented, ErrOOBUnavailable.Error())
 			return
 		}
 		user, _ := auth.UserFrom(r.Context())
@@ -445,6 +463,10 @@ func oobUnlinkHandler(m *OOBManager) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if m == nil {
 			writeJSONError(w, http.StatusNotFound, "out-of-band linking is not available")
+			return
+		}
+		if !m.Available() {
+			writeJSONError(w, http.StatusNotImplemented, ErrOOBUnavailable.Error())
 			return
 		}
 		var req struct {
