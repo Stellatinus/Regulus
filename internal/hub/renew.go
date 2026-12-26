@@ -52,3 +52,37 @@ func (s *agentServer) PairReplication(ctx context.Context, req *agentv1.PairRepl
 	}
 	return s.pairReplication(ctx, req)
 }
+
+// RequestPromotion registers a candidate's pending promotion request (#105).
+func (s *agentServer) RequestPromotion(ctx context.Context, req *agentv1.RequestPromotionRequest) (*agentv1.RequestPromotionResponse, error) {
+	who, ok := identityFrom(ctx)
+	if !ok || s.promote == nil {
+		return nil, status.Error(codes.FailedPrecondition, "promotion requests are not available")
+	}
+	var exp = req.GetExpiresAt().AsTime()
+	if !req.GetExpiresAt().IsValid() {
+		exp = s.promote.now().Add(MaxPromotionTTL)
+	}
+	p, err := s.promote.Request(ctx, who.ID, "", req.GetTokenHash(), exp)
+	if err != nil {
+		return &agentv1.RequestPromotionResponse{
+			Accepted: false,
+			Reason:   err.Error(),
+		}, nil
+	}
+	return &agentv1.RequestPromotionResponse{
+		Accepted:  true,
+		ExpiresAt: timestamppb.New(p.ExpiresAt),
+	}, nil
+}
+
+// CancelPromotion cancels a candidate's pending promotion request (#105).
+func (s *agentServer) CancelPromotion(ctx context.Context, _ *agentv1.CancelPromotionRequest) (*agentv1.CancelPromotionResponse, error) {
+	who, ok := identityFrom(ctx)
+	if !ok || s.promote == nil {
+		return nil, status.Error(codes.FailedPrecondition, "promotion requests are not available")
+	}
+	return &agentv1.CancelPromotionResponse{
+		Cancelled: s.promote.CancelByAgent(ctx, who.ID),
+	}, nil
+}

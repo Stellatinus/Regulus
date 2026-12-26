@@ -146,6 +146,9 @@ func runRootHelper(args []string) int {
 			return err == nil && cfg.Protection
 		}),
 	})
+	noderole.RegisterHelperOps(srv, noderole.HelperConfig{
+		HubDataDir: *hubDataDir,
+	})
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

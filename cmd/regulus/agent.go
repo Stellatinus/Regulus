@@ -97,7 +97,8 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 
 	log.Info("starting agent", "version", version, "agent", creds.AgentID, "hub", cfg.Hub)
 	opts := agent.Options{
-		Version:             version,
+		Version:                     version,
+		AcceptPromotionAutonomously: cfg.AcceptPromotionAutonomously,
 		ID:                  creds.AgentID,
 		Log:                 log,
 		SSHHandoffDir:       cfg.DataDir,

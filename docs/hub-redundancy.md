@@ -271,3 +271,10 @@ Parked on purpose, each in its own issue: redundancy of a single container ([#11
 ## 12. Operations
 
 *Status: not written.* How to check replication health, how to test a failover safely and troubleshooting are written **after** implementation, with the real commands. This guide is not done until that section has been run by someone other than its author on a test group (a hub, a redundant hub and two agents).
+
+## 13. Promotion and demotion flow ([#105](https://github.com/Stellatinus/Regulus/issues/105))
+
+*Status: implemented (promotion manager, `regulus promote` CLI, HTTP API, bilingual dashboard banner/modal, and `hub.install_components` root-helper op; real-machine end-to-end promotion needs a `[Test]` run).* See [0105](decisions/redundancy/roles/0105-regulus-promote-flow.md).
+
+- **Candidate request:** `regulus promote request` generates a 192-bit single-use token locally, displays it once, and registers its SHA-256 hash on the active hub via `AgentService.RequestPromotion` (at most one pending request per group, max 6 hours).
+- **Approval and demotion:** `/api/redundancy/promote/approve` and `/api/redundancy/demote` require `hub.promote`, fresh step-up, typed node-name confirmation, and constant-time token verification (rate-limited at 10 failures per 15 minutes) unless the node locally reported `accept_promotion_autonomously: true` in `Heartbeat`.

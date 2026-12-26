@@ -249,7 +249,7 @@ func newAPI(t *testing.T, h *Hub, role auth.Role) *api {
 	}
 	return &api{
 		t:       t,
-		handler: NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, Disks: h, Smart: h, DiskUsage: h, Version: h.version, Certificates: h, Terminal: h.Terminal(), DatabaseCheck: h, Inventory: h, RedundancyPair: h.RegisterPromotionToken}),
+		handler: NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, Disks: h, Smart: h, DiskUsage: h, Version: h.version, Certificates: h, Terminal: h.Terminal(), DatabaseCheck: h, Inventory: h, RedundancyPair: h.RegisterPromotionToken, Promote: h.promote}),
 		cookie:  &http.Cookie{Name: auth.CookieName, Value: session},
 	}
 }

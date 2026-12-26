@@ -645,6 +645,10 @@ type Agent struct {
 	// Protection is the node-local opt-in to detecting the protection
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
+	// AcceptPromotionAutonomously is the node-local opt-in allowing the active
+	// hub to promote this node without a one-time token (#105, SEC-2). Off by
+	// default (SEC-1) and changeable only on the node itself, never remotely.
+	AcceptPromotionAutonomously bool `yaml:"accept_promotion_autonomously"`
 	// EnrollOnly enrolls and exits without connecting. The installer uses it
 	// to enroll as the service user before the service starts. Command line
 	// only.
