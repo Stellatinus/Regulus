@@ -14,8 +14,8 @@
 //
 // On a node where SSH access for the dashboard's terminal is already on (the
 // authorized key file of `regulus node-access enable` exists), it also rewrites
-// the sshd drop-in and the sudoers file when this version writes them
-// differently (nodeaccess.Reassert). On a node where it is off it creates
+// the sshd drop-in when this version writes it differently and removes the
+// sudoers file an earlier version wrote (nodeaccess.Reassert). On a node where it is off it creates
 // nothing: only the explicit enable does.
 //
 // Check lists what this version expects on the machine and what it lacks
