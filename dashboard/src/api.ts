@@ -3331,3 +3331,21 @@ export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
 export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
+export interface AppsAutoUpdateConfig {
+  apps: string[];
+  window: string;
+  automation_installed: boolean;
+  automation_id: string;
+  automation_version: string;
+  required_permission: string;
+}
+
+export const fetchAppsAutoUpdate = (signal?: AbortSignal) =>
+  request<AppsAutoUpdateConfig>("GET", "/api/apps/auto-update", undefined, signal);
+
+export const saveAppsAutoUpdate = (payload: {
+  apps: string[];
+  window: string;
+  confirm_install?: boolean;
+}) => request<AppsAutoUpdateConfig>("PUT", "/api/apps/auto-update", payload);
+

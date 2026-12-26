@@ -321,4 +321,11 @@ export const apps = {
   "apps.error.helper.apps_pure_hub_refused": "Apps cannot be run on a pure hub.",
   "apps.error.workloads_opt_in_required": "Workloads are not enabled locally on this node.",
   "apps.error.pure_hub_refused": "Apps cannot be run on a pure hub.",
+  "apps.autoUpdate.title": "Automatic app updates",
+  "apps.autoUpdate.window": "Update window (HH:MM)",
+  "apps.autoUpdate.save": "Save schedule",
+  "apps.autoUpdate.warnTitle": "Install {id} automation?",
+  "apps.autoUpdate.warnBody": "Turning on automatic app updates installs the {id} automation (version {version}), which requests permission {permission}. It appears under Automations and can be removed there.",
+  "apps.autoUpdate.warnConfirm": "Install and enable",
+  "apps.autoUpdate.cancel": "Cancel",
 } as const;

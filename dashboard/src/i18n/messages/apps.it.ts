@@ -321,4 +321,11 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.error.helper.apps_pure_hub_refused": "Le app non possono essere eseguite su un pure hub.",
   "apps.error.workloads_opt_in_required": "I carichi di lavoro non sono abilitati localmente su questo nodo.",
   "apps.error.pure_hub_refused": "Le app non possono essere eseguite su un pure hub.",
+  "apps.autoUpdate.title": "Aggiornamenti automatici delle app",
+  "apps.autoUpdate.window": "Finestra di aggiornamento (HH:MM)",
+  "apps.autoUpdate.save": "Salva pianificazione",
+  "apps.autoUpdate.warnTitle": "Installare l'automazione {id}?",
+  "apps.autoUpdate.warnBody": "L'attivazione degli aggiornamenti automatici delle app installa l'automazione {id} (versione {version}), che richiede il permesso {permission}. Apparirà in Automazioni e può essere rimossa lì.",
+  "apps.autoUpdate.warnConfirm": "Installa e attiva",
+  "apps.autoUpdate.cancel": "Annulla",
 };

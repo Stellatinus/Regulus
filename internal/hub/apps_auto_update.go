@@ -1,0 +1,244 @@
+package hub
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/update"
+)
+
+const (
+	AppAutoUpdateAutomationID      = "app-auto-update"
+	AppAutoUpdateAutomationVersion = "1.0.0"
+	AppAutoUpdatePermission        = "apps.update"
+
+	EventAppsAutoUpdateConfigured = "apps_auto_update_configured"
+	EventAppsAutoUpdateRun        = "apps_auto_update_run"
+	EventAppsAutoUpdateNotice     = "apps_auto_update_notice"
+)
+
+var (
+	ErrAutoUpdateConfirmInstall = errors.New("confirm_install is required to install app-auto-update")
+	ErrAutoUpdateBadWindow      = errors.New("invalid schedule window")
+)
+
+// AppsAutoUpdateConfig holds which apps update automatically and when (#587).
+type AppsAutoUpdateConfig struct {
+	Apps                []string `json:"apps"`
+	Window              string   `json:"window"` // "HH:MM"
+	AutomationInstalled bool     `json:"automation_installed"`
+	AutomationID        string   `json:"automation_id"`
+	AutomationVersion   string   `json:"automation_version"`
+	RequiredPermission  string   `json:"required_permission"`
+}
+
+// AppsAutoUpdateRequest updates automatic app update settings (#587).
+type AppsAutoUpdateRequest struct {
+	Apps           []string `json:"apps"`
+	Window         string   `json:"window"`
+	ConfirmInstall bool     `json:"confirm_install,omitempty"`
+}
+
+// AppAutoUpdateCandidate describes a candidate app version for the engine guard (#587).
+type AppAutoUpdateCandidate struct {
+	AppID          string
+	CurrentVersion string
+	NewVersion     string
+	CurrentChannel update.Channel
+	NewChannel     update.Channel
+	NewPermissions []string
+	OldPermissions []string
+}
+
+// AppsAutoUpdateHooks integrates with automation installation and auditing.
+type AppsAutoUpdateHooks struct {
+	InstallAutomation func(ctx context.Context, actor, id, version string) error
+	Audit             func(ctx context.Context, actor, event, target, detail string)
+}
+
+// AppsAutoUpdateManager manages automatic app update selection, first-time
+// automation installation warning, and engine update guards (#587).
+type AppsAutoUpdateManager struct {
+	mu                  sync.Mutex
+	hooks               AppsAutoUpdateHooks
+	apps                map[string]bool
+	window              string
+	automationInstalled bool
+}
+
+// NewAppsAutoUpdateManager creates a new AppsAutoUpdateManager.
+func NewAppsAutoUpdateManager(hooks AppsAutoUpdateHooks) *AppsAutoUpdateManager {
+	return &AppsAutoUpdateManager{
+		hooks:  hooks,
+		apps:   make(map[string]bool),
+		window: "03:00",
+	}
+}
+
+// Get returns the current automatic update configuration.
+func (m *AppsAutoUpdateManager) Get() AppsAutoUpdateConfig {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	list := make([]string, 0, len(m.apps))
+	for id := range m.apps {
+		list = append(list, id)
+	}
+	sort.Strings(list)
+	return AppsAutoUpdateConfig{
+		Apps:                list,
+		Window:              m.window,
+		AutomationInstalled: m.automationInstalled,
+		AutomationID:        AppAutoUpdateAutomationID,
+		AutomationVersion:   AppAutoUpdateAutomationVersion,
+		RequiredPermission:  AppAutoUpdatePermission,
+	}
+}
+
+// Set updates the automatic app update list and schedule window (#587).
+// Turning it on for the first time requires ConfirmInstall == true and installs
+// app-auto-update atomically (if install fails, nothing is half-installed).
+func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsAutoUpdateRequest) (AppsAutoUpdateConfig, error) {
+	if req.Window != "" && !validHHMM(req.Window) {
+		return AppsAutoUpdateConfig{}, fmt.Errorf("%w: window must be HH:MM", ErrAutoUpdateBadWindow)
+	}
+	m.mu.Lock()
+	needInstall := len(req.Apps) > 0 && !m.automationInstalled
+	m.mu.Unlock()
+
+	if needInstall {
+		if !req.ConfirmInstall {
+			return AppsAutoUpdateConfig{}, ErrAutoUpdateConfirmInstall
+		}
+		if m.hooks.InstallAutomation != nil {
+			if err := m.hooks.InstallAutomation(ctx, actor, AppAutoUpdateAutomationID, AppAutoUpdateAutomationVersion); err != nil {
+				return AppsAutoUpdateConfig{}, err
+			}
+		}
+	}
+
+	m.mu.Lock()
+	if needInstall {
+		m.automationInstalled = true
+	}
+	next := make(map[string]bool, len(req.Apps))
+	for _, id := range req.Apps {
+		id = strings.TrimSpace(id)
+		if id != "" {
+			next[id] = true
+		}
+	}
+	m.apps = next
+	if req.Window != "" {
+		m.window = req.Window
+	}
+	m.mu.Unlock()
+
+	if m.hooks.Audit != nil {
+		m.hooks.Audit(ctx, actor, EventAppsAutoUpdateConfigured, AppAutoUpdateAutomationID, fmt.Sprintf("fields: apps_count=%d, window=%s", len(next), req.Window))
+	}
+	return m.Get(), nil
+}
+
+// CheckCandidate enforces the automatic app update guards of docs/apps.md (#587):
+// - newer manifest version only (never an unchanged version digest)
+// - never a less stable channel
+// - never an update that asks for a new permission
+func (m *AppsAutoUpdateManager) CheckCandidate(ctx context.Context, actor string, c AppAutoUpdateCandidate) (allowed bool, reason string) {
+	curV, err1 := update.ParseVersion(c.CurrentVersion)
+	newV, err2 := update.ParseVersion(c.NewVersion)
+	if err1 != nil || err2 != nil || newV.Compare(curV) <= 0 {
+		m.auditNotice(ctx, actor, c.AppID, "not_newer_version")
+		return false, "only a newer manifest version can update automatically"
+	}
+	if channelRank(c.NewChannel) < channelRank(c.CurrentChannel) {
+		m.auditNotice(ctx, actor, c.AppID, "less_stable_channel")
+		return false, "cannot automatically switch to a less stable channel"
+	}
+	oldPerms := make(map[string]bool, len(c.OldPermissions))
+	for _, p := range c.OldPermissions {
+		oldPerms[p] = true
+	}
+	for _, p := range c.NewPermissions {
+		if !oldPerms[p] {
+			m.auditNotice(ctx, actor, c.AppID, "new_permission_required")
+			return false, "update requests a new permission and requires manual approval"
+		}
+	}
+	if m.hooks.Audit != nil {
+		m.hooks.Audit(ctx, actor, EventAppsAutoUpdateRun, c.AppID, "fields: version="+c.NewVersion)
+	}
+	return true, ""
+}
+
+func (m *AppsAutoUpdateManager) auditNotice(ctx context.Context, actor, appID, reason string) {
+	if m.hooks.Audit != nil {
+		m.hooks.Audit(ctx, actor, EventAppsAutoUpdateNotice, appID, "reason: "+reason)
+	}
+}
+
+func channelRank(ch update.Channel) int {
+	switch ch {
+	case update.Stable, "":
+		return 3
+	case update.Beta:
+		return 2
+	case update.Alpha:
+		return 1
+	default:
+		return 0
+	}
+}
+
+func validHHMM(s string) bool {
+	if len(s) != 5 || s[2] != ':' {
+		return false
+	}
+	hh := (s[0]-'0')*10 + (s[1] - '0')
+	mm := (s[3]-'0')*10 + (s[4] - '0')
+	return s[0] >= '0' && s[0] <= '2' && s[1] >= '0' && s[1] <= '9' &&
+		s[3] >= '0' && s[3] <= '5' && s[4] >= '0' && s[4] <= '9' &&
+		hh <= 23 && mm <= 59
+}
+
+func appsAutoUpdateGetHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if m == nil {
+			writeJSONError(w, http.StatusNotFound, "automatic app updates are not available")
+			return
+		}
+		writeJSONBody(w, http.StatusOK, m.Get())
+	}
+}
+
+func appsAutoUpdatePutHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if m == nil {
+			writeJSONError(w, http.StatusNotFound, "automatic app updates are not available")
+			return
+		}
+		var req AppsAutoUpdateRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
+			writeJSONErrorCode(w, http.StatusBadRequest, "invalid JSON", codeInvalidJSON)
+			return
+		}
+		user, _ := auth.UserFrom(r.Context())
+		cfg, err := m.Set(r.Context(), user.Username, req)
+		switch {
+		case err == nil:
+			writeJSONBody(w, http.StatusOK, cfg)
+		case errors.Is(err, ErrAutoUpdateConfirmInstall):
+			writeJSONErrorCode(w, http.StatusConflict, err.Error(), "confirm_install_required")
+		case errors.Is(err, ErrAutoUpdateBadWindow):
+			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), "invalid_window")
+		default:
+			writeJSONError(w, http.StatusBadGateway, err.Error())
+		}
+	}
+}
