@@ -832,8 +832,13 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	stopLocal, socketProblem := h.serveLocal(ln.Addr().String())
 	defer stopLocal()
 	h.updates.SetStatusSocket(socketProblem)
-	h.watchDatabase(ctx)
-	h.watchCertificates(ctx)
+	dbDone := h.watchDatabase(ctx)
+	certDone := h.watchCertificates(ctx)
+	defer func() {
+		cancel()
+		<-dbDone
+		<-certDone
+	}()
 
 	// The update checks and the automatic rollouts must run in one hub only;
 	// a hub that loses the database lock to another one ends them (#344) and
