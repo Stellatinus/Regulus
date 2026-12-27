@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
@@ -114,34 +113,29 @@ func TestAppsAutoUpdateWarningAtomicInstallAndGuards(t *testing.T) {
 	}
 }
 
-// The hub wires no hook yet: turning the feature on is refused, nothing is
-// reported installed, kept or audited, and turning it off stays accepted.
+// The hub wires InstallAutomation to h.automations, while a manager without
+// InstallAutomation still fails closed with ErrAutoUpdateUnavailable.
 func TestAppsAutoUpdateNotAvailableYet(t *testing.T) {
+	unwired := NewAppsAutoUpdateManager(AppsAutoUpdateHooks{})
+	if _, err := unwired.Set(context.Background(), "admin", AppsAutoUpdateRequest{
+		Apps: []string{"ntfy"}, Window: "03:00", ConfirmInstall: true,
+	}); !errors.Is(err, ErrAutoUpdateUnavailable) {
+		t.Fatalf("unwired Set err = %v, want ErrAutoUpdateUnavailable", err)
+	}
+	if cfg := unwired.Get(); cfg.Available || cfg.AutomationInstalled || len(cfg.Apps) != 0 {
+		t.Fatalf("unwired state = %+v", cfg)
+	}
+
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
-
-	for _, body := range []map[string]any{
-		{"apps": []string{"ntfy"}, "window": "03:00", "confirm_install": true},
-		{"apps": []string{}, "window": "04:00"},
-	} {
-		rec := admin.do(http.MethodPut, "/api/apps/auto-update", body)
-		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), codeAutoUpdateUnavailable) {
-			t.Fatalf("PUT %v = %d %s, want 503 %s", body, rec.Code, rec.Body, codeAutoUpdateUnavailable)
-		}
+	rec := admin.do(http.MethodPut, "/api/apps/auto-update", map[string]any{
+		"apps": []string{"ntfy"}, "window": "03:00", "confirm_install": true,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT = %d %s, want 200", rec.Code, rec.Body)
 	}
-	if rec := admin.do(http.MethodPut, "/api/apps/auto-update", map[string]any{"apps": []string{}, "window": "03:00"}); rec.Code != http.StatusOK {
-		t.Fatalf("turning off = %d %s", rec.Code, rec.Body)
-	}
-	if cfg := h.appsAutoUpdate.Get(); cfg.Available || cfg.AutomationInstalled || len(cfg.Apps) != 0 || cfg.Window != "03:00" {
-		t.Fatalf("state after refusals: %+v", cfg)
-	}
-	entries, err := h.auth.Audit(context.Background(), 20)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range entries {
-		if e.Event == EventAppsAutoUpdateConfigured {
-			t.Fatal("a change that did not happen was audited")
-		}
+	cfg := h.appsAutoUpdate.Get()
+	if !cfg.Available || !cfg.AutomationInstalled || len(cfg.Apps) != 1 || cfg.Apps[0] != "ntfy" {
+		t.Fatalf("wired state = %+v", cfg)
 	}
 }

@@ -223,6 +223,10 @@ func Validate(def Definition) []ValidationError {
 				if strings.TrimSpace(act.Name) == "" {
 					add("missing_name", pfx+".name", act.Kind+" requires an app name")
 				}
+			case "apps.update":
+				if strings.TrimSpace(act.Node) == "" {
+					add("missing_node", pfx+".node", "apps.update requires a target node")
+				}
 			default:
 				add("invalid_action_kind", pfx+".kind", "unsupported action kind")
 			}

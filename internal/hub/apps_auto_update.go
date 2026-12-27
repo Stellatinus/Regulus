@@ -10,8 +10,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -73,17 +75,15 @@ type AppAutoUpdateCandidate struct {
 
 // AppsAutoUpdateHooks integrates with automation installation and auditing.
 type AppsAutoUpdateHooks struct {
+	DB                *storage.HubDB
 	InstallAutomation func(ctx context.Context, actor, id, version string) error
 	Audit             func(ctx context.Context, actor, event, target, detail string)
 }
 
 // AppsAutoUpdateManager manages automatic app update selection, first-time
 // automation installation warning, and engine update guards (#587).
-//
-// The feature is not available yet: the hub sets no InstallAutomation hook and
-// no scheduler runs, so turning it on is refused and nothing is kept. Before
-// the hook is wired, the selection and window must move to the database
-// (NODE-6) and something must run the updates.
+// Selection and schedule are persisted in the replicated apps_auto_update table
+// when DB is set (NODE-6).
 type AppsAutoUpdateManager struct {
 	mu                  sync.Mutex
 	hooks               AppsAutoUpdateHooks
@@ -94,11 +94,30 @@ type AppsAutoUpdateManager struct {
 
 // NewAppsAutoUpdateManager creates a new AppsAutoUpdateManager.
 func NewAppsAutoUpdateManager(hooks AppsAutoUpdateHooks) *AppsAutoUpdateManager {
-	return &AppsAutoUpdateManager{
+	m := &AppsAutoUpdateManager{
 		hooks:  hooks,
 		apps:   make(map[string]bool),
 		window: "03:00",
 	}
+	if hooks.DB != nil && hooks.DB.Read != nil {
+		var appsJSON, win string
+		var installed int
+		if err := hooks.DB.Read.QueryRow(`SELECT apps_json, window_hhmm, automation_installed FROM apps_auto_update WHERE id = 1`).Scan(&appsJSON, &win, &installed); err == nil {
+			var list []string
+			if json.Unmarshal([]byte(appsJSON), &list) == nil {
+				for _, id := range list {
+					if id != "" {
+						m.apps[id] = true
+					}
+				}
+			}
+			if validHHMM(win) {
+				m.window = win
+			}
+			m.automationInstalled = installed != 0
+		}
+	}
+	return m
 }
 
 // Get returns the current automatic update configuration.
@@ -169,6 +188,35 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 	if req.Window != "" && req.Window != m.window {
 		changed = append(changed, "window")
 		m.window = req.Window
+	}
+	if m.hooks.DB != nil && m.hooks.DB.Write != nil {
+		list := make([]string, 0, len(m.apps))
+		for id := range m.apps {
+			list = append(list, id)
+		}
+		sort.Strings(list)
+		appsJSON, _ := json.Marshal(list)
+		installedInt := 0
+		if m.automationInstalled {
+			installedInt = 1
+		}
+		if tx, err := m.hooks.DB.Write.BeginTx(ctx, nil); err == nil {
+			now := time.Now().UTC()
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO apps_auto_update (id, apps_json, window_hhmm, automation_installed, updated_at)
+				VALUES (1, ?, ?, ?, ?)
+				ON CONFLICT (id) DO UPDATE SET
+					apps_json = excluded.apps_json,
+					window_hhmm = excluded.window_hhmm,
+					automation_installed = excluded.automation_installed,
+					updated_at = excluded.updated_at
+			`, string(appsJSON), m.window, installedInt, now.Format(time.RFC3339Nano)); err == nil {
+				_ = storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "apps_auto_update", map[string]any{"id": 1})
+				_ = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+		}
 	}
 	m.mu.Unlock()
 

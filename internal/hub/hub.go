@@ -368,6 +368,29 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.agents.pairReplication = h.pairReplication
 	h.appsAutoUpdate = NewAppsAutoUpdateManager(AppsAutoUpdateHooks{
+		DB: store,
+		InstallAutomation: func(ctx context.Context, actor, id, _ string) error {
+			if h.automations == nil {
+				return nil
+			}
+			if list, err := h.automations.List(ctx); err == nil {
+				for _, rec := range list {
+					if rec.Definition.ID == id {
+						return nil
+					}
+				}
+			}
+			_, err := h.automations.Create(ctx, actor, automation.Definition{
+				Version:   1,
+				ID:        id,
+				Name:      "Automatic app updates",
+				Node:      "local",
+				Trigger:   automation.Trigger{Kind: "schedule.daily", Param: "03:00"},
+				Condition: automation.Condition{Kind: "always"},
+				Actions:   []automation.Action{{Kind: "apps.update", Node: "local"}},
+			})
+			return err
+		},
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			h.auth.Record(ctx, actor, event, target, detail)
 		},

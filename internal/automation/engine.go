@@ -42,6 +42,7 @@ type ActionRunner interface {
 	RunNodeUpdates(ctx context.Context, nodeIDs []string, all bool) (code string, err error)
 	AppStart(ctx context.Context, nodeID, appID string) error
 	AppStop(ctx context.Context, nodeID, appID string) error
+	AppUpdate(ctx context.Context, nodeID, appID string) error
 }
 
 // Auditor records security-relevant automation events without content (SEC-12).
@@ -189,7 +190,7 @@ func RequiredPermission(actionKind string) string {
 	switch actionKind {
 	case "node.updates":
 		return auth.PermCoreUpdate
-	case "app.start", "app.stop":
+	case "app.start", "app.stop", "apps.update":
 		return auth.PermAppsManage
 	default:
 		return ""
@@ -762,6 +763,17 @@ func (e *Engine) runAction(ctx context.Context, def Definition, act Action, targ
 		}
 		for _, id := range targets {
 			if err := e.deps.Actions.AppStop(ctx, id, act.Name); err != nil {
+				return "", err
+			}
+		}
+		return "", nil
+	case "apps.update":
+		targets := resolveActionNodes(target, nodes)
+		if len(targets) == 0 {
+			return "", fmt.Errorf("target node %q not found", target)
+		}
+		for _, id := range targets {
+			if err := e.deps.Actions.AppUpdate(ctx, id, act.Name); err != nil {
 				return "", err
 			}
 		}
