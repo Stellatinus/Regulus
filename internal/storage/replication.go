@@ -68,6 +68,7 @@ var tableClasses = map[string]TableClass{
 	"app_install_answers":       ClassReplicated,
 	"cluster_state":             ClassReplicated,
 	"cluster_nodes":             ClassReplicated,
+	"promotion_requests":        ClassReplicated,
 	"node_power":                ClassReplicated,
 	"enrollment_tokens":         ClassReplicated,
 	"password_resets":           ClassReplicated,

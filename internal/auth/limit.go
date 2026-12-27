@@ -179,3 +179,40 @@ func (s *Service) clearFailures(key string) {
 	defer s.mu.Unlock()
 	delete(s.failures, key)
 }
+
+// Attempt is a reserved rate-limited try for external callers (such as
+// promotion token checks and out-of-band commands, #105, #1151).
+type Attempt struct {
+	a *attempt
+}
+
+// BeginAttempt reserves an attempt for the given keys using the service's
+// bounded failure table (10 failures per 15 minutes).
+func (s *Service) BeginAttempt(keys ...string) (*Attempt, bool) {
+	a, ok := s.begin(keys...)
+	if !ok {
+		return nil, false
+	}
+	return &Attempt{a: a}, true
+}
+
+// Failed settles the attempt as a failure.
+func (a *Attempt) Failed() {
+	if a != nil && a.a != nil {
+		a.a.failed()
+	}
+}
+
+// Succeeded settles the attempt as a success.
+func (a *Attempt) Succeeded() {
+	if a != nil && a.a != nil {
+		a.a.succeeded()
+	}
+}
+
+// Abandon releases the reservation without recording a failure.
+func (a *Attempt) Abandon() {
+	if a != nil && a.a != nil {
+		a.a.abandon()
+	}
+}

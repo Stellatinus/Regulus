@@ -5480,6 +5480,80 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/redundancy/promote:
+    get:
+      x-regulus-permission: [servers.read, hub.promote]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [nodes]
+      summary: Pending hub promotion request (not available yet)
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: promotion and demotion of hubs are not available yet. Nothing is changed." }
+  /api/redundancy/promote/approve:
+    post:
+      x-regulus-permission: [hub.promote]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [nodes]
+      summary: Approve a hub promotion (not available yet)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent_id: { type: string }
+                token: { type: string }
+                target: { type: string, enum: [hub-redundant, hub] }
+                transfer_data: { type: boolean }
+                old_hub_role: { type: string, enum: [hub-redundant, agent] }
+                confirm_name: { type: string }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: promotion and demotion of hubs are not available yet. Nothing is changed." }
+  /api/redundancy/promote/cancel:
+    post:
+      x-regulus-permission: [hub.promote]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [nodes]
+      summary: Cancel a hub promotion request (not available yet)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent_id: { type: string }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: promotion and demotion of hubs are not available yet. Nothing is changed." }
+  /api/redundancy/demote:
+    post:
+      x-regulus-permission: [hub.promote]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [nodes]
+      summary: Demote a hub to agent (not available yet)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                agent_id: { type: string }
+                confirm_name: { type: string }
+      responses:
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "501": { description: "Always, for now: promotion and demotion of hubs are not available yet. Nothing is changed." }
   /api/redundancy/pair:
     post:
       x-regulus-permission: [servers.manage]
