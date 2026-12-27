@@ -1,10 +1,9 @@
 # The embedded Sigstore root: not harmless when stale (#214, partly done)
 
 - **Status:** partly done
-- **Issues:** #214, #371, #363
+- **Issues:** #214, #371, #363, #1049
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** SEC-8, SEC-3, ARCH-3, ARCH-4, ARCH-5, UX-2, UPD-2, UPD-3, UPD-4, ENG-1, ENG-2, ENG-4, ENG-6
-- **Contradicts:** SEC-8 (stale signed metadata is refused): when TUF cannot be reached, verification falls back to the embedded snapshot of the Sigstore root, however old, even when an attacker blocks TUF (#1049)
 - **Moved from:** `docs/decisions.md`, "The embedded Sigstore root: not harmless when stale (#214, partly done)" (#990)
 
 - **The old comment was wrong.** `signature.go` said a stale snapshot "only makes verification fail, never pass". After a key revocation or rotation a stale root keeps trusting keys and authorities Sigstore has retired, so a signature the live root refuses could pass. Corrected in the code.
