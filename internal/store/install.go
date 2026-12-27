@@ -647,7 +647,7 @@ func (i *Installer) ask(ctx context.Context, by string, req Request) (Result, er
 	}
 	wait, poll := i.Wait, i.Poll
 	if wait == 0 {
-		wait = 2 * time.Minute
+		wait = HelperTimeout
 	}
 	if poll == 0 {
 		poll = 200 * time.Millisecond
@@ -702,15 +702,53 @@ func (i *Installer) askUnified(ctx context.Context, req Request) (Result, error)
 		return Result{}, err
 	}
 	reqID := hex.EncodeToString(nonce[:])
-	resp, err := i.HelperClient.Call(ctx, op, req.Plugin, HelperArgs{
-		RequestID: reqID,
-		Version:   req.Version,
-		Source:    req.Source,
-		Reinstall: req.Reinstall,
-	})
-	if err != nil {
-		return Result{}, errf(ErrCodeHelperFailed, "unified root helper call failed: %v", err)
+
+	type callResult struct {
+		resp roothelper.Response
+		err  error
 	}
+	done := make(chan callResult, 1)
+	go func() {
+		resp, err := i.HelperClient.Call(ctx, op, req.Plugin, HelperArgs{
+			RequestID: reqID,
+			Version:   req.Version,
+			Source:    req.Source,
+			Reinstall: req.Reinstall,
+		})
+		done <- callResult{resp: resp, err: err}
+	}()
+
+	dir := ApplyDir(i.DataDir)
+	poll := i.Poll
+	if poll == 0 {
+		poll = 200 * time.Millisecond
+	}
+	tick := time.NewTicker(poll)
+	defer tick.Stop()
+	var cr callResult
+waitLoop:
+	for {
+		select {
+		case cr = <-done:
+			break waitLoop
+		case <-tick.C:
+			if i.DataDir != "" {
+				if p, ok := ReadProgress(dir); ok && p.RequestID == reqID && p.Step != "" {
+					i.progress.step(p.Step, -1)
+				}
+			}
+		}
+	}
+	if i.DataDir != "" {
+		if p, ok := ReadProgress(dir); ok && p.RequestID == reqID && p.Step != "" {
+			i.progress.step(p.Step, -1)
+		}
+	}
+
+	if cr.err != nil {
+		return Result{}, errf(ErrCodeHelperFailed, "unified root helper call failed: %v", cr.err)
+	}
+	resp := cr.resp
 	var res Result
 	if len(resp.Data) > 0 {
 		_ = json.Unmarshal(resp.Data, &res)

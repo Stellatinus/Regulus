@@ -458,3 +458,40 @@ func TestSyncNodeState(t *testing.T) {
 		t.Fatalf("existing node-state.json was modified: %q (err=%v)", got, err)
 	}
 }
+
+func TestHostSyncInstallsHelperSocketAndRetiresLegacyPluginApply(t *testing.T) {
+	r := newRig(t)
+	r.enabled["regulus-plugin-apply.path"] = true
+	r.o.Run = func(_ context.Context, name string, args ...string) error {
+		r.calls = append(r.calls, name+" "+strings.Join(args, " "))
+		if len(args) >= 3 && args[0] == "is-enabled" {
+			if r.enabled[args[2]] {
+				return nil
+			}
+			return errors.New("disabled")
+		}
+		if len(args) >= 3 && args[0] == "enable" {
+			r.enabled[args[2]] = true
+		}
+		if len(args) >= 3 && args[0] == "disable" {
+			r.enabled[args[2]] = false
+		}
+		return nil
+	}
+
+	changes, err := Sync(context.Background(), r.o)
+	if err != nil {
+		t.Fatalf("Sync: %v (changes=%v)", err, changes)
+	}
+	for _, name := range helperUnits {
+		if _, err := os.Stat(filepath.Join(r.o.WriteDir, name)); err != nil {
+			t.Errorf("%s was not written: %v", name, err)
+		}
+	}
+	if !r.enabled["regulus-helper.socket"] {
+		t.Errorf("regulus-helper.socket was not enabled (calls=%v)", r.calls)
+	}
+	if r.enabled["regulus-plugin-apply.path"] {
+		t.Errorf("legacy regulus-plugin-apply.path was not disabled (calls=%v)", r.calls)
+	}
+}

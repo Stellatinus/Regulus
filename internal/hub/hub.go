@@ -660,7 +660,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	var pluginHelper *roothelper.Client
 	if roothelper.Available("") {
 		pluginHelper = roothelper.NewClient("")
-		pluginHelper.Timeout = 2 * time.Minute
+		pluginHelper.Timeout = pluginstore.HelperTimeout
 	}
 	h.pluginInstaller = &pluginstore.Installer{
 		Service:      h.pluginStore,

@@ -75,6 +75,9 @@ if [ ! -d /run/systemd/system ]; then
 fi
 
 systemctl daemon-reload || true
+# The unified root helper socket (#1301): enabled on both fresh installs and
+# upgrades so plugin and node operations use it immediately.
+systemctl enable --now regulus-helper.socket || true
 # An installation that installs updates from the dashboard also settles an
 # update that a power cut interrupted, when the machine starts. On an upgrade
 # from a package that did not have these units they are enabled here; on a
