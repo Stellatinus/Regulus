@@ -161,20 +161,30 @@ func TestHealthzIgnoresTheDatabase(t *testing.T) {
 // /api/database, with no login.
 func TestRunningHubReportsItsDatabaseState(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	useTestDatabase(t, &cfg)
 	h, err := New(ctx, cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), fstest.MapFS{})
 	if err != nil {
+		cancel()
 		t.Fatal(err)
 	}
-	defer func() { _ = h.Close() }()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
+		cancel()
+		_ = h.Close()
 		t.Fatal(err)
 	}
-	go func() { _ = h.Serve(ctx, ln) }()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = h.Serve(ctx, ln)
+	}()
+	defer func() {
+		cancel()
+		<-done
+		_ = h.Close()
+	}()
 
 	read := func() string {
 		resp, err := http.Get("http://" + ln.Addr().String() + "/api/database")

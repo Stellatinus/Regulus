@@ -227,9 +227,9 @@ func TestPromoteHTTPRequiresPermAndStepUp(t *testing.T) {
 		t.Fatalf("without step-up status = %d (%s), want 403", rec.Code, rec.Body.String())
 	}
 
-	// The hub wires no role transition yet: it says so, even to an admin.
+	// With role transition wired, GET /api/redundancy/promote returns 200 OK.
 	grec := admin.do(http.MethodGet, "/api/redundancy/promote", nil)
-	if grec.Code != http.StatusNotImplemented {
+	if grec.Code != http.StatusOK {
 		t.Fatalf("GET /api/redundancy/promote status = %d (%s)", grec.Code, grec.Body.String())
 	}
 }

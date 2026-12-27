@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/noderole"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Audit event names for the hub promotion flow (#105, SEC-12).
@@ -129,6 +131,7 @@ type DemoteResult struct {
 // limiter, and role transition executor.
 type PromoteHooks struct {
 	Now        func() time.Time
+	DB         *storage.HubDB
 	Auth       *auth.Service
 	LookupNode func(agentID string) (name string, role noderole.Role, online bool, ok bool)
 	CountHubs  func() int
@@ -138,12 +141,7 @@ type PromoteHooks struct {
 
 // PromoteManager coordinates node promotion requests, constant-time token
 // verification, autonomous opt-in facts, and demotions (#105).
-//
-// The flow is not finished. Without PromoteHooks.ApplyRole, which the hub does
-// not set, every action is refused with ErrPromotionUnavailable: nothing is
-// stored, no token is consumed and no success is audited (UX-2, SEC-1).
-// Pending requests live in memory only, so ApplyRole must not be wired before
-// they are kept in the shared database (NODE-6).
+// Pending requests are stored in the shared hub database when DB is set (NODE-6).
 type PromoteManager struct {
 	mu         sync.Mutex
 	hooks      PromoteHooks
@@ -173,9 +171,86 @@ func (m *PromoteManager) now() time.Time {
 	return m.hooks.Now()
 }
 
-func (m *PromoteManager) expireLocked(now time.Time) {
-	if m.pending != nil && !now.Before(m.pending.ExpiresAt) {
-		m.pending = nil
+func (m *PromoteManager) loadPendingLocked(ctx context.Context) *PendingPromotion {
+	if m.hooks.DB == nil || m.hooks.DB.Read == nil {
+		return m.pending
+	}
+	var p PendingPromotion
+	var reqAt, expAt string
+	err := m.hooks.DB.Read.QueryRowContext(ctx,
+		`SELECT agent_id, agent_name, token_hash, requested_at, expires_at FROM promotion_requests WHERE id = 1`,
+	).Scan(&p.AgentID, &p.AgentName, &p.TokenHash, &reqAt, &expAt)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			m.pending = nil
+		}
+		return m.pending
+	}
+	if t, err := time.Parse(time.RFC3339Nano, reqAt); err == nil {
+		p.RequestedAt = t
+	}
+	if t, err := time.Parse(time.RFC3339Nano, expAt); err == nil {
+		p.ExpiresAt = t
+	}
+	m.pending = &p
+	return m.pending
+}
+
+func (m *PromoteManager) savePendingLocked(ctx context.Context, p PendingPromotion) error {
+	if m.hooks.DB == nil || m.hooks.DB.Write == nil {
+		m.pending = &p
+		return nil
+	}
+	tx, err := m.hooks.DB.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO promotion_requests (id, agent_id, agent_name, token_hash, requested_at, expires_at)
+		VALUES (1, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET
+			agent_id = excluded.agent_id,
+			agent_name = excluded.agent_name,
+			token_hash = excluded.token_hash,
+			requested_at = excluded.requested_at,
+			expires_at = excluded.expires_at
+	`, p.AgentID, p.AgentName, p.TokenHash, p.RequestedAt.UTC().Format(time.RFC3339Nano), p.ExpiresAt.UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: m.now().UTC()}, "promotion_requests", map[string]any{"id": 1}); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	m.pending = &p
+	return nil
+}
+
+func (m *PromoteManager) clearPendingLocked(ctx context.Context) error {
+	m.pending = nil
+	if m.hooks.DB == nil || m.hooks.DB.Write == nil {
+		return nil
+	}
+	tx, err := m.hooks.DB.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM promotion_requests WHERE id = 1`); err != nil {
+		return err
+	}
+	if err := storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: m.now().UTC()}, "promotion_requests", map[string]any{"id": 1}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (m *PromoteManager) expireLocked(ctx context.Context, now time.Time) {
+	p := m.loadPendingLocked(ctx)
+	if p != nil && !now.Before(p.ExpiresAt) {
+		_ = m.clearPendingLocked(ctx)
 	}
 }
 
@@ -222,7 +297,7 @@ func (m *PromoteManager) Request(ctx context.Context, agentID, agentName, tokenH
 	}
 
 	m.mu.Lock()
-	m.expireLocked(now)
+	m.expireLocked(ctx, now)
 	if m.pending != nil && m.pending.AgentID != agentID {
 		m.mu.Unlock()
 		return PendingPromotion{}, ErrPromotionBusy
@@ -242,7 +317,10 @@ func (m *PromoteManager) Request(ctx context.Context, agentID, agentName, tokenH
 		RequestedAt: now,
 		ExpiresAt:   expiresAt,
 	}
-	m.pending = &p
+	if err := m.savePendingLocked(ctx, p); err != nil {
+		m.mu.Unlock()
+		return PendingPromotion{}, err
+	}
 	m.mu.Unlock()
 
 	m.recordAudit(ctx, agentID, EventHubPromoteRequested, agentID, "fields: agent_id, expires_at")
@@ -252,12 +330,12 @@ func (m *PromoteManager) Request(ctx context.Context, agentID, agentName, tokenH
 // CancelByAgent cancels a pending promotion request initiated by the agent itself.
 func (m *PromoteManager) CancelByAgent(ctx context.Context, agentID string) bool {
 	m.mu.Lock()
-	m.expireLocked(m.now())
+	m.expireLocked(ctx, m.now())
 	if m.pending == nil || m.pending.AgentID != agentID {
 		m.mu.Unlock()
 		return false
 	}
-	m.pending = nil
+	_ = m.clearPendingLocked(ctx)
 	m.mu.Unlock()
 	m.recordAudit(ctx, agentID, EventHubPromoteCancelled, agentID, "fields: agent_id, by_candidate")
 	return true
@@ -267,7 +345,7 @@ func (m *PromoteManager) CancelByAgent(ctx context.Context, agentID string) bool
 func (m *PromoteManager) Status() PromotionStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.expireLocked(m.now())
+	m.expireLocked(context.Background(), m.now())
 	autoCopy := make(map[string]bool, len(m.autonomous))
 	for k, v := range m.autonomous {
 		autoCopy[k] = v
@@ -368,7 +446,7 @@ func (m *PromoteManager) Approve(ctx context.Context, actor, remoteAddr string, 
 	}
 
 	m.mu.Lock()
-	m.expireLocked(m.now())
+	m.expireLocked(ctx, m.now())
 	autonomous := m.autonomous[req.AgentID]
 	pending := m.pending
 
@@ -409,7 +487,7 @@ func (m *PromoteManager) Approve(ctx context.Context, actor, remoteAddr string, 
 
 	// Single-use: consume the pending request immediately.
 	if m.pending != nil && m.pending.AgentID == req.AgentID {
-		m.pending = nil
+		_ = m.clearPendingLocked(ctx)
 	}
 	m.mu.Unlock()
 
@@ -434,13 +512,13 @@ func (m *PromoteManager) Cancel(ctx context.Context, actor, agentID string) erro
 		return ErrPromotionUnavailable
 	}
 	m.mu.Lock()
-	m.expireLocked(m.now())
+	m.expireLocked(ctx, m.now())
 	if m.pending == nil || (agentID != "" && m.pending.AgentID != agentID) {
 		m.mu.Unlock()
 		return ErrPromotionNotFound
 	}
 	target := m.pending.AgentID
-	m.pending = nil
+	_ = m.clearPendingLocked(ctx)
 	m.mu.Unlock()
 	m.recordAudit(ctx, actor, EventHubPromoteCancelled, target, "fields: agent_id, by_admin")
 	return nil

@@ -369,6 +369,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.agents.pairReplication = h.pairReplication
 	h.promote = NewPromoteManager(PromoteHooks{
+		DB:   store,
 		Auth: authn,
 		LookupNode: func(agentID string) (string, noderole.Role, bool, bool) {
 			online := false
@@ -378,6 +379,8 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 					break
 				}
 			}
+			roleStr, _, _, _ := h.cluster.stateFor(context.Background(), agentID)
+			role := noderole.Role(roleStr)
 			if list, err := h.fleet.Agents(context.Background()); err == nil {
 				for _, srv := range list {
 					if srv.ID == agentID {
@@ -385,16 +388,39 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 						if name == "" {
 							name = srv.ID
 						}
-						return name, noderole.RoleAgent, online, true
+						return name, role, online, true
 					}
 				}
 			}
-			if online {
-				return agentID, noderole.RoleAgent, true, true
+			if online || agentID == BuiltinAgentID {
+				return agentID, role, online, true
 			}
 			return "", "", false, false
 		},
-		CountHubs: func() int { return 1 },
+		CountHubs: func() int {
+			var count int
+			if err := store.Read.QueryRowContext(context.Background(),
+				`SELECT COUNT(*) FROM cluster_nodes WHERE role IN ('hub', 'hub-redundant')`,
+			).Scan(&count); err == nil && count > 0 {
+				return count
+			}
+			return 1
+		},
+		ApplyRole: func(ctx context.Context, agentID string, target noderole.Role, _ bool, oldHubRole string) error {
+			if err := h.SetNodeClusterRole(ctx, agentID, target, false); err != nil {
+				return err
+			}
+			if target == noderole.RoleHub {
+				_, _, term, _ := h.cluster.stateFor(ctx, BuiltinAgentID)
+				if err := h.SetNodeClusterRole(ctx, BuiltinAgentID, noderole.Role(oldHubRole), false); err != nil {
+					return err
+				}
+				if err := h.SetClusterState(ctx, term+1, nil); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			h.auth.Record(ctx, actor, event, target, detail)
 		},
