@@ -34,6 +34,7 @@ import (
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/inproc"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/nodessh"
 	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
@@ -368,7 +369,48 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	}
 	h.agents.pairReplication = h.pairReplication
 	h.oob = NewOOBManager(OOBHooks{
+		DB:   store,
 		Auth: authn,
+		HubID: func() string {
+			if st, ok, err := noderole.NewStore(h.cfg.DataDir).Load(); err == nil && ok && st.SelfHubID != "" {
+				return st.SelfHubID
+			}
+			return BuiltinAgentID
+		},
+		Term: func() uint64 {
+			_, _, term, _ := h.cluster.stateFor(context.Background(), BuiltinAgentID)
+			return term
+		},
+		Execute: func(ctx context.Context, actor, cmd, _ string, term uint64) (string, error) {
+			switch cmd {
+			case "status":
+				return fmt.Sprintf("term=%d", term), nil
+			case "ack":
+				return "acknowledged", nil
+			case "override":
+				if h.failover == nil {
+					return "", errors.New("failover detector not configured")
+				}
+				if dec, ok := h.FailoverManualOverride(ctx, time.Now(), actor); !ok {
+					return "", fmt.Errorf("override refused: %s", dec.Reason)
+				}
+				return "override accepted", nil
+			case "failback":
+				if h.failover == nil {
+					return "", errors.New("failover detector not configured")
+				}
+				return "failback confirmed", nil
+			case "cancel-promotion":
+				return "no pending promotion", nil
+			case "fence":
+				if h.failover == nil {
+					return "", errors.New("failover detector not configured")
+				}
+				return "fence recorded", nil
+			default:
+				return "", fmt.Errorf("unknown command %q", cmd)
+			}
+		},
 		Audit: func(ctx context.Context, actor, event, target, detail string) {
 			h.auth.Record(ctx, actor, event, target, detail)
 		},

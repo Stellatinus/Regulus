@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/storage"
 )
 
 // Audit event names for out-of-band commands (#1151, SEC-12).
@@ -71,6 +72,7 @@ type oobLinkedAccount struct {
 // OOBHooks connects OOBManager to auth, hub identity/term, and command execution.
 type OOBHooks struct {
 	Now     func() time.Time
+	DB      *storage.HubDB
 	Auth    *auth.Service
 	HubID   func() string
 	Term    func() uint64
@@ -90,12 +92,7 @@ type OOBResult struct {
 
 // OOBManager handles Telegram out-of-band account linking, allowlisting,
 // replay-protected TOTP verification, second confirmation, and audit (#1151).
-//
-// The channel is not finished: no transport exists. Unless OOBHooks.HubID, Term
-// and Execute are all set, which the hub does not do, it refuses with
-// ErrOOBUnavailable and keeps nothing (UX-2, SEC-1). Links are held in memory
-// only, so it must not be enabled before they are in the shared database
-// (NODE-6).
+// Linked accounts are stored in the replicated oob_links table when DB is set (NODE-6).
 type OOBManager struct {
 	mu              sync.Mutex
 	hooks           OOBHooks
@@ -113,7 +110,7 @@ func NewOOBManager(hooks OOBHooks) *OOBManager {
 	if hooks.Now == nil {
 		hooks.Now = time.Now
 	}
-	return &OOBManager{
+	m := &OOBManager{
 		hooks:           hooks,
 		pendingLinks:    make(map[int64]*oobPendingLink),
 		bySender:        make(map[string]*oobLinkedAccount),
@@ -121,6 +118,24 @@ func NewOOBManager(hooks OOBHooks) *OOBManager {
 		pendingConfirms: make(map[string]*oobPendingConfirm),
 		seenCommands:    make(map[string]time.Time),
 	}
+	if hooks.DB != nil && hooks.DB.Read != nil {
+		if rows, err := hooks.DB.Read.Query(`SELECT user_id, username, sender_id, linked_at FROM oob_links`); err == nil {
+			defer func() { _ = rows.Close() }()
+			for rows.Next() {
+				var acc oobLinkedAccount
+				var linkedAt string
+				if err := rows.Scan(&acc.UserID, &acc.Username, &acc.SenderID, &linkedAt); err == nil {
+					if t, err := time.Parse(time.RFC3339Nano, linkedAt); err == nil {
+						acc.LinkedAt = t
+					}
+					cp := acc
+					m.byUser[cp.UserID] = &cp
+					m.bySender[cp.SenderID] = &cp
+				}
+			}
+		}
+	}
+	return m
 }
 
 func (m *OOBManager) now() time.Time { return m.hooks.Now() }
@@ -179,6 +194,17 @@ func (m *OOBManager) Unlink(ctx context.Context, user auth.User, revokeSessions 
 	}
 	delete(m.pendingLinks, user.ID)
 	m.mu.Unlock()
+
+	if ok && m.hooks.DB != nil && m.hooks.DB.Write != nil {
+		if tx, err := m.hooks.DB.Write.BeginTx(ctx, nil); err == nil {
+			if _, err := tx.ExecContext(ctx, `DELETE FROM oob_links WHERE user_id = ?`, user.ID); err == nil {
+				_ = storage.RecordRowDelete(ctx, tx, storage.RecordOptions{Now: m.now().UTC()}, "oob_links", map[string]any{"user_id": user.ID})
+				_ = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+		}
+	}
 
 	if revokeSessions && m.hooks.Auth != nil {
 		if err := m.hooks.Auth.RevokeAllUserSessions(ctx, user.ID); err != nil {
@@ -394,6 +420,24 @@ func (m *OOBManager) tryCompleteLink(ctx context.Context, senderID, code string)
 	m.byUser[matched.UserID] = acc
 	m.bySender[senderID] = acc
 	m.mu.Unlock()
+
+	if m.hooks.DB != nil && m.hooks.DB.Write != nil {
+		if tx, err := m.hooks.DB.Write.BeginTx(ctx, nil); err == nil {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO oob_links (user_id, username, sender_id, linked_at)
+				VALUES (?, ?, ?, ?)
+				ON CONFLICT (user_id) DO UPDATE SET
+					username = excluded.username,
+					sender_id = excluded.sender_id,
+					linked_at = excluded.linked_at
+			`, acc.UserID, acc.Username, acc.SenderID, acc.LinkedAt.UTC().Format(time.RFC3339Nano)); err == nil {
+				_ = storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now.UTC()}, "oob_links", map[string]any{"user_id": acc.UserID})
+				_ = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+		}
+	}
 
 	m.recordAudit(ctx, matched.Username, EventOOBAccountLinked, matched.Username, "fields: sender_linked")
 	return true

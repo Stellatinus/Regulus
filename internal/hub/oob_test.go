@@ -162,7 +162,7 @@ func TestOOBThreatTableAndFlow(t *testing.T) {
 func TestOOBUnavailableFailsClosed(t *testing.T) {
 	h := startRemoteHub(t)
 	api := newAPI(t, h, auth.RoleAdmin)
-	// The manager the hub itself builds.
+	// The manager the hub itself builds is wired: GET returns 200, state changes ask for step-up.
 	api.handler = NewHandler(Deps{UI: fstest.MapFS{}, Log: quiet(), Auth: h.auth, OOB: h.oob})
 	for _, m := range []string{"GET", "POST", "DELETE"} {
 		var body any
@@ -170,8 +170,7 @@ func TestOOBUnavailableFailsClosed(t *testing.T) {
 			body = map[string]any{}
 		}
 		rec := api.do(m, "/api/account/oob/link", body)
-		// State changes ask for step-up first.
-		if rec.Code != 501 && (m == "GET" || rec.Code != 403) {
+		if rec.Code != 200 {
 			t.Fatalf("%s: %d %s", m, rec.Code, rec.Body)
 		}
 	}

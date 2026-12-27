@@ -202,6 +202,11 @@ func (c Channel) Provider(client *http.Client, tlsCfg *tls.Config, now func() ti
 			return nil
 		}
 		return newNtfyProvider(*c.Ntfy, client)
+	case KindTelegram:
+		if c.Telegram == nil {
+			return nil
+		}
+		return newTelegramProvider(*c.Telegram, client, now)
 	default:
 		return nil
 	}
