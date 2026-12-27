@@ -148,11 +148,14 @@ func (h *Hub) demote() bool {
 // then every dbWatchInterval. Only a remote database can go away, so SQLite is
 // not polled. The local status socket reports what this records instead of
 // pinging itself (#313).
-func (h *Hub) watchDatabase(ctx context.Context) {
+func (h *Hub) watchDatabase(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
 	if !h.cfg.Storage().IsPostgres() {
-		return
+		close(done)
+		return done
 	}
 	go func() {
+		defer close(done)
 		t := time.NewTicker(dbWatchInterval)
 		defer t.Stop()
 		h.checkDatabase(ctx)
@@ -166,4 +169,5 @@ func (h *Hub) watchDatabase(ctx context.Context) {
 			}
 		}
 	}()
+	return done
 }

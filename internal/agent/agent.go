@@ -280,9 +280,17 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 	if a.managerReverts == nil && opts.StateDir != "" {
 		a.managerReverts = NewManagerRevertRunner(filepath.Join(opts.StateDir, "manager-reverts"), opts.ManagerRevertSocket, 0)
 	}
+	bgCtx, bgCancel := context.WithCancel(ctx)
+	var bgWG sync.WaitGroup
+	defer func() {
+		bgCancel()
+		bgWG.Wait()
+	}()
 	if a.managerReverts != nil {
+		bgWG.Add(1)
 		go func() {
-			if err := a.managerReverts.Recover(ctx); err != nil {
+			defer bgWG.Done()
+			if err := a.managerReverts.Recover(bgCtx); err != nil {
 				a.log.Error("manager commit-confirmed revert recovery failed", "err", err)
 			}
 		}()
@@ -298,16 +306,32 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 			a.replayWindow.Store(int64(w))
 			a.keptWindow = w
 		}
-		go a.collectOffline(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.collectOffline(bgCtx)
+		}()
 	}
 	if opts.Apt.Enabled {
-		go a.watchApt(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.watchApt(bgCtx)
+		}()
 	}
 	if opts.Smart.on() {
-		go a.watchSmart(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.watchSmart(bgCtx)
+		}()
 	}
 	if opts.DiskUsage.on() {
-		go a.watchDiskUsage(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.watchDiskUsage(bgCtx)
+		}()
 	}
 
 	backoff := opts.MinBackoff
