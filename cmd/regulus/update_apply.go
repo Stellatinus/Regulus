@@ -73,7 +73,7 @@ func runUpdateApply(args []string) int {
 		Binary:    *binary,
 		Unit:      *unit,
 		Agent:     *isAgent,
-		Verifier:  &update.SigstoreVerifier{Trust: update.PublicTrust(filepath.Join(*stateDir, "tuf"))},
+		Verifier:  &update.SigstoreVerifier{Trust: update.HelperTrust(*stateDir, *dataDir, nil)},
 	}
 	// One helper at a time: an update that was asked for and the confirm step
 	// after a start of the machine must not work on the executable together.

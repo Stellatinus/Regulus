@@ -82,9 +82,6 @@ func (c *HelperConfig) defaults() {
 	if c.PolicyFile == "" {
 		c.PolicyFile = PolicyFile
 	}
-	if c.Verifier == nil {
-		c.Verifier = &SigstoreVerifier{Trust: PublicTrust(filepath.Join(c.StateDir, "tuf"))}
-	}
 }
 
 // runHostSync runs the new executable's host-sync. Its output and a failure go
@@ -153,6 +150,10 @@ func (c *HelperConfig) newInstaller(role string) *Installer {
 	} else {
 		policy, policyErr = LoadPolicy(c.PolicyFile, true)
 	}
+	verifier := c.Verifier
+	if verifier == nil {
+		verifier = &SigstoreVerifier{Trust: HelperTrust(c.StateDir, dataDir, nil)}
+	}
 	return &Installer{
 		Policy:    policy,
 		PolicyErr: policyErr,
@@ -161,7 +162,7 @@ func (c *HelperConfig) newInstaller(role string) *Installer {
 		Binary:    c.Binary,
 		Unit:      unit,
 		Agent:     isAgent,
-		Verifier:  c.Verifier,
+		Verifier:  verifier,
 		Run:       c.Run,
 		Probe:     c.Probe,
 	}

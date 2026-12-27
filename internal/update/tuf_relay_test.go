@@ -3,6 +3,8 @@ package update
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -242,4 +244,79 @@ func TestRelayFetcherBounds(t *testing.T) {
 	if _, err := NewRelayFetcher([]TufFile{{Path: "big.json", Data: make([]byte, MaxTufFileBytes+1)}}); err == nil {
 		t.Fatal("expected file size bound error")
 	}
+}
+
+func TestHelperTrustVerifiesRotatedChainFromEmbeddedRoot(t *testing.T) {
+	stubDirectFetch(t, nil, errors.New("offline"))
+	repo := tuftest.New(t, trustedRootJSON, false)
+	dataDir := t.TempDir()
+	stateDir := t.TempDir()
+
+	if err := WriteRelayedTuf(ApplyDir(dataDir), mirrorFiles(t, repo)); err != nil {
+		t.Fatalf("WriteRelayedTuf: %v", err)
+	}
+	mat, err := HelperTrust(stateDir, dataDir, repo.Root1)(context.Background())
+	if err != nil {
+		t.Fatalf("HelperTrust: %v", err)
+	}
+	if mat == nil {
+		t.Fatal("HelperTrust returned nil TrustedMaterial")
+	}
+	if _, err := os.Stat(filepath.Join(stateDir, "tuf")); err != nil {
+		t.Fatalf("root-owned tuf cache was not populated: %v", err)
+	}
+}
+
+func TestHelperTrustRefusesForgedAndOversizedMetadata(t *testing.T) {
+	stubDirectFetch(t, nil, errors.New("offline"))
+	realRepo := tuftest.New(t, trustedRootJSON, false)
+	forgedRepo := tuftest.New(t, trustedRootJSON, true)
+
+	t.Run("forged chain from agent user", func(t *testing.T) {
+		dataDir := t.TempDir()
+		stateDir := t.TempDir()
+		if err := WriteRelayedTuf(ApplyDir(dataDir), relayFiles(forgedRepo)); err != nil {
+			t.Fatalf("WriteRelayedTuf: %v", err)
+		}
+		files, err := ReadRelayedTuf(ApplyDir(dataDir))
+		if err != nil {
+			t.Fatalf("ReadRelayedTuf: %v", err)
+		}
+		if _, err := VerifyRelayedTrustedRoot(context.Background(), realRepo.Root1, files, filepath.Join(stateDir, "tuf")); err == nil {
+			t.Fatal("expected forged chain to be refused")
+		}
+	})
+
+	t.Run("oversized relayed-tuf.json", func(t *testing.T) {
+		dataDir := t.TempDir()
+		applyDir := ApplyDir(dataDir)
+		if err := os.MkdirAll(applyDir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		big := make([]byte, MaxRelayedTufJSONBytes+1)
+		if err := os.WriteFile(filepath.Join(applyDir, relayedTufName), big, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReadRelayedTuf(applyDir); err == nil {
+			t.Fatal("expected oversized relayed-tuf.json to be refused")
+		}
+	})
+
+	t.Run("symlink relayed-tuf.json", func(t *testing.T) {
+		dataDir := t.TempDir()
+		applyDir := ApplyDir(dataDir)
+		if err := os.MkdirAll(applyDir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		target := filepath.Join(t.TempDir(), "target.json")
+		if err := os.WriteFile(target, []byte("[]"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(applyDir, relayedTufName)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReadRelayedTuf(applyDir); err == nil {
+			t.Fatal("expected symlink relayed-tuf.json to be refused")
+		}
+	})
 }
