@@ -97,12 +97,13 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 
 	log.Info("starting agent", "version", version, "agent", creds.AgentID, "hub", cfg.Hub)
 	opts := agent.Options{
-		Version:             version,
-		ID:                  creds.AgentID,
-		Log:                 log,
-		SSHHandoffDir:       cfg.DataDir,
-		StateDir:            cfg.DataDir,
-		PinnedCAFingerprint: pki.Fingerprint(creds.CADER),
+		Version:                     version,
+		AcceptPromotionAutonomously: cfg.AcceptPromotionAutonomously,
+		ID:                          creds.AgentID,
+		Log:                         log,
+		SSHHandoffDir:               cfg.DataDir,
+		StateDir:                    cfg.DataDir,
+		PinnedCAFingerprint:         pki.Fingerprint(creds.CADER),
 	}
 	// A renewed certificate and its new key become the ones on disk once the
 	// hub has accepted the agent with them (#653).
@@ -128,6 +129,11 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 				out := make([]update.TufFile, 0, len(resp.GetFiles()))
 				for _, f := range resp.GetFiles() {
 					out = append(out, update.TufFile{Path: f.GetPath(), Data: f.GetData()})
+				}
+				if len(out) > 0 {
+					if werr := update.WriteRelayedTuf(update.ApplyDir(cfg.DataDir), out); werr != nil {
+						log.Warn("cannot save relayed TUF metadata for the root helper", "err", werr)
+					}
 				}
 				return out, nil
 			},

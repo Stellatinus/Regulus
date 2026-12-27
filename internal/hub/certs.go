@@ -213,8 +213,10 @@ type certLogState struct {
 
 // watchCertificates logs, at most once a day until ctx ends, which
 // certificates end soon. The first check is at start.
-func (h *Hub) watchCertificates(ctx context.Context) {
+func (h *Hub) watchCertificates(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		h.logCertificates(ctx, time.Now())
 		t := time.NewTicker(certCheckEvery)
 		defer t.Stop()
@@ -227,6 +229,7 @@ func (h *Hub) watchCertificates(ctx context.Context) {
 			}
 		}
 	}()
+	return done
 }
 
 // logCertificates logs one warning line when the CA or an agent certificate

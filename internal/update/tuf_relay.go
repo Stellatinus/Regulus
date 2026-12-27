@@ -2,10 +2,13 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -279,4 +282,64 @@ func (r RelayedTrust) Source() TrustSource {
 		}
 		return nil, fmt.Errorf("%w; the metadata of the hub was not usable: %v", direct, err)
 	}, r.Report)
+}
+
+const (
+	relayedTufName = "relayed-tuf.json"
+	// MaxRelayedTufJSONBytes bounds the JSON encoding of relayed TUF files
+	// (up to MaxTufTotalBytes of base64-encoded payloads plus file names, ENG-6).
+	MaxRelayedTufJSONBytes = MaxTufTotalBytes*2 + 64<<10
+)
+
+// WriteRelayedTuf saves relayed TUF metadata in dir so the root helper can
+// verify it as untrusted input against its own embedded root (#1124).
+func WriteRelayedTuf(dir string, files []TufFile) error {
+	if _, err := NewRelayFetcher(files); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	return writeJSON(filepath.Join(dir, relayedTufName), files, 0o600)
+}
+
+// ReadRelayedTuf reads relayed TUF metadata from dir as untrusted input
+// (regular file, bounded size, bounded file count, valid relative paths;
+// ARCH-4, ENG-6).
+func ReadRelayedTuf(dir string) ([]TufFile, error) {
+	p := filepath.Join(dir, relayedTufName)
+	f, err := openRegular(p)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if info.Size() > MaxRelayedTufJSONBytes {
+		return nil, fmt.Errorf("relayed TUF file exceeds %d bytes", MaxRelayedTufJSONBytes)
+	}
+	var files []TufFile
+	if err := json.NewDecoder(limited(f, MaxRelayedTufJSONBytes)).Decode(&files); err != nil {
+		return nil, fmt.Errorf("decode relayed TUF metadata: %w", err)
+	}
+	if _, err := NewRelayFetcher(files); err != nil {
+		return nil, err
+	}
+	return files, nil
+}
+
+// HelperTrust returns the TrustSource used by the root helper (#1124): it
+// reads the TUF metadata under ApplyDir(dataDir) as untrusted input, verifies
+// the chain from rootAnchor (nil: the TUF root embedded in this binary), and
+// keeps only what it verified in its own root-owned cache (stateDir/tuf).
+func HelperTrust(stateDir, dataDir string, rootAnchor []byte) TrustSource {
+	return RelayedTrust{
+		CacheDir: filepath.Join(stateDir, "tuf"),
+		Root:     rootAnchor,
+		Fetch: func(context.Context) ([]TufFile, error) {
+			return ReadRelayedTuf(ApplyDir(dataDir))
+		},
+	}.Source()
 }

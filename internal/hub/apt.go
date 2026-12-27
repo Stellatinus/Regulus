@@ -295,7 +295,7 @@ func newAptState() *aptState {
 // it always reads them, and the commands go through the root helper when the
 // hub installs updates from the dashboard (the helper's units come with it).
 func (h *Hub) aptOptions() agent.AptOptions {
-	o := agent.AptOptions{Enabled: true}
+	o := agent.AptOptions{Enabled: true, Role: "hub"}
 	if h.cfg.Updates.Apply {
 		o.Dir = apt.Dir(h.cfg.DataDir)
 	}

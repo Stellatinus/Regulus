@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -93,5 +94,53 @@ func TestUnifiedRootHelperPluginInstallUpdateRollbackRemove(t *testing.T) {
 	}
 	if got := plugin.ListInstalled(e.plugins); len(got) != 0 {
 		t.Fatalf("after Remove, installed = %+v, want empty", got)
+	}
+}
+
+func TestUnifiedRootHelperReportsProgress(t *testing.T) {
+	e := newEnv2(t, "0.1.0", "0.2.0")
+
+	sock := filepath.Join(t.TempDir(), "helper.sock")
+	srv := roothelper.NewServer(roothelper.Options{
+		SocketPath:  sock,
+		AllowedUIDs: []uint32{uint32(os.Getuid())},
+	})
+	sawInstalling := make(chan struct{})
+	srv.Register(roothelper.OpSpec{
+		Name:  OpPluginInstall,
+		Level: roothelper.LevelAdmin,
+		Handler: func(_ context.Context, req roothelper.Request) roothelper.Response {
+			var args HelperArgs
+			_ = json.Unmarshal(req.Args, &args)
+			_ = os.MkdirAll(ApplyDir(e.data), 0o750)
+			_ = writeProgress(ApplyDir(e.data), Progress{RequestID: args.RequestID, Step: StepInstalling})
+			// Wait until the installer's poller observes StepInstalling.
+			deadline := time.After(2 * time.Second)
+			for {
+				if p, ok := e.inst.Progress(); ok && p.Step == StepInstalling {
+					close(sawInstalling)
+					break
+				}
+				select {
+				case <-deadline:
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, "installer did not observe helper progress")
+				case <-time.After(5 * time.Millisecond):
+				}
+			}
+			return roothelper.OKResponse(Result{RequestID: args.RequestID, Outcome: OutcomeApplied, Version: args.Version})
+		},
+	})
+	roothelpertest.Serve(t, srv, sock)
+
+	e.inst.HelperClient = roothelper.NewClient(sock)
+	e.inst.Poll = 5 * time.Millisecond
+
+	if _, err := e.inst.Install(context.Background(), "admin", "disks", "0.1.0", "test"); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	select {
+	case <-sawInstalling:
+	default:
+		t.Fatal("expected installer to observe StepInstalling from unified helper")
 	}
 }

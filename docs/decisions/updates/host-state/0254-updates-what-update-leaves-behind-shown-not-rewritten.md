@@ -1,10 +1,9 @@
 # Updates: what an update leaves behind is shown, not rewritten (#254)
 
-- **Status:** partly done
-- **Issues:** #254
+- **Status:** superseded in part by [#1052](1052-updates-bring-changed-systemd-units.md)
+- **Issues:** #254, #1052
 - **Date:** 2026-11-30 (first in git history)
 - **Principles:** UPD-1, UPD-6, UPD-4, ARCH-7, ENG-1
-- **Contradicts:** UPD-1: a unit that a release changes still needs `install.sh` from a terminal (#1052; (2) below asks for one)
 - **Moved from:** `docs/decisions.md`, "Updates: what an update leaves behind is shown, not rewritten (#254)" (#990)
 
 **Changed by** [#691](0691-units-left-behind-persistent-alert.md): what is left behind is also a stored alert, because the notice read at each load vanished once `host-sync` had run.

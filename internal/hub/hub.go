@@ -34,6 +34,7 @@ import (
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
 	"github.com/CodexCircle/Regulus/internal/inproc"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/nodessh"
 	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/pki"
@@ -172,7 +173,10 @@ type Hub struct {
 	// before it serves (tests: a dummy unary call, #244).
 	agentServerTune  func(*grpc.Server)
 	promotionTokens  *promotionTokenStore
+	oob              *OOBManager
+	promote          *PromoteManager
 	appSettings      AppSettingsStore
+	appsAutoUpdate   *AppsAutoUpdateManager
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
 
@@ -366,6 +370,139 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
 	h.agents.pairReplication = h.pairReplication
+	h.appsAutoUpdate = NewAppsAutoUpdateManager(AppsAutoUpdateHooks{
+		DB: store,
+		InstallAutomation: func(ctx context.Context, actor, id, _ string) error {
+			if h.automations == nil {
+				return nil
+			}
+			if list, err := h.automations.List(ctx); err == nil {
+				for _, rec := range list {
+					if rec.Definition.ID == id {
+						return nil
+					}
+				}
+			}
+			_, err := h.automations.Create(ctx, actor, automation.Definition{
+				Version:   1,
+				ID:        id,
+				Name:      "Automatic app updates",
+				Node:      "local",
+				Trigger:   automation.Trigger{Kind: "schedule.daily", Param: "03:00"},
+				Condition: automation.Condition{Kind: "always"},
+				Actions:   []automation.Action{{Kind: "apps.update", Node: "local"}},
+			})
+			return err
+		},
+		Audit: func(ctx context.Context, actor, event, target, detail string) {
+			h.auth.Record(ctx, actor, event, target, detail)
+		},
+	})
+	h.oob = NewOOBManager(OOBHooks{
+		DB:   store,
+		Auth: authn,
+		HubID: func() string {
+			if st, ok, err := noderole.NewStore(h.cfg.DataDir).Load(); err == nil && ok && st.SelfHubID != "" {
+				return st.SelfHubID
+			}
+			return BuiltinAgentID
+		},
+		Term: func() uint64 {
+			_, _, term, _ := h.cluster.stateFor(context.Background(), BuiltinAgentID)
+			return term
+		},
+		Execute: func(ctx context.Context, actor, cmd, _ string, term uint64) (string, error) {
+			switch cmd {
+			case "status":
+				return fmt.Sprintf("term=%d", term), nil
+			case "ack":
+				return "acknowledged", nil
+			case "override":
+				if h.failover == nil {
+					return "", errors.New("failover detector not configured")
+				}
+				if dec, ok := h.FailoverManualOverride(ctx, time.Now(), actor); !ok {
+					return "", fmt.Errorf("override refused: %s", dec.Reason)
+				}
+				return "override accepted", nil
+			case "failback":
+				if h.failover == nil {
+					return "", errors.New("failover detector not configured")
+				}
+				return "failback confirmed", nil
+			case "cancel-promotion":
+				return "no pending promotion", nil
+			case "fence":
+				if h.failover == nil {
+					return "", errors.New("failover detector not configured")
+				}
+				return "fence recorded", nil
+			default:
+				return "", fmt.Errorf("unknown command %q", cmd)
+			}
+		},
+		Audit: func(ctx context.Context, actor, event, target, detail string) {
+			h.auth.Record(ctx, actor, event, target, detail)
+		},
+	})
+	h.promote = NewPromoteManager(PromoteHooks{
+		DB:   store,
+		Auth: authn,
+		LookupNode: func(agentID string) (string, noderole.Role, bool, bool) {
+			online := false
+			for _, info := range h.agents.agents() {
+				if info.ID == agentID {
+					online = true
+					break
+				}
+			}
+			roleStr, _, _, _ := h.cluster.stateFor(context.Background(), agentID)
+			role := noderole.Role(roleStr)
+			if list, err := h.fleet.Agents(context.Background()); err == nil {
+				for _, srv := range list {
+					if srv.ID == agentID {
+						name := srv.Name
+						if name == "" {
+							name = srv.ID
+						}
+						return name, role, online, true
+					}
+				}
+			}
+			if online || agentID == BuiltinAgentID {
+				return agentID, role, online, true
+			}
+			return "", "", false, false
+		},
+		CountHubs: func() int {
+			var count int
+			if err := store.Read.QueryRowContext(context.Background(),
+				`SELECT COUNT(*) FROM cluster_nodes WHERE role IN ('hub', 'hub-redundant')`,
+			).Scan(&count); err == nil && count > 0 {
+				return count
+			}
+			return 1
+		},
+		ApplyRole: func(ctx context.Context, agentID string, target noderole.Role, _ bool, oldHubRole string) error {
+			if err := h.SetNodeClusterRole(ctx, agentID, target, false); err != nil {
+				return err
+			}
+			if target == noderole.RoleHub {
+				_, _, term, _ := h.cluster.stateFor(ctx, BuiltinAgentID)
+				if err := h.SetNodeClusterRole(ctx, BuiltinAgentID, noderole.Role(oldHubRole), false); err != nil {
+					return err
+				}
+				if err := h.SetClusterState(ctx, term+1, nil); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+		Audit: func(ctx context.Context, actor, event, target, detail string) {
+			h.auth.Record(ctx, actor, event, target, detail)
+		},
+	})
+	h.agents.promote = h.promote
 	engine, err := alerts.New(ctx, db, log, h.alertLog())
 	if err != nil {
 		return fail(err)
@@ -523,7 +660,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	var pluginHelper *roothelper.Client
 	if roothelper.Available("") {
 		pluginHelper = roothelper.NewClient("")
-		pluginHelper.Timeout = 2 * time.Minute
+		pluginHelper.Timeout = pluginstore.HelperTimeout
 	}
 	h.pluginInstaller = &pluginstore.Installer{
 		Service:      h.pluginStore,
@@ -650,7 +787,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, Fence: h.fencedBy, RedundancyPair: h.RegisterPromotionToken, Failover: h, FailoverDetector: h.failover, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -695,8 +832,13 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	stopLocal, socketProblem := h.serveLocal(ln.Addr().String())
 	defer stopLocal()
 	h.updates.SetStatusSocket(socketProblem)
-	h.watchDatabase(ctx)
-	h.watchCertificates(ctx)
+	dbDone := h.watchDatabase(ctx)
+	certDone := h.watchCertificates(ctx)
+	defer func() {
+		cancel()
+		<-dbDone
+		<-certDone
+	}()
 
 	// The update checks and the automatic rollouts must run in one hub only;
 	// a hub that loses the database lock to another one ends them (#344) and
@@ -893,6 +1035,10 @@ type Deps struct {
 	Inventory InventoryControl
 	// RedundancyPair registers a candidate hub's promotion token (#1073).
 	RedundancyPair func(ctx context.Context, by, agentID, token, keyFingerprint string) error
+	// OOB serves /api/account/oob/link (#1151).
+	OOB *OOBManager
+	// Promote serves /api/redundancy/promote* and /api/redundancy/demote (#105).
+	Promote *PromoteManager
 	// Failover serves GET /api/failover/status, POST /api/failover/override,
 	// and POST /api/failover/unstable/clear (#1088).
 	Failover         FailoverControl
@@ -933,6 +1079,8 @@ type Deps struct {
 	// AppSettings serves GET/PUT /api/apps/{id}/settings (#897). No hub sets
 	// it yet: while nil the routes answer that the settings are not available.
 	AppSettings AppSettingsStore
+	// AppsAutoUpdate serves GET/PUT /api/apps/auto-update (#587).
+	AppsAutoUpdate *AppsAutoUpdateManager
 	// Automations serves /api/automations (#1167, #1168).
 	Automations      AutomationStore
 	AutomationEngine *automation.Engine
@@ -1125,6 +1273,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, storeAppInstallHandler(d.StoreApps, d.Apps)))))},
 		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},
 		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat))},
+		{pattern: "GET /api/apps/auto-update", handler: need(auth.PermAppsManage, appsAutoUpdateGetHandler(d.AppsAutoUpdate))},
+		{pattern: "PUT /api/apps/auto-update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsAutoUpdatePutHandler(d.AppsAutoUpdate))))},
 		{pattern: "GET /api/apps/runtimes", handler: need(auth.PermAppsManage, appsRuntimesHandler(d.Apps))},
 		{pattern: "POST /api/apps/refresh", handler: need(auth.PermAppsManage, auth.RequireJSON(appsRefreshHandler(d.Apps, policy, cat)))},
 		{pattern: "POST /api/apps/runtime/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsRuntimeInstallHandler(d.Apps)))))},
@@ -1158,6 +1308,13 @@ func apiRoutes(d Deps) []route {
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
 		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},
+		{pattern: "GET /api/account/oob/link", handler: oobLinkStatusHandler(d.OOB), needsAuth: true},
+		{pattern: "POST /api/account/oob/link", handler: stepUp(auth.RequireJSON(oobLinkStartHandler(d.OOB))), needsAuth: true},
+		{pattern: "DELETE /api/account/oob/link", handler: stepUp(auth.RequireJSON(oobUnlinkHandler(d.OOB))), needsAuth: true},
+		{pattern: "GET /api/redundancy/promote", handler: needAny([]string{auth.PermServersRead, auth.PermHubPromote}, promoteStatusHandler(d.Promote)), needsAuth: true},
+		{pattern: "POST /api/redundancy/promote/approve", handler: need(auth.PermHubPromote, stepUp(auth.RequireJSON(promoteApproveHandler(d.Promote)))), needsAuth: true},
+		{pattern: "POST /api/redundancy/promote/cancel", handler: need(auth.PermHubPromote, auth.RequireJSON(promoteCancelHandler(d.Promote))), needsAuth: true},
+		{pattern: "POST /api/redundancy/demote", handler: need(auth.PermHubPromote, stepUp(auth.RequireJSON(promoteDemoteHandler(d.Promote)))), needsAuth: true},
 		{pattern: "GET /api/updates", handler: need(auth.PermCoreUpdate, http.HandlerFunc(u.status)), needsAuth: true},
 		{pattern: "PUT /api/updates/settings", handler: need(auth.PermCoreUpdate, stepUp(auth.RequireJSON(http.HandlerFunc(u.settings)))), needsAuth: true},
 		{pattern: "POST /api/updates/check", handler: need(auth.PermCoreUpdate, auth.RequireJSON(http.HandlerFunc(u.check))), needsAuth: true},

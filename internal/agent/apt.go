@@ -29,6 +29,12 @@ type AptOptions struct {
 	Dir string
 	// Observer reads the state; the zero value reads this machine.
 	Observer apt.Observer
+	// Role says whose configuration and data the unified root helper reads:
+	// "hub" for the built-in agent; empty means "agent".
+	Role string
+	// HelperSocket is the socket of the unified root helper; empty is the
+	// default one. Tests change it.
+	HelperSocket string
 	// Interval is how often the state is read again (default 30 minutes), and
 	// Poll how often the agent looks for the helper's answer (default 1 second).
 	Interval, Poll time.Duration
@@ -251,20 +257,37 @@ func (a *agent) doApt(ctx context.Context, op string, packages []string) error {
 		return err
 	}
 	id := apt.NewID()
-	if roothelper.Available(roothelper.DefaultSocketPath) {
-		resp, err := roothelper.NewClient(roothelper.DefaultSocketPath).Call(ctx, op, id, apt.HelperArgs{
-			Role:        "agent",
+	role := "agent"
+	if o.Role == "hub" {
+		role = "hub"
+	}
+	sock := o.HelperSocket
+	if sock == "" {
+		sock = roothelper.DefaultSocketPath
+	}
+	// The unified helper is used where the node's opt-in allows it. When it
+	// refuses, or is an older one still running that does not know the
+	// operation, the request goes to the path unit as before (UPD-1, UPD-6).
+	accepted := false
+	if roothelper.Available(sock) {
+		resp, err := roothelper.NewClient(sock).Call(ctx, op, id, apt.HelperArgs{
+			Role:        role,
 			Packages:    packages,
 			RequestedBy: "hub",
 		})
-		if err != nil {
+		switch {
+		case err != nil:
 			return err
-		}
-		if !resp.OK {
+		case resp.OK:
+			accepted = true
+		case resp.Code != roothelper.CodeRefused && resp.Code != roothelper.CodeUnknownOperation:
 			return fmt.Errorf("%s: %s", resp.Code, resp.Message)
 		}
-	} else if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
-		return err
+	}
+	if !accepted {
+		if err := apt.WriteRequest(o.Dir, apt.Request{ID: id, Op: op, RequestedBy: "hub", RequestedAt: time.Now().UTC(), Packages: packages}); err != nil {
+			return err
+		}
 	}
 	opTimeout := durOr(o.RefreshTimeout, 10*time.Minute)
 	if op != apt.OpUpdate {

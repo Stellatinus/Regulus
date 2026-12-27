@@ -104,6 +104,9 @@ type Options struct {
 	// distribution (osrelease.go, #911). The zero value reports nothing and
 	// refuses OsReleaseCheck.
 	OsRelease OsReleaseOptions
+	// AcceptPromotionAutonomously reports the node's local opt-in to
+	// autonomous promotion (#105, SEC-2, NODE-3).
+	AcceptPromotionAutonomously bool
 	// ReplayRing is how many reports the agent keeps to send again after the
 	// hub was away (replay.go, #334): 0 is DefaultReplayRing, a negative
 	// number keeps none.
@@ -277,9 +280,17 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 	if a.managerReverts == nil && opts.StateDir != "" {
 		a.managerReverts = NewManagerRevertRunner(filepath.Join(opts.StateDir, "manager-reverts"), opts.ManagerRevertSocket, 0)
 	}
+	bgCtx, bgCancel := context.WithCancel(ctx)
+	var bgWG sync.WaitGroup
+	defer func() {
+		bgCancel()
+		bgWG.Wait()
+	}()
 	if a.managerReverts != nil {
+		bgWG.Add(1)
 		go func() {
-			if err := a.managerReverts.Recover(ctx); err != nil {
+			defer bgWG.Done()
+			if err := a.managerReverts.Recover(bgCtx); err != nil {
 				a.log.Error("manager commit-confirmed revert recovery failed", "err", err)
 			}
 		}()
@@ -295,16 +306,32 @@ func Run(ctx context.Context, conn grpc.ClientConnInterface, opts Options) error
 			a.replayWindow.Store(int64(w))
 			a.keptWindow = w
 		}
-		go a.collectOffline(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.collectOffline(bgCtx)
+		}()
 	}
 	if opts.Apt.Enabled {
-		go a.watchApt(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.watchApt(bgCtx)
+		}()
 	}
 	if opts.Smart.on() {
-		go a.watchSmart(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.watchSmart(bgCtx)
+		}()
 	}
 	if opts.DiskUsage.on() {
-		go a.watchDiskUsage(ctx)
+		bgWG.Add(1)
+		go func() {
+			defer bgWG.Done()
+			a.watchDiskUsage(bgCtx)
+		}()
 	}
 
 	backoff := opts.MinBackoff
@@ -782,7 +809,13 @@ func (a *agent) startUpdate(ctx context.Context, id string, au *agentv1.ApplyUpd
 // that refuses a request changes nothing and does not restart the agent, so no
 // Hello would tell the hub.
 func (a *agent) sendHeartbeat(stream agentv1.AgentService_ConnectClient, reported **agentv1.UpdateResult) error {
-	hb := &agentv1.Heartbeat{SentAt: timestamppb.Now(), SshAccess: a.sshAccess(), Power: a.powerState(), OsRelease: a.osReleaseState()}
+	hb := &agentv1.Heartbeat{
+		SentAt:                      timestamppb.Now(),
+		SshAccess:                   a.sshAccess(),
+		Power:                       a.powerState(),
+		OsRelease:                   a.osReleaseState(),
+		AcceptPromotionAutonomously: a.opts.AcceptPromotionAutonomously,
+	}
 	cur := a.lastUpdateResult()
 	newResult := cur != nil && !proto.Equal(cur, *reported)
 	if newResult {

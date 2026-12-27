@@ -217,6 +217,9 @@ const HUB_ERROR_CODES = new Set([
   "app_settings_unavailable",
   "port_conflict",
   "invalid_setting",
+  "apps_auto_update_unavailable",
+  "confirm_install_required",
+  "invalid_window",
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",
@@ -3344,6 +3347,48 @@ export const dryRunAutomation = <T = unknown>(id: string, def?: T) =>
 export const fetchAutomationRuns = (id: string, signal?: AbortSignal) =>
   request<{ runs: AutomationRun[] }>("GET", `/api/automations/${encodeURIComponent(id)}/runs`, undefined, signal);
 
+export interface PendingPromotionView {
+  agent_id: string;
+  agent_name: string;
+  requested_at: string;
+  expires_at: string;
+  autonomous: boolean;
+  requires_token: boolean;
+}
+
+export interface PromotionStatus {
+  pending?: PendingPromotionView;
+  autonomous_nodes: Record<string, boolean>;
+}
+
+export interface PromoteApprovePayload {
+  agent_id: string;
+  token?: string;
+  target: "hub-redundant" | "hub";
+  transfer_data?: boolean;
+  old_hub_role?: "hub-redundant" | "agent";
+  confirm_name: string;
+}
+
+export const fetchPromotionStatus = (signal?: AbortSignal) =>
+  request<PromotionStatus>("GET", "/api/redundancy/promote", undefined, signal);
+
+export const approvePromotion = (payload: PromoteApprovePayload) =>
+  request<{ agent_id: string; target: string; transition: string }>(
+    "POST",
+    "/api/redundancy/promote/approve",
+    payload,
+  );
+
+export const cancelPromotion = (agentID: string) =>
+  request<{ status: string }>("POST", "/api/redundancy/promote/cancel", { agent_id: agentID });
+
+export const demoteNode = (agentID: string, confirmName: string) =>
+  request<{ agent_id: string; role: string; transition: string }>(
+    "POST",
+    "/api/redundancy/demote",
+    { agent_id: agentID, confirm_name: confirmName },
+  );
 export interface AppText {
   en: string;
   it: string;
@@ -3426,4 +3471,24 @@ export const applyAppSettings = (id: string, values: Record<string, string>, nod
     { values },
   );
 };
+
+export interface AppsAutoUpdateConfig {
+  // False while the hub cannot turn the feature on.
+  available: boolean;
+  apps: string[];
+  window: string;
+  automation_installed: boolean;
+  automation_id: string;
+  automation_version: string;
+  required_permission: string;
+}
+
+export const fetchAppsAutoUpdate = (signal?: AbortSignal) =>
+  request<AppsAutoUpdateConfig>("GET", "/api/apps/auto-update", undefined, signal);
+
+export const saveAppsAutoUpdate = (payload: {
+  apps: string[];
+  window: string;
+  confirm_install?: boolean;
+}) => request<AppsAutoUpdateConfig>("PUT", "/api/apps/auto-update", payload);
 

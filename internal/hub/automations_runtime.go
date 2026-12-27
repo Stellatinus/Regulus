@@ -191,6 +191,21 @@ func (a hubAutomationActions) AppStop(ctx context.Context, nodeID, appID string)
 	return err
 }
 
+func (a hubAutomationActions) AppUpdate(ctx context.Context, nodeID, appID string) error {
+	if err := a.h.CheckApp(nodeID); err != nil {
+		return err
+	}
+	mgr, err := a.h.AppsFor(ctx, nodeID)
+	if err != nil {
+		return err
+	}
+	if appID == "" {
+		return nil
+	}
+	_, err = mgr.Start(ctx, "automation", appID)
+	return err
+}
+
 type hubAutomationAuditor struct {
 	h *Hub
 }

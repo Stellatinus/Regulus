@@ -1,10 +1,9 @@
 # The embedded Sigstore root: not harmless when stale (#214, partly done)
 
 - **Status:** partly done
-- **Issues:** #214, #371, #363
+- **Issues:** #214, #371, #363, #1049
 - **Date:** 2026-11-28 (first in git history)
 - **Principles:** SEC-8, SEC-3, ARCH-3, ARCH-4, ARCH-5, UX-2, UPD-2, UPD-3, UPD-4, ENG-1, ENG-2, ENG-4, ENG-6
-- **Contradicts:** SEC-8 (stale signed metadata is refused): when TUF cannot be reached, verification falls back to the embedded snapshot of the Sigstore root, however old, even when an attacker blocks TUF (#1049)
 - **Moved from:** `docs/decisions.md`, "The embedded Sigstore root: not harmless when stale (#214, partly done)" (#990)
 
 - **The old comment was wrong.** `signature.go` said a stale snapshot "only makes verification fail, never pass". After a key revocation or rotation a stale root keeps trusting keys and authorities Sigstore has retired, so a signature the live root refuses could pass. Corrected in the code.
@@ -36,6 +35,6 @@ The maintainer approved (2026-12-14) the mechanism that follows, and that #363 b
 - **The hub does not relay its disk cache.** go-tuf writes only the latest `root.json` under `<cache>/<mirror host>/`, and Sigstore uses consistent snapshots, so a client asks for `N.root.json`, `N.snapshot.json`, `N.targets.json` and `targets/<sha>.trusted_root.json`. The hub runs a second TUF client with no disk cache and records what it downloads under those names (`update.TufMirror`), in memory, read at most once an hour. It adds every root from version 16 (`MinRelayRootVersion`) to the one of its own binary, for agents with an older root than the hub. After a restart without internet the hub has nothing to relay.
 - **The agent asks Sigstore first, the hub second** (`update.RelayedTrust`). A hub can relay older metadata that has not expired, or leave a new root out; an agent that can see the repository must not depend on it (SEC-8: verification is not weaker than before). An offline agent waits for its own fetch to fail first (up to 20 s), as before.
 - **What the agent refuses is not fatal:** it logs why and goes on to its embedded snapshot with `trust_fallback`, as it did before the relay. Failing instead would let a hub stop an agent from verifying releases at all.
-- **Not done here:** the root helper (#1124), so an offline agent still cannot install a release signed after a rotation; the rotation window is not measured; the reason of the fallback is in the agent's log, not on the Updates page.
+- **The root helper (#1124):** implemented via `update.HelperTrust`: the agent writes `relayed-tuf.json` under `ApplyDir`, and the root helper reads it as untrusted input (bounded in size and file count), verifies the TUF chain from its own embedded root, and writes only verified metadata to its root-owned cache. Still open: measuring the maximum rotation window.
 
 **Implementation issues.** #363 is rewritten as the hub-side mirror and the agent-side TUF client with the embedded root; the helper's own verification of the relayed chain is its own issue, #1124 (a test in which an agent without internet and the helper both verify a release signed after a root rotation, with a fake TUF repository that rotates, is the done condition of both).
