@@ -130,6 +130,11 @@ func agentMain(ctx context.Context, args []string, getenv func(string) string, s
 				for _, f := range resp.GetFiles() {
 					out = append(out, update.TufFile{Path: f.GetPath(), Data: f.GetData()})
 				}
+				if len(out) > 0 {
+					if werr := update.WriteRelayedTuf(update.ApplyDir(cfg.DataDir), out); werr != nil {
+						log.Warn("cannot save relayed TUF metadata for the root helper", "err", werr)
+					}
+				}
 				return out, nil
 			},
 			Report: func(st update.TrustState) {
