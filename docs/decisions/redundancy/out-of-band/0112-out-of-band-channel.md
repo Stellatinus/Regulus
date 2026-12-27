@@ -112,15 +112,15 @@ Where: **Settings → Notifications** in the dashboard, and the TUI; a Telegram 
 **Questions** (kept open on purpose; nothing is worked around, GOV-2):
 
 1. **The external uptime service as the default** (section 7): may it be an opt-in provider and a documented recommendation instead of a default? A default conflicts with SEC-1 and SEC-13.
-2. **Is "an allowlisted identity plus the current TOTP plus a second confirmation" accepted as the step-up of SEC-4 for a command over the channel?** The step-up of the dashboard is the **password and a code** ([authentication.md](../../../authentication.md)); a password must not be typed into a chat (SEC-6). The scheme follows the maintainer's own choice (allowlist plus TOTP), so this is a reading of SEC-4 to confirm, not a contradiction found; if the answer is no, the override over the channel is limited to a **notification with a link** and the commands wait for another way.
-3. **The bot token is part of the address of every Telegram Bot API request** (`/bot<token>/method`, written from what is known of the API; the vendor's documentation was not read here). SEC-6 says a secret is never in "an address" and is sent only to its own host over TLS. The design stores it sealed, builds the address in memory only, and removes it from every error text and log; the existing webhook channels already keep a URL that carries a token the same way ([alerts.md](../../../alerts.md#where-messages-go)). Whether that satisfies SEC-6 for a provider whose API requires it, or whether Telegram is to be reached some other way, is the maintainer's.
+2. **Is "an allowlisted identity plus the current TOTP plus a second confirmation" accepted as the step-up of SEC-4 for a command over the channel?** **Confirmed by maintainer (2026-12-27 on #1151):** accepted as the SEC-4 step-up for out-of-band commands over chat.
+3. **The bot token is part of the address of every Telegram Bot API request** (`/bot<token>/method`). **Confirmed by maintainer (2026-12-27 on #1150):** accepted under SEC-6 when stored sealed under `secret.key`, built only in memory, and stripped from all logs and error texts.
 4. **Email is outbound only in the first version** (section 2): is that right, or must a mailbox also command (IMAP, a second credential and a weaker identity)?
 
 **Implementation issues** (all `Part of the epic #103`; the milestone is M4 "Separate hub and agent", where the epic and every sibling sub-issue are, as the [roadmap](../../project/releases/2026-11-28-roadmap-phases-milestones.md) puts phase 3 there; related and **not duplicates**: [#716](https://github.com/Stellatinus/Regulus/issues/716) notification routing and [#718](https://github.com/Stellatinus/Regulus/issues/718) channel providers as plugins, both M6, which a built-in provider does not wait for):
 
 - [#1149](https://github.com/Stellatinus/Regulus/issues/1149): the provider interface and the `failover` event kind.
-- [#1150](https://github.com/Stellatinus/Regulus/issues/1150): the Telegram channel: outbound messages, one polling hub at a time, the sealed token (`decision-needed`: question 3).
-- [#1151](https://github.com/Stellatinus/Regulus/issues/1151): the incoming command path: allowlist, linking, TOTP, term, confirmation, permission, audit (`decision-needed`: question 2).
+- [#1150](https://github.com/Stellatinus/Regulus/issues/1150): the Telegram channel: outbound messages, one polling hub at a time, the sealed token (confirmed 2026-12-27).
+- [#1151](https://github.com/Stellatinus/Regulus/issues/1151): the incoming command path: allowlist, linking, TOTP, term, confirmation, permission, audit (confirmed 2026-12-27).
 - [#1152](https://github.com/Stellatinus/Regulus/issues/1152): the notification policy: deduplication, backoff, digest, escalation.
 - [#1153](https://github.com/Stellatinus/Regulus/issues/1153): the settings screens, previews and tests (Frontend).
 - [#1154](https://github.com/Stellatinus/Regulus/issues/1154): the documentation of the external uptime option (`decision-needed`: question 1).
@@ -131,3 +131,7 @@ Existing: [#1085](https://github.com/Stellatinus/Regulus/issues/1085) the replic
 ## Not verified
 
 Everything here is design. Nothing receives a message today, no Telegram transport exists, and no vendor documentation was read.
+
+## Partial code (#1151), disabled
+
+A skeleton of the command authentication exists in `internal/hub/oob.go`: the link routes, the message handler, the TOTP check, the `hub.failover` permission and the audit events. It follows the **proposed** scheme and does not answer question 2. **It is not available:** no transport, hub identity, term or command execution is wired, so `/api/account/oob/link` answers `501` and messages are refused. Before it is enabled: the answer to question 2, the Telegram transport, keeping links and replay state in the shared database instead of one hub's memory (NODE-6), and the dashboard and TUI screens.

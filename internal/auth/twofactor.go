@@ -449,6 +449,41 @@ func (s *Service) checkSecondFactor(ctx context.Context, userID int64, code stri
 	return factorRecovery, nil
 }
 
+// VerifyTOTPOnly checks a 6-digit TOTP code for userID with replay protection
+// (step > lastStep) and never accepts recovery codes (#1151).
+func (s *Service) VerifyTOTPOnly(ctx context.Context, userID int64, code string) (int64, bool, error) {
+	code = normalizeCode(code)
+	if !looksLikeTOTP(code) {
+		return 0, false, nil
+	}
+	row, err := s.store.totpOf(ctx, userID)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && !row.confirmed) {
+		return 0, false, nil
+	}
+	if err != nil {
+		return 0, false, err
+	}
+	secret, err := s.secretOf(row, userID)
+	if err != nil {
+		return 0, false, err
+	}
+	step, ok := matchTOTP(secret, code, s.now().Unix())
+	if !ok || step <= row.lastStep {
+		return 0, false, nil
+	}
+	fresh, err := s.store.useStep(ctx, userID, step)
+	if err != nil || !fresh {
+		return 0, false, err
+	}
+	return step, true, nil
+}
+
+// RevokeAllUserSessions revokes every active session of userID (for example
+// when unlinking a lost phone, #1151).
+func (s *Service) RevokeAllUserSessions(ctx context.Context, userID int64) error {
+	return s.store.deleteSessionsOf(ctx, userID, "")
+}
+
 // verifyRecoverable checks a code for a sensitive action by a logged-in user.
 // A recovery code works too, and is used up.
 func (s *Service) verifyRecoverable(ctx context.Context, u User, code string) error {

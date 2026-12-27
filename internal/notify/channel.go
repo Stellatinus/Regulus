@@ -10,9 +10,10 @@ import (
 
 // Kinds of channel.
 const (
-	KindEmail   = "email"
-	KindWebhook = "webhook"
-	KindNtfy    = "ntfy"
+	KindEmail    = "email"
+	KindWebhook  = "webhook"
+	KindNtfy     = "ntfy"
+	KindTelegram = "telegram"
 )
 
 // Kinds of event a channel may take.
@@ -74,6 +75,14 @@ type WebhookConfig struct {
 	Secret string
 }
 
+// TelegramConfig configures a Telegram bot channel (#1150). BotToken is a
+// secret: stored sealed under secret.key, never returned.
+type TelegramConfig struct {
+	BaseURL  string `json:"base_url,omitempty"`
+	ChatID   string `json:"chat_id,omitempty"`
+	BotToken string `json:"-"`
+}
+
 // Channel is where a message goes.
 type Channel struct {
 	ID      int64
@@ -86,6 +95,7 @@ type Channel struct {
 	Email    *EmailConfig
 	Webhook  *WebhookConfig
 	Ntfy     *NtfyConfig
+	Telegram *TelegramConfig
 
 	// PasswordSet, URLSet and SecretSet say what is stored, for a listing that
 	// never shows the secrets themselves.
@@ -136,8 +146,10 @@ func (c Channel) Validate() error {
 		return c.validateWebhook()
 	case KindNtfy:
 		return c.validateNtfy()
+	case KindTelegram:
+		return c.validateTelegram()
 	}
-	return invalid("the kind must be email, webhook or ntfy")
+	return invalid("the kind must be email, webhook, ntfy or telegram")
 }
 
 func (c Channel) validateEmail() error {
@@ -224,4 +236,27 @@ func parseAddress(s string) (*mail.Address, error) {
 		return nil, errors.New("control character")
 	}
 	return mail.ParseAddress(s)
+}
+
+func (c Channel) validateTelegram() error {
+	t := c.Telegram
+	if t == nil {
+		return invalid("a telegram channel needs its bot token")
+	}
+	if t.BotToken == "" && !c.TokenSet {
+		return invalid("the telegram bot token must not be empty")
+	}
+	if strings.ContainsAny(t.BotToken, " \r\n\x00") {
+		return invalid("the telegram bot token contains invalid characters")
+	}
+	if t.BaseURL != "" {
+		u, err := url.Parse(t.BaseURL)
+		if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+			return invalid("the telegram base URL is not a valid URL")
+		}
+	}
+	if strings.ContainsAny(t.ChatID, "\r\n\x00") {
+		return invalid("the telegram chat id contains invalid characters")
+	}
+	return nil
 }
