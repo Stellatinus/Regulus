@@ -73,6 +73,14 @@ func (f *fakeActions) AppStop(_ context.Context, nodeID, appID string) error {
 	return nil
 }
 
+func (f *fakeActions) AppUpdate(_ context.Context, nodeID, appID string) error {
+	if f.failOn == "apps.update" {
+		return errors.New("update failed")
+	}
+	f.started = append(f.started, nodeID+"/update:"+appID)
+	return nil
+}
+
 type fakeAuditEntry struct {
 	actor, event, target, detail string
 }

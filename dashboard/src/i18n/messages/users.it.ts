@@ -498,4 +498,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.hub_promote_failed": "promozione dell'hub non riuscita",
   "users.event.hub_demoted": "hub retrocesso ad agente",
   "users.event.app_settings_changed": "impostazioni dell'app modificate",
+  "users.event.apps_auto_update_configured": "aggiornamenti automatici delle app configurati",
+  "users.event.apps_auto_update_run": "aggiornamento automatico dell'app eseguito",
+  "users.event.apps_auto_update_notice": "aggiornamento automatico dell'app richiede approvazione",
 };
