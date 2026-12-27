@@ -651,6 +651,10 @@ type Agent struct {
 	// Protection is the node-local opt-in to detecting the protection
 	// managers (#762); off by default (SEC-1).
 	Protection bool `yaml:"protection"`
+	// AcceptPromotionAutonomously is the node-local opt-in allowing the active
+	// hub to promote this node without a one-time token (#105, SEC-2). Off by
+	// default (SEC-1) and changeable only on the node itself, never remotely.
+	AcceptPromotionAutonomously bool `yaml:"accept_promotion_autonomously"`
 	// PrivilegedActions is the node-local opt-in to privileged root-helper
 	// operations (host repair, apt, power, #1007); off by default (SEC-1, SEC-2).
 	PrivilegedActions bool `yaml:"privileged_actions"`

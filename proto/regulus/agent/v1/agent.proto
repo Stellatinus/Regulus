@@ -83,6 +83,16 @@ service AgentService {
   // hub's notification relay (#729) without exposing channel tokens to nodes.
   // An older hub answers UNIMPLEMENTED.
   rpc PublishNotification(PublishNotificationRequest) returns (PublishNotificationResponse);
+
+  // RequestPromotion submits a candidate's promotion request with the SHA-256
+  // hash of its single-use promotion token (#105). The raw token never leaves
+  // the candidate until an administrator enters it on the hub (SEC-6).
+  // An older hub answers UNIMPLEMENTED.
+  rpc RequestPromotion(RequestPromotionRequest) returns (RequestPromotionResponse);
+
+  // CancelPromotion cancels a pending promotion request from the candidate (#105).
+  // An older hub answers UNIMPLEMENTED.
+  rpc CancelPromotion(CancelPromotionRequest) returns (CancelPromotionResponse);
 }
 
 message AppRelayRequest {
@@ -767,6 +777,11 @@ message Heartbeat {
   // connection. Absent from an older agent and on a machine without apt, which
   // the hub reads as "not reported". Added in protocol 1 without a new version.
   SecurityFacts security_facts = 11;
+
+  // Whether this node locally opted in to autonomous promotion (#105, SEC-2,
+  // NODE-3). Reported as a fact by the node; never writable from the hub.
+  // Absent from an older agent, which defaults to false.
+  bool accept_promotion_autonomously = 12;
 }
 
 // SecurityFacts are facts about the security of a node; each one is unset when
@@ -1478,4 +1493,25 @@ message PublishNotificationResponse {
   bool accepted = 1;
   string reason = 2; // "rate_limit", "size_limit", "denied", "no_channel", "unavailable", "" when accepted
   bool truncated = 3;
+}
+
+// RequestPromotionRequest registers a candidate's pending promotion request
+// on the active hub (#105).
+message RequestPromotionRequest {
+  // Lower-case hex SHA-256 of the single-use promotion token generated locally.
+  string token_hash = 1;
+  // Requested expiry timestamp (capped at 6 hours by the hub, ENG-6).
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message RequestPromotionResponse {
+  bool accepted = 1;
+  string reason = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message CancelPromotionRequest {}
+
+message CancelPromotionResponse {
+  bool cancelled = 1;
 }
