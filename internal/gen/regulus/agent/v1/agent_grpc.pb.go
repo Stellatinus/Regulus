@@ -44,6 +44,8 @@ const (
 	AgentService_RelayAppCall_FullMethodName        = "/regulus.agent.v1.AgentService/RelayAppCall"
 	AgentService_FetchTufMetadata_FullMethodName    = "/regulus.agent.v1.AgentService/FetchTufMetadata"
 	AgentService_PublishNotification_FullMethodName = "/regulus.agent.v1.AgentService/PublishNotification"
+	AgentService_RequestPromotion_FullMethodName    = "/regulus.agent.v1.AgentService/RequestPromotion"
+	AgentService_CancelPromotion_FullMethodName     = "/regulus.agent.v1.AgentService/CancelPromotion"
 )
 
 // AgentServiceClient is the client API for AgentService service.
@@ -104,6 +106,14 @@ type AgentServiceClient interface {
 	// hub's notification relay (#729) without exposing channel tokens to nodes.
 	// An older hub answers UNIMPLEMENTED.
 	PublishNotification(ctx context.Context, in *PublishNotificationRequest, opts ...grpc.CallOption) (*PublishNotificationResponse, error)
+	// RequestPromotion submits a candidate's promotion request with the SHA-256
+	// hash of its single-use promotion token (#105). The raw token never leaves
+	// the candidate until an administrator enters it on the hub (SEC-6).
+	// An older hub answers UNIMPLEMENTED.
+	RequestPromotion(ctx context.Context, in *RequestPromotionRequest, opts ...grpc.CallOption) (*RequestPromotionResponse, error)
+	// CancelPromotion cancels a pending promotion request from the candidate (#105).
+	// An older hub answers UNIMPLEMENTED.
+	CancelPromotion(ctx context.Context, in *CancelPromotionRequest, opts ...grpc.CallOption) (*CancelPromotionResponse, error)
 }
 
 type agentServiceClient struct {
@@ -209,6 +219,26 @@ func (c *agentServiceClient) PublishNotification(ctx context.Context, in *Publis
 	return out, nil
 }
 
+func (c *agentServiceClient) RequestPromotion(ctx context.Context, in *RequestPromotionRequest, opts ...grpc.CallOption) (*RequestPromotionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestPromotionResponse)
+	err := c.cc.Invoke(ctx, AgentService_RequestPromotion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *agentServiceClient) CancelPromotion(ctx context.Context, in *CancelPromotionRequest, opts ...grpc.CallOption) (*CancelPromotionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelPromotionResponse)
+	err := c.cc.Invoke(ctx, AgentService_CancelPromotion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AgentServiceServer is the server API for AgentService service.
 // All implementations must embed UnimplementedAgentServiceServer
 // for forward compatibility.
@@ -267,6 +297,14 @@ type AgentServiceServer interface {
 	// hub's notification relay (#729) without exposing channel tokens to nodes.
 	// An older hub answers UNIMPLEMENTED.
 	PublishNotification(context.Context, *PublishNotificationRequest) (*PublishNotificationResponse, error)
+	// RequestPromotion submits a candidate's promotion request with the SHA-256
+	// hash of its single-use promotion token (#105). The raw token never leaves
+	// the candidate until an administrator enters it on the hub (SEC-6).
+	// An older hub answers UNIMPLEMENTED.
+	RequestPromotion(context.Context, *RequestPromotionRequest) (*RequestPromotionResponse, error)
+	// CancelPromotion cancels a pending promotion request from the candidate (#105).
+	// An older hub answers UNIMPLEMENTED.
+	CancelPromotion(context.Context, *CancelPromotionRequest) (*CancelPromotionResponse, error)
 	mustEmbedUnimplementedAgentServiceServer()
 }
 
@@ -300,6 +338,12 @@ func (UnimplementedAgentServiceServer) FetchTufMetadata(context.Context, *FetchT
 }
 func (UnimplementedAgentServiceServer) PublishNotification(context.Context, *PublishNotificationRequest) (*PublishNotificationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PublishNotification not implemented")
+}
+func (UnimplementedAgentServiceServer) RequestPromotion(context.Context, *RequestPromotionRequest) (*RequestPromotionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestPromotion not implemented")
+}
+func (UnimplementedAgentServiceServer) CancelPromotion(context.Context, *CancelPromotionRequest) (*CancelPromotionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelPromotion not implemented")
 }
 func (UnimplementedAgentServiceServer) mustEmbedUnimplementedAgentServiceServer() {}
 func (UnimplementedAgentServiceServer) testEmbeddedByValue()                      {}
@@ -437,6 +481,42 @@ func _AgentService_PublishNotification_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AgentService_RequestPromotion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestPromotionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).RequestPromotion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_RequestPromotion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).RequestPromotion(ctx, req.(*RequestPromotionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AgentService_CancelPromotion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelPromotionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AgentServiceServer).CancelPromotion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AgentService_CancelPromotion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AgentServiceServer).CancelPromotion(ctx, req.(*CancelPromotionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AgentService_ServiceDesc is the grpc.ServiceDesc for AgentService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -463,6 +543,14 @@ var AgentService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PublishNotification",
 			Handler:    _AgentService_PublishNotification_Handler,
+		},
+		{
+			MethodName: "RequestPromotion",
+			Handler:    _AgentService_RequestPromotion_Handler,
+		},
+		{
+			MethodName: "CancelPromotion",
+			Handler:    _AgentService_CancelPromotion_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

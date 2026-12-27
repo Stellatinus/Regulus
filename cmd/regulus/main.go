@@ -95,6 +95,8 @@ func main() {
 		os.Exit(runHostSync(os.Args[2:]))
 	case "node-access":
 		os.Exit(runNodeAccess(os.Args[2:]))
+	case "promote":
+		os.Exit(runPromote(os.Args[2:]))
 	case "verify-release":
 		os.Exit(runVerifyRelease(os.Args[2:]))
 	case "help", "-h", "--help":

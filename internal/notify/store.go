@@ -63,6 +63,7 @@ type secrets struct {
 	WebhookSecret string `json:"webhook_secret,omitempty"`
 	NtfyTopic     string `json:"ntfy_topic,omitempty"`
 	NtfyToken     string `json:"ntfy_token,omitempty"`
+	TelegramToken string `json:"telegram_token,omitempty"`
 }
 
 func aadOf(id int64) []byte { return []byte("notify-channel:" + strconv.FormatInt(id, 10)) }
@@ -113,6 +114,9 @@ func configOf(c Channel) ([]byte, error) {
 	if c.Kind == KindNtfy && c.Ntfy != nil {
 		return json.Marshal(c.Ntfy)
 	}
+	if c.Kind == KindTelegram && c.Telegram != nil {
+		return json.Marshal(c.Telegram)
+	}
 	return []byte("{}"), nil
 }
 
@@ -126,6 +130,9 @@ func secretsOf(c Channel) secrets {
 	}
 	if c.Ntfy != nil {
 		v.NtfyTopic, v.NtfyToken = c.Ntfy.Topic, c.Ntfy.Token
+	}
+	if c.Telegram != nil {
+		v.TelegramToken = c.Telegram.BotToken
 	}
 	return v
 }
@@ -306,6 +313,13 @@ func (s *Store) scan(sc scanner) (Channel, error) {
 		}
 		n.Topic, n.Token = sec.NtfyTopic, sec.NtfyToken
 		c.Ntfy, c.TopicSet, c.TokenSet = &n, n.Topic != "", n.Token != ""
+	case KindTelegram:
+		var t TelegramConfig
+		if err := json.Unmarshal([]byte(cfg), &t); err != nil {
+			return Channel{}, fmt.Errorf("channel %q: %w", c.Name, err)
+		}
+		t.BotToken = sec.TelegramToken
+		c.Telegram, c.TokenSet = &t, t.BotToken != ""
 	}
 	return c, nil
 }
