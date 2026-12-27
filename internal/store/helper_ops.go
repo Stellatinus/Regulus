@@ -60,11 +60,12 @@ type HelperConfig struct {
 	Now func() time.Time
 }
 
-// The hub waits two minutes for an answer: a request still waiting for the lock
-// after that would change the plugins after the hub reported a failure.
+// HelperTimeout is the maximum duration of a plugin lifecycle operation on
+// the unified root helper (#1301). Both the helper and the hub's client use it.
 const (
 	helperLockWait = 90 * time.Second
-	helperTimeout  = 10 * time.Minute
+	HelperTimeout  = 10 * time.Minute
+	helperTimeout  = HelperTimeout
 )
 
 // refusals are the Result codes that mean the helper will not do it, as opposed
