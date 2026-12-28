@@ -10,6 +10,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/automation"
+	"github.com/CodexCircle/Regulus/internal/update"
 )
 
 const automationTickEvery = 30 * time.Second
@@ -51,6 +52,9 @@ func (h *Hub) runAutomations(ctx context.Context) {
 				continue
 			}
 			_, _ = h.automationEngine.TickSchedule(ctx, now)
+			if h.pluginStore != nil {
+				h.CheckAppUpdateEvents(ctx, h.pluginStore)
+			}
 		}
 	}
 }
@@ -78,6 +82,57 @@ func (h *Hub) fireAutomationEvent(kind, param, ref string) {
 	ctx, cancel := context.WithTimeout(context.Background(), automationFireTimeout)
 	defer cancel()
 	_, _ = h.automationEngine.FireEvent(ctx, kind, param, ref, time.Now())
+}
+
+// CheckAppUpdateEvents compares installed Store apps on the hub and connected
+// nodes against cat and fires event.app_update_available once per newly seen
+// (node, app, version) (#1297).
+func (h *Hub) CheckAppUpdateEvents(ctx context.Context, cat StoreAppCatalog) {
+	if h == nil || cat == nil || h.automationEngine == nil || h.demoted.Load() {
+		return
+	}
+	nodeIDs := []string{BuiltinAgentID}
+	if h.agents != nil {
+		for _, a := range h.agents.agents() {
+			if a.ID != BuiltinAgentID {
+				nodeIDs = append(nodeIDs, a.ID)
+			}
+		}
+	}
+	for _, nodeID := range nodeIDs {
+		mgr, err := h.AppsFor(ctx, nodeID)
+		if err != nil {
+			continue
+		}
+		ov := mgr.Overview(ctx)
+		for _, a := range ov.Apps {
+			if a.Custom || a.ID == "" {
+				continue
+			}
+			entry, ok := cat.AppCatalogInfo(ctx, a.ID)
+			if !ok || entry.Latest == "" {
+				continue
+			}
+			curV, curErr := update.ParseVersion(a.Version)
+			latV, latErr := update.ParseVersion(entry.Latest)
+			if curErr != nil || latErr != nil || latV.Compare(curV) <= 0 {
+				continue
+			}
+			key := nodeID + "/" + a.ID
+			h.appUpdateMu.Lock()
+			if h.seenAppUpdates == nil {
+				h.seenAppUpdates = map[string]string{}
+			}
+			seen := h.seenAppUpdates[key] == entry.Latest
+			if !seen {
+				h.seenAppUpdates[key] = entry.Latest
+			}
+			h.appUpdateMu.Unlock()
+			if !seen {
+				h.fireAutomationEvent("event.app_update_available", a.ID, key+"@"+entry.Latest)
+			}
+		}
+	}
 }
 
 type hubAutomationNodes struct {

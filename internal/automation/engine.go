@@ -178,10 +178,9 @@ func (e *Engine) OwnerActive(ctx context.Context, username string) bool {
 	return e.deps.Perms != nil && e.deps.Perms.UserActive(ctx, username)
 }
 
-// TriggerAvailable reports whether the hub has a source for the trigger. A
-// trigger without one is a valid draft, and cannot be enabled (UX-2).
+// TriggerAvailable reports whether the hub has a source for the trigger.
 func TriggerAvailable(t Trigger) bool {
-	return t.Kind != "event.app_update_available"
+	return true
 }
 
 // RequiredPermission returns the core permission required by an action kind,
