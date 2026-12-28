@@ -116,6 +116,12 @@ func (e *Engine) Work(ctx context.Context) {
 			e.drainQueueOnStop()
 			return
 		case q := <-e.queue:
+			// select picks at random: a run taken after the stop is recorded
+			// as skipped like the rest of the queue, not run on a dead context.
+			if ctx.Err() != nil {
+				e.drainQueueOnStop(q)
+				return
+			}
 			e.runQueued(ctx, q)
 		case <-tick.C:
 			_ = e.RestorePendingKeepStates(ctx)
@@ -123,20 +129,26 @@ func (e *Engine) Work(ctx context.Context) {
 	}
 }
 
-func (e *Engine) drainQueueOnStop() {
+// drainQueueOnStop records as skipped the runs already taken from the queue and
+// those still in it.
+func (e *Engine) drainQueueOnStop(taken ...queuedRun) {
 	if e.deps.Store == nil {
 		return
 	}
 	drainCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+	skip := func(q queuedRun) {
+		if rec, err := e.deps.Store.Get(drainCtx, q.id); err == nil {
+			e.notRun(drainCtx, rec, q.kind, q.ref, q.at, OutcomeSkipped, "hub_stopping")
+		}
+	}
+	for _, q := range taken {
+		skip(q)
+	}
 	for {
 		select {
 		case q := <-e.queue:
-			rec, err := e.deps.Store.Get(drainCtx, q.id)
-			if err != nil {
-				continue
-			}
-			e.notRun(drainCtx, rec, q.kind, q.ref, q.at, OutcomeSkipped, "hub_stopping")
+			skip(q)
 		default:
 			return
 		}

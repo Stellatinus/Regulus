@@ -1,4 +1,4 @@
-role=agent
+role=
 version=v0.3.0
 service=active
 running=true
