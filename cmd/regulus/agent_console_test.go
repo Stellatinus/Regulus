@@ -37,6 +37,7 @@ func agentEnv(t *testing.T, role, unit string) (env, *bytes.Buffer, *bool) {
 		readFile: func(string) ([]byte, error) { return []byte(role), nil },
 		agentSystem: console.AgentSystem{
 			Getenv:       func(string) string { return "" },
+			ReadFile:     func(string) ([]byte, error) { return []byte(role), nil },
 			Now:          func() time.Time { return now },
 			Hostname:     func() (string, error) { return "web2", nil },
 			ServiceState: func(context.Context) string { return unit },
@@ -59,7 +60,7 @@ func TestStatusOnAnAgentServer(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit status %d, output %s", code, out)
 	}
-	for _, want := range []string{"role=agent", "service=active", "running=true", "link=connected", "hub=hub.example:8443"} {
+	for _, want := range []string{"installed_as=agent", "service=active", "running=true", "link=connected", "hub=hub.example:8443"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output has no %q:\n%s", want, out)
 		}
@@ -98,7 +99,7 @@ func TestAHubKeepsItsOwnView(t *testing.T) {
 		Logs:         func(context.Context, int) ([]string, error) { return nil, nil },
 	}
 	consoleCommand([]string{"--plain"}, e, false)
-	if strings.Contains(out.String(), "role=agent") {
+	if strings.Contains(out.String(), "installed_as=agent") {
 		t.Errorf("a server without the agent role got the agent view:\n%s", out)
 	}
 }

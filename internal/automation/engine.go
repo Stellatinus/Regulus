@@ -113,11 +113,44 @@ func (e *Engine) Work(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			e.drainQueueOnStop()
 			return
 		case q := <-e.queue:
+			// select picks at random: a run taken after the stop is recorded
+			// as skipped like the rest of the queue, not run on a dead context.
+			if ctx.Err() != nil {
+				e.drainQueueOnStop(q)
+				return
+			}
 			e.runQueued(ctx, q)
 		case <-tick.C:
 			_ = e.RestorePendingKeepStates(ctx)
+		}
+	}
+}
+
+// drainQueueOnStop records as skipped the runs already taken from the queue and
+// those still in it.
+func (e *Engine) drainQueueOnStop(taken ...queuedRun) {
+	if e.deps.Store == nil {
+		return
+	}
+	drainCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	skip := func(q queuedRun) {
+		if rec, err := e.deps.Store.Get(drainCtx, q.id); err == nil {
+			e.notRun(drainCtx, rec, q.kind, q.ref, q.at, OutcomeSkipped, "hub_stopping")
+		}
+	}
+	for _, q := range taken {
+		skip(q)
+	}
+	for {
+		select {
+		case q := <-e.queue:
+			skip(q)
+		default:
+			return
 		}
 	}
 }
@@ -178,10 +211,9 @@ func (e *Engine) OwnerActive(ctx context.Context, username string) bool {
 	return e.deps.Perms != nil && e.deps.Perms.UserActive(ctx, username)
 }
 
-// TriggerAvailable reports whether the hub has a source for the trigger. A
-// trigger without one is a valid draft, and cannot be enabled (UX-2).
+// TriggerAvailable reports whether the hub has a source for the trigger.
 func TriggerAvailable(t Trigger) bool {
-	return t.Kind != "event.app_update_available"
+	return true
 }
 
 // RequiredPermission returns the core permission required by an action kind,
@@ -310,11 +342,30 @@ func (e *Engine) FireEvent(ctx context.Context, kind, param, ref string, now tim
 		if kind == "event.job_finished" && t.Param != "any" && t.Param != param {
 			continue
 		}
+		// The hub forgets what it has seen when it restarts: the run history
+		// says which app version already fired this automation.
+		if kind == "event.app_update_available" && e.ran(ctx, rec.Definition.ID, ref) {
+			continue
+		}
 		if run, ok := e.dispatch(ctx, rec, kind, ref, now); ok {
 			runs = append(runs, run)
 		}
 	}
 	return runs, nil
+}
+
+// ran reports whether the history of the automation has a run for ref.
+func (e *Engine) ran(ctx context.Context, id, ref string) bool {
+	runs, err := e.deps.Store.ListRuns(ctx, id, MaxRunsPerAutomation)
+	if err != nil {
+		return false
+	}
+	for _, r := range runs {
+		if r.TriggerRef == ref {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRef string, now time.Time) Run {
@@ -399,6 +450,16 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 			Result: "ok",
 			Code:   code,
 		})
+		if act.Kind == "app.start" && act.Name != "" {
+			if e.deps.Store != nil {
+				_ = e.deps.Store.DeleteKeepStatesForTarget(ctx, target, "app", act.Name)
+			}
+			for j := len(kept) - 1; j >= 0; j-- {
+				if kept[j].NodeID == target && kept[j].Kind == "app" && kept[j].Name == act.Name {
+					kept = append(kept[:j], kept[j+1:]...)
+				}
+			}
+		}
 	}
 	e.restoreKeepStates(ctx, kept, &run)
 	run.EndedAt = now.UTC()
@@ -650,6 +711,14 @@ func (e *Engine) RestorePendingKeepStates(ctx context.Context) error {
 			continue
 		}
 		if err := e.deps.Requirements.Stop(ctx, ks.requirement()); err != nil {
+			if _, knownReq, checkErr := e.deps.Requirements.Check(ctx, ks.requirement()); checkErr == nil && !knownReq {
+				if e.deps.Audit != nil {
+					e.deps.Audit.Audit(ctx, "system", "automation_keep_restore_abandoned", ks.AutomationID, requirementTarget(ks.NodeID, ks.Kind, ks.Name))
+				}
+				_ = e.deps.Store.DeleteKeepState(ctx, ks.ID)
+				delete(e.retry, ks.ID)
+				continue
+			}
 			e.restoreFailed(ctx, ks, "system")
 			continue
 		}
@@ -896,15 +965,14 @@ func (e *Engine) DryRun(ctx context.Context, def Definition, now time.Time) DryR
 					checks = append(checks, DryLine{Status: "warn", Key: "automations.dry.condOffline", Args: map[string]any{"nodes": strings.Join(off, ", ")}})
 				}
 			} else if def.Condition.Kind == "hubs_only" {
-				hasHub := false
+				hubCount := 0
 				for _, n := range scope {
 					if n.Role == "hub" || n.Role == "hub-redundant" {
-						hasHub = true
-						break
+						hubCount++
 					}
 				}
-				if hasHub {
-					checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.condHubs", Args: map[string]any{"count": 1}})
+				if hubCount > 0 {
+					checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.condHubs", Args: map[string]any{"count": hubCount}})
 				} else {
 					checks = append(checks, DryLine{Status: "warn", Key: "automations.dry.condNoHub"})
 				}

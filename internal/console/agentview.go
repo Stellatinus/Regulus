@@ -32,6 +32,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/agent"
 	"github.com/CodexCircle/Regulus/internal/config"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
@@ -76,9 +77,10 @@ func Role(readFile func(string) ([]byte, error)) string {
 
 // AgentSnapshot is everything the agent view shows at one moment.
 type AgentSnapshot struct {
-	Role       string `json:"role"`
-	Version    string `json:"version"`
-	ConfigFile string `json:"config_file"`
+	Role        string `json:"role"`
+	InstalledAs string `json:"installed_as,omitempty"`
+	Version     string `json:"version"`
+	ConfigFile  string `json:"config_file"`
 	// Problem is set when the configuration cannot be loaded.
 	Problem string `json:"problem,omitempty"`
 	// Service is the state of regulus-agent.service.
@@ -102,6 +104,7 @@ type AgentSnapshot struct {
 // AgentSystem is how the agent view looks at the machine. Tests replace it.
 type AgentSystem struct {
 	Getenv       func(string) string
+	ReadFile     func(string) ([]byte, error)
 	Now          func() time.Time
 	Hostname     func() (string, error)
 	ServiceState func(ctx context.Context) string
@@ -113,6 +116,7 @@ type AgentSystem struct {
 func HostAgentSystem() AgentSystem {
 	return AgentSystem{
 		Getenv:       os.Getenv,
+		ReadFile:     os.ReadFile,
 		Now:          time.Now,
 		Hostname:     os.Hostname,
 		ServiceState: func(ctx context.Context) string { return unitState(ctx, AgentUnit) },
@@ -121,9 +125,10 @@ func HostAgentSystem() AgentSystem {
 }
 
 // CollectAgent gathers the snapshot of the agent view from the agent's
-// configuration file (configFile), its credentials and the machine.
+// configuration file (configFile), its credentials, the hub-assigned node
+// state (#1015), and the machine.
 func CollectAgent(ctx context.Context, sys AgentSystem, configFile, version string) AgentSnapshot {
-	snap := AgentSnapshot{Role: RoleAgent, Version: version, ConfigFile: configFile, Link: LinkUnknown}
+	snap := AgentSnapshot{Version: version, ConfigFile: configFile, Link: LinkUnknown}
 	var args []string
 	if configFile != "" {
 		args = []string{"--config", configFile}
@@ -134,6 +139,16 @@ func CollectAgent(ctx context.Context, sys AgentSystem, configFile, version stri
 		cfg = config.DefaultAgent()
 	}
 	snap.Hub, snap.DataDir, snap.Updates = cfg.Hub, cfg.DataDir, cfg.Updates
+	if st, ok, err := noderole.NewStore(cfg.DataDir).Load(); err == nil && ok && st.Role != "" {
+		snap.Role = string(st.Role)
+	}
+	if sys.ReadFile != nil {
+		if data, err := sys.ReadFile(RoleFile); err == nil {
+			if installed := strings.TrimSpace(string(data)); installed != "" {
+				snap.InstalledAs = installed
+			}
+		}
+	}
 	if h, err := sys.Hostname(); err == nil {
 		snap.Hostname = h
 	}
@@ -234,6 +249,13 @@ func agentCert(snap AgentSnapshot, now time.Time) string {
 	return strings.TrimPrefix(fmt.Sprintf(T.CertEnds, T.AgentCert, date, fmt.Sprint(days)), T.AgentCert+": ")
 }
 
+func roleWord(role string) string {
+	if role == "" {
+		return T.AgentRoleUnknown
+	}
+	return role
+}
+
 // agentRows are the rows of the status, in the console language.
 func agentRows(snap AgentSnapshot, now time.Time) [][2]string {
 	id := snap.AgentID
@@ -241,17 +263,22 @@ func agentRows(snap AgentSnapshot, now time.Time) [][2]string {
 		id = T.AgentNotEnrolled
 	}
 	rows := [][2]string{
-		{T.AgentRole, RoleAgent},
-		{capFirst(T.Service), AgentUnit + ": " + stateWord(snap.Service)},
-		{T.Version, snap.Version},
-		{T.Hub, orDash(snap.Hub, "-")},
-		{T.AgentLink, linkWord(snap.Link)},
-		{T.AgentID, id},
-		{T.AgentHost, orDash(snap.Hostname, "-")},
-		{T.AgentCert, agentCert(snap, now)},
-		{T.DataDir, snap.DataDir},
-		{T.ConfigFile, orDash(snap.ConfigFile, T.None)},
+		{T.AgentRole, roleWord(snap.Role)},
 	}
+	if snap.InstalledAs != "" {
+		rows = append(rows, [2]string{T.AgentInstalledAs, snap.InstalledAs})
+	}
+	rows = append(rows,
+		[2]string{capFirst(T.Service), AgentUnit + ": " + stateWord(snap.Service)},
+		[2]string{T.Version, snap.Version},
+		[2]string{T.Hub, orDash(snap.Hub, "-")},
+		[2]string{T.AgentLink, linkWord(snap.Link)},
+		[2]string{T.AgentID, id},
+		[2]string{T.AgentHost, orDash(snap.Hostname, "-")},
+		[2]string{T.AgentCert, agentCert(snap, now)},
+		[2]string{T.DataDir, snap.DataDir},
+		[2]string{T.ConfigFile, orDash(snap.ConfigFile, T.None)},
+	)
 	if snap.Problem != "" {
 		rows = append(rows, [2]string{T.Problem, snap.Problem})
 	}
@@ -266,6 +293,9 @@ func WriteAgentStatus(w io.Writer, snap AgentSnapshot, f Format, now time.Time) 
 	case FormatPlain:
 		p := func(k string, v any) { _, _ = fmt.Fprintf(w, "%s=%v\n", k, v) }
 		p("role", snap.Role)
+		if snap.InstalledAs != "" {
+			p("installed_as", snap.InstalledAs)
+		}
 		p("version", snap.Version)
 		p("service", snap.Service)
 		p("running", snap.Running)

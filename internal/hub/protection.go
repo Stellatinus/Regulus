@@ -215,3 +215,78 @@ func (s *agentServer) storeProtection(nodeID string, reports []managers.Report, 
 		s.log.Warn("store protection manager states", "agent", nodeID, "err", err)
 	}
 }
+
+// confirmedBackendsWait bounds the read of the confirmed backends during the
+// agent handshake.
+const confirmedBackendsWait = 500 * time.Millisecond
+
+// SetConfirmedBackend stores an administrator-confirmed backend for a node's
+// manager in the replicated hub database (#1300, NODE-6).
+func (p *protectionStore) SetConfirmedBackend(ctx context.Context, nodeID, manager, backend string, at time.Time) error {
+	if p == nil || p.db == nil || nodeID == "" || manager == "" || backend == "" {
+		return nil
+	}
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	opts := storage.RecordOptions{Now: at.UTC()}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO node_confirmed_backends (node_id, manager, backend, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT (node_id, manager) DO UPDATE SET
+			backend = excluded.backend,
+			updated_at = excluded.updated_at
+	`, nodeID, manager, backend, at.UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, opts, "node_confirmed_backends", map[string]any{"node_id": nodeID, "manager": manager}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ConfirmedBackends returns the hub-stored confirmed manager -> backend map for nodeID (#1300).
+func (p *protectionStore) ConfirmedBackends(ctx context.Context, nodeID string) (map[string]string, error) {
+	if p == nil || p.db == nil || nodeID == "" {
+		return nil, nil
+	}
+	rows, err := p.db.QueryContext(ctx, `SELECT manager, backend FROM node_confirmed_backends WHERE node_id = ?`, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var mgr, backend string
+		if err := rows.Scan(&mgr, &backend); err != nil {
+			return nil, err
+		}
+		if mgr != "" && backend != "" {
+			out[mgr] = backend
+		}
+	}
+	return out, rows.Err()
+}
+
+// ConfirmManagerBackend stores the administrator-confirmed backend for a
+// node's manager in the hub database and pushes it to the connected node (#1300).
+func (h *Hub) ConfirmManagerBackend(ctx context.Context, nodeID, manager, backend string) error {
+	if h == nil || h.agents == nil || h.agents.protection == nil {
+		return nil
+	}
+	if err := h.agents.protection.SetConfirmedBackend(ctx, nodeID, manager, backend, time.Now()); err != nil {
+		return err
+	}
+	cmd := &agentv1.Command{
+		Kind: &agentv1.Command_ConfirmManagerBackend{
+			ConfirmManagerBackend: &agentv1.ConfirmManagerBackend{
+				Manager: manager,
+				Backend: backend,
+			},
+		},
+	}
+	_, _ = h.agents.sendCommand(ctx, nodeID, cmd)
+	return nil
+}

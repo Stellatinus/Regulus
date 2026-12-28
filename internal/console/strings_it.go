@@ -199,6 +199,8 @@ var it = strs{
 	// La vista dell'agent (#434).
 	AgentTitle:           "Agente Regulus",
 	AgentRole:            "Ruolo",
+	AgentInstalledAs:     "Installato come",
+	AgentRoleUnknown:     "non noto",
 	AgentLink:            "Collegamento con l'hub",
 	AgentID:              "Id dell'agent",
 	AgentHost:            "Nome host",
