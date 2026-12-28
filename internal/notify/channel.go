@@ -8,11 +8,10 @@ import (
 	"strings"
 )
 
-// Kinds of channel.
+// Built-in kinds of channel. Additional kinds are provided by notify.channel@1 plugins (#718).
 const (
 	KindEmail    = "email"
 	KindWebhook  = "webhook"
-	KindNtfy     = "ntfy"
 	KindTelegram = "telegram"
 )
 
@@ -94,12 +93,18 @@ type Channel struct {
 	Language string
 	Email    *EmailConfig
 	Webhook  *WebhookConfig
-	Ntfy     *NtfyConfig
 	Telegram *TelegramConfig
 
-	// PasswordSet, URLSet and SecretSet say what is stored, for a listing that
-	// never shows the secrets themselves.
-	PasswordSet, URLSet, SecretSet, TopicSet, TokenSet bool
+	// PluginSettings and PluginSecrets hold configuration for a channel
+	// provided by a notify.channel@1 plugin (#718, #1232).
+	PluginSettings map[string]any
+	PluginSecrets  map[string]string
+	SecretKeys     []string
+	RequiresPlugin string
+
+	// PasswordSet, URLSet, SecretSet and TokenSet say what is stored, for a
+	// listing that never shows the secrets themselves.
+	PasswordSet, URLSet, SecretSet, TokenSet bool
 }
 
 // Takes reports whether the channel is on and takes the kind of event.
@@ -144,12 +149,14 @@ func (c Channel) Validate() error {
 		return c.validateEmail()
 	case KindWebhook:
 		return c.validateWebhook()
-	case KindNtfy:
-		return c.validateNtfy()
 	case KindTelegram:
 		return c.validateTelegram()
+	default:
+		if c.Kind != "" && len(c.Kind) <= 40 && (c.PluginSettings != nil || c.PluginSecrets != nil || c.RequiresPlugin != "") {
+			return nil
+		}
 	}
-	return invalid("the kind must be email, webhook, ntfy or telegram")
+	return invalid("the kind must be email, webhook, telegram, or a plugin-provided kind")
 }
 
 func (c Channel) validateEmail() error {

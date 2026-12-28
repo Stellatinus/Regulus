@@ -91,3 +91,26 @@ message HostNotifyResponse {
   bool truncated = 3;
 }
 
+// PluginNotifyChannelService is served by a plugin that provides notify.channel@1
+// so the hub's Dispatcher can deliver rendered messages without the plugin
+// storing channel secrets (#718).
+service PluginNotifyChannelService {
+  rpc Deliver(ChannelDeliverRequest) returns (ChannelDeliverResponse);
+}
+
+message ChannelDeliverRequest {
+  string channel_name = 1;
+  string subject = 2;
+  string body = 3;
+  string level = 4; // "info", "warning", "critical"
+  string event = 5; // "alerts", "automations", "failover", "relay"
+  string language = 6;
+  bytes settings_json = 7;
+  bytes secrets_json = 8;
+}
+
+message ChannelDeliverResponse {
+  bool delivered = 1;
+  string error = 2;
+}
+

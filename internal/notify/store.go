@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -58,12 +59,13 @@ func NewStore(db *sql.DB, secret []byte) (*Store, error) {
 
 // secrets is what is sealed.
 type secrets struct {
-	Password      string `json:"password,omitempty"`
-	WebhookURL    string `json:"webhook_url,omitempty"`
-	WebhookSecret string `json:"webhook_secret,omitempty"`
-	NtfyTopic     string `json:"ntfy_topic,omitempty"`
-	NtfyToken     string `json:"ntfy_token,omitempty"`
-	TelegramToken string `json:"telegram_token,omitempty"`
+	Password      string            `json:"password,omitempty"`
+	WebhookURL    string            `json:"webhook_url,omitempty"`
+	WebhookSecret string            `json:"webhook_secret,omitempty"`
+	NtfyTopic     string            `json:"ntfy_topic,omitempty"`
+	NtfyToken     string            `json:"ntfy_token,omitempty"`
+	TelegramToken string            `json:"telegram_token,omitempty"`
+	Plugin        map[string]string `json:"plugin,omitempty"`
 }
 
 func aadOf(id int64) []byte { return []byte("notify-channel:" + strconv.FormatInt(id, 10)) }
@@ -111,11 +113,11 @@ func configOf(c Channel) ([]byte, error) {
 	if c.Kind == KindEmail && c.Email != nil {
 		return json.Marshal(c.Email)
 	}
-	if c.Kind == KindNtfy && c.Ntfy != nil {
-		return json.Marshal(c.Ntfy)
-	}
 	if c.Kind == KindTelegram && c.Telegram != nil {
 		return json.Marshal(c.Telegram)
+	}
+	if c.PluginSettings != nil {
+		return json.Marshal(c.PluginSettings)
 	}
 	return []byte("{}"), nil
 }
@@ -128,28 +130,18 @@ func secretsOf(c Channel) secrets {
 	if c.Webhook != nil {
 		v.WebhookURL, v.WebhookSecret = c.Webhook.URL, c.Webhook.Secret
 	}
-	if c.Ntfy != nil {
-		v.NtfyTopic, v.NtfyToken = c.Ntfy.Topic, c.Ntfy.Token
-	}
 	if c.Telegram != nil {
 		v.TelegramToken = c.Telegram.BotToken
+	}
+	if len(c.PluginSecrets) > 0 {
+		v.Plugin = c.PluginSecrets
 	}
 	return v
 }
 
 // Create stores a new channel and returns it with its id. A webhook without a
-// signing secret gets one made here, and an ntfy channel without a topic gets a
-// long random one; it is in the returned channel and nowhere else, ever.
+// signing secret gets one made here; it is in the returned channel and nowhere else, ever.
 func (s *Store) Create(ctx context.Context, c Channel, by string) (Channel, error) {
-	if c.Kind == KindNtfy && c.Ntfy != nil && c.Ntfy.Topic == "" {
-		topic, err := NewNtfyTopic()
-		if err != nil {
-			return Channel{}, err
-		}
-		n := *c.Ntfy
-		n.Topic = topic
-		c.Ntfy = &n
-	}
 	if c.Kind == KindWebhook && c.Webhook != nil && c.Webhook.Secret == "" {
 		secret, err := NewWebhookSecret()
 		if err != nil {
@@ -210,13 +202,6 @@ func (s *Store) Update(ctx context.Context, c Channel, by string) error {
 	switch {
 	case c.Email != nil && c.Email.Password == "":
 		c.Email.Password, c.PasswordSet = old.Email.Password, old.PasswordSet
-	case c.Ntfy != nil:
-		if c.Ntfy.Topic == "" {
-			c.Ntfy.Topic, c.TopicSet = old.Ntfy.Topic, old.TopicSet
-		}
-		if c.Ntfy.Token == "" {
-			c.Ntfy.Token, c.TokenSet = old.Ntfy.Token, old.TokenSet
-		}
 	case c.Webhook != nil:
 		if c.Webhook.URL == "" {
 			c.Webhook.URL, c.URLSet = old.Webhook.URL, old.URLSet
@@ -224,6 +209,17 @@ func (s *Store) Update(ctx context.Context, c Channel, by string) error {
 		if c.Webhook.Secret == "" {
 			c.Webhook.Secret, c.SecretSet = old.Webhook.Secret, old.SecretSet
 		}
+	case c.PluginSettings != nil || c.PluginSecrets != nil:
+		merged := map[string]string{}
+		for k, v := range old.PluginSecrets {
+			merged[k] = v
+		}
+		for k, v := range c.PluginSecrets {
+			if v != "" {
+				merged[k] = v
+			}
+		}
+		c.PluginSecrets = merged
 	}
 	if c.Email != nil && c.Email.Password != "" {
 		c.PasswordSet = true
@@ -306,13 +302,6 @@ func (s *Store) scan(sc scanner) (Channel, error) {
 	case KindWebhook:
 		c.Webhook = &WebhookConfig{URL: sec.WebhookURL, Secret: sec.WebhookSecret}
 		c.URLSet, c.SecretSet = sec.WebhookURL != "", sec.WebhookSecret != ""
-	case KindNtfy:
-		var n NtfyConfig
-		if err := json.Unmarshal([]byte(cfg), &n); err != nil {
-			return Channel{}, fmt.Errorf("channel %q: %w", c.Name, err)
-		}
-		n.Topic, n.Token = sec.NtfyTopic, sec.NtfyToken
-		c.Ntfy, c.TopicSet, c.TokenSet = &n, n.Topic != "", n.Token != ""
 	case KindTelegram:
 		var t TelegramConfig
 		if err := json.Unmarshal([]byte(cfg), &t); err != nil {
@@ -320,6 +309,33 @@ func (s *Store) scan(sc scanner) (Channel, error) {
 		}
 		t.BotToken = sec.TelegramToken
 		c.Telegram, c.TokenSet = &t, t.BotToken != ""
+	default:
+		settings := map[string]any{}
+		if cfg != "" && cfg != "{}" {
+			if err := json.Unmarshal([]byte(cfg), &settings); err != nil {
+				return Channel{}, fmt.Errorf("channel %q: %w", c.Name, err)
+			}
+		}
+		c.PluginSettings = settings
+		c.RequiresPlugin = c.Kind
+		pluginSecrets := sec.Plugin
+		// Migrate legacy built-in ntfy secrets on read (UPD-1, UPD-6, #1232).
+		if c.Kind == "ntfy" && len(pluginSecrets) == 0 && (sec.NtfyTopic != "" || sec.NtfyToken != "") {
+			pluginSecrets = map[string]string{}
+			if sec.NtfyTopic != "" {
+				pluginSecrets["topic"] = sec.NtfyTopic
+			}
+			if sec.NtfyToken != "" {
+				pluginSecrets["token"] = sec.NtfyToken
+			}
+		}
+		c.PluginSecrets = pluginSecrets
+		for k, v := range pluginSecrets {
+			if v != "" {
+				c.SecretKeys = append(c.SecretKeys, k)
+			}
+		}
+		slices.Sort(c.SecretKeys)
 	}
 	return c, nil
 }
@@ -368,11 +384,7 @@ func (s *Store) List(ctx context.Context) ([]Channel, error) {
 		if all[i].Webhook != nil {
 			all[i].Webhook = &WebhookConfig{}
 		}
-		if all[i].Ntfy != nil {
-			n := *all[i].Ntfy
-			n.Topic, n.Token = "", ""
-			all[i].Ntfy = &n
-		}
+		all[i].PluginSecrets = nil
 	}
 	return all, nil
 }

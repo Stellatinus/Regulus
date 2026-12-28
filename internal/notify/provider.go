@@ -152,37 +152,6 @@ func sanitizeWebhookErr(err error) string {
 	return "webhook delivery failed"
 }
 
-// ntfyProvider implements Provider for ntfy channels.
-type ntfyProvider struct {
-	cfg    NtfyConfig
-	client *http.Client
-	h      providerHealth
-}
-
-func newNtfyProvider(cfg NtfyConfig, client *http.Client) *ntfyProvider {
-	return &ntfyProvider{cfg: cfg, client: httpClient(client)}
-}
-
-func (p *ntfyProvider) Send(ctx context.Context, m Message, lang string) error {
-	err := postNtfy(ctx, p.client, p.cfg, lang, m)
-	p.h.record(err, sanitizeNtfyErr)
-	return err
-}
-
-func (p *ntfyProvider) Health(_ context.Context) HealthStatus {
-	return p.h.status(p.cfg.Server != "" && p.cfg.Topic != "")
-}
-
-func sanitizeNtfyErr(err error) string {
-	if err == nil {
-		return ""
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "ntfy timed out"
-	}
-	return "ntfy delivery failed"
-}
-
 // Provider returns a Provider for the channel, or nil if the channel's kind
 // is not supported or its configuration is missing.
 func (c Channel) Provider(client *http.Client, tlsCfg *tls.Config, now func() time.Time) Provider {
@@ -197,11 +166,6 @@ func (c Channel) Provider(client *http.Client, tlsCfg *tls.Config, now func() ti
 			return nil
 		}
 		return newWebhookProvider(*c.Webhook, client, now)
-	case KindNtfy:
-		if c.Ntfy == nil {
-			return nil
-		}
-		return newNtfyProvider(*c.Ntfy, client)
 	case KindTelegram:
 		if c.Telegram == nil {
 			return nil

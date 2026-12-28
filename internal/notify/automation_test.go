@@ -61,16 +61,6 @@ func TestAnAutomationMessageHasBothLanguagesAndTheDetail(t *testing.T) {
 	}
 }
 
-func TestAMinimalNtfyChannelShowsNoDetailOfAnAutomation(t *testing.T) {
-	n := NtfyConfig{Server: "https://ntfy.example.test", Topic: testTopic, Minimal: true}
-	for _, lang := range []string{LangEN, LangIT} {
-		got := ntfyBody(n, lang, AutomationMessage("secret-name", "secret-detail"))
-		if strings.Contains(got.Title+got.Message, "secret") {
-			t.Errorf("%s: a minimal message carries detail: %+v", lang, got)
-		}
-	}
-}
-
 func TestAFailedAutomationDeliveryDoesNotPutTheDetailInTheLog(t *testing.T) {
 	store := newStore(t)
 	c := webhookChannel("https://127.0.0.1:1/x")

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/notify"
+	pluginv1 "github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1"
 )
 
 // The API of the delivery channels of the alerts (#650, docs/alerts.md): list,
@@ -76,36 +78,36 @@ type webhookJSON struct {
 	SecretSet bool `json:"secret_set"`
 }
 
-type ntfyJSON struct {
-	Server    string `json:"server"`
-	Minimal   bool   `json:"minimal"`
-	AllowHTTP bool   `json:"allow_http"`
-	TopicSet  bool   `json:"topic_set"`
-	TokenSet  bool   `json:"token_set"`
-}
-
 // channelJSON is a channel as the API shows it: no secret in it.
 type channelJSON struct {
-	ID       int64        `json:"id"`
-	Name     string       `json:"name"`
-	Kind     string       `json:"kind"`
-	Enabled  bool         `json:"enabled"`
-	Events   []string     `json:"events"`
-	Language string       `json:"language"`
-	Email    *emailJSON   `json:"email,omitempty"`
-	Webhook  *webhookJSON `json:"webhook,omitempty"`
-	Ntfy     *ntfyJSON    `json:"ntfy,omitempty"`
-	// GeneratedTopic is the topic the hub made for an ntfy channel created
-	// without one: the phone subscribes to it, so it is shown once, in the answer
-	// that makes the channel, and never again (it is a secret).
-	GeneratedTopic string `json:"generated_topic,omitempty"`
+	ID             int64          `json:"id"`
+	Name           string         `json:"name"`
+	Kind           string         `json:"kind"`
+	Enabled        bool           `json:"enabled"`
+	Events         []string       `json:"events"`
+	Language       string         `json:"language"`
+	Email          *emailJSON     `json:"email,omitempty"`
+	Webhook        *webhookJSON   `json:"webhook,omitempty"`
+	Settings       map[string]any `json:"settings,omitempty"`
+	SecretKeys     []string       `json:"secret_keys,omitempty"`
+	RequiresPlugin string         `json:"requires_plugin,omitempty"`
 	// GeneratedSecret is the signing secret the hub made for a webhook created
 	// without one. It is in the answer that creates the channel and never again.
 	GeneratedSecret string `json:"generated_secret,omitempty"`
 }
 
 func toChannelJSON(c notify.Channel) channelJSON {
-	out := channelJSON{ID: c.ID, Name: c.Name, Kind: c.Kind, Enabled: c.Enabled, Events: c.Events, Language: c.Language}
+	out := channelJSON{
+		ID:             c.ID,
+		Name:           c.Name,
+		Kind:           c.Kind,
+		Enabled:        c.Enabled,
+		Events:         c.Events,
+		Language:       c.Language,
+		Settings:       c.PluginSettings,
+		SecretKeys:     c.SecretKeys,
+		RequiresPlugin: c.RequiresPlugin,
+	}
 	if out.Events == nil {
 		out.Events = []string{}
 	}
@@ -118,9 +120,6 @@ func toChannelJSON(c notify.Channel) channelJSON {
 	}
 	if c.Webhook != nil {
 		out.Webhook = &webhookJSON{URLSet: c.URLSet, SecretSet: c.SecretSet}
-	}
-	if n := c.Ntfy; n != nil {
-		out.Ntfy = &ntfyJSON{Server: n.Server, Minimal: n.Minimal, AllowHTTP: n.AllowHTTP, TopicSet: c.TopicSet, TokenSet: c.TokenSet}
 	}
 	return out
 }
@@ -141,24 +140,16 @@ type webhookIn struct {
 	Secret *string `json:"secret"`
 }
 
-type ntfyIn struct {
-	Server  *string `json:"server"`
-	Minimal *bool   `json:"minimal"`
-	// AllowHTTP is the acceptance of an http server (clear text).
-	AllowHTTP *bool   `json:"allow_http"`
-	Topic     *string `json:"topic"`
-	Token     *string `json:"token"`
-}
-
 type channelIn struct {
-	Name     *string    `json:"name"`
-	Kind     *string    `json:"kind"`
-	Enabled  *bool      `json:"enabled"`
-	Events   *[]string  `json:"events"`
-	Language *string    `json:"language"`
-	Email    *emailIn   `json:"email"`
-	Webhook  *webhookIn `json:"webhook"`
-	Ntfy     *ntfyIn    `json:"ntfy"`
+	Name     *string           `json:"name"`
+	Kind     *string           `json:"kind"`
+	Enabled  *bool             `json:"enabled"`
+	Events   *[]string         `json:"events"`
+	Language *string           `json:"language"`
+	Email    *emailIn          `json:"email"`
+	Webhook  *webhookIn        `json:"webhook"`
+	Settings map[string]any    `json:"settings"`
+	Secrets  map[string]string `json:"secrets"`
 }
 
 func (h *channelHandlers) available(w http.ResponseWriter) bool {
@@ -254,29 +245,22 @@ func (in channelIn) apply(c *notify.Channel) []string {
 			fields = append(fields, "secret")
 		}
 	}
-	if n := in.Ntfy; n != nil {
-		if c.Ntfy == nil {
-			c.Ntfy = &notify.NtfyConfig{}
+	if in.Settings != nil {
+		if c.PluginSettings == nil {
+			c.PluginSettings = map[string]any{}
 		}
-		if n.Server != nil {
-			c.Ntfy.Server = *n.Server
-			fields = append(fields, "server")
+		for k, v := range in.Settings {
+			c.PluginSettings[k] = v
+			fields = append(fields, k)
 		}
-		if n.AllowHTTP != nil {
-			c.Ntfy.AllowHTTP = *n.AllowHTTP
-			fields = append(fields, "allow_http")
+	}
+	if in.Secrets != nil {
+		if c.PluginSecrets == nil {
+			c.PluginSecrets = map[string]string{}
 		}
-		if n.Minimal != nil {
-			c.Ntfy.Minimal = *n.Minimal
-			fields = append(fields, "minimal")
-		}
-		if n.Topic != nil {
-			c.Ntfy.Topic = *n.Topic
-			fields = append(fields, "topic")
-		}
-		if n.Token != nil {
-			c.Ntfy.Token = *n.Token
-			fields = append(fields, "token")
+		for k, v := range in.Secrets {
+			c.PluginSecrets[k] = v
+			fields = append(fields, k)
 		}
 	}
 	return fields
@@ -334,8 +318,12 @@ func (h *channelHandlers) create(w http.ResponseWriter, r *http.Request) {
 		c.Email = &notify.EmailConfig{}
 	case notify.KindWebhook:
 		c.Webhook = &notify.WebhookConfig{}
-	case notify.KindNtfy:
-		c.Ntfy = &notify.NtfyConfig{}
+	case notify.KindTelegram:
+		c.Telegram = &notify.TelegramConfig{}
+	default:
+		if c.Kind != "" {
+			c.PluginSettings = map[string]any{}
+		}
 	}
 	fields := in.apply(&c)
 	created, err := h.channels.Create(r.Context(), c, h.actor(r))
@@ -348,13 +336,10 @@ func (h *channelHandlers) create(w http.ResponseWriter, r *http.Request) {
 	if created.Kind == notify.KindWebhook && created.Webhook != nil && (in.Webhook == nil || in.Webhook.Secret == nil || *in.Webhook.Secret == "") {
 		out.GeneratedSecret = created.Webhook.Secret
 	}
-	if created.Kind == notify.KindNtfy && created.Ntfy != nil && (in.Ntfy == nil || in.Ntfy.Topic == nil || *in.Ntfy.Topic == "") {
-		out.GeneratedTopic = created.Ntfy.Topic
-	}
 	// The store set the "set" flags of the stored copy; read it back so they are true.
 	if got, err := h.channels.Get(r.Context(), created.ID); err == nil {
 		g := toChannelJSON(got)
-		g.GeneratedSecret, g.GeneratedTopic = out.GeneratedSecret, out.GeneratedTopic
+		g.GeneratedSecret = out.GeneratedSecret
 		out = g
 	}
 	writeJSONBody(w, http.StatusCreated, out)
@@ -403,11 +388,7 @@ func (h *channelHandlers) change(w http.ResponseWriter, r *http.Request) {
 	if c.Webhook != nil {
 		c.Webhook = &notify.WebhookConfig{}
 	}
-	if c.Ntfy != nil {
-		n := *c.Ntfy
-		n.Topic, n.Token = "", ""
-		c.Ntfy = &n
-	}
+	c.PluginSecrets = nil
 	fields := in.apply(&c)
 	if err := h.channels.Update(r.Context(), c, h.actor(r)); err != nil {
 		h.failChannel(w, err)
@@ -496,4 +477,38 @@ func (h *channelHandlers) test(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONBody(w, http.StatusOK, map[string]any{"sent": true})
+}
+
+// deliverPluginChannel forwards a notification to a running notify.channel@1
+// plugin (#718).
+func (h *Hub) deliverPluginChannel(ctx context.Context, c notify.Channel, m notify.Message) error {
+	if h == nil {
+		return errors.New("notification channel plugin is unavailable")
+	}
+	r, _ := h.plugins.Load().(*pluginRunner)
+	if r == nil || r.sup == nil {
+		return errors.New("notification channel plugin is unavailable")
+	}
+	t := m.Texts[c.Language]
+	if t.Subject == "" && t.Body == "" {
+		t = m.Texts[notify.LangEN]
+	}
+	settingsJSON, err := json.Marshal(c.PluginSettings)
+	if err != nil {
+		return err
+	}
+	secretsJSON, err := json.Marshal(c.PluginSecrets)
+	if err != nil {
+		return err
+	}
+	return r.sup.DeliverChannel(ctx, c.Kind, &pluginv1.ChannelDeliverRequest{
+		ChannelName:  c.Name,
+		Subject:      t.Subject,
+		Body:         t.Body,
+		Level:        m.Level,
+		Event:        m.Event,
+		Language:     c.Language,
+		SettingsJson: settingsJSON,
+		SecretsJson:  secretsJSON,
+	})
 }
