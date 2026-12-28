@@ -109,11 +109,11 @@ type strs struct {
 	// The view of a server that runs only the agent (#434), in a block of its
 	// own. AgentLink* say how the agent stands with the hub, read from its log.
 	AgentTitle, AgentRole, AgentInstalledAs, AgentRoleUnknown, AgentLink, AgentID, AgentHost, AgentCert string
-	AgentLinkConnected, AgentLinkRetrying, AgentLinkRejected                                             string
-	AgentLinkUnknown, AgentLinkStopped, AgentNotEnrolled            string
-	AgentHintRejected, AgentHintNotEnrolled, AgentHintLog           string
-	AgentHelp, AgentRestartAsk                                      string
-	AgentMsgRestarting, AgentMsgRestarted, AgentMsgFailed           string
+	AgentLinkConnected, AgentLinkRetrying, AgentLinkRejected                                            string
+	AgentLinkUnknown, AgentLinkStopped, AgentNotEnrolled                                                string
+	AgentHintRejected, AgentHintNotEnrolled, AgentHintLog                                               string
+	AgentHelp, AgentRestartAsk                                                                          string
+	AgentMsgRestarting, AgentMsgRestarted, AgentMsgFailed                                               string
 	// Hub mismatch detection, change hub and standard node reset (#974).
 	AgentLinkMismatch, AgentHintMismatch                   string
 	AgentNeedRoot, AgentHubNotEnrolled                     string

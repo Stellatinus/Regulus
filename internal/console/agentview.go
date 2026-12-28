@@ -293,6 +293,9 @@ func WriteAgentStatus(w io.Writer, snap AgentSnapshot, f Format, now time.Time) 
 	case FormatPlain:
 		p := func(k string, v any) { _, _ = fmt.Fprintf(w, "%s=%v\n", k, v) }
 		p("role", snap.Role)
+		if snap.InstalledAs != "" {
+			p("installed_as", snap.InstalledAs)
+		}
 		p("version", snap.Version)
 		p("service", snap.Service)
 		p("running", snap.Running)
