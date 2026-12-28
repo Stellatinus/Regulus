@@ -54,7 +54,7 @@ type agentJSON struct {
 	// hub's own server (the built-in agent) and "agent" for every other one.
 	// Node types such as a redundant hub will refine it later; a client must
 	// show an unknown value as it is.
-	Role             string     `json:"role"`
+	Role string `json:"role"`
 	// NodeType is the node type from the hub's registry (#1014, NODE-3);
 	// absent when not yet assigned for an agent.
 	NodeType         string     `json:"node_type,omitempty"`
@@ -722,7 +722,7 @@ func agentNodeTypeHandler(src AgentSource, audit *auth.Service) http.HandlerFunc
 		}
 		if audit != nil {
 			by, _ := auth.UserFrom(r.Context())
-			audit.Record(r.Context(), by.Username, "agent_node_type", id, "node_type="+req.NodeType)
+			audit.Record(r.Context(), by.Username, "agent_node_type", id, "node_type")
 		}
 		writeJSONBody(w, http.StatusOK, map[string]string{"id": id, "node_type": req.NodeType})
 	}
