@@ -336,4 +336,6 @@ export const apps = {
   "apps.autoUpdate.warnBody": "Turning on automatic app updates installs the {id} automation (version {version}), which requests permission {permission}. It appears under Automations and can be removed there.",
   "apps.autoUpdate.warnConfirm": "Install and enable",
   "apps.autoUpdate.cancel": "Cancel",
+  "apps.autoUpdate.needNotification": "Automatic updates require at least one enabled and test-verified external notification channel.",
+  "apps.autoUpdate.goToNotifications": "Configure & test notifications",
 } as const;

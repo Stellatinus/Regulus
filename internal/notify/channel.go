@@ -105,6 +105,10 @@ type Channel struct {
 	// PasswordSet, URLSet, SecretSet and TokenSet say what is stored, for a
 	// listing that never shows the secrets themselves.
 	PasswordSet, URLSet, SecretSet, TokenSet bool
+	// Verified and VerifiedAt record whether a test notification has succeeded
+	// for the current configuration (#1346).
+	Verified   bool
+	VerifiedAt string
 }
 
 // Takes reports whether the channel is on and takes the kind of event.

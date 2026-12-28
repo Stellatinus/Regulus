@@ -242,7 +242,7 @@ func (s *Store) Update(ctx context.Context, c Channel, by string) error {
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after a commit
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE notify_channels SET name = ?, enabled = ?, events = ?, language = ?, config = ?, secrets = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
+		`UPDATE notify_channels SET name = ?, enabled = ?, events = ?, language = ?, config = ?, secrets = ?, verified_at = '', updated_at = ?, updated_by = ? WHERE id = ?`,
 		strings.TrimSpace(c.Name), b2i(c.Enabled), eventsOf(c), c.Language, string(cfg), sealed, now.UTC().Format(timeLayout), by, c.ID); err != nil {
 		return nameError(err)
 	}
@@ -272,20 +272,58 @@ func (s *Store) Delete(ctx context.Context, id int64) error {
 	return tx.Commit()
 }
 
-const columns = `id, name, kind, enabled, events, language, config, secrets`
+// MarkVerified records that a test notification was delivered for channel id (#1346).
+func (s *Store) MarkVerified(ctx context.Context, id int64) (time.Time, error) {
+	now := s.now().UTC()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after a commit
+	res, err := tx.ExecContext(ctx, `UPDATE notify_channels SET verified_at = ? WHERE id = ?`, now.Format(timeLayout), id)
+	if err != nil {
+		return time.Time{}, err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return time.Time{}, ErrNotFound
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "notify_channels", map[string]any{"id": id}); err != nil {
+		return time.Time{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return time.Time{}, err
+	}
+	return now, nil
+}
+
+// HasVerifiedExternalChannel reports whether at least one enabled channel has
+// passed a test-notification delivery check (#1346).
+func (s *Store) HasVerifiedExternalChannel(ctx context.Context) (bool, error) {
+	var count int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM notify_channels WHERE enabled = 1 AND verified_at != ''`).Scan(&count)
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+const columns = `id, name, kind, enabled, events, language, config, secrets, verified_at`
 
 type scanner interface{ Scan(...any) error }
 
 func (s *Store) scan(sc scanner) (Channel, error) {
 	var (
-		c                      Channel
-		enabled                int64
-		events, cfg, sealedStr string
+		c                                  Channel
+		enabled                            int64
+		events, cfg, sealedStr, verifiedAt string
 	)
-	if err := sc.Scan(&c.ID, &c.Name, &c.Kind, &enabled, &events, &c.Language, &cfg, &sealedStr); err != nil {
+	if err := sc.Scan(&c.ID, &c.Name, &c.Kind, &enabled, &events, &c.Language, &cfg, &sealedStr, &verifiedAt); err != nil {
 		return Channel{}, err
 	}
 	c.Enabled = enabled != 0
+	c.VerifiedAt = verifiedAt
+	c.Verified = verifiedAt != ""
 	c.Events = strings.Split(events, ",")
 	sec, err := s.open(sealedStr, c.ID)
 	if err != nil {

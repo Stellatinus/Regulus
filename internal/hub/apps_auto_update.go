@@ -29,17 +29,19 @@ const (
 
 // Codes of the answers of the automatic update routes.
 const (
-	codeAutoUpdateUnavailable    = "apps_auto_update_unavailable"
-	codeAutoUpdateConfirmInstall = "confirm_install_required"
-	codeAutoUpdateInvalidWindow  = "invalid_window"
+	codeAutoUpdateUnavailable          = "apps_auto_update_unavailable"
+	codeAutoUpdateConfirmInstall       = "confirm_install_required"
+	codeAutoUpdateInvalidWindow        = "invalid_window"
+	codeAutoUpdateNotificationRequired = "notification_channel_required"
 )
 
 const autoUpdateNotYet = "automatic app updates are not available yet"
 
 var (
-	ErrAutoUpdateUnavailable    = errors.New(autoUpdateNotYet)
-	ErrAutoUpdateConfirmInstall = errors.New("confirm_install is required to install app-auto-update")
-	ErrAutoUpdateBadWindow      = errors.New("invalid schedule window")
+	ErrAutoUpdateUnavailable          = errors.New(autoUpdateNotYet)
+	ErrAutoUpdateConfirmInstall       = errors.New("confirm_install is required to install app-auto-update")
+	ErrAutoUpdateBadWindow            = errors.New("invalid schedule window")
+	ErrAutoUpdateNotificationRequired = errors.New("at least one enabled and verified external notification channel is required")
 )
 
 // AppsAutoUpdateConfig holds which apps update automatically and when (#587).
@@ -47,6 +49,7 @@ type AppsAutoUpdateConfig struct {
 	// Available is false while the hub cannot install the automation: the
 	// feature then cannot be turned on.
 	Available           bool     `json:"available"`
+	NotificationReady   bool     `json:"notification_ready"`
 	Apps                []string `json:"apps"`
 	Window              string   `json:"window"` // "HH:MM"
 	AutomationInstalled bool     `json:"automation_installed"`
@@ -75,9 +78,10 @@ type AppAutoUpdateCandidate struct {
 
 // AppsAutoUpdateHooks integrates with automation installation and auditing.
 type AppsAutoUpdateHooks struct {
-	DB                *storage.HubDB
-	InstallAutomation func(ctx context.Context, actor, id, version string) error
-	Audit             func(ctx context.Context, actor, event, target, detail string)
+	DB                 *storage.HubDB
+	InstallAutomation  func(ctx context.Context, actor, id, version string) error
+	HasVerifiedChannel func(ctx context.Context) (bool, error)
+	Audit              func(ctx context.Context, actor, event, target, detail string)
 }
 
 // AppsAutoUpdateManager manages automatic app update selection, first-time
@@ -123,17 +127,26 @@ func NewAppsAutoUpdateManager(hooks AppsAutoUpdateHooks) *AppsAutoUpdateManager 
 // Get returns the current automatic update configuration.
 func (m *AppsAutoUpdateManager) Get() AppsAutoUpdateConfig {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	list := make([]string, 0, len(m.apps))
 	for id := range m.apps {
 		list = append(list, id)
 	}
 	sort.Strings(list)
+	win := m.window
+	installed := m.automationInstalled
+	m.mu.Unlock()
+
+	notifyReady := true
+	if m.hooks.HasVerifiedChannel != nil {
+		ok, err := m.hooks.HasVerifiedChannel(context.Background())
+		notifyReady = err == nil && ok
+	}
 	return AppsAutoUpdateConfig{
 		Available:           m.hooks.InstallAutomation != nil,
+		NotificationReady:   notifyReady,
 		Apps:                list,
-		Window:              m.window,
-		AutomationInstalled: m.automationInstalled,
+		Window:              win,
+		AutomationInstalled: installed,
 		AutomationID:        AppAutoUpdateAutomationID,
 		AutomationVersion:   AppAutoUpdateAutomationVersion,
 		RequiredPermission:  AppAutoUpdatePermission,
@@ -155,6 +168,12 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 			return AppsAutoUpdateConfig{}, ErrAutoUpdateUnavailable
 		}
 		return cur, nil // already off: nothing changes, nothing to audit
+	}
+	if len(req.Apps) > 0 && m.hooks.HasVerifiedChannel != nil {
+		ok, err := m.hooks.HasVerifiedChannel(ctx)
+		if err != nil || !ok {
+			return AppsAutoUpdateConfig{}, ErrAutoUpdateNotificationRequired
+		}
 	}
 	m.mu.Lock()
 	needInstall := len(req.Apps) > 0 && !m.automationInstalled
@@ -318,6 +337,8 @@ func appsAutoUpdatePutHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
 			writeJSONErrorCode(w, http.StatusServiceUnavailable, autoUpdateNotYet, codeAutoUpdateUnavailable)
 		case errors.Is(err, ErrAutoUpdateConfirmInstall):
 			writeJSONErrorCode(w, http.StatusConflict, err.Error(), codeAutoUpdateConfirmInstall)
+		case errors.Is(err, ErrAutoUpdateNotificationRequired):
+			writeJSONErrorCode(w, http.StatusConflict, err.Error(), codeAutoUpdateNotificationRequired)
 		case errors.Is(err, ErrAutoUpdateBadWindow):
 			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), codeAutoUpdateInvalidWindow)
 		default:

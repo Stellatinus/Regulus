@@ -34,6 +34,11 @@ type AlertChannels interface {
 	Delete(ctx context.Context, id int64) error
 }
 
+// ChannelVerifier records a successful test-notification delivery (#1346).
+type ChannelVerifier interface {
+	MarkVerified(ctx context.Context, id int64) (time.Time, error)
+}
+
 // ChannelTester sends one test message through a channel; *notify.Dispatcher is it.
 type ChannelTester interface {
 	SendTest(ctx context.Context, c notify.Channel) error
@@ -94,6 +99,8 @@ type channelJSON struct {
 	// GeneratedSecret is the signing secret the hub made for a webhook created
 	// without one. It is in the answer that creates the channel and never again.
 	GeneratedSecret string `json:"generated_secret,omitempty"`
+	Verified        bool   `json:"verified"`
+	VerifiedAt      string `json:"verified_at,omitempty"`
 }
 
 func toChannelJSON(c notify.Channel) channelJSON {
@@ -107,6 +114,8 @@ func toChannelJSON(c notify.Channel) channelJSON {
 		Settings:       c.PluginSettings,
 		SecretKeys:     c.SecretKeys,
 		RequiresPlugin: c.RequiresPlugin,
+		Verified:       c.Verified,
+		VerifiedAt:     c.VerifiedAt,
 	}
 	if out.Events == nil {
 		out.Events = []string{}
@@ -476,7 +485,13 @@ func (h *channelHandlers) test(w http.ResponseWriter, r *http.Request) {
 		writeJSONBody(w, http.StatusBadGateway, map[string]any{"error": "the test message could not be delivered", "code": codeChannelTestFailed, "args": map[string]any{"kind": c.Kind}})
 		return
 	}
-	writeJSONBody(w, http.StatusOK, map[string]any{"sent": true})
+	resp := map[string]any{"sent": true, "verified": true}
+	if v, ok := h.channels.(ChannelVerifier); ok {
+		if ts, verr := v.MarkVerified(r.Context(), c.ID); verr == nil {
+			resp["verified_at"] = ts.UTC().Format(time.RFC3339)
+		}
+	}
+	writeJSONBody(w, http.StatusOK, resp)
 }
 
 // deliverPluginChannel forwards a notification to a running notify.channel@1
