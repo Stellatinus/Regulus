@@ -1321,6 +1321,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "DELETE /api/enrollment-tokens/{id}", handler: need(auth.PermServersManage, auth.RequireJSON(http.HandlerFunc(f.revokeToken))), needsAuth: true},
 		{pattern: "POST /api/enrollment-tokens", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.createToken)))), needsAuth: true},
 		{pattern: "PATCH /api/agents/{id}", handler: need(auth.PermServersManage, auth.RequireJSON(http.HandlerFunc(f.rename))), needsAuth: true},
+		{pattern: "PUT /api/agents/{id}/node-type", handler: need(auth.PermServersManage, auth.RequireJSON(agentNodeTypeHandler(d.Agents, d.Auth))), needsAuth: true},
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
 		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},

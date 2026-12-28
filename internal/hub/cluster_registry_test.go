@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -175,4 +176,37 @@ func TestClusterRegistrySeededFromNodeState(t *testing.T) {
 		t.Fatalf("commitFailover: %v", err)
 	}
 	check("failover", false, 8, 1)
+}
+
+func TestClusterRegistryNodeType(t *testing.T) {
+	ctx := context.Background()
+	db := storagetest.Open(t, filepath.Join(t.TempDir(), "hub.db"))
+	reg := newClusterRegistry(&storage.HubDB{Read: db, Write: db})
+
+	if err := reg.setNodeRole(ctx, BuiltinAgentID, noderole.RoleHub, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.setNodeRole(ctx, "backup-1", noderole.RoleHubRedundant, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.setNodeType(ctx, "node-1", "compute"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reg.setNodeType(ctx, BuiltinAgentID, "compute"); !errors.Is(err, errNodeTypeFixed) {
+		t.Fatalf("setNodeType(local) = %v, want errNodeTypeFixed", err)
+	}
+	if err := reg.setNodeType(ctx, "backup-1", "compute"); !errors.Is(err, errNodeTypeFixed) {
+		t.Fatalf("setNodeType(backup-1) = %v, want errNodeTypeFixed", err)
+	}
+	if err := reg.setNodeType(ctx, "node-1", "bogus"); err == nil {
+		t.Fatal("setNodeType(bogus) succeeded, want error")
+	}
+
+	types, err := reg.nodeTypes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if types[BuiltinAgentID] != "hub" || types["backup-1"] != "hub-backup" || types["node-1"] != "compute" {
+		t.Fatalf("unexpected nodeTypes map: %+v", types)
+	}
 }
