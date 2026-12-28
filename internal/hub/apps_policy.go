@@ -125,9 +125,13 @@ func enrichAppsOverview(ctx context.Context, node string, ov apps.Overview, poli
 		if a.Custom {
 			continue
 		}
+		catID := a.CatalogID
+		if catID == "" {
+			catID = a.ID
+		}
 		var targetVer string
 		if cat != nil {
-			if entry, ok := cat.AppCatalogInfo(ctx, a.ID); ok && entry.Latest != "" {
+			if entry, ok := cat.AppCatalogInfo(ctx, catID); ok && entry.Latest != "" {
 				curV, curErr := update.ParseVersion(a.Version)
 				latV, latErr := update.ParseVersion(entry.Latest)
 				if curErr == nil && latErr == nil {
@@ -144,6 +148,9 @@ func enrichAppsOverview(ctx context.Context, node string, ov apps.Overview, poli
 			}
 		}
 		a.UpdateConfirm, a.UpdateConfirmSource = resolveUpdateConfirm(ctx, policy, cat, node, a.ID, targetVer, a.Version)
+		if a.UpdateConfirmSource == "catalog" && catID != a.ID {
+			a.UpdateConfirm, a.UpdateConfirmSource = resolveUpdateConfirm(ctx, policy, cat, node, catID, targetVer, a.Version)
+		}
 	}
 	ov.Apps = appsCopy
 	return ov
@@ -204,13 +211,20 @@ func appsUpdatePolicyHandler(n AppsNodes, policy AppsPolicyStore, cat StoreAppCa
 			writeInternal(w)
 			return
 		}
+		catID := cur.CatalogID
+		if catID == "" {
+			catID = id
+		}
 		targetVer := ""
 		if cat != nil {
-			if entry, ok := cat.AppCatalogInfo(r.Context(), id); ok {
+			if entry, ok := cat.AppCatalogInfo(r.Context(), catID); ok {
 				targetVer = entry.Latest
 			}
 		}
 		eff, src := resolveUpdateConfirm(r.Context(), policy, cat, node, id, targetVer, cur.Version)
+		if src == "catalog" && catID != id {
+			eff, src = resolveUpdateConfirm(r.Context(), policy, cat, node, catID, targetVer, cur.Version)
+		}
 		if record != nil {
 			detail := "catalog default"
 			if b.Confirm != nil {

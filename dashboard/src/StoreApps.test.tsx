@@ -274,4 +274,45 @@ describe("the apps of the Store (#774)", () => {
     expect(screen.queryByText(/plugins\.manage/)).not.toBeInTheDocument();
     expect(fn.mock.calls.some(([u]) => String(u) === "/api/store/progress")).toBe(false);
   });
+
+  it("prompts for a distinct instance name when install collides with an existing instance (#1362)", async () => {
+    let attempts = 0;
+    const fn = mock({ "GET /api/store": { body: catalog([ntfy]) } });
+    const baseImpl = fn.getMockImplementation()!;
+    fn.mockImplementation((url: string, init?: RequestInit) => {
+      if (`${init?.method ?? "GET"} ${url}` === "POST /api/store/apps/ntfy/install") {
+        attempts++;
+        const body = JSON.parse(String(init?.body ?? "{}")) as { instance?: string };
+        if (attempts === 1 && !body.instance) {
+          return Promise.resolve({
+            ok: false,
+            status: 409,
+            headers: new Headers(),
+            json: () => Promise.resolve({ error: "an app with this name is installed already", code: "already_installed", helper: "apps_already_installed" }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          headers: new Headers(),
+          json: () => Promise.resolve({ op: "install", app: body.instance || "ntfy" }),
+        });
+      }
+      return baseImpl(url, init);
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Install: ntfy" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Install ntfy" }));
+
+    const retryDialog = await screen.findByRole("alertdialog");
+    expect(within(retryDialog).getByRole("alert")).toHaveTextContent(/installed already/i);
+    const input = within(retryDialog).getByLabelText("Instance name");
+    await userEvent.clear(input);
+    await userEvent.type(input, "ntfy-kids");
+    await userEvent.click(within(retryDialog).getByRole("button", { name: "Install ntfy" }));
+
+    expect(await screen.findByText(/ntfy 0\.1\.0-alpha\.1 is installed/)).toBeInTheDocument();
+    const lastInstall = fn.mock.calls.filter(([u]) => String(u).startsWith("/api/store/apps/ntfy/install")).pop();
+    expect(JSON.parse(String(lastInstall?.[1]?.body))).toMatchObject({ instance: "ntfy-kids" });
+  });
 });

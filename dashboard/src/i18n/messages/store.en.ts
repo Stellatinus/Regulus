@@ -223,5 +223,8 @@ export const store = {
   "store.apps.updateDone": "{name} {version} updated.",
   "store.apps.updateWorking": "Updating {name}… Regulus keeps the previous version ready for automatic rollback if health checks fail.",
   "store.apps.updateFailed": "Not updated: {message}",
+  "store.apps.instanceLabel": "Instance name",
+  "store.apps.instanceHint": "An app with this name is already installed on that server. Enter a distinct instance name (e.g. {example}) to install another copy.",
+  "store.apps.instanceCollision": "An app with that name is already installed on this server. Choose a distinct instance name.",
   "store.error.app_not_found": "No source offers that app.",
 } as const;

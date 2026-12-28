@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ApiError, fetchAgents, fetchApps, installStoreApp, refreshApps, updateStoreApp, type Agent, type AppsOverview, type StoreApp, type StoreAppInstallation, type StoreAppVersion } from "./api";
 import { APPS_PERMISSION, appsErrorText } from "./apps";
+import { NAME_RE } from "./AppsShared";
 import { useLanguage, useT, type MessageKey } from "./i18n";
-import { Button, Dialog, Hint, Radio, StatusBadge, Text, CatalogIcon, Notice } from "./components";
+import { Button, Dialog, Field, Hint, Input, Radio, StatusBadge, Text, CatalogIcon, Notice } from "./components";
 
 // Over 300 lines on purpose: the app cards and the dialogs that install and update them
 // share the choice of server and the refusal texts.
@@ -46,6 +47,7 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
   const t = useT();
   const { lang } = useLanguage();
   const [confirm, setConfirm] = useState<StoreApp | null>(null);
+  const [instanceCollision, setInstanceCollision] = useState<{ appId: string; node: string; message: string } | null>(null);
   const [updatingApp, setUpdatingApp] = useState<StoreApp | null>(null);
   const [working, setWorking] = useState<{ app: StoreApp; kind: "install" | "update" } | null>(null);
   const [notice, setNotice] = useState<{ kind: "done" | "error"; text: string } | null>(null);
@@ -53,19 +55,25 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
   const title = (a: StoreApp) => a.title[lang] || a.title.en || a.id;
   const serverLabel = (inst: StoreAppInstallation) => inst.name || (inst.hub ? t("store.apps.hubLabel") : inst.node);
 
-  const run = async (a: StoreApp, node: string) => {
+  const run = async (a: StoreApp, node: string, instance?: string) => {
     const v = offeredApp(a);
     if (!v) return;
     setWorking({ app: a, kind: "install" });
     setNotice(null);
     try {
       await Promise.race([
-        installStoreApp(a.id, v.version, node || undefined),
+        installStoreApp(a.id, v.version, node || undefined, instance || undefined),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("no answer")), APP_ANSWER_DEADLINE_MS)),
       ]);
+      setInstanceCollision(null);
       setNotice({ kind: "done", text: t("store.apps.done", { name: title(a), version: v.version }) });
       onChanged();
     } catch (err) {
+      if (err instanceof ApiError && (err.code === "already_installed" || err.args?.helper_code === "apps_already_installed")) {
+        setInstanceCollision({ appId: a.id, node, message: storeAppErrorText(t, err) });
+        setConfirm(a);
+        return;
+      }
       setNotice({ kind: "error", text: t("store.apps.failed", { message: err instanceof ApiError ? storeAppErrorText(t, err) : t("store.error.noAnswer") }) });
     } finally {
       setWorking(null);
@@ -193,11 +201,15 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
         <AppConfirm
           app={confirm}
           name={title(confirm)}
-          onCancel={() => setConfirm(null)}
-          onConfirm={(node) => {
+          collision={instanceCollision?.appId === confirm.id ? instanceCollision : null}
+          onCancel={() => {
+            setConfirm(null);
+            setInstanceCollision(null);
+          }}
+          onConfirm={(node, instance) => {
             const a = confirm;
             setConfirm(null);
-            void run(a, node);
+            void run(a, node, instance);
           }}
         />
       )}
@@ -280,7 +292,19 @@ function useTargets(): Target[] | null {
 // AppConfirm is what Install asks first: what installing pulls, the
 // permissions the version asks for and on which server it goes. A server
 // without Docker or already running the app is listed with the reason and cannot be chosen.
-function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: string; onCancel: () => void; onConfirm: (node: string) => void }) {
+function AppConfirm({
+  app,
+  name,
+  collision,
+  onCancel,
+  onConfirm,
+}: {
+  app: StoreApp;
+  name: string;
+  collision: { node: string; message: string } | null;
+  onCancel: () => void;
+  onConfirm: (node: string, instance?: string) => void;
+}) {
   const t = useT();
   const rawTargets = useTargets();
   const installedMap = new Map(installationsOf(app).map((i) => [i.hub ? "" : i.node, i.version]));
@@ -290,8 +314,14 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
       if (installedVersion === undefined) return x;
       return { ...x, why: "store.apps.target.installed" as MessageKey, installedVersion };
     }) ?? null;
-  const [picked, setPicked] = useState<string | null>(null);
-  const chosen = targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why);
+  const [picked, setPicked] = useState<string | null>(collision ? (collision.node || "hub") : null);
+  const [instance, setInstance] = useState(collision ? `${app.id}-2` : "");
+  const needsInstance = collision !== null;
+  // A second instance goes to the server that refused the first name, never to another.
+  const chosen = collision
+    ? targets?.find((x) => x.id === (collision.node || "hub") && (!x.why || x.why === "store.apps.target.installed"))
+    : (targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why));
+  const instanceOK = !needsInstance || (NAME_RE.test(instance) && instance !== app.id);
   const v = offeredApp(app);
   return (
     <Dialog
@@ -301,9 +331,30 @@ function AppConfirm({ app, name, onCancel, onConfirm }: { app: StoreApp; name: s
       onClose={onCancel}
       cancelLabel={t("store.confirmRemove.no")}
       submitLabel={t("store.confirmInstall.yes", { name })}
-      submitDisabled={!chosen}
-      onConfirm={() => chosen && onConfirm(chosen.node)}
+      submitDisabled={!chosen || !instanceOK}
+      onConfirm={() => chosen && onConfirm(chosen.node, needsInstance ? instance : undefined)}
     >
+      {collision && (
+        <Notice kind="error" box role="alert">
+          <p>{collision.message}</p>
+        </Notice>
+      )}
+      {needsInstance && (
+        <div className="prereq-block">
+          <Field label={t("store.apps.instanceLabel")}>
+            <Input
+              value={instance}
+              onChange={(e) => setInstance(e.target.value)}
+              spellCheck={false}
+              autoComplete="off"
+              aria-describedby="store-app-instance-hint"
+            />
+          </Field>
+          <Hint id="store-app-instance-hint" variant="fine">
+            {t("store.apps.instanceHint", { example: `${app.id}-kids` })}
+          </Hint>
+        </div>
+      )}
       <div className="prereq-block">
         <span className="prereq-label">{t("store.apps.confirmImages")}</span>
         {v && v.images.length > 0 ? (

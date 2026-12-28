@@ -79,6 +79,7 @@ const (
 	CodeCustomApp              = "apps_custom_app"         // app
 	CodeWorkloadsOptInRequired = "apps_workloads_opt_in_required"
 	CodePureHubRefused         = "apps_pure_hub_refused"
+	CodePortInUse              = "apps_port_in_use" // port, app
 )
 
 const (
@@ -108,8 +109,12 @@ type Request struct {
 	ID string `json:"id"`
 	Op string `json:"op"`
 	// App is the app id of app.* operations. For app.install it is the name of
-	// the app.
+	// the app (or the store catalog id when Instance is set).
 	App string `json:"app,omitempty"`
+	// Instance, when set on app.install/app.update for a store app, names the
+	// installed instance directory and compose project (e.g. radarr-kids)
+	// independently from the catalog id (#1362).
+	Instance string `json:"instance,omitempty"`
 	// Manifest is the text of app.install (custom apps and backwards
 	// compatibility).
 	Manifest string `json:"manifest,omitempty"`
@@ -150,6 +155,7 @@ type Result struct {
 // holds nothing secret: the hub reads it.
 type State struct {
 	ID              string          `json:"id"`
+	CatalogID       string          `json:"catalog_id,omitempty"`
 	Title           string          `json:"title,omitempty"`
 	Version         string          `json:"version,omitempty"`
 	Custom          bool            `json:"custom,omitempty"`
@@ -567,12 +573,81 @@ func (h Helper) resolveManifest(ctx context.Context, req Request) (Check, string
 	return pr, text, nil
 }
 
+func (h Helper) targetInstance(req Request, prID string) (string, *opError) {
+	id := prID
+	if !req.Custom && req.Instance != "" {
+		if !ValidID(req.Instance) {
+			return "", failf(CodeBadID, "invalid instance name", "app", req.Instance)
+		}
+		id = req.Instance
+	}
+	return id, nil
+}
+
+func (h Helper) checkPortCollisions(instanceID string, ports []Port) *opError {
+	if len(ports) == 0 {
+		return nil
+	}
+	type portKey struct {
+		host  string
+		proto string
+	}
+	want := make(map[portKey]bool, len(ports))
+	for _, p := range ports {
+		if p.Host == "" {
+			continue
+		}
+		proto := strings.ToLower(p.Protocol)
+		if proto == "" {
+			proto = "tcp"
+		}
+		want[portKey{host: p.Host, proto: proto}] = true
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	entries, err := os.ReadDir(h.AppsDir)
+	if err != nil {
+		return nil
+	}
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == instanceID {
+			continue
+		}
+		var st State
+		if !update.ReadControl(filepath.Join(h.AppsDir, e.Name(), stateName), &st) {
+			continue
+		}
+		for _, op := range st.Ports {
+			if op.Host == "" {
+				continue
+			}
+			proto := strings.ToLower(op.Protocol)
+			if proto == "" {
+				proto = "tcp"
+			}
+			if want[portKey{host: op.Host, proto: proto}] {
+				otherID := st.ID
+				if otherID == "" {
+					otherID = e.Name()
+				}
+				return failf(CodePortInUse, fmt.Sprintf("host port %s/%s is already used by %s", op.Host, proto, otherID),
+					"port", fmt.Sprintf("%s/%s", op.Host, proto), "app", otherID)
+			}
+		}
+	}
+	return nil
+}
+
 func (h Helper) install(ctx context.Context, req Request) *opError {
 	pr, rawText, oe := h.resolveManifest(ctx, req)
 	if oe != nil {
 		return oe
 	}
-	id := pr.ID
+	id, oe := h.targetInstance(req, pr.ID)
+	if oe != nil {
+		return oe
+	}
 	dir, oe := h.appDir(id)
 	if oe != nil {
 		return oe
@@ -582,6 +657,9 @@ func (h Helper) install(ctx context.Context, req Request) *opError {
 	}
 	if _, err := os.Stat(filepath.Join(dir, stateName)); err == nil {
 		return failf(CodeAlreadyInstalled, "an app with this name is installed already", "app", id)
+	}
+	if oe := h.checkPortCollisions(id, pr.Summary.Ports); oe != nil {
+		return oe
 	}
 	uid, err := h.nextUID()
 	if err != nil {
@@ -644,8 +722,12 @@ func (h Helper) install(ctx context.Context, req Request) *opError {
 		return &opError{code: CodeFailed, msg: "docker compose up failed: " + err.Error(), output: string(out),
 			kv: []string{"op", OpInstall, "detail", lastLine(string(out))}}
 	}
+	var catalogID string
+	if !req.Custom {
+		catalogID = pr.ID
+	}
 	st := State{
-		ID: id, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: req.Custom, Source: req.Source,
+		ID: id, CatalogID: catalogID, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: req.Custom, Source: req.Source,
 		UID: uid, InstalledAt: h.now(), Images: pr.Summary.Images, Ports: pr.Summary.Ports,
 		Volumes: pr.Summary.Volumes, Publish: m.Regulus.Publish,
 	}
@@ -666,7 +748,10 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	if oe != nil {
 		return oe
 	}
-	id := pr.ID
+	id, oe := h.targetInstance(req, pr.ID)
+	if oe != nil {
+		return oe
+	}
 	dir, oe := h.installedDir(id)
 	if oe != nil {
 		return oe
@@ -677,6 +762,9 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	}
 	if oldState.Custom {
 		return failf(CodeCustomApp, "custom apps cannot be updated from the store", "app", id)
+	}
+	if oldState.CatalogID != "" && oldState.CatalogID != pr.ID {
+		return failf(CodeManifest, fmt.Sprintf("installed app %q belongs to catalog %q, not %q", id, oldState.CatalogID, pr.ID), "code", CodeNameMismatch, "detail", pr.ID)
 	}
 	oldManifest, err := os.ReadFile(filepath.Join(dir, manifest))
 	if err != nil {
@@ -780,7 +868,7 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 		src = oldState.Source
 	}
 	newState := State{
-		ID: id, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: false, Source: src,
+		ID: id, CatalogID: pr.ID, Title: m.Regulus.Title["en"], Version: m.Regulus.Version, Custom: false, Source: src,
 		UID: uid, InstalledAt: oldState.InstalledAt, UpdatedAt: &now, PreviousVersion: oldState.Version,
 		Images: pr.Summary.Images, Ports: pr.Summary.Ports, Volumes: pr.Summary.Volumes, Publish: m.Regulus.Publish,
 	}

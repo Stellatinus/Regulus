@@ -103,6 +103,7 @@ func appsStatus(err error) int {
 	case apps.ErrManifestRefused:
 		return http.StatusUnprocessableEntity
 	case apps.ErrAlreadyInstalled, apps.ErrBusy, apps.ErrHelperMissing, apps.ErrRuntimeMissing, apps.ErrNodeOffline, apps.ErrNodeTooOld,
+		apps.ErrInstanceNodeUnsupported,
 		apps.ErrUpToDate, apps.ErrUpdateConfirmRequired:
 		return http.StatusConflict
 	case apps.ErrUpdateRolledBack:

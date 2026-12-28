@@ -178,6 +178,10 @@ func (h *Hub) sendApps(ctx context.Context, node, by string, req apps.Request) (
 		return apps.Result{}, &apps.Error{Code: apps.ErrNodeTooOld, Msg: "the agent of this server is too old to roll an app back: update it"}
 	case info.Apps.Helper != "ready" && req.Op != apps.OpRefresh:
 		return apps.Result{}, &apps.Error{Code: apps.ErrHelperMissing, Msg: "the helper of the apps is not on this server: run `sudo regulus host-sync` there"}
+	// AppRequest does not carry an instance name: the node would install, or
+	// worse update, the app called like the catalog entry instead.
+	case req.Instance != "" && req.Instance != req.App:
+		return apps.Result{}, &apps.Error{Code: apps.ErrInstanceNodeUnsupported, Msg: "a second instance of a store app can be installed only on the hub's own server for now"}
 	}
 	cctx, cancel := context.WithTimeout(ctx, appsRemoteWait)
 	defer cancel()
