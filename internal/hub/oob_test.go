@@ -84,11 +84,19 @@ func TestOOBThreatTableAndFlow(t *testing.T) {
 	if secretB32 == "" {
 		t.Fatalf("could not extract secret from %s", setupRec.Body.String())
 	}
-	code0 := testTOTPCodeAt(t, secretB32, now.Add(-30*time.Second))
+	// The hub checks this one against the real clock: take it when it is used,
+	// the step before the current one, and away from the end of a step.
+	if left := 30 - time.Now().Unix()%30; left <= 2 {
+		time.Sleep(time.Duration(left) * time.Second)
+	}
+	code0 := testTOTPCodeAt(t, secretB32, time.Now().Add(-30*time.Second))
 	confirmRec := api.do("POST", "/api/account/two-factor/enable", map[string]string{"code": code0})
 	if confirmRec.Code != 200 {
 		t.Fatalf("2fa enable: %d %s", confirmRec.Code, confirmRec.Body)
 	}
+
+	// The commands below need a later step than the one just used.
+	now = time.Now().UTC()
 
 	// Unlinked sender flood is silently ignored and counted, never audited.
 	res := oob.HandleMessage(ctx, "999999", "status hub-a 3 123456")
