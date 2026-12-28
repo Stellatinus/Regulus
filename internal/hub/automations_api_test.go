@@ -11,9 +11,11 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/automation"
 	"github.com/CodexCircle/Regulus/internal/storage/storagetest"
+	pluginstore "github.com/CodexCircle/Regulus/internal/store"
 )
 
 func TestAutomationsAPI(t *testing.T) {
@@ -265,7 +267,7 @@ func TestAutomationEnableChecks(t *testing.T) {
 	}{
 		{author, "auto-up", struct{}{}, http.StatusForbidden, "enable_permission_denied"},
 		{admin, "auto-up", map[string]any{"updated_at": "2000-01-01T00:00:00Z"}, http.StatusConflict, "automation_changed"},
-		{admin, "auto-app", struct{}{}, http.StatusConflict, "trigger_not_available"},
+		{admin, "auto-app", struct{}{}, http.StatusOK, ""},
 		{admin, "auto-up", struct{}{}, http.StatusOK, ""},
 	} {
 		rec := c.who.do("POST", "/api/automations/"+c.id+"/enable", c.body)
@@ -273,4 +275,47 @@ func TestAutomationEnableChecks(t *testing.T) {
 			t.Errorf("enable %s: %d %s, want %d %s", c.id, rec.Code, rec.Body, c.status, c.code)
 		}
 	}
+}
+
+func TestCheckAppUpdateEventsFiresAutomation(t *testing.T) {
+	h := startRemoteHub(t)
+	sess := connectProtection(h.agents, "node-1")
+	h.agents.mu.Lock()
+	sess.info.Apps = &apps.Overview{
+		Helper: "ready",
+		Apps:   []apps.AppStatus{{ID: "jellyfin", Version: "1.0.0", Custom: false}},
+	}
+	h.agents.mu.Unlock()
+	defer h.agents.unregister(sess)
+	admin := automationsAs(t, h, auth.RoleAdmin)
+	admin.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Log: quiet(), Auth: h.auth, Automations: h.automations, AutomationEngine: h.automationEngine})
+	body := automationBody("auto-app-ev", "app updates")
+	body["trigger"] = map[string]any{"kind": "event.app_update_available"}
+	if rec := admin.do("POST", "/api/automations", body); rec.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	if rec := admin.do("POST", "/api/automations/auto-app-ev/enable", struct{}{}); rec.Code != http.StatusOK {
+		t.Fatalf("enable: %d %s", rec.Code, rec.Body)
+	}
+
+	cat := fakeAppCatalog{
+		"jellyfin": {Latest: "1.1.0"},
+	}
+	h.CheckAppUpdateEvents(context.Background(), cat)
+	h.CheckAppUpdateEvents(context.Background(), cat) // same version should not re-fire
+
+	// A restarted hub has an empty memory and must not fire again.
+	h.appUpdateMu.Lock()
+	h.seenAppUpdates = nil
+	h.appUpdateMu.Unlock()
+	h.CheckAppUpdateEvents(context.Background(), cat)
+
+	runs, err := h.automations.ListRuns(context.Background(), "auto-app-ev", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 1 || runs[0].TriggerKind != "event.app_update_available" {
+		t.Fatalf("runs = %+v, want 1 run for event.app_update_available", runs)
+	}
+	var _ = pluginstore.AppCatalogEntry{}
 }
