@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/CodexCircle/Regulus/internal/automation"
 )
@@ -38,6 +39,9 @@ func runAutomationCmd(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	path := fs.Arg(0)
+	if info, serr := os.Stat(path); serr == nil && info.IsDir() {
+		path = filepath.Join(path, "automation.yaml")
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if *asJSON {

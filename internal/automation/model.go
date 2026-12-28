@@ -24,6 +24,10 @@ const (
 	MaxIDLen = 64
 	// MaxRequires bounds the requirements list on one automation (ENG-6).
 	MaxRequires = 32
+	// MaxTransfers bounds the cross-node transfers on one automation (ENG-6, #803).
+	MaxTransfers = 16
+	// MaxTransferBytes caps a single cross-node transfer at 64 MiB (ENG-6, #803).
+	MaxTransferBytes = 64 << 20
 	// MaxActions bounds the actions list on one automation (ENG-6).
 	MaxActions = 32
 	// MaxDetailLen bounds the detail message on an action (ENG-6).
@@ -94,6 +98,15 @@ func encode(def Definition) ([]byte, error) {
 	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
 }
 
+// Transfer declares a bounded file or result transfer between two nodes
+// inside a multi-node automation (#803, ARCH-4, ENG-6).
+type Transfer struct {
+	From     string `json:"from" yaml:"from"`
+	To       string `json:"to" yaml:"to"`
+	Path     string `json:"path" yaml:"path"`
+	MaxBytes int64  `json:"max_bytes,omitempty" yaml:"max_bytes,omitempty"`
+}
+
 // Definition is the version 1 automation model of docs/automations-designer.md.
 // Unknown fields are ignored on read (UPD-4).
 type Definition struct {
@@ -105,6 +118,7 @@ type Definition struct {
 	Trigger   Trigger       `json:"trigger" yaml:"trigger"`
 	Condition Condition     `json:"condition" yaml:"condition"`
 	Requires  []Requirement `json:"requires,omitempty" yaml:"requires,omitempty"`
+	Transfers []Transfer    `json:"transfers,omitempty" yaml:"transfers,omitempty"`
 	Actions   []Action      `json:"actions" yaml:"actions"`
 }
 
@@ -187,6 +201,29 @@ func Validate(def Definition) []ValidationError {
 			case "start", "keep", "fail":
 			default:
 				add("invalid_when_off", pfx+".whenOff", "whenOff must be start, keep, or fail")
+			}
+		}
+	}
+
+	if len(def.Transfers) > MaxTransfers {
+		add("too_many_transfers", "transfers", fmt.Sprintf("at most %d transfers allowed", MaxTransfers))
+	} else {
+		for i, tr := range def.Transfers {
+			pfx := fmt.Sprintf("transfers[%d]", i)
+			if strings.TrimSpace(tr.From) == "" || len(tr.From) > MaxNodeLen {
+				add("invalid_transfer_from", pfx+".from", "transfer source node is required")
+			}
+			if strings.TrimSpace(tr.To) == "" || len(tr.To) > MaxNodeLen {
+				add("invalid_transfer_to", pfx+".to", "transfer target node is required")
+			}
+			if tr.From != "" && tr.From == tr.To {
+				add("invalid_transfer_same_node", pfx, "transfer source and target nodes must differ")
+			}
+			if strings.TrimSpace(tr.Path) == "" || strings.HasPrefix(tr.Path, "/") || strings.Contains(tr.Path, "..") {
+				add("invalid_transfer_path", pfx+".path", "transfer path must be a relative path without '..'")
+			}
+			if tr.MaxBytes < 0 || tr.MaxBytes > MaxTransferBytes {
+				add("invalid_transfer_max_bytes", pfx+".max_bytes", fmt.Sprintf("max_bytes must be between 0 and %d", MaxTransferBytes))
 			}
 		}
 	}
