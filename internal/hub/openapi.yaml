@@ -3801,6 +3801,7 @@ paths:
               type: object
               properties:
                 version: { type: string, description: "A version the channel offers; the latest compatible one when empty" }
+                instance: { type: string, description: "Optional distinct instance name (e.g. radarr-kids) when installing an additional copy" }
       responses:
         "200":
           description: Installed.

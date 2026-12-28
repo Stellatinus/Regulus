@@ -308,6 +308,7 @@ func (s *Service) InstallCatalog(ctx context.Context, by, id, text string) (Outc
 // the root helper (locally or on a node) verifies them again (#807, #805).
 type CatalogPackage struct {
 	ID          string
+	Instance    string
 	Version     string
 	Source      string
 	Manifest    string
@@ -317,13 +318,21 @@ type CatalogPackage struct {
 }
 
 // InstallCatalogPackage installs a store app and attaches its signed index,
-// Sigstore bundle and archive for root-helper verification (#807).
+// Sigstore bundle and archive for root-helper verification (#807). When
+// pkg.Instance is set, the installed instance uses that name instead of pkg.ID
+// (#1362).
 func (s *Service) InstallCatalogPackage(ctx context.Context, by string, pkg CatalogPackage) (Outcome, error) {
 	if err := s.gate(ctx); err != nil {
 		return Outcome{}, err
 	}
 	if !ValidID(pkg.ID) {
 		return Outcome{}, errf(ErrBadName, "%q cannot be an app name: use 2 to 39 lowercase letters, digits, - or _", pkg.ID)
+	}
+	instanceID := pkg.Instance
+	if instanceID == "" {
+		instanceID = pkg.ID
+	} else if !ValidID(instanceID) {
+		return Outcome{}, errf(ErrBadName, "%q cannot be an app name: use 2 to 39 lowercase letters, digits, - or _", instanceID)
 	}
 	c := Parse([]byte(pkg.Manifest), Official, pkg.ID)
 	if !c.OK() {
@@ -343,13 +352,14 @@ func (s *Service) InstallCatalogPackage(ctx context.Context, by string, pkg Cata
 		return Outcome{}, &Error{Code: ErrRuntimeMissing, Msg: "the container runtime is not installed: install Docker first", Missing: ov.Runtime.Missing}
 	}
 	for _, a := range ov.Apps {
-		if a.ID == pkg.ID {
-			return Outcome{}, errf(ErrAlreadyInstalled, "an app called %s is installed already", pkg.ID)
+		if a.ID == instanceID {
+			return Outcome{}, errf(ErrAlreadyInstalled, "an app called %s is installed already", instanceID)
 		}
 	}
-	return s.change(ctx, by, Request{
+	out, err := s.change(ctx, by, Request{
 		Op:          OpInstall,
 		App:         pkg.ID,
+		Instance:    instanceID,
 		Manifest:    pkg.Manifest,
 		Source:      pkg.Source,
 		Version:     ver,
@@ -357,6 +367,10 @@ func (s *Service) InstallCatalogPackage(ctx context.Context, by string, pkg Cata
 		IndexBundle: pkg.IndexBundle,
 		PackageTGZ:  pkg.PackageTGZ,
 	}, EventInstalled, true)
+	if err == nil && out.App == pkg.ID && instanceID != pkg.ID {
+		out.App = instanceID
+	}
+	return out, err
 }
 
 // UpdateCatalog updates an installed store app to a new catalog version
@@ -367,6 +381,12 @@ func (s *Service) UpdateCatalog(ctx context.Context, by string, pkg CatalogPacka
 	}
 	if !ValidID(pkg.ID) {
 		return Outcome{}, errf(ErrNotFound, "%q is not an app", pkg.ID)
+	}
+	instanceID := pkg.Instance
+	if instanceID == "" {
+		instanceID = pkg.ID
+	} else if !ValidID(instanceID) {
+		return Outcome{}, errf(ErrNotFound, "%q is not an app", instanceID)
 	}
 	c := Parse([]byte(pkg.Manifest), Official, pkg.ID)
 	if !c.OK() {
@@ -384,26 +404,30 @@ func (s *Service) UpdateCatalog(ctx context.Context, by string, pkg CatalogPacka
 	ov := s.Overview(ctx)
 	var cur *AppStatus
 	for i := range ov.Apps {
-		if ov.Apps[i].ID == pkg.ID {
+		if ov.Apps[i].ID == instanceID {
 			cur = &ov.Apps[i]
 			break
 		}
 	}
 	if cur == nil {
-		return Outcome{}, errf(ErrNotFound, "%s is not installed", pkg.ID)
+		return Outcome{}, errf(ErrNotFound, "%s is not installed", instanceID)
 	}
 	if cur.Custom {
-		return Outcome{}, &Error{Code: ErrHelperFailed, Msg: "custom apps cannot be updated from the store", Helper: CodeCustomApp, Args: map[string]string{"app": pkg.ID}}
+		return Outcome{}, &Error{Code: ErrHelperFailed, Msg: "custom apps cannot be updated from the store", Helper: CodeCustomApp, Args: map[string]string{"app": instanceID}}
+	}
+	if cur.CatalogID != "" && cur.CatalogID != pkg.ID {
+		return Outcome{}, errf(ErrBadName, "instance %q belongs to catalog %q, not %q", instanceID, cur.CatalogID, pkg.ID)
 	}
 	if !ov.Runtime.Installed || !ov.Runtime.Compose {
 		return Outcome{}, &Error{Code: ErrRuntimeMissing, Msg: "the container runtime is not installed: install Docker first", Missing: ov.Runtime.Missing}
 	}
 	if cur.Version != "" && ver != "" && cur.Version == ver {
-		return Outcome{}, errf(ErrUpToDate, "%s is already on version %s", pkg.ID, ver)
+		return Outcome{}, errf(ErrUpToDate, "%s is already on version %s", instanceID, ver)
 	}
 	return s.change(ctx, by, Request{
 		Op:          OpUpdate,
 		App:         pkg.ID,
+		Instance:    instanceID,
 		Manifest:    pkg.Manifest,
 		Source:      pkg.Source,
 		Version:     ver,

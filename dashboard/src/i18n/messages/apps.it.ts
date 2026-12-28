@@ -151,6 +151,7 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.error.helper.apps_unsafe_dir": "La cartella delle app non è sicura: deve essere una cartella vera, di proprietà di root.",
   "apps.error.helper.apps_timeout": "L'operazione ha richiesto troppo tempo ed è stata fermata.",
   "apps.error.helper.apps_runtime_not_ready": "Docker non è pronto su questa macchina.",
+  "apps.error.helper.apps_port_in_use": "La porta host {port} è già usata da {app}.",
   "apps.error.output": "Cosa ha stampato il comando",
   "apps.automated.add": "Aggiungi un'app automatizzata",
   "apps.automated.chip": "Automatizzata",

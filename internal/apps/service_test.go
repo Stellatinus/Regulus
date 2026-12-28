@@ -398,3 +398,111 @@ func TestInstallCatalogPackageAndUpdateCatalog(t *testing.T) {
 		t.Errorf("audit missing app_update_rolled_back:\n%s", joined)
 	}
 }
+
+func TestMultipleInstancesIsolationAndUpdates(t *testing.T) {
+	e := newEnv(t, "")
+	e.h.HealthWait = 50 * time.Millisecond
+	e.h.HealthPoll = 5 * time.Millisecond
+	v1Raw, err := os.ReadFile(filepath.Join("testdata", "ntfy-app.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v1 := string(v1Raw)
+	v2 := strings.Replace(v1, "version: 0.1.0-alpha.1", "version: 0.2.0", 1)
+	e.h.VerifyStore = func(_ context.Context, _, _, ver string) (string, string, error) {
+		if ver == "0.2.0" {
+			return v2, "", nil
+		}
+		return v1, "", nil
+	}
+
+	units := t.TempDir()
+	if err := os.WriteFile(filepath.Join(units, helperUnit), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{
+		DataDir:   filepath.Dir(e.dir),
+		AppsDir:   e.ad,
+		Runner:    e.f,
+		OSRelease: e.h.OSRelease,
+		UnitDirs:  []string{units},
+		Wait:      3 * time.Second,
+		Poll:      5 * time.Millisecond,
+		StageApp:  func(string, string, string, []byte, []byte, []byte) error { return nil },
+	}
+	e.f.reply = func(call string) ([]byte, error) { return dockerUp(call) }
+	bgCtx, bgCancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for bgCtx.Err() == nil {
+			if RequestPending(e.dir) {
+				_, _ = e.h.Apply(bgCtx)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	t.Cleanup(func() { bgCancel(); <-done })
+	ctx := context.Background()
+
+	// 1. Install official Store app "ntfy".
+	pkg1 := CatalogPackage{
+		ID: "ntfy", Version: "0.1.0-alpha.1", Source: "regulus-apps", Manifest: v1,
+		IndexJSON: []byte(`{"v":1}`), IndexBundle: []byte(`{"b":1}`), PackageTGZ: []byte("tgz"),
+	}
+	if _, err := s.InstallCatalogPackage(ctx, "ann", pkg1); err != nil {
+		t.Fatalf("InstallCatalogPackage ntfy: %v", err)
+	}
+
+	// 2. Colliding Store install on same id must fail with ErrAlreadyInstalled.
+	if _, err := s.InstallCatalogPackage(ctx, "ann", pkg1); !IsCode(err, ErrAlreadyInstalled) {
+		t.Fatalf("expected ErrAlreadyInstalled on collision, got %v", err)
+	}
+
+	// 3. Install a second Store instance with a different port? ntfy has fixed port 2586,
+	// so installing a second instance with the same host port must be refused with CodePortInUse.
+	pkg1Second := pkg1
+	pkg1Second.Instance = "ntfy-kids"
+	if _, err := s.InstallCatalogPackage(ctx, "ann", pkg1Second); err == nil || !strings.Contains(err.Error(), "2586") {
+		t.Fatalf("expected host port collision refusal for ntfy-kids, got %v", err)
+	}
+
+	// 4. Install a custom copy under a distinct instance name ("whoami-kids") on a non-colliding port,
+	// alongside a Store-installed "whoami" (simulated via another Store app or custom "whoami-custom").
+	customCopy := "services:\n  web:\n    image: traefik/whoami:v1.10\n    ports: [\"18082:80\"]\n"
+	if _, err := s.InstallCustom(ctx, "ann", "ntfy-custom", customCopy); err != nil {
+		t.Fatalf("InstallCustom ntfy-custom: %v", err)
+	}
+	// Custom collision on same id is also refused.
+	if _, err := s.InstallCustom(ctx, "ann", "ntfy-custom", customCopy); !IsCode(err, ErrAlreadyInstalled) {
+		t.Fatalf("expected ErrAlreadyInstalled on custom collision, got %v", err)
+	}
+
+	// 5. Verify isolated directories, Compose project names, and independent updates.
+	ov := s.Overview(ctx)
+	if len(ov.Apps) != 2 {
+		t.Fatalf("expected 2 apps in overview, got %d", len(ov.Apps))
+	}
+	// Update Store "ntfy" to 0.2.0; custom "ntfy-custom" stays untouched.
+	pkg2 := pkg1
+	pkg2.Version = "0.2.0"
+	pkg2.Manifest = v2
+	if _, err := s.UpdateCatalog(ctx, "ann", pkg2); err != nil {
+		t.Fatalf("UpdateCatalog ntfy: %v", err)
+	}
+	// Custom instance cannot be updated from Store.
+	if _, err := s.UpdateCatalog(ctx, "ann", CatalogPackage{
+		ID: "ntfy", Instance: "ntfy-custom", Version: "0.2.0", Source: "regulus-apps", Manifest: v2,
+	}); err == nil {
+		t.Fatal("expected refusal updating custom instance from Store")
+	}
+
+	// 6. Remove custom instance; Store "ntfy" remains installed and intact.
+	if _, err := s.Remove(ctx, "ann", "ntfy-custom", true); err != nil {
+		t.Fatalf("Remove ntfy-custom: %v", err)
+	}
+	ov = s.Overview(ctx)
+	if len(ov.Apps) != 1 || ov.Apps[0].ID != "ntfy" || ov.Apps[0].Version != "0.2.0" {
+		t.Fatalf("unexpected overview after removing custom instance: %+v", ov.Apps)
+	}
+}

@@ -219,6 +219,7 @@ func storeAppInstallHandler(src StoreAppSource, n AppsNodes) http.HandlerFunc {
 		}
 		out, err := m.InstallCatalogPackage(r.Context(), storeActor(r), apps.CatalogPackage{
 			ID:          pkg.ID,
+			Instance:    b.Instance,
 			Version:     pkg.Version,
 			Source:      pkg.Source,
 			Manifest:    pkg.Manifest,
@@ -275,7 +276,11 @@ func storeAppUpdateHandler(src StoreAppSource, n AppsNodes, policy AppsPolicySto
 			})
 			return
 		}
-		pkg, err := src.AppPackage(r.Context(), id, b.Version)
+		catalogID := cur.CatalogID
+		if catalogID == "" {
+			catalogID = id
+		}
+		pkg, err := src.AppPackage(r.Context(), catalogID, b.Version)
 		if err != nil {
 			writeStoreError(w, err)
 			return
@@ -292,6 +297,7 @@ func storeAppUpdateHandler(src StoreAppSource, n AppsNodes, policy AppsPolicySto
 		}
 		out, err := m.UpdateCatalog(r.Context(), storeActor(r), apps.CatalogPackage{
 			ID:          pkg.ID,
+			Instance:    id,
 			Version:     pkg.Version,
 			Source:      pkg.Source,
 			Manifest:    pkg.Manifest,
@@ -315,6 +321,7 @@ type storeReadiness interface {
 
 type storeBody struct {
 	Version   string `json:"version"`
+	Instance  string `json:"instance"`
 	Source    string `json:"source"`
 	Automatic bool   `json:"automatic"`
 }

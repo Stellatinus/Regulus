@@ -225,5 +225,8 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.apps.updateDone": "{name} {version} aggiornata.",
   "store.apps.updateWorking": "Aggiornamento di {name} in corso… Regulus mantiene la versione precedente pronta per il ripristino automatico se i controlli di salute falliscono.",
   "store.apps.updateFailed": "Aggiornamento non riuscito: {message}",
+  "store.apps.instanceLabel": "Nome istanza",
+  "store.apps.instanceHint": "Un'app con questo nome è già installata su quel server. Inserisci un nome istanza distinto (es. {example}) per installarne un'altra copia.",
+  "store.apps.instanceCollision": "Esiste già un'app con quel nome su questo server. Scegli un nome istanza distinto.",
   "store.error.app_not_found": "Nessuna sorgente offre quell'app.",
 };

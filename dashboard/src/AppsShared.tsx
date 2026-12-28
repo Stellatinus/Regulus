@@ -55,6 +55,7 @@ const HELPER_CODES = new Set([
   "apps_custom_app",
   "apps_workloads_opt_in_required",
   "apps_pure_hub_refused",
+  "apps_port_in_use",
 ]);
 
 // appsErrorText is the text of a refusal of the apps in the language of the
@@ -70,6 +71,7 @@ export function appsErrorText(t: T, err: unknown): { text: string; output: strin
       from: String(err.args?.from ?? ""),
       to: String(err.args?.to ?? ""),
       reason: String(err.args?.reason ?? ""),
+      port: String(err.args?.port ?? ""),
     };
     if (err.code === "helper_failed") {
       const h = String(err.args?.helper_code ?? "");

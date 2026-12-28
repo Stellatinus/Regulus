@@ -271,8 +271,9 @@ func TestInstallCustomApp(t *testing.T) {
 			t.Errorf("started an app that exists: %v", c)
 		}
 	}
-	// Another app gets another user.
-	if _, err := e.do(t, Request{Op: OpInstall, App: "second", Manifest: whoami, Custom: true}); err != nil {
+	// Another app (on its own port) gets another user.
+	secondManifest := strings.Replace(whoami, "18080:80", "18081:80", 1)
+	if _, err := e.do(t, Request{Op: OpInstall, App: "second", Manifest: secondManifest, Custom: true}); err != nil {
 		t.Fatal(err)
 	}
 	var st2 State

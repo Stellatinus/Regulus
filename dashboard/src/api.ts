@@ -2762,8 +2762,12 @@ export const repairStorePlugin = (id: string) =>
 // node): the hub downloads the package, checks it against the signed index and
 // asks the helper of that server. It waits for the helper, up to ten minutes
 // (an image can be pulled). Needs apps.manage and a recent proof of the password.
-export const installStoreApp = (id: string, version?: string, node?: string) =>
-  request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/install${appsNode(node)}`, version ? { version } : {});
+export const installStoreApp = (id: string, version?: string, node?: string, instance?: string) => {
+  const body: { version?: string; instance?: string } = {};
+  if (version) body.version = version;
+  if (instance) body.instance = instance;
+  return request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/install${appsNode(node)}`, body);
+};
 
 export const updateStoreApp = (id: string, opts?: { version?: string; node?: string; automatic?: boolean }) => {
   const body: { version?: string; automatic?: boolean } = {};

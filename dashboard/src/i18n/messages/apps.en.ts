@@ -151,6 +151,7 @@ export const apps = {
   "apps.error.helper.apps_unsafe_dir": "The apps directory is not safe to use: it must be a real directory owned by root.",
   "apps.error.helper.apps_timeout": "The operation took too long and was stopped.",
   "apps.error.helper.apps_runtime_not_ready": "Docker is not ready on this machine.",
+  "apps.error.helper.apps_port_in_use": "Host port {port} is already used by {app}.",
   "apps.error.output": "What the command printed",
   "apps.automated.add": "Add an automated app",
   "apps.automated.chip": "Automated",
