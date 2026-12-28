@@ -211,10 +211,9 @@ func (e *Engine) OwnerActive(ctx context.Context, username string) bool {
 	return e.deps.Perms != nil && e.deps.Perms.UserActive(ctx, username)
 }
 
-// TriggerAvailable reports whether the hub has a source for the trigger. A
-// trigger without one is a valid draft, and cannot be enabled (UX-2).
+// TriggerAvailable reports whether the hub has a source for the trigger.
 func TriggerAvailable(t Trigger) bool {
-	return t.Kind != "event.app_update_available"
+	return true
 }
 
 // RequiredPermission returns the core permission required by an action kind,
@@ -343,11 +342,30 @@ func (e *Engine) FireEvent(ctx context.Context, kind, param, ref string, now tim
 		if kind == "event.job_finished" && t.Param != "any" && t.Param != param {
 			continue
 		}
+		// The hub forgets what it has seen when it restarts: the run history
+		// says which app version already fired this automation.
+		if kind == "event.app_update_available" && e.ran(ctx, rec.Definition.ID, ref) {
+			continue
+		}
 		if run, ok := e.dispatch(ctx, rec, kind, ref, now); ok {
 			runs = append(runs, run)
 		}
 	}
 	return runs, nil
+}
+
+// ran reports whether the history of the automation has a run for ref.
+func (e *Engine) ran(ctx context.Context, id, ref string) bool {
+	runs, err := e.deps.Store.ListRuns(ctx, id, MaxRunsPerAutomation)
+	if err != nil {
+		return false
+	}
+	for _, r := range runs {
+		if r.TriggerRef == ref {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRef string, now time.Time) Run {

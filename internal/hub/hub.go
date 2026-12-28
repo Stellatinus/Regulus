@@ -177,6 +177,8 @@ type Hub struct {
 	promote          *PromoteManager
 	appSettings      AppSettingsStore
 	appsAutoUpdate   *AppsAutoUpdateManager
+	appUpdateMu      sync.Mutex
+	seenAppUpdates   map[string]string
 	failover         *FailoverDetector
 	failoverVerifier *FailoverReportVerifier
 
