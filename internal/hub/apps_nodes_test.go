@@ -419,4 +419,3 @@ func TestRemoteAppsMultipleInstancesAndOldAgentRefusal(t *testing.T) {
 		t.Fatalf("old agent err = %v, want %s", err, apps.ErrInstanceNodeUnsupported)
 	}
 }
-

@@ -130,7 +130,7 @@ export const apps = {
   "apps.error.apps_off": "Apps are not available on this hub.",
   "apps.error.helper_missing": "The helper of the apps is not set up on this machine. Run sudo regulus host-sync.",
   "apps.error.node_offline": "This server is not connected, so nothing can be done on it now.",
-  "apps.error.instance_node_unsupported": "A second instance of a Store app can be installed only on the hub's own server for now.",
+  "apps.error.instance_node_unsupported": "The agent of this server is too old to install a second instance of a Store app: update it.",
   "apps.error.agent_too_old": "The agent of this server is too old for apps. Update it from the Updates page.",
   "apps.error.node_not_found": "There is no such server.",
   "apps.error.busy": "Another change of apps is waiting for the helper. Try again in a moment.",
