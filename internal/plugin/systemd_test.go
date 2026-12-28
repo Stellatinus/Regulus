@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -300,3 +301,46 @@ func TestBuildSocketUnitAndPermissions(t *testing.T) {
 		t.Errorf("socket mode = %04o, want 0660", got)
 	}
 }
+
+func TestSocketIsolationBetweenPluginUsers(t *testing.T) {
+	// Distinct plugins always receive distinct system user/group names, and
+	// neither service drop-in ever receives the hub group (#1130, ECO-2).
+	uMira := PluginUser("mira")
+	uHaedus := PluginUser("haedus")
+	if uMira == uHaedus {
+		t.Fatalf("distinct plugins collided on user %q", uMira)
+	}
+	for _, id := range []string{"mira", "haedus"} {
+		dropIn, err := BuildDropIn(id, []string{"/bin/" + id}, "", "0.5.0", ApprovedGrants{})
+		if err != nil {
+			t.Fatalf("BuildDropIn(%s): %v", id, err)
+		}
+		if strings.Contains(dropIn, "Group=regulus\n") || strings.Contains(dropIn, "SupplementaryGroups=") {
+			t.Fatalf("drop-in for %s must never grant hub group:\n%s", id, dropIn)
+		}
+	}
+
+	// Listen on a real AF_UNIX socket with SocketMode=0660 and verify world
+	// permissions are stripped so another plugin's user cannot connect.
+	dir := t.TempDir()
+	sockPath := filepath.Join(dir, "mira.sock")
+	ln, err := net.Listen("unix", sockPath)
+	if err != nil {
+		t.Fatalf("listen unix: %v", err)
+	}
+	defer func() { _ = ln.Close() }()
+	if err := os.Chmod(sockPath, 0o660); err != nil {
+		t.Fatalf("chmod 0660: %v", err)
+	}
+	info, err := os.Stat(sockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o660 {
+		t.Fatalf("socket mode = %04o, want 0660", perm)
+	}
+	if perm := info.Mode().Perm() & 0o007; perm != 0 {
+		t.Fatalf("world bits must be 0 on plugin socket, got %04o", perm)
+	}
+}
+

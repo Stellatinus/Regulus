@@ -33,6 +33,8 @@ type HostNotifyServer struct {
 	now        func() time.Time
 	relay      NotifyRelayFunc
 	onDrop     NotifyDropAuditFunc
+	onCall     func(ctx context.Context, pluginID, op string, allowed bool)
+	onEffect   func(ctx context.Context, pluginID, op, targetID, inverseOp string)
 	mu         sync.Mutex
 	timestamps []time.Time
 }
@@ -46,6 +48,16 @@ func NewHostNotifyServer(pluginID string, spec *NotificationsSpec, relay NotifyR
 		relay:    relay,
 		onDrop:   onDrop,
 	}
+}
+
+// SetMediationHooks attaches optional Host API call counter and effect-record
+// callbacks (#1128). Neither callback receives notification titles or bodies (SEC-12).
+func (s *HostNotifyServer) SetMediationHooks(
+	onCall func(ctx context.Context, pluginID, op string, allowed bool),
+	onEffect func(ctx context.Context, pluginID, op, targetID, inverseOp string),
+) {
+	s.onCall = onCall
+	s.onEffect = onEffect
 }
 
 // ServeUnix listens on a Unix domain socket at sockPath and serves PluginHostService
@@ -65,9 +77,10 @@ func (s *HostNotifyServer) ServeUnix(ctx context.Context, sockPath string) error
 }
 
 // Notify validates the category allowlist and host-enforced hourly rate limit
-// before forwarding to the hub relay (#717).
+// before forwarding to the hub relay (#717, #1128).
 func (s *HostNotifyServer) Notify(ctx context.Context, req *pluginv1.HostNotifyRequest) (*pluginv1.HostNotifyResponse, error) {
 	if s.spec == nil {
+		s.recordCall(ctx, false)
 		s.auditDrop(ctx, "denied", req.GetCategory())
 		return &pluginv1.HostNotifyResponse{Accepted: false, Reason: "denied"}, nil
 	}
@@ -80,6 +93,7 @@ func (s *HostNotifyServer) Notify(ctx context.Context, req *pluginv1.HostNotifyR
 		}
 	}
 	if !allowed {
+		s.recordCall(ctx, false)
 		s.auditDrop(ctx, "denied", cat)
 		return &pluginv1.HostNotifyResponse{Accepted: false, Reason: "denied"}, nil
 	}
@@ -101,6 +115,7 @@ func (s *HostNotifyServer) Notify(ctx context.Context, req *pluginv1.HostNotifyR
 	if len(kept) >= limit {
 		s.timestamps = kept
 		s.mu.Unlock()
+		s.recordCall(ctx, false)
 		s.auditDrop(ctx, "rate_limit", cat)
 		return &pluginv1.HostNotifyResponse{Accepted: false, Reason: "rate_limit"}, nil
 	}
@@ -108,10 +123,16 @@ func (s *HostNotifyServer) Notify(ctx context.Context, req *pluginv1.HostNotifyR
 	s.mu.Unlock()
 
 	if s.relay == nil {
+		s.recordCall(ctx, false)
 		return &pluginv1.HostNotifyResponse{Accepted: false, Reason: "unavailable"}, nil
 	}
+	s.recordCall(ctx, true)
 	accepted, reason, truncated := s.relay(ctx, s.pluginID, req.GetTitle(), req.GetBody(), req.GetSeverity(), cat)
-	if !accepted && reason != "" {
+	if accepted {
+		if s.onEffect != nil {
+			s.onEffect(ctx, s.pluginID, "notify.send", cat, "")
+		}
+	} else if reason != "" {
 		s.auditDrop(ctx, reason, cat)
 	}
 	return &pluginv1.HostNotifyResponse{
@@ -119,6 +140,12 @@ func (s *HostNotifyServer) Notify(ctx context.Context, req *pluginv1.HostNotifyR
 		Reason:    reason,
 		Truncated: truncated,
 	}, nil
+}
+
+func (s *HostNotifyServer) recordCall(ctx context.Context, allowed bool) {
+	if s.onCall != nil {
+		s.onCall(ctx, s.pluginID, "notify.send", allowed)
+	}
 }
 
 func (s *HostNotifyServer) auditDrop(ctx context.Context, reason, category string) {
