@@ -198,6 +198,7 @@ func TestPrivilegedRegistryNeedsTheLocalOptIn(t *testing.T) {
 		t.Fatal("answered without the opt-in")
 	}
 	on = true
+	reg.SetConfirmed(ManagerIntegrity, "aide")
 	if rep, err := reg.CheckAllowed(context.Background(), ManagerIntegrity); err != nil || rep.Backend != "aide" {
 		t.Fatalf("with the opt-in: %+v, %v", rep, err)
 	}

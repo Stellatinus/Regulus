@@ -179,9 +179,10 @@ func runRootHelper(args []string) int {
 		},
 	})
 	managers.RegisterHelperOps(srv, managers.HelperConfig{
-		Store:       managers.NewPendingStore(filepath.Join(*stateDir, "managers")),
-		AgentDriven: true,
-		Log:         slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		Store:          managers.NewPendingStore(filepath.Join(*stateDir, "managers")),
+		ConfirmedStore: managers.NewConfirmedStore(filepath.Join(*stateDir, "managers")),
+		AgentDriven:    true,
+		Log:            slog.New(slog.NewTextHandler(os.Stderr, nil)),
 		// The protection data only root can read (#762), and only where the
 		// node's own configuration turns detection on; read at every call.
 		Registry: protection.NewPrivilegedRegistry(nil, func() bool {

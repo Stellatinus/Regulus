@@ -78,6 +78,8 @@ type HelperConfig struct {
 	// Store persists pending RevertPlan locks on disk so Level 1/2/3 ops stay
 	// blocked across helper restarts (#1299).
 	Store *PendingStore
+	// ConfirmedStore persists confirmed manager backends across helper restarts (#1300).
+	ConfirmedStore *ConfirmedStore
 	// AgentDriven, when true (Store is then required), returns the RevertPlan to the agent instead of
 	// holding the revert timer in the root helper process (#1299).
 	AgentDriven bool
@@ -103,6 +105,13 @@ func logEvents(log *slog.Logger) func(manager, id, outcome string, err error) {
 func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 	if cfg.Registry == nil {
 		cfg.Registry = NewRegistry()
+	}
+	if cfg.ConfirmedStore != nil {
+		if m, err := cfg.ConfirmedStore.Load(); err == nil {
+			cfg.Registry.LoadConfirmed(m)
+		} else if cfg.Log != nil {
+			cfg.Log.Warn("failed to load confirmed manager backends", "err", err)
+		}
 	}
 	if cfg.Commits == nil {
 		cfg.Commits = NewCommitConfirmed(DefaultRevertTimeout)
@@ -208,7 +217,7 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 		Handler: func(ctx context.Context, req roothelper.Request) roothelper.Response {
 			if req.ID != "" {
 				rep, err := cfg.Registry.CheckAllowed(ctx, req.ID)
-				if errors.Is(err, ErrBackendChanged) {
+				if errors.Is(err, ErrBackendChanged) || errors.Is(err, ErrBackendUnconfirmed) {
 					return roothelper.OKResponse(rep)
 				}
 				if err != nil {
@@ -235,6 +244,11 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 			if err := json.Unmarshal(req.Args, &args); err != nil || args.Backend == "" {
 				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, "backend is required")
 			}
+			if cfg.ConfirmedStore != nil {
+				if err := cfg.ConfirmedStore.Set(req.ID, args.Backend); err != nil {
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error())
+				}
+			}
 			cfg.Registry.SetConfirmed(req.ID, args.Backend)
 			return roothelper.OKResponse(map[string]string{"manager": req.ID, "backend": args.Backend})
 		},
@@ -256,6 +270,9 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 			if _, err := cfg.Registry.CheckAllowed(ctx, req.ID); err != nil {
 				if errors.Is(err, ErrBackendChanged) {
 					return roothelper.ErrorResponse(roothelper.CodeRefused, err.Error(), "backend_changed")
+				}
+				if errors.Is(err, ErrBackendUnconfirmed) {
+					return roothelper.ErrorResponse(roothelper.CodeRefused, err.Error(), "backend_unconfirmed")
 				}
 				return roothelper.ErrorResponse(roothelper.CodeRefused, err.Error())
 			}
