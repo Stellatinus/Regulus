@@ -41,13 +41,13 @@ The minimum the program must do. Verification of these requirements lists the sy
 
 **Machines**
 
-- **Installer signature check** (#1050) (not run on a real machine yet): on a new machine without cosign, `sh install.sh` stops before installing anything and says how to install cosign; with cosign it installs; an upgrade without cosign is checked by the `regulus` already installed.
 - machines recorded (role, physical or virtual and on what, CPU, memory, disk)
 - kernel recorded (`uname -r`) and architecture (`uname -m`)
 
 **One node**
 
 - `install.sh` verifies the checksum and the signature and installs the `.deb`
+- **Installer signature check** (#1050) (not run on a real machine yet): on a new machine without cosign, `sh install.sh` stops before installing anything and says how to install cosign; with cosign it installs; an upgrade without cosign is checked by the `regulus` already installed.
 - `regulus.service` is active and the dashboard answers
 - the setup token creates the first admin; sign in and sign out work
 - the built-in agent feeds the System, CPU, Memory, Network and Disks widgets of the Dashboard and the CPU, RAM, Disk and Network cards and the identity rows of the hub's node window (#574)
