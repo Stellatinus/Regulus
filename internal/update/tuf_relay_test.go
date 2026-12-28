@@ -320,3 +320,21 @@ func TestHelperTrustRefusesForgedAndOversizedMetadata(t *testing.T) {
 		}
 	})
 }
+
+func TestVerifyRelayedTrustedRootRotationWindow(t *testing.T) {
+	// Within MaxRelayFiles (64): 59 consecutive root rotations (2..60.root.json)
+	// plus timestamp, snapshot, targets, and trusted_root.json = 63 files.
+	const maxMeasuredRotations = 59
+	repo := tuftest.NewWithRotations(t, trustedRootJSON, maxMeasuredRotations)
+	tr, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, relayFiles(repo), t.TempDir())
+	if err != nil || tr == nil {
+		t.Fatalf("VerifyRelayedTrustedRoot across %d rotations: %v", maxMeasuredRotations, err)
+	}
+
+	// Over MaxRelayFiles (64): 61 rotations = 65 files, refused by the relay cap (ENG-6).
+	over := tuftest.NewWithRotations(t, trustedRootJSON, 61)
+	if _, err := VerifyRelayedTrustedRoot(context.Background(), over.Root1, relayFiles(over), ""); err == nil {
+		t.Fatal("expected relay exceeding MaxRelayFiles to be refused")
+	}
+}
+
