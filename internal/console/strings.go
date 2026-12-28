@@ -108,8 +108,8 @@ type strs struct {
 
 	// The view of a server that runs only the agent (#434), in a block of its
 	// own. AgentLink* say how the agent stands with the hub, read from its log.
-	AgentTitle, AgentRole, AgentLink, AgentID, AgentHost, AgentCert string
-	AgentLinkConnected, AgentLinkRetrying, AgentLinkRejected        string
+	AgentTitle, AgentRole, AgentInstalledAs, AgentRoleUnknown, AgentLink, AgentID, AgentHost, AgentCert string
+	AgentLinkConnected, AgentLinkRetrying, AgentLinkRejected                                             string
 	AgentLinkUnknown, AgentLinkStopped, AgentNotEnrolled            string
 	AgentHintRejected, AgentHintNotEnrolled, AgentHintLog           string
 	AgentHelp, AgentRestartAsk                                      string
@@ -355,6 +355,8 @@ var en = strs{
 	// The agent view (#434).
 	AgentTitle:           "Regulus agent",
 	AgentRole:            "Role",
+	AgentInstalledAs:     "Installed as",
+	AgentRoleUnknown:     "not known",
 	AgentLink:            "Link to the hub",
 	AgentID:              "Agent id",
 	AgentHost:            "Host name",

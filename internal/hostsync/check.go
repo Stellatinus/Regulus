@@ -66,10 +66,10 @@ type Item struct {
 // Problem reports whether the item needs attention.
 func (i Item) Problem() bool { return i.Status != StatusOK }
 
-// Roles says whether this machine installs the updates of a hub and of an
-// agent from the dashboard (regulus-update.path and regulus-agent-update.path
-// are enabled). It is how a role is told apart everywhere: the installer, the
-// package, host-sync and the agent's own check.
+// Roles says whether this machine has the packaging units of a hub or an agent
+// enabled (regulus-update.path and regulus-agent-update.path). This selects
+// which systemd units are installed and checked on disk; the node's cluster
+// role comes from the hub registry (NODE-1, NODE-3).
 func Roles(ctx context.Context, o Options) (isHub, isAgent bool) { return roles(ctx, o) }
 
 // roles says whether this machine installs the updates of a hub and of an
