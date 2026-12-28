@@ -62,6 +62,7 @@ type Request struct {
 	// Reinstall (repair only): what is left of the plugin cannot be used, so
 	// remove it; the hub installs it again from the signed source right after.
 	Reinstall   bool      `json:"reinstall,omitempty"`
+	DeleteData  bool      `json:"delete_data,omitempty"`
 	RequestedBy string    `json:"requested_by,omitempty"`
 	RequestedAt time.Time `json:"requested_at"`
 }

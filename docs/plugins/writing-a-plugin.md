@@ -72,7 +72,7 @@ sdk.Serve(ctx, sdk.Plugin{
 })
 ```
 
-`Serve` listens on `REGULUS_PLUGIN_SOCKET` and returns when the process gets `SIGTERM` (what Regulus sends to stop it) or `SIGINT`. It stops gracefully. Use `sdk.EnvDataDir` (`REGULUS_PLUGIN_DATA_DIR`) for the plugin's own files. The generated contract is `github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1`.
+`Serve` accepts a socket passed by systemd socket activation (`LISTEN_FDS`/`LISTEN_PID`) or listens on `REGULUS_PLUGIN_SOCKET`, and returns when the process gets `SIGTERM` (what Regulus sends to stop it) or `SIGINT`. It stops gracefully. Use `sdk.EnvDataDir` (`REGULUS_PLUGIN_DATA_DIR`) for the plugin's own files. The generated contract is `github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1`.
 
 **In your own repository:**
 
@@ -91,7 +91,7 @@ The tag `sdk/vX.Y.Z` is what pins a version; **none exists yet** (the maintainer
 
 A plugin does not have to be written in Go. It must:
 
-1. listen on the Unix socket named by `REGULUS_PLUGIN_SOCKET`, within 10 seconds of starting;
+1. accept the systemd-passed socket (`LISTEN_FDS` / `LISTEN_PID`, FD 3) or listen on the Unix socket named by `REGULUS_PLUGIN_SOCKET`, within 10 seconds of starting;
 2. serve `regulus.plugin.v1.PluginService` from `proto/regulus/plugin/v1/plugin.proto` (generate the code with your language's gRPC tools);
 3. answer `Describe` with the `id`, `version` and `api` of its manifest, and `Health` with `STATUS_SERVING` while it works;
 4. exit within 10 seconds of `SIGTERM`.

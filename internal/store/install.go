@@ -329,9 +329,15 @@ func (i *Installer) Rollback(ctx context.Context, by, id string) (Outcome, error
 }
 
 // Remove removes an installed plugin: its directory, with every version kept.
-// Its data directory (plugins-data/<id>, owned by the hub) is left alone, so
-// installing it again finds its state.
+// Its data directory is left alone by default (ECO-5), so installing it again
+// finds its state.
 func (i *Installer) Remove(ctx context.Context, by, id string) (Outcome, error) {
+	return i.RemoveWithOptions(ctx, by, id, false)
+}
+
+// RemoveWithOptions removes an installed plugin and, when deleteData is true,
+// requests deletion of its state directory as well (#1126, ECO-5).
+func (i *Installer) RemoveWithOptions(ctx context.Context, by, id string, deleteData bool) (Outcome, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	if err := i.ready(); err != nil {
@@ -349,7 +355,7 @@ func (i *Installer) Remove(ctx context.Context, by, id string) (Outcome, error) 
 		}
 	}
 	cur, _ := i.find(id)
-	req := Request{Action: ActionRemove, Plugin: id}
+	req := Request{Action: ActionRemove, Plugin: id, DeleteData: deleteData}
 	i.progress.begin(id, "remove", "")
 	i.progress.step(StepRemoving, -1)
 	res, err := i.ask(ctx, by, req)
