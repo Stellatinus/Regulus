@@ -480,6 +480,26 @@ func (h *Hub) StartAptRefresh(ctx context.Context, by string, ids []string) (Apt
 	return st, nil
 }
 
+// RefreshAndWaitApt runs StartAptRefresh and waits until the refresh finishes
+// or ctx is canceled (#1298).
+func (h *Hub) RefreshAndWaitApt(ctx context.Context, by string, ids []string) error {
+	if _, err := h.StartAptRefresh(ctx, by, ids); err != nil {
+		return err
+	}
+	h.apt.mu.Lock()
+	run := h.apt.run
+	h.apt.mu.Unlock()
+	if run == nil {
+		return nil
+	}
+	select {
+	case <-run.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // StartAptApply upgrades the packages of the chosen servers, one at a time,
 // and stops at the first failure. It is refused unless the administrator
 // confirmed, every chosen server's lists are fresh, and something is there to

@@ -113,11 +113,32 @@ func (e *Engine) Work(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			e.drainQueueOnStop()
 			return
 		case q := <-e.queue:
 			e.runQueued(ctx, q)
 		case <-tick.C:
 			_ = e.RestorePendingKeepStates(ctx)
+		}
+	}
+}
+
+func (e *Engine) drainQueueOnStop() {
+	if e.deps.Store == nil {
+		return
+	}
+	drainCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	for {
+		select {
+		case q := <-e.queue:
+			rec, err := e.deps.Store.Get(drainCtx, q.id)
+			if err != nil {
+				continue
+			}
+			e.notRun(drainCtx, rec, q.kind, q.ref, q.at, OutcomeSkipped, "hub_stopping")
+		default:
+			return
 		}
 	}
 }
@@ -399,6 +420,16 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 			Result: "ok",
 			Code:   code,
 		})
+		if act.Kind == "app.start" && act.Name != "" {
+			if e.deps.Store != nil {
+				_ = e.deps.Store.DeleteKeepStatesForTarget(ctx, target, "app", act.Name)
+			}
+			for j := len(kept) - 1; j >= 0; j-- {
+				if kept[j].NodeID == target && kept[j].Kind == "app" && kept[j].Name == act.Name {
+					kept = append(kept[:j], kept[j+1:]...)
+				}
+			}
+		}
 	}
 	e.restoreKeepStates(ctx, kept, &run)
 	run.EndedAt = now.UTC()
@@ -650,6 +681,14 @@ func (e *Engine) RestorePendingKeepStates(ctx context.Context) error {
 			continue
 		}
 		if err := e.deps.Requirements.Stop(ctx, ks.requirement()); err != nil {
+			if _, knownReq, checkErr := e.deps.Requirements.Check(ctx, ks.requirement()); checkErr == nil && !knownReq {
+				if e.deps.Audit != nil {
+					e.deps.Audit.Audit(ctx, "system", "automation_keep_restore_abandoned", ks.AutomationID, requirementTarget(ks.NodeID, ks.Kind, ks.Name))
+				}
+				_ = e.deps.Store.DeleteKeepState(ctx, ks.ID)
+				delete(e.retry, ks.ID)
+				continue
+			}
 			e.restoreFailed(ctx, ks, "system")
 			continue
 		}
@@ -896,15 +935,14 @@ func (e *Engine) DryRun(ctx context.Context, def Definition, now time.Time) DryR
 					checks = append(checks, DryLine{Status: "warn", Key: "automations.dry.condOffline", Args: map[string]any{"nodes": strings.Join(off, ", ")}})
 				}
 			} else if def.Condition.Kind == "hubs_only" {
-				hasHub := false
+				hubCount := 0
 				for _, n := range scope {
 					if n.Role == "hub" || n.Role == "hub-redundant" {
-						hasHub = true
-						break
+						hubCount++
 					}
 				}
-				if hasHub {
-					checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.condHubs", Args: map[string]any{"count": 1}})
+				if hubCount > 0 {
+					checks = append(checks, DryLine{Status: "ok", Key: "automations.dry.condHubs", Args: map[string]any{"count": hubCount}})
 				} else {
 					checks = append(checks, DryLine{Status: "warn", Key: "automations.dry.condNoHub"})
 				}

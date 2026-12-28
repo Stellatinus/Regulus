@@ -261,6 +261,12 @@ func (s *Store) Delete(ctx context.Context, id string) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_schedule_state WHERE automation_id = ?`, id); err != nil {
 			return err
 		}
+		if err := storage.RecordWhereDeletes(ctx, tx, opts, "automation_keep_state", []string{"id"}, `automation_id = ?`, id); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM automation_keep_state WHERE automation_id = ?`, id); err != nil {
+			return err
+		}
 		return storage.RecordRowDelete(ctx, tx, opts, "automations", map[string]any{"id": id})
 	})
 	if err != nil {
