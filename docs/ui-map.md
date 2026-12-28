@@ -48,7 +48,7 @@ Routing is hash-based (`dashboard/src/route.ts`) so the embedded hub serves one 
 - **Enrollment modal** (`#/servers`): token creation, `install.sh --role agent` snippet.
 - **Step-up re-authentication dialog** (`reauth`): password / 2FA / passkey prompt before sensitive actions (SEC-4).
 - **Plugin Activity & Grants dialog** (`#/plugins`): Host API call counters, external effects with undo, folder grants approval (`#1127`, `#1128`).
-- **Plugin / App removal dialog** (`#/plugins`, `#/servers/<id>`): confirmation + optional `delete_data` typed confirmation (ECO-5, UX-7).
+- **Plugin / App removal dialog** (`#/plugins`, `#/servers/<id>`): confirmation; an app can also delete its data with a typed confirmation (ECO-5, UX-7). A plugin's data can be deleted only through the API (`delete_data`).
 - **App install / custom compose dialog** (`#/plugins/store`): settings form, instance name override on collision (`#1362`).
 
 ---
