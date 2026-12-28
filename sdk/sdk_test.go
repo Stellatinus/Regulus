@@ -3,6 +3,9 @@ package sdk_test
 import (
 	"context"
 	"errors"
+	"net"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -74,5 +77,67 @@ func TestServeNeedsTheSocketFromTheHost(t *testing.T) {
 	t.Setenv(sdk.EnvSocket, "")
 	if err := sdk.Serve(context.Background(), sdk.Plugin{ID: "t"}, nil); err == nil {
 		t.Error("Serve started without REGULUS_PLUGIN_SOCKET")
+	}
+}
+
+func TestServeWithSystemdSocketActivation(t *testing.T) {
+	if os.Getenv("REGULUS_TEST_SOCKET_ACTIVATION") == "1" {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := sdk.Serve(ctx, sdk.Plugin{ID: "activated", Version: "1.0.0", APIVersion: 1}, nil); err != nil {
+			os.Exit(2)
+		}
+		os.Exit(0)
+	}
+
+	socket := filepath.Join(t.TempDir(), "activated.sock")
+	ln, err := net.Listen("unix", socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	uln := ln.(*net.UnixListener)
+	f, err := uln.File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestServeWithSystemdSocketActivation$")
+	cmd.ExtraFiles = []*os.File{f} // becomes FD 3 in child
+	cmd.Env = append(os.Environ(),
+		"REGULUS_TEST_SOCKET_ACTIVATION=1",
+		"LISTEN_FDS=1",
+		"LISTEN_PID=",
+		sdk.EnvSocket+"=",
+	)
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+	})
+
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	c := pluginv1.NewPluginServiceClient(conn)
+
+	callCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	d, err := c.Describe(callCtx, &pluginv1.DescribeRequest{}, grpc.WaitForReady(true))
+	if err != nil {
+		t.Fatalf("Describe over systemd-activated socket: %v", err)
+	}
+	if d.Id != "activated" || d.Version != "1.0.0" || d.ApiVersion != 1 {
+		t.Errorf("Describe = %v", d)
+	}
+
+	_ = cmd.Process.Signal(os.Interrupt)
+	if err := cmd.Wait(); err != nil {
+		t.Errorf("child exited with %v", err)
 	}
 }

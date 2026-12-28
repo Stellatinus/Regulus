@@ -168,3 +168,56 @@ func WriteDropIn(systemdDir, id, content string) error {
 	}
 	return os.WriteFile(filepath.Join(dir, "override.conf"), []byte(content), 0o644)
 }
+
+// BuildSocketUnit generates a systemd .socket unit so the hub can reach a
+// plugin running as its own user without adding the plugin to the hub's group.
+// The socket is owned by the plugin user and readable/writable by hubGroup (0660).
+func BuildSocketUnit(id, socketPath, hubGroup string) (string, error) {
+	if !ValidID(id) {
+		return "", fmt.Errorf("invalid plugin id %q", id)
+	}
+	if !filepath.IsAbs(socketPath) {
+		return "", fmt.Errorf("socket path %q must be absolute", socketPath)
+	}
+	if hubGroup == "" || strings.ContainsAny(hubGroup, " \t\n\r") {
+		return "", fmt.Errorf("invalid hub group %q", hubGroup)
+	}
+	user := PluginUser(id)
+	var b strings.Builder
+	b.WriteString("[Unit]\n")
+	fmt.Fprintf(&b, "Description=Regulus plugin socket (%s)\n\n", id)
+	b.WriteString("[Socket]\n")
+	fmt.Fprintf(&b, "ListenStream=%s\n", filepath.Clean(socketPath))
+	fmt.Fprintf(&b, "SocketUser=%s\n", user)
+	fmt.Fprintf(&b, "SocketGroup=%s\n", hubGroup)
+	b.WriteString("SocketMode=0660\n")
+	b.WriteString("DirectoryMode=0755\n")
+	b.WriteString("RemoveOnStop=yes\n\n")
+	b.WriteString("[Install]\n")
+	b.WriteString("WantedBy=sockets.target\n")
+	return b.String(), nil
+}
+
+// WriteSocketUnit writes the per-plugin systemd .socket unit under systemdDir.
+func WriteSocketUnit(systemdDir, id, content string) error {
+	if !ValidID(id) {
+		return fmt.Errorf("invalid plugin id %q", id)
+	}
+	if err := os.MkdirAll(systemdDir, 0o755); err != nil {
+		return err
+	}
+	path := filepath.Join(systemdDir, fmt.Sprintf("regulus-plugin@%s.socket", id))
+	return os.WriteFile(path, []byte(content), 0o644)
+}
+
+// RemoveSocketUnit removes the per-plugin systemd .socket unit under systemdDir.
+func RemoveSocketUnit(systemdDir, id string) error {
+	if !ValidID(id) {
+		return fmt.Errorf("invalid plugin id %q", id)
+	}
+	path := filepath.Join(systemdDir, fmt.Sprintf("regulus-plugin@%s.socket", id))
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
