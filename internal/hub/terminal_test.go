@@ -333,8 +333,10 @@ func TestTheTicketIsRefusedWhenTheStateIsNotOn(t *testing.T) {
 		state  string
 		code   string
 	}{
-		{&agentv1.SshAccess{Enabled: false}, SSHOff, codeTerminalSSHOff},
+		// First: the hub keeps the last report when a heartbeat carries none, so
+		// "unsupported" is only seen before the node has reported anything.
 		{nil, SSHUnsupported, codeTerminalUnsupported},
+		{&agentv1.SshAccess{Enabled: false}, SSHOff, codeTerminalSSHOff},
 		{&agentv1.SshAccess{Enabled: true}, SSHKeyMissing, codeTerminalKeyMissing},
 	}
 	for _, tc := range cases {
