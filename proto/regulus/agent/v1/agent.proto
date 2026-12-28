@@ -610,6 +610,10 @@ message Hello {
   // True when the agent understands Command.wake_on_lan (#706). An older
   // agent leaves it false and is never asked to wake another server (UPD-2).
   bool supports_wake_on_lan = 9;
+  // True when the agent understands Welcome.confirmed_backends and
+  // Command.confirm_manager_backend (#1300). An older agent leaves it false
+  // and receives neither (UPD-2).
+  bool supports_confirmed_backends = 10;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.

@@ -411,15 +411,16 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	a.resetProtectionReported()
 	a.resetInventory()
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Hello{Hello: &agentv1.Hello{
-		ProtocolVersion:      protocol.Version,
-		MinProtocolVersion:   protocol.MinSupported,
-		AgentVersion:         a.opts.Version,
-		AgentId:              a.id,
-		System:               a.system,
-		UpdateResult:         reported,
-		SupportsClusterState: true,
-		FailoverCapable:      true,
-		SupportsWakeOnLan:    true,
+		ProtocolVersion:           protocol.Version,
+		MinProtocolVersion:        protocol.MinSupported,
+		AgentVersion:              a.opts.Version,
+		AgentId:                   a.id,
+		System:                    a.system,
+		UpdateResult:              reported,
+		SupportsClusterState:      true,
+		SupportsConfirmedBackends: true,
+		FailoverCapable:           true,
+		SupportsWakeOnLan:         true,
 	}}}); err != nil && !errors.Is(err, io.EOF) {
 		return false, err
 	} // on EOF the stream was closed by the hub: Recv below returns the reason

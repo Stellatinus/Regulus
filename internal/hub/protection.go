@@ -216,6 +216,10 @@ func (s *agentServer) storeProtection(nodeID string, reports []managers.Report, 
 	}
 }
 
+// confirmedBackendsWait bounds the read of the confirmed backends during the
+// agent handshake.
+const confirmedBackendsWait = 500 * time.Millisecond
+
 // SetConfirmedBackend stores an administrator-confirmed backend for a node's
 // manager in the replicated hub database (#1300, NODE-6).
 func (p *protectionStore) SetConfirmedBackend(ctx context.Context, nodeID, manager, backend string, at time.Time) error {

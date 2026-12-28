@@ -3590,8 +3590,12 @@ type Hello struct {
 	// True when the agent understands Command.wake_on_lan (#706). An older
 	// agent leaves it false and is never asked to wake another server (UPD-2).
 	SupportsWakeOnLan bool `protobuf:"varint,9,opt,name=supports_wake_on_lan,json=supportsWakeOnLan,proto3" json:"supports_wake_on_lan,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// True when the agent understands Welcome.confirmed_backends and
+	// Command.confirm_manager_backend (#1300). An older agent leaves it false
+	// and receives neither (UPD-2).
+	SupportsConfirmedBackends bool `protobuf:"varint,10,opt,name=supports_confirmed_backends,json=supportsConfirmedBackends,proto3" json:"supports_confirmed_backends,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -3683,6 +3687,13 @@ func (x *Hello) GetFailoverCapable() bool {
 func (x *Hello) GetSupportsWakeOnLan() bool {
 	if x != nil {
 		return x.SupportsWakeOnLan
+	}
+	return false
+}
+
+func (x *Hello) GetSupportsConfirmedBackends() bool {
+	if x != nil {
+		return x.SupportsConfirmedBackends
 	}
 	return false
 }
@@ -8943,7 +8954,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x1aSignedDelegationRevocation\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x1c\n" +
 	"\tsignature\x18\x02 \x01(\fR\tsignature\x12\"\n" +
-	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xb1\x03\n" +
+	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xf1\x03\n" +
 	"\x05Hello\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x12\x19\n" +
@@ -8953,7 +8964,9 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\rupdate_result\x18\x06 \x01(\v2\x1e.regulus.agent.v1.UpdateResultR\fupdateResult\x124\n" +
 	"\x16supports_cluster_state\x18\a \x01(\bR\x14supportsClusterState\x12)\n" +
 	"\x10failover_capable\x18\b \x01(\bR\x0ffailoverCapable\x12/\n" +
-	"\x14supports_wake_on_lan\x18\t \x01(\bR\x11supportsWakeOnLan\"\xa7\x02\n" +
+	"\x14supports_wake_on_lan\x18\t \x01(\bR\x11supportsWakeOnLan\x12>\n" +
+	"\x1bsupports_confirmed_backends\x18\n" +
+	" \x01(\bR\x19supportsConfirmedBackends\"\xa7\x02\n" +
 	"\fUpdateResult\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x18\n" +
