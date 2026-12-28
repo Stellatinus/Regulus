@@ -68,7 +68,7 @@ describe("account preferences sync (#1364)", () => {
       "/api/account/preferences",
       expect.objectContaining({ method: "PUT" }),
     );
-    expect(readCachedPreferences().theme).toBe("dark");
+    expect(readCachedPreferences()).toEqual({ theme: "dark" });
   });
 
   it("seeds hub when hub has null and localStorage cache has existing preferences", async () => {

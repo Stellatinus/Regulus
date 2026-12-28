@@ -81,31 +81,28 @@ export function readCachedPreferences(): AccountPreferences {
   return out;
 }
 
+// applyCachedPreferences makes the cache a copy of what the hub holds. What
+// the hub does not hold is removed, so a choice cleared in one browser (or left
+// by another account) does not stay in this one.
 export function applyCachedPreferences(prefs: AccountPreferences) {
-  if (typeof prefs.theme === "string") lsSet("regulus.theme", prefs.theme);
-  if (typeof prefs.language === "string") lsSet("regulus.language", prefs.language);
-  else if (prefs.language === null) lsSet("regulus.language", null);
-  if (typeof prefs.style === "string") lsSet("regulus.style", prefs.style);
-  if (typeof prefs.density === "string") lsSet("regulus.density", prefs.density);
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const flag = (v: unknown) => (typeof v === "boolean" ? (v ? "on" : "off") : null);
+  const list = (v: unknown) => (Array.isArray(v) ? v.join(",") : null);
+  lsSet("regulus.theme", str(prefs.theme));
+  lsSet("regulus.language", str(prefs.language));
+  lsSet("regulus.style", str(prefs.style));
+  lsSet("regulus.density", str(prefs.density));
 
-  if (prefs.node && typeof prefs.node === "object") {
-    const n = prefs.node;
-    if (typeof n.level === "string") lsSet("regulus.node.level", n.level);
-    else if (n.level === null) lsSet("regulus.node.level", null);
-    if (typeof n.loadAvg === "boolean") lsSet("regulus.node.loadAvg", n.loadAvg ? "on" : "off");
-    else if (n.loadAvg === null) lsSet("regulus.node.loadAvg", null);
-    if (Array.isArray(n.essentials)) lsSet("regulus.node.essentials", n.essentials.join(","));
-    else if (n.essentials === null) lsSet("regulus.node.essentials", null);
-    if (typeof n.levelDefault === "string") lsSet("regulus.node.level.default", n.levelDefault);
-    if (typeof n.loadAvgDefault === "boolean") lsSet("regulus.node.loadAvg.default", n.loadAvgDefault ? "on" : "off");
-    if (Array.isArray(n.essentialsDefault)) lsSet("regulus.node.essentials.default", n.essentialsDefault.join(","));
-  }
+  const n: NonNullable<AccountPreferences["node"]> = prefs.node ?? {};
+  lsSet("regulus.node.level", str(n.level));
+  lsSet("regulus.node.loadAvg", flag(n.loadAvg));
+  lsSet("regulus.node.essentials", list(n.essentials));
+  lsSet("regulus.node.level.default", str(n.levelDefault));
+  lsSet("regulus.node.loadAvg.default", flag(n.loadAvgDefault));
+  lsSet("regulus.node.essentials.default", list(n.essentialsDefault));
 
-  if (prefs.lab && typeof prefs.lab === "object") {
-    if (typeof prefs.lab.welcomeMinSeconds === "number" && Number.isFinite(prefs.lab.welcomeMinSeconds)) {
-      lsSet("regulus.lab.welcomeMinSeconds", String(prefs.lab.welcomeMinSeconds));
-    }
-  }
+  const welcome = prefs.lab?.welcomeMinSeconds;
+  lsSet("regulus.lab.welcomeMinSeconds", typeof welcome === "number" && Number.isFinite(welcome) ? String(welcome) : null);
 
   window.dispatchEvent(new Event(PREFS_THEME_EVENT));
   window.dispatchEvent(new Event(PREFS_LANGUAGE_EVENT));
