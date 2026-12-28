@@ -59,9 +59,9 @@ func NewStore(db *sql.DB, secret []byte) (*Store, error) {
 
 // secrets is what is sealed.
 type secrets struct {
-	Password      string `json:"password,omitempty"`
-	WebhookURL    string `json:"webhook_url,omitempty"`
-	WebhookSecret string `json:"webhook_secret,omitempty"`
+	Password      string            `json:"password,omitempty"`
+	WebhookURL    string            `json:"webhook_url,omitempty"`
+	WebhookSecret string            `json:"webhook_secret,omitempty"`
 	NtfyTopic     string            `json:"ntfy_topic,omitempty"`
 	NtfyToken     string            `json:"ntfy_token,omitempty"`
 	TelegramToken string            `json:"telegram_token,omitempty"`
