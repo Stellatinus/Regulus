@@ -85,6 +85,9 @@ func (f *fakeApps) Stop(_ context.Context, _, id string) (apps.Outcome, error) {
 func (f *fakeApps) Restart(_ context.Context, _, id string) (apps.Outcome, error) {
 	return f.rec("restart " + id)
 }
+func (f *fakeApps) Rollback(_ context.Context, _, id string) (apps.Outcome, error) {
+	return f.rec("rollback " + id)
+}
 func (f *fakeApps) Remove(_ context.Context, _, id string, del bool) (apps.Outcome, error) {
 	if del {
 		return f.rec("remove+data " + id)

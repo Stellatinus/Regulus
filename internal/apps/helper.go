@@ -36,13 +36,14 @@ const (
 	OpStart          = "app.start"
 	OpStop           = "app.stop"
 	OpRestart        = "app.restart"
+	OpRollback       = "app.rollback"
 	OpRemove         = "app.remove"
 )
 
 // ValidOp reports whether op is one of the fixed operations.
 func ValidOp(op string) bool {
 	switch op {
-	case OpRuntimeInstall, OpRefresh, OpInstall, OpUpdate, OpStart, OpStop, OpRestart, OpRemove:
+	case OpRuntimeInstall, OpRefresh, OpInstall, OpUpdate, OpStart, OpStop, OpRestart, OpRollback, OpRemove:
 		return true
 	}
 	return false
@@ -84,9 +85,10 @@ const (
 	statusName   = "status.json"
 	stateName    = "state.json"
 	prevState    = "state.json.prev"
-	manifest     = "app.yaml"
-	prevManifest = "app.yaml.prev"
-	secretsName  = "secrets.json"
+	manifest         = "app.yaml"
+	prevManifest     = "app.yaml.prev"
+	secretsName      = "secrets.json"
+	upgradeBackupDir = ".upgrade-backup"
 	outputTail   = 4 << 10
 	firstUID     = 20000
 
@@ -375,6 +377,8 @@ func (h Helper) ApplyRequest(ctx context.Context, req Request) (Result, error) {
 		oe = h.update(ctx, req)
 	case OpStart, OpStop, OpRestart:
 		oe = h.control(ctx, req)
+	case OpRollback:
+		oe = h.rollback(ctx, req)
 	case OpRemove:
 		oe = h.remove(ctx, req)
 	}
@@ -683,21 +687,36 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	}
 
 	uid := oldState.UID
-	vars := map[string]string{"app.uid": strconv.Itoa(uid), "app.gid": strconv.Itoa(uid)}
+	// Stop the running app cleanly before snapshotting volumes (#1342, UPD-5, ENG-5).
+	_, _ = h.compose(ctx, id, "stop")
+
 	m := pr.Manifest
+	volNames := mergeVolumeNames(volumeNames(oldState.Volumes), sortedKeys(m.Regulus.Volumes))
+	backupRoot := filepath.Join(dir, upgradeBackupDir)
+	_ = os.RemoveAll(backupRoot)
+	if err := h.snapshotVolumes(dir, backupRoot, volNames, uid); err != nil {
+		_ = os.RemoveAll(backupRoot)
+		_, _ = h.compose(ctx, id, "up", "-d", "--remove-orphans")
+		return failf(CodeFailed, "cannot snapshot volumes before update: "+err.Error(), "op", OpUpdate)
+	}
+
+	vars := map[string]string{"app.uid": strconv.Itoa(uid), "app.gid": strconv.Itoa(uid)}
 	for _, vn := range sortedKeys(m.Regulus.Volumes) {
 		vd := filepath.Join(dir, vn)
 		if err := os.MkdirAll(vd, 0o700); err != nil {
+			_ = os.RemoveAll(backupRoot)
 			return failf(CodeFailed, err.Error(), "op", OpUpdate)
 		}
 		_ = os.Chmod(vd, 0o700)
 		if err := h.chown(vd, uid, uid); err != nil {
+			_ = os.RemoveAll(backupRoot)
 			return failf(CodeFailed, "cannot give the volume to the app's user: "+err.Error(), "op", OpUpdate)
 		}
 		vars["volume."+vn] = vd
 	}
 	secrets, err := h.secrets(dir, m.Regulus.Secrets)
 	if err != nil {
+		_ = os.RemoveAll(backupRoot)
 		return failf(CodeFailed, err.Error(), "op", OpUpdate)
 	}
 	for k, v := range secrets {
@@ -705,17 +724,23 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	}
 	text, err := Render(rawText, vars)
 	if err != nil {
+		_ = os.RemoveAll(backupRoot)
 		return failf(CodeManifest, err.Error(), "code", CodeTemplateUnknown, "detail", err.Error())
 	}
 	if err := os.WriteFile(filepath.Join(dir, manifest), []byte(text), 0o600); err != nil {
+		_ = os.RemoveAll(backupRoot)
 		return failf(CodeFailed, err.Error(), "op", OpUpdate)
 	}
 
 	rollback := func(reason, detail string) *opError {
-		_ = os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600)
 		// Use background context briefly in case ctx timed out while waiting for health.
 		rctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
+		_, _ = h.compose(rctx, id, "down", "--remove-orphans")
+		_ = os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600)
+		_ = update.WriteControl(filepath.Join(dir, stateName), oldState, 0o644)
+		_ = h.restoreVolumes(dir, backupRoot, volNames, uid)
+		_ = os.RemoveAll(backupRoot)
 		_, _ = h.compose(rctx, id, "up", "-d", "--remove-orphans")
 		return &opError{
 			code:   CodeUpdateRolledBack,
@@ -745,7 +770,152 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	if err := update.WriteControl(filepath.Join(dir, stateName), newState, 0o644); err != nil {
 		return failf(CodeFailed, err.Error(), "op", OpUpdate)
 	}
+	_ = os.RemoveAll(backupRoot)
 	return nil
+}
+
+func (h Helper) rollback(ctx context.Context, req Request) *opError {
+	dir, oe := h.installedDir(req.App)
+	if oe != nil {
+		return oe
+	}
+	id := req.App
+	oldManifest, err := os.ReadFile(filepath.Join(dir, prevManifest))
+	if err != nil {
+		return failf(CodeFailed, "no previous version is available to roll back", "op", OpRollback)
+	}
+	var oldState State
+	if !update.ReadControl(filepath.Join(dir, prevState), &oldState) {
+		return failf(CodeFailed, "no previous state is available to roll back", "op", OpRollback)
+	}
+	if oe := h.ready(ctx); oe != nil {
+		return oe
+	}
+	_, _ = h.compose(ctx, id, "stop")
+	backupRoot := filepath.Join(dir, upgradeBackupDir)
+	if _, statErr := os.Stat(backupRoot); statErr == nil {
+		_ = h.restoreVolumes(dir, backupRoot, volumeNames(oldState.Volumes), oldState.UID)
+		_ = os.RemoveAll(backupRoot)
+	}
+	if err := os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpRollback)
+	}
+	if err := update.WriteControl(filepath.Join(dir, stateName), oldState, 0o644); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpRollback)
+	}
+	if out, err := h.compose(ctx, id, "up", "-d", "--remove-orphans"); err != nil {
+		return &opError{code: CodeFailed, msg: "compose failed during rollback: " + err.Error(), output: string(out), kv: []string{"op", OpRollback}}
+	}
+	if reason, detail, ok := h.waitHealthy(ctx, id); !ok {
+		return &opError{code: CodeFailed, msg: "rolled back version did not become healthy (" + reason + ")", output: detail, kv: []string{"op", OpRollback}}
+	}
+	_ = os.Remove(filepath.Join(dir, prevManifest))
+	_ = os.Remove(filepath.Join(dir, prevState))
+	return nil
+}
+
+func volumeNames(vols []VolumeUse) []string {
+	out := make([]string, 0, len(vols))
+	for _, v := range vols {
+		if v.Kind == "volume" && v.Source != "" {
+			out = append(out, v.Source)
+		}
+	}
+	return out
+}
+
+func mergeVolumeNames(a, b []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, s := range append(append([]string(nil), a...), b...) {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (h Helper) snapshotVolumes(appDir, backupRoot string, volumes []string, uid int) error {
+	if len(volumes) == 0 {
+		return nil
+	}
+	if err := os.MkdirAll(backupRoot, 0o700); err != nil {
+		return err
+	}
+	for _, vn := range volumes {
+		src := filepath.Join(appDir, vn)
+		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if err := h.copyDirPreserve(src, filepath.Join(backupRoot, vn), uid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (h Helper) restoreVolumes(appDir, backupRoot string, volumes []string, uid int) error {
+	for _, vn := range volumes {
+		bak := filepath.Join(backupRoot, vn)
+		dst := filepath.Join(appDir, vn)
+		if _, err := os.Stat(bak); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if err := os.RemoveAll(dst); err != nil {
+			return err
+		}
+		if err := h.copyDirPreserve(bak, dst, uid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (h Helper) copyDirPreserve(src, dst string, uid int) error {
+	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := dst
+		if rel != "." {
+			target = filepath.Join(dst, rel)
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if err := os.MkdirAll(target, info.Mode().Perm()); err != nil {
+				return err
+			}
+			return h.chown(target, uid, uid)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			link, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			return os.Symlink(link, target)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(target, data, info.Mode().Perm()); err != nil {
+			return err
+		}
+		return h.chown(target, uid, uid)
+	})
 }
 
 func (h Helper) waitHealthy(ctx context.Context, id string) (reason, detail string, ok bool) {
