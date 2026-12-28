@@ -3594,8 +3594,11 @@ type Hello struct {
 	// Command.confirm_manager_backend (#1300). An older agent leaves it false
 	// and receives neither (UPD-2).
 	SupportsConfirmedBackends bool `protobuf:"varint,10,opt,name=supports_confirmed_backends,json=supportsConfirmedBackends,proto3" json:"supports_confirmed_backends,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// True when the agent understands the app operation "app.rollback" (#1342).
+	// An older agent leaves it false and is never asked for it (UPD-2).
+	SupportsAppRollback bool `protobuf:"varint,11,opt,name=supports_app_rollback,json=supportsAppRollback,proto3" json:"supports_app_rollback,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Hello) Reset() {
@@ -3694,6 +3697,13 @@ func (x *Hello) GetSupportsWakeOnLan() bool {
 func (x *Hello) GetSupportsConfirmedBackends() bool {
 	if x != nil {
 		return x.SupportsConfirmedBackends
+	}
+	return false
+}
+
+func (x *Hello) GetSupportsAppRollback() bool {
+	if x != nil {
+		return x.SupportsAppRollback
 	}
 	return false
 }
@@ -8954,7 +8964,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x1aSignedDelegationRevocation\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x1c\n" +
 	"\tsignature\x18\x02 \x01(\fR\tsignature\x12\"\n" +
-	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xf1\x03\n" +
+	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xa5\x04\n" +
 	"\x05Hello\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x12\x19\n" +
@@ -8966,7 +8976,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x10failover_capable\x18\b \x01(\bR\x0ffailoverCapable\x12/\n" +
 	"\x14supports_wake_on_lan\x18\t \x01(\bR\x11supportsWakeOnLan\x12>\n" +
 	"\x1bsupports_confirmed_backends\x18\n" +
-	" \x01(\bR\x19supportsConfirmedBackends\"\xa7\x02\n" +
+	" \x01(\bR\x19supportsConfirmedBackends\x122\n" +
+	"\x15supports_app_rollback\x18\v \x01(\bR\x13supportsAppRollback\"\xa7\x02\n" +
 	"\fUpdateResult\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x18\n" +

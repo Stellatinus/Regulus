@@ -30,6 +30,7 @@ type AppsManager interface {
 	Start(ctx context.Context, by, id string) (apps.Outcome, error)
 	Stop(ctx context.Context, by, id string) (apps.Outcome, error)
 	Restart(ctx context.Context, by, id string) (apps.Outcome, error)
+	Rollback(ctx context.Context, by, id string) (apps.Outcome, error)
 	Remove(ctx context.Context, by, id string, deleteData bool) (apps.Outcome, error)
 }
 
@@ -276,6 +277,8 @@ func appsControlHandler(n AppsNodes, op string) http.HandlerFunc {
 			out, err = m.Start(r.Context(), storeActor(r), id)
 		case apps.OpStop:
 			out, err = m.Stop(r.Context(), storeActor(r), id)
+		case apps.OpRollback:
+			out, err = m.Rollback(r.Context(), storeActor(r), id)
 		default:
 			out, err = m.Restart(r.Context(), storeActor(r), id)
 		}

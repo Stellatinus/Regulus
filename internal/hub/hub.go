@@ -1288,6 +1288,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/apps/{id}/start", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpStart))))},
 		{pattern: "POST /api/apps/{id}/stop", handler: need(auth.PermAppsManage, auth.RequireJSON(appsControlHandler(d.Apps, apps.OpStop)))},
 		{pattern: "POST /api/apps/{id}/restart", handler: need(auth.PermAppsManage, auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpRestart))))},
+		{pattern: "POST /api/apps/{id}/rollback", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, appsControlHandler(d.Apps, apps.OpRollback)))))},
 		{pattern: "PUT /api/apps/{id}/update-policy", handler: need(auth.PermAppsManage, auth.RequireJSON(appsUpdatePolicyHandler(d.Apps, policy, cat, auditApps)))},
 		{pattern: "GET /api/apps/{id}/settings", handler: need(auth.PermAppsManage, appsSettingsGetHandler(d.AppSettings))},
 		{pattern: "PUT /api/apps/{id}/settings", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsSettingsPutHandler(d.AppSettings))))},

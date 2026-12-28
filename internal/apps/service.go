@@ -23,6 +23,7 @@ const (
 	EventStarted             = "app_started"
 	EventStopped             = "app_stopped"
 	EventRestarted           = "app_restarted"
+	EventRolledBack          = "app_rolled_back"
 	EventRemoved             = "app_removed"
 	EventChangeFailed        = "app_change_failed"
 )
@@ -456,6 +457,11 @@ func (s *Service) Stop(ctx context.Context, by, id string) (Outcome, error) {
 // Restart restarts an installed app.
 func (s *Service) Restart(ctx context.Context, by, id string) (Outcome, error) {
 	return s.control(ctx, by, OpRestart, EventRestarted, id, false)
+}
+
+// Rollback rolls back an installed app to its previous version (app.yaml.prev) (#1342).
+func (s *Service) Rollback(ctx context.Context, by, id string) (Outcome, error) {
+	return s.control(ctx, by, OpRollback, EventRolledBack, id, false)
 }
 
 // Remove removes an installed app, keeping its data unless deleteData.
