@@ -1,10 +1,10 @@
 # The apps and automations repositories exist (2026-11-30, #588)
 
 - **Status:** partly done
-- **Issues:** #588
+- **Issues:** #588, #839, #1056
 - **Date:** 2026-11-30
 - **Principles:** ECO-1, UPD-8, ECO-4, UPD-6, ENG-1
-- **Contradicts:** ECO-1: Regulus now provides `regulus automation check --json` (#1056, #476); `tools/autoctl` in Regulus-Automations still needs to switch to it from its provisional copy
+- **Contradicts:** ECO-1: Regulus now provides `regulus automation check --json` for both runtime definitions and store-package `automation.yaml` manifests (#839, #1056, #476), and `Regulus-Automations` CI runs it via `scripts/build-regulus.sh` + `REGULUS_BIN` (matching `Regulus-Apps#21`).
 - **Moved from:** `docs/decisions.md`, "The apps and automations repositories exist (2026-11-30, #588)" (#990)
 
 **What happened.** Stellatinus/Regulus-Apps and Stellatinus/Regulus-Automations were created on 2026-11-29 with the structure of Regulus-Plugins (a directory per item, a tag per release, a signed index on GitHub Pages, `main` as the only long-lived branch). Nothing in them has run on GitHub, nothing is released and no hub reads either index. The pages that called them "proposed" were brought up to date: [Glossary](../../../glossary.md), [Apps](../../../apps.md), [Direction of 2026-11-26](../../../ui-and-apps-direction.md), [Dashboard](../../../dashboard.md) and [The plugin store](../../../plugins/store.md).

@@ -55,6 +55,45 @@ func runAutomationCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
+	if automation.IsPackageManifest(data) {
+		pkg, perr := automation.ParsePackage(data)
+		if perr != nil {
+			if *asJSON {
+				writeAutomationJSON(stdout, automationCheckResult{
+					OK:     false,
+					Path:   path,
+					Errors: []automation.ValidationError{{Code: "parse_error", Field: "package", Message: perr.Error()}},
+				})
+			} else {
+				_, _ = fmt.Fprintf(stderr, "invalid automation package: %v\n", perr)
+			}
+			return 1
+		}
+		errs := automation.ValidatePackage(pkg, string(data))
+		if errs == nil {
+			errs = []automation.ValidationError{}
+		}
+		res := automationCheckResult{
+			OK:     len(errs) == 0,
+			Path:   path,
+			ID:     pkg.ID,
+			Name:   pkg.Title.EN,
+			Errors: errs,
+		}
+		if *asJSON {
+			writeAutomationJSON(stdout, res)
+		} else if !res.OK {
+			for _, e := range errs {
+				_, _ = fmt.Fprintf(stderr, "%s: %s\n", path, e.Error())
+			}
+		} else {
+			_, _ = fmt.Fprintf(stdout, "%s: ok (%s)\n", path, pkg.ID)
+		}
+		if !res.OK {
+			return 1
+		}
+		return 0
+	}
 	def, err := automation.Parse(data)
 	if err != nil {
 		if *asJSON {
