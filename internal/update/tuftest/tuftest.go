@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -138,6 +139,63 @@ func New(t testing.TB, trustedRoot []byte, forgeRoot2 bool) *Repo {
 			"1.targets.json":                         signed(t, targets, targets2),
 			"targets/" + hash + ".trusted_root.json": trustedRoot,
 		},
+	}
+	repo.PublishTimestamp(t, 1)
+	return repo
+}
+
+// NewWithRotations builds a simulated TUF repository with `rotations`
+// consecutive root rotations (root 1 -> ... -> root rotations+1) (#363).
+func NewWithRotations(t testing.TB, trustedRoot []byte, rotations int) *Repo {
+	t.Helper()
+	if rotations < 1 {
+		t.Fatalf("rotations must be >= 1, got %d", rotations)
+	}
+	expires := time.Now().UTC().Add(30 * 24 * time.Hour)
+	newRoot := func(version int64, root, targets, snapshot, timestamp key) *metadata.Metadata[metadata.RootType] {
+		r := metadata.Root(expires)
+		r.Signed.Version = version
+		r.Signed.ConsistentSnapshot = true
+		for role, k := range map[string]key{
+			metadata.ROOT: root, metadata.TARGETS: targets,
+			metadata.SNAPSHOT: snapshot, metadata.TIMESTAMP: timestamp,
+		} {
+			if err := r.Signed.AddKey(k.public, role); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return r
+	}
+
+	prevRoot, prevTargets, prevSnapshot, prevTimestamp := newKey(t), newKey(t), newKey(t), newKey(t)
+	root1JSON := signed(t, newRoot(1, prevRoot, prevTargets, prevSnapshot, prevTimestamp), prevRoot)
+	files := map[string][]byte{}
+
+	for v := 2; v <= rotations+1; v++ {
+		nextRoot, nextTargets, nextSnapshot, nextTimestamp := newKey(t), newKey(t), newKey(t), newKey(t)
+		rJSON := signed(t, newRoot(int64(v), nextRoot, nextTargets, nextSnapshot, nextTimestamp), prevRoot, nextRoot)
+		files[strconv.Itoa(v)+".root.json"] = rJSON
+		prevRoot, prevTargets, prevSnapshot, prevTimestamp = nextRoot, nextTargets, nextSnapshot, nextTimestamp
+	}
+
+	target, err := metadata.TargetFile().FromBytes("trusted_root.json", trustedRoot, "sha256")
+	if err != nil {
+		t.Fatal(err)
+	}
+	targets := metadata.Targets(expires)
+	targets.Signed.Targets["trusted_root.json"] = target
+	snapshot := metadata.Snapshot(expires)
+	snapshot.Signed.Meta["targets.json"] = metadata.MetaFile(1)
+
+	hash := hex.EncodeToString(target.Hashes["sha256"])
+	files["1.snapshot.json"] = signed(t, snapshot, prevSnapshot)
+	files["1.targets.json"] = signed(t, targets, prevTargets)
+	files["targets/"+hash+".trusted_root.json"] = trustedRoot
+
+	repo := &Repo{
+		timestamp: prevTimestamp,
+		Root1:     root1JSON,
+		Files:     files,
 	}
 	repo.PublishTimestamp(t, 1)
 	return repo

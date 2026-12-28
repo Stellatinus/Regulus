@@ -320,3 +320,21 @@ func TestHelperTrustRefusesForgedAndOversizedMetadata(t *testing.T) {
 		}
 	})
 }
+
+func TestVerifyRelayedTrustedRootRotationWindow(t *testing.T) {
+	// The relay carries one file per rotation plus timestamp, snapshot, targets
+	// and trusted_root.json, so MaxTufFiles (64) leaves room for 60 rotations.
+	const maxRotations = MaxTufFiles - 4
+	repo := tuftest.NewWithRotations(t, trustedRootJSON, maxRotations)
+	tr, err := VerifyRelayedTrustedRoot(context.Background(), repo.Root1, relayFiles(repo), t.TempDir())
+	if err != nil || tr == nil {
+		t.Fatalf("VerifyRelayedTrustedRoot across %d rotations: %v", maxRotations, err)
+	}
+
+	// One more rotation is one file too many (ENG-6).
+	over := tuftest.NewWithRotations(t, trustedRootJSON, maxRotations+1)
+	_, err = VerifyRelayedTrustedRoot(context.Background(), over.Root1, relayFiles(over), "")
+	if err == nil || !strings.Contains(err.Error(), "exceeds 64 files") {
+		t.Fatalf("over the file cap: err = %v", err)
+	}
+}
