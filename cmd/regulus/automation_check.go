@@ -21,14 +21,14 @@ type automationCheckResult struct {
 
 func runAutomationCmd(args []string, stdout, stderr io.Writer) int {
 	if len(args) < 1 || args[0] != "check" {
-		_, _ = fmt.Fprintln(stderr, "usage: regulus automation check [--json] <file>")
+		_, _ = fmt.Fprintln(stderr, "usage: regulus automation check [--json] <file|dir>")
 		return 2
 	}
 	fs := flag.NewFlagSet("automation check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print the result as JSON, with error codes, for tools")
 	fs.Usage = func() {
-		_, _ = fmt.Fprintln(stderr, "usage: regulus automation check [--json] <file>")
+		_, _ = fmt.Fprintln(stderr, "usage: regulus automation check [--json] <file|dir>")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args[1:]); err != nil {

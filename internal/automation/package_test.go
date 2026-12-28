@@ -9,7 +9,7 @@ const validPackageYAML = `id: app-auto-update
 version: 0.1.0-alpha.1
 title:
   en: App auto-update
-  it: Aggiornamento automatico delle app
+  it: Le app si aggiornano da sole
 description:
   en: Updates the apps you chose, inside the maintenance window you chose.
   it: Aggiorna le app che hai scelto, nella finestra di manutenzione che hai scelto.
@@ -59,12 +59,43 @@ func TestParseAndValidatePackage(t *testing.T) {
 		t.Fatalf("ValidatePackage unexpected errors: %+v", errs)
 	}
 
-	bad := strings.Replace(validPackageYAML, "it: Aggiornamento automatico delle app", "", 1)
+	bad := strings.Replace(validPackageYAML, "it: Le app si aggiornano da sole", "", 1)
 	mBad, err := ParsePackage([]byte(bad))
 	if err != nil {
 		t.Fatalf("ParsePackage(bad): %v", err)
 	}
 	if errs := ValidatePackage(mBad, bad); len(errs) == 0 {
 		t.Fatal("expected missing_translation error")
+	}
+}
+
+// The package format takes versions and ranges as the rest of Regulus does
+// (update.ParseVersion, plugin.ParseRange): one rule, not a second copy (ARCH-6).
+func TestValidatePackageVersions(t *testing.T) {
+	for _, tc := range []struct {
+		version, regulus, code string
+	}{
+		{"0.1.0", ">=0.5.0, <1.0.0", ""},
+		{"0.1.0", ">=0.5.0 <1.0.0", ""},
+		{"v0.1.0", ">=0.5.0", "invalid_version"},
+		{"0.1.0-a..b", ">=0.5.0", "invalid_version"},
+		{"0.1.0-rc.01", ">=0.5.0", "invalid_version"},
+		{"0.1.0", ">=01.0.0", "invalid_regulus_range"},
+		{"0.1.0", ">=-1.0.0", "invalid_regulus_range"},
+		{"0.1.0", "0.5.0", "invalid_regulus_range"},
+	} {
+		raw := strings.Replace(validPackageYAML, "version: 0.1.0-alpha.1", "version: "+tc.version, 1)
+		raw = strings.Replace(raw, `regulus: ">=0.5.0"`, `regulus: "`+tc.regulus+`"`, 1)
+		m, err := ParsePackage([]byte(raw))
+		if err != nil {
+			t.Fatalf("ParsePackage(%q, %q): %v", tc.version, tc.regulus, err)
+		}
+		var codes []string
+		for _, e := range ValidatePackage(m, raw) {
+			codes = append(codes, e.Code)
+		}
+		if got := strings.Join(codes, ","); got != tc.code {
+			t.Errorf("version %q, regulus %q: codes %q, want %q", tc.version, tc.regulus, got, tc.code)
+		}
 	}
 }

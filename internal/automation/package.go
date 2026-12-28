@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"io"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/CodexCircle/Regulus/internal/plugin"
+	"github.com/CodexCircle/Regulus/internal/update"
 	"gopkg.in/yaml.v3"
 )
 
@@ -90,7 +91,6 @@ var (
 	pkgOnRE     = regexp.MustCompile(`^(any|docker|role:[a-z][a-z0-9]*(-[a-z0-9]+)*)$`)
 	pkgThingRE  = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,62}$`)
 	pkgTplOnly  = regexp.MustCompile(`^\{\{\s*param\.([a-z0-9_]+)\s*\}\}$`)
-	pkgSemverRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
 )
 
 var (
@@ -148,7 +148,7 @@ func ValidatePackage(m PackageManifest, raw string) []ValidationError {
 	if len(m.ID) < 2 || len(m.ID) > 40 || !pkgIDRE.MatchString(m.ID) {
 		add("invalid_id", "id", fmt.Sprintf("id %q must be 2 to 40 lower-case letters, digits and single hyphens, starting with a letter", m.ID))
 	}
-	if !pkgSemverRE.MatchString(m.Version) {
+	if _, err := update.ParseVersion(m.Version); err != nil || strings.HasPrefix(m.Version, "v") || m.Version != strings.TrimSpace(m.Version) {
 		add("invalid_version", "version", fmt.Sprintf("version %q must be a SemVer version without a leading v, such as 0.1.0", m.Version))
 	}
 	checkPkgText(&errs, "title", m.Title, maxPkgTitle)
@@ -156,7 +156,7 @@ func ValidatePackage(m PackageManifest, raw string) []ValidationError {
 
 	if strings.TrimSpace(m.Regulus) == "" {
 		add("missing_regulus_range", "regulus", "regulus must name the Regulus versions the automation works with, such as \">=0.5.0\"")
-	} else if err := checkPkgVersionRange(m.Regulus); err != nil {
+	} else if _, err := plugin.ParseRange(m.Regulus); err != nil {
 		add("invalid_regulus_range", "regulus", err.Error())
 	}
 
@@ -248,38 +248,6 @@ func checkPkgText(errs *[]ValidationError, field string, t BilingualText, max in
 			}
 		}
 	}
-}
-
-func checkPkgVersionRange(s string) error {
-	parts := strings.Fields(s)
-	if len(parts) == 0 {
-		return errors.New("empty version range")
-	}
-	for _, part := range parts {
-		var ver string
-		for _, op := range []string{">=", "<=", ">", "<", "="} {
-			if strings.HasPrefix(part, op) {
-				ver = strings.TrimPrefix(part, op)
-				break
-			}
-		}
-		if ver == "" {
-			return fmt.Errorf("clause %q must start with an operator (>=, <=, >, <, =)", part)
-		}
-		if !pkgSemverRE.MatchString(ver) {
-			// Also accept major.minor or major.minor.patch
-			nums := strings.Split(ver, ".")
-			if len(nums) != 3 {
-				return fmt.Errorf("version %q in range is not valid SemVer", ver)
-			}
-			for _, n := range nums {
-				if _, err := strconv.Atoi(n); err != nil {
-					return fmt.Errorf("version %q in range is not valid SemVer", ver)
-				}
-			}
-		}
-	}
-	return nil
 }
 
 func validatePkgRequires(errs *[]ValidationError, m PackageManifest) {
