@@ -280,10 +280,12 @@ func TestAutomationEnableChecks(t *testing.T) {
 func TestCheckAppUpdateEventsFiresAutomation(t *testing.T) {
 	h := startRemoteHub(t)
 	sess := connectProtection(h.agents, "node-1")
+	h.agents.mu.Lock()
 	sess.info.Apps = &apps.Overview{
 		Helper: "ready",
 		Apps:   []apps.AppStatus{{ID: "jellyfin", Version: "1.0.0", Custom: false}},
 	}
+	h.agents.mu.Unlock()
 	defer h.agents.unregister(sess)
 	admin := automationsAs(t, h, auth.RoleAdmin)
 	admin.handler = NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Log: quiet(), Auth: h.auth, Automations: h.automations, AutomationEngine: h.automationEngine})
