@@ -320,10 +320,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.clusterState = func(agentID string) (string, bool, uint64, []*agentv1.HubEndpoint) {
 		return h.cluster.stateFor(context.Background(), agentID)
 	}
-	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
+	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) bool {
 		if ev.GetError() != "" && h.auth != nil {
-			h.auth.Record(context.Background(), "agent:"+agentID, "manager_revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId())
+			return h.auth.RecordChecked(context.Background(), "agent:"+agentID, "manager_revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId()) == nil
 		}
+		return true
 	}
 	h.agents.protection = newProtectionStore(db)
 	// Presence is written by a goroutine of its own, never on the agent's
@@ -1321,6 +1322,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "DELETE /api/enrollment-tokens/{id}", handler: need(auth.PermServersManage, auth.RequireJSON(http.HandlerFunc(f.revokeToken))), needsAuth: true},
 		{pattern: "POST /api/enrollment-tokens", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.createToken)))), needsAuth: true},
 		{pattern: "PATCH /api/agents/{id}", handler: need(auth.PermServersManage, auth.RequireJSON(http.HandlerFunc(f.rename))), needsAuth: true},
+		{pattern: "PUT /api/agents/{id}/node-type", handler: need(auth.PermServersManage, auth.RequireJSON(agentNodeTypeHandler(d.Agents, d.Auth))), needsAuth: true},
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
 		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},

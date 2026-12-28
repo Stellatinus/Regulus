@@ -255,6 +255,7 @@ export const usersIt: Record<keyof typeof users, string> = {
   "users.event.agent_enrolled": "server iscritto",
   "users.event.agent_forget_refused": "dimenticare un server rifiutato",
   "users.event.agent_forgotten": "server dimenticato",
+  "users.event.agent_node_type": "tipo del nodo modificato",
   "users.event.agent_renamed": "server rinominato",
   "users.event.agent_revoked": "server revocato",
   "users.event.agents_listener_off": "server remoti disattivati",

@@ -251,6 +251,7 @@ export const users = {
   "users.event.api_token_used": "API token used",
   "users.event.agent_forget_refused": "forgetting a server refused",
   "users.event.agent_forgotten": "server forgotten",
+  "users.event.agent_node_type": "node type changed",
   "users.event.agent_renamed": "server renamed",
   "users.event.agent_revoked": "server revoked",
   "users.event.agents_listener_off": "remote servers turned off",

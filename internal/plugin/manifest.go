@@ -32,11 +32,8 @@ const ManifestName = "plugin.yaml"
 // maxManifest bounds what is read of a manifest.
 const maxManifest = 64 << 10
 
-// Roles a component can be started in.
-const (
-	RoleAgent = "agent"
-	RoleHub   = "hub"
-)
+// RoleHub is the only role a plugin component can run in (ECO-2, #1206).
+const RoleHub = "hub"
 
 // Kinds of plugin: what it is for (docs/plugins/store.md, "Kinds and
 // audiences"). It is a hint for the Store page, never a check on the runtime,
@@ -350,12 +347,14 @@ func (m Manifest) Validate() error {
 	if c.Agent == nil && c.Hub == nil && c.UI == nil {
 		return errors.New("components must name at least one of agent, hub and ui")
 	}
-	for role, p := range map[string]*Program{RoleAgent: c.Agent, RoleHub: c.Hub} {
-		if p == nil {
-			continue
+	if c.Agent != nil {
+		if err := checkRelative(c.Agent.Command); err != nil {
+			return fmt.Errorf("components.agent.command: %w", err)
 		}
-		if err := checkRelative(p.Command); err != nil {
-			return fmt.Errorf("components.%s.command: %w", role, err)
+	}
+	if c.Hub != nil {
+		if err := checkRelative(c.Hub.Command); err != nil {
+			return fmt.Errorf("components.hub.command: %w", err)
 		}
 	}
 	if c.UI != nil {
@@ -550,10 +549,7 @@ func checkRelative(p string) error {
 
 // Program returns the component of the given role, or nil.
 func (m Manifest) Program(role string) *Program {
-	switch role {
-	case RoleAgent:
-		return m.Components.Agent
-	case RoleHub:
+	if role == RoleHub {
 		return m.Components.Hub
 	}
 	return nil

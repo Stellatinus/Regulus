@@ -1840,6 +1840,42 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/agents/{id}/node-type:
+    put:
+      x-regulus-permission:
+        - servers.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [agents]
+      summary: Set a node's type in the hub registry (needs servers.manage)
+      description: Stores the node's type in the hub registry; empty string clears it. Hub nodes have a fixed type derived from their role (409).
+      parameters:
+        - $ref: "#/components/parameters/AgentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [node_type]
+              properties:
+                node_type: { type: string, enum: ["", compute, generic, proxy, storage, dev-ai] }
+      responses:
+        "200":
+          description: Updated node type.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  node_type: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
   /api/agents/{id}/forget:
     post:
       x-regulus-permission:
@@ -7493,6 +7529,9 @@ components:
             types (redundant hub, backup node, ...) may refine it later, so a
             client shows a value it does not know as it is. Absent from a hub
             older than 0.3.0-alpha.2.
+        node_type:
+          type: string
+          description: Node type from the hub registry (`hub`, `hub-backup`, `compute`, `generic`, `proxy`, `storage`, `dev-ai`). Absent when not yet set for an agent.
         name:
           type: string
           description: The name an admin gave the server; absent if none, then show the host name.

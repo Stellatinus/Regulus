@@ -179,40 +179,29 @@ unset -f cosign
 unset -f have
 have() { command -v "$1" >/dev/null 2>&1; }
 
-# Without cosign: regulus verify-release from the package. A fake package whose
-# regulus accepts only the tag v1.0.0 stands in for the real one.
+# Without cosign and without an already-installed regulus: refuses (SEC-8, #1050).
+vdir=$tmp/verify
+mkdir -p "$vdir"
+printf 'sums' >"$vdir/checksums.txt"
 # shellcheck disable=SC2329 # called by verify_signature
-have() { [ "$1" != cosign ] && command -v "$1" >/dev/null 2>&1; }
-if command -v dpkg-deb >/dev/null 2>&1; then
-	pkg=$tmp/pkg
-	mkdir -p "$pkg/DEBIAN" "$pkg/usr/bin"
-	printf 'Package: regulus\nVersion: 1.0.0\nArchitecture: all\nMaintainer: test\nDescription: test\n' >"$pkg/DEBIAN/control"
-	cat >"$pkg/usr/bin/regulus" <<'FAKE'
-#!/bin/sh
-[ "$1" = verify-release ] && [ "$2" = --tag ] && [ "$3" = v1.0.0 ] && [ -f "$4" ] && [ -f "$5" ]
-FAKE
-	chmod 0755 "$pkg/usr/bin/regulus"
-	vdir=$tmp/verify
-	mkdir -p "$vdir"
-	dpkg-deb -b "$pkg" "$vdir/$file" >/dev/null 2>&1
-	printf 'sums' >"$vdir/checksums.txt"
-	check "accepts a signature the package's verify-release accepts" in_subshell verify_signature "$vdir"
-	version=1.0.1
-	check_not "rejects a signature made for another tag" in_subshell verify_signature "$vdir"
-	version=1.0.0
-	rm -f "$vdir/checksums.txt"
-	check_not "rejects when checksums.txt is missing" in_subshell verify_signature "$vdir"
-	printf 'sums' >"$vdir/checksums.txt"
-	rm -rf "$vdir/verify"
-	printf '#!/bin/sh\nexit 1\n' >"$pkg/usr/bin/regulus"
-	dpkg-deb -b "$pkg" "$vdir/$file" >/dev/null 2>&1
-	check_not "rejects when the package's verify-release refuses" in_subshell verify_signature "$vdir"
-	printf 'not a package' >"$vdir/$file"
-	rm -rf "$vdir/verify"
-	check_not "rejects a file that is not a package" in_subshell verify_signature "$vdir"
-else
-	printf 'skip signature checks through the package: dpkg-deb is not installed\n'
-fi
+have() { [ "$1" != cosign ] && [ "$1" != regulus ] && command -v "$1" >/dev/null 2>&1; }
+check_not "refuses without cosign or installed regulus" in_subshell verify_signature "$vdir"
+
+# Without cosign, but with an already-installed regulus (upgrade): uses it.
+# shellcheck disable=SC2329 # called by verify_signature
+have() { [ "$1" = regulus ] || { [ "$1" != cosign ] && command -v "$1" >/dev/null 2>&1; }; }
+regulus_ok=1
+# shellcheck disable=SC2329 # called by verify_signature
+regulus() {
+	[ "$regulus_ok" = 1 ] && [ "$1" = verify-release ] && [ "$2" = --tag ] && [ "$3" = v1.0.0 ] && [ -f "$4" ] && [ -f "$5" ]
+}
+check "accepts a signature an installed regulus verifies" in_subshell verify_signature "$vdir"
+version=1.0.1
+check_not "rejects a signature made for another tag (installed regulus)" in_subshell verify_signature "$vdir"
+version=1.0.0
+regulus_ok=0
+check_not "rejects when installed regulus verify-release refuses" in_subshell verify_signature "$vdir"
+unset -f regulus
 # The overrides above replaced functions of the installer: load it again.
 unset -f have say warn fetch
 # shellcheck disable=SC1091

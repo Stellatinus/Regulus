@@ -195,8 +195,9 @@ type agentServer struct {
 	renew func(ctx context.Context, who pki.Identity, csrDER []byte) (fleet.Renewed, error)
 	// pairReplication exchanges a promotion token for delegation + replication certs (#1073).
 	pairReplication func(ctx context.Context, req *agentv1.PairReplicationRequest) (*agentv1.PairReplicationResponse, error)
-	// onManagerRevert is called when an agent reports a commit-confirmed revert outcome (#1299).
-	onManagerRevert func(agentID string, ev *agentv1.ManagerRevertEvent)
+	// onManagerRevert is called when an agent reports a commit-confirmed revert outcome (#1299, #1333).
+	// It returns true when any required audit row has been persisted.
+	onManagerRevert func(agentID string, ev *agentv1.ManagerRevertEvent) bool
 	// protection stores latest protection manager states per node (#762);
 	// its writes are queued with background, never run on the agent's stream
 	// (nil: run at once, tests).
@@ -429,10 +430,11 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 		s.log.Warn("agent connected with a legacy certificate (no kind, issued before #316): it still works, and is counted in GET /api/certificates (legacy_agents) until its certificate is replaced", "agent", id)
 	}
 	welcome := &agentv1.Welcome{
-		ProtocolVersion:   negotiated,
-		AgentId:           id,
-		HeartbeatInterval: durationpb.New(s.heartbeatInterval),
-		MetricsInterval:   durationpb.New(s.metricsInterval),
+		ProtocolVersion:          negotiated,
+		AgentId:                  id,
+		HeartbeatInterval:        durationpb.New(s.heartbeatInterval),
+		MetricsInterval:          durationpb.New(s.metricsInterval),
+		SupportsManagerRevertAck: true,
 	}
 	if w := s.replayWindowFor(); w > 0 && !updateOnly {
 		welcome.ReplayWindow = durationpb.New(w)
@@ -535,7 +537,7 @@ func (s *agentServer) serve(ctx context.Context, stream grpc.BidiStreamingServer
 				}
 			}
 			idle.Reset(missedHeartbeats * s.heartbeatInterval)
-			if err := s.handle(sess, msg); err != nil {
+			if err := s.handleMsg(sess, msg, stream.Send); err != nil {
 				return err
 			}
 		case out := <-sess.out:
@@ -563,6 +565,10 @@ func (s *agentServer) serve(ctx context.Context, stream grpc.BidiStreamingServer
 }
 
 func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
+	return s.handleMsg(sess, msg, nil)
+}
+
+func (s *agentServer) handleMsg(sess *session, msg *agentv1.AgentMessage, send func(*agentv1.HubMessage) error) error {
 	switch p := msg.GetPayload().(type) {
 	case *agentv1.AgentMessage_Heartbeat:
 		now := time.Now()
@@ -695,7 +701,9 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 		sess.deliver(p.CommandResult)
 	case *agentv1.AgentMessage_ManagerRevert:
 		if p.ManagerRevert != nil {
-			s.handleManagerRevert(sess, p.ManagerRevert)
+			if ack := s.handleManagerRevert(sess, p.ManagerRevert); ack != nil && send != nil {
+				return send(ack)
+			}
 		}
 	case *agentv1.AgentMessage_Hello:
 		return status.Error(codes.InvalidArgument, "Hello was already received")
@@ -703,7 +711,7 @@ func (s *agentServer) handle(sess *session, msg *agentv1.AgentMessage) error {
 	return nil
 }
 
-func (s *agentServer) handleManagerRevert(sess *session, ev *agentv1.ManagerRevertEvent) {
+func (s *agentServer) handleManagerRevert(sess *session, ev *agentv1.ManagerRevertEvent) *agentv1.HubMessage {
 	if ev.GetError() != "" {
 		s.log.Error("agent commit-confirmed revert failed: change remains in place",
 			"agent", sess.info.ID,
@@ -720,8 +728,17 @@ func (s *agentServer) handleManagerRevert(sess *session, ev *agentv1.ManagerReve
 			"outcome", ev.GetOutcome(),
 		)
 	}
+	ok := true
 	if s.onManagerRevert != nil {
-		s.onManagerRevert(sess.info.ID, ev)
+		ok = s.onManagerRevert(sess.info.ID, ev)
+	}
+	if !ok || ev.GetSeq() == 0 {
+		return nil
+	}
+	return &agentv1.HubMessage{
+		Payload: &agentv1.HubMessage_ManagerRevertAck{
+			ManagerRevertAck: &agentv1.ManagerRevertAck{Seq: ev.GetSeq()},
+		},
 	}
 }
 

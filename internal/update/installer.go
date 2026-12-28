@@ -59,6 +59,8 @@ type Installer struct {
 	Binary string
 	// Unit is the service to restart, for example regulus.service.
 	Unit string
+	// UnitDir is where host-sync writes systemd units; defaults to /etc/systemd/system.
+	UnitDir string
 
 	// Policy is the local policy of what may be installed (#215), and
 	// PolicyErr why it could not be read: an installation is then refused.
@@ -87,6 +89,9 @@ type Installer struct {
 }
 
 func (in *Installer) defaults() {
+	if in.UnitDir == "" {
+		in.UnitDir = "/etc/systemd/system"
+	}
 	if in.Run == nil {
 		in.Run = execRunner
 	}
@@ -255,6 +260,10 @@ func (in *Installer) ApplyRequest(ctx context.Context, req ApplyRequest) (ApplyR
 		}
 		syncDir(in.StateDir, in.Log)
 	}
+	if err := snapshotUnits(in.StateDir, in.UnitDir); err != nil {
+		return finish(OutcomeFailed, coded(fmt.Errorf("snapshotting systemd units for rollback: %w", err), ApplyBackupFailed, "error", err.Error()))
+	}
+	syncDir(in.StateDir, in.Log)
 	// Written before the swap: if this helper is killed from here on, whoever
 	// runs next knows an update was in flight and what to put back (Recover).
 	if err := in.writePending(Pending{From: from.String(), To: want.String(), Backup: backup, Snapshot: snapshot, SchemaBefore: schemaBefore, Unit: in.Unit, Agent: in.Agent, DataDir: in.DataDir, Started: in.Now().UTC()}); err != nil {
@@ -427,6 +436,9 @@ func (in *Installer) putBack(ctx context.Context, backup, want, snapshot string,
 		if note, err = in.restoreDatabase(ctx, snapshot, schemaBefore, stop); err != nil {
 			return "", err
 		}
+	}
+	if err := restoreUnits(in.StateDir, in.UnitDir); err != nil {
+		return "", fmt.Errorf("restoring systemd units: %w", err)
 	}
 	tmp := filepath.Join(filepath.Dir(in.Binary), ".regulus.rollback")
 	defer func() { _ = os.Remove(tmp) }()

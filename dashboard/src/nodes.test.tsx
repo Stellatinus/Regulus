@@ -8,7 +8,7 @@ import { ServersPage } from "./nodes";
 import { SessionContext } from "./session";
 import { ADMIN_PERMISSIONS } from "./test-users";
 import { AgentList } from "./AgentList";
-import { naturalType, setNodeType } from "./nodeTypes";
+import { naturalType } from "./nodeTypes";
 import { FakeSocket } from "./fake-socket";
 
 const now = new Date().toISOString();
@@ -166,9 +166,8 @@ describe("the Nodes page", () => {
     }
   });
 
-  it("shows the node type the person chose in the Dashboard's Nodes list, not the role (#494)", async () => {
-    mockHub([hub, base]);
-    setNodeType("web1", "compute");
+  it("shows the node type from the hub registry in the Dashboard's Nodes list, or Not known when unset (#494, #1014)", async () => {
+    mockHub([hub, { ...base, node_type: "compute" }, { ...base, id: "db1", name: "DB" }]);
     renderPage(<AgentList heading={false} />);
     const table = await screen.findByRole("table");
     expect(within(table).getByRole("columnheader", { name: "Type" })).toBeInTheDocument();
@@ -176,6 +175,7 @@ describe("the Nodes page", () => {
     expect(within(table).queryByRole("columnheader", { name: "Role" })).not.toBeInTheDocument();
     const row = (name: string) => within(table).getByRole("link", { name }).closest("tr") as HTMLElement;
     expect(within(row("Web")).getByText("Compute node")).toBeInTheDocument();
+    expect(within(row("DB")).getByText("Not known")).toBeInTheDocument();
     expect(within(row("Web")).queryByText("agent")).not.toBeInTheDocument();
     expect(within(row("Hub")).getByText("Primary hub")).toBeInTheDocument();
   });
@@ -242,8 +242,16 @@ describe("the Nodes page", () => {
     }
   });
 
-  it("edits the name on the hub and the type in this browser", async () => {
-    const calls = mockHub([hub, base], { "PATCH /api/agents/web1": () => ({ status: 204 }) });
+  it("edits the name and node type in the hub registry (#1014)", async () => {
+    const agents = [hub, base];
+    const calls = mockHub(agents, {
+      "PATCH /api/agents/web1": () => ({ status: 204 }),
+      "PUT /api/agents/web1/node-type": (body) => {
+        const nt = (body as { node_type: string }).node_type;
+        agents[1] = { ...agents[1], node_type: nt || undefined };
+        return { status: 200, body: { id: "web1", node_type: nt } };
+      },
+    });
     window.location.hash = "#/servers/web1";
     const user = userEvent.setup();
     renderPage(<ServersPage />);
@@ -258,8 +266,9 @@ describe("the Nodes page", () => {
     await user.click(within(edit).getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Frontend" }));
-    expect(JSON.parse(window.localStorage.getItem("regulus.nodeTypes") ?? "{}")).toEqual({ web1: "storage" });
-    // The window shows the new type, and the list behind it too.
+    await waitFor(() => expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ node_type: "storage" }));
+    expect(window.localStorage.getItem("regulus.nodeTypes")).toBeNull();
+    // The window shows the new type from the hub registry.
     expect(await within(screen.getByRole("dialog", { name: /Web/ })).findByText("Storage / NAS")).toBeInTheDocument();
   });
 
@@ -278,12 +287,13 @@ describe("the Nodes page", () => {
 });
 
 describe("naturalType", () => {
-  it("gives the hub its look, and every other server a generic one", () => {
+  it("gives the hub its look, and Not known when node_type is unset (#1014)", () => {
     expect(naturalType({ id: "local" })).toBe("hub");
     expect(naturalType({ id: "x", role: "hub" })).toBe("hub");
     expect(naturalType({ id: "x", role: "hub-redundant" })).toBe("hub-backup");
-    expect(naturalType({ id: "x", role: "agent" })).toBe("generic");
-    expect(naturalType({ id: "x", role: "something new" })).toBe("generic");
+    expect(naturalType({ id: "x", role: "agent", node_type: "compute" })).toBe("compute");
+    expect(naturalType({ id: "x", role: "agent" })).toBe("unknown");
+    expect(naturalType({ id: "x", role: "something new" })).toBe("unknown");
   });
 });
 

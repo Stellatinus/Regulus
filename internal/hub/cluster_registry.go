@@ -268,3 +268,107 @@ func (h *Hub) SetNodeClusterRole(ctx context.Context, nodeID string, role nodero
 	}
 	return nil
 }
+
+var errNodeTypeFixed = errors.New("hub node type is fixed by its role")
+
+// isValidNodeType reports whether t is a known non-hub node type or empty (unset).
+func isValidNodeType(t string) bool {
+	switch t {
+	case "", "compute", "generic", "proxy", "storage", "dev-ai":
+		return true
+	default:
+		return false
+	}
+}
+
+// nodeTypes returns the effective node_type for every node in cluster_nodes.
+// Hub roles always map to "hub" or "hub-backup"; agent nodes return their
+// stored node_type (empty when unset).
+func (r *clusterRegistry) nodeTypes(ctx context.Context) (map[string]string, error) {
+	out := map[string]string{}
+	if r == nil || r.db == nil || r.db.Read == nil {
+		return out, nil
+	}
+	rows, err := r.db.Read.QueryContext(ctx, `SELECT node_id, role, node_type FROM cluster_nodes`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id, role, nt string
+		if err := rows.Scan(&id, &role, &nt); err != nil {
+			return nil, err
+		}
+		switch role {
+		case string(noderole.RoleHub):
+			out[id] = "hub"
+		case string(noderole.RoleHubRedundant):
+			out[id] = "hub-backup"
+		default:
+			if nt != "" {
+				out[id] = nt
+			}
+		}
+	}
+	return out, rows.Err()
+}
+
+// setNodeType stores a node's display/preset type in cluster_nodes (#1014, NODE-3).
+// Hub nodes keep their role-derived type and cannot be overridden.
+func (r *clusterRegistry) setNodeType(ctx context.Context, nodeID, nodeType string) error {
+	if r == nil || r.db == nil || r.db.Write == nil {
+		return errors.New("cluster registry is not available")
+	}
+	if nodeID == "" {
+		return errors.New("node_id is required")
+	}
+	if nodeID == BuiltinAgentID {
+		return errNodeTypeFixed
+	}
+	if !isValidNodeType(nodeType) {
+		return fmt.Errorf("invalid node type %q", nodeType)
+	}
+	at := time.Now().UTC()
+	tx, err := r.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var existingRole string
+	err = tx.QueryRowContext(ctx, `SELECT role FROM cluster_nodes WHERE node_id = ?`, nodeID).Scan(&existingRole)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if existingRole == string(noderole.RoleHub) || existingRole == string(noderole.RoleHubRedundant) {
+		return errNodeTypeFixed
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO cluster_nodes (node_id, role, pure_hub, node_type, updated_at)
+		VALUES (?, ?, 0, ?, ?)
+		ON CONFLICT (node_id) DO UPDATE SET
+			node_type = excluded.node_type,
+			updated_at = excluded.updated_at
+	`, nodeID, string(noderole.RoleAgent), nodeType, at.Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: at}, "cluster_nodes", map[string]any{"node_id": nodeID}); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// NodeTypes implements nodeTypeSource for GET /api/agents (#1014).
+func (h *Hub) NodeTypes(ctx context.Context) (map[string]string, error) {
+	if h == nil || h.cluster == nil {
+		return map[string]string{}, nil
+	}
+	return h.cluster.nodeTypes(ctx)
+}
+
+// SetNodeType implements nodeTypeSetter for PUT /api/agents/{id}/node-type (#1014).
+func (h *Hub) SetNodeType(ctx context.Context, nodeID, nodeType string) error {
+	if h == nil || h.cluster == nil {
+		return errors.New("cluster registry is not available")
+	}
+	return h.cluster.setNodeType(ctx, nodeID, nodeType)
+}

@@ -108,6 +108,7 @@ func (in *Installer) clearPending() {
 	// The copy of the database holds password hashes and keys: it does not
 	// outlive the update.
 	_ = os.Remove(filepath.Join(in.StateDir, snapshotName))
+	clearUnitsSnapshot(in.StateDir)
 	syncDir(in.StateDir, in.Log)
 }
 

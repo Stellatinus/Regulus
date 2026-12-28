@@ -38,10 +38,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Only from main
-        if: github.ref != 'refs/heads/main'
+      - name: Only from main or release/*
+        if: github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/')
         run: |
-          echo "::error::Run this workflow on main, not on ${GITHUB_REF}."
+          echo "::error::Run this workflow on main or a release/* branch, not on ${GITHUB_REF}."
           exit 1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,10 +80,16 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           BUMP: ${{ inputs.bump }}
           VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
+          case "$REF_NAME" in
+            release/*) RELEASE_BRANCH=$REF_NAME ;;
+            *) RELEASE_BRANCH="" ;;
+          esac
+          export RELEASE_BRANCH
           version=$(git tag -l 'v*' | sh scripts/next-version.sh "$CHANNEL" "$BUMP" "$VERSION")
           echo "tag=v$version" >>"$GITHUB_OUTPUT"
-          echo "Publishing v$version ($CHANNEL) from ${GITHUB_SHA}" >>"$GITHUB_STEP_SUMMARY"
+          echo "Publishing v$version ($CHANNEL) from ${GITHUB_SHA} (${REF_NAME})" >>"$GITHUB_STEP_SUMMARY"
 
       - name: Tag the commit
         env:

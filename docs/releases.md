@@ -38,6 +38,9 @@ Decided by the maintainer on 2026-11-25 (see [`docs/decisions/project/releases/2
 - **A branch for each stable version.** Branches are for development (one per issue, merged into `main`) and for stable versions: when `1.0.0` is released, the branch `release/1.0.0` is kept, and development goes on in `main`. There is no stable release yet, so there is no release branch.
 - **Old pre-releases are removed.** Once a stable version exists, the alphas and betas before it are deleted and the stable releases are kept. The maintainer reads the download counts on GitHub first. Not every pre-release has to go.
 
-- **Patch releases from `release/*` branches (decided 2026-12-27; #438).** Older stable versions receive patch fixes (`v1.0.1`, etc.) from their `release/*` branch, keeping the `#207` trust checks, `release` environment protections, and equivalent branch rulesets; workflow and ruleset implementation is tracked in #1359 (until #1359 lands, `release.yml` still checks for `main`).
+- **Patch releases from `release/*` branches (decided 2026-12-27; #438, implemented in #1359).** Older stable versions receive patch fixes (`v1.0.1`, etc.) from their `release/*` branch (`release/1.0.0` or `release/1.0`), keeping the `#207` commit-ancestry and green-CI checks, `release.yml@refs/tags/<tag>` signing identity, and `release` environment protections. Repository settings required:
+  - Branch ruleset on `release/*` matching `main` (pull request before merge, required `CI` status check, no force-push or deletion).
+  - Tag ruleset on `v*` restricting creation/update/deletion to maintainers and the release workflow (`#362`).
+  - `release` environment with required reviewers and deployment branch/tag policy limited to `v*`.
 
 One thing is **not decided and not done**: how to delete a release without breaking the update check, `latest.json`, `install.sh --version` of a kept release and rollbacks (#439). Do not delete a release or a tag before #439 is done.

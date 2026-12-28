@@ -1,23 +1,24 @@
 import { useState } from "react";
 import { displayName } from "../AgentList";
-import { renameAgent, revokeAgent, type Agent } from "../api";
+import { renameAgent, revokeAgent, setAgentNodeType, type Agent } from "../api";
 import { errorMessage } from "../useApiList";
 import { Button, ConfirmButton, Dialog, Field, Input, Text } from "../components";
 import { ForgetNode } from "./ForgetNode";
 import { UninstallCommand } from "../UninstallCommand";
 import { useT } from "../i18n";
-import { NodeIcon, NODE_TYPES, naturalType, savedNodeType, setNodeType, type NodeTypeId } from "../nodeTypes";
+import { NodeIcon, NODE_TYPES, clearLegacyNodeType, legacyNodeTypeProposal, naturalType, type NodeTypeId } from "../nodeTypes";
 
-// EditNode changes how a node is shown: its name (kept on the hub, for those
-// who may manage servers) and its type (a look kept in this browser until the
-// hub knows node types, #164). The name of the machine itself does not change.
+// EditNode changes how a node is shown: its name and its node type, both
+// stored in the hub registry for administrators with servers.manage (#1014, NODE-3).
 export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { agent: Agent; canManage: boolean; canForget: boolean; onClose: () => void; onSaved: () => void }) {
   const t = useT();
   const natural = naturalType(agent);
   const fixed = natural === "hub" || natural === "hub-backup";
   const nameEditable = canManage && agent.id !== "local";
   const [name, setName] = useState(agent.name ?? "");
-  const [type, setType] = useState<NodeTypeId | "auto">(savedNodeType(agent.id) ?? "auto");
+  const initialRegistryType: NodeTypeId | "auto" = agent.node_type && !fixed ? (natural as NodeTypeId) : "auto";
+  const legacyProposal = canManage && !fixed && !agent.node_type ? legacyNodeTypeProposal(agent.id) : undefined;
+  const [type, setType] = useState<NodeTypeId | "auto">(legacyProposal ?? initialRegistryType);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // Revoking is the one action the old Management section had besides the
@@ -45,7 +46,10 @@ export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { ag
     setBusy(true);
     try {
       if (nameEditable && name.trim() !== (agent.name ?? "")) await renameAgent(agent.id, name.trim());
-      if (!fixed) setNodeType(agent.id, type);
+      if (canManage && !fixed && (type !== initialRegistryType || legacyProposal !== undefined)) {
+        await setAgentNodeType(agent.id, type === "auto" ? "" : type);
+        clearLegacyNodeType(agent.id);
+      }
       onSaved();
       onClose();
     } catch (err) {
@@ -77,28 +81,32 @@ export function EditNode({ agent, canManage, canForget, onClose, onSaved }: { ag
               </Text>
             </>
           )}
-          <span className="ws-section-title">{t("nodes.edit.type")}</span>
-          {fixed ? (
-            <Text as="p" tone="muted">{t("nodes.edit.typeFixed")}</Text>
-          ) : (
+          {canManage && (
             <>
-              <div className="type-grid" role="group" aria-label={t("nodes.edit.type")}>
-                <Button className="type-option" aria-pressed={type === "auto"} onClick={() => setType("auto")}>
-                  <span className={`role-icon-box role-${natural}`}>
-                    <NodeIcon type={natural} size={20} />
-                  </span>
-                  <span>{t("nodes.edit.typeAuto")}</span>
-                </Button>
-                {NODE_TYPES.filter((n) => n.id !== "hub" && n.id !== "hub-backup").map((n) => (
-                  <Button key={n.id} className="type-option" aria-pressed={type === n.id} onClick={() => setType(n.id)}>
-                    <span className={`role-icon-box role-${n.id}`}>
-                      <NodeIcon type={n.id} size={20} />
-                    </span>
-                    <span>{t(n.label)}</span>
-                  </Button>
-                ))}
-              </div>
-              <Text as="p" tone="muted">{t("nodes.edit.typeLocal")}</Text>
+              <span className="ws-section-title">{t("nodes.edit.type")}</span>
+              {fixed ? (
+                <Text as="p" tone="muted">{t("nodes.edit.typeFixed")}</Text>
+              ) : (
+                <>
+                  <div className="type-grid" role="group" aria-label={t("nodes.edit.type")}>
+                    <Button className="type-option" aria-pressed={type === "auto"} onClick={() => setType("auto")}>
+                      <span className={`role-icon-box role-${natural}`}>
+                        <NodeIcon type={natural} size={20} />
+                      </span>
+                      <span>{t("nodes.edit.typeAuto")}</span>
+                    </Button>
+                    {NODE_TYPES.filter((n) => n.id !== "hub" && n.id !== "hub-backup").map((n) => (
+                      <Button key={n.id} className="type-option" aria-pressed={type === n.id} onClick={() => setType(n.id)}>
+                        <span className={`role-icon-box role-${n.id}`}>
+                          <NodeIcon type={n.id} size={20} />
+                        </span>
+                        <span>{t(n.label)}</span>
+                      </Button>
+                    ))}
+                  </div>
+                  <Text as="p" tone="muted">{t(legacyProposal ? "nodes.edit.legacyProposal" : "nodes.edit.typeLocal")}</Text>
+                </>
+              )}
             </>
           )}
           {canRevoke && (

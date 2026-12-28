@@ -133,7 +133,13 @@ type Applier struct {
 	// Chown, if set, is called on every path the helper creates under
 	// PluginsDir (the real helper runs as root, so they are root's already).
 	Chown func(string) error
-	Log   *slog.Logger
+	// RecordsDir, if set, stores per-plugin InstallRecords (#1126) so
+	// interrupted installs/removals can be finished cleanly.
+	RecordsDir         string
+	SysusersDir        string
+	PluginStateBaseDir string
+	UserManager        plugin.UserManager
+	Log                *slog.Logger
 
 	// reqID is the request being handled, so progress.json says which it is for.
 	reqID string
@@ -399,6 +405,16 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 		return from, applyErrorFrom(e)
 	}
 
+	if a.RecordsDir != "" {
+		stateDir := ""
+		if a.PluginStateBaseDir != "" {
+			stateDir = filepath.Join(a.PluginStateBaseDir, req.Plugin)
+		}
+		if _, err := plugin.EnsurePluginUser(a.RecordsDir, a.SysusersDir, req.Plugin, pdir, stateDir, a.UserManager); err != nil {
+			return from, failErr(CodeInternal, err, "cannot prepare plugin user and install record")
+		}
+	}
+
 	// Put it in place: <id>/<version>, then the link, then the record.
 	if err := mkdirAllReadable(pdir); err != nil {
 		return from, failErr(CodeInternal, err, "cannot create %s", pdir)
@@ -433,6 +449,19 @@ func (a *Applier) install(ctx context.Context, req Request) (from string, aerr *
 		return from, failErr(CodeInternal, err, "cannot set the owner of the record")
 	}
 	pruneVersions(pdir, req.Version, oldTarget)
+	if a.RecordsDir != "" {
+		if irec, rerr := plugin.ReadInstallRecord(a.RecordsDir, req.Plugin); rerr == nil {
+			irec.State = plugin.RecordStateInstalled
+			irec.Versions = []string{req.Version}
+			if oldTarget != "" && oldTarget != req.Version {
+				irec.Versions = append(irec.Versions, oldTarget)
+			}
+			irec.UpdatedAt = a.now().UTC()
+			if werr := plugin.WriteInstallRecord(a.RecordsDir, irec); werr != nil {
+				return from, failErr(CodeInternal, werr, "cannot finalize install record")
+			}
+		}
+	}
 	a.recordIssued(src.Name, ix.IssuedAt)
 	return from, nil
 }
@@ -600,6 +629,11 @@ func (a *Applier) remove(req Request) (from string, aerr *applyError) {
 	}
 	if err := os.RemoveAll(pdir); err != nil {
 		return from, failErr(CodeInternal, err, "cannot remove %s", pdir)
+	}
+	if a.RecordsDir != "" {
+		if err := plugin.CleanRemoveFromRecord(a.RecordsDir, req.Plugin, req.DeleteData, a.UserManager); err != nil {
+			return from, failErr(CodeInternal, err, "cannot clean up install record")
+		}
 	}
 	return from, nil
 }

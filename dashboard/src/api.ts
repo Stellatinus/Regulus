@@ -13,6 +13,8 @@ export interface Agent {
   // Absent from a hub older than 0.3.0-alpha.2 (see agentRole); node types
   // may refine it later, so an unknown value is shown as it is.
   role?: string;
+  // Node type from the hub registry (#1014, NODE-3); absent when unset.
+  node_type?: string;
   version: string;
   // offline and revoked only come with fetchAgents(.., true): enrolled agents
   // that are not connected.
@@ -743,6 +745,9 @@ export const revokeEnrollmentToken = (id: string) =>
 
 export const renameAgent = (id: string, name: string) =>
   request<void>("PATCH", `/api/agents/${encodeURIComponent(id)}`, { name });
+
+export const setAgentNodeType = (id: string, nodeType: string) =>
+  request<{ id: string; node_type: string }>("PUT", `/api/agents/${encodeURIComponent(id)}/node-type`, { node_type: nodeType });
 
 // The power state of a node (GET /api/agents/{id}/power, #705): whether Restart
 // and Shut down work, why not (a code), and the stop somebody asked for.

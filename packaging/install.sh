@@ -284,14 +284,11 @@ verify_checksum() {
 # --allow-unsigned (REGULUS_ALLOW_UNSIGNED=1) is the explicit way to go on
 # with the checksum only, which proves nothing about who built the files.
 #
-# Who checks: cosign when it is installed, with the exact identity. Otherwise
-# `regulus verify-release` from the package itself, which the installer
-# extracts without installing (dpkg-deb -x) and which checks with the same
-# code as the hub. That second way trusts the package to verify itself: a
-# package from a hijacked origin could say yes. It still stops a mistake, a
-# stale mirror and a signature of another tag; for independence from the
-# origin use cosign, or verify by hand (docs/releases.md). The first install
-# trusts GitHub and TLS either way.
+# Who checks: cosign when it is installed, with the exact identity; otherwise an
+# already-installed `regulus` binary (e.g. during an upgrade), never a binary
+# extracted from the package being installed (SEC-8, #1050). On a fresh machine
+# without cosign, the installer refuses and explains how to install cosign
+# (or pass --allow-unsigned).
 verify_signature() {
 	if [ "$allow_unsigned" = 1 ]; then
 		warn "--allow-unsigned: the signature is NOT verified; only the checksum was, and it proves nothing about who built the package"
@@ -310,13 +307,13 @@ verify_signature() {
 		say "Signature verified (cosign)."
 		return 0
 	fi
-	have dpkg-deb || die "cannot verify the signature: install cosign (https://docs.sigstore.dev/cosign/), or run again with --allow-unsigned"
-	mkdir -p "$1/verify" || die "cannot create a directory to verify the signature"
-	dpkg-deb -x "$1/$file" "$1/verify" >/dev/null 2>&1 || die "cannot open $file to verify the signature"
-	[ -x "$1/verify/usr/bin/regulus" ] || die "$file has no usr/bin/regulus to verify the signature with; install cosign, or run again with --allow-unsigned"
-	"$1/verify/usr/bin/regulus" verify-release --tag "$tag" "$1/checksums.txt" "$1/checksums.txt.sigstore.json" >/dev/null 2>&1 \
-		|| die "the signature of checksums.txt is not valid for the release workflow at $tag"
-	say "Signature verified."
+	if have regulus; then
+		regulus verify-release --tag "$tag" "$1/checksums.txt" "$1/checksums.txt.sigstore.json" >/dev/null 2>&1 \
+			|| die "the signature of checksums.txt is not valid for the release workflow at $tag"
+		say "Signature verified (regulus)."
+		return 0
+	fi
+	die "cannot verify the signature without cosign (https://docs.sigstore.dev/cosign/system_config/installation/); install cosign and re-run, or run again with --allow-unsigned"
 }
 
 # normalize_hub prints host:port for the hub address given by the user: it

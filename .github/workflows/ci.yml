@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # release/*: a patch release needs green CI on its own commit (#207, #1359).
+    branches: [main, 'release/**']
   pull_request:
   # Lets a maintainer run CI by hand (Actions tab, "Run workflow").
   workflow_dispatch:
