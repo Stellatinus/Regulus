@@ -67,6 +67,29 @@ next_version() {
 
 	# Keep only tags this workflow understands: vX.Y.Z and vX.Y.Z-(alpha|beta|rc).N.
 	versions=$(sed -n 's/^v//p' | grep -E '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[1-9][0-9]*)?$' | semver_sort || true)
+
+	series=""
+	if [ -n "${RELEASE_BRANCH:-}" ]; then
+		if ! printf '%s\n' "$RELEASE_BRANCH" | grep -Eq '^release/(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.0)?$'; then
+			echo "error: release branch must be release/X.Y or release/X.Y.0, not '$RELEASE_BRANCH'" >&2
+			return 1
+		fi
+		if [ "$part" != patch ]; then
+			echo "error: release branch '$RELEASE_BRANCH' only allows patch bumps, not '$part'" >&2
+			return 1
+		fi
+		series=${RELEASE_BRANCH#release/}
+		case "$series" in
+			*.*.*) series=${series%.0} ;;
+		esac
+		series_re=$(printf '%s' "$series" | sed 's/\./\\./g')
+		versions=$(printf '%s\n' "$versions" | grep -E "^${series_re}\." || true)
+		if [ -z "$versions" ] && [ -z "$wanted" ]; then
+			echo "error: no existing release found for series $series" >&2
+			return 1
+		fi
+	fi
+
 	stable=$(printf '%s\n' "$versions" | grep -Ev -e '-' | grep . | tail -n 1 || true)
 	[ -n "$stable" ] || stable=0.0.0
 	newest=$(printf '%s\n' "$versions" | grep . | tail -n 1 || true)
@@ -76,6 +99,15 @@ next_version() {
 			echo "error: version must be X.Y.Z, such as 0.3.0, not '$wanted'" >&2
 			return 1
 		}
+		if [ -n "$series" ]; then
+			case "$wanted" in
+				"${series}."*) ;;
+				*)
+					echo "error: version '$wanted' does not match release branch series $series" >&2
+					return 1
+					;;
+			esac
+		fi
 		core=$wanted
 	elif [ -n "$newest" ] && [ "${newest%%-*}" != "$newest" ] && newer "${newest%%-*}" "$stable"; then
 		core=${newest%%-*} # a version in alpha or beta continues
