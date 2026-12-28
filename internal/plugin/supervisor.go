@@ -89,7 +89,7 @@ type Supervisor struct {
 	// DataDir, if set, is where each plugin gets a directory of its own
 	// (<DataDir>/<id>, mode 0700), named in REGULUS_PLUGIN_DATA_DIR.
 	DataDir string
-	// Role is RoleAgent or RoleHub.
+	// Role is RoleHub.
 	Role string
 	// CoreVersion is the version of Regulus, checked against `requires`.
 	CoreVersion string
@@ -158,7 +158,7 @@ func (s *Supervisor) defaults() {
 // directory that cannot be read is an error.
 func (s *Supervisor) Run(ctx context.Context) error {
 	s.defaults()
-	if s.Role != RoleAgent && s.Role != RoleHub {
+	if s.Role != RoleHub {
 		return fmt.Errorf("unknown plugin role %q", s.Role)
 	}
 	found, problems, err := Discover(s.Dir)

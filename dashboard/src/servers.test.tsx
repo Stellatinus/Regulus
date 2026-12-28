@@ -109,8 +109,8 @@ describe("ServersPage", () => {
     await screen.findByRole("link", { name: "Open the node Hub" });
     const cardOf = (name: string) => screen.getByRole("link", { name: `Open the node ${name}` });
     expect(within(cardOf("Hub")).getByText("Primary hub")).toBeInTheDocument();
-    expect(within(cardOf("Web")).getByText("Generic node")).toBeInTheDocument();
-    expect(within(cardOf("Web2")).getByText("Generic node")).toBeInTheDocument();
+    expect(within(cardOf("Web")).getByText("Not known")).toBeInTheDocument();
+    expect(within(cardOf("Web2")).getByText("Not known")).toBeInTheDocument();
     expect(within(cardOf("Fancy")).getByText("Secondary hub")).toBeInTheDocument();
   });
 
@@ -682,7 +682,7 @@ describe("ServerPage", () => {
     renderAs(viewer, <ServerPage id="web1" />);
     await screen.findByText("Role");
     expect(screen.getByText("agent")).toBeInTheDocument();
-    expect(screen.getByText("Generic node")).toBeInTheDocument();
+    expect(screen.getByText("Not known")).toBeInTheDocument();
     expect(screen.queryByText("hub")).not.toBeInTheDocument();
   });
 

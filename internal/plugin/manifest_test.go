@@ -35,7 +35,7 @@ func TestParseManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if m.ID != "docker" || m.Version != "0.3.1" || m.API != 1 || m.Program(RoleHub).Command != "bin/docker-hub" ||
-		m.Program(RoleHub).Args[0] != "--quiet" || m.Program(RoleAgent) != nil || m.Components.UI.Module != "ui/widgets.js" || len(m.Permissions) != 2 {
+		m.Program(RoleHub).Args[0] != "--quiet" || m.Program("agent") != nil || m.Components.UI.Module != "ui/widgets.js" || len(m.Permissions) != 2 {
 		t.Errorf("manifest = %+v", m)
 	}
 }

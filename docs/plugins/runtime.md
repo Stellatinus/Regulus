@@ -43,7 +43,7 @@ The store (docs/plugins/store.md) installs plugins in a second layout, which dis
 - A directory whose `plugin.yaml` is missing or invalid, or whose name is not the plugin's `id`, is logged as a problem, never started, and listed with the state **`invalid`**: its directory name as id, no version, and the reason as its last error. Its manifest cannot say which role it is for, so every host reading the directory lists it.
 - Hidden entries (starting with `.`) and plain files are ignored.
 - A **symbolic link** in place of a plugin directory is refused (and listed as `invalid`): a plugin must be a real directory.
-- Only plugins with a component for the role are started: an agent starts `components.agent`.
+- Only plugins with a `components.hub` component are started (plugins run on hubs only, `ECO-2`).
 - A plugin whose `api` or `requires` does not match this Regulus is **incompatible**: logged and never started.
 
 ## The life of a plugin

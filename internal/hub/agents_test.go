@@ -377,3 +377,45 @@ func TestSilentAgentIsDropped(t *testing.T) {
 	}
 	waitFor(t, "silent agent to be removed", func() bool { return len(h.Agents()) == 0 })
 }
+
+func TestManagerRevertAck(t *testing.T) {
+	h := startHub(t)
+	seen := make(chan string, 2)
+	h.agents.onManagerRevert = func(_ string, ev *agentv1.ManagerRevertEvent) bool {
+		seen <- ev.GetChangeId()
+		return ev.GetChangeId() == "c2"
+	}
+	stream, welcome := register(t, h, "a")
+	if !welcome.GetSupportsManagerRevertAck() {
+		t.Fatal("Welcome.SupportsManagerRevertAck = false, want true")
+	}
+
+	// When audit persistence fails (c1 returns false), no ack is sent.
+	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{
+		ManagerRevert: &agentv1.ManagerRevertEvent{Manager: "firewall", ChangeId: "c1", Outcome: "revert_failed", Error: "boom", Seq: 7},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if id := <-seen; id != "c1" {
+		t.Fatalf("saw %q, want c1", id)
+	}
+
+	// When audit persistence succeeds (c2 returns true) and seq > 0, the hub sends ManagerRevertAck.
+	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{
+		ManagerRevert: &agentv1.ManagerRevertEvent{Manager: "firewall", ChangeId: "c2", Outcome: "revert_failed", Error: "boom", Seq: 8},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if id := <-seen; id != "c2" {
+		t.Fatalf("saw %q, want c2", id)
+	}
+
+	msg, err := stream.Recv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ack := msg.GetManagerRevertAck()
+	if ack == nil || ack.GetSeq() != 8 {
+		t.Fatalf("got %v, want ManagerRevertAck{Seq: 8}", msg)
+	}
+}

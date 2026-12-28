@@ -1,15 +1,14 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Agent } from "./api";
 import type { MessageKey } from "./i18n";
 
 // The logo library of the node types (design system v3, docs/design-system.md).
 // Seven symbols, drawn for Regulus: each one is an SVG in currentColor, so a
 // colour class (role-* in components/StatusBadge.types.css) tints icon, pill and box together.
-// Only the hub and the agent exist on the hub today (docs/node-types.md); the
-// other types are a choice of look that this browser remembers, until the hub
-// knows node types (#164).
+// Node types come from the hub registry (GET /api/agents, #1014, NODE-3); while
+// the hub does not report one for an agent, the dashboard shows "not known" (UX-2).
 
-export type NodeTypeId = "hub" | "hub-backup" | "compute" | "generic" | "proxy" | "storage" | "dev-ai";
+export type NodeTypeId = "hub" | "hub-backup" | "compute" | "generic" | "proxy" | "storage" | "dev-ai" | "unknown";
 
 interface NodeTypeDef {
   id: NodeTypeId;
@@ -95,7 +94,9 @@ export const NODE_TYPES: readonly NodeTypeDef[] = [
   { id: "dev-ai", label: "nodes.type.devAi", draw: devAi },
 ];
 
-export const nodeTypeDef = (id: NodeTypeId): NodeTypeDef => NODE_TYPES.find((n) => n.id === id) ?? NODE_TYPES[3];
+const UNKNOWN_DEF: NodeTypeDef = { id: "unknown", label: "nodes.type.unknown", draw: generic };
+
+export const nodeTypeDef = (id: NodeTypeId): NodeTypeDef => NODE_TYPES.find((n) => n.id === id) ?? UNKNOWN_DEF;
 
 // NodeIcon draws the logo of a node type at a size in pixels.
 export function NodeIcon({ type, size = 24 }: { type: NodeTypeId; size?: number }) {
@@ -108,81 +109,48 @@ export function NodeIcon({ type, size = 24 }: { type: NodeTypeId; size?: number 
 
 // ---- the type a node shows ----
 
-const STORAGE_KEY = "regulus.nodeTypes";
-const CHANGED = "regulus:node-types";
+const LEGACY_STORAGE_KEY = "regulus.nodeTypes";
 
-const NO_TYPES: Record<string, NodeTypeId> = {};
+const isKnownTypeId = (v: unknown): v is Exclude<NodeTypeId, "unknown"> => NODE_TYPES.some((n) => n.id === v);
 
-const isTypeId = (v: unknown): v is NodeTypeId => NODE_TYPES.some((n) => n.id === v);
-
-function readOverrides(): Record<string, NodeTypeId> {
+// legacyNodeTypeProposal reads any pre-#1014 browser-local type once so an
+// administrator can be offered to save it into the hub registry.
+export function legacyNodeTypeProposal(agentId: string): Exclude<NodeTypeId, "unknown" | "hub" | "hub-backup"> | undefined {
   try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
-    if (!parsed || typeof parsed !== "object") return {};
-    return Object.fromEntries(Object.entries(parsed).filter((e): e is [string, NodeTypeId] => isTypeId(e[1])));
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(LEGACY_STORAGE_KEY) ?? "{}");
+    if (!parsed || typeof parsed !== "object") return undefined;
+    const v = (parsed as Record<string, unknown>)[agentId];
+    if (isKnownTypeId(v) && v !== "hub" && v !== "hub-backup") return v;
+    return undefined;
   } catch {
-    return {};
+    return undefined;
   }
 }
 
-// A snapshot must keep its identity until the data changes, or
-// useSyncExternalStore redraws forever.
-let cachedRaw: string | null | undefined;
-let cachedValue: Record<string, NodeTypeId> = NO_TYPES;
-
-function snapshot(): Record<string, NodeTypeId> {
-  let raw: string | null = null;
+export function clearLegacyNodeType(agentId: string) {
   try {
-    raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object" || !(agentId in parsed)) return;
+    delete parsed[agentId];
+    if (Object.keys(parsed).length === 0) window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    else window.localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(parsed));
   } catch {
-    // no storage
+    // ignore storage errors
   }
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cachedValue = readOverrides();
-  }
-  return cachedValue;
 }
 
-function subscribe(callback: () => void) {
-  window.addEventListener(CHANGED, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(CHANGED, callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-// setNodeType remembers, in this browser, which logo a node shows; "auto"
-// forgets the choice.
-export function setNodeType(agentId: string, type: NodeTypeId | "auto") {
-  const next = { ...readOverrides() };
-  if (type === "auto") delete next[agentId];
-  else next[agentId] = type;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    // not saved
-  }
-  window.dispatchEvent(new Event(CHANGED));
-}
-
-// naturalType is the type the hub's facts give: the hub is the hub, a
-// redundant hub is the secondary hub, every other server is a generic node.
-export function naturalType(agent: Pick<Agent, "id" | "role">): NodeTypeId {
+// naturalType returns the node type reported by the hub registry, or "unknown"
+// while the hub has not assigned one for an agent (NODE-3, UX-2).
+export function naturalType(agent: Pick<Agent, "id" | "role" | "node_type">): NodeTypeId {
+  if (isKnownTypeId(agent.node_type)) return agent.node_type;
   const role = agent.role ?? (agent.id === "local" ? "hub" : "agent");
   if (role === "hub") return "hub";
   if (role === "hub-redundant" || role === "redundant-hub") return "hub-backup";
-  return "generic";
+  return "unknown";
 }
 
-export function useNodeTypes(): (agent: Pick<Agent, "id" | "role">) => NodeTypeId {
-  const overrides = useSyncExternalStore(subscribe, snapshot, () => NO_TYPES);
-  return (agent) => {
-    const natural = naturalType(agent);
-    // The hub keeps its look: it is a fact, not a choice.
-    return natural === "hub" || natural === "hub-backup" ? natural : (overrides[agent.id] ?? natural);
-  };
+export function useNodeTypes(): (agent: Pick<Agent, "id" | "role" | "node_type">) => NodeTypeId {
+  return naturalType;
 }
-
-export const savedNodeType = (agentId: string): NodeTypeId | undefined => snapshot()[agentId];

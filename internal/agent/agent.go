@@ -570,9 +570,13 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 	// handoffSent is the public key of the handoff this connection has sent.
 	handoffSent := ""
 	// The outcomes of commit-confirmed changes that this session sends.
-	reverts := &reportSender{runner: a.managerReverts, send: func(ev *agentv1.ManagerRevertEvent) error {
-		return stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{ManagerRevert: ev}})
-	}}
+	reverts := &reportSender{
+		runner: a.managerReverts,
+		acked:  welcome.GetSupportsManagerRevertAck(),
+		send: func(ev *agentv1.ManagerRevertEvent) error {
+			return stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_ManagerRevert{ManagerRevert: ev}})
+		},
+	}
 	if a.managerReverts != nil {
 		reverts.settle = a.managerReverts.settle
 	}
@@ -684,6 +688,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		case <-reverts.due:
 			reverts.settled()
 		case msg := <-msgs:
+			if ack := msg.GetManagerRevertAck(); ack != nil {
+				reverts.ack(ack.GetSeq())
+			}
 			if rev := msg.GetRevocation(); rev != nil {
 				a.applyRevocations([]*agentv1.SignedDelegationRevocation{rev})
 			}

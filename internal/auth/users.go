@@ -248,3 +248,22 @@ func usernameForAudit(u string) string { return strings.ToLower(clip(strings.Tri
 func (s *Service) Record(ctx context.Context, actor, event, target, detail string) {
 	s.audit(ctx, actor, event, target, detail)
 }
+
+// RecordChecked adds an event to the audit log and reports whether persisting
+// the audit row succeeded (#1333).
+func (s *Service) RecordChecked(ctx context.Context, actor, event, target, detail string) error {
+	e := AuditEntry{
+		At:     s.now(),
+		Actor:  clip(actor, 64),
+		Event:  event,
+		Target: clip(target, 64),
+		Remote: clientFrom(ctx).Remote,
+		Detail: clip(detail, maxAuditDetail),
+	}
+	e.Code, e.Args = codeFrom(ctx)
+	if err := s.store.addAudit(ctx, e); err != nil {
+		s.log.Error("cannot record audit event", "event", event, "err", err)
+		return err
+	}
+	return nil
+}
