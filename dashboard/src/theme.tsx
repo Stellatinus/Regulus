@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { PREFS_THEME_EVENT, pushAccountPreferences } from "./prefsSync";
 
 // The colour theme of the dashboard: dark (the design, and the default), light,
 // or the system's choice. The choice is saved in this browser. The stylesheet
@@ -90,6 +91,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((next: Theme) => {
     setThemeState(next);
     keep(STORAGE_KEY, next);
+    pushAccountPreferences();
   }, []);
   // The two extra styles are dark: picking one while the mode is light makes the mode dark.
   const setStyle = useCallback(
@@ -97,12 +99,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setStyleState(next);
       keep(STYLE_KEY, next);
       if (next !== "regulus" && theme === "light") setTheme("dark");
+      else pushAccountPreferences();
     },
     [theme, setTheme],
   );
   const setDensity = useCallback((next: Density) => {
     setDensityState(next);
     keep(DENSITY_KEY, next);
+    pushAccountPreferences();
+  }, []);
+  useEffect(() => {
+    const sync = () => {
+      setThemeState(savedTheme());
+      setStyleState(savedStyle());
+      setDensityState(savedDensity());
+    };
+    window.addEventListener(PREFS_THEME_EVENT, sync);
+    return () => window.removeEventListener(PREFS_THEME_EVENT, sync);
   }, []);
   useEffect(() => applyTheme(theme, style, density), [theme, style, density]);
   const value = useMemo(() => ({ theme, setTheme, style, setStyle, density, setDensity }), [theme, setTheme, style, setStyle, density, setDensity]);

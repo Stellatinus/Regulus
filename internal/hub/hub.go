@@ -799,7 +799,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate, Doctor: h, NetSetup: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Preferences: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate, Doctor: h, NetSetup: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -1016,6 +1016,7 @@ type Deps struct {
 	DiskLayers    DiskLayerSource
 	DiskLifecycle DiskLifecycleSource
 	Layouts       LayoutStore
+	Preferences   PreferencesStore
 	// QuickCommands keeps each user's terminal quick commands; nil answers 404.
 	QuickCommands QuickCommandStore
 	Log           *slog.Logger
@@ -1179,6 +1180,7 @@ type route struct {
 // ones of the auth package. They must all be described in openapi.yaml.
 func apiRoutes(d Deps) []route {
 	h := layoutHandlers{layouts: d.Layouts, log: d.Log}
+	pr := preferencesHandlers{prefs: d.Preferences, log: d.Log}
 	qc := quickCommandHandlers{store: d.QuickCommands, log: d.Log}
 	f := fleetHandlers{fleet: d.Fleet, version: d.Version}
 	l := listenerHandlers{fleet: d.Fleet}
@@ -1326,6 +1328,8 @@ func apiRoutes(d Deps) []route {
 		{pattern: "DELETE /api/agents/{id}", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(f.revoke)))), needsAuth: true},
 		{pattern: "POST /api/agents/{id}/forget", handler: need(auth.PermServersForget, stepUp(auth.RequireJSON(http.HandlerFunc(f.forget)))), needsAuth: true},
 		{pattern: "POST /api/redundancy/pair", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(redundancyPairHandler(d.RedundancyPair)))), needsAuth: true},
+		{pattern: "GET /api/account/preferences", handler: http.HandlerFunc(pr.get), needsAuth: true},
+		{pattern: "PUT /api/account/preferences", handler: auth.RequireJSON(http.HandlerFunc(pr.put)), needsAuth: true},
 		{pattern: "GET /api/account/oob/link", handler: oobLinkStatusHandler(d.OOB), needsAuth: true},
 		{pattern: "POST /api/account/oob/link", handler: stepUp(auth.RequireJSON(oobLinkStartHandler(d.OOB))), needsAuth: true},
 		{pattern: "DELETE /api/account/oob/link", handler: stepUp(auth.RequireJSON(oobUnlinkHandler(d.OOB))), needsAuth: true},

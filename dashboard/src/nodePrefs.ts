@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { pushAccountPreferences } from "./prefsSync";
 import { DEFAULT_ESSENTIALS, METRIC_IDS, type MetricId, type MetricsMode } from "./telemetry";
 
 // What a person sees of node telemetry, kept in this browser (#614): whether
@@ -92,6 +93,7 @@ export function useTelemetryPref<P extends TelemetryPref>(pref: P): [Value[P], (
     (next: Value[P]) => {
       put(ownKey(pref), text(next));
       window.dispatchEvent(new Event(CHANGED));
+      pushAccountPreferences();
     },
     [pref],
   );
@@ -108,6 +110,7 @@ export function useTelemetryDefault<P extends TelemetryPref>(pref: P): [Value[P]
       put(defaultKey(pref), text(next));
       put(ownKey(pref), null);
       window.dispatchEvent(new Event(CHANGED));
+      pushAccountPreferences();
     },
     [pref],
   );

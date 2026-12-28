@@ -4758,6 +4758,48 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /api/account/preferences:
+    get:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Stored preferences of the signed-in account
+      responses:
+        "200":
+          description: The stored preferences, or `null` when none have been saved yet.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [preferences]
+                properties:
+                  preferences: { type: object, nullable: true }
+                  updated_at: { type: string, format: date-time }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    put:
+      x-regulus-permission: []
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      tags: [accounts]
+      summary: Save preferences of the signed-in account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [preferences]
+              properties:
+                preferences: { type: object }
+      responses:
+        "204":
+          description: Preferences saved.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "413":
+          description: Preferences payload exceeds 16 KiB.
   /api/account/oob/link:
     get:
       x-regulus-permission: []
