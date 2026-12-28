@@ -720,6 +720,8 @@ func (i *Installer) askUnified(ctx context.Context, req Request) (Result, error)
 			Version:   req.Version,
 			Source:    req.Source,
 			Reinstall: req.Reinstall,
+
+			DeleteData: req.DeleteData,
 		})
 		done <- callResult{resp: resp, err: err}
 	}()

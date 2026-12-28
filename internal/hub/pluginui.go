@@ -46,6 +46,7 @@ type pluginUI struct {
 	smart      SmartSource
 	smartAudit func(r *http.Request, target, detail string, kv ...string)
 	caller     PluginCaller
+	mediator   *pluginMediation
 	// auth is nil in tests that exercise the handlers alone: there is then no
 	// logged-in person to check.
 	auth *auth.Service
@@ -191,14 +192,17 @@ func (p pluginUI) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if perm := op.PluginPermission(u.Manifest.ID); !p.checkPluginPermission(w, r, u.Manifest, req.Op, perm) {
+		p.mediator.RecordCall(r.Context(), u.Manifest.ID, req.Op, false)
 		return
 	}
 	if p.auth != nil {
 		if user, ok := auth.UserFrom(r.Context()); !ok || !user.Can(op.Core) {
+			p.mediator.RecordCall(r.Context(), u.Manifest.ID, req.Op, false)
 			writeJSONErrorCode(w, http.StatusForbidden, "you do not have the permission "+op.Core, codePluginForbidden)
 			return
 		}
 	}
+	p.mediator.RecordCall(r.Context(), u.Manifest.ID, req.Op, true)
 	switch op.Name {
 	case "inventory.disks":
 		if p.disks == nil {

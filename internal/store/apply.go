@@ -135,7 +135,10 @@ type Applier struct {
 	Chown func(string) error
 	// RecordsDir, if set, stores per-plugin InstallRecords (#1126) so
 	// interrupted installs/removals can be finished cleanly.
-	RecordsDir         string
+	RecordsDir string
+	// GrantsDir, if set, holds the approved folder grants: removing a plugin
+	// removes its approval, so a later install asks again (ECO-4).
+	GrantsDir          string
 	SysusersDir        string
 	PluginStateBaseDir string
 	UserManager        plugin.UserManager
@@ -633,6 +636,11 @@ func (a *Applier) remove(req Request) (from string, aerr *applyError) {
 	if a.RecordsDir != "" {
 		if err := plugin.CleanRemoveFromRecord(a.RecordsDir, req.Plugin, req.DeleteData, a.UserManager); err != nil {
 			return from, failErr(CodeInternal, err, "cannot clean up install record")
+		}
+	}
+	if a.GrantsDir != "" {
+		if err := plugin.RemoveApprovedGrants(a.GrantsDir, req.Plugin); err != nil {
+			return from, failErr(CodeInternal, err, "cannot remove the folder approval")
 		}
 	}
 	return from, nil

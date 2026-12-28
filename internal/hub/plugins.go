@@ -20,6 +20,8 @@ import (
 type HubPlugins struct {
 	// Enabled is true when plugins_dir is set.
 	Enabled bool
+	// Isolation is the configured isolation mode ("systemd" or "none", #1129).
+	Isolation string
 	// Problem is why no plugin runs although Enabled (the directory cannot be
 	// read); empty otherwise.
 	Problem string
@@ -135,7 +137,7 @@ func (h *Hub) launchPlugins(ctx context.Context) (stop func()) {
 
 // HubPlugins returns the state of the hub's own plugins.
 func (h *Hub) HubPlugins() HubPlugins {
-	out := HubPlugins{Enabled: h.cfg.PluginsDir != "", Plugins: []plugin.Status{}}
+	out := HubPlugins{Enabled: h.cfg.PluginsDir != "", Isolation: h.cfg.Plugins.Isolation, Plugins: []plugin.Status{}}
 	r, _ := h.plugins.Load().(*pluginRunner)
 	if r == nil {
 		return out
@@ -175,9 +177,10 @@ type pluginJSON struct {
 }
 
 type hubPluginsJSON struct {
-	Enabled bool         `json:"enabled"`
-	Problem string       `json:"problem,omitempty"`
-	Plugins []pluginJSON `json:"plugins"`
+	Enabled   bool         `json:"enabled"`
+	Isolation string       `json:"isolation,omitempty"`
+	Problem   string       `json:"problem,omitempty"`
+	Plugins   []pluginJSON `json:"plugins"`
 }
 
 type pluginsJSON struct {
@@ -202,7 +205,7 @@ func pluginsHandler(src PluginSource) http.HandlerFunc {
 		out := pluginsJSON{Hub: hubPluginsJSON{Plugins: []pluginJSON{}}}
 		if src != nil {
 			hp := src.HubPlugins()
-			out.Hub.Enabled, out.Hub.Problem = hp.Enabled, hp.Problem
+			out.Hub.Enabled, out.Hub.Isolation, out.Hub.Problem = hp.Enabled, hp.Isolation, hp.Problem
 			for _, st := range hp.Plugins {
 				out.Hub.Plugins = append(out.Hub.Plugins, pluginJSON{
 					ID: st.ID, Version: st.Version, State: st.State, Restarts: st.Restarts,

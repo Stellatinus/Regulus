@@ -81,6 +81,8 @@ var tableClasses = map[string]TableClass{
 	"audit_log":                 ClassReplicated,
 	"dashboard_layouts":         ClassReplicated,
 	"account_preferences":       ClassReplicated,
+	"plugin_api_counters":       ClassReplicated,
+	"plugin_effects":            ClassReplicated,
 	"terminal_quick_commands":   ClassReplicated,
 	"disks":                     ClassReplicated,
 	"disk_metadata":             ClassReplicated,

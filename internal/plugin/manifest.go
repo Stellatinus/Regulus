@@ -107,6 +107,28 @@ type Manifest struct {
 	// NotifyChannel declares the notification channel kind and form fields
 	// provided by a plugin that advertises notify.channel@1 (#718).
 	NotifyChannel *NotifyChannelSpec `yaml:"notify_channel"`
+	// Limits declares optional systemd resource limits for the plugin unit (#1127).
+	Limits *LimitsSpec `yaml:"limits"`
+	// FolderGrants declares named host folder access requests that an
+	// administrator must approve before the plugin starts (#1127).
+	FolderGrants []FolderGrant `yaml:"folder_grants"`
+}
+
+// LimitsSpec declares optional systemd resource limits for a plugin (#1127).
+type LimitsSpec struct {
+	MemoryMax string `yaml:"memory_max" json:"memory_max,omitempty"`
+	CPUQuota  string `yaml:"cpu_quota" json:"cpu_quota,omitempty"`
+	TasksMax  int    `yaml:"tasks_max" json:"tasks_max,omitempty"`
+	IOWeight  int    `yaml:"io_weight" json:"io_weight,omitempty"`
+}
+
+// FolderGrant declares a named request for read-only or read-write access to
+// a host folder (#1127, ECO-4).
+type FolderGrant struct {
+	Name   string `yaml:"name" json:"name"`
+	Path   string `yaml:"path" json:"path"`
+	Mode   string `yaml:"mode" json:"mode"` // "ro" or "rw"
+	Reason Text   `yaml:"reason" json:"reason"`
 }
 
 // NotificationsSpec declares what notifications a plugin may publish through
@@ -427,6 +449,48 @@ func (m Manifest) Validate() error {
 		if err := m.NotifyChannel.validate(); err != nil {
 			return fmt.Errorf("notify_channel: %w", err)
 		}
+	}
+	if m.Limits != nil {
+		if err := m.Limits.validate(); err != nil {
+			return fmt.Errorf("limits: %w", err)
+		}
+	}
+	seenGrants := map[string]bool{}
+	for _, g := range m.FolderGrants {
+		if !idRE.MatchString(g.Name) {
+			return fmt.Errorf("folder_grants: name %q must be 2 to 40 lower-case letters, digits and hyphens", g.Name)
+		}
+		if seenGrants[g.Name] {
+			return fmt.Errorf("folder_grants: %q is listed twice", g.Name)
+		}
+		seenGrants[g.Name] = true
+		if err := ValidateGrantPath(g.Path); err != nil {
+			return fmt.Errorf("folder_grants %q: %w", g.Name, err)
+		}
+		if g.Mode != "ro" && g.Mode != "rw" {
+			return fmt.Errorf("folder_grants %q: mode %q must be ro or rw", g.Name, g.Mode)
+		}
+		if strings.TrimSpace(g.Reason.EN) == "" {
+			return fmt.Errorf("folder_grants %q: reason.en is required", g.Name)
+		}
+	}
+	return nil
+}
+
+var cpuQuotaRE = regexp.MustCompile(`^[1-9][0-9]*%$`)
+
+func (l *LimitsSpec) validate() error {
+	if l.MemoryMax != "" && !ValidMemoryLimit(l.MemoryMax) {
+		return fmt.Errorf("memory_max %q must be a positive size with unit K, M or G (for example 256M)", l.MemoryMax)
+	}
+	if l.CPUQuota != "" && !cpuQuotaRE.MatchString(l.CPUQuota) {
+		return fmt.Errorf("cpu_quota %q must be a positive percentage (for example 100%%)", l.CPUQuota)
+	}
+	if l.TasksMax < 0 {
+		return fmt.Errorf("tasks_max %d must not be negative", l.TasksMax)
+	}
+	if l.IOWeight < 0 || l.IOWeight > 10000 {
+		return fmt.Errorf("io_weight %d must be between 1 and 10000 (or 0 for default)", l.IOWeight)
 	}
 	return nil
 }

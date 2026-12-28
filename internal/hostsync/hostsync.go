@@ -32,6 +32,9 @@ type Options struct {
 	// PluginsDir is the plugins directory the store's helper writes (root
 	// owned); it is also the value given to plugins_dir.
 	PluginsDir string
+	// AdoptPlugins, when set, adopts existing plugins without an install
+	// record during host-sync (#1129).
+	AdoptPlugins func(pluginsDir string) ([]string, error)
 	// EnvFile is the hub's environment file (EnvironmentFile of the service).
 	EnvFile string
 	// ConfigFile is the hub's configuration file, read only to see whether
@@ -427,6 +430,16 @@ func syncPlugins(ctx context.Context, o Options, sc scope, note func(string, ...
 			fail(rerr)
 		} else {
 			note("restarted %s to read plugins_dir", hubService)
+		}
+	}
+
+	if sc.all && o.AdoptPlugins != nil && o.PluginsDir != "" {
+		notes, err := o.AdoptPlugins(o.PluginsDir)
+		if err != nil {
+			fail(err)
+		}
+		for _, n := range notes {
+			note("%s", n)
 		}
 	}
 }

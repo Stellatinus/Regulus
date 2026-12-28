@@ -113,6 +113,19 @@ Permissions in the manifest are a **request**. They will become permissions that
 - `pure_hub_allowed` (boolean, default `false`): declares that the plugin is a core infrastructure module eligible to run on a [pure hub](../decisions/redundancy/degraded/0111-agent-without-hub-and-workloads-on-hubs.md). It is a request, not a grant: on a pure hub an administrator must still approve the plugin per hub before it can be installed or started (ECO-4).
 - `memory_limit` (optional string, e.g. `128M`, `1G`): declares the memory ceiling enforced for the plugin on a pure hub via the unified root helper (`MemoryMax=`). Must be a positive integer followed by `K`, `M`, or `G`.
 
+### Resource limits (`limits`) and folder grants (`folder_grants`)
+
+- `limits` (optional object): declares systemd resource ceilings for the plugin unit, with safe defaults (`256M` memory, `100%` CPU, `64` tasks, `100` I/O weight) applied when omitted:
+  - `memory_max` (string, e.g. `256M`, `1G`): `MemoryMax=`.
+  - `cpu_quota` (string, e.g. `100%`, `50%`): `CPUQuota=`.
+  - `tasks_max` (integer >= 0): `TasksMax=`.
+  - `io_weight` (integer 1..10000): `IOWeight=`.
+- `folder_grants` (optional list): named requests for host folder access (`ReadOnlyPaths=` / `ReadWritePaths=`), which an administrator must explicitly approve before the plugin starts (ECO-4):
+  - `name` (required string): 2 to 40 lower-case letters, digits, or hyphens, unique within the plugin.
+  - `path` (required absolute path): forbidden host paths (`/var/lib/regulus`, `/etc/regulus`, `/proc`, `/sys`, `/dev`, `/boot`, `/run/docker.sock`, `/var/run/docker.sock`, and the other `/var/lib/regulus-*` folders) are always refused, and so is a folder that contains one of them (`/`, `/var`, `/etc`, `/run`). Spaces, control characters, quotes, backslashes and `%` are refused too.
+  - `mode` (required string): `ro` (read-only) or `rw` (read-write).
+  - `reason` (required bilingual text with `en` required): shown to the administrator before approval.
+
 ### The agent component
 
 Plugins run on hubs only ([ECO-2](../principles.md), #496, #566), so `components.agent` is never started. What the validator does depends on whether the manifest is new (decision of 2026-12-16, #1060, [file](../decisions/ecosystem/plugins/1060-plugin-manifest-agent-component-refused-when-new.md)):

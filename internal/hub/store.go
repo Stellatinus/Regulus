@@ -27,6 +27,10 @@ type StoreInstaller interface {
 	Remove(ctx context.Context, by, id string) (store.Outcome, error)
 }
 
+type storeDataRemover interface {
+	RemoveWithOptions(ctx context.Context, by, id string, deleteData bool) (store.Outcome, error)
+}
+
 // storeRepairer is what an installer that can repair a plugin adds to
 // StoreInstaller (*store.Installer does, #573); separate, like
 // storeProgressSource, so a stand-in installer need not implement it.
@@ -444,13 +448,38 @@ func storeUpdateHandler(in StoreInstaller) http.HandlerFunc {
 }
 
 // storeRemoveHandler serves DELETE /api/store/plugins/{id}.
+// State data is kept by default; delete_data=true requires confirm=<id> (ECO-5, SEC-4, #1126).
 func storeRemoveHandler(in StoreInstaller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if in == nil {
 			noInstaller(w)
 			return
 		}
-		out, err := in.Remove(r.Context(), storeActor(r), r.PathValue("id"))
+		id := r.PathValue("id")
+		del := false
+		if v := r.URL.Query().Get("delete_data"); v != "" {
+			if v != "true" && v != "false" {
+				writeJSONErrorCode(w, http.StatusBadRequest, "delete_data must be true or false", codeInvalidJSON)
+				return
+			}
+			del = v == "true"
+		}
+		if del {
+			if r.URL.Query().Get("confirm") != id {
+				writeJSONErrorCode(w, http.StatusBadRequest, "confirm=<plugin id> is required to delete plugin data", "confirm_required")
+				return
+			}
+			if dr, ok := in.(storeDataRemover); ok {
+				out, err := dr.RemoveWithOptions(r.Context(), storeActor(r), id, true)
+				if err != nil {
+					writeStoreError(w, err)
+					return
+				}
+				writeJSONBody(w, http.StatusOK, out)
+				return
+			}
+		}
+		out, err := in.Remove(r.Context(), storeActor(r), id)
 		if err != nil {
 			writeStoreError(w, err)
 			return

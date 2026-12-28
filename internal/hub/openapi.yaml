@@ -3127,6 +3127,93 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { description: "Unknown plugin or operation.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/plugins/{id}/mediation:
+    get:
+      x-regulus-permission: [plugins.manage]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [plugins]
+      summary: Host API call counters and external effect records for a plugin (#1128)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Mediation counters and effect records.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/plugins/{id}/effects/{effectId}/undo:
+    post:
+      x-regulus-permission: [plugins.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [plugins]
+      summary: Undo an invertible external effect created by a plugin (#1128)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: effectId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: Effect undone.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/plugins/{id}/grants:
+    get:
+      x-regulus-permission: [plugins.manage]
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      tags: [plugins]
+      summary: Folder grants and resource limits requested and approved for a plugin (#1127)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Requested and approved grants.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/plugins/{id}/grants/approve:
+    post:
+      x-regulus-permission: [plugins.manage]
+      x-regulus-step-up: true
+      x-regulus-tokens: false
+      tags: [plugins]
+      summary: Approve folder grants requested by an installed plugin (#1127)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grants: { type: array, items: { type: string } }
+      responses:
+        "200":
+          description: Grants approved.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/apps:
     get:
       x-regulus-permission:

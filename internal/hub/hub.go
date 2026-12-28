@@ -799,7 +799,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Preferences: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate, Doctor: h, NetSetup: h}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, Preferences: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, PluginMediationDB: h.db, PluginGrantsDir: plugin.DefaultGrantsDir, PluginHelperSock: roothelper.DefaultSocketPath, PluginReload: h.ReloadPlugins, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate, Doctor: h, NetSetup: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -1065,8 +1065,12 @@ type Deps struct {
 	Plugins PluginSource
 	// PluginsDir is the plugins directory the dashboard's plugin pages are read
 	// from (GET /api/plugins/ui, the pages and the bridge). Empty: none.
-	PluginsDir   string
-	PluginCaller PluginCaller
+	PluginsDir        string
+	PluginCaller      PluginCaller
+	PluginMediationDB *sql.DB
+	PluginGrantsDir   string
+	PluginHelperSock  string
+	PluginReload      func()
 	// PureHub enforces pure-hub workload and plugin restrictions (#1076).
 	PureHub PureHubPolicy
 	// Store reads the plugin store's sources (GET /api/store). May be nil: the
@@ -1190,7 +1194,15 @@ func apiRoutes(d Deps) []route {
 	al := alertHandlers{alerts: d.Alerts, auth: d.Auth}
 	ch := &channelHandlers{channels: d.Channels, tester: d.ChannelTester, auth: d.Auth, log: d.Log}
 	bk := &backupHandlers{backup: d.Backup, auth: d.Auth, log: d.Log}
-	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, diskLayers: d.DiskLayers, smart: d.Smart, smartAudit: smartAudit(d.Auth), caller: d.PluginCaller, auth: d.Auth}
+	pm := &pluginMediation{
+		db:         d.PluginMediationDB,
+		auth:       d.Auth,
+		pluginsDir: d.PluginsDir,
+		grantsDir:  d.PluginGrantsDir,
+		helperSock: d.PluginHelperSock,
+		reload:     d.PluginReload,
+	}
+	pui := pluginUI{dir: d.PluginsDir, disks: d.Disks, diskLayers: d.DiskLayers, smart: d.Smart, smartAudit: smartAudit(d.Auth), caller: d.PluginCaller, mediator: pm, auth: d.Auth}
 	dl := diskLifecycleRoutes{src: d.DiskLifecycle, audit: d.Auth}
 	term := terminalRoutes{t: d.Terminal}
 	pw := powerRoutes{p: d.Power}
@@ -1316,6 +1328,10 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/plugins/{id}/ui", handler: http.HandlerFunc(pui.page)},
 		{pattern: "GET /api/plugins/{id}/module", handler: http.HandlerFunc(pui.module)},
 		{pattern: "POST /api/plugins/{id}/call", handler: auth.RequireJSON(http.HandlerFunc(pui.call))},
+		{pattern: "GET /api/plugins/{id}/mediation", handler: need(auth.PermPluginsManage, http.HandlerFunc(pm.mediationHandler))},
+		{pattern: "POST /api/plugins/{id}/effects/{effectId}/undo", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(http.HandlerFunc(pm.undoEffectHandler))))},
+		{pattern: "GET /api/plugins/{id}/grants", handler: need(auth.PermPluginsManage, http.HandlerFunc(pm.grantsGetHandler))},
+		{pattern: "POST /api/plugins/{id}/grants/approve", handler: need(auth.PermPluginsManage, stepUp(auth.RequireJSON(http.HandlerFunc(pm.grantsApproveHandler))))},
 		{pattern: "GET /api/stream", handler: need(auth.PermServersRead, auth.RefuseTokens(streamHandler(d.Agents, stillAllowed(d.Auth, auth.PermServersRead), d.Stats)))},
 		{pattern: "GET /api/agents/listener", handler: need(auth.PermServersRead, http.HandlerFunc(l.get)), needsAuth: true},
 		{pattern: "PUT /api/agents/listener", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(l.put)))), needsAuth: true},

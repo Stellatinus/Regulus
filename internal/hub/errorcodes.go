@@ -145,6 +145,8 @@ func allErrorCodes() []string {
 		codePlannedSwitchUnavailable, codePlannedSwitchRefused, codePlannedSwitchWipeRefused,
 		codeFenced,
 		codeNetSetupUnavailable, codeDoctorUnavailable,
+		"invalid_plugin_id", "effect_not_found", "effect_not_invertible", "inverse_failed", "confirm_required",
+		"helper_unavailable", "grants_invalid",
 	}
 	codes = append(codes, backupKeptCodes()...)
 	codes = append(codes, migrationCodes()...)

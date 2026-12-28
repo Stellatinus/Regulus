@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
+  approvePluginGrants,
   can,
+  fetchPluginGrants,
+  fetchPluginMediation,
   fetchPlugins,
   fetchStoreProgress,
   notifyPluginsChanged,
   removeStorePlugin,
+  undoPluginEffect,
+  type PluginGrantsInfo,
+  type PluginMediation,
   type StoreProgress,
   type PluginsStatus,
   type PluginStatus,
 } from "./api";
 import { formatAgo, formatBytes } from "./format";
-import { useT, type MessageKey } from "./i18n";
+import { useLanguage, useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
@@ -111,6 +117,11 @@ export function PluginsPage() {
       {state.kind === "error" && (
         <Notice kind="error">{t("plugins.loadError", { message: state.message })}</Notice>
       )}
+      {state.kind === "ready" && state.data.hub.isolation === "none" && (
+        <Notice kind="error" box as="p">
+          {t("plugins.isolation.noneWarning")}
+        </Notice>
+      )}
       {state.kind === "ready" &&
         (!state.data.hub.enabled ? (
           <p>{t("plugins.hub.off")}</p>
@@ -137,6 +148,7 @@ export function PluginsPage() {
 function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[]; canManage: boolean; onRemoved: () => void }) {
   const t = useT();
   const [asking, setAsking] = useState<PluginStatus | null>(null);
+  const [inspecting, setInspecting] = useState<PluginStatus | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [progress, setProgress] = useState<StoreProgress | null>(null);
   const [notice, setNotice] = useState<{ kind: "done" | "error"; text: string } | null>(null);
@@ -187,7 +199,8 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
           {notice.text}
         </Notice>
       )}
-      <PluginGrid plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} />
+      <PluginGrid plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} onInspect={setInspecting} />
+      {inspecting && <PluginActivityDialog plugin={inspecting} onClose={() => setInspecting(null)} />}
       {asking && (
         <Dialog
           title={t("store.confirmRemove.title", { name: asking.id })}
@@ -205,7 +218,115 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
   );
 }
 
-function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: PluginStatus[]; canManage: boolean; busy: boolean; onAskRemove: (p: PluginStatus) => void }) {
+function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClose: () => void }) {
+  const t = useT();
+  const { lang } = useLanguage();
+  const [mediation, setMediation] = useState<PluginMediation | null>(null);
+  const [grants, setGrants] = useState<PluginGrantsInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    const c = new AbortController();
+    void fetchPluginMediation(plugin.id, c.signal).then(setMediation, () => undefined);
+    void fetchPluginGrants(plugin.id, c.signal).then(setGrants, () => undefined);
+    return () => c.abort();
+  };
+
+  useEffect(load, [plugin.id]);
+
+  const undo = async (effectId: string) => {
+    setBusy(true);
+    try {
+      await undoPluginEffect(plugin.id, effectId);
+      const m = await fetchPluginMediation(plugin.id);
+      setMediation(m);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approve = async () => {
+    setBusy(true);
+    try {
+      await approvePluginGrants(plugin.id);
+      const g = await fetchPluginGrants(plugin.id);
+      setGrants(g);
+      notifyPluginsChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog title={t("plugins.activity.title", { name: plugin.id })} onClose={onClose} cancelLabel={t("plugins.activity.close")}>
+      <Text as="h3">{t("plugins.activity.countersTitle")}</Text>
+      {!mediation || mediation.counters.length === 0 ? (
+        <Text as="p" tone="muted">{t("plugins.activity.noCounters")}</Text>
+      ) : (
+        <ul>
+          {mediation.counters.map((c) => (
+            <li key={c.op}>
+              <Text mono>{c.op}</Text>{" "}
+              <Text tone="muted">{t("plugins.activity.callsCount", { calls: c.calls, denied: c.denied })}</Text>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Text as="h3">{t("plugins.activity.effectsTitle")}</Text>
+      {!mediation || mediation.effects.length === 0 ? (
+        <Text as="p" tone="muted">{t("plugins.activity.noEffects")}</Text>
+      ) : (
+        <ul>
+          {mediation.effects.map((e) => (
+            <li key={e.id}>
+              <Text mono>{e.op}</Text> <Text mono tone="muted">{e.target_id}</Text>{" "}
+              {e.inverse_op && (
+                <Button disabled={busy} onClick={() => void undo(e.id)}>
+                  {t("plugins.activity.undo")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Text as="h3">{t("plugins.grants.title")}</Text>
+      {!grants || grants.requested.length === 0 ? (
+        <Text as="p" tone="muted">{t("plugins.grants.none")}</Text>
+      ) : (
+        <>
+          {grants.pending_approval && <Notice kind="warn" box as="p">{t("plugins.grants.pending")}</Notice>}
+          <ul>
+            {grants.requested.map((g) => (
+              <li key={g.name}>
+                <Text mono>{g.name}</Text> ({g.mode}) <Text mono tone="muted">{g.path}</Text>
+                <Text as="p" tone="muted">{(lang === "it" && g.reason.it) || g.reason.en}</Text>
+              </li>
+            ))}
+          </ul>
+          {grants.pending_approval && (
+            <Button disabled={busy} onClick={() => void approve()}>
+              {t("plugins.grants.approve")}
+            </Button>
+          )}
+        </>
+      )}
+    </Dialog>
+  );
+}
+
+function PluginGrid({
+  plugins,
+  canManage,
+  busy,
+  onAskRemove,
+  onInspect,
+}: {
+  plugins: PluginStatus[];
+  canManage: boolean;
+  busy: boolean;
+  onAskRemove: (p: PluginStatus) => void;
+  onInspect: (p: PluginStatus) => void;
+}) {
   const t = useT();
   return (
     <CardGrid>
@@ -240,6 +361,9 @@ function PluginGrid({ plugins, canManage, busy, onAskRemove }: { plugins: Plugin
             {hint && <Hint>{hint}</Hint>}
             {canManage && (
               <DialogActions>
+                <Button disabled={busy} onClick={() => onInspect(p)}>
+                  {t("plugins.activity.button")}
+                </Button>
                 <Button className="install-btn danger-ghost" disabled={busy} aria-label={`${t("store.remove")}: ${p.id}`} onClick={() => onAskRemove(p)}>
                   {t("store.remove")}
                 </Button>
