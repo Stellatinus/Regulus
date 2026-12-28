@@ -15,12 +15,10 @@ import (
 	"github.com/CodexCircle/Regulus/internal/protocol"
 )
 
-// The outcomes of commit-confirmed changes wait on disk until the hub has
-// them (#1312). The protocol has no acknowledgement for them, so the evidence
-// is the connection: a report is forgotten only once the session it was sent
-// on is still up after reportSettle, longer than the keepalive takes to give
-// up on a hub that no longer answers. Otherwise it is sent again, so the hub
-// can get one twice, never zero times because of a restart or a lost link.
+// The outcomes of commit-confirmed changes wait on disk until the hub
+// acknowledges them (#1333). When connected to an older hub that does not
+// set Welcome.supports_manager_revert_ack, the evidence falls back to the
+// connection outliving reportSettle (#1312).
 const (
 	reportSettle = protocol.KeepaliveTime + protocol.KeepaliveTimeout + 5*time.Second
 	// reportsFile is in a directory of its own: the pending store reads every
@@ -40,7 +38,13 @@ type revertReport struct {
 }
 
 func (r revertReport) event() *agentv1.ManagerRevertEvent {
-	return &agentv1.ManagerRevertEvent{Manager: r.Manager, ChangeId: r.ChangeID, Outcome: r.Outcome, Error: r.Error}
+	return &agentv1.ManagerRevertEvent{
+		Manager:  r.Manager,
+		ChangeId: r.ChangeID,
+		Outcome:  r.Outcome,
+		Error:    r.Error,
+		Seq:      r.Seq,
+	}
 }
 
 func (r *ManagerRevertRunner) reportsPath() string {
@@ -152,13 +156,15 @@ func (r *ManagerRevertRunner) delivered(seqs []uint64) {
 }
 
 // reportSender sends the pending reports of one session and forgets them when
-// the session has outlived them by settle. The session loop owns it.
+// the hub acknowledges them (acked=true, #1333) or, against an older hub, when
+// the session has outlived them by settle (#1312). The session loop owns it.
 type reportSender struct {
 	runner *ManagerRevertRunner
 	send   func(*agentv1.ManagerRevertEvent) error
 	settle time.Duration
+	acked  bool
 	sent   map[uint64]time.Time
-	// due fires when the oldest sent report can be forgotten.
+	// due fires when the oldest sent report can be forgotten (acked=false only).
 	due <-chan time.Time
 }
 
@@ -183,8 +189,24 @@ func (s *reportSender) flush() error {
 	return nil
 }
 
+// ack forgets the report with seq when the hub has acknowledged it (#1333).
+func (s *reportSender) ack(seq uint64) {
+	if s.runner == nil || seq == 0 {
+		return
+	}
+	if _, ok := s.sent[seq]; !ok {
+		return
+	}
+	s.runner.delivered([]uint64{seq})
+	delete(s.sent, seq)
+}
+
 // settled forgets the reports that were sent settle ago or longer.
 func (s *reportSender) settled() {
+	if s.acked {
+		s.due = nil
+		return
+	}
 	var done []uint64
 	for seq, at := range s.sent {
 		if time.Since(at) >= s.settle {
@@ -202,7 +224,7 @@ func (s *reportSender) settled() {
 }
 
 func (s *reportSender) arm() {
-	if s.due != nil || len(s.sent) == 0 {
+	if s.acked || s.due != nil || len(s.sent) == 0 {
 		return
 	}
 	var oldest time.Time

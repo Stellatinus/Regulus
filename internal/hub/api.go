@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -10,8 +11,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/fleet"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -51,7 +54,10 @@ type agentJSON struct {
 	// hub's own server (the built-in agent) and "agent" for every other one.
 	// Node types such as a redundant hub will refine it later; a client must
 	// show an unknown value as it is.
-	Role             string     `json:"role"`
+	Role string `json:"role"`
+	// NodeType is the node type from the hub's registry (#1014, NODE-3);
+	// absent when not yet assigned for an agent.
+	NodeType         string     `json:"node_type,omitempty"`
 	Version          string     `json:"version"`
 	Status           string     `json:"status"`
 	Hostname         string     `json:"hostname,omitempty"`
@@ -224,6 +230,26 @@ type registrySource interface {
 	Registry(ctx context.Context) ([]fleet.Agent, error)
 }
 
+// nodeTypeSource is implemented by sources that know node types from the hub
+// registry (#1014, NODE-3).
+type nodeTypeSource interface {
+	NodeTypes(ctx context.Context) (map[string]string, error)
+}
+
+func (j *agentJSON) withNodeType(nodeRole string, types map[string]string) {
+	if j.Role == roleHub {
+		j.NodeType = "hub"
+		return
+	}
+	if nodeRole == string(noderole.RoleHubRedundant) {
+		j.NodeType = "hub-backup"
+		return
+	}
+	if nt := types[j.ID]; nt != "" {
+		j.NodeType = nt
+	}
+}
+
 // agentsHandler serves the agents as a JSON array, ordered by id: the
 // connected ones, or with ?all=true every enrolled agent too, with the status
 // "offline" or "revoked" for those that are not connected.
@@ -243,6 +269,14 @@ func agentsHandler(src AgentSource) http.HandlerFunc {
 			for _, e := range enrolled {
 				names[e.ID] = e
 			}
+			var types map[string]string
+			if nts, ok := src.(nodeTypeSource); ok {
+				var err error
+				if types, err = nts.NodeTypes(r.Context()); err != nil {
+					writeInternal(w)
+					return
+				}
+			}
 
 			now := time.Now()
 			staleAfter := src.StaleAfter()
@@ -251,6 +285,7 @@ func agentsHandler(src AgentSource) http.HandlerFunc {
 				j := toAgentJSON(a, now, staleAfter)
 				j.withRegistry(names[a.ID])
 				j.withPlanned(src)
+				j.withNodeType(a.NodeRole, types)
 				agents = append(agents, j)
 				seen[a.ID] = true
 			}
@@ -259,6 +294,7 @@ func agentsHandler(src AgentSource) http.HandlerFunc {
 					if !seen[e.ID] {
 						j := offlineJSON(e, src)
 						j.withPlanned(src)
+						j.withNodeType("", types)
 						agents = append(agents, j)
 					}
 				}
@@ -590,6 +626,14 @@ func agentGetHandler(src AgentSource) http.HandlerFunc {
 					return
 				}
 			}
+			var types map[string]string
+			if nts, ok := src.(nodeTypeSource); ok {
+				var err error
+				if types, err = nts.NodeTypes(r.Context()); err != nil {
+					writeInternal(w)
+					return
+				}
+			}
 			now, staleAfter := time.Now(), src.StaleAfter()
 			for _, a := range src.Agents() {
 				if a.ID == id {
@@ -600,6 +644,7 @@ func agentGetHandler(src AgentSource) http.HandlerFunc {
 						}
 					}
 					j.withPlanned(src)
+					j.withNodeType(a.NodeRole, types)
 					writeJSONBody(w, http.StatusOK, j)
 					return
 				}
@@ -608,12 +653,78 @@ func agentGetHandler(src AgentSource) http.HandlerFunc {
 				if e.ID == id {
 					j := offlineJSON(e, src)
 					j.withPlanned(src)
+					j.withNodeType("", types)
 					writeJSONBody(w, http.StatusOK, j)
 					return
 				}
 			}
 		}
 		writeJSONErrorCode(w, http.StatusNotFound, "unknown agent", codeAgentNotFound)
+	}
+}
+
+type nodeTypeSetter interface {
+	SetNodeType(ctx context.Context, nodeID, nodeType string) error
+}
+
+// agentNodeTypeHandler updates a node's type in the hub registry (#1014, NODE-3).
+func agentNodeTypeHandler(src AgentSource, audit *auth.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		setter, ok := src.(nodeTypeSetter)
+		if !ok {
+			writeJSONError(w, http.StatusNotImplemented, "node types are not available")
+			return
+		}
+		id := r.PathValue("id")
+		var req struct {
+			NodeType string `json:"node_type"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid JSON")
+			return
+		}
+		if !isValidNodeType(req.NodeType) {
+			writeJSONError(w, http.StatusBadRequest, "unknown node type")
+			return
+		}
+		found := id == BuiltinAgentID
+		if !found {
+			for _, a := range src.Agents() {
+				if a.ID == id {
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			if reg, ok := src.(registrySource); ok {
+				if enrolled, err := reg.Registry(r.Context()); err == nil {
+					for _, e := range enrolled {
+						if e.ID == id {
+							found = true
+							break
+						}
+					}
+				}
+			}
+		}
+		if !found {
+			writeJSONErrorCode(w, http.StatusNotFound, "unknown agent", codeAgentNotFound)
+			return
+		}
+		if err := setter.SetNodeType(r.Context(), id, req.NodeType); err != nil {
+			if errors.Is(err, errNodeTypeFixed) {
+				writeJSONError(w, http.StatusConflict, err.Error())
+				return
+			}
+			writeInternal(w)
+			return
+		}
+		if audit != nil {
+			by, _ := auth.UserFrom(r.Context())
+			audit.Record(r.Context(), by.Username, "agent_node_type", id, "node_type")
+		}
+		writeJSONBody(w, http.StatusOK, map[string]string{"id": id, "node_type": req.NodeType})
 	}
 }
 

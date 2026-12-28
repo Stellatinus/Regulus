@@ -94,7 +94,7 @@ func pluginDir(t *testing.T, root, id, mode string, roles ...string) {
 		t.Fatal(err)
 	}
 	if len(roles) == 0 {
-		roles = []string{RoleAgent}
+		roles = []string{RoleHub}
 	}
 	var comps strings.Builder
 	for _, r := range roles {
@@ -117,7 +117,7 @@ func startSupervisor(t *testing.T, root string, mutate ...func(*Supervisor)) *ru
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(run) })
 	s := &Supervisor{
-		Dir: root, RunDir: run, DataDir: t.TempDir(), Role: RoleAgent, CoreVersion: "0.3.0",
+		Dir: root, RunDir: run, DataDir: t.TempDir(), Role: RoleHub, CoreVersion: "0.3.0",
 		Isolation:    "none",
 		Log:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 		StartTimeout: 5 * time.Second, HealthEvery: 50 * time.Millisecond, HealthTimeout: time.Second,
@@ -261,12 +261,12 @@ func zombie(pid int) bool {
 
 func TestOnlyTheComponentOfTheRoleIsStarted(t *testing.T) {
 	root := t.TempDir()
-	pluginDir(t, root, "hub-only", "ok", RoleHub)
-	pluginDir(t, root, "both", "ok", RoleAgent, RoleHub)
+	pluginDir(t, root, "agent-only", "ok", "agent")
+	pluginDir(t, root, "both", "ok", "agent", RoleHub)
 	rs := startSupervisor(t, root)
-	waitFor(t, "the agent component", func() bool { return rs.state("both").State == StateRunning })
-	if st := rs.state("hub-only"); st.ID != "" {
-		t.Errorf("a hub-only plugin was started on an agent: %+v", st)
+	waitFor(t, "the hub component", func() bool { return rs.state("both").State == StateRunning })
+	if st := rs.state("agent-only"); st.ID != "" {
+		t.Errorf("an agent-only plugin was started on a hub: %+v", st)
 	}
 }
 
@@ -292,7 +292,7 @@ func TestAPluginThatIsOnlyAPageIsListedAsLoaded(t *testing.T) {
 func TestAnIncompatiblePluginIsNeverStarted(t *testing.T) {
 	root := t.TempDir()
 	pluginDir(t, root, "future", "ok")
-	writeManifest(t, filepath.Join(root, "future"), "id: future\nversion: 0.1.0\nname: F\napi: 1\nrequires: \">=9.0.0\"\ncomponents:\n  agent:\n    command: bin/run\n")
+	writeManifest(t, filepath.Join(root, "future"), "id: future\nversion: 0.1.0\nname: F\napi: 1\nrequires: \">=9.0.0\"\ncomponents:\n  hub:\n    command: bin/run\n")
 	rs := startSupervisor(t, root)
 	waitFor(t, "the status", func() bool { return rs.state("future").State == StateIncompatible })
 	if st := rs.state("future"); st.PID != 0 || !strings.Contains(st.LastError, "needs Regulus") {

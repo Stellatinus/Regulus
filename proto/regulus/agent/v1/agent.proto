@@ -559,7 +559,14 @@ message HubMessage {
     Command command = 3;
     SignedHubAnnouncement announcement = 4;
     SignedDelegationRevocation revocation = 5;
+    ManagerRevertAck manager_revert_ack = 6;
   }
+}
+
+// ManagerRevertAck confirms that the hub received and recorded a
+// ManagerRevertEvent with the matching seq (#1333).
+message ManagerRevertAck {
+  uint64 seq = 1;
 }
 
 // SignedHubAnnouncement carries a hub-signed statement announcing a hub
@@ -698,6 +705,8 @@ message Welcome {
   SignedHubAnnouncement announcement = 36;
   // Confirmed manager backends per manager id from the hub database (#1300).
   map<string, string> confirmed_backends = 37;
+  // True when the hub sends ManagerRevertAck for ManagerRevertEvent with seq > 0 (#1333).
+  bool supports_manager_revert_ack = 38;
 }
 
 // HubEndpoint identifies one hub in the ordered cluster hub list. It carries
@@ -822,6 +831,8 @@ message ManagerRevertEvent {
   string change_id = 2;
   string outcome = 3; // "confirmed", "reverted_manual", "reverted_timeout", "revert_failed"
   string error = 4;
+  // Non-zero sequence number for ManagerRevertAck (#1333).
+  uint64 seq = 5;
 }
 
 // OsReleaseState says whether the node can check for a newer release of its
