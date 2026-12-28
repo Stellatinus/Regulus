@@ -2,7 +2,7 @@ Regulus agent v0.3.0  ● the agent is not running
 
  1 Status   2 Logs
 ────────────────────────────────────────────────────────────────────────────────────────────────────
- Role             agent
+ Role             not known
  Service          regulus-agent: inactive
  Version          v0.3.0
  Hub              hub.example:8443

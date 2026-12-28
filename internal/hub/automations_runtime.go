@@ -210,9 +210,16 @@ func (a hubAutomationActions) RunNodeUpdates(ctx context.Context, nodeIDs []stri
 		}
 	}
 	// Enabling, with its step-up, is the administrator's yes. The other checks
-	// of an upgrade by hand apply, fresh package lists included.
-	_, err := a.h.StartAptApply(ctx, "automation", AptApplyOptions{Agents: nodeIDs, Scope: AptScopeAll, Confirm: true, fromAutomation: true})
+	// of an upgrade by hand apply; stale package lists are refreshed first (#1298).
+	opts := AptApplyOptions{Agents: nodeIDs, Scope: AptScopeAll, Confirm: true, fromAutomation: true}
+	_, err := a.h.StartAptApply(ctx, "automation", opts)
 	var stale *AptRefreshError
+	if errors.As(err, &stale) {
+		if rerr := a.h.RefreshAndWaitApt(ctx, "automation", stale.Servers); rerr != nil {
+			return "apt_lists_stale", rerr
+		}
+		_, err = a.h.StartAptApply(ctx, "automation", opts)
+	}
 	switch {
 	case errors.Is(err, ErrAptNothing):
 		return "nothing_to_upgrade", nil

@@ -19,6 +19,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
 )
 
@@ -177,6 +178,43 @@ func TestCollectAgent(t *testing.T) {
 	snap = CollectAgent(t.Context(), fakeAgentSystem("inactive", nil), filepath.Join(t.TempDir(), "missing.yaml"), "v0.3.0")
 	if snap.Problem == "" {
 		t.Error("a missing configuration file is reported")
+	}
+}
+
+func TestCollectAgentRoleFromRegistry(t *testing.T) {
+	dir := enrolledDir(t)
+	cfg := agentConfig(t, dir)
+
+	// Before Welcome / UpdateClusterState, role is empty and rendered as not known.
+	sys := fakeAgentSystem("active", connectedLog)
+	sys.ReadFile = func(p string) ([]byte, error) {
+		if p == RoleFile {
+			return []byte("agent\n"), nil
+		}
+		return nil, os.ErrNotExist
+	}
+	snap := CollectAgent(t.Context(), sys, cfg, "v0.3.0")
+	if snap.Role != "" {
+		t.Errorf("unassigned role = %q, want empty", snap.Role)
+	}
+	if snap.InstalledAs != RoleAgent {
+		t.Errorf("installed_as = %q, want %q", snap.InstalledAs, RoleAgent)
+	}
+	var b bytes.Buffer
+	if err := WriteAgentStatus(&b, snap, FormatText, fixedNow); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "not known") || !strings.Contains(b.String(), "Installed as") {
+		t.Errorf("status output missing not known or Installed as:\n%s", b.String())
+	}
+
+	// Once Welcome / UpdateClusterState writes node-state.json, role comes from it.
+	if err := noderole.NewStore(dir).Save(noderole.State{Role: noderole.RoleHubRedundant, Term: 2}); err != nil {
+		t.Fatal(err)
+	}
+	snap = CollectAgent(t.Context(), sys, cfg, "v0.3.0")
+	if snap.Role != string(noderole.RoleHubRedundant) {
+		t.Errorf("assigned role = %q, want %q", snap.Role, noderole.RoleHubRedundant)
 	}
 }
 
