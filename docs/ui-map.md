@@ -43,6 +43,15 @@ Routing is hash-based (`dashboard/src/route.ts`) so the embedded hub serves one 
 | System | `security`, `backup`, `updates`, `install` | `settings.view` / `backup.create` / `core.update` |
 | System | `notifications` | `alerts.manage` |
 
+### Admin / Users tabs (`#/users/<tab>`)
+
+| Tab | Hash | Permission | Purpose |
+|---|---|---|---|
+| Accounts | `#/users` *(default)* | `users.manage` | Create, edit, disable, and reset user accounts |
+| Roles | `#/users/roles` | `roles.manage` | Manage roles and permission grants |
+| Security | `#/users/security` | `users.manage` | Two-factor and passkey policy for accounts |
+| Activity | `#/users/activity` | `audit.read` | Audit log viewer |
+
 ### Key Modals & Dialogs
 
 - **Enrollment modal** (`#/servers`): token creation, `install.sh --role agent` snippet.
