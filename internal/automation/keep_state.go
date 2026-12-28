@@ -83,6 +83,23 @@ func (s *Store) DeleteKeepState(ctx context.Context, id string) error {
 	})
 }
 
+// DeleteKeepStatesForTarget removes any pending keep-state entries for
+// (nodeID, kind, name), used when a later start action claims the target (#1298).
+func (s *Store) DeleteKeepStatesForTarget(ctx context.Context, nodeID, kind, name string) error {
+	now := s.now().UTC()
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		opts := storage.RecordOptions{Now: now}
+		if err := storage.RecordWhereDeletes(ctx, tx, opts, "automation_keep_state", []string{"id"},
+			`node_id = ? AND kind = ? AND name = ?`, nodeID, kind, name); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			`DELETE FROM automation_keep_state WHERE node_id = ? AND kind = ? AND name = ?`,
+			nodeID, kind, name)
+		return err
+	})
+}
+
 // ListKeepStates returns all pending keep-state entries ordered oldest-first.
 func (s *Store) ListKeepStates(ctx context.Context) ([]KeepState, error) {
 	rows, err := s.read.QueryContext(ctx,

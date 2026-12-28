@@ -102,6 +102,15 @@ func (s *Store) setEnabled(ctx context.Context, id string, enabled bool, seen *t
 			val, string(raw), now.Format(time.RFC3339Nano), id); err != nil {
 			return err
 		}
+		if !enabled {
+			opts := storage.RecordOptions{Now: now}
+			if err := storage.RecordWhereDeletes(ctx, tx, opts, "automation_keep_state", []string{"id"}, `automation_id = ?`, id); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM automation_keep_state WHERE automation_id = ?`, id); err != nil {
+				return err
+			}
+		}
 		return storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "automations", map[string]any{"id": id})
 	})
 	if err != nil {
