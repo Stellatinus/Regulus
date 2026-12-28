@@ -38,6 +38,10 @@ const (
 // administrator-confirmed backend and no change may proceed until confirmed.
 var ErrBackendChanged = errors.New("manager backend changed: confirmation required before making changes")
 
+// ErrBackendUnconfirmed is returned when no confirmed backend is known for a
+// manager; unknown confirmation state does not allow changes (#1300).
+var ErrBackendUnconfirmed = errors.New("manager backend confirmation state is unknown")
+
 // Report is the detected state of one system manager on a node.
 type Report struct {
 	Manager         string `json:"manager"`
@@ -160,8 +164,20 @@ func (r *Registry) DetectAll(ctx context.Context) ([]Report, error) {
 	return out, nil
 }
 
-// CheckAllowed verifies that managerID is registered and has not had an
-// unconfirmed backend change (ErrBackendChanged).
+// LoadConfirmed merges persisted confirmed backends into r.
+func (r *Registry) LoadConfirmed(m map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for k, v := range m {
+		if k != "" && v != "" {
+			r.confirmed[k] = v
+		}
+	}
+}
+
+// CheckAllowed verifies that managerID is registered, has a known confirmed
+// backend (ErrBackendUnconfirmed), and has not had an unconfirmed backend
+// change (ErrBackendChanged).
 func (r *Registry) CheckAllowed(ctx context.Context, managerID string) (Report, error) {
 	r.mu.RLock()
 	d, ok := r.detectors[managerID]
@@ -177,7 +193,10 @@ func (r *Registry) CheckAllowed(ctx context.Context, managerID string) (Report, 
 		rep.Manager = managerID
 	}
 	prev := r.Confirmed(rep.Manager)
-	if prev != "" && rep.Backend != "" && prev != rep.Backend {
+	if prev == "" {
+		return rep, ErrBackendUnconfirmed
+	}
+	if rep.Backend != "" && prev != rep.Backend {
 		rep.BackendChanged = true
 		rep.PreviousBackend = prev
 		return rep, ErrBackendChanged

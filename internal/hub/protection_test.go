@@ -127,3 +127,26 @@ func TestSanitizeManagerStatesBounds(t *testing.T) {
 		t.Fatalf("%d managers, truncated = %v", len(out), truncated)
 	}
 }
+
+func TestConfirmedBackendsStoredInHub(t *testing.T) {
+	ctx := context.Background()
+	srv := protectionServer(t)
+	if err := srv.protection.SetConfirmedBackend(ctx, "node-1", "firewall", "nftables", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := srv.protection.ConfirmedBackends(ctx, "node-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["firewall"] != "nftables" {
+		t.Fatalf("ConfirmedBackends = %+v, want firewall=nftables", got)
+	}
+	// Updating overwrites cleanly.
+	if err := srv.protection.SetConfirmedBackend(ctx, "node-1", "firewall", "ufw", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	got, err = srv.protection.ConfirmedBackends(ctx, "node-1")
+	if err != nil || got["firewall"] != "ufw" {
+		t.Fatalf("ConfirmedBackends after update = %+v err=%v", got, err)
+	}
+}

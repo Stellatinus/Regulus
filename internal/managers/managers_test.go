@@ -347,6 +347,7 @@ func TestHelperBlocksLevel1WhileLevel2PendingAcrossRestart(t *testing.T) {
 	det := &fakeDetector{id: "firewall", state: StateActive}
 	det.backend.Store("ufw")
 	reg.Register(det)
+	reg.SetConfirmed("firewall", "ufw")
 	applier := &fakePlanApplier{}
 
 	c1, stop1 := startTestHelper(t, reg, applier, store)
@@ -489,6 +490,7 @@ func TestRevertIsOnDiskBeforeTheChangeAndAFailedChangeIsUndone(t *testing.T) {
 	det := &fakeDetector{id: "firewall", state: StateActive}
 	det.backend.Store("ufw")
 	reg.Register(det)
+	reg.SetConfirmed("firewall", "ufw")
 	applier := &crashApplier{store: store}
 	c, stop := startTestHelper(t, reg, applier, store)
 	defer stop()
@@ -590,5 +592,62 @@ func TestUnreadablePlanBlocksItsManagerOnly(t *testing.T) {
 	plans, err := store.List()
 	if err == nil || len(plans) != 1 || plans[0].Manager != "vpn" {
 		t.Fatalf("plans=%v err=%v", plans, err)
+	}
+}
+
+func TestConfirmedBackendPersistsAcrossHelperRestart(t *testing.T) {
+	storeDir := t.TempDir()
+	det := &fakeDetector{id: "firewall", state: StateActive}
+	det.backend.Store("ufw")
+	applier := &fakeApplier{}
+
+	start := func() (*roothelper.Client, func()) {
+		reg := NewRegistry()
+		reg.Register(det)
+		sock := filepath.Join(t.TempDir(), "helper.sock")
+		srv := roothelper.NewServer(roothelper.Options{
+			SocketPath:  sock,
+			AllowedUIDs: []uint32{uint32(os.Getuid())},
+		})
+		RegisterHelperOps(srv, HelperConfig{
+			Registry:       reg,
+			Applier:        applier,
+			ConfirmedStore: NewConfirmedStore(storeDir),
+			Commits:        NewCommitConfirmed(time.Second),
+		})
+		stop := roothelpertest.Serve(t, srv, sock)
+		return roothelper.NewClient(sock), stop
+	}
+
+	ctx := context.Background()
+	c1, stop1 := start()
+
+	// Unknown confirmation state does not allow changes.
+	resp, err := c1.Call(ctx, OpManagerApply, "firewall", ApplyArgs{Op: "reload"})
+	if err != nil || resp.OK || resp.Code != roothelper.CodeRefused {
+		stop1()
+		t.Fatalf("expected refusal when unconfirmed, got %+v err=%v", resp, err)
+	}
+
+	// Confirm ufw and verify apply succeeds.
+	resp, err = c1.Call(ctx, OpManagerConfirmBackend, "firewall", ConfirmBackendArgs{Backend: "ufw"})
+	if err != nil || !resp.OK {
+		stop1()
+		t.Fatalf("confirm_backend = %+v err=%v", resp, err)
+	}
+	resp, err = c1.Call(ctx, OpManagerApply, "firewall", ApplyArgs{Op: "reload"})
+	if err != nil || !resp.OK {
+		stop1()
+		t.Fatalf("apply after confirm = %+v err=%v", resp, err)
+	}
+	stop1()
+
+	// Restart helper with a fresh Registry and switch backend -> still refused!
+	det.backend.Store("firewalld")
+	c2, stop2 := start()
+	defer stop2()
+	resp, err = c2.Call(ctx, OpManagerApply, "firewall", ApplyArgs{Op: "reload"})
+	if err != nil || resp.OK || resp.Code != roothelper.CodeRefused {
+		t.Fatalf("expected backend_changed refusal after restart, got %+v err=%v", resp, err)
 	}
 }
