@@ -23,6 +23,12 @@ An automation may declare `requires`: a list of `(node, kind, name, when_off)` e
 - **`keep`:** start the dependency if it is off, record the previous state in `automation_keep_state` (`NODE-6`), run the actions, and stop it again afterwards (even across a hub restart/failover).
 - **`fail`:** do not start it; fail the run with `requirement_off`.
 
+If a required node is in maintenance mode (`#735`), the engine respects maintenance mode and skips/postpones the run with an audit entry.
+
+## Cross-node transfers (`#803`)
+
+An automation may declare bounded `transfers` (`from`, `to`, relative `path`, `max_bytes` capped at `64 MiB`, max 16 per automation, `ENG-6`). By maintainer decision (`2026-12-14`), transfers run as a closed operation on the root helper/agent with a dedicated permission, size limits, and audit logging (`SEC-4`, `SEC-12`). Until runtime execution (#1402) lands, declaring a transfer passes validation (`regulus automation check`) while enabling or running it is refused (`transfers_not_supported`).
+
 ## Persistence and failover (`NODE-6`)
 
 `automations`, `automation_runs`, `automation_keep_state`, and `apps_auto_update` are replicated tables (`ClassReplicated`), so schedules, run history, in-flight `keep` state, and automatic app update selections survive hub failover.
