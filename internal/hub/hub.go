@@ -320,10 +320,11 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.clusterState = func(agentID string) (string, bool, uint64, []*agentv1.HubEndpoint) {
 		return h.cluster.stateFor(context.Background(), agentID)
 	}
-	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) {
+	h.agents.onManagerRevert = func(agentID string, ev *agentv1.ManagerRevertEvent) bool {
 		if ev.GetError() != "" && h.auth != nil {
-			h.auth.Record(context.Background(), "agent:"+agentID, "manager_revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId())
+			return h.auth.RecordChecked(context.Background(), "agent:"+agentID, "manager_revert_failed", ev.GetManager(), "change_id="+ev.GetChangeId()) == nil
 		}
+		return true
 	}
 	h.agents.protection = newProtectionStore(db)
 	// Presence is written by a goroutine of its own, never on the agent's

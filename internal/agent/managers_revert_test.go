@@ -230,3 +230,45 @@ func TestRevertReportsAreBounded(t *testing.T) {
 		t.Fatalf("%d reports, first %+v: the newcomer is refused, not the incumbent", len(left), left[0])
 	}
 }
+
+func TestRevertReportAckedModeDropsOnlyOnHubAck(t *testing.T) {
+	dir := t.TempDir()
+	r := NewManagerRevertRunner(dir, "", time.Minute)
+	r.onEvent("firewall", "chg-ack", managers.OutcomeRevertedByTime, errors.New("nftables failed"))
+
+	var sent []*agentv1.ManagerRevertEvent
+	s := &reportSender{
+		runner: r,
+		acked:  true,
+		settle: time.Millisecond,
+		send: func(ev *agentv1.ManagerRevertEvent) error {
+			sent = append(sent, ev)
+			return nil
+		},
+	}
+	if err := s.flush(); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent) != 1 || sent[0].GetSeq() == 0 {
+		t.Fatalf("expected one sent report with non-zero seq, got %+v", sent)
+	}
+	if s.due != nil {
+		t.Fatal("acked mode must not arm the settle timer")
+	}
+	// Even if settled() is called, acked mode keeps the report on disk until ack().
+	time.Sleep(5 * time.Millisecond)
+	s.settled()
+	if left := NewManagerRevertRunner(dir, "", time.Minute).pendingReports(); len(left) != 1 {
+		t.Fatalf("report dropped before hub ack: %v", left)
+	}
+	// Unknown seq is ignored.
+	s.ack(sent[0].GetSeq() + 99)
+	if left := NewManagerRevertRunner(dir, "", time.Minute).pendingReports(); len(left) != 1 {
+		t.Fatalf("report dropped on wrong seq: %v", left)
+	}
+	// Matching seq drops it from disk.
+	s.ack(sent[0].GetSeq())
+	if left := NewManagerRevertRunner(dir, "", time.Minute).pendingReports(); len(left) != 0 {
+		t.Fatalf("report still on disk after hub ack: %v", left)
+	}
+}
