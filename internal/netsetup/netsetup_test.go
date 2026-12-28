@@ -93,3 +93,36 @@ func TestApplySelfSignedAndConfigRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected state: %+v", state)
 	}
 }
+
+// A refused request changes nothing (ENG-5): no certificate is written.
+func TestApplyInvalidRequestWritesNoCertificate(t *testing.T) {
+	dir := t.TempDir()
+	req := Request{Mode: ModeHTTPS, Listen: "not-an-address", SelfSigned: true}
+	if _, err := Apply(context.Background(), filepath.Join(dir, "config.yaml"), req, Options{DataDir: dir, SkipProbe: true}); err == nil {
+		t.Fatal("want a validation error")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "tls", "hub.crt")); !os.IsNotExist(err) {
+		t.Fatalf("certificate written for a refused request: %v", err)
+	}
+}
+
+// An existing certificate or key is never replaced (UPD-6).
+func TestApplySelfSignedKeepsExistingFiles(t *testing.T) {
+	dir := t.TempDir()
+	cert, key := filepath.Join(dir, "my.crt"), filepath.Join(dir, "my.key")
+	for _, p := range []string{cert, key} {
+		if err := os.WriteFile(p, []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req := Request{Mode: ModeHTTPS, SelfSigned: true, TLSCert: cert, TLSKey: key}
+	_, err := Apply(context.Background(), filepath.Join(dir, "config.yaml"), req, Options{DataDir: dir, SkipProbe: true})
+	if err == nil {
+		t.Fatal("want a refusal: the files exist and are not a key pair")
+	}
+	for _, p := range []string{cert, key} {
+		if b, _ := os.ReadFile(p); string(b) != "mine" {
+			t.Fatalf("%s was overwritten", p)
+		}
+	}
+}

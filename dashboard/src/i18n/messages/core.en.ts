@@ -118,6 +118,8 @@ export const core = {
 
   // #354: more answers of the hub, with a code and arguments.
   "hub.error.internal_error": "The hub hit an internal error. Look at the hub's log.",
+  "hub.error.doctor_unavailable": "The diagnosis is not available on this hub.",
+  "hub.error.netsetup_unavailable": "Network setup is not available on this hub.",
   "hub.error.invalid_json": "The hub could not read the request.",
   "hub.error.invalid_limit": "The limit must be a positive number.",
   "hub.error.invalid_group": "The group is not one of the known event groups.",

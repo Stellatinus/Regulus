@@ -214,6 +214,8 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "doctor_unavailable",
+  "netsetup_unavailable",
   "app_settings_unavailable",
   "port_conflict",
   "invalid_setting",
@@ -3475,6 +3477,7 @@ export const applyAppSettings = (id: string, values: Record<string, string>, nod
 export interface AppsAutoUpdateConfig {
   // False while the hub cannot turn the feature on.
   available: boolean;
+  notification_ready?: boolean;
   apps: string[];
   window: string;
   automation_installed: boolean;

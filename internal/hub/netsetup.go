@@ -11,6 +11,8 @@ import (
 	"github.com/CodexCircle/Regulus/internal/netsetup"
 )
 
+const codeNetSetupUnavailable = "netsetup_unavailable"
+
 // NetSetupControl serves the guided network setup endpoints (#1345).
 type NetSetupControl interface {
 	NetSetupState() netsetup.State
@@ -48,7 +50,7 @@ type netSetupHandlers struct {
 
 func (n netSetupHandlers) get(w http.ResponseWriter, _ *http.Request) {
 	if n.ctrl == nil {
-		writeJSONErrorCode(w, http.StatusNotFound, "network setup is not available", "netsetup_unavailable")
+		writeJSONErrorCode(w, http.StatusNotFound, "network setup is not available", codeNetSetupUnavailable)
 		return
 	}
 	writeJSONBody(w, http.StatusOK, n.ctrl.NetSetupState())
@@ -56,12 +58,12 @@ func (n netSetupHandlers) get(w http.ResponseWriter, _ *http.Request) {
 
 func (n netSetupHandlers) validate(w http.ResponseWriter, r *http.Request) {
 	if n.ctrl == nil {
-		writeJSONErrorCode(w, http.StatusNotFound, "network setup is not available", "netsetup_unavailable")
+		writeJSONErrorCode(w, http.StatusNotFound, "network setup is not available", codeNetSetupUnavailable)
 		return
 	}
 	var req netsetup.Request
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeJSONErrorCode(w, http.StatusBadRequest, "invalid request body", "bad_json")
+		writeJSONErrorCode(w, http.StatusBadRequest, "invalid request body", codeInvalidJSON)
 		return
 	}
 	writeJSONBody(w, http.StatusOK, n.ctrl.NetSetupValidate(r.Context(), req))
@@ -69,12 +71,12 @@ func (n netSetupHandlers) validate(w http.ResponseWriter, r *http.Request) {
 
 func (n netSetupHandlers) apply(w http.ResponseWriter, r *http.Request) {
 	if n.ctrl == nil {
-		writeJSONErrorCode(w, http.StatusNotFound, "network setup is not available", "netsetup_unavailable")
+		writeJSONErrorCode(w, http.StatusNotFound, "network setup is not available", codeNetSetupUnavailable)
 		return
 	}
 	var req netsetup.Request
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
-		writeJSONErrorCode(w, http.StatusBadRequest, "invalid request body", "bad_json")
+		writeJSONErrorCode(w, http.StatusBadRequest, "invalid request body", codeInvalidJSON)
 		return
 	}
 	res, err := n.ctrl.NetSetupApply(r.Context(), req)

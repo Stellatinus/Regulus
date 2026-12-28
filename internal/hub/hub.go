@@ -374,6 +374,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.pairReplication = h.pairReplication
 	h.appsAutoUpdate = NewAppsAutoUpdateManager(AppsAutoUpdateHooks{
 		DB: store,
+		HasVerifiedChannel: func(ctx context.Context) (bool, error) {
+			if h.notifyStore == nil {
+				return false, nil
+			}
+			return h.notifyStore.HasVerifiedExternalChannel(ctx)
+		},
 		InstallAutomation: func(ctx context.Context, actor, id, _ string) error {
 			if h.automations == nil {
 				return nil
@@ -1386,6 +1392,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/setup/network", handler: need(auth.PermSettingsView, http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.get))},
 		{pattern: "POST /api/setup/network/validate", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.validate)))},
 		{pattern: "POST /api/setup/network", handler: need(auth.PermCoreConfigure, stepUp(auth.RequireJSON(http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.apply)))), needsAuth: true},
+		{pattern: "POST /api/apps/import-compose", handler: need(auth.PermAppsManage, auth.RequireJSON(http.HandlerFunc(appImportComposeHandler))), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {

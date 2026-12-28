@@ -336,4 +336,6 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.autoUpdate.warnBody": "L'attivazione degli aggiornamenti automatici delle app installa l'automazione {id} (versione {version}), che richiede il permesso {permission}. Apparirà in Automazioni e può essere rimossa lì.",
   "apps.autoUpdate.warnConfirm": "Installa e attiva",
   "apps.autoUpdate.cancel": "Annulla",
+  "apps.autoUpdate.needNotification": "Gli aggiornamenti automatici richiedono almeno un canale di notifica esterno attivo e verificato con un test.",
+  "apps.autoUpdate.goToNotifications": "Configura e testa le notifiche",
 };

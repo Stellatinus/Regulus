@@ -292,11 +292,20 @@ func probePublicURL(ctx context.Context, publicURL string, client *http.Client) 
 	}
 }
 
-// EnsureSelfSigned generates an ECDSA P-256 self-signed certificate for
-// certPath/keyPath if needed, returning an error if writing fails.
+// EnsureSelfSigned generates an ECDSA P-256 self-signed certificate at
+// certPath/keyPath when neither file exists. Existing files are never replaced:
+// they are kept if they are a loadable pair, otherwise it returns an error.
 func EnsureSelfSigned(certPath, keyPath, publicURL string) error {
 	if certPath == "" || keyPath == "" {
 		return errors.New("certPath and keyPath are required")
+	}
+	_, certErr := os.Stat(certPath)
+	_, keyErr := os.Stat(keyPath)
+	if !errors.Is(certErr, os.ErrNotExist) || !errors.Is(keyErr, os.ErrNotExist) {
+		if _, err := tls.LoadX509KeyPair(certPath, keyPath); err != nil {
+			return fmt.Errorf("existing certificate files are not replaced: %w", err)
+		}
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(certPath), 0o755); err != nil {
 		return err
@@ -352,12 +361,6 @@ func EnsureSelfSigned(certPath, keyPath, publicURL string) error {
 // atomically updates cfgPath with the network settings.
 func Apply(ctx context.Context, cfgPath string, req Request, opts Options) (ValidationResult, error) {
 	req = Normalize(req, opts.DataDir)
-	if req.Mode == ModeHTTPS && req.SelfSigned {
-		if err := EnsureSelfSigned(req.TLSCert, req.TLSKey, req.PublicURL); err != nil {
-			return ValidationResult{}, fmt.Errorf("generate self-signed certificate: %w", err)
-		}
-		req.SelfSigned = false
-	}
 	res := Validate(ctx, req, opts)
 	if !res.Valid {
 		return res, errors.New("network configuration validation failed")
@@ -373,6 +376,14 @@ func Apply(ctx context.Context, cfgPath string, req Request, opts Options) (Vali
 		}
 	} else if err != nil && !os.IsNotExist(err) {
 		return res, err
+	}
+
+	// Everything is checked: only now write the certificate.
+	if req.Mode == ModeHTTPS && req.SelfSigned {
+		if err := EnsureSelfSigned(req.TLSCert, req.TLSKey, req.PublicURL); err != nil {
+			return res, fmt.Errorf("generate self-signed certificate: %w", err)
+		}
+		res.Request.SelfSigned = false
 	}
 
 	raw["listen"] = req.Listen

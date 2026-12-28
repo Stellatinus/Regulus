@@ -119,6 +119,8 @@ export const coreIt: Record<keyof typeof core, string> = {
 
   // #354: more answers of the hub, with a code and arguments.
   "hub.error.internal_error": "L'hub ha avuto un errore interno. Guarda il log dell'hub.",
+  "hub.error.doctor_unavailable": "La diagnosi non è disponibile su questo hub.",
+  "hub.error.netsetup_unavailable": "La configurazione di rete non è disponibile su questo hub.",
   "hub.error.invalid_json": "L'hub non è riuscito a leggere la richiesta.",
   "hub.error.invalid_limit": "Il limite deve essere un numero positivo.",
   "hub.error.invalid_group": "Il gruppo non è tra i gruppi di eventi noti.",

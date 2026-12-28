@@ -6227,6 +6227,21 @@ paths:
               schema: { type: object }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+  /api/apps/import-compose:
+    post:
+      x-regulus-permission: apps.manage
+      x-regulus-step-up: false
+      x-regulus-tokens: false
+      summary: Guided Portainer/Docker Compose stack importer with ECO-3 checks
+      responses:
+        "200":
+          description: Guided import plan.
+          content:
+            application/json:
+              schema: { type: object }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/openapi.yaml:
     get:
       x-regulus-permission: []

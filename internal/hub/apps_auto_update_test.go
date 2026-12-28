@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/notify"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -129,6 +130,24 @@ func TestAppsAutoUpdateNotAvailableYet(t *testing.T) {
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	rec := admin.do(http.MethodPut, "/api/apps/auto-update", map[string]any{
+		"apps": []string{"ntfy"}, "window": "03:00", "confirm_install": true,
+	})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("PUT without verified channel = %d %s, want 409", rec.Code, rec.Body)
+	}
+
+	ch, err := h.notifyStore.Create(context.Background(), notify.Channel{
+		Name: "ops", Kind: notify.KindWebhook, Enabled: true, Events: []string{notify.EventAlerts}, Language: notify.LangEN,
+		Webhook: &notify.WebhookConfig{URL: "https://hooks.example.com/1"},
+	}, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.notifyStore.MarkVerified(context.Background(), ch.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	rec = admin.do(http.MethodPut, "/api/apps/auto-update", map[string]any{
 		"apps": []string{"ntfy"}, "window": "03:00", "confirm_install": true,
 	})
 	if rec.Code != http.StatusOK {
