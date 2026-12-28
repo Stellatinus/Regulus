@@ -457,3 +457,81 @@ func TestValidate(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacyNtfyChannelMigratedOnRead(t *testing.T) {
+	store := newStore(t)
+	ctx := context.Background()
+
+	// Insert a legacy kind='ntfy' row with sealed NtfyTopic/NtfyToken as written before #1232.
+	var id int64
+	err := store.db.QueryRowContext(ctx,
+		`INSERT INTO notify_channels (name, kind, enabled, events, language, config, secrets, created_at, updated_at, updated_by)
+		 VALUES ('legacy-phone', 'ntfy', 1, 'alerts', 'en', '{"server":"https://ntfy.example.test","minimal":true}', '', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z', 'admin')
+		 RETURNING id`).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := store.seal(secrets{NtfyTopic: "regulus-secret-topic-1234", NtfyToken: "tk_legacy"}, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.ExecContext(ctx, `UPDATE notify_channels SET secrets = ? WHERE id = ?`, sealed, id); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RequiresPlugin != "ntfy" || got.PluginSettings["server"] != "https://ntfy.example.test" {
+		t.Fatalf("migrated channel = %+v", got)
+	}
+	if got.PluginSecrets["topic"] != "regulus-secret-topic-1234" || got.PluginSecrets["token"] != "tk_legacy" {
+		t.Fatalf("migrated secrets = %+v", got.PluginSecrets)
+	}
+
+	list, err := store.List(ctx)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list = %+v err=%v", list, err)
+	}
+	if len(list[0].PluginSecrets) != 0 || len(list[0].SecretKeys) != 2 {
+		t.Fatalf("list leaked or dropped secret_keys: %+v", list[0])
+	}
+}
+
+func TestPluginChannelStoreAndDispatch(t *testing.T) {
+	store := newStore(t)
+	ctx := context.Background()
+	made, err := store.Create(ctx, Channel{
+		Name:           "ntfy-plugin",
+		Kind:           "ntfy",
+		Enabled:        true,
+		Events:         []string{EventAlerts},
+		Language:       LangEN,
+		PluginSettings: map[string]any{"server": "https://ntfy.example.test"},
+		PluginSecrets:  map[string]string{"topic": "regulus-topic-0123456789"},
+	}, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	delivered := make(chan Channel, 1)
+	d := NewDispatcher(store, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		WithRetryDelays(),
+		WithPluginDeliverer(func(_ context.Context, c Channel, _ Message) error {
+			delivered <- c
+			return nil
+		}),
+	)
+	if err := d.SendTest(ctx, made); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case c := <-delivered:
+		if c.PluginSecrets["topic"] != "regulus-topic-0123456789" {
+			t.Fatalf("delivered secrets = %+v", c.PluginSecrets)
+		}
+	default:
+		t.Fatal("plugin deliverer was not called")
+	}
+}

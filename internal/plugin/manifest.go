@@ -107,6 +107,9 @@ type Manifest struct {
 	// and host-enforced hourly rate cap for this plugin (#717). It is only
 	// validated: the host does not deliver plugin notifications yet.
 	Notifications *NotificationsSpec `yaml:"notifications"`
+	// NotifyChannel declares the notification channel kind and form fields
+	// provided by a plugin that advertises notify.channel@1 (#718).
+	NotifyChannel *NotifyChannelSpec `yaml:"notify_channel"`
 }
 
 // NotificationsSpec declares what notifications a plugin may publish through
@@ -115,6 +118,22 @@ type NotificationsSpec struct {
 	Permission string   `yaml:"permission"`
 	MaxPerHour int      `yaml:"max_per_hour"`
 	Categories []string `yaml:"categories"`
+}
+
+// NotifyChannelSpec declares a notification channel kind provided by a plugin
+// via notify.channel@1 (#718).
+type NotifyChannelSpec struct {
+	Kind   string               `yaml:"kind"`
+	Fields []NotifyChannelField `yaml:"fields"`
+}
+
+// NotifyChannelField describes one form field in a plugin-provided channel.
+type NotifyChannelField struct {
+	Name     string `yaml:"name"`
+	Type     string `yaml:"type"` // "string", "url", "bool", "secret"
+	Secret   bool   `yaml:"secret"`
+	Required bool   `yaml:"required"`
+	Label    Text   `yaml:"label"`
 }
 
 // Need is one capability a plugin needs from another.
@@ -400,6 +419,42 @@ func (m Manifest) Validate() error {
 	if m.Notifications != nil {
 		if err := m.Notifications.validate(); err != nil {
 			return fmt.Errorf("notifications: %w", err)
+		}
+	}
+	if provided["notify.channel@1"] && m.NotifyChannel == nil {
+		return errors.New("notify.channel@1 requires notify_channel")
+	}
+	if m.NotifyChannel != nil {
+		if err := m.NotifyChannel.validate(); err != nil {
+			return fmt.Errorf("notify_channel: %w", err)
+		}
+	}
+	return nil
+}
+
+func (n *NotifyChannelSpec) validate() error {
+	if !idRE.MatchString(n.Kind) {
+		return fmt.Errorf("kind %q must be 2 to 40 lowercase letters, digits or hyphens", n.Kind)
+	}
+	if len(n.Fields) == 0 || len(n.Fields) > 32 {
+		return errors.New("fields must have 1 to 32 entries")
+	}
+	seen := map[string]bool{}
+	for _, f := range n.Fields {
+		if f.Name == "" || len(f.Name) > 64 {
+			return fmt.Errorf("invalid field name %q", f.Name)
+		}
+		if seen[f.Name] {
+			return fmt.Errorf("duplicate field %q", f.Name)
+		}
+		seen[f.Name] = true
+		switch f.Type {
+		case "string", "url", "bool", "secret":
+		default:
+			return fmt.Errorf("field %q has unsupported type %q", f.Name, f.Type)
+		}
+		if strings.TrimSpace(f.Label.EN) == "" {
+			return fmt.Errorf("field %q requires label.en", f.Name)
 		}
 	}
 	return nil

@@ -395,3 +395,114 @@ var PluginHostService_ServiceDesc = grpc.ServiceDesc{
 	Streams:  []grpc.StreamDesc{},
 	Metadata: "regulus/plugin/v1/plugin.proto",
 }
+
+const (
+	PluginNotifyChannelService_Deliver_FullMethodName = "/regulus.plugin.v1.PluginNotifyChannelService/Deliver"
+)
+
+// PluginNotifyChannelServiceClient is the client API for PluginNotifyChannelService service.
+//
+// For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
+//
+// PluginNotifyChannelService is served by a plugin that provides notify.channel@1
+// so the hub's Dispatcher can deliver rendered messages without the plugin
+// storing channel secrets (#718).
+type PluginNotifyChannelServiceClient interface {
+	Deliver(ctx context.Context, in *ChannelDeliverRequest, opts ...grpc.CallOption) (*ChannelDeliverResponse, error)
+}
+
+type pluginNotifyChannelServiceClient struct {
+	cc grpc.ClientConnInterface
+}
+
+func NewPluginNotifyChannelServiceClient(cc grpc.ClientConnInterface) PluginNotifyChannelServiceClient {
+	return &pluginNotifyChannelServiceClient{cc}
+}
+
+func (c *pluginNotifyChannelServiceClient) Deliver(ctx context.Context, in *ChannelDeliverRequest, opts ...grpc.CallOption) (*ChannelDeliverResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChannelDeliverResponse)
+	err := c.cc.Invoke(ctx, PluginNotifyChannelService_Deliver_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// PluginNotifyChannelServiceServer is the server API for PluginNotifyChannelService service.
+// All implementations must embed UnimplementedPluginNotifyChannelServiceServer
+// for forward compatibility.
+//
+// PluginNotifyChannelService is served by a plugin that provides notify.channel@1
+// so the hub's Dispatcher can deliver rendered messages without the plugin
+// storing channel secrets (#718).
+type PluginNotifyChannelServiceServer interface {
+	Deliver(context.Context, *ChannelDeliverRequest) (*ChannelDeliverResponse, error)
+	mustEmbedUnimplementedPluginNotifyChannelServiceServer()
+}
+
+// UnimplementedPluginNotifyChannelServiceServer must be embedded to have
+// forward compatible implementations.
+//
+// NOTE: this should be embedded by value instead of pointer to avoid a nil
+// pointer dereference when methods are called.
+type UnimplementedPluginNotifyChannelServiceServer struct{}
+
+func (UnimplementedPluginNotifyChannelServiceServer) Deliver(context.Context, *ChannelDeliverRequest) (*ChannelDeliverResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Deliver not implemented")
+}
+func (UnimplementedPluginNotifyChannelServiceServer) mustEmbedUnimplementedPluginNotifyChannelServiceServer() {
+}
+func (UnimplementedPluginNotifyChannelServiceServer) testEmbeddedByValue() {}
+
+// UnsafePluginNotifyChannelServiceServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to PluginNotifyChannelServiceServer will
+// result in compilation errors.
+type UnsafePluginNotifyChannelServiceServer interface {
+	mustEmbedUnimplementedPluginNotifyChannelServiceServer()
+}
+
+func RegisterPluginNotifyChannelServiceServer(s grpc.ServiceRegistrar, srv PluginNotifyChannelServiceServer) {
+	// If the following call panics, it indicates UnimplementedPluginNotifyChannelServiceServer was
+	// embedded by pointer and is nil.  This will cause panics if an
+	// unimplemented method is ever invoked, so we test this at initialization
+	// time to prevent it from happening at runtime later due to I/O.
+	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
+		t.testEmbeddedByValue()
+	}
+	s.RegisterService(&PluginNotifyChannelService_ServiceDesc, srv)
+}
+
+func _PluginNotifyChannelService_Deliver_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChannelDeliverRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PluginNotifyChannelServiceServer).Deliver(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PluginNotifyChannelService_Deliver_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PluginNotifyChannelServiceServer).Deliver(ctx, req.(*ChannelDeliverRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+// PluginNotifyChannelService_ServiceDesc is the grpc.ServiceDesc for PluginNotifyChannelService service.
+// It's only intended for direct use with grpc.RegisterService,
+// and not to be introspected or modified (even as a copy)
+var PluginNotifyChannelService_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "regulus.plugin.v1.PluginNotifyChannelService",
+	HandlerType: (*PluginNotifyChannelServiceServer)(nil),
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Deliver",
+			Handler:    _PluginNotifyChannelService_Deliver_Handler,
+		},
+	},
+	Streams:  []grpc.StreamDesc{},
+	Metadata: "regulus/plugin/v1/plugin.proto",
+}

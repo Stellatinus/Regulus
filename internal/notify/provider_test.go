@@ -123,7 +123,6 @@ func TestFailoverEventAndTexts(t *testing.T) {
 func TestBuiltInProvidersHealthNeverLeaksSecrets(t *testing.T) {
 	secretHost := "secret-internal-host.example"
 	secretToken := "super-secret-token-value"
-	secretTopic := "regulus-super-secret-topic-12345"
 
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -144,25 +143,6 @@ func TestBuiltInProvidersHealthNeverLeaksSecrets(t *testing.T) {
 	}
 	if strings.Contains(wst.LastError, secretToken) || strings.Contains(wst.LastError, srv.URL) {
 		t.Fatalf("webhook Health.LastError leaked secret/URL: %q", wst.LastError)
-	}
-
-	// Ntfy provider: fails with 500, Health must not contain server, topic, or token.
-	np := newNtfyProvider(NtfyConfig{
-		Server: srv.URL,
-		Topic:  secretTopic,
-		Token:  secretToken,
-	}, srv.Client())
-	if err := np.Send(context.Background(), FailoverMessage("", 1, "", ""), LangEN); err == nil {
-		t.Fatal("expected ntfy error")
-	}
-	nst := np.Health(context.Background())
-	if nst.OK {
-		t.Fatal("expected ntfy Health.OK = false after error")
-	}
-	for _, secret := range []string{secretToken, secretTopic, srv.URL} {
-		if strings.Contains(nst.LastError, secret) {
-			t.Fatalf("ntfy Health.LastError leaked %q: %q", secret, nst.LastError)
-		}
 	}
 
 	// Email provider: unreachable host, Health must not contain host or password.

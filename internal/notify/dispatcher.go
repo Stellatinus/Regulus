@@ -47,19 +47,30 @@ type Failure struct {
 	Attempts int
 }
 
+// Message levels (#718).
+const (
+	LevelInfo     = "info"
+	LevelWarning  = "warning"
+	LevelCritical = "critical"
+)
+
+// PluginDeliverFunc delivers a message through a notify.channel@1 plugin (#718).
+type PluginDeliverFunc func(ctx context.Context, c Channel, m Message) error
+
 // Dispatcher delivers messages. Send never blocks: it puts the message in a
 // bounded queue, and workers load the channels, deliver, wait and retry.
 type Dispatcher struct {
 	store *Store
 	log   *slog.Logger
 
-	queue   chan task
-	workers int
-	delays  []time.Duration
-	now     func() time.Time
-	tls     *tls.Config
-	client  *http.Client
-	onFail  func(Failure)
+	queue         chan task
+	workers       int
+	delays        []time.Duration
+	now           func() time.Time
+	tls           *tls.Config
+	client        *http.Client
+	onFail        func(Failure)
+	pluginDeliver PluginDeliverFunc
 
 	dropped   atomic.Int64
 	timers    sync.Map // retry timers by number, so that Run stops the ones waiting
@@ -109,6 +120,11 @@ func OnFailure(f func(Failure)) Option { return func(x *Dispatcher) { x.onFail =
 
 // WithWorkers sets how many deliveries run at once (default 4).
 func WithWorkers(n int) Option { return func(x *Dispatcher) { x.workers = max(n, 1) } }
+
+// WithPluginDeliverer sets the handler for notify.channel@1 plugin channels (#718).
+func WithPluginDeliverer(f PluginDeliverFunc) Option {
+	return func(x *Dispatcher) { x.pluginDeliver = f }
+}
 
 // NewDispatcher makes a dispatcher over the channels of store. Start it with Run.
 func NewDispatcher(store *Store, log *slog.Logger, opts ...Option) *Dispatcher {
@@ -268,6 +284,12 @@ func (d *Dispatcher) handle(ctx context.Context, t task) {
 func (d *Dispatcher) deliver(ctx context.Context, c Channel, t task) error {
 	if c.Kind == KindWebhook && c.Webhook != nil {
 		return newWebhookProvider(*c.Webhook, d.client, d.now).sendDelivery(ctx, t.msg, t.id)
+	}
+	if c.Kind != KindEmail && c.Kind != KindWebhook && c.Kind != KindTelegram {
+		if d.pluginDeliver == nil {
+			return errors.New("notification channel plugin is unavailable")
+		}
+		return d.pluginDeliver(ctx, c, t.msg)
 	}
 	p := c.Provider(d.client, d.tls, d.now)
 	if p == nil {

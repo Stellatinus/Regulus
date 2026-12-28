@@ -1,7 +1,9 @@
 package hub
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -41,19 +43,37 @@ func TestNotificationRelayAppAndNodeWithLimitsAndDrops(t *testing.T) {
 	defer ntfySrv.Close()
 
 	ch, err := store.Create(context.Background(), notify.Channel{
-		Name:     "radarr-ntfy",
-		Kind:     notify.KindNtfy,
-		Enabled:  true,
-		Language: notify.LangEN,
-		Events:   []string{notify.EventRelay},
-		Ntfy:     &notify.NtfyConfig{Server: ntfySrv.URL, Topic: "regulus-relay-test-topic-01", AllowHTTP: true},
+		Name:           "radarr-ntfy",
+		Kind:           "ntfy",
+		Enabled:        true,
+		Language:       notify.LangEN,
+		Events:         []string{notify.EventRelay},
+		PluginSettings: map[string]any{"server": ntfySrv.URL, "allow_http": true},
+		PluginSecrets:  map[string]string{"topic": "regulus-relay-test-topic-01"},
 	}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	disp := notify.NewDispatcher(store, log)
+	disp := notify.NewDispatcher(store, log, notify.WithPluginDeliverer(func(ctx context.Context, c notify.Channel, m notify.Message) error {
+		t := m.Texts[notify.LangEN]
+		body, _ := json.Marshal(map[string]any{
+			"topic":   c.PluginSecrets["topic"],
+			"title":   t.Subject,
+			"message": t.Body,
+		})
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, ntfySrv.URL, bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		resp, err := ntfySrv.Client().Do(req)
+		if err != nil {
+			return err
+		}
+		_ = resp.Body.Close()
+		return nil
+	}))
 	dctx, dcancel := context.WithCancel(context.Background())
 	defer dcancel()
 	go disp.Run(dctx)
@@ -169,8 +189,9 @@ func TestNotificationRelayNeedsAChannelThatTakesIt(t *testing.T) {
 	add := func(name string, enabled bool, event string) string {
 		t.Helper()
 		ch, err := store.Create(ctx, notify.Channel{
-			Name: name, Kind: notify.KindNtfy, Enabled: enabled, Language: notify.LangEN, Events: []string{event},
-			Ntfy: &notify.NtfyConfig{Server: "https://ntfy.example.org", Topic: "regulus-relay-test-topic-01"},
+			Name: name, Kind: "ntfy", Enabled: enabled, Language: notify.LangEN, Events: []string{event},
+			PluginSettings: map[string]any{"server": "https://ntfy.example.org"},
+			PluginSecrets:  map[string]string{"topic": "regulus-relay-test-topic-01"},
 		}, "admin")
 		if err != nil {
 			t.Fatal(err)

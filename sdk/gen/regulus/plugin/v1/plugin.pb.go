@@ -537,6 +537,158 @@ func (x *HostNotifyResponse) GetTruncated() bool {
 	return false
 }
 
+type ChannelDeliverRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChannelName   string                 `protobuf:"bytes,1,opt,name=channel_name,json=channelName,proto3" json:"channel_name,omitempty"`
+	Subject       string                 `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Body          string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	Level         string                 `protobuf:"bytes,4,opt,name=level,proto3" json:"level,omitempty"` // "info", "warning", "critical"
+	Event         string                 `protobuf:"bytes,5,opt,name=event,proto3" json:"event,omitempty"` // "alerts", "automations", "failover", "relay"
+	Language      string                 `protobuf:"bytes,6,opt,name=language,proto3" json:"language,omitempty"`
+	SettingsJson  []byte                 `protobuf:"bytes,7,opt,name=settings_json,json=settingsJson,proto3" json:"settings_json,omitempty"`
+	SecretsJson   []byte                 `protobuf:"bytes,8,opt,name=secrets_json,json=secretsJson,proto3" json:"secrets_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelDeliverRequest) Reset() {
+	*x = ChannelDeliverRequest{}
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelDeliverRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelDeliverRequest) ProtoMessage() {}
+
+func (x *ChannelDeliverRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelDeliverRequest.ProtoReflect.Descriptor instead.
+func (*ChannelDeliverRequest) Descriptor() ([]byte, []int) {
+	return file_regulus_plugin_v1_plugin_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ChannelDeliverRequest) GetChannelName() string {
+	if x != nil {
+		return x.ChannelName
+	}
+	return ""
+}
+
+func (x *ChannelDeliverRequest) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *ChannelDeliverRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *ChannelDeliverRequest) GetLevel() string {
+	if x != nil {
+		return x.Level
+	}
+	return ""
+}
+
+func (x *ChannelDeliverRequest) GetEvent() string {
+	if x != nil {
+		return x.Event
+	}
+	return ""
+}
+
+func (x *ChannelDeliverRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *ChannelDeliverRequest) GetSettingsJson() []byte {
+	if x != nil {
+		return x.SettingsJson
+	}
+	return nil
+}
+
+func (x *ChannelDeliverRequest) GetSecretsJson() []byte {
+	if x != nil {
+		return x.SecretsJson
+	}
+	return nil
+}
+
+type ChannelDeliverResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Delivered     bool                   `protobuf:"varint,1,opt,name=delivered,proto3" json:"delivered,omitempty"`
+	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelDeliverResponse) Reset() {
+	*x = ChannelDeliverResponse{}
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelDeliverResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelDeliverResponse) ProtoMessage() {}
+
+func (x *ChannelDeliverResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_regulus_plugin_v1_plugin_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelDeliverResponse.ProtoReflect.Descriptor instead.
+func (*ChannelDeliverResponse) Descriptor() ([]byte, []int) {
+	return file_regulus_plugin_v1_plugin_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ChannelDeliverResponse) GetDelivered() bool {
+	if x != nil {
+		return x.Delivered
+	}
+	return false
+}
+
+func (x *ChannelDeliverResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_regulus_plugin_v1_plugin_proto protoreflect.FileDescriptor
 
 const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
@@ -576,14 +728,28 @@ const file_regulus_plugin_v1_plugin_proto_rawDesc = "" +
 	"\x12HostNotifyResponse\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated2\xb3\x01\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\xf8\x01\n" +
+	"\x15ChannelDeliverRequest\x12!\n" +
+	"\fchannel_name\x18\x01 \x01(\tR\vchannelName\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12\x12\n" +
+	"\x04body\x18\x03 \x01(\tR\x04body\x12\x14\n" +
+	"\x05level\x18\x04 \x01(\tR\x05level\x12\x14\n" +
+	"\x05event\x18\x05 \x01(\tR\x05event\x12\x1a\n" +
+	"\blanguage\x18\x06 \x01(\tR\blanguage\x12#\n" +
+	"\rsettings_json\x18\a \x01(\fR\fsettingsJson\x12!\n" +
+	"\fsecrets_json\x18\b \x01(\fR\vsecretsJson\"L\n" +
+	"\x16ChannelDeliverResponse\x12\x1c\n" +
+	"\tdelivered\x18\x01 \x01(\bR\tdelivered\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error2\xb3\x01\n" +
 	"\rPluginService\x12S\n" +
 	"\bDescribe\x12\".regulus.plugin.v1.DescribeRequest\x1a#.regulus.plugin.v1.DescribeResponse\x12M\n" +
 	"\x06Health\x12 .regulus.plugin.v1.HealthRequest\x1a!.regulus.plugin.v1.HealthResponse2\\\n" +
 	"\x11PluginCallService\x12G\n" +
 	"\x04Call\x12\x1e.regulus.plugin.v1.CallRequest\x1a\x1f.regulus.plugin.v1.CallResponse2j\n" +
 	"\x11PluginHostService\x12U\n" +
-	"\x06Notify\x12$.regulus.plugin.v1.HostNotifyRequest\x1a%.regulus.plugin.v1.HostNotifyResponseB\xcd\x01\n" +
+	"\x06Notify\x12$.regulus.plugin.v1.HostNotifyRequest\x1a%.regulus.plugin.v1.HostNotifyResponse2|\n" +
+	"\x1aPluginNotifyChannelService\x12^\n" +
+	"\aDeliver\x12(.regulus.plugin.v1.ChannelDeliverRequest\x1a).regulus.plugin.v1.ChannelDeliverResponseB\xcd\x01\n" +
 	"\x15com.regulus.plugin.v1B\vPluginProtoP\x01ZAgithub.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1;pluginv1\xa2\x02\x03RPX\xaa\x02\x11Regulus.Plugin.V1\xca\x02\x11Regulus\\Plugin\\V1\xe2\x02\x1dRegulus\\Plugin\\V1\\GPBMetadata\xea\x02\x13Regulus::Plugin::V1b\x06proto3"
 
 var (
@@ -599,33 +765,37 @@ func file_regulus_plugin_v1_plugin_proto_rawDescGZIP() []byte {
 }
 
 var file_regulus_plugin_v1_plugin_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_regulus_plugin_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_regulus_plugin_v1_plugin_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_regulus_plugin_v1_plugin_proto_goTypes = []any{
-	(HealthResponse_Status)(0), // 0: regulus.plugin.v1.HealthResponse.Status
-	(*DescribeRequest)(nil),    // 1: regulus.plugin.v1.DescribeRequest
-	(*DescribeResponse)(nil),   // 2: regulus.plugin.v1.DescribeResponse
-	(*HealthRequest)(nil),      // 3: regulus.plugin.v1.HealthRequest
-	(*HealthResponse)(nil),     // 4: regulus.plugin.v1.HealthResponse
-	(*CallRequest)(nil),        // 5: regulus.plugin.v1.CallRequest
-	(*CallResponse)(nil),       // 6: regulus.plugin.v1.CallResponse
-	(*HostNotifyRequest)(nil),  // 7: regulus.plugin.v1.HostNotifyRequest
-	(*HostNotifyResponse)(nil), // 8: regulus.plugin.v1.HostNotifyResponse
+	(HealthResponse_Status)(0),     // 0: regulus.plugin.v1.HealthResponse.Status
+	(*DescribeRequest)(nil),        // 1: regulus.plugin.v1.DescribeRequest
+	(*DescribeResponse)(nil),       // 2: regulus.plugin.v1.DescribeResponse
+	(*HealthRequest)(nil),          // 3: regulus.plugin.v1.HealthRequest
+	(*HealthResponse)(nil),         // 4: regulus.plugin.v1.HealthResponse
+	(*CallRequest)(nil),            // 5: regulus.plugin.v1.CallRequest
+	(*CallResponse)(nil),           // 6: regulus.plugin.v1.CallResponse
+	(*HostNotifyRequest)(nil),      // 7: regulus.plugin.v1.HostNotifyRequest
+	(*HostNotifyResponse)(nil),     // 8: regulus.plugin.v1.HostNotifyResponse
+	(*ChannelDeliverRequest)(nil),  // 9: regulus.plugin.v1.ChannelDeliverRequest
+	(*ChannelDeliverResponse)(nil), // 10: regulus.plugin.v1.ChannelDeliverResponse
 }
 var file_regulus_plugin_v1_plugin_proto_depIdxs = []int32{
-	0, // 0: regulus.plugin.v1.HealthResponse.status:type_name -> regulus.plugin.v1.HealthResponse.Status
-	1, // 1: regulus.plugin.v1.PluginService.Describe:input_type -> regulus.plugin.v1.DescribeRequest
-	3, // 2: regulus.plugin.v1.PluginService.Health:input_type -> regulus.plugin.v1.HealthRequest
-	5, // 3: regulus.plugin.v1.PluginCallService.Call:input_type -> regulus.plugin.v1.CallRequest
-	7, // 4: regulus.plugin.v1.PluginHostService.Notify:input_type -> regulus.plugin.v1.HostNotifyRequest
-	2, // 5: regulus.plugin.v1.PluginService.Describe:output_type -> regulus.plugin.v1.DescribeResponse
-	4, // 6: regulus.plugin.v1.PluginService.Health:output_type -> regulus.plugin.v1.HealthResponse
-	6, // 7: regulus.plugin.v1.PluginCallService.Call:output_type -> regulus.plugin.v1.CallResponse
-	8, // 8: regulus.plugin.v1.PluginHostService.Notify:output_type -> regulus.plugin.v1.HostNotifyResponse
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0,  // 0: regulus.plugin.v1.HealthResponse.status:type_name -> regulus.plugin.v1.HealthResponse.Status
+	1,  // 1: regulus.plugin.v1.PluginService.Describe:input_type -> regulus.plugin.v1.DescribeRequest
+	3,  // 2: regulus.plugin.v1.PluginService.Health:input_type -> regulus.plugin.v1.HealthRequest
+	5,  // 3: regulus.plugin.v1.PluginCallService.Call:input_type -> regulus.plugin.v1.CallRequest
+	7,  // 4: regulus.plugin.v1.PluginHostService.Notify:input_type -> regulus.plugin.v1.HostNotifyRequest
+	9,  // 5: regulus.plugin.v1.PluginNotifyChannelService.Deliver:input_type -> regulus.plugin.v1.ChannelDeliverRequest
+	2,  // 6: regulus.plugin.v1.PluginService.Describe:output_type -> regulus.plugin.v1.DescribeResponse
+	4,  // 7: regulus.plugin.v1.PluginService.Health:output_type -> regulus.plugin.v1.HealthResponse
+	6,  // 8: regulus.plugin.v1.PluginCallService.Call:output_type -> regulus.plugin.v1.CallResponse
+	8,  // 9: regulus.plugin.v1.PluginHostService.Notify:output_type -> regulus.plugin.v1.HostNotifyResponse
+	10, // 10: regulus.plugin.v1.PluginNotifyChannelService.Deliver:output_type -> regulus.plugin.v1.ChannelDeliverResponse
+	6,  // [6:11] is the sub-list for method output_type
+	1,  // [1:6] is the sub-list for method input_type
+	1,  // [1:1] is the sub-list for extension type_name
+	1,  // [1:1] is the sub-list for extension extendee
+	0,  // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_regulus_plugin_v1_plugin_proto_init() }
@@ -639,9 +809,9 @@ func file_regulus_plugin_v1_plugin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_regulus_plugin_v1_plugin_proto_rawDesc), len(file_regulus_plugin_v1_plugin_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   10,
 			NumExtensions: 0,
-			NumServices:   3,
+			NumServices:   4,
 		},
 		GoTypes:           file_regulus_plugin_v1_plugin_proto_goTypes,
 		DependencyIndexes: file_regulus_plugin_v1_plugin_proto_depIdxs,

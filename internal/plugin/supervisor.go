@@ -444,6 +444,74 @@ func (s *Supervisor) Call(ctx context.Context, id, op string, params []byte) (da
 	return resp.GetDataJson(), resp.GetErrorCode(), resp.GetErrorMessage(), nil
 }
 
+// ChannelProviderInfo describes a running plugin that provides notify.channel@1 (#718).
+type ChannelProviderInfo struct {
+	PluginID string
+	Spec     NotifyChannelSpec
+}
+
+// ChannelProviders returns all installed/running hub plugins that declare
+// notify.channel@1 and a notify_channel spec (#718).
+func (s *Supervisor) ChannelProviders() []ChannelProviderInfo {
+	found, _, _ := Discover(s.Dir)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []ChannelProviderInfo
+	for _, f := range found {
+		m := f.Manifest
+		if m.NotifyChannel == nil {
+			continue
+		}
+		hasCap := false
+		for _, c := range m.Provides {
+			if c == "notify.channel@1" {
+				hasCap = true
+				break
+			}
+		}
+		if hasCap && s.sockets[m.ID] != "" {
+			out = append(out, ChannelProviderInfo{PluginID: m.ID, Spec: *m.NotifyChannel})
+		}
+	}
+	return out
+}
+
+// DeliverChannel delivers a notification message through a running plugin
+// providing notify.channel@1 for channelKind (#718).
+func (s *Supervisor) DeliverChannel(ctx context.Context, channelKind string, req *pluginv1.ChannelDeliverRequest) error {
+	found, _, _ := Discover(s.Dir)
+	var socket string
+	s.mu.Lock()
+	for _, f := range found {
+		m := f.Manifest
+		if m.NotifyChannel != nil && m.NotifyChannel.Kind == channelKind {
+			socket = s.sockets[m.ID]
+			break
+		}
+	}
+	s.mu.Unlock()
+	if socket == "" {
+		return fmt.Errorf("notification channel plugin %q is unavailable", channelKind)
+	}
+	conn, err := grpc.NewClient("unix://"+socket, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+	client := pluginv1.NewPluginNotifyChannelServiceClient(conn)
+	resp, err := client.Deliver(ctx, req)
+	if err != nil {
+		return err
+	}
+	if !resp.GetDelivered() {
+		if resp.GetError() != "" {
+			return errors.New(resp.GetError())
+		}
+		return errors.New("plugin failed to deliver notification")
+	}
+	return nil
+}
+
 // connect waits for the plugin's socket and dials it.
 func (s *Supervisor) connect(ctx context.Context, socket string, proc *process) (*grpc.ClientConn, error) {
 	deadline := time.Now().Add(s.StartTimeout)
