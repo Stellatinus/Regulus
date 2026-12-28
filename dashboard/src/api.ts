@@ -1079,6 +1079,17 @@ export const fetchLayout = (signal?: AbortSignal) =>
 export const saveLayout = (layout: unknown) =>
   request<void>("PUT", "/api/layout", { layout });
 
+export interface AccountPreferencesResponse {
+  preferences: Record<string, unknown> | null;
+  updated_at?: string;
+}
+
+export const fetchAccountPreferences = (signal?: AbortSignal) =>
+  request<AccountPreferencesResponse>("GET", "/api/account/preferences", undefined, signal);
+
+export const saveAccountPreferences = (preferences: Record<string, unknown>) =>
+  request<void>("PUT", "/api/account/preferences", { preferences });
+
 // One report of an agent as returned by GET /api/agents/{id}/metrics and
 // pushed in "agent.metrics" stream events (see internal/hub/api.go).
 export interface MetricsPoint {
