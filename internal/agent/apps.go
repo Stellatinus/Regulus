@@ -117,6 +117,7 @@ func (a *agent) startApps(ctx context.Context, id string, req *agentv1.AppReques
 		_, err := a.opts.Apps.Service.Execute(ctx, "hub:"+req.GetRequestedBy(), apps.Request{
 			Op:          req.GetOp(),
 			App:         req.GetApp(),
+			Instance:    req.GetInstance(),
 			Manifest:    req.GetManifest(),
 			Custom:      req.GetCustom(),
 			DeleteData:  req.GetDeleteData(),

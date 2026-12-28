@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -312,3 +313,110 @@ func TestRemoteAppsImmediateStateAddressAndUpdate(t *testing.T) {
 		t.Fatalf("stale apps after remote remove (#896): %+v", ov.Apps)
 	}
 }
+
+func TestRemoteAppsMultipleInstancesAndOldAgentRefusal(t *testing.T) {
+	h := startRemoteHub(t)
+	creds := enrollNew(t, h, "node-inst")
+
+	data, appsDir, units := t.TempDir(), t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(units, "regulus-agent-apps.path"), []byte("[Path]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	osr := filepath.Join(t.TempDir(), "os-release")
+	if err := os.WriteFile(osr, []byte("ID=ubuntu\nPRETTY_NAME=\"Ubuntu 24.04\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := update.WriteControl(filepath.Join(appsDir, "status.json"), apps.Status{
+		Runtime: apps.Runtime{Installed: true, Compose: true, Running: true, Ready: true, Version: "27.0.0"},
+		At:      time.Now().UTC(),
+	}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var gotReqs []apps.Request
+	var reqMu sync.Mutex
+	svc := &apps.Service{
+		DataDir: data, AppsDir: appsDir, Runner: dockerReady{}, OSRelease: osr,
+		UnitDirs: []string{units}, Unit: "regulus-agent-apps.path", Poll: 5 * time.Millisecond,
+		StageApp: func(_ string, _, _ string, _, _, _ []byte) error { return nil },
+	}
+	helper := &fakeNodeHelper{}
+	helper.serve(t, apps.Dir(data), func(r apps.Request) apps.Result {
+		reqMu.Lock()
+		gotReqs = append(gotReqs, r)
+		reqMu.Unlock()
+		return apps.Result{Outcome: apps.OutcomeDone}
+	})
+
+	conn, err := creds.Dial(h.AgentAddr())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = agent.Run(ctx, conn, agent.Options{
+			Version: "9.9.9", ID: creds.AgentID, Log: quiet(),
+			Apps:       agent.AppsOptions{Service: svc, Every: time.Hour},
+			MinBackoff: 20 * time.Millisecond, MaxBackoff: 50 * time.Millisecond,
+		})
+		_ = conn.Close()
+	}()
+	t.Cleanup(func() { cancel(); <-done })
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.agents.mu.Lock()
+		sess := h.agents.sessions[creds.AgentID]
+		var ready bool
+		if sess != nil {
+			ready = sess.info.Apps != nil && sess.info.Apps.Helper == "ready" && sess.info.SupportsAppInstance
+		}
+		h.agents.mu.Unlock()
+		if ready {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for agent with SupportsAppInstance")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	rm, err := h.AppsFor(context.Background(), creds.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join("..", "apps", "testdata", "ntfy-app.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rm.InstallCatalogPackage(context.Background(), "admin", apps.CatalogPackage{
+		ID: "ntfy", Instance: "ntfy-kids", Source: "regulus-apps", Version: "0.1.0-alpha.1",
+		Manifest: string(raw), IndexJSON: []byte("{}"), IndexBundle: []byte("{}"), PackageTGZ: []byte("tgz"),
+	}); err != nil {
+		t.Fatalf("remote InstallCatalogPackage with instance: %v", err)
+	}
+
+	reqMu.Lock()
+	defer reqMu.Unlock()
+	if len(gotReqs) != 1 || gotReqs[0].App != "ntfy" || gotReqs[0].Instance != "ntfy-kids" {
+		t.Fatalf("remote requests = %+v, want App=ntfy Instance=ntfy-kids", gotReqs)
+	}
+
+	// Simulate an older agent without SupportsAppInstance (UPD-2): must refuse.
+	h.agents.mu.Lock()
+	if sess := h.agents.sessions[creds.AgentID]; sess != nil {
+		sess.info.SupportsAppInstance = false
+	}
+	h.agents.mu.Unlock()
+	_, err = rm.InstallCatalogPackage(context.Background(), "admin", apps.CatalogPackage{
+		ID: "ntfy", Instance: "ntfy-other", Source: "regulus-apps", Version: "0.1.0-alpha.1",
+		Manifest: string(raw), IndexJSON: []byte("{}"), IndexBundle: []byte("{}"), PackageTGZ: []byte("tgz"),
+	})
+	var ae *apps.Error
+	if !errors.As(err, &ae) || ae.Code != apps.ErrInstanceNodeUnsupported {
+		t.Fatalf("old agent err = %v, want %s", err, apps.ErrInstanceNodeUnsupported)
+	}
+}
+

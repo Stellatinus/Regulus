@@ -3659,6 +3659,10 @@ type Hello struct {
 	// True when the agent understands the app operation "app.rollback" (#1342).
 	// An older agent leaves it false and is never asked for it (UPD-2).
 	SupportsAppRollback bool `protobuf:"varint,11,opt,name=supports_app_rollback,json=supportsAppRollback,proto3" json:"supports_app_rollback,omitempty"`
+	// True when the agent understands AppRequest.instance (#1362).
+	// An older agent leaves it false and is never asked to install/update a
+	// second instance under a distinct instance name (UPD-2).
+	SupportsAppInstance bool `protobuf:"varint,12,opt,name=supports_app_instance,json=supportsAppInstance,proto3" json:"supports_app_instance,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -3766,6 +3770,13 @@ func (x *Hello) GetSupportsConfirmedBackends() bool {
 func (x *Hello) GetSupportsAppRollback() bool {
 	if x != nil {
 		return x.SupportsAppRollback
+	}
+	return false
+}
+
+func (x *Hello) GetSupportsAppInstance() bool {
+	if x != nil {
+		return x.SupportsAppInstance
 	}
 	return false
 }
@@ -7678,11 +7689,15 @@ type AppRequest struct {
 	// (#807). Added without a new protocol version: an older agent ignores these
 	// fields and reads manifest on app.install, and answers apps_unknown_op to
 	// app.update.
-	Source        string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
-	Version       string `protobuf:"bytes,8,opt,name=version,proto3" json:"version,omitempty"`
-	IndexJson     []byte `protobuf:"bytes,9,opt,name=index_json,json=indexJson,proto3" json:"index_json,omitempty"`
-	IndexBundle   []byte `protobuf:"bytes,10,opt,name=index_bundle,json=indexBundle,proto3" json:"index_bundle,omitempty"`
-	PackageTgz    []byte `protobuf:"bytes,11,opt,name=package_tgz,json=packageTgz,proto3" json:"package_tgz,omitempty"`
+	Source      string `protobuf:"bytes,7,opt,name=source,proto3" json:"source,omitempty"`
+	Version     string `protobuf:"bytes,8,opt,name=version,proto3" json:"version,omitempty"`
+	IndexJson   []byte `protobuf:"bytes,9,opt,name=index_json,json=indexJson,proto3" json:"index_json,omitempty"`
+	IndexBundle []byte `protobuf:"bytes,10,opt,name=index_bundle,json=indexBundle,proto3" json:"index_bundle,omitempty"`
+	PackageTgz  []byte `protobuf:"bytes,11,opt,name=package_tgz,json=packageTgz,proto3" json:"package_tgz,omitempty"`
+	// Optional distinct instance name when installing or updating a second
+	// instance of a Store app (#1362). Read only when Hello.supports_app_instance
+	// is true (UPD-2).
+	Instance      string `protobuf:"bytes,12,opt,name=instance,proto3" json:"instance,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7792,6 +7807,13 @@ func (x *AppRequest) GetPackageTgz() []byte {
 		return x.PackageTgz
 	}
 	return nil
+}
+
+func (x *AppRequest) GetInstance() string {
+	if x != nil {
+		return x.Instance
+	}
+	return ""
 }
 
 // PowerRestart asks the agent to reboot its machine. The agent answers once the
@@ -9047,7 +9069,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x1aSignedDelegationRevocation\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x1c\n" +
 	"\tsignature\x18\x02 \x01(\fR\tsignature\x12\"\n" +
-	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xa5\x04\n" +
+	"\rroot_cert_der\x18\x03 \x01(\fR\vrootCertDer\"\xd9\x04\n" +
 	"\x05Hello\x12)\n" +
 	"\x10protocol_version\x18\x01 \x01(\rR\x0fprotocolVersion\x12#\n" +
 	"\ragent_version\x18\x02 \x01(\tR\fagentVersion\x12\x19\n" +
@@ -9060,7 +9082,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\x14supports_wake_on_lan\x18\t \x01(\bR\x11supportsWakeOnLan\x12>\n" +
 	"\x1bsupports_confirmed_backends\x18\n" +
 	" \x01(\bR\x19supportsConfirmedBackends\x122\n" +
-	"\x15supports_app_rollback\x18\v \x01(\bR\x13supportsAppRollback\"\xa7\x02\n" +
+	"\x15supports_app_rollback\x18\v \x01(\bR\x13supportsAppRollback\x122\n" +
+	"\x15supports_app_instance\x18\f \x01(\bR\x13supportsAppInstance\"\xa7\x02\n" +
 	"\fUpdateResult\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x18\n" +
@@ -9399,7 +9422,7 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"HostRepair\x12\x14\n" +
 	"\x05items\x18\x01 \x03(\tR\x05items\x12!\n" +
 	"\frequested_by\x18\x02 \x01(\tR\vrequestedBy\"\x12\n" +
-	"\x10InventoryRefresh\"\xbb\x02\n" +
+	"\x10InventoryRefresh\"\xd7\x02\n" +
 	"\n" +
 	"AppRequest\x12\x0e\n" +
 	"\x02op\x18\x01 \x01(\tR\x02op\x12\x10\n" +
@@ -9416,7 +9439,8 @@ const file_regulus_agent_v1_agent_proto_rawDesc = "" +
 	"\findex_bundle\x18\n" +
 	" \x01(\fR\vindexBundle\x12\x1f\n" +
 	"\vpackage_tgz\x18\v \x01(\fR\n" +
-	"packageTgz\"\x0e\n" +
+	"packageTgz\x12\x1a\n" +
+	"\binstance\x18\f \x01(\tR\binstance\"\x0e\n" +
 	"\fPowerRestart\"\x0f\n" +
 	"\rPowerShutdown\")\n" +
 	"\n" +
