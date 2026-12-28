@@ -419,6 +419,7 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		UpdateResult:              reported,
 		SupportsClusterState:      true,
 		SupportsConfirmedBackends: true,
+		SupportsAppRollback:       true,
 		FailoverCapable:           true,
 		SupportsWakeOnLan:         true,
 	}}}); err != nil && !errors.Is(err, io.EOF) {

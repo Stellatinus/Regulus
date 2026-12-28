@@ -3558,6 +3558,26 @@ paths:
         "409": { $ref: "#/components/responses/AppsRefused" }
         "502": { $ref: "#/components/responses/AppsRefused" }
         "504": { $ref: "#/components/responses/AppsRefused" }
+  /api/apps/{id}/rollback:
+    post:
+      x-regulus-permission:
+        - apps.manage
+      x-regulus-step-up: true
+      x-regulus-tokens: true
+      tags: [apps]
+      summary: Roll an app back to its previous version (needs apps.manage)
+      description: Restores the previous definition of the app together with the copy of its volumes made before the update; the newer data is set aside, never deleted. Refused when that copy was not kept, or when the agent of the server is too old. Recorded in the audit log (`app_rolled_back`).
+      parameters:
+        - { $ref: "#/components/parameters/AppsNode" }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: Rolled back., content: { application/json: { schema: { $ref: "#/components/schemas/AppsOutcome" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AppsRefused" }
+        "409": { $ref: "#/components/responses/AppsRefused" }
+        "502": { $ref: "#/components/responses/AppsRefused" }
+        "504": { $ref: "#/components/responses/AppsRefused" }
   /api/apps/{id}/update-policy:
     put:
       x-regulus-permission:

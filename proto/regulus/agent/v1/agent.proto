@@ -614,6 +614,9 @@ message Hello {
   // Command.confirm_manager_backend (#1300). An older agent leaves it false
   // and receives neither (UPD-2).
   bool supports_confirmed_backends = 10;
+  // True when the agent understands the app operation "app.rollback" (#1342).
+  // An older agent leaves it false and is never asked for it (UPD-2).
+  bool supports_app_rollback = 11;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.

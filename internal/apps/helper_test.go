@@ -709,3 +709,109 @@ func TestUpdateAndRollback(t *testing.T) {
 		}
 	})
 }
+
+func TestUpdateVolumeSnapshotAndManualRollback(t *testing.T) {
+	manifestV1 := `x-regulus:
+  id: ntfy
+  version: 0.1.0
+  title: {en: ntfy, it: ntfy}
+  description: {en: ntfy, it: ntfy}
+  volumes:
+    data: {role: data}
+services:
+  ntfy:
+    image: binwiederhier/ntfy@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    volumes:
+      - "{{ volume.data }}:/var/cache/ntfy"
+`
+	manifestV2 := strings.ReplaceAll(manifestV1, "0.1.0", "0.2.0")
+
+	setup := func(t *testing.T) *env {
+		t.Helper()
+		e := newEnv(t, "")
+		e.h.HealthWait = 60 * time.Millisecond
+		e.h.HealthPoll = 5 * time.Millisecond
+		e.h.VerifyStore = func(_ context.Context, _, _, ver string) (string, string, error) {
+			if ver == "0.2.0" {
+				return manifestV2, "", nil
+			}
+			return manifestV1, "", nil
+		}
+		if _, err := e.do(t, Request{Op: OpInstall, App: "ntfy", Source: "regulus-apps", Version: "0.1.0"}); err != nil {
+			t.Fatal(err)
+		}
+		return e
+	}
+
+	// Test 1: failed update restores pre-upgrade volume data and cleans up .upgrade-backup.
+	t.Run("failed update restores volumes", func(t *testing.T) {
+		e := setup(t)
+		volFile := filepath.Join(e.ad, "ntfy", "data", "db.sqlite")
+		if err := os.WriteFile(volFile, []byte("v1-data"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		e.f.reply = func(call string) ([]byte, error) {
+			if strings.Contains(call, " up -d") && strings.Contains(string(mustReadFile(t, filepath.Join(e.ad, "ntfy", manifest))), "0.2.0") {
+				_ = os.WriteFile(volFile, []byte("corrupted-v2-data"), 0o600)
+			}
+			if strings.Contains(call, " ps ") && strings.Contains(string(mustReadFile(t, filepath.Join(e.ad, "ntfy", manifest))), "0.2.0") {
+				return []byte(`[{"State":"running","Health":"unhealthy"}]`), nil
+			}
+			return dockerUp(call)
+		}
+
+		res, err := e.do(t, Request{Op: OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0"})
+		if err == nil || res.Code != CodeUpdateRolledBack {
+			t.Fatalf("got res=%+v err=%v, want CodeUpdateRolledBack", res, err)
+		}
+		got, err := os.ReadFile(volFile)
+		if err != nil || string(got) != "v1-data" {
+			t.Fatalf("volume file = %q err=%v, want v1-data", string(got), err)
+		}
+		if _, err := os.Stat(filepath.Join(e.ad, "ntfy", upgradeBackupDir)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf(".upgrade-backup not cleaned up: %v", err)
+		}
+	})
+
+	// Test 2: successful update cleans up .upgrade-backup and manual OpRollback restores v0.1.0.
+	t.Run("success cleanup and manual rollback", func(t *testing.T) {
+		e := setup(t)
+		if err := os.WriteFile(filepath.Join(e.ad, "ntfy", "data", "db.sqlite"), []byte("v1-data"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.do(t, Request{Op: OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(e.ad, "ntfy", upgradeBackupDir)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf(".upgrade-backup not cleaned up after success: %v", err)
+		}
+		volFile := filepath.Join(e.ad, "ntfy", "data", "db.sqlite")
+		if err := os.WriteFile(volFile, []byte("v2-data"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.do(t, Request{Op: OpRollback, App: "ntfy"}); err != nil {
+			t.Fatal(err)
+		}
+		// The data of 0.1.0 is back and the newer one is kept aside.
+		if got := string(mustReadFile(t, volFile)); got != "v1-data" {
+			t.Fatalf("volume file after rollback = %q, want v1-data", got)
+		}
+		aside, _ := filepath.Glob(filepath.Join(e.ad, "ntfy", replacedPrefix+"*", "data", "db.sqlite"))
+		if len(aside) != 1 || string(mustReadFile(t, aside[0])) != "v2-data" {
+			t.Fatalf("newer data not kept aside: %v", aside)
+		}
+		st, _ := ReadStatus(e.ad)
+		if len(st.Apps) != 1 || st.Apps[0].Version != "0.1.0" {
+			t.Fatalf("state after manual rollback = %+v, want version 0.1.0", st.Apps)
+		}
+	})
+}
+
+func mustReadFile(t *testing.T, p string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	return b
+}

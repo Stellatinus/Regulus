@@ -85,6 +85,7 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 		{OpStart, roothelper.LevelOperate},
 		{OpStop, roothelper.LevelOperate},
 		{OpRestart, roothelper.LevelOperate},
+		{OpRollback, roothelper.LevelAdmin},
 		{OpRemove, roothelper.LevelDestructive},
 	}
 
