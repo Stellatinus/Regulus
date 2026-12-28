@@ -798,7 +798,7 @@ func (h *Hub) Serve(ctx context.Context, ln net.Listener) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	srv := &http.Server{
-		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate}),
+		Handler:           NewHandler(Deps{UI: h.ui, Agents: h, Layouts: h, QuickCommands: h, Log: h.log, Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Apt: h, Plugins: h, PluginsDir: h.cfg.PluginsDir, PluginCaller: h, Store: h.pluginStore, StoreApps: h.pluginStore, StoreAppCatalog: h.pluginStore, StoreInstaller: h.pluginInstaller, Apps: h, AppsPolicy: h, AppsBind: h, AppTokenVerifier: h.appTokens, AppAPI: h.appAPI, Automations: h.automations, AutomationEngine: h.automationEngine, PureHub: h, Features: h, Disks: h, DiskLayers: h, DiskLifecycle: h, Smart: h, DiskUsage: h, Version: h.version, DatabaseProblem: h.dbState.get, Certificates: h, Stats: h.stats, MetricsToken: h.cfg.Prometheus.Token, Backup: h, Alerts: h.alertControl(), Channels: h.alertChannels(), ChannelTester: h.channelTester(), Terminal: h.Terminal(), Power: h, Units: h, OsRelease: h, DatabaseCheck: h, Inventory: h, Migration: h, Maintenance: h.InMaintenance, Demoted: h.demoted.Load, RedundancyPair: h.RegisterPromotionToken, OOB: h.oob, Promote: h.promote, Failover: h, FailoverDetector: h.failover, Fence: h.fencedBy, StoreAppScreenshots: h.pluginStore, Screenshots: pluginstore.NewScreenshotCache(nil), AppSettings: h.appSettings, AppsAutoUpdate: h.appsAutoUpdate, Doctor: h, NetSetup: h}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       time.Minute, // bodies are small JSON; WebSockets leave the server after the upgrade
 		IdleTimeout:       2 * time.Minute,
@@ -1159,6 +1159,10 @@ type Deps struct {
 	// DatabaseCheck runs the checks of `regulus db check` for POST
 	// /api/database/check (#884). May be nil: the endpoint then answers 404.
 	DatabaseCheck DatabaseCheck
+	// Doctor runs self-diagnosis checks for GET /api/doctor (#1347).
+	Doctor DoctorRunner
+	// NetSetup serves the guided network setup wizard (#1345).
+	NetSetup NetSetupControl
 }
 
 // route is a protected API endpoint.
@@ -1384,6 +1388,9 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/failover/planned-switch", handler: need(auth.PermSettingsView, http.HandlerFunc(ps.status))},
 		{pattern: "POST /api/failover/planned-switch", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.start))))},
 		{pattern: "POST /api/failover/planned-switch/confirm-wipe", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.wipe))))},
+		{pattern: "GET /api/doctor", handler: need(auth.PermSettingsView, http.HandlerFunc(doctorHandlers{runner: d.Doctor}.get))},
+		{pattern: "GET /api/setup/network", handler: need(auth.PermSettingsView, http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.get))},
+		{pattern: "POST /api/setup/network/validate", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.validate)))},
 		{pattern: "POST /api/apps/import-compose", handler: need(auth.PermAppsManage, auth.RequireJSON(http.HandlerFunc(appImportComposeHandler))), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}

@@ -144,6 +144,7 @@ func allErrorCodes() []string {
 		update.CodeLowerLevel, update.CodeApplyBlocked, "update_policy_channel", "update_policy_major", codeRolloutLowerLevel, "apt_refresh_required", "apt_server_unavailable", "apt_unknown_package", "apt_selection_unsupported",
 		codePlannedSwitchUnavailable, codePlannedSwitchRefused, codePlannedSwitchWipeRefused,
 		codeFenced,
+		codeNetSetupUnavailable, codeDoctorUnavailable,
 	}
 	codes = append(codes, backupKeptCodes()...)
 	codes = append(codes, migrationCodes()...)

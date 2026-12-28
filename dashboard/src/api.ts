@@ -214,6 +214,8 @@ export function apiErrorText(
 // errorCodes) that have a text of their own in the catalogs, "hub.error.<code>"
 // (#330). Any other answer shows the hub's English text.
 const HUB_ERROR_CODES = new Set([
+  "doctor_unavailable",
+  "netsetup_unavailable",
   "app_settings_unavailable",
   "port_conflict",
   "invalid_setting",
@@ -3492,4 +3494,68 @@ export const saveAppsAutoUpdate = (payload: {
   window: string;
   confirm_install?: boolean;
 }) => request<AppsAutoUpdateConfig>("PUT", "/api/apps/auto-update", payload);
+
+export interface DoctorCheckResult {
+  id: string;
+  category: string;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+  detail?: string;
+  remediation?: string;
+}
+
+export interface DoctorReport {
+  role: string;
+  status: "pass" | "warn" | "fail";
+  checks: DoctorCheckResult[];
+}
+
+export const fetchDoctor = (signal?: AbortSignal) =>
+  request<DoctorReport>("GET", "/api/doctor", undefined, signal);
+
+export type NetworkMode = "loopback" | "https" | "proxy";
+
+export interface NetworkSetupState {
+  mode: NetworkMode;
+  listen: string;
+  public_url: string;
+  tls_cert: string;
+  tls_key: string;
+  trusted_proxies?: string[];
+  passkeys_ready: boolean;
+  terminal_ready: boolean;
+  config_path?: string;
+  config_writable: boolean;
+  env_overrides?: string[];
+}
+
+export interface NetworkSetupRequest {
+  mode: NetworkMode;
+  listen: string;
+  public_url?: string;
+  tls_cert?: string;
+  tls_key?: string;
+  self_signed?: boolean;
+  trusted_proxies?: string[];
+}
+
+export interface NetworkCheckItem {
+  id: string;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+  detail?: string;
+}
+
+export interface NetworkValidationResult {
+  valid: boolean;
+  checks: NetworkCheckItem[];
+  normalized: NetworkSetupRequest;
+}
+
+export const fetchNetworkSetup = (signal?: AbortSignal) =>
+  request<NetworkSetupState>("GET", "/api/setup/network", undefined, signal);
+
+export const validateNetworkSetup = (payload: NetworkSetupRequest) =>
+  request<NetworkValidationResult>("POST", "/api/setup/network/validate", payload);
+
 

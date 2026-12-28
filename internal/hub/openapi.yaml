@@ -6167,6 +6167,48 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/doctor:
+    get:
+      x-regulus-permission: settings.view
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      summary: Run read-only self-diagnosis checks on the hub machine
+      responses:
+        "200":
+          description: Diagnostic report.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/setup/network:
+    get:
+      x-regulus-permission: settings.view
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      summary: Current hub network access mode and configuration state
+      responses:
+        "200":
+          description: Network setup state.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /api/setup/network/validate:
+    post:
+      x-regulus-permission: settings.view
+      x-regulus-step-up: false
+      x-regulus-tokens: true
+      summary: Live-validate a network setup configuration without saving
+      responses:
+        "200":
+          description: Validation result.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/apps/import-compose:
     post:
       x-regulus-permission: apps.manage
