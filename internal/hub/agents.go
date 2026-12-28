@@ -127,6 +127,9 @@ type AgentInfo struct {
 	// SupportsConfirmedBackends is true when the agent reported in Hello that
 	// it applies confirmed manager backends (#1300).
 	SupportsConfirmedBackends bool
+	// SupportsAppRollback is true when the agent reported in Hello that it can
+	// roll an app back (#1342).
+	SupportsAppRollback bool
 	// FailoverCapable is true when the agent reported in Hello that it
 	// verifies signed hub announcements and delegation revocations (#1074).
 	// False when the agent did not report it (older release).
@@ -783,6 +786,7 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 			SupportsClusterState:      hello.GetSupportsClusterState(),
 			FailoverCapable:           hello.GetFailoverCapable(),
 			SupportsConfirmedBackends: hello.GetSupportsConfirmedBackends(),
+			SupportsAppRollback:       hello.GetSupportsAppRollback(),
 			SupportsWakeOnLan:         hello.GetSupportsWakeOnLan(),
 		},
 		out:      make(chan *agentv1.HubMessage),

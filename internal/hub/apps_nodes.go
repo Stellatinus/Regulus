@@ -174,6 +174,8 @@ func (h *Hub) sendApps(ctx context.Context, node, by string, req apps.Request) (
 		return apps.Result{}, &apps.Error{Code: apps.ErrNodeOffline, Msg: "this server is not connected"}
 	case info.UpdateOnly || info.Apps == nil:
 		return apps.Result{}, &apps.Error{Code: apps.ErrNodeTooOld, Msg: "the agent of this server is too old for apps: update it"}
+	case req.Op == apps.OpRollback && !info.SupportsAppRollback:
+		return apps.Result{}, &apps.Error{Code: apps.ErrNodeTooOld, Msg: "the agent of this server is too old to roll an app back: update it"}
 	case info.Apps.Helper != "ready" && req.Op != apps.OpRefresh:
 		return apps.Result{}, &apps.Error{Code: apps.ErrHelperMissing, Msg: "the helper of the apps is not on this server: run `sudo regulus host-sync` there"}
 	}
