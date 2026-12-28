@@ -11,8 +11,10 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/storage"
 	"github.com/CodexCircle/Regulus/internal/store"
+	pluginv1 "github.com/Stellatinus/Regulus/sdk/gen/regulus/plugin/v1"
 )
 
 func TestPluginMediationAndGrantsEndpoints(t *testing.T) {
@@ -159,5 +161,78 @@ func TestStoreRemoveDeleteDataRequiresConfirm(t *testing.T) {
 	rec = admin.do("DELETE", "/api/store/plugins/mira?delete_data=true&confirm=mira", map[string]any{})
 	if rec.Code != http.StatusOK || !fi.deletedWithData {
 		t.Fatalf("expected 200 and deletedWithData=true, got %d %s (%v)", rec.Code, rec.Body.String(), fi.deletedWithData)
+	}
+}
+
+func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
+	h := startRemoteHub(t)
+	var undone []string
+	pm := &pluginMediation{
+		db:   h.db,
+		auth: h.auth,
+		inverseHandlers: map[string]func(ctx context.Context, targetID string) error{
+			"notify.channel.delete": func(_ context.Context, targetID string) error {
+				undone = append(undone, targetID)
+				return nil
+			},
+		},
+	}
+
+	srv := plugin.NewHostNotifyServer(
+		"mira",
+		&plugin.NotificationsSpec{Categories: []string{"backup"}, MaxPerHour: 5},
+		func(_ context.Context, _, _, _, _, _ string) (bool, string, bool) {
+			return true, "", false
+		},
+		nil,
+	)
+	srv.SetCallCounter(pm.RecordCall)
+
+	// An allowed call is counted, without storing message content (SEC-12).
+	resp, err := srv.Notify(context.Background(), &pluginv1.HostNotifyRequest{
+		Category: "backup",
+		Title:    "Secret Title",
+		Body:     "Secret Body",
+	})
+	if err != nil || !resp.GetAccepted() {
+		t.Fatalf("Notify allowed = (%+v, %v), want accepted", resp, err)
+	}
+	// Denied category records denied call.
+	resp, err = srv.Notify(context.Background(), &pluginv1.HostNotifyRequest{Category: "forbidden"})
+	if err != nil || resp.GetAccepted() {
+		t.Fatalf("Notify denied = (%+v, %v), want denied", resp, err)
+	}
+
+	counters, effects, err := storage.ListPluginMediation(context.Background(), h.db, "mira")
+	if err != nil {
+		t.Fatalf("ListPluginMediation: %v", err)
+	}
+	if len(counters) != 1 || counters[0].Calls != 1 || counters[0].Denied != 1 {
+		t.Fatalf("unexpected counters: %+v", counters)
+	}
+	if len(effects) != 0 {
+		t.Fatalf("a notification must not record an effect: %+v", effects)
+	}
+
+	// Register an invertible effect and verify undo runs inverseHandlers and removes record.
+	invEff, err := pm.RecordEffect(context.Background(), "mira", "notify.channel.create", "chan-42", "notify.channel.delete")
+	if err != nil {
+		t.Fatal(err)
+	}
+	admin := newAPI(t, h, "admin")
+	admin.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.SetPathValue("id", "mira")
+		r.SetPathValue("effectId", invEff.ID)
+		pm.undoEffectHandler(w, r)
+	})
+	rec := admin.do("POST", "/api/plugins/mira/effects/"+invEff.ID+"/undo", map[string]any{})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("undo invertible effect: %d %s", rec.Code, rec.Body.String())
+	}
+	if len(undone) != 1 || undone[0] != "chan-42" {
+		t.Fatalf("inverse handler calls = %v, want [chan-42]", undone)
+	}
+	if _, err := storage.GetPluginEffect(context.Background(), h.db, "mira", invEff.ID); err == nil {
+		t.Fatal("expected undone effect record to be deleted")
 	}
 }

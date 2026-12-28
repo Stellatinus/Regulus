@@ -2,11 +2,14 @@ package plugin
 
 import (
 	"context"
+	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 
 	"github.com/CodexCircle/Regulus/internal/roothelper"
@@ -298,5 +301,77 @@ func TestBuildSocketUnitAndPermissions(t *testing.T) {
 	}
 	if got := info.Mode().Perm(); got != 0o660 {
 		t.Errorf("socket mode = %04o, want 0660", got)
+	}
+}
+
+func TestSocketIsolationBetweenPluginUsers(t *testing.T) {
+	// Distinct plugins always receive distinct system user/group names, and
+	// neither service drop-in ever receives the hub group (#1130, ECO-2).
+	uMira := PluginUser("mira")
+	uHaedus := PluginUser("haedus")
+	if uMira == uHaedus {
+		t.Fatalf("distinct plugins collided on user %q", uMira)
+	}
+	for _, id := range []string{"mira", "haedus"} {
+		dropIn, err := BuildDropIn(id, []string{"/bin/" + id}, "", "0.5.0", ApprovedGrants{})
+		if err != nil {
+			t.Fatalf("BuildDropIn(%s): %v", id, err)
+		}
+		if strings.Contains(dropIn, "Group=regulus\n") || strings.Contains(dropIn, "SupplementaryGroups=") {
+			t.Fatalf("drop-in for %s must never grant hub group:\n%s", id, dropIn)
+		}
+	}
+}
+
+// The permissions BuildSocketUnit asks systemd for (SocketUser= the plugin,
+// SocketGroup= the hub, SocketMode=0660) keep another plugin's user out
+// (#1130, ECO-2). Changing users needs root, so it is skipped without it.
+func TestSocketRefusesAnotherPluginUser(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root to connect as another user")
+	}
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 not found")
+	}
+	const pluginUID, hubUID, hubGID, otherID = 61001, 61002, 61003, 61004
+
+	dir, err := os.MkdirTemp("", "sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sockPath := filepath.Join(dir, "mira.sock")
+	ln, err := net.Listen("unix", sockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	if err := os.Chmod(sockPath, 0o660); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(sockPath, pluginUID, hubGID); err != nil {
+		t.Fatal(err)
+	}
+
+	connect := func(uid, gid uint32) error {
+		cmd := exec.Command(python, "-I", "-c",
+			"import socket,sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])", sockPath)
+		cmd.Dir = dir
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uid, Gid: gid}}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%w: %s", err, out)
+		}
+		return nil
+	}
+	if err := connect(hubUID, hubGID); err != nil {
+		t.Fatalf("the hub must reach the socket: %v", err)
+	}
+	if err := connect(otherID, otherID); err == nil || !strings.Contains(err.Error(), "PermissionError") {
+		t.Fatalf("another plugin's user: err = %v, want PermissionError", err)
 	}
 }
