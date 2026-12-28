@@ -34,7 +34,6 @@ type HostNotifyServer struct {
 	relay      NotifyRelayFunc
 	onDrop     NotifyDropAuditFunc
 	onCall     func(ctx context.Context, pluginID, op string, allowed bool)
-	onEffect   func(ctx context.Context, pluginID, op, targetID, inverseOp string)
 	mu         sync.Mutex
 	timestamps []time.Time
 }
@@ -50,14 +49,11 @@ func NewHostNotifyServer(pluginID string, spec *NotificationsSpec, relay NotifyR
 	}
 }
 
-// SetMediationHooks attaches optional Host API call counter and effect-record
-// callbacks (#1128). Neither callback receives notification titles or bodies (SEC-12).
-func (s *HostNotifyServer) SetMediationHooks(
-	onCall func(ctx context.Context, pluginID, op string, allowed bool),
-	onEffect func(ctx context.Context, pluginID, op, targetID, inverseOp string),
-) {
+// SetCallCounter attaches the optional Host API call counter (#1128). It never
+// receives notification titles or bodies (SEC-12). A sent notification records
+// no effect: it creates nothing to undo, and it would use up the effect cap.
+func (s *HostNotifyServer) SetCallCounter(onCall func(ctx context.Context, pluginID, op string, allowed bool)) {
 	s.onCall = onCall
-	s.onEffect = onEffect
 }
 
 // ServeUnix listens on a Unix domain socket at sockPath and serves PluginHostService
@@ -128,11 +124,7 @@ func (s *HostNotifyServer) Notify(ctx context.Context, req *pluginv1.HostNotifyR
 	}
 	s.recordCall(ctx, true)
 	accepted, reason, truncated := s.relay(ctx, s.pluginID, req.GetTitle(), req.GetBody(), req.GetSeverity(), cat)
-	if accepted {
-		if s.onEffect != nil {
-			s.onEffect(ctx, s.pluginID, "notify.send", cat, "")
-		}
-	} else if reason != "" {
+	if !accepted && reason != "" {
 		s.auditDrop(ctx, reason, cat)
 	}
 	return &pluginv1.HostNotifyResponse{

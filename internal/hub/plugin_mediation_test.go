@@ -186,14 +186,9 @@ func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
 		},
 		nil,
 	)
-	srv.SetMediationHooks(
-		pm.RecordCall,
-		func(ctx context.Context, pluginID, op, targetID, inverseOp string) {
-			_, _ = pm.RecordEffect(ctx, pluginID, op, targetID, inverseOp)
-		},
-	)
+	srv.SetCallCounter(pm.RecordCall)
 
-	// Allowed call records counter + effect without storing message content (SEC-12).
+	// An allowed call is counted, without storing message content (SEC-12).
 	resp, err := srv.Notify(context.Background(), &pluginv1.HostNotifyRequest{
 		Category: "backup",
 		Title:    "Secret Title",
@@ -215,8 +210,8 @@ func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
 	if len(counters) != 1 || counters[0].Calls != 1 || counters[0].Denied != 1 {
 		t.Fatalf("unexpected counters: %+v", counters)
 	}
-	if len(effects) != 1 || effects[0].TargetID != "backup" || effects[0].Op != "notify.send" {
-		t.Fatalf("unexpected effects: %+v", effects)
+	if len(effects) != 0 {
+		t.Fatalf("a notification must not record an effect: %+v", effects)
 	}
 
 	// Register an invertible effect and verify undo runs inverseHandlers and removes record.
@@ -241,4 +236,3 @@ func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
 		t.Fatal("expected undone effect record to be deleted")
 	}
 }
-
