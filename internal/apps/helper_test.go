@@ -776,14 +776,29 @@ services:
 	// Test 2: successful update cleans up .upgrade-backup and manual OpRollback restores v0.1.0.
 	t.Run("success cleanup and manual rollback", func(t *testing.T) {
 		e := setup(t)
+		if err := os.WriteFile(filepath.Join(e.ad, "ntfy", "data", "db.sqlite"), []byte("v1-data"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := e.do(t, Request{Op: OpUpdate, App: "ntfy", Source: "regulus-apps", Version: "0.2.0"}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(filepath.Join(e.ad, "ntfy", upgradeBackupDir)); !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf(".upgrade-backup not cleaned up after success: %v", err)
 		}
+		volFile := filepath.Join(e.ad, "ntfy", "data", "db.sqlite")
+		if err := os.WriteFile(volFile, []byte("v2-data"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := e.do(t, Request{Op: OpRollback, App: "ntfy"}); err != nil {
 			t.Fatal(err)
+		}
+		// The data of 0.1.0 is back and the newer one is kept aside.
+		if got := string(mustReadFile(t, volFile)); got != "v1-data" {
+			t.Fatalf("volume file after rollback = %q, want v1-data", got)
+		}
+		aside, _ := filepath.Glob(filepath.Join(e.ad, "ntfy", replacedPrefix+"*", "data", "db.sqlite"))
+		if len(aside) != 1 || string(mustReadFile(t, aside[0])) != "v2-data" {
+			t.Fatalf("newer data not kept aside: %v", aside)
 		}
 		st, _ := ReadStatus(e.ad)
 		if len(st.Apps) != 1 || st.Apps[0].Version != "0.1.0" {

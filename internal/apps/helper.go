@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/update"
@@ -85,12 +87,17 @@ const (
 	statusName   = "status.json"
 	stateName    = "state.json"
 	prevState    = "state.json.prev"
-	manifest         = "app.yaml"
-	prevManifest     = "app.yaml.prev"
-	secretsName      = "secrets.json"
+	manifest     = "app.yaml"
+	prevManifest = "app.yaml.prev"
+	secretsName  = "secrets.json"
+	// The volume copy of an update in progress, the copy kept after it
+	// succeeded for a manual rollback, and the data a rollback set aside.
 	upgradeBackupDir = ".upgrade-backup"
-	outputTail   = 4 << 10
-	firstUID     = 20000
+	rollbackDir      = ".rollback-snapshot"
+	failedDir        = ".upgrade-failed"
+	replacedPrefix   = ".replaced-by-rollback-"
+	outputTail       = 4 << 10
+	firstUID         = 20000
 
 	defaultHealthWait = 3 * time.Minute
 	defaultHealthPoll = 2 * time.Second
@@ -678,58 +685,62 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	if oe := h.ready(ctx); oe != nil {
 		return oe
 	}
-	// Keep the old definition on disk for rollback before changing anything.
-	if err := os.WriteFile(filepath.Join(dir, prevManifest), oldManifest, 0o600); err != nil {
-		return failf(CodeFailed, err.Error(), "op", OpUpdate)
-	}
-	if err := update.WriteControl(filepath.Join(dir, prevState), oldState, 0o644); err != nil {
-		return failf(CodeFailed, err.Error(), "op", OpUpdate)
-	}
-
 	uid := oldState.UID
-	// Stop the running app cleanly before snapshotting volumes (#1342, UPD-5, ENG-5).
-	_, _ = h.compose(ctx, id, "stop")
-
 	m := pr.Manifest
 	volNames := mergeVolumeNames(volumeNames(oldState.Volumes), sortedKeys(m.Regulus.Volumes))
 	backupRoot := filepath.Join(dir, upgradeBackupDir)
-	_ = os.RemoveAll(backupRoot)
-	if err := h.snapshotVolumes(dir, backupRoot, volNames, uid); err != nil {
+	// A copy left by an interrupted update may be the only good one.
+	if _, err := os.Lstat(backupRoot); !errors.Is(err, fs.ErrNotExist) {
+		return failf(CodeFailed, "an interrupted update left a copy of the data in "+backupRoot+": check the app's data, then remove it", "op", OpUpdate)
+	}
+	// Stop the app so the copy of its volumes is consistent (#1342, UPD-5, ENG-5).
+	restart := func() {
+		rctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		_, _ = h.compose(rctx, id, "up", "-d", "--remove-orphans")
+	}
+	if out, err := h.compose(ctx, id, "stop"); err != nil {
+		restart()
+		return &opError{code: CodeFailed, msg: "cannot stop the app before the update: " + err.Error(), output: string(out), kv: []string{"op", OpUpdate}}
+	}
+	if err := h.snapshotVolumes(dir, backupRoot, volNames); err != nil {
 		_ = os.RemoveAll(backupRoot)
-		_, _ = h.compose(ctx, id, "up", "-d", "--remove-orphans")
+		restart()
 		return failf(CodeFailed, "cannot snapshot volumes before update: "+err.Error(), "op", OpUpdate)
+	}
+	// abort undoes a failure that happens before the new version starts.
+	abort := func(code, msg string, kv ...string) *opError {
+		_ = os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600)
+		_ = os.RemoveAll(backupRoot)
+		restart()
+		return failf(code, msg, kv...)
 	}
 
 	vars := map[string]string{"app.uid": strconv.Itoa(uid), "app.gid": strconv.Itoa(uid)}
 	for _, vn := range sortedKeys(m.Regulus.Volumes) {
 		vd := filepath.Join(dir, vn)
 		if err := os.MkdirAll(vd, 0o700); err != nil {
-			_ = os.RemoveAll(backupRoot)
-			return failf(CodeFailed, err.Error(), "op", OpUpdate)
+			return abort(CodeFailed, err.Error(), "op", OpUpdate)
 		}
 		_ = os.Chmod(vd, 0o700)
 		if err := h.chown(vd, uid, uid); err != nil {
-			_ = os.RemoveAll(backupRoot)
-			return failf(CodeFailed, "cannot give the volume to the app's user: "+err.Error(), "op", OpUpdate)
+			return abort(CodeFailed, "cannot give the volume to the app's user: "+err.Error(), "op", OpUpdate)
 		}
 		vars["volume."+vn] = vd
 	}
 	secrets, err := h.secrets(dir, m.Regulus.Secrets)
 	if err != nil {
-		_ = os.RemoveAll(backupRoot)
-		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+		return abort(CodeFailed, err.Error(), "op", OpUpdate)
 	}
 	for k, v := range secrets {
 		vars["secret."+k] = v
 	}
 	text, err := Render(rawText, vars)
 	if err != nil {
-		_ = os.RemoveAll(backupRoot)
-		return failf(CodeManifest, err.Error(), "code", CodeTemplateUnknown, "detail", err.Error())
+		return abort(CodeManifest, err.Error(), "code", CodeTemplateUnknown, "detail", err.Error())
 	}
 	if err := os.WriteFile(filepath.Join(dir, manifest), []byte(text), 0o600); err != nil {
-		_ = os.RemoveAll(backupRoot)
-		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+		return abort(CodeFailed, err.Error(), "op", OpUpdate)
 	}
 
 	rollback := func(reason, detail string) *opError {
@@ -739,7 +750,13 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 		_, _ = h.compose(rctx, id, "down", "--remove-orphans")
 		_ = os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600)
 		_ = update.WriteControl(filepath.Join(dir, stateName), oldState, 0o644)
-		_ = h.restoreVolumes(dir, backupRoot, volNames, uid)
+		failed := filepath.Join(dir, failedDir)
+		_ = os.RemoveAll(failed)
+		if err := swapVolumes(dir, backupRoot, failed, volNames); err != nil {
+			// The copy stays where it is: nothing is deleted or started.
+			return &opError{code: CodeFailed, msg: "the update failed and the data could not be restored, the copy is in " + backupRoot + ": " + err.Error(), output: detail, kv: []string{"op", OpUpdate}}
+		}
+		_ = os.RemoveAll(failed)
 		_ = os.RemoveAll(backupRoot)
 		_, _ = h.compose(rctx, id, "up", "-d", "--remove-orphans")
 		return &opError{
@@ -770,7 +787,22 @@ func (h Helper) update(ctx context.Context, req Request) *opError {
 	if err := update.WriteControl(filepath.Join(dir, stateName), newState, 0o644); err != nil {
 		return failf(CodeFailed, err.Error(), "op", OpUpdate)
 	}
-	_ = os.RemoveAll(backupRoot)
+	// Keep the previous version with the data it ran on, for a manual rollback.
+	kept := filepath.Join(dir, rollbackDir)
+	if err := os.RemoveAll(kept); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+	if len(volNames) > 0 {
+		if err := os.Rename(backupRoot, kept); err != nil {
+			return failf(CodeFailed, err.Error(), "op", OpUpdate)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, prevManifest), oldManifest, 0o600); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
+	if err := update.WriteControl(filepath.Join(dir, prevState), oldState, 0o644); err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpUpdate)
+	}
 	return nil
 }
 
@@ -788,27 +820,66 @@ func (h Helper) rollback(ctx context.Context, req Request) *opError {
 	if !update.ReadControl(filepath.Join(dir, prevState), &oldState) {
 		return failf(CodeFailed, "no previous state is available to roll back", "op", OpRollback)
 	}
+	newManifest, err := os.ReadFile(filepath.Join(dir, manifest))
+	if err != nil {
+		return failf(CodeFailed, err.Error(), "op", OpRollback)
+	}
+	var newState State
+	if !update.ReadControl(filepath.Join(dir, stateName), &newState) {
+		return failf(CodeNotInstalled, "the installed state of this app cannot be read", "app", id)
+	}
+	// A rollback brings the data of that version back, or is refused (UPD-5).
+	vols := volumeNames(oldState.Volumes)
+	kept := filepath.Join(dir, rollbackDir)
+	for _, vn := range vols {
+		if _, err := os.Stat(filepath.Join(kept, vn)); err != nil {
+			return failf(CodeFailed, "the data of the previous version was not kept, so it cannot be restored", "op", OpRollback)
+		}
+	}
 	if oe := h.ready(ctx); oe != nil {
 		return oe
 	}
-	_, _ = h.compose(ctx, id, "stop")
-	backupRoot := filepath.Join(dir, upgradeBackupDir)
-	if _, statErr := os.Stat(backupRoot); statErr == nil {
-		_ = h.restoreVolumes(dir, backupRoot, volumeNames(oldState.Volumes), oldState.UID)
-		_ = os.RemoveAll(backupRoot)
+	restart := func() {
+		rctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		_, _ = h.compose(rctx, id, "up", "-d", "--remove-orphans")
+	}
+	if out, err := h.compose(ctx, id, "stop"); err != nil {
+		restart()
+		return &opError{code: CodeFailed, msg: "cannot stop the app before the rollback: " + err.Error(), output: string(out), kv: []string{"op", OpRollback}}
+	}
+	// The newer data is set aside, never deleted (ENG-5).
+	aside := filepath.Join(dir, replacedPrefix+strconv.FormatInt(h.now().UnixNano(), 10))
+	if err := swapVolumes(dir, kept, aside, vols); err != nil {
+		return failf(CodeFailed, "cannot restore the data, the newer data is in "+aside+": "+err.Error(), "op", OpRollback)
+	}
+	// undo goes back to the newer version and its data.
+	undo := func(msg, output string) *opError {
+		rctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		_, _ = h.compose(rctx, id, "down", "--remove-orphans")
+		if err := swapVolumes(dir, aside, kept, vols); err != nil {
+			return &opError{code: CodeFailed, msg: msg + "; the newer data is in " + aside + ": " + err.Error(), output: output, kv: []string{"op", OpRollback}}
+		}
+		_ = os.Remove(aside)
+		_ = os.WriteFile(filepath.Join(dir, manifest), newManifest, 0o600)
+		_ = update.WriteControl(filepath.Join(dir, stateName), newState, 0o644)
+		restart()
+		return &opError{code: CodeFailed, msg: msg, output: output, kv: []string{"op", OpRollback}}
 	}
 	if err := os.WriteFile(filepath.Join(dir, manifest), oldManifest, 0o600); err != nil {
-		return failf(CodeFailed, err.Error(), "op", OpRollback)
+		return undo(err.Error(), "")
 	}
 	if err := update.WriteControl(filepath.Join(dir, stateName), oldState, 0o644); err != nil {
-		return failf(CodeFailed, err.Error(), "op", OpRollback)
+		return undo(err.Error(), "")
 	}
 	if out, err := h.compose(ctx, id, "up", "-d", "--remove-orphans"); err != nil {
-		return &opError{code: CodeFailed, msg: "compose failed during rollback: " + err.Error(), output: string(out), kv: []string{"op", OpRollback}}
+		return undo("compose failed during rollback: "+err.Error(), string(out))
 	}
 	if reason, detail, ok := h.waitHealthy(ctx, id); !ok {
-		return &opError{code: CodeFailed, msg: "rolled back version did not become healthy (" + reason + ")", output: detail, kv: []string{"op", OpRollback}}
+		return undo("rolled back version did not become healthy ("+reason+")", detail)
 	}
+	_ = os.RemoveAll(kept)
 	_ = os.Remove(filepath.Join(dir, prevManifest))
 	_ = os.Remove(filepath.Join(dir, prevState))
 	return nil
@@ -837,7 +908,7 @@ func mergeVolumeNames(a, b []string) []string {
 	return out
 }
 
-func (h Helper) snapshotVolumes(appDir, backupRoot string, volumes []string, uid int) error {
+func (h Helper) snapshotVolumes(appDir, backupRoot string, volumes []string) error {
 	if len(volumes) == 0 {
 		return nil
 	}
@@ -846,38 +917,45 @@ func (h Helper) snapshotVolumes(appDir, backupRoot string, volumes []string, uid
 	}
 	for _, vn := range volumes {
 		src := filepath.Join(appDir, vn)
-		if _, err := os.Stat(src); errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(src); errors.Is(err, fs.ErrNotExist) {
 			continue
 		} else if err != nil {
 			return err
 		}
-		if err := h.copyDirPreserve(src, filepath.Join(backupRoot, vn), uid); err != nil {
+		if err := h.copyTree(src, filepath.Join(backupRoot, vn)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (h Helper) restoreVolumes(appDir, backupRoot string, volumes []string, uid int) error {
+// swapVolumes moves each volume that has a copy in from into the app's
+// directory, and what was there into aside. It renames, so it deletes nothing.
+func swapVolumes(appDir, from, aside string, volumes []string) error {
 	for _, vn := range volumes {
-		bak := filepath.Join(backupRoot, vn)
-		dst := filepath.Join(appDir, vn)
-		if _, err := os.Stat(bak); errors.Is(err, os.ErrNotExist) {
+		src := filepath.Join(from, vn)
+		if _, err := os.Lstat(src); errors.Is(err, fs.ErrNotExist) {
 			continue
 		} else if err != nil {
 			return err
 		}
-		if err := os.RemoveAll(dst); err != nil {
+		if err := os.MkdirAll(aside, 0o700); err != nil {
 			return err
 		}
-		if err := h.copyDirPreserve(bak, dst, uid); err != nil {
+		dst := filepath.Join(appDir, vn)
+		if err := os.Rename(dst, filepath.Join(aside, vn)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if err := os.Rename(src, dst); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (h Helper) copyDirPreserve(src, dst string, uid int) error {
+// copyTree copies src to dst keeping each file's owner and mode: containers
+// may write as users other than the app's. Sockets and pipes are skipped.
+func (h Helper) copyTree(src, dst string) error {
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -886,36 +964,61 @@ func (h Helper) copyDirPreserve(src, dst string, uid int) error {
 		if err != nil {
 			return err
 		}
-		target := dst
-		if rel != "." {
-			target = filepath.Join(dst, rel)
-		}
+		target := filepath.Join(dst, rel)
 		info, err := d.Info()
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
-			if err := os.MkdirAll(target, info.Mode().Perm()); err != nil {
+		st, ok := info.Sys().(*syscall.Stat_t)
+		if !ok {
+			return errors.New("cannot read the owner of " + path)
+		}
+		switch {
+		case d.IsDir():
+			if err := os.MkdirAll(target, 0o700); err != nil {
 				return err
 			}
-			return h.chown(target, uid, uid)
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
+		case info.Mode()&fs.ModeSymlink != 0:
 			link, err := os.Readlink(path)
 			if err != nil {
 				return err
 			}
-			return os.Symlink(link, target)
+			if err := os.Symlink(link, target); err != nil {
+				return err
+			}
+			if h.Chown != nil {
+				return nil
+			}
+			return os.Lchown(target, int(st.Uid), int(st.Gid))
+		case info.Mode().IsRegular():
+			if err := copyFile(path, target); err != nil {
+				return err
+			}
+		default:
+			return nil
 		}
-		data, err := os.ReadFile(path)
-		if err != nil {
+		if err := h.chown(target, int(st.Uid), int(st.Gid)); err != nil {
 			return err
 		}
-		if err := os.WriteFile(target, data, info.Mode().Perm()); err != nil {
-			return err
-		}
-		return h.chown(target, uid, uid)
+		return os.Chmod(target, info.Mode()&(fs.ModePerm|fs.ModeSetuid|fs.ModeSetgid|fs.ModeSticky))
 	})
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 func (h Helper) waitHealthy(ctx context.Context, id string) (reason, detail string, ok bool) {
@@ -1013,6 +1116,8 @@ func (h Helper) remove(ctx context.Context, req Request) *opError {
 		return nil
 	}
 	// Keep the data and the secrets; take away what makes it an installed app.
+	_ = os.Remove(filepath.Join(dir, prevManifest))
+	_ = os.Remove(filepath.Join(dir, prevState))
 	_ = os.Remove(filepath.Join(dir, manifest))
 	_ = os.Remove(filepath.Join(dir, stateName))
 	return nil
