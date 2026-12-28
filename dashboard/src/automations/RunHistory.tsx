@@ -8,6 +8,7 @@ const tone = (outcome: string): BadgeTone => (outcome === "ok" ? "ok" : outcome 
 const CODES: Record<string, MessageKey> = Object.fromEntries(
   [
     "permission_denied",
+    "transfers_not_supported",
     "action_failed",
     "outside_time_window",
     "nodes_unavailable",

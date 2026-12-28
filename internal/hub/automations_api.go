@@ -280,6 +280,11 @@ func (a automationsAPI) enableChecked(w http.ResponseWriter, r *http.Request, id
 			return none, false
 		}
 	}
+	// Nothing runs a transfer yet: enabling would skip the step (UX-2).
+	if len(def.Transfers) > 0 {
+		writeAutomationError(w, http.StatusConflict, "transfers_not_supported", "transfers between nodes are not run yet")
+		return none, false
+	}
 	if a.engine != nil {
 		if err := a.engine.CheckRequirements(r.Context(), def); err != nil {
 			writeAutomationError(w, http.StatusConflict, "requirement_check_failed", err.Error())

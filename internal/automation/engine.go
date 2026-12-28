@@ -392,6 +392,16 @@ func (e *Engine) execute(ctx context.Context, rec Record, triggerKind, triggerRe
 		return run
 	}
 
+	// Nothing runs a transfer yet: a run that skipped one would not have done
+	// what the automation says (UX-2).
+	if len(def.Transfers) > 0 {
+		run.Outcome = OutcomeRefused
+		run.Steps = []RunStep{{Kind: "transfer", Result: "refused", Code: "transfers_not_supported"}}
+		run.EndedAt = now.UTC()
+		e.finishRun(ctx, run)
+		return run
+	}
+
 	// Every requirement is allowed before the first one is touched (SEC-5).
 	for _, q := range def.Requires {
 		perm := requirementPermission(q)

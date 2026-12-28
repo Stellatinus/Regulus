@@ -35,6 +35,7 @@ const CODES: Record<string, MessageKey> = Object.fromEntries(
     "trigger_not_available",
     "owner_unavailable",
     "requirement_check_failed",
+    "transfers_not_supported",
   ].map((code) => [code, `automations.error.${code}` as MessageKey]),
 );
 
