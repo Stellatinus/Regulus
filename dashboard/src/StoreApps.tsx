@@ -316,8 +316,11 @@ function AppConfirm({
     }) ?? null;
   const [picked, setPicked] = useState<string | null>(collision ? (collision.node || "hub") : null);
   const [instance, setInstance] = useState(collision ? `${app.id}-2` : "");
-  const chosen = targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why);
   const needsInstance = collision !== null;
+  // A second instance goes to the server that refused the first name, never to another.
+  const chosen = collision
+    ? targets?.find((x) => x.id === (collision.node || "hub") && (!x.why || x.why === "store.apps.target.installed"))
+    : (targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why));
   const instanceOK = !needsInstance || (NAME_RE.test(instance) && instance !== app.id);
   const v = offeredApp(app);
   return (

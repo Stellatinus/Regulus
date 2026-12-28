@@ -130,6 +130,7 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.error.apps_off": "Le app non sono disponibili su questo hub.",
   "apps.error.helper_missing": "L'helper delle app non è configurato su questa macchina. Esegui sudo regulus host-sync.",
   "apps.error.node_offline": "Questo server non è connesso, quindi per ora non si può fare nulla su di lui.",
+  "apps.error.instance_node_unsupported": "Per ora una seconda istanza di un'app dello Store si può installare solo sul server dell'hub.",
   "apps.error.agent_too_old": "L'agent di questo server è troppo vecchio per le app. Aggiornalo dalla pagina Aggiornamenti.",
   "apps.error.node_not_found": "Questo server non esiste.",
   "apps.error.busy": "Un'altra modifica delle app è in attesa dell'helper. Riprova tra un attimo.",

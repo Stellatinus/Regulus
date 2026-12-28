@@ -44,10 +44,11 @@ const (
 	ErrUpdateRolledBack      = "update_rolled_back"
 	// ErrNodeOffline: the node is not connected. ErrNodeTooOld: its agent does
 	// not know apps (or is kept only to be updated).
-	ErrNodeOffline            = "node_offline"
-	ErrNodeTooOld             = "agent_too_old"
-	ErrWorkloadsOptInRequired = "workloads_opt_in_required"
-	ErrPureHubRefused         = "pure_hub_refused"
+	ErrNodeOffline             = "node_offline"
+	ErrNodeTooOld              = "agent_too_old"
+	ErrWorkloadsOptInRequired  = "workloads_opt_in_required"
+	ErrPureHubRefused          = "pure_hub_refused"
+	ErrInstanceNodeUnsupported = "instance_node_unsupported"
 )
 
 // Error is a refusal with a stable code. For a refusal by the validator Check

@@ -10,6 +10,7 @@ export const APPS_ANSWER_DEADLINE_MS = 12 * 60 * 1000;
 
 export type T = ReturnType<typeof useT>;
 const ERROR_CODES = new Set([
+  "instance_node_unsupported",
   "apps_off",
   "helper_missing",
   "busy",
