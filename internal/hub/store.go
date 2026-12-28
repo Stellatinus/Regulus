@@ -314,11 +314,9 @@ type storeReadiness interface {
 }
 
 type storeBody struct {
-	Version    string `json:"version"`
-	Source     string `json:"source"`
-	Automatic  bool   `json:"automatic"`
-	DeleteData bool   `json:"delete_data"`
-	Confirm    string `json:"confirm"`
+	Version   string `json:"version"`
+	Source    string `json:"source"`
+	Automatic bool   `json:"automatic"`
 }
 
 // readStoreBody reads the optional JSON body of a store request. An empty body
@@ -438,10 +436,6 @@ func storeUpdateHandler(in StoreInstaller) http.HandlerFunc {
 	}
 }
 
-type storeDataRemover interface {
-	RemoveWithOptions(ctx context.Context, by, id string, deleteData bool) (store.Outcome, error)
-}
-
 // storeRemoveHandler serves DELETE /api/store/plugins/{id}.
 func storeRemoveHandler(in StoreInstaller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -449,30 +443,7 @@ func storeRemoveHandler(in StoreInstaller) http.HandlerFunc {
 			noInstaller(w)
 			return
 		}
-		id := r.PathValue("id")
-		req, ok := readStoreBody(w, r)
-		if !ok {
-			return
-		}
-		if req.DeleteData {
-			if req.Confirm != id {
-				writeJSONErrorCode(w, http.StatusBadRequest, "type the plugin id to confirm deleting its data", "confirm_required")
-				return
-			}
-			dr, ok := in.(storeDataRemover)
-			if !ok {
-				writeJSONErrorCode(w, http.StatusNotImplemented, "this installer does not support deleting plugin data", "delete_data_unsupported")
-				return
-			}
-			out, err := dr.RemoveWithOptions(r.Context(), storeActor(r), id, true)
-			if err != nil {
-				writeStoreError(w, err)
-				return
-			}
-			writeJSONBody(w, http.StatusOK, out)
-			return
-		}
-		out, err := in.Remove(r.Context(), storeActor(r), id)
+		out, err := in.Remove(r.Context(), storeActor(r), r.PathValue("id"))
 		if err != nil {
 			writeStoreError(w, err)
 			return
