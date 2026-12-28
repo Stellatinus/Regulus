@@ -120,7 +120,7 @@ An agent has no page, so it **checks itself** and tells the hub. `hostsync.Check
 
 What it does today, on a hub that installs its updates from the dashboard (`regulus-update.path` enabled; an agent, or a hub updated by hand, is left alone):
 
-- writes `regulus-plugin-apply.path` and `.service` to `/etc/systemd/system` when no copy exists in `/etc/systemd/system`, `/usr/lib/systemd/system` or `/lib/systemd/system` (the embedded files are the ones in `packaging/`), and reloads systemd;
+- writes `regulus-plugin@.service` when missing, retires legacy `regulus-plugin-apply.path`, and **adopts** any existing plugin in `plugins_dir` that lacks an install record (creating its dedicated `regulus-p-*` user, `sysusers.d` file, and install record without overriding administrator choices, UPD-1, UPD-6, #1129);
 - creates `/usr/local/lib/regulus/plugins`, owned by root;
 - adds `REGULUS_PLUGINS_DIR=/usr/local/lib/regulus/plugins` to `/etc/regulus/regulus.env` when neither that file nor `config.yaml` says anything about `plugins_dir` (an empty value is a choice too), and restarts the hub **once** so that it reads it;
 - enables `regulus-plugin-apply.path`;

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/CodexCircle/Regulus/internal/hostsync"
+	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/packaging"
 )
 
@@ -44,7 +45,11 @@ func runHostSync(args []string) int {
 func syncHost(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	changes, err := hostsync.Sync(ctx, hostsync.Defaults(packaging.Units))
+	opts := hostsync.Defaults(packaging.Units)
+	opts.AdoptPlugins = func(pluginsDir string) ([]string, error) {
+		return plugin.AdoptExistingPlugins(pluginsDir, "/var/lib/regulus/plugin-records", "/etc/sysusers.d", "/var/lib/regulus-plugins", plugin.OSUserManager{})
+	}
+	changes, err := hostsync.Sync(ctx, opts)
 	for _, c := range changes {
 		fmt.Printf("regulus: host-sync: %s\n", c)
 	}

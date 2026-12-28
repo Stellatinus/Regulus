@@ -2,7 +2,10 @@ package plugin
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -10,11 +13,12 @@ import (
 	"github.com/CodexCircle/Regulus/internal/roothelper"
 )
 
-// Named root helper operations for plugin lifecycle (#1125).
+// Named root helper operations for plugin lifecycle (#1125, #1127, #1130).
 const (
-	OpPluginStart   = "plugin.start"
-	OpPluginStop    = "plugin.stop"
-	OpPluginRestart = "plugin.restart"
+	OpPluginStart         = "plugin.start"
+	OpPluginStop          = "plugin.stop"
+	OpPluginRestart       = "plugin.restart"
+	OpPluginApproveGrants = "plugin.grants.approve"
 )
 
 // HelperConfig configures the plugin lifecycle operations on roothelper.Server.
@@ -24,6 +28,9 @@ type HelperConfig struct {
 	PluginsDir  string
 	RunDir      string
 	SystemdDir  string
+	GrantsDir   string
+	RecordsDir  string
+	HubGroup    string
 	CoreVersion string
 	// Approved returns the administrator-approved grants for plugin id.
 	// Nil defaults to strict isolation (no network, no extra folders, unit defaults).
@@ -41,6 +48,15 @@ func (c *HelperConfig) defaults() {
 	}
 	if c.SystemdDir == "" {
 		c.SystemdDir = "/etc/systemd/system"
+	}
+	if c.GrantsDir == "" {
+		c.GrantsDir = "/var/lib/regulus/plugin-grants"
+	}
+	if c.RecordsDir == "" {
+		c.RecordsDir = "/var/lib/regulus/plugin-records"
+	}
+	if c.HubGroup == "" {
+		c.HubGroup = "regulus"
 	}
 	if c.Run == nil {
 		c.Run = func(ctx context.Context, name string, args ...string) error {
@@ -78,7 +94,13 @@ func (c *HelperConfig) resolveInstalled(id string) (Found, *Program, error) {
 	return Found{}, nil, fmt.Errorf("plugin %q is not installed", id)
 }
 
-// RegisterHelperOps registers plugin.start, plugin.stop, and plugin.restart on srv.
+type approveGrantsArgs struct {
+	Actor  string   `json:"actor,omitempty"`
+	Grants []string `json:"grants,omitempty"`
+}
+
+// RegisterHelperOps registers plugin.start, plugin.stop, plugin.restart, and
+// plugin.grants.approve on srv.
 func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 	cfg.defaults()
 
@@ -89,6 +111,7 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, fmt.Sprintf("invalid plugin id %q", id))
 			}
 			unit := fmt.Sprintf("regulus-plugin@%s.service", id)
+			sockUnit := fmt.Sprintf("regulus-plugin@%s.socket", id)
 
 			if action == "start" || action == "restart" {
 				f, prog, err := cfg.resolveInstalled(id)
@@ -104,6 +127,24 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				if cfg.Approved != nil {
 					grants = cfg.Approved(id)
 				}
+				if len(f.Manifest.FolderGrants) > 0 || f.Manifest.Limits != nil || f.Manifest.MemoryLimit != "" {
+					var recPtr *ApprovedGrantsRecord
+					if r, rerr := ReadApprovedGrants(cfg.GrantsDir, id); rerr == nil {
+						recPtr = &r
+					} else if !errors.Is(rerr, os.ErrNotExist) {
+						return roothelper.ErrorResponse(roothelper.CodeOperationFailed, fmt.Sprintf("read approved grants: %v", rerr), id)
+					}
+					eff, gerr := EffectiveApprovedGrants(f.Manifest, recPtr, grants.Network)
+					if gerr != nil {
+						return roothelper.ErrorResponse(roothelper.CodeRefused, gerr.Error(), id)
+					}
+					// Preserve any explicit ReadOnlyPaths/ReadWritePaths from cfg.Approved when no folder_grants are in manifest.
+					if len(f.Manifest.FolderGrants) == 0 {
+						eff.ReadOnlyPaths = grants.ReadOnlyPaths
+						eff.ReadWritePaths = grants.ReadWritePaths
+					}
+					grants = eff
+				}
 				sock := filepath.Join(cfg.RunDir, id+".sock")
 				dropIn, err := BuildDropIn(id, execStart, sock, cfg.CoreVersion, grants)
 				if err != nil {
@@ -112,13 +153,33 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				if err := WriteDropIn(cfg.SystemdDir, id, dropIn); err != nil {
 					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, fmt.Sprintf("write drop-in: %v", err))
 				}
+				sockUnitContent, err := BuildSocketUnit(id, sock, cfg.HubGroup)
+				if err != nil {
+					return roothelper.ErrorResponse(roothelper.CodeRefused, err.Error(), id)
+				}
+				if err := WriteSocketUnit(cfg.SystemdDir, id, sockUnitContent); err != nil {
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, fmt.Sprintf("write socket unit: %v", err))
+				}
+				if cfg.RecordsDir != "" {
+					if rec, rerr := ReadInstallRecord(cfg.RecordsDir, id); rerr == nil {
+						rec.DropInFile = filepath.Join(cfg.SystemdDir, fmt.Sprintf("regulus-plugin@%s.service.d", id), "override.conf")
+						rec.SocketUnit = filepath.Join(cfg.SystemdDir, sockUnit)
+						_ = WriteInstallRecord(cfg.RecordsDir, rec)
+					}
+				}
 				if err := cfg.Run(ctx, "systemctl", "daemon-reload"); err != nil {
 					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, fmt.Sprintf("daemon-reload: %v", err))
+				}
+				if err := cfg.Run(ctx, "systemctl", "start", sockUnit); err != nil {
+					return roothelper.ErrorResponse(roothelper.CodeOperationFailed, fmt.Sprintf("start socket: %v", err), id)
 				}
 			}
 
 			if err := cfg.Run(ctx, "systemctl", action, unit); err != nil {
 				return roothelper.ErrorResponse(roothelper.CodeOperationFailed, err.Error(), id)
+			}
+			if action == "stop" {
+				_ = cfg.Run(ctx, "systemctl", "stop", sockUnit)
 			}
 			return roothelper.OKResponse(map[string]string{
 				"plugin": id,
@@ -142,5 +203,30 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 		Name:    OpPluginRestart,
 		Level:   roothelper.LevelOperate,
 		Handler: handle("restart"),
+	})
+	srv.Register(roothelper.OpSpec{
+		Name:  OpPluginApproveGrants,
+		Level: roothelper.LevelAdmin,
+		Handler: func(ctx context.Context, req roothelper.Request) roothelper.Response {
+			id := req.ID
+			if !ValidID(id) {
+				return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, fmt.Sprintf("invalid plugin id %q", id))
+			}
+			var args approveGrantsArgs
+			if len(req.Args) > 0 {
+				if err := json.Unmarshal(req.Args, &args); err != nil {
+					return roothelper.ErrorResponse(roothelper.CodeInvalidRequest, fmt.Sprintf("invalid args: %v", err))
+				}
+			}
+			f, _, err := cfg.resolveInstalled(id)
+			if err != nil {
+				return roothelper.ErrorResponse(roothelper.CodeRefused, err.Error(), id)
+			}
+			rec, err := ApproveGrantsFromManifest(cfg.GrantsDir, f.Manifest, args.Actor, args.Grants)
+			if err != nil {
+				return roothelper.ErrorResponse(roothelper.CodeRefused, err.Error(), id)
+			}
+			return roothelper.OKResponse(rec)
+		},
 	})
 }

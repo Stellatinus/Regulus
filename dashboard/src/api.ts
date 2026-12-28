@@ -2139,10 +2139,50 @@ export interface PluginsStatus {
   hub: {
     // false: the hub has no plugins directory (plugins_dir).
     enabled: boolean;
+    isolation?: string;
     // Why no plugin runs although enabled (the directory cannot be read).
     problem?: string;
     plugins: PluginStatus[];
   };
+}
+
+export interface PluginAPICounter {
+  plugin_id: string;
+  op: string;
+  calls: number;
+  denied: number;
+  last_call_at?: string;
+  last_denied_at?: string;
+}
+
+export interface PluginEffect {
+  id: string;
+  plugin_id: string;
+  op: string;
+  target_id: string;
+  inverse_op?: string;
+  created_at: string;
+}
+
+export interface PluginMediation {
+  counters: PluginAPICounter[];
+  effects: PluginEffect[];
+  effects_cap: number;
+}
+
+export interface PluginFolderGrant {
+  name: string;
+  path: string;
+  mode: "ro" | "rw";
+  reason: { en: string; it?: string };
+}
+
+export interface PluginGrantsInfo {
+  plugin_id: string;
+  version: string;
+  requested: PluginFolderGrant[];
+  missing: string[];
+  pending_approval: boolean;
 }
 
 // A physical disk and its identity (GET /api/agents/{id}/disks, needs
@@ -2542,6 +2582,18 @@ export const fetchDiskSmartHistory = (key: string, points: number, signal?: Abor
 
 export const fetchPlugins = (signal?: AbortSignal) =>
   request<PluginsStatus>("GET", "/api/plugins", undefined, signal);
+
+export const fetchPluginMediation = (id: string, signal?: AbortSignal) =>
+  request<PluginMediation>("GET", `/api/plugins/${encodeURIComponent(id)}/mediation`, undefined, signal);
+
+export const undoPluginEffect = (id: string, effectId: string) =>
+  request<{ undone: string }>("POST", `/api/plugins/${encodeURIComponent(id)}/effects/${encodeURIComponent(effectId)}/undo`, {});
+
+export const fetchPluginGrants = (id: string, signal?: AbortSignal) =>
+  request<PluginGrantsInfo>("GET", `/api/plugins/${encodeURIComponent(id)}/grants`, undefined, signal);
+
+export const approvePluginGrants = (id: string, grants?: string[]) =>
+  request<{ approved: boolean }>("POST", `/api/plugins/${encodeURIComponent(id)}/grants/approve`, grants ? { grants } : {});
 
 // The plugin store (GET /api/store, docs/plugins/store.md in Regulus). The hub
 // reads the signed indexes of its sources; the dashboard only shows them.
