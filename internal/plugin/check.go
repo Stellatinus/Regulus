@@ -63,17 +63,11 @@ func Check(dir string, opts CheckOptions) (Manifest, error) {
 	if err := m.Compatible(opts.CoreVersion); err != nil {
 		return m, &CheckError{Key: "requires", Err: err}
 	}
-	for _, role := range []string{RoleAgent, RoleHub} {
-		p := m.Program(role)
-		if p == nil {
-			continue
-		}
-		key := "components." + role + ".command"
+	if p := m.Program(RoleHub); p != nil {
 		if _, err := resolveCommand(dir, p.Command); err != nil {
-			if errors.Is(err, os.ErrNotExist) && !opts.RequireBuilt {
-				continue
+			if !errors.Is(err, os.ErrNotExist) || opts.RequireBuilt {
+				return m, &CheckError{Key: "components.hub.command", Err: err}
 			}
-			return m, &CheckError{Key: key, Err: err}
 		}
 	}
 	if ui := m.Components.UI; ui != nil {
