@@ -624,6 +624,10 @@ message Hello {
   // True when the agent understands the app operation "app.rollback" (#1342).
   // An older agent leaves it false and is never asked for it (UPD-2).
   bool supports_app_rollback = 11;
+  // True when the agent understands AppRequest.instance (#1362).
+  // An older agent leaves it false and is never asked to install/update a
+  // second instance under a distinct instance name (UPD-2).
+  bool supports_app_instance = 12;
 }
 
 // UpdateResult is the outcome the root update helper recorded on an agent.
@@ -1408,6 +1412,10 @@ message AppRequest {
   bytes index_json = 9;
   bytes index_bundle = 10;
   bytes package_tgz = 11;
+  // Optional distinct instance name when installing or updating a second
+  // instance of a Store app (#1362). Read only when Hello.supports_app_instance
+  // is true (UPD-2).
+  string instance = 12;
 }
 
 // PowerRestart asks the agent to reboot its machine. The agent answers once the
