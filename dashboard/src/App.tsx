@@ -1,11 +1,24 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { AuthFrame, AuthGate } from "./auth";
 import { DatabaseBanner } from "./DatabaseBanner";
 import { LiveProvider } from "./live";
+import { setPrefsSyncEnabled, syncAccountPreferences } from "./prefsSync";
 import { ResetPage } from "./ResetPage";
 import { useRoute } from "./route";
 import { Shell } from "./chrome";
 import { useDisplayZone } from "./time";
+
+function AccountPrefsSync({ username }: { username: string }) {
+  useEffect(() => {
+    const controller = new AbortController();
+    void syncAccountPreferences(controller.signal);
+    return () => {
+      controller.abort();
+      setPrefsSyncEnabled(false);
+    };
+  }, [username]);
+  return null;
+}
 
 const ComponentsGallery = import.meta.env.DEV ? lazy(() => import("./components/Gallery")) : null;
 
@@ -37,6 +50,7 @@ export function App() {
       <AuthGate>
         {(session) => (
           <LiveProvider>
+            <AccountPrefsSync username={session.user.username} />
             <Shell {...session} />
           </LiveProvider>
         )}

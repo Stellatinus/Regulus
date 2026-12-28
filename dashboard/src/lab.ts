@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { pushAccountPreferences } from "./prefsSync";
 
 // Settings > Lab: experimental interface options (#598). They are kept in this
 // browser, like the features (#474 would make them a setting of the hub), and
@@ -52,6 +53,7 @@ export function useWelcomeMinSeconds(): [number, (seconds: number) => void] {
       // not saved
     }
     window.dispatchEvent(new Event(CHANGED));
+    pushAccountPreferences();
   }, []);
   return [seconds, set];
 }

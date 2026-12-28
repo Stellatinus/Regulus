@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { PREFS_LANGUAGE_EVENT, pushAccountPreferences } from "../prefsSync";
 import { en, type MessageKey } from "./en";
 import { it } from "./it";
 
@@ -77,6 +78,12 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     } catch {
       // not saved; the choice still applies to this page
     }
+    pushAccountPreferences();
+  }, []);
+  useEffect(() => {
+    const sync = () => setChoice(savedLanguage());
+    window.addEventListener(PREFS_LANGUAGE_EVENT, sync);
+    return () => window.removeEventListener(PREFS_LANGUAGE_EVENT, sync);
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
