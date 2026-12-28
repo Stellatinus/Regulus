@@ -13,6 +13,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 
 	"google.golang.org/grpc"
@@ -51,18 +52,17 @@ type Plugin struct {
 	Call func(ctx context.Context, op string, params json.RawMessage) (any, error)
 }
 
-// Serve serves the contract on the socket named by REGULUS_PLUGIN_SOCKET
-// until ctx ends or the process gets SIGTERM or SIGINT, which the host sends
-// to stop it. register, if not nil, adds the plugin's own services to the
-// same server.
+// Serve serves the contract on the socket passed by systemd socket activation
+// (LISTEN_FDS / LISTEN_PID, falling back to REGULUS_PLUGIN_SOCKET) until ctx
+// ends or the process gets SIGTERM or SIGINT, which the host sends to stop it.
+// register, if not nil, adds the plugin's own services to the same server.
 func Serve(ctx context.Context, p Plugin, register func(*grpc.Server)) error {
-	socket := os.Getenv(EnvSocket)
-	if socket == "" {
-		return fmt.Errorf("%s is not set: a plugin is started by Regulus, not by hand", EnvSocket)
-	}
-	ln, err := net.Listen("unix", socket)
+	ln, err := listenFromEnv()
 	if err != nil {
 		return err
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	srv := grpc.NewServer()
 	pluginv1.RegisterPluginServiceServer(srv, &service{p: p})
@@ -82,6 +82,43 @@ func Serve(ctx context.Context, p Plugin, register func(*grpc.Server)) error {
 		return err
 	}
 	return nil
+}
+
+// listenFromEnv returns the listener passed by systemd socket activation
+// (LISTEN_FDS >= 1, LISTEN_PID unset or matching this process, FD 3) or
+// falls back to listening on REGULUS_PLUGIN_SOCKET.
+func listenFromEnv() (net.Listener, error) {
+	if fdsStr := os.Getenv("LISTEN_FDS"); fdsStr != "" {
+		pidStr := os.Getenv("LISTEN_PID")
+		pidMatch := pidStr == ""
+		if !pidMatch {
+			if pid, err := strconv.Atoi(pidStr); err == nil && pid == os.Getpid() {
+				pidMatch = true
+			}
+		}
+		if pidMatch {
+			if n, err := strconv.Atoi(fdsStr); err == nil && n >= 1 {
+				// Systemd passes activated sockets starting at FD 3.
+				const listenFDStart = 3
+				f := os.NewFile(uintptr(listenFDStart), "systemd-socket")
+				if f == nil {
+					return nil, fmt.Errorf("LISTEN_FDS=%d but fd %d is unavailable", n, listenFDStart)
+				}
+				ln, err := net.FileListener(f)
+				_ = f.Close()
+				if err != nil {
+					return nil, fmt.Errorf("systemd socket activation fd %d: %w", listenFDStart, err)
+				}
+				return ln, nil
+			}
+		}
+	}
+
+	socket := os.Getenv(EnvSocket)
+	if socket == "" {
+		return nil, fmt.Errorf("%s is not set: a plugin is started by Regulus, not by hand", EnvSocket)
+	}
+	return net.Listen("unix", socket)
 }
 
 type service struct {

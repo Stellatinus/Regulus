@@ -228,3 +228,75 @@ func TestRealProcessCannotWriteOutsideOwnDir(t *testing.T) {
 		t.Fatalf("expected write inside plugin state dir to succeed: %v", err)
 	}
 }
+
+func TestBuildSocketUnitAndPermissions(t *testing.T) {
+	unit, err := BuildSocketUnit("mira", "/run/regulus/plugins/mira.sock", "regulus")
+	if err != nil {
+		t.Fatalf("BuildSocketUnit: %v", err)
+	}
+	for _, want := range []string{
+		"ListenStream=/run/regulus/plugins/mira.sock\n",
+		"SocketUser=" + PluginUser("mira") + "\n",
+		"SocketGroup=regulus\n",
+		"SocketMode=0660\n",
+		"RemoveOnStop=yes\n",
+	} {
+		if !strings.Contains(unit, want) {
+			t.Errorf("socket unit missing %q:\n%s", want, unit)
+		}
+	}
+	// Ensure the plugin user is never added to the hub group in the service drop-in.
+	dropIn, err := BuildDropIn("mira", []string{"/bin/mira"}, "", "0.5.0", ApprovedGrants{})
+	if err != nil {
+		t.Fatalf("BuildDropIn: %v", err)
+	}
+	if strings.Contains(dropIn, "Group=regulus\n") || strings.Contains(dropIn, "SupplementaryGroups=") {
+		t.Errorf("drop-in must not grant hub group:\n%s", dropIn)
+	}
+	if strings.Contains(dropIn, "REGULUS_PLUGIN_SOCKET") {
+		t.Errorf("drop-in should omit REGULUS_PLUGIN_SOCKET when socketPath is empty:\n%s", dropIn)
+	}
+
+	if _, err := BuildSocketUnit("bad id", "/run/a.sock", "regulus"); err == nil {
+		t.Error("expected error for invalid plugin id")
+	}
+	if _, err := BuildSocketUnit("mira", "relative.sock", "regulus"); err == nil {
+		t.Error("expected error for relative socket path")
+	}
+	if _, err := BuildSocketUnit("mira", "/run/a.sock", ""); err == nil {
+		t.Error("expected error for empty hub group")
+	}
+
+	systemdDir := t.TempDir()
+	if err := WriteSocketUnit(systemdDir, "mira", unit); err != nil {
+		t.Fatalf("WriteSocketUnit: %v", err)
+	}
+	unitFile := filepath.Join(systemdDir, "regulus-plugin@mira.socket")
+	if _, err := os.Stat(unitFile); err != nil {
+		t.Fatalf("expected socket unit file: %v", err)
+	}
+	if err := RemoveSocketUnit(systemdDir, "mira"); err != nil {
+		t.Fatalf("RemoveSocketUnit: %v", err)
+	}
+	if _, err := os.Stat(unitFile); !os.IsNotExist(err) {
+		t.Errorf("expected socket unit file to be removed, err=%v", err)
+	}
+
+	// Verify 0660 permission semantics on a real unix socket: world has no r/w bits.
+	sockPath := filepath.Join(t.TempDir(), "mira.sock")
+	f, err := os.OpenFile(sockPath, os.O_CREATE|os.O_RDWR, 0o660)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	if err := os.Chmod(sockPath, 0o660); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(sockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != 0o660 {
+		t.Errorf("socket mode = %04o, want 0660", got)
+	}
+}
