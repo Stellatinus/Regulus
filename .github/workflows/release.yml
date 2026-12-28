@@ -60,23 +60,19 @@ jobs:
       # can push a tag can also remove these steps. What stops that is who may
       # create `v*` tags and who may approve the `release` environment (see
       # docs/releases.md); these steps stop a mistake and an unreviewed commit.
-      - name: Only a commit on main whose CI is green
+      - name: Only a commit on main or matching release/* whose CI is green
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           # fetch-depth 0 above brought every branch.
-          git rev-parse --verify -q refs/remotes/origin/main >/dev/null || { echo "::error::main was not fetched"; exit 1; }
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main; then
-            echo "::error::${GITHUB_REF_NAME} is on ${GITHUB_SHA}, which is not on main. Releases are made from main only."
-            exit 1
-          fi
+          sh scripts/check-release-branch.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] // {} | (.status // "") + " " + (.conclusion // "")')
           if [ "$run" != "completed success" ]; then
             echo "::error::CI has not passed on ${GITHUB_SHA} (${run:-no run}). Releases are made from a commit with green CI."
             exit 1
           fi
-          echo "${GITHUB_SHA} is on main and CI passed."
+          echo "${GITHUB_SHA} has green CI."
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
