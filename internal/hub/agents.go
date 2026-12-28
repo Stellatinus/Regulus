@@ -124,6 +124,9 @@ type AgentInfo struct {
 	// NodeRole is the role assigned to this node by the hub registry when
 	// SupportsClusterState is true; empty ("not reported") for older agents.
 	NodeRole string
+	// SupportsConfirmedBackends is true when the agent reported in Hello that
+	// it applies confirmed manager backends (#1300).
+	SupportsConfirmedBackends bool
 	// FailoverCapable is true when the agent reported in Hello that it
 	// verifies signed hub announcements and delegation revocations (#1074).
 	// False when the agent did not report it (older release).
@@ -440,6 +443,15 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 		s.mu.Lock()
 		sess.info.NodeRole = role
 		s.mu.Unlock()
+	}
+	if hello.GetSupportsConfirmedBackends() && s.protection != nil && !updateOnly {
+		// The Welcome does not wait for a blocked database (#218): without an
+		// answer the node keeps what its helper saved, and unknown refuses.
+		readCtx, cancel := context.WithTimeout(ctx, confirmedBackendsWait)
+		defer cancel()
+		if confirmed, err := s.protection.ConfirmedBackends(readCtx, id); err == nil && len(confirmed) > 0 {
+			welcome.ConfirmedBackends = confirmed
+		}
 	}
 	if updateOnly {
 		welcome.UpdateOnly = true
@@ -759,18 +771,19 @@ func (s *agentServer) registerWithRemote(id string, hello *agentv1.Hello, negoti
 	sess := &session{
 		liveFrom: connected.Unix() / 60 * 60,
 		info: AgentInfo{
-			ID:                   id,
-			Version:              hello.GetAgentVersion(),
-			System:               hello.GetSystem(),
-			RemoteAddr:           remoteAddr,
-			ConnectedAt:          connected,
-			ProtocolVersion:      negotiated,
-			Compat:               compat,
-			UpdateOnly:           updateOnly,
-			UpdateResult:         hello.GetUpdateResult(),
-			SupportsClusterState: hello.GetSupportsClusterState(),
-			FailoverCapable:      hello.GetFailoverCapable(),
-			SupportsWakeOnLan:    hello.GetSupportsWakeOnLan(),
+			ID:                        id,
+			Version:                   hello.GetAgentVersion(),
+			System:                    hello.GetSystem(),
+			RemoteAddr:                remoteAddr,
+			ConnectedAt:               connected,
+			ProtocolVersion:           negotiated,
+			Compat:                    compat,
+			UpdateOnly:                updateOnly,
+			UpdateResult:              hello.GetUpdateResult(),
+			SupportsClusterState:      hello.GetSupportsClusterState(),
+			FailoverCapable:           hello.GetFailoverCapable(),
+			SupportsConfirmedBackends: hello.GetSupportsConfirmedBackends(),
+			SupportsWakeOnLan:         hello.GetSupportsWakeOnLan(),
 		},
 		out:      make(chan *agentv1.HubMessage),
 		replaced: make(chan struct{}),
@@ -935,6 +948,9 @@ func (s *agentServer) sendCommand(ctx context.Context, agentID string, cmd *agen
 	}
 	if _, isCluster := cmd.GetKind().(*agentv1.Command_UpdateClusterState); isCluster && !sess.info.SupportsClusterState {
 		return nil, status.Error(codes.FailedPrecondition, "agent does not support cluster state updates")
+	}
+	if _, isConfirm := cmd.GetKind().(*agentv1.Command_ConfirmManagerBackend); isConfirm && !sess.info.SupportsConfirmedBackends {
+		return nil, status.Error(codes.FailedPrecondition, "agent does not support confirmed manager backends")
 	}
 	if _, isWake := cmd.GetKind().(*agentv1.Command_WakeOnLan); isWake && !sess.info.SupportsWakeOnLan {
 		return nil, status.Error(codes.FailedPrecondition, "agent does not support Wake-on-LAN")
