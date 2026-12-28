@@ -3475,6 +3475,7 @@ export const applyAppSettings = (id: string, values: Record<string, string>, nod
 export interface AppsAutoUpdateConfig {
   // False while the hub cannot turn the feature on.
   available: boolean;
+  notification_ready?: boolean;
   apps: string[];
   window: string;
   automation_installed: boolean;

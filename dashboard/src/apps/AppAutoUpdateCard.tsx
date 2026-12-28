@@ -102,8 +102,18 @@ export function AppAutoUpdateCard({ installedApps }: AppAutoUpdateCardProps) {
             {t("hub.error.apps_auto_update_unavailable")}
           </Notice>
         )}
+        {cfg && cfg.notification_ready === false && (
+          <Notice box kind="warn">
+            {t("apps.autoUpdate.needNotification")}{" "}
+            <a href="#/settings/notifications">{t("apps.autoUpdate.goToNotifications")}</a>
+          </Notice>
+        )}
         {err && <Notice box kind="error">{err}</Notice>}
-        <Button variant="primary" onClick={handleSaveClick} disabled={busy || !cfg?.available}>
+        <Button
+          variant="primary"
+          onClick={handleSaveClick}
+          disabled={busy || !cfg?.available || (cfg?.notification_ready === false && selected.length > 0)}
+        >
           {t("apps.autoUpdate.save")}
         </Button>
       </Stack>

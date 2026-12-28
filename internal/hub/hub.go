@@ -374,6 +374,12 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.agents.pairReplication = h.pairReplication
 	h.appsAutoUpdate = NewAppsAutoUpdateManager(AppsAutoUpdateHooks{
 		DB: store,
+		HasVerifiedChannel: func(ctx context.Context) (bool, error) {
+			if h.notifyStore == nil {
+				return false, nil
+			}
+			return h.notifyStore.HasVerifiedExternalChannel(ctx)
+		},
 		InstallAutomation: func(ctx context.Context, actor, id, _ string) error {
 			if h.automations == nil {
 				return nil
