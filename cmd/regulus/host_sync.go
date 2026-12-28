@@ -47,7 +47,7 @@ func syncHost(ctx context.Context) error {
 	defer cancel()
 	opts := hostsync.Defaults(packaging.Units)
 	opts.AdoptPlugins = func(pluginsDir string) ([]string, error) {
-		return plugin.AdoptExistingPlugins(pluginsDir, "/var/lib/regulus/plugin-records", "/etc/sysusers.d", "/var/lib/regulus-plugins", plugin.OSUserManager{})
+		return plugin.AdoptExistingPlugins(pluginsDir, plugin.DefaultRecordsDir, "/etc/sysusers.d", "/var/lib/regulus-plugins", plugin.OSUserManager{})
 	}
 	changes, err := hostsync.Sync(ctx, opts)
 	for _, c := range changes {

@@ -116,19 +116,19 @@ type Manifest struct {
 
 // LimitsSpec declares optional systemd resource limits for a plugin (#1127).
 type LimitsSpec struct {
-	MemoryMax string `yaml:"memory_max"`
-	CPUQuota  string `yaml:"cpu_quota"`
-	TasksMax  int    `yaml:"tasks_max"`
-	IOWeight  int    `yaml:"io_weight"`
+	MemoryMax string `yaml:"memory_max" json:"memory_max,omitempty"`
+	CPUQuota  string `yaml:"cpu_quota" json:"cpu_quota,omitempty"`
+	TasksMax  int    `yaml:"tasks_max" json:"tasks_max,omitempty"`
+	IOWeight  int    `yaml:"io_weight" json:"io_weight,omitempty"`
 }
 
 // FolderGrant declares a named request for read-only or read-write access to
 // a host folder (#1127, ECO-4).
 type FolderGrant struct {
-	Name   string `yaml:"name"`
-	Path   string `yaml:"path"`
-	Mode   string `yaml:"mode"` // "ro" or "rw"
-	Reason Text   `yaml:"reason"`
+	Name   string `yaml:"name" json:"name"`
+	Path   string `yaml:"path" json:"path"`
+	Mode   string `yaml:"mode" json:"mode"` // "ro" or "rw"
+	Reason Text   `yaml:"reason" json:"reason"`
 }
 
 // NotificationsSpec declares what notifications a plugin may publish through

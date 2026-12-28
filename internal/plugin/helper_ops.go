@@ -50,10 +50,10 @@ func (c *HelperConfig) defaults() {
 		c.SystemdDir = "/etc/systemd/system"
 	}
 	if c.GrantsDir == "" {
-		c.GrantsDir = "/var/lib/regulus/plugin-grants"
+		c.GrantsDir = DefaultGrantsDir
 	}
 	if c.RecordsDir == "" {
-		c.RecordsDir = "/var/lib/regulus/plugin-records"
+		c.RecordsDir = DefaultRecordsDir
 	}
 	if c.HubGroup == "" {
 		c.HubGroup = "regulus"

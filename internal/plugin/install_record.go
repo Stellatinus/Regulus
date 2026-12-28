@@ -145,7 +145,7 @@ func WriteInstallRecord(recordsDir string, rec InstallRecord) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(recordsDir, 0o755); err != nil {
+	if err := readableDir(recordsDir); err != nil {
 		return err
 	}
 	if rec.UpdatedAt.IsZero() {

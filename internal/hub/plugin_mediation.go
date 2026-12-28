@@ -92,7 +92,7 @@ func (m *pluginMediation) undoEffectHandler(w http.ResponseWriter, r *http.Reque
 	id := r.PathValue("id")
 	effectID := r.PathValue("effectId")
 	if !plugin.ValidID(id) || effectID == "" {
-		writeJSONErrorCode(w, http.StatusBadRequest, "invalid plugin or effect id", "invalid_request")
+		writeJSONErrorCode(w, http.StatusBadRequest, "invalid plugin or effect id", "invalid_plugin_id")
 		return
 	}
 	if m == nil || m.db == nil {
@@ -108,15 +108,16 @@ func (m *pluginMediation) undoEffectHandler(w http.ResponseWriter, r *http.Reque
 		writeInternal(w)
 		return
 	}
-	if eff.InverseOp == "" {
-		writeJSONErrorCode(w, http.StatusConflict, "effect has no inverse operation", "effect_not_invertible")
+	// Without something that runs the inverse, nothing would be undone: refuse
+	// and keep the record (UX-2).
+	fn := m.inverseHandlers[eff.InverseOp]
+	if fn == nil {
+		writeJSONErrorCode(w, http.StatusConflict, "this effect cannot be undone", "effect_not_invertible")
 		return
 	}
-	if fn, ok := m.inverseHandlers[eff.InverseOp]; ok && fn != nil {
-		if err := fn(r.Context(), eff.TargetID); err != nil {
-			writeJSONErrorCode(w, http.StatusBadGateway, err.Error(), "inverse_failed")
-			return
-		}
+	if err := fn(r.Context(), eff.TargetID); err != nil {
+		writeJSONErrorCode(w, http.StatusBadGateway, err.Error(), "inverse_failed")
+		return
 	}
 	if err := storage.DeletePluginEffect(r.Context(), m.db, id, effectID); err != nil {
 		writeInternal(w)
@@ -124,7 +125,7 @@ func (m *pluginMediation) undoEffectHandler(w http.ResponseWriter, r *http.Reque
 	}
 	if m.auth != nil {
 		u, _ := auth.UserFrom(r.Context())
-		m.auth.RecordCode(r.Context(), u.Username, "plugin.effect.undo", id, eff.InverseOp+" "+eff.TargetID, "plugin_effect_undone",
+		m.auth.RecordCode(r.Context(), u.Username, auth.EventPluginEffectUndone, id, eff.InverseOp+" "+eff.TargetID, auth.CodePluginEffectUndone,
 			"op", eff.Op, "inverse_op", eff.InverseOp, "target_id", eff.TargetID)
 	}
 	writeJSONBody(w, http.StatusOK, map[string]any{"undone": effectID, "inverse_op": eff.InverseOp, "target_id": eff.TargetID})
@@ -218,12 +219,18 @@ func (m *pluginMediation) grantsApproveHandler(w http.ResponseWriter, r *http.Re
 			Grants []string `json:"grants,omitempty"`
 		}{Actor: u.Username, Grants: body.Grants})
 		if err != nil {
-			writeJSONErrorCode(w, http.StatusBadGateway, err.Error(), "helper_unavailable")
+			writeJSONErrorCode(w, http.StatusBadGateway, "the root helper cannot be reached", "helper_unavailable")
 			return
 		}
 		if !resp.OK {
-			writeJSONErrorCode(w, http.StatusBadRequest, resp.Message, resp.Code)
+			writeJSONErrorCode(w, http.StatusBadRequest, resp.Message, "grants_invalid")
 			return
+		}
+		if len(resp.Data) > 0 {
+			if err := json.Unmarshal(resp.Data, &rec); err != nil {
+				writeInternal(w)
+				return
+			}
 		}
 	} else {
 		manifest, err := m.loadInstalledManifest(id)
@@ -243,7 +250,7 @@ func (m *pluginMediation) grantsApproveHandler(w http.ResponseWriter, r *http.Re
 	}
 
 	if m.auth != nil {
-		m.auth.RecordCode(r.Context(), u.Username, "plugin.grants.approve", id, "approved folder grants", "plugin_grants_approved")
+		m.auth.RecordCode(r.Context(), u.Username, auth.EventPluginGrantsApproved, id, "approved folder grants", auth.CodePluginGrantsApproved)
 	}
 	if m.reload != nil {
 		m.reload()

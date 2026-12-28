@@ -11,6 +11,28 @@ import (
 	"time"
 )
 
+// The root helper's records live in a folder of its own that root owns: in the
+// hub's data folder the hub could replace them, and the helper removes the
+// folders an install record names (ARCH-4).
+const (
+	DefaultAdminDir   = "/var/lib/regulus-plugin-admin"
+	DefaultRecordsDir = DefaultAdminDir + "/records"
+	DefaultGrantsDir  = DefaultAdminDir + "/grants"
+)
+
+// readableDir creates dir readable by the hub whatever the helper's umask.
+func readableDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	if parent := filepath.Dir(dir); parent == DefaultAdminDir {
+		if err := os.Chmod(parent, 0o755); err != nil {
+			return err
+		}
+	}
+	return os.Chmod(dir, 0o755)
+}
+
 // Default systemd resource limits applied to isolated plugin units when the
 // manifest omits them (#1127, #267).
 const (
@@ -76,7 +98,7 @@ func WriteApprovedGrants(grantsDir string, rec ApprovedGrantsRecord) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(grantsDir, 0o755); err != nil {
+	if err := readableDir(grantsDir); err != nil {
 		return err
 	}
 	if rec.ApprovedAt.IsZero() {
@@ -217,7 +239,8 @@ func EffectiveApprovedGrants(m Manifest, rec *ApprovedGrantsRecord, network bool
 		for _, g := range m.FolderGrants {
 			for _, ag := range rec.Grants {
 				if ag.Name == g.Name {
-					if ag.Mode == "rw" {
+					// Never more than the manifest of this version asks for.
+					if ag.Mode == "rw" && g.Mode == "rw" {
 						out.ReadWritePaths = append(out.ReadWritePaths, ag.Path)
 					} else {
 						out.ReadOnlyPaths = append(out.ReadOnlyPaths, ag.Path)

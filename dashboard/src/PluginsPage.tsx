@@ -17,7 +17,7 @@ import {
   type PluginStatus,
 } from "./api";
 import { formatAgo, formatBytes } from "./format";
-import { useT, type MessageKey } from "./i18n";
+import { useLanguage, useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
@@ -220,6 +220,7 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
 
 function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClose: () => void }) {
   const t = useT();
+  const { lang } = useLanguage();
   const [mediation, setMediation] = useState<PluginMediation | null>(null);
   const [grants, setGrants] = useState<PluginGrantsInfo | null>(null);
   const [busy, setBusy] = useState(false);
@@ -298,6 +299,7 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
             {grants.requested.map((g) => (
               <li key={g.name}>
                 <Text mono>{g.name}</Text> ({g.mode}) <Text mono tone="muted">{g.path}</Text>
+                <Text as="p" tone="muted">{(lang === "it" && g.reason.it) || g.reason.en}</Text>
               </li>
             ))}
           </ul>

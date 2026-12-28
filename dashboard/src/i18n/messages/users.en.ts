@@ -459,6 +459,10 @@ export const users = {
     "too many failed token checks from this address",
   "users.detail.code.plugin_permission_denied":
     "{op} needs {permission} ({reason})",
+  "users.detail.code.plugin_grants_approved": "folder grants approved",
+  "users.detail.code.plugin_effect_undone": "{op}: undone with {inverse_op} on {target_id}",
+  "users.event.plugin_grants_approved": "plugin folder grants approved",
+  "users.event.plugin_effect_undone": "plugin effect undone",
   "users.event.failover_activated": "redundant hub activated",
   "users.event.failover_standby": "redundant hub stayed standby",
   "users.event.failover_fenced": "hub fenced by higher term",

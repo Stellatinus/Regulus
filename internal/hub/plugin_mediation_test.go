@@ -93,8 +93,12 @@ folder_grants:
 
 	// 2. POST /api/plugins/mira/effects/{id}/undo
 	rec = admin.do("POST", "/api/plugins/mira/effects/"+eff.ID+"/undo", map[string]any{})
-	if rec.Code != http.StatusOK {
+	// Nothing runs the inverse yet: the undo is refused and the record stays.
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "effect_not_invertible") {
 		t.Fatalf("POST undo: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, err := storage.GetPluginEffect(context.Background(), h.db, "mira", eff.ID); err != nil {
+		t.Fatalf("the effect record was lost: %v", err)
 	}
 
 	// 3. GET /api/plugins/mira/grants shows pending_approval=true

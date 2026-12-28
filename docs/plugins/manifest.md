@@ -122,7 +122,7 @@ Permissions in the manifest are a **request**. They will become permissions that
   - `io_weight` (integer 1..10000): `IOWeight=`.
 - `folder_grants` (optional list): named requests for host folder access (`ReadOnlyPaths=` / `ReadWritePaths=`), which an administrator must explicitly approve before the plugin starts (ECO-4):
   - `name` (required string): 2 to 40 lower-case letters, digits, or hyphens, unique within the plugin.
-  - `path` (required absolute path): forbidden host paths (`/var/lib/regulus`, `/etc/regulus`, `/proc`, `/sys`, `/dev`, `/boot`, `/run/docker.sock`, `/var/run/docker.sock`) are always refused.
+  - `path` (required absolute path): forbidden host paths (`/var/lib/regulus`, `/etc/regulus`, `/proc`, `/sys`, `/dev`, `/boot`, `/run/docker.sock`, `/var/run/docker.sock`, and the other `/var/lib/regulus-*` folders) are always refused, and so is a folder that contains one of them (`/`, `/var`, `/etc`, `/run`). Spaces, control characters, quotes, backslashes and `%` are refused too.
   - `mode` (required string): `ro` (read-only) or `rw` (read-write).
   - `reason` (required bilingual text with `en` required): shown to the administrator before approval.
 

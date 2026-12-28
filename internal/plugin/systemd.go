@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var validPluginID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,39}$`)
@@ -40,6 +41,11 @@ type ApprovedGrants struct {
 
 var forbiddenGrantPrefixes = []string{
 	"/var/lib/regulus",
+	"/var/lib/regulus-agent",
+	"/var/lib/regulus-apps",
+	"/var/lib/regulus-plugins",
+	"/var/lib/regulus-update",
+	DefaultAdminDir,
 	"/etc/regulus",
 	"/proc",
 	"/sys",
@@ -56,9 +62,17 @@ func ValidateGrantPath(p string) error {
 	if !filepath.IsAbs(p) {
 		return fmt.Errorf("folder grant %q must be an absolute path", p)
 	}
+	// The path is written into a unit: whitespace would split it into more
+	// paths, a newline into more directives, and % is a systemd specifier.
+	if strings.ContainsFunc(p, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune("%\"'\\", r)
+	}) {
+		return fmt.Errorf("folder grant %q contains a character that is not allowed in a path", p)
+	}
 	clean := filepath.Clean(p)
 	for _, f := range forbiddenGrantPrefixes {
-		if clean == f || strings.HasPrefix(clean, f+"/") {
+		// A folder that holds a forbidden one would grant it too.
+		if clean == f || strings.HasPrefix(clean, f+"/") || strings.HasPrefix(f, strings.TrimSuffix(clean, "/")+"/") {
 			return fmt.Errorf("folder grant %q is forbidden", clean)
 		}
 	}

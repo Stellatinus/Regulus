@@ -30,6 +30,8 @@ type HelperArgs struct {
 	Version   string `json:"version,omitempty"`
 	Source    string `json:"source,omitempty"`
 	Reinstall bool   `json:"reinstall,omitempty"`
+	// DeleteData is plugin.remove's choice: delete the plugin's data too.
+	DeleteData bool `json:"delete_data,omitempty"`
 }
 
 // HelperSettings is what the hub of this machine is configured with, as far as
@@ -56,6 +58,13 @@ type HelperConfig struct {
 	// OwnerUID is the user that must own the plugins directory: 0, except in
 	// tests.
 	OwnerUID int
+	// RecordsDir, GrantsDir, SysusersDir, PluginStateBaseDir and UserManager
+	// give each plugin its own user and install record (#1126). Empty: none.
+	RecordsDir         string
+	GrantsDir          string
+	SysusersDir        string
+	PluginStateBaseDir string
+	UserManager        plugin.UserManager
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }
@@ -119,6 +128,12 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				Log:        cfg.Log,
 				OwnerUID:   cfg.OwnerUID,
 				Now:        cfg.Now,
+
+				RecordsDir:         cfg.RecordsDir,
+				GrantsDir:          cfg.GrantsDir,
+				SysusersDir:        cfg.SysusersDir,
+				PluginStateBaseDir: cfg.PluginStateBaseDir,
+				UserManager:        cfg.UserManager,
 			}
 			rctx, cancel := context.WithTimeout(ctx, helperTimeout)
 			defer cancel()
@@ -129,6 +144,8 @@ func RegisterHelperOps(srv *roothelper.Server, cfg HelperConfig) {
 				Version:   args.Version,
 				Source:    args.Source,
 				Reinstall: args.Reinstall,
+
+				DeleteData: args.DeleteData,
 			})
 			if err != nil {
 				code := roothelper.CodeOperationFailed

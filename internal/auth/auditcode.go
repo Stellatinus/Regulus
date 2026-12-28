@@ -101,6 +101,8 @@ const (
 	CodeDiskUsageRead = "disk_usage_read" // what: server, disk or ranking
 	// Plugin Host API permission denial (#1019, ECO-2, ECO-4).
 	CodePluginPermissionDenied = "plugin_permission_denied" // op, permission, reason
+	CodePluginGrantsApproved   = "plugin_grants_approved"
+	CodePluginEffectUndone     = "plugin_effect_undone" // op, inverse_op, target_id
 	// Moving the database (#124).
 	CodeDatabaseMigration         = "database_migration"          // from, to
 	CodeDatabaseMigrationVerified = "database_migration_verified" // from, to, rows, tables

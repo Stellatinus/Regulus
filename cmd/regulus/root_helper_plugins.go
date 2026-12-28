@@ -12,6 +12,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/hostsync"
+	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/store"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -36,6 +37,14 @@ func (p pluginHelper) config() store.HelperConfig {
 		Verifier: store.SigstoreVerifier{Trust: update.PublicTrust(filepath.Join(p.stateDir, "tuf"))},
 		Log:      slog.New(slog.NewTextHandler(os.Stderr, nil)),
 		OwnerUID: p.ownerUID,
+	}
+	// Users and records only on the real helper: tests are not root.
+	if p.ownerUID == 0 && os.Geteuid() == 0 {
+		cfg.RecordsDir = plugin.DefaultRecordsDir
+		cfg.GrantsDir = plugin.DefaultGrantsDir
+		cfg.SysusersDir = "/etc/sysusers.d"
+		cfg.PluginStateBaseDir = "/var/lib/regulus-plugins"
+		cfg.UserManager = plugin.OSUserManager{}
 	}
 	if _, ok := update.ParseBuildVersion(version); ok {
 		cfg.Version = version

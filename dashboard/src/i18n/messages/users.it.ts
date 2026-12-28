@@ -473,6 +473,10 @@ export const usersIt: Record<keyof typeof users, string> = {
     "troppe verifiche di token fallite da questo indirizzo",
   "users.detail.code.plugin_permission_denied":
     "{op} richiede {permission} ({reason})",
+  "users.detail.code.plugin_grants_approved": "permessi cartelle approvati",
+  "users.detail.code.plugin_effect_undone": "{op}: annullato con {inverse_op} su {target_id}",
+  "users.event.plugin_grants_approved": "permessi cartelle del plugin approvati",
+  "users.event.plugin_effect_undone": "effetto del plugin annullato",
   "users.event.failover_activated": "hub ridondante attivato",
   "users.event.failover_standby": "hub ridondante rimasto in attesa",
   "users.event.failover_fenced": "hub isolato da un termine più alto",
