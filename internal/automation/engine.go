@@ -847,6 +847,23 @@ func (e *Engine) runAction(ctx context.Context, def Definition, act Action, targ
 			}
 		}
 		return "", nil
+	case "apps.prune_images":
+		pruner, ok := e.deps.Actions.(interface {
+			PruneUnusedImages(ctx context.Context, nodeID string) error
+		})
+		if !ok {
+			return "", fmt.Errorf("image pruning not supported by action runner")
+		}
+		targets := resolveActionNodes(target, nodes)
+		if len(targets) == 0 {
+			return "", fmt.Errorf("target node %q not found", target)
+		}
+		for _, id := range targets {
+			if err := pruner.PruneUnusedImages(ctx, id); err != nil {
+				return "", err
+			}
+		}
+		return "", nil
 	default:
 		return "", fmt.Errorf("unsupported action kind %q", act.Kind)
 	}

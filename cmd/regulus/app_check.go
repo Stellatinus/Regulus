@@ -19,11 +19,23 @@ func runApp(args []string) int {
 			return appCheckCmd(args[1:], os.Stdout, os.Stderr)
 		case "map":
 			return appMapCmd(args[1:], os.Stdin, os.Stdout, os.Stderr)
+		case "prune-images":
+			return appPruneImagesCmd(args[1:], os.Stdout, os.Stderr)
+		case "backup":
+			return appBackupCmd(args[1:], os.Stdout, os.Stderr)
+		case "restore":
+			return appRestoreCmd(args[1:], os.Stdout, os.Stderr)
+		case "import-compose":
+			return appImportComposeCmd(args[1:], os.Stdin, os.Stdout, os.Stderr)
 		}
 	}
-	_, _ = fmt.Fprint(os.Stderr, "Usage: regulus app <check|map> [flags] ...\n\n"+
-		"check  say whether the manifest of an app is one this Regulus would accept\n"+
-		"map    read a Compose file and print components, fields, notes, refusals and questions as JSON\n")
+	_, _ = fmt.Fprint(os.Stderr, "Usage: regulus app <check|map|prune-images|backup|restore|import-compose> [flags] ...\n\n"+
+		"check           say whether the manifest of an app is one this Regulus would accept\n"+
+		"map             read a Compose file and print components, fields, notes, refusals and questions as JSON\n"+
+		"prune-images    remove unused Docker images not referenced by active apps\n"+
+		"backup          back up declared app volumes with integrity checksums\n"+
+		"restore         verify and restore an app volume backup\n"+
+		"import-compose  map a Portainer/Compose stack to an x-regulus manifest with ECO-3 checks\n")
 	return 2
 }
 

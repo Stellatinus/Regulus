@@ -1378,6 +1378,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/failover/planned-switch", handler: need(auth.PermSettingsView, http.HandlerFunc(ps.status))},
 		{pattern: "POST /api/failover/planned-switch", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.start))))},
 		{pattern: "POST /api/failover/planned-switch/confirm-wipe", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.wipe))))},
+		{pattern: "POST /api/apps/import-compose", handler: need(auth.PermAppsManage, auth.RequireJSON(http.HandlerFunc(appImportComposeHandler))), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}
 	for _, r := range auth.APIRoutes(d.Auth) {
