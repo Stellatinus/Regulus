@@ -47,6 +47,9 @@ func TestDelegationRenewalAndExpiry(t *testing.T) {
 	}
 
 	auditNames(t, active, "", EventReplicationPaired, creds.AgentID, initialSerial)
+	if role, _, _, _ := active.cluster.stateFor(context.Background(), creds.AgentID); role != "hub-redundant" {
+		t.Fatalf("cluster registry role after pairing = %q, want hub-redundant", role)
+	}
 
 	// Before 2/3 of validity has elapsed, renewal is not needed.
 	rotated, err := rc.RotateIfDue(context.Background(), now.Add(24*time.Hour), false)

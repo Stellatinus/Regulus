@@ -283,6 +283,12 @@ func (h *Hub) pairReplication(ctx context.Context, req *agentv1.PairReplicationR
 	if err := storage.PairReplicationPeer(ctx, h.db, id.ID, now); err != nil {
 		return nil, status.Errorf(codes.Internal, "pair replication peer: %v", err)
 	}
+	if h.cluster != nil {
+		_, pureHub, _, _ := h.cluster.stateFor(ctx, id.ID)
+		if err := h.SetNodeClusterRole(ctx, id.ID, noderole.RoleHubRedundant, pureHub); err != nil && h.log != nil {
+			h.log.Warn("cluster registry role not updated on pairing", "agent", id.ID, "err", err)
+		}
+	}
 	// The serial is what a revocation names (#1075).
 	h.auth.Record(ctx, "", EventReplicationPaired, id.ID, "fields: delegation_cert, replication_cert; delegation_serial="+serial)
 
