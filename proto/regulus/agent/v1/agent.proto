@@ -689,6 +689,8 @@ message Welcome {
   repeated SignedDelegationRevocation revocations = 35;
   // Optional signed hub announcement for the current term (#1074).
   SignedHubAnnouncement announcement = 36;
+  // Confirmed manager backends per manager id from the hub database (#1300).
+  map<string, string> confirmed_backends = 37;
 }
 
 // HubEndpoint identifies one hub in the ordered cluster hub list. It carries
@@ -1308,7 +1310,16 @@ message Command {
     // Send a Wake-on-LAN magic packet on the local network on behalf of the
     // hub (#706, ARCH-5).
     WakeOnLan wake_on_lan = 23;
+    // Apply a confirmed manager backend on the node's root helper (#1300).
+    ConfirmManagerBackend confirm_manager_backend = 24;
   }
+}
+
+// ConfirmManagerBackend tells the agent to persist and apply a confirmed
+// manager backend in its root helper (#1300).
+message ConfirmManagerBackend {
+  string manager = 1;
+  string backend = 2;
 }
 
 // WakeOnLan asks a connected neighbour agent to broadcast a magic packet for

@@ -21,10 +21,12 @@ import (
 	"github.com/CodexCircle/Regulus/internal/apt"
 	agentv1 "github.com/CodexCircle/Regulus/internal/gen/regulus/agent/v1"
 	"github.com/CodexCircle/Regulus/internal/inventory"
+	"github.com/CodexCircle/Regulus/internal/managers"
 	"github.com/CodexCircle/Regulus/internal/noderole"
 	"github.com/CodexCircle/Regulus/internal/pki"
 	"github.com/CodexCircle/Regulus/internal/power"
 	"github.com/CodexCircle/Regulus/internal/protocol"
+	"github.com/CodexCircle/Regulus/internal/roothelper"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
 
@@ -467,6 +469,9 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 		a.log.Warn("connected to the hub only to be updated: this agent is too old for it", "agent", a.id, "protocol_version", welcome.GetProtocolVersion(), "notice", welcome.GetNotice())
 	} else {
 		a.log.Info("connected to the hub", "agent", a.id, "protocol_version", welcome.GetProtocolVersion())
+		if len(welcome.GetConfirmedBackends()) > 0 {
+			a.applyConfirmedBackends(ctx, welcome.GetConfirmedBackends())
+		}
 	}
 	a.markConnected()
 	if a.opts.Connected != nil {
@@ -750,6 +755,18 @@ func (a *agent) session(ctx context.Context) (established bool, err error) {
 					}
 					continue
 				}
+			case *agentv1.Command_ConfirmManagerBackend:
+				if !updateOnly {
+					res := &agentv1.CommandResult{CommandId: cmd.GetId(), Success: true}
+					if err := a.applyConfirmedBackend(ctx, k.ConfirmManagerBackend.GetManager(), k.ConfirmManagerBackend.GetBackend()); err != nil {
+						res.Success = false
+						res.Error = err.Error()
+					}
+					if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_CommandResult{CommandResult: res}}); err != nil {
+						return true, sendErr(err)
+					}
+					continue
+				}
 			case *agentv1.Command_AptUpgrade:
 				op := apt.OpUpgrade
 				switch {
@@ -1008,4 +1025,40 @@ func (a *agent) applySignedAnnouncement(pbAnn *agentv1.SignedHubAnnouncement) {
 	if _, err := store.ApplyHubAnnouncement(ann.Term, ann.HubID, ann.Addresses); err != nil {
 		a.log.Warn("refused hub announcement state update", "term", ann.Term, "hub_id", ann.HubID, "err", err)
 	}
+}
+
+func (a *agent) managerHelperSocket() string {
+	if a.opts.ManagerRevertSocket != "" {
+		return a.opts.ManagerRevertSocket
+	}
+	if a.managerReverts != nil {
+		return a.managerReverts.SocketPath
+	}
+	return ""
+}
+
+func (a *agent) applyConfirmedBackends(ctx context.Context, confirmed map[string]string) {
+	for mgr, backend := range confirmed {
+		if err := a.applyConfirmedBackend(ctx, mgr, backend); err != nil {
+			a.log.Warn("could not apply confirmed manager backend", "manager", mgr, "backend", backend, "err", err)
+		}
+	}
+}
+
+func (a *agent) applyConfirmedBackend(ctx context.Context, managerID, backend string) error {
+	if managerID == "" || backend == "" {
+		return errors.New("manager and backend are required")
+	}
+	sock := a.managerHelperSocket()
+	if sock == "" {
+		return nil
+	}
+	resp, err := roothelper.NewClient(sock).Call(ctx, managers.OpManagerConfirmBackend, managerID, managers.ConfirmBackendArgs{Backend: backend})
+	if err != nil {
+		return err
+	}
+	if !resp.OK {
+		return fmt.Errorf("%s: %s", resp.Code, resp.Message)
+	}
+	return nil
 }

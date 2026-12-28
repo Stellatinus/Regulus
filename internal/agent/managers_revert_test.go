@@ -76,6 +76,8 @@ func TestManagerRevertRunnerSurvivesAgentAndHelperRestart(t *testing.T) {
 	applier := &fakeManagerApplier{}
 	reg := managers.NewRegistry()
 	reg.Register(&staticDetector{id: "firewall"})
+	reg.SetConfirmed("firewall", "ufw")
+	reg.SetConfirmed("firewall", "ufw")
 
 	sock1, stop1 := startAgentTestHelper(t, reg, applier, helperDir, 60*time.Millisecond)
 	r1 := NewManagerRevertRunner(agentDir, sock1, 60*time.Millisecond)
@@ -117,6 +119,7 @@ func TestManagerRevertRunnerReportsFailedRevertToHub(t *testing.T) {
 	applier := &fakeManagerApplier{failRev: true}
 	reg := managers.NewRegistry()
 	reg.Register(&staticDetector{id: "firewall"})
+	reg.SetConfirmed("firewall", "ufw")
 
 	sock, stop := startAgentTestHelper(t, reg, applier, helperDir, 20*time.Millisecond)
 	defer stop()
@@ -149,6 +152,7 @@ func TestManagerRevertRunnerAdoptsAChangeItNeverHeardOf(t *testing.T) {
 	applier := &fakeManagerApplier{}
 	reg := managers.NewRegistry()
 	reg.Register(&staticDetector{id: "firewall"})
+	reg.SetConfirmed("firewall", "ufw")
 	sock, stop := startAgentTestHelper(t, reg, applier, helperDir, 40*time.Millisecond)
 	defer stop()
 

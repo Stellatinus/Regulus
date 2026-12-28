@@ -441,6 +441,11 @@ func (s *agentServer) Connect(stream grpc.BidiStreamingServer[agentv1.AgentMessa
 		sess.info.NodeRole = role
 		s.mu.Unlock()
 	}
+	if s.protection != nil && !updateOnly {
+		if confirmed, err := s.protection.ConfirmedBackends(ctx, id); err == nil && len(confirmed) > 0 {
+			welcome.ConfirmedBackends = confirmed
+		}
+	}
 	if updateOnly {
 		welcome.UpdateOnly = true
 		welcome.Notice = fmt.Sprintf("agent version %s is too far behind this hub (%s); it is connected only to be updated: update it from the Updates page", hello.GetAgentVersion(), s.hubVersion)
