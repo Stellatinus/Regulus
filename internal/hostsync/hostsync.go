@@ -196,6 +196,7 @@ func repair(ctx context.Context, o Options, sc scope) (changes []string, err err
 	}
 	if isHub || isAgent {
 		syncUnits(ctx, o, sc, helperUnits, true, note, fail)
+		syncChangedUnits(ctx, o, sc, isHub, isAgent, note, fail)
 		syncNetlink(ctx, o, isHub, isAgent, sc, note, fail)
 	}
 	return changes, errors.Join(errs...)
@@ -243,7 +244,13 @@ func syncApt(ctx context.Context, o Options, sc scope, names []string, note func
 func syncUnits(ctx context.Context, o Options, sc scope, names []string, enable bool, note func(string, ...any), fail func(error)) {
 	wrote := false
 	for _, name := range names {
-		if unitExists(o.UnitDirs, name) || !sc.has(unitID(name)) {
+		if !sc.has(unitID(name)) {
+			continue
+		}
+		// If it exists in PackageDirs and matches o.Units, nothing to write.
+		// If it exists in WriteDir, writeManagedUnit updates only unmodified
+		// host-sync copies and refuses admin-edited ones (UPD-6).
+		if _, err := os.Stat(filepath.Join(o.WriteDir, name)); err != nil && unitExists(o.UnitDirs, name) {
 			continue
 		}
 		data, rerr := fs.ReadFile(o.Units, name)
@@ -251,12 +258,19 @@ func syncUnits(ctx context.Context, o Options, sc scope, names []string, enable 
 			fail(fmt.Errorf("the embedded %s: %w", name, rerr))
 			continue
 		}
-		if werr := writeFile(filepath.Join(o.WriteDir, name), data, 0o644); werr != nil {
+		written, refused, werr := writeManagedUnit(o, name, data)
+		if werr != nil {
 			fail(werr)
 			continue
 		}
-		wrote = true
-		note("wrote %s", filepath.Join(o.WriteDir, name))
+		if refused {
+			note("kept %s (administrator-edited)", filepath.Join(o.WriteDir, name))
+			continue
+		}
+		if written {
+			wrote = true
+			note("wrote %s", filepath.Join(o.WriteDir, name))
+		}
 	}
 	if !wrote {
 		return
@@ -274,12 +288,76 @@ func syncUnits(ctx context.Context, o Options, sc scope, names []string, enable 
 	}
 }
 
+// syncChangedUnits updates package-owned systemd units that changed in the new
+// release (#1356, UPD-1) by writing a marked copy to WriteDir unless an
+// administrator created or edited the WriteDir copy (UPD-6).
+func syncChangedUnits(ctx context.Context, o Options, sc scope, isHub, isAgent bool, note func(string, ...any), fail func(error)) {
+	if o.Units == nil {
+		return
+	}
+	var names []string
+	if isHub {
+		names = append(names, hubUnits...)
+	}
+	if isAgent {
+		names = append(names, agentUnits...)
+	}
+	var changed []string
+	for _, name := range names {
+		if !sc.has(unitID(name)) {
+			continue
+		}
+		if unitCompare(o, name) != cmpDiffers {
+			continue
+		}
+		data, rerr := fs.ReadFile(o.Units, name)
+		if rerr != nil {
+			continue
+		}
+		written, refused, werr := writeManagedUnit(o, name, data)
+		if werr != nil {
+			fail(werr)
+			continue
+		}
+		if refused {
+			note("kept %s (administrator-edited)", filepath.Join(o.WriteDir, name))
+			continue
+		}
+		if written {
+			changed = append(changed, name)
+			note("updated %s", filepath.Join(o.WriteDir, name))
+		}
+	}
+	if len(changed) == 0 {
+		return
+	}
+	if rerr := o.Run(ctx, "systemctl", "daemon-reload"); rerr != nil {
+		fail(rerr)
+		return
+	}
+	for _, name := range changed {
+		switch name {
+		case hubService, "regulus-agent.service", "regulus-update.service", "regulus-agent-update.service", "regulus-helper.service":
+			// Never restart the service running the update or host-sync itself.
+			continue
+		}
+		if err := o.Run(ctx, "systemctl", "is-active", "--quiet", name); err == nil {
+			if rerr := o.Run(ctx, "systemctl", "try-restart", name); rerr != nil {
+				fail(rerr)
+			}
+		}
+	}
+}
+
 // syncPlugins is the plugin store's helper of a hub that installs its updates:
 // its units, the plugins directory, plugins_dir, and the helper enabled.
 func syncPlugins(ctx context.Context, o Options, sc scope, note func(string, ...any), fail func(error)) {
 	wroteUnit := false
 	for _, name := range pluginUnits {
-		if unitExists(o.UnitDirs, name) || !sc.has(unitID(name)) {
+		if !sc.has(unitID(name)) {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(o.WriteDir, name)); err != nil && unitExists(o.UnitDirs, name) {
 			continue
 		}
 		data, rerr := fs.ReadFile(o.Units, name)
@@ -287,12 +365,19 @@ func syncPlugins(ctx context.Context, o Options, sc scope, note func(string, ...
 			fail(fmt.Errorf("the embedded %s: %w", name, rerr))
 			continue
 		}
-		if werr := writeFile(filepath.Join(o.WriteDir, name), data, 0o644); werr != nil {
+		written, refused, werr := writeManagedUnit(o, name, data)
+		if werr != nil {
 			fail(werr)
 			continue
 		}
-		wroteUnit = true
-		note("wrote %s", filepath.Join(o.WriteDir, name))
+		if refused {
+			note("kept %s (administrator-edited)", filepath.Join(o.WriteDir, name))
+			continue
+		}
+		if written {
+			wroteUnit = true
+			note("wrote %s", filepath.Join(o.WriteDir, name))
+		}
 	}
 
 	// The plugins directory and the directory above it must be readable and

@@ -93,16 +93,23 @@ const (
 	cmpDiffers
 )
 
-// unitCompare compares the package's copy of a unit with the one this version
-// ships. A unit this version does not ship, or one with a copy in WriteDir (an
-// administrator's choice, or a file host-sync wrote), is left alone.
+// unitCompare compares the installed copy of a unit with the one this version
+// ships. An administrator-edited copy in WriteDir is left alone (UPD-6); a
+// copy written by host-sync with an unmodified marker+hash is compared by body.
 func unitCompare(o Options, name string) int {
 	want, err := fs.ReadFile(o.Units, name)
 	if err != nil {
 		return cmpSame
 	}
-	if _, err := os.Stat(filepath.Join(o.WriteDir, name)); err == nil {
-		return cmpSame
+	if existing, err := os.ReadFile(filepath.Join(o.WriteDir, name)); err == nil {
+		body, ok := ParseManagedUnit(existing)
+		if !ok {
+			return cmpSame
+		}
+		if bytes.Equal(body, want) {
+			return cmpSame
+		}
+		return cmpDiffers
 	}
 	for _, dir := range o.PackageDirs {
 		if b, err := os.ReadFile(filepath.Join(dir, name)); err == nil {

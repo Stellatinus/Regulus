@@ -74,6 +74,31 @@ if [ ! -d /run/systemd/system ]; then
 	exit 0
 fi
 
+# Remove /etc/systemd/system/regulus* copies that still carry an unmodified
+# host-sync marker and matching body hash (#1357, #1052) so the package's
+# /usr/lib/systemd/system/ units take over without shadowing. Admin-edited
+# units (missing marker or modified hash) are left untouched (UPD-6).
+if command -v sha256sum >/dev/null 2>&1; then
+	for f in /etc/systemd/system/regulus*.service /etc/systemd/system/regulus*.path /etc/systemd/system/regulus*.socket; do
+		[ -f "$f" ] || continue
+		line1=$(sed -n '1p' "$f" | tr -d '\r')
+		line2=$(sed -n '2p' "$f" | tr -d '\r')
+		case "$line1" in
+			"# Managed by regulus host-sync"*) ;;
+			*) continue ;;
+		esac
+		case "$line2" in
+			"# regulus-hostsync-sha256: "*)
+				want=${line2#"# regulus-hostsync-sha256: "}
+				got=$(tail -n +3 "$f" | sha256sum | cut -d' ' -f1)
+				if [ "$got" = "$want" ]; then
+					rm -f "$f"
+				fi
+				;;
+		esac
+	done
+fi
+
 systemctl daemon-reload || true
 # The unified root helper socket (#1301): enabled on both fresh installs and
 # upgrades so plugin and node operations use it immediately.
