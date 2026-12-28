@@ -3492,3 +3492,74 @@ export const saveAppsAutoUpdate = (payload: {
   confirm_install?: boolean;
 }) => request<AppsAutoUpdateConfig>("PUT", "/api/apps/auto-update", payload);
 
+export interface DoctorCheckResult {
+  id: string;
+  category: string;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+  detail?: string;
+  remediation?: string;
+}
+
+export interface DoctorReport {
+  role: string;
+  status: "pass" | "warn" | "fail";
+  checks: DoctorCheckResult[];
+}
+
+export const fetchDoctor = (signal?: AbortSignal) =>
+  request<DoctorReport>("GET", "/api/doctor", undefined, signal);
+
+export type NetworkMode = "loopback" | "https" | "proxy";
+
+export interface NetworkSetupState {
+  mode: NetworkMode;
+  listen: string;
+  public_url: string;
+  tls_cert: string;
+  tls_key: string;
+  trusted_proxies?: string[];
+  passkeys_ready: boolean;
+  terminal_ready: boolean;
+  config_path?: string;
+  config_writable: boolean;
+  env_overrides?: string[];
+}
+
+export interface NetworkSetupRequest {
+  mode: NetworkMode;
+  listen: string;
+  public_url?: string;
+  tls_cert?: string;
+  tls_key?: string;
+  self_signed?: boolean;
+  trusted_proxies?: string[];
+}
+
+export interface NetworkCheckItem {
+  id: string;
+  status: "pass" | "warn" | "fail";
+  summary: string;
+  detail?: string;
+}
+
+export interface NetworkValidationResult {
+  valid: boolean;
+  checks: NetworkCheckItem[];
+  normalized: NetworkSetupRequest;
+}
+
+export const fetchNetworkSetup = (signal?: AbortSignal) =>
+  request<NetworkSetupState>("GET", "/api/setup/network", undefined, signal);
+
+export const validateNetworkSetup = (payload: NetworkSetupRequest) =>
+  request<NetworkValidationResult>("POST", "/api/setup/network/validate", payload);
+
+export const applyNetworkSetup = (payload: NetworkSetupRequest) =>
+  request<{ validation: NetworkValidationResult; restart_required: boolean }>(
+    "POST",
+    "/api/setup/network",
+    payload,
+  );
+
+

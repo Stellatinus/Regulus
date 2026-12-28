@@ -20,6 +20,7 @@ import { FeaturesTab } from "./settings/FeaturesTab";
 import { LabTab } from "./settings/LabTab";
 import { NodeViewCard } from "./settings/NodeViewCard";
 import { AppsBindCard } from "./settings/AppsBindCard";
+import { NetworkSetupCard } from "./settings/NetworkSetupCard";
 
 // SettingsPage is behind "Settings" in the account menu: a list of categories
 // on the left and the chosen one on the right (design system V4). The address
@@ -71,6 +72,7 @@ const ITEMS: Item[] = [
             ["data_dir", "settings.key.dataDir"],
           ]}
         />
+        <NetworkSetupCard />
         <RemoteAgentsSettings />
         <AppsBindCard />
       </>

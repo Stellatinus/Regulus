@@ -93,6 +93,10 @@ func main() {
 		os.Exit(runAutomationCmd(os.Args[2:], os.Stdout, os.Stderr))
 	case "host-sync":
 		os.Exit(runHostSync(os.Args[2:]))
+	case "doctor":
+		os.Exit(runDoctor(os.Args[2:]))
+	case "setup-network":
+		os.Exit(runSetupNetwork(os.Args[2:]))
 	case "node-access":
 		os.Exit(runNodeAccess(os.Args[2:]))
 	case "promote":
@@ -172,6 +176,9 @@ Commands:
            put on this machine what this version needs outside the executable
            (units, directories, settings); runs as root after every update, you
            do not need to
+  doctor   inspect units, root-helper socket, permissions, Docker, DB, PKI and disk space (--json for tools)
+  setup-network
+           guided configuration for loopback, direct HTTPS, or reverse-proxy access
   node-access
            turn SSH access for the dashboard's terminal on or off on this server
            (enable|disable|status); see 'regulus node-access help'
