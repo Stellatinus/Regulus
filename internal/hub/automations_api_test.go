@@ -304,6 +304,12 @@ func TestCheckAppUpdateEventsFiresAutomation(t *testing.T) {
 	h.CheckAppUpdateEvents(context.Background(), cat)
 	h.CheckAppUpdateEvents(context.Background(), cat) // same version should not re-fire
 
+	// A restarted hub has an empty memory and must not fire again.
+	h.appUpdateMu.Lock()
+	h.seenAppUpdates = nil
+	h.appUpdateMu.Unlock()
+	h.CheckAppUpdateEvents(context.Background(), cat)
+
 	runs, err := h.automations.ListRuns(context.Background(), "auto-app-ev", 10)
 	if err != nil {
 		t.Fatal(err)
