@@ -258,7 +258,7 @@ The advanced functions. Run after the standard level passed. Verification of the
 
 - **Installation check** (#1347; not run on a real machine yet): `regulus doctor` and **Settings → Installation check** report the same results on a hub; a fault (the root helper socket stopped, the disk nearly full) is shown with the command that repairs it
 
-- **Guided network setup** (#1345; not run on a real machine yet): `sudo regulus setup-network` configures loopback, direct HTTPS (self-signed and own certificate) and reverse proxy, and the hub answers as chosen after a restart; a refused request writes no file and an existing certificate is never replaced
+- **Guided network setup** (#1345; not run on a real machine yet): `sudo regulus setup-network` configures loopback, direct HTTPS (self-signed and own certificate) and reverse proxy, and the hub answers as chosen after a restart; a refused request writes no file, an existing certificate is never replaced, and on a packaged installation the hub (user `regulus`) can read `config.yaml` and the generated key after the restart
 
 **Managers: the automatic revert (no backend can change anything yet; the line is run when the first one ships, [1299](decisions/ecosystem/managers/1299-managers-commit-confirmed-on-agent.md))**
 
@@ -437,7 +437,7 @@ Everything: all of **Standard**, all of **Advanced**, and the rest below.
 - **Planned switch of the active hub** (#1094; **not implemented yet**: no hub wires it and there is no wizard, so the line is run when both exist): from a paired redundant hub, choose the old hub's role and start the switch (password asked); writes are refused for at most 5 s and reads stay; the agents follow without re-enrolment; a failure or a crash of either hub before the term is raised leaves the old hub unchanged, after it the old hub stays fenced; the old hub's data stays until the wipe is confirmed; in English and Italian
 - **Cluster state registry** (#1248; not run on a real machine): after updating a hub that was a pure hub before the update, the built-in agent is still reported as a pure hub and the hub's term and hub list are unchanged; an agent that supports cluster state has the same term and list in its state file after connecting, an older agent connects as before; after a restart the term is never lower
 - **Installation check** (#1347; not run on a real machine yet): all of the Advanced line above, plus: `regulus doctor --json`; on an installation updated from the previous release; in English and Italian
-- **Guided network setup** (#1345; not run on a real machine yet): all of the Advanced line above, plus: `--dry-run` and `--json`; the dashboard card validates a configuration, and where the hub cannot write `config.yaml` (the packaged units) it says so and offers no save; in English and Italian
+- **Guided network setup** (#1345; not run on a real machine yet): all of the Advanced line above, plus: `--dry-run` and `--json`; the dashboard card validates a configuration, offers no save and shows the command; in English and Italian
 
 ## Keeping the lists current
 

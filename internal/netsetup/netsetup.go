@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -307,10 +308,10 @@ func EnsureSelfSigned(certPath, keyPath, publicURL string) error {
 		}
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(certPath), 0o755); err != nil {
+	if err := mkdirAs(filepath.Dir(keyPath), 0o700); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(keyPath), 0o700); err != nil {
+	if err := mkdirAs(filepath.Dir(certPath), 0o755); err != nil {
 		return err
 	}
 	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -351,10 +352,56 @@ func EnsureSelfSigned(certPath, keyPath, publicURL string) error {
 	}
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
 
-	if err := os.WriteFile(certPath, certPEM, 0o644); err != nil {
+	if err := writeAs(certPath, certPEM, 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(keyPath, keyPEM, 0o600)
+	return writeAs(keyPath, keyPEM, 0o600)
+}
+
+// The setup command runs with sudo while the hub runs as its own user: what
+// is written here must stay readable by the service.
+
+// chownLike gives path the owner and group of ref.
+func chownLike(path string, ref os.FileInfo) error {
+	st, ok := ref.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil
+	}
+	return os.Chown(path, int(st.Uid), int(st.Gid))
+}
+
+// mkdirAs creates dir, if missing, with the owner of its parent.
+func mkdirAs(dir string, mode os.FileMode) error {
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	parent := filepath.Dir(dir)
+	if err := mkdirAs(parent, 0o755); err != nil {
+		return err
+	}
+	info, err := os.Stat(parent)
+	if err != nil {
+		return err
+	}
+	if err := os.Mkdir(dir, mode); err != nil {
+		return err
+	}
+	return chownLike(dir, info)
+}
+
+// writeAs writes a new file with the owner of its directory.
+func writeAs(path string, b []byte, mode os.FileMode) error {
+	info, err := os.Stat(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, b, mode); err != nil {
+		return err
+	}
+	if err := os.Chmod(path, mode); err != nil {
+		return err
+	}
+	return chownLike(path, info)
 }
 
 // Apply validates req, generates a self-signed certificate if requested, and
@@ -404,7 +451,22 @@ func Apply(ctx context.Context, cfgPath string, req Request, opts Options) (Vali
 		return res, err
 	}
 	tmp := cfgPath + ".tmp"
-	if err := os.WriteFile(tmp, out, 0o600); err != nil {
+	// An existing file keeps its owner and mode (packaged: root:regulus 0640).
+	ref, err := os.Stat(cfgPath)
+	mode := os.FileMode(0o640)
+	if err == nil {
+		mode = ref.Mode().Perm()
+	} else if ref, err = os.Stat(filepath.Dir(cfgPath)); err != nil {
+		return res, err
+	}
+	if err := os.WriteFile(tmp, out, mode); err != nil {
+		return res, err
+	}
+	if err := os.Chmod(tmp, mode); err != nil {
+		return res, err
+	}
+	if err := chownLike(tmp, ref); err != nil {
+		_ = os.Remove(tmp)
 		return res, err
 	}
 	if err := os.Rename(tmp, cfgPath); err != nil {

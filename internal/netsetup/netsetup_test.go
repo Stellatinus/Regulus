@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/CodexCircle/Regulus/internal/config"
@@ -123,6 +124,49 @@ func TestApplySelfSignedKeepsExistingFiles(t *testing.T) {
 	for _, p := range []string{cert, key} {
 		if b, _ := os.ReadFile(p); string(b) != "mine" {
 			t.Fatalf("%s was overwritten", p)
+		}
+	}
+}
+
+// The command runs with sudo while the hub runs as its own user: config.yaml
+// keeps its owner and mode, and new files take the owner of the directory they
+// are in, or the hub cannot read them after the restart. The ownership part
+// bites only when the test runs as root.
+func TestApplyKeepsFilesReadableByTheService(t *testing.T) {
+	dir := t.TempDir()
+	uid, gid := os.Getuid(), os.Getgid()
+	if uid == 0 {
+		uid, gid = 65534, 65534
+	}
+	cfg := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfg, []byte("listen: 127.0.0.1:8080\n"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{dir, cfg} {
+		if err := os.Chown(p, uid, gid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req := Request{Mode: ModeHTTPS, SelfSigned: true}
+	if _, err := Apply(context.Background(), cfg, req, Options{DataDir: dir, SkipProbe: true}); err != nil {
+		t.Fatal(err)
+	}
+	for p, mode := range map[string]os.FileMode{
+		cfg:                                  0o640,
+		filepath.Join(dir, "tls"):            0o700,
+		filepath.Join(dir, "tls", "hub.crt"): 0o644,
+		filepath.Join(dir, "tls", "hub.key"): 0o600,
+	} {
+		info, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := info.Sys().(*syscall.Stat_t)
+		if int(st.Uid) != uid || int(st.Gid) != gid {
+			t.Errorf("%s owned by %d:%d, want %d:%d", p, st.Uid, st.Gid, uid, gid)
+		}
+		if got := info.Mode().Perm(); got != mode {
+			t.Errorf("%s mode %o, want %o", p, got, mode)
 		}
 	}
 }

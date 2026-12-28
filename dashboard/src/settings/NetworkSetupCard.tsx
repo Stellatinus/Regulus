@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  applyNetworkSetup,
-  can,
   fetchNetworkSetup,
   validateNetworkSetup,
   type NetworkMode,
@@ -14,21 +12,23 @@ import {
   Checkbox,
   ChoiceCard,
   ChoiceGrid,
+  CopyButton,
   Field,
   FormGrid,
   Input,
   Notice,
   Row,
   StatusList,
+  Text,
 } from "../components";
 import { useT } from "../i18n";
-import { useSession } from "../session";
+
+// The dashboard only checks a configuration: saving it is done on the hub's
+// console, where a wrong value can be put right (ARCH-9).
+const SETUP_COMMAND = "sudo regulus setup-network";
 
 export function NetworkSetupCard() {
   const t = useT();
-  const session = useSession();
-  const canConfigure = can(session?.user, "core.configure");
-
   const [state, setState] = useState<NetworkSetupState | null>(null);
   const [mode, setMode] = useState<NetworkMode>("loopback");
   const [listen, setListen] = useState("127.0.0.1:8080");
@@ -40,7 +40,6 @@ export function NetworkSetupCard() {
 
   const [validation, setValidation] = useState<NetworkValidationResult | null>(null);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,7 +63,6 @@ export function NetworkSetupCard() {
   const selectMode = (next: NetworkMode) => {
     setMode(next);
     setValidation(null);
-    setSaved(false);
     if (next === "loopback") {
       setListen("127.0.0.1:8080");
     } else if (next === "https") {
@@ -93,24 +91,8 @@ export function NetworkSetupCard() {
   const onValidate = async () => {
     setBusy(true);
     setError(null);
-    setSaved(false);
     try {
       setValidation(await validateNetworkSetup(buildPayload()));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const onSave = async () => {
-    setBusy(true);
-    setError(null);
-    setSaved(false);
-    try {
-      const res = await applyNetworkSetup(buildPayload());
-      setValidation(res.validation);
-      setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -130,10 +112,6 @@ export function NetworkSetupCard() {
       {state?.env_overrides && state.env_overrides.length > 0 && (
         <Notice kind="warn">{t("core.netsetup.envWarn", { vars: state.env_overrides.join(", ") })}</Notice>
       )}
-      {state && !state.config_writable && (
-        <Notice kind="warn">{t("core.netsetup.readOnlyWarn")}</Notice>
-      )}
-
       <ChoiceGrid columns={3} label={t("core.netsetup.title")}>
         <ChoiceCard
           name={t("core.netsetup.mode.loopback")}
@@ -196,7 +174,6 @@ export function NetworkSetupCard() {
       </FormGrid>
 
       {error && <Notice kind="error">{error}</Notice>}
-      {saved && <Notice kind="success">{t("core.netsetup.saved")}</Notice>}
       {validation && (
         <StatusList
           items={validation.checks.map((c) => ({
@@ -213,17 +190,15 @@ export function NetworkSetupCard() {
         <Button busy={busy} onClick={() => void onValidate()}>
           {t("core.netsetup.validate")}
         </Button>
-        {canConfigure && (
-          <Button
-            variant="primary"
-            busy={busy}
-            disabled={state !== null && !state.config_writable}
-            onClick={() => void onSave()}
-          >
-            {t("core.netsetup.save")}
-          </Button>
-        )}
       </Row>
+
+      <div className="command-box">
+        <Text as="p" tone="muted">{t("core.netsetup.cliHint")}</Text>
+        <Text as="code" mono className="wrap">
+          {SETUP_COMMAND}
+        </Text>
+        <CopyButton text={SETUP_COMMAND} label={t("core.netsetup.copy")} />
+      </div>
     </Card>
   );
 }

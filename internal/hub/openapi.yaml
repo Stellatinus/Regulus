@@ -6195,24 +6195,6 @@ paths:
               schema: { type: object }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
-    post:
-      x-regulus-permission: core.configure
-      x-regulus-step-up: true
-      x-regulus-tokens: false
-      summary: Validate and apply network access mode (loopback, https, or proxy)
-      responses:
-        "200":
-          description: Network configuration saved; restart required.
-          content:
-            application/json:
-              schema: { type: object }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "422":
-          description: Validation or save failed.
-          content:
-            application/json:
-              schema: { type: object }
   /api/setup/network/validate:
     post:
       x-regulus-permission: settings.view

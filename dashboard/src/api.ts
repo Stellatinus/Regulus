@@ -3558,11 +3558,4 @@ export const fetchNetworkSetup = (signal?: AbortSignal) =>
 export const validateNetworkSetup = (payload: NetworkSetupRequest) =>
   request<NetworkValidationResult>("POST", "/api/setup/network/validate", payload);
 
-export const applyNetworkSetup = (payload: NetworkSetupRequest) =>
-  request<{ validation: NetworkValidationResult; restart_required: boolean }>(
-    "POST",
-    "/api/setup/network",
-    payload,
-  );
-
 
