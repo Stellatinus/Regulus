@@ -1,7 +1,7 @@
 # Updates: bring changed systemd units with the update (#1052)
 
-- **Status:** decided (awaiting implementation)
-- **Issues:** #1052, #254
+- **Status:** decided
+- **Issues:** #1052, #254, #1356, #1357
 - **Date:** 2026-12-27
 - **Principles:** UPD-1, UPD-6, ARCH-3, ARCH-4, ENG-5
 
