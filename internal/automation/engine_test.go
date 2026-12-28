@@ -662,3 +662,164 @@ func TestDegradedRequirementIsLeftAlone(t *testing.T) {
 		t.Fatalf("run = %+v, started = %v, stopped = %v", run, reqs.started, reqs.stopped)
 	}
 }
+
+func TestKeepStateClearedOnDisableDeleteAndRemovedApp(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	def := Definition{
+		Version: 1,
+		ID:      "keep-clean",
+		Name:    "keep clean",
+		Node:    "local",
+		Trigger: Trigger{Kind: "schedule.daily", Param: "03:00"},
+		Actions: []Action{{Kind: "node.updates", Node: "local"}},
+	}
+	if _, err := store.Create(ctx, "alice", def); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "keep-clean", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SaveKeepState(ctx, KeepState{
+		RunID: "r1", AutomationID: "keep-clean", NodeID: "local", Kind: "app", Name: "plex", CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Disabling clears pending keep states.
+	if _, err := store.SetEnabled(ctx, "keep-clean", false); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("after disable pending = %+v err=%v", pending, err)
+	}
+
+	// Deleting clears pending keep states.
+	if _, err := store.SaveKeepState(ctx, KeepState{
+		RunID: "r2", AutomationID: "keep-clean", NodeID: "local", Kind: "app", Name: "plex", CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Delete(ctx, "keep-clean"); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("after delete pending = %+v err=%v", pending, err)
+	}
+
+	// App removed by hand: Stop fails, Check says known=false -> abandoned and deleted.
+	if _, err := store.SaveKeepState(ctx, KeepState{
+		RunID: "r3", AutomationID: "other", NodeID: "local", Kind: "app", Name: "gone", CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	reqs := &fakeReqs{
+		known:   map[string]bool{"local/app:gone": false},
+		stopErr: true,
+	}
+	eng := NewEngine(EngineDeps{Store: store, Requirements: reqs, Nodes: localNode})
+	if err := eng.RestorePendingKeepStates(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if pending, err := store.ListKeepStates(ctx); err != nil || len(pending) != 0 {
+		t.Fatalf("after removed app pending = %+v err=%v", pending, err)
+	}
+}
+
+func TestAppStartClearsPendingKeepState(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	if _, err := store.SaveKeepState(ctx, KeepState{
+		RunID: "r-old", AutomationID: "old", NodeID: "local", Kind: "app", Name: "plex", CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	def := Definition{
+		Version: 1,
+		ID:      "start-plex",
+		Name:    "start plex",
+		Node:    "local",
+		Trigger: Trigger{Kind: "event.job_finished", Param: "backup"},
+		Actions: []Action{{Kind: "app.start", Node: "local", Name: "plex"}},
+	}
+	if _, err := store.Create(ctx, "alice", def); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "start-plex", true); err != nil {
+		t.Fatal(err)
+	}
+	reqs := &fakeReqs{running: map[string]bool{"local/app:plex": true}}
+	eng := NewEngine(EngineDeps{
+		Store:        store,
+		Perms:        fakePerms{"alice": {auth.PermAppsManage: true}},
+		Actions:      &fakeActions{},
+		Requirements: reqs,
+		Nodes:        localNode,
+	})
+	if _, err := eng.FireEvent(ctx, "event.job_finished", "backup", "b1", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.RestorePendingKeepStates(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(reqs.stopped) != 0 {
+		t.Fatalf("pending restore stopped plex after app.start: %v", reqs.stopped)
+	}
+}
+
+func TestQueuedRunsRecordedOnHubStop(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	def := Definition{
+		Version: 1,
+		ID:      "q-stop",
+		Name:    "q stop",
+		Node:    "local",
+		Trigger: Trigger{Kind: "schedule.daily", Param: "03:00"},
+		Actions: []Action{{Kind: "node.updates", Node: "local"}},
+	}
+	if _, err := store.Create(ctx, "alice", def); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetEnabled(ctx, "q-stop", true); err != nil {
+		t.Fatal(err)
+	}
+	eng := NewEngine(EngineDeps{Store: store, Perms: fakePerms{"alice": {}}, Actions: &fakeActions{}, Queued: true})
+	if _, err := eng.TickSchedule(ctx, time.Date(2026, 12, 28, 3, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	workCtx, cancel := context.WithCancel(ctx)
+	cancel() // stop immediately before Work dequeues
+	eng.Work(workCtx)
+	runs, err := store.ListRuns(ctx, "q-stop", 10)
+	if err != nil || len(runs) != 1 || runs[0].Outcome != OutcomeSkipped || runs[0].Steps[0].Code != "hub_stopping" {
+		t.Fatalf("runs = %+v err=%v, want 1 skipped hub_stopping", runs, err)
+	}
+}
+
+func TestDryRunHubsOnlyCountsAllHubs(t *testing.T) {
+	nodes := fakeNodes{
+		{ID: "local", Name: "hub1", Role: "hub", Connected: true},
+		{ID: "hub2", Name: "hub2", Role: "hub-redundant", Connected: true},
+		{ID: "ag1", Name: "ag1", Role: "agent", Connected: true},
+	}
+	eng := NewEngine(EngineDeps{Nodes: nodes})
+	def := Definition{
+		Version:   1,
+		ID:        "hubs",
+		Name:      "hubs",
+		Node:      "all",
+		Trigger:   Trigger{Kind: "schedule.daily", Param: "03:00"},
+		Condition: Condition{Kind: "hubs_only"},
+		Actions:   []Action{{Kind: "node.updates"}},
+	}
+	rep := eng.DryRun(context.Background(), def, time.Now())
+	for _, l := range rep.Checks {
+		if l.Key == "automations.dry.condHubs" {
+			if l.Args["count"] != 2 {
+				t.Fatalf("condHubs count = %v, want 2", l.Args["count"])
+			}
+			return
+		}
+	}
+	t.Fatalf("condHubs line not found in %+v", rep.Checks)
+}
