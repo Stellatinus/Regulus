@@ -121,7 +121,7 @@ func agentUnitsCheck(info AgentInfo, name string) (alerts.UnitsCheck, bool) {
 			continue
 		}
 		units = append(units, it.Name)
-		if it.Fixable && it.Status == hostsync.StatusMissing {
+		if it.Fixable && (it.Status == hostsync.StatusMissing || it.Status == hostsync.StatusDiffers) {
 			sync = true
 		} else {
 			install = true
@@ -129,7 +129,7 @@ func agentUnitsCheck(info AgentInfo, name string) (alerts.UnitsCheck, bool) {
 	}
 	slices.Sort(units)
 	units = slices.Compact(units)
-	installer := installCommand(version) + " --role agent --hub HOST:PORT --token TOKEN --ca-fingerprint sha256:FINGERPRINT"
+	installer := installCommand(version)
 	return alerts.UnitsCheck{AgentID: info.ID, Name: name, Units: strings.Join(units, ", "), Command: unitCommands(sync, install, installer), Version: version}, true
 }
 
