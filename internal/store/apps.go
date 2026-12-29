@@ -180,20 +180,20 @@ type AppNodesSummaryJSON struct {
 // architecture: a manifest is text and the program is the image, pulled by
 // digest.
 type IndexAppVersion struct {
-	Version        string           `json:"version"`
-	Channel        string           `json:"channel"`
-	ReleasedAt     string           `json:"released_at"`
-	Regulus        string           `json:"regulus"`
-	Images         []string         `json:"images"`
-	Permissions    []string         `json:"permissions"`
-	Artifact       AppArtifact      `json:"artifact"`
-	Yanked         bool             `json:"yanked"`
-	YankReason     string           `json:"yank_reason,omitempty"`
-	Update         *AppUpdatePolicy `json:"update,omitempty"`
-	QuickDeploy    bool             `json:"quick_deploy,omitempty"`
-	RequiredInputs []string         `json:"required_inputs,omitempty"`
-	Tested         string           `json:"tested,omitempty"`
-	TestedOn       string           `json:"tested_on,omitempty"`
+	Version        string               `json:"version"`
+	Channel        string               `json:"channel"`
+	ReleasedAt     string               `json:"released_at"`
+	Regulus        string               `json:"regulus"`
+	Images         []string             `json:"images"`
+	Permissions    []string             `json:"permissions"`
+	Artifact       AppArtifact          `json:"artifact"`
+	Yanked         bool                 `json:"yanked"`
+	YankReason     string               `json:"yank_reason,omitempty"`
+	Update         *AppUpdatePolicy     `json:"update,omitempty"`
+	QuickDeploy    bool                 `json:"quick_deploy,omitempty"`
+	RequiredInputs []string             `json:"required_inputs,omitempty"`
+	Tested         string               `json:"tested,omitempty"`
+	TestedOn       string               `json:"tested_on,omitempty"`
 	Instructions   []Text               `json:"instructions,omitempty"`
 	Companions     []AppCompanion       `json:"companions,omitempty"`
 	Publish        *apps.RegulusPublish `json:"publish,omitempty"`
@@ -250,20 +250,20 @@ func ParseAppsIndex(data []byte, now time.Time) (AppsIndex, error) {
 // AppVersionJSON, AppJSON and the types around them are the apps half of
 // GET /api/store.
 type AppVersionJSON struct {
-	Version            string           `json:"version"`
-	Channel            string           `json:"channel"`
-	ReleasedAt         string           `json:"released_at"`
-	Compatible         bool             `json:"compatible"`
-	IncompatibleReason string           `json:"incompatible_reason,omitempty"`
-	Images             []string         `json:"images"`
-	Permissions        []string         `json:"permissions"`
-	Yanked             bool             `json:"yanked"`
-	Update             *AppUpdatePolicy `json:"update,omitempty"`
-	QuickDeploy        bool             `json:"quick_deploy"`
-	RequiredInputs     []string         `json:"required_inputs"`
-	Tested             string           `json:"tested,omitempty"`
-	TestedOn           string           `json:"tested_on,omitempty"`
-	NotTestedNotice    bool             `json:"not_tested_by_project"`
+	Version            string               `json:"version"`
+	Channel            string               `json:"channel"`
+	ReleasedAt         string               `json:"released_at"`
+	Compatible         bool                 `json:"compatible"`
+	IncompatibleReason string               `json:"incompatible_reason,omitempty"`
+	Images             []string             `json:"images"`
+	Permissions        []string             `json:"permissions"`
+	Yanked             bool                 `json:"yanked"`
+	Update             *AppUpdatePolicy     `json:"update,omitempty"`
+	QuickDeploy        bool                 `json:"quick_deploy"`
+	RequiredInputs     []string             `json:"required_inputs"`
+	Tested             string               `json:"tested,omitempty"`
+	TestedOn           string               `json:"tested_on,omitempty"`
+	NotTestedNotice    bool                 `json:"not_tested_by_project"`
 	Instructions       []Text               `json:"instructions,omitempty"`
 	Companions         []AppCompanion       `json:"companions,omitempty"`
 	Publish            *apps.RegulusPublish `json:"publish,omitempty"`
