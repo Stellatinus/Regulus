@@ -238,4 +238,121 @@ describe("PluginsPage, Remove", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/Not removed/);
     expect(screen.getByText("disks")).toBeInTheDocument();
   });
+
+  it("shows Host API counters with last times, effects with cap, and undoes an invertible effect in English and Italian", async () => {
+    const calls: string[] = [];
+    let effects = [
+      {
+        id: "eff-1",
+        plugin_id: "mira",
+        op: "notify.channel.create",
+        target_id: "chan-1",
+        inverse_op: "notify.channel.delete",
+        created_at: new Date().toISOString(),
+      },
+    ];
+    const fn = vi.fn((path: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${path}`);
+      const reply = (status: number, data: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
+      if (path === "/api/plugins") return reply(200, list([{ id: "mira", version: "1.0.0", state: "running", restarts: 0 }]));
+      if (path === "/api/plugins/mira/mediation") {
+        return reply(200, {
+          counters: [
+            {
+              plugin_id: "mira",
+              op: "notify.send",
+              calls: 3,
+              denied: 1,
+              last_call_at: new Date().toISOString(),
+              last_denied_at: new Date().toISOString(),
+            },
+          ],
+          effects,
+          effects_cap: 200,
+        });
+      }
+      if (path === "/api/plugins/mira/grants") {
+        return reply(200, { plugin_id: "mira", version: "1.0.0", requested: [], missing: [], pending_approval: false });
+      }
+      if (method === "POST" && path === "/api/plugins/mira/effects/eff-1/undo") {
+        effects = [];
+        return reply(200, { undone: "eff-1" });
+      }
+      return reply(200, {});
+    });
+    vi.stubGlobal("fetch", fn);
+
+    const u = userEvent.setup();
+    const { unmount } = renderAs(manager);
+    await u.click(await screen.findByRole("button", { name: "Activity & grants" }));
+    const dialog = await screen.findByRole("dialog", { name: "mira: activity & grants" });
+    expect(await within(dialog).findByText("notify.send")).toBeInTheDocument();
+    expect(within(dialog).getByText(/3 calls, 1 denied/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/last call/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/last denied/)).toBeInTheDocument();
+    expect(within(dialog).getByText("1 of 200 recorded")).toBeInTheDocument();
+    expect(within(dialog).getByText("chan-1")).toBeInTheDocument();
+
+    await u.click(within(dialog).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls).toContain("POST /api/plugins/mira/effects/eff-1/undo"));
+    expect(await within(dialog).findByText("No external effects recorded.")).toBeInTheDocument();
+    unmount();
+
+    // Italian translation (UX-1).
+    window.localStorage.setItem("regulus.language", "it");
+    renderAs(manager);
+    await u.click(await screen.findByRole("button", { name: "Attività e permessi" }));
+    const itDialog = await screen.findByRole("dialog", { name: "mira: attività e permessi" });
+    expect(await within(itDialog).findByText(/3 chiamate, 1 rifiutate/)).toBeInTheDocument();
+    expect(within(itDialog).getByText(/ultima chiamata/)).toBeInTheDocument();
+    expect(within(itDialog).getByText("0 di 200 registrati")).toBeInTheDocument();
+  });
+
+  it("lets the administrator undo invertible effects from the removal dialog before removing", async () => {
+    let plugins = [{ id: "mira", version: "1.0.0", state: "running", restarts: 0 }];
+    const calls: string[] = [];
+    const fn = vi.fn((path: string, init?: RequestInit) => {
+      const method = init?.method ?? "GET";
+      calls.push(`${method} ${path}`);
+      const reply = (status: number, data: unknown) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
+      if (path === "/api/plugins") return reply(200, list(plugins));
+      if (path === "/api/store/progress") return reply(200, { progress: null });
+      if (path === "/api/plugins/mira/mediation") {
+        return reply(200, {
+          counters: [],
+          effects: [
+            { id: "eff-inv", plugin_id: "mira", op: "notify.channel.create", target_id: "chan-1", inverse_op: "notify.channel.delete", created_at: new Date().toISOString() },
+            { id: "eff-man", plugin_id: "mira", op: "host.file.write", target_id: "/tmp/out", created_at: new Date().toISOString() },
+          ],
+          effects_cap: 200,
+        });
+      }
+      if (method === "POST" && path === "/api/plugins/mira/effects/eff-inv/undo") {
+        return reply(200, { undone: "eff-inv" });
+      }
+      if (method === "DELETE" && path === "/api/store/plugins/mira") {
+        plugins = [];
+        return reply(200, { id: "mira" });
+      }
+      return reply(200, {});
+    });
+    vi.stubGlobal("fetch", fn);
+
+    const u = userEvent.setup();
+    renderAs(manager);
+    await u.click(await screen.findByRole("button", { name: "Remove: mira" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove mira?" });
+    const checkbox = await within(dialog).findByRole("checkbox", { name: "Undo notify.channel.create on chan-1" });
+    expect(within(dialog).getByText("host.file.write")).toBeInTheDocument();
+    expect(within(dialog).getByText("/tmp/out")).toBeInTheDocument();
+    await u.click(checkbox);
+    await u.click(within(dialog).getByRole("button", { name: "Remove mira" }));
+
+    expect(await screen.findByText("mira was removed.")).toBeInTheDocument();
+    const undoIdx = calls.indexOf("POST /api/plugins/mira/effects/eff-inv/undo");
+    const delIdx = calls.indexOf("DELETE /api/store/plugins/mira");
+    expect(undoIdx).toBeGreaterThanOrEqual(0);
+    expect(delIdx).toBeGreaterThan(undoIdx);
+  });
 });

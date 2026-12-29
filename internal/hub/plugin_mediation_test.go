@@ -3,6 +3,8 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/auth"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/storage"
 	"github.com/CodexCircle/Regulus/internal/store"
@@ -197,21 +200,54 @@ func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
 	if err != nil || !resp.GetAccepted() {
 		t.Fatalf("Notify allowed = (%+v, %v), want accepted", resp, err)
 	}
-	// Denied category records denied call.
-	resp, err = srv.Notify(context.Background(), &pluginv1.HostNotifyRequest{Category: "forbidden"})
+	// Denied category records denied call and writes one audit entry per hour (SEC-12).
+	resp, err = srv.Notify(context.Background(), &pluginv1.HostNotifyRequest{
+		Category: "forbidden",
+		Title:    "Secret Title",
+		Body:     "Secret Body",
+	})
 	if err != nil || resp.GetAccepted() {
 		t.Fatalf("Notify denied = (%+v, %v), want denied", resp, err)
+	}
+	// Second denied call within the same hour increments counter without a second audit entry.
+	resp, err = srv.Notify(context.Background(), &pluginv1.HostNotifyRequest{
+		Category: "forbidden",
+		Title:    "Another Secret",
+		Body:     "Another Body",
+	})
+	if err != nil || resp.GetAccepted() {
+		t.Fatalf("Notify denied 2 = (%+v, %v), want denied", resp, err)
 	}
 
 	counters, effects, err := storage.ListPluginMediation(context.Background(), h.db, "mira")
 	if err != nil {
 		t.Fatalf("ListPluginMediation: %v", err)
 	}
-	if len(counters) != 1 || counters[0].Calls != 1 || counters[0].Denied != 1 {
+	if len(counters) != 1 || counters[0].Calls != 1 || counters[0].Denied != 2 || counters[0].LastCallAt == "" || counters[0].LastDeniedAt == "" {
 		t.Fatalf("unexpected counters: %+v", counters)
 	}
 	if len(effects) != 0 {
 		t.Fatalf("a notification must not record an effect: %+v", effects)
+	}
+
+	entries, err := h.auth.Audit(context.Background(), 50)
+	if err != nil {
+		t.Fatalf("Audit: %v", err)
+	}
+	var deniedAudits int
+	for _, e := range entries {
+		if strings.Contains(e.Detail, "Secret") || strings.Contains(fmt.Sprint(e.Args), "Secret") {
+			t.Fatalf("audit entry leaked value content: %+v", e)
+		}
+		if e.Event == auth.EventPluginPermissionDenied && e.Target == "mira" {
+			deniedAudits++
+			if e.Code != auth.CodePluginPermissionDenied {
+				t.Fatalf("unexpected audit code: %+v", e)
+			}
+		}
+	}
+	if deniedAudits != 1 {
+		t.Fatalf("expected 1 once-per-hour denied audit entry, got %d", deniedAudits)
 	}
 
 	// Register an invertible effect and verify undo runs inverseHandlers and removes record.
@@ -234,5 +270,15 @@ func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
 	}
 	if _, err := storage.GetPluginEffect(context.Background(), h.db, "mira", invEff.ID); err == nil {
 		t.Fatal("expected undone effect record to be deleted")
+	}
+
+	// Exceeding MaxPluginEffectsPerPlugin refuses new effects with a cap error (ENG-6).
+	for i := 0; i < storage.MaxPluginEffectsPerPlugin; i++ {
+		if _, err := pm.RecordEffect(context.Background(), "mira", "notify.channel.create", fmt.Sprintf("chan-%d", i), ""); err != nil {
+			t.Fatalf("RecordEffect %d: %v", i, err)
+		}
+	}
+	if _, err := pm.RecordEffect(context.Background(), "mira", "notify.channel.create", "chan-overflow", ""); !errors.Is(err, storage.ErrPluginEffectsCapReached) {
+		t.Fatalf("expected ErrPluginEffectsCapReached, got %v", err)
 	}
 }

@@ -10,6 +10,7 @@ import {
   notifyPluginsChanged,
   removeStorePlugin,
   undoPluginEffect,
+  type PluginEffect,
   type PluginGrantsInfo,
   type PluginMediation,
   type StoreProgress,
@@ -21,7 +22,7 @@ import { useLanguage, useT, type MessageKey } from "./i18n";
 import { usePluginsVersion } from "./live";
 import { useSession } from "./session";
 import { stepText, storeErrorText, STORE_INSTALL_PERMISSION } from "./store";
-import { Button, Card, CardGrid, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
+import { Button, Card, CardGrid, Checkbox, Dialog, DialogActions, Hint, Notice, PageHeader, StatusBadge, type StatusState, Text } from "./components";
 import { errorMessage } from "./useApiList";
 
 // A burst of changes (a plugin that keeps crashing at start) is read once:
@@ -169,12 +170,15 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
     };
   }, [removing]);
 
-  const remove = async (p: PluginStatus) => {
+  const remove = async (p: PluginStatus, undoEffectIds: string[]) => {
     setAsking(null);
     setRemoving(p.id);
     setProgress(null);
     setNotice(null);
     try {
+      for (const effectId of undoEffectIds) {
+        await undoPluginEffect(p.id, effectId);
+      }
       await removeStorePlugin(p.id);
       setNotice({ kind: "done", text: t("store.done.remove", { name: p.id }) });
       notifyPluginsChanged();
@@ -202,19 +206,93 @@ function PluginCards({ plugins, canManage, onRemoved }: { plugins: PluginStatus[
       <PluginGrid plugins={plugins} canManage={canManage} busy={removing !== null} onAskRemove={setAsking} onInspect={setInspecting} />
       {inspecting && <PluginActivityDialog plugin={inspecting} onClose={() => setInspecting(null)} />}
       {asking && (
-        <Dialog
-          title={t("store.confirmRemove.title", { name: asking.id })}
-          description={t("store.confirmRemove.body", { name: asking.id })}
+        <PluginRemoveDialog
+          plugin={asking}
           onClose={() => setAsking(null)}
-          cancelLabel={t("store.confirmRemove.no")}
-          danger="solid"
-          submitLabel={t("store.confirmRemove.yes", { name: asking.id })}
-          onConfirm={() => void remove(asking)}
-        >
-          <Text as="p" tone="muted">{t("plugins.remove.refusal")}</Text>
-        </Dialog>
+          onConfirm={(undoEffectIds) => void remove(asking, undoEffectIds)}
+        />
       )}
     </>
+  );
+}
+
+function PluginRemoveDialog({
+  plugin,
+  onClose,
+  onConfirm,
+}: {
+  plugin: PluginStatus;
+  onClose: () => void;
+  onConfirm: (undoEffectIds: string[]) => void;
+}) {
+  const t = useT();
+  const [effects, setEffects] = useState<PluginEffect[]>([]);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const c = new AbortController();
+    void fetchPluginMediation(plugin.id, c.signal).then(
+      (m) => {
+        if (m && Array.isArray(m.effects)) setEffects(m.effects);
+      },
+      () => undefined,
+    );
+    return () => c.abort();
+  }, [plugin.id]);
+
+  const invertible = effects.filter((e) => Boolean(e.inverse_op));
+  const manual = effects.filter((e) => !e.inverse_op);
+
+  const toggle = (id: string, checked: boolean) => {
+    setSelected((prev) => ({ ...prev, [id]: checked }));
+  };
+
+  return (
+    <Dialog
+      title={t("store.confirmRemove.title", { name: plugin.id })}
+      description={t("store.confirmRemove.body", { name: plugin.id })}
+      onClose={onClose}
+      cancelLabel={t("store.confirmRemove.no")}
+      danger="solid"
+      submitLabel={t("store.confirmRemove.yes", { name: plugin.id })}
+      onConfirm={() => onConfirm(invertible.filter((e) => selected[e.id]).map((e) => e.id))}
+    >
+      <Text as="p" tone="muted">{t("plugins.remove.refusal")}</Text>
+      {effects.length > 0 && (
+        <>
+          <Text as="h3">{t("plugins.remove.effectsTitle")}</Text>
+          {invertible.length > 0 && (
+            <>
+              <Text as="p" tone="muted">{t("plugins.remove.undoHint")}</Text>
+              <ul>
+                {invertible.map((e) => (
+                  <li key={e.id}>
+                    <Checkbox
+                      variant="check"
+                      checked={Boolean(selected[e.id])}
+                      onChange={(ev) => toggle(e.id, ev.target.checked)}
+                      label={t("plugins.remove.undoEffect", { op: e.op, target: e.target_id })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {manual.length > 0 && (
+            <>
+              <Text as="p" tone="muted">{t("plugins.remove.manualHint")}</Text>
+              <ul>
+                {manual.map((e) => (
+                  <li key={e.id}>
+                    <Text mono>{e.op}</Text> <Text mono tone="muted">{e.target_id}</Text>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+    </Dialog>
   );
 }
 
@@ -224,6 +302,7 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
   const [mediation, setMediation] = useState<PluginMediation | null>(null);
   const [grants, setGrants] = useState<PluginGrantsInfo | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = () => {
     const c = new AbortController();
@@ -236,10 +315,13 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
 
   const undo = async (effectId: string) => {
     setBusy(true);
+    setError(null);
     try {
       await undoPluginEffect(plugin.id, effectId);
       const m = await fetchPluginMediation(plugin.id);
       setMediation(m);
+    } catch (err) {
+      setError(storeErrorText(t, err));
     } finally {
       setBusy(false);
     }
@@ -247,11 +329,14 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
 
   const approve = async () => {
     setBusy(true);
+    setError(null);
     try {
       await approvePluginGrants(plugin.id);
       const g = await fetchPluginGrants(plugin.id);
       setGrants(g);
       notifyPluginsChanged();
+    } catch (err) {
+      setError(storeErrorText(t, err));
     } finally {
       setBusy(false);
     }
@@ -259,6 +344,7 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
 
   return (
     <Dialog title={t("plugins.activity.title", { name: plugin.id })} onClose={onClose} cancelLabel={t("plugins.activity.close")}>
+      {error && <Notice kind="error" box as="p">{error}</Notice>}
       <Text as="h3">{t("plugins.activity.countersTitle")}</Text>
       {!mediation || mediation.counters.length === 0 ? (
         <Text as="p" tone="muted">{t("plugins.activity.noCounters")}</Text>
@@ -267,12 +353,21 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
           {mediation.counters.map((c) => (
             <li key={c.op}>
               <Text mono>{c.op}</Text>{" "}
-              <Text tone="muted">{t("plugins.activity.callsCount", { calls: c.calls, denied: c.denied })}</Text>
+              <Text tone="muted">
+                {t("plugins.activity.callsCount", { calls: c.calls, denied: c.denied })}
+                {c.last_call_at ? ` · ${t("plugins.activity.lastCall", { when: formatAgo(c.last_call_at, undefined, t) })}` : ""}
+                {c.last_denied_at ? ` · ${t("plugins.activity.lastDenied", { when: formatAgo(c.last_denied_at, undefined, t) })}` : ""}
+              </Text>
             </li>
           ))}
         </ul>
       )}
       <Text as="h3">{t("plugins.activity.effectsTitle")}</Text>
+      {mediation && (
+        <Text as="p" tone="muted">
+          {t("plugins.activity.effectsCount", { count: mediation.effects.length, cap: mediation.effects_cap })}
+        </Text>
+      )}
       {!mediation || mediation.effects.length === 0 ? (
         <Text as="p" tone="muted">{t("plugins.activity.noEffects")}</Text>
       ) : (
@@ -280,6 +375,7 @@ function PluginActivityDialog({ plugin, onClose }: { plugin: PluginStatus; onClo
           {mediation.effects.map((e) => (
             <li key={e.id}>
               <Text mono>{e.op}</Text> <Text mono tone="muted">{e.target_id}</Text>{" "}
+              <Text tone="muted">{formatAgo(e.created_at, undefined, t)}</Text>{" "}
               {e.inverse_op && (
                 <Button disabled={busy} onClick={() => void undo(e.id)}>
                   {t("plugins.activity.undo")}
