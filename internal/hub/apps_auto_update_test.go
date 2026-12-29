@@ -104,6 +104,42 @@ func TestAppsAutoUpdateWarningAtomicInstallAndGuards(t *testing.T) {
 		t.Fatalf("valid update refused: %s", reason)
 	}
 
+	// Default min_channel is stable: an alpha app is not auto-updated to a newer alpha/beta until stable.
+	if cfg.MinChannel != "stable" {
+		t.Fatalf("default MinChannel = %q, want stable", cfg.MinChannel)
+	}
+	if ok, _ := mgr.CheckCandidate(ctx, "system", AppAutoUpdateCandidate{
+		AppID: "ntfy", CurrentVersion: "0.1.0-alpha.1", NewVersion: "0.2.0-beta.1",
+		CurrentChannel: update.Alpha, NewChannel: update.Beta,
+	}); ok {
+		t.Fatal("beta candidate must be refused when min_channel is stable")
+	}
+
+	// Invalid min_channel is rejected; setting beta allows beta updates but still blocks alpha.
+	if _, err := mgr.Set(ctx, "admin", AppsAutoUpdateRequest{
+		Apps: []string{"ntfy"}, Window: "04:30", MinChannel: "nightly",
+	}); !errors.Is(err, ErrAutoUpdateBadMinChannel) {
+		t.Fatalf("invalid min_channel err = %v, want ErrAutoUpdateBadMinChannel", err)
+	}
+	cfgBeta, err := mgr.Set(ctx, "admin", AppsAutoUpdateRequest{
+		Apps: []string{"ntfy"}, Window: "04:30", MinChannel: "beta",
+	})
+	if err != nil || cfgBeta.MinChannel != "beta" {
+		t.Fatalf("set min_channel=beta failed: %+v err=%v", cfgBeta, err)
+	}
+	if ok, reason := mgr.CheckCandidate(ctx, "system", AppAutoUpdateCandidate{
+		AppID: "ntfy", CurrentVersion: "0.1.0-alpha.1", NewVersion: "0.2.0-beta.1",
+		CurrentChannel: update.Alpha, NewChannel: update.Beta,
+	}); !ok {
+		t.Fatalf("beta candidate refused with min_channel=beta: %s", reason)
+	}
+	if ok, _ := mgr.CheckCandidate(ctx, "system", AppAutoUpdateCandidate{
+		AppID: "ntfy", CurrentVersion: "0.1.0-alpha.1", NewVersion: "0.2.0-alpha.2",
+		CurrentChannel: update.Alpha, NewChannel: update.Alpha,
+	}); ok {
+		t.Fatal("alpha candidate must be refused when min_channel is beta")
+	}
+
 	// HTTP endpoint works with auth.
 	h := startRemoteHub(t)
 	h.appsAutoUpdate = mgr

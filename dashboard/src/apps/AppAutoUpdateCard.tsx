@@ -12,6 +12,7 @@ import {
   Field,
   Input,
   Notice,
+  Select,
   Stack,
   Text,
 } from "../components";
@@ -26,6 +27,7 @@ export function AppAutoUpdateCard({ installedApps }: AppAutoUpdateCardProps) {
   const [cfg, setCfg] = useState<AppsAutoUpdateConfig | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [windowTime, setWindowTime] = useState("03:00");
+  const [minChannel, setMinChannel] = useState<"alpha" | "beta" | "stable">("stable");
   const [warnOpen, setWarnOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -37,6 +39,9 @@ export function AppAutoUpdateCard({ installedApps }: AppAutoUpdateCardProps) {
         setCfg(res);
         setSelected(res.apps);
         setWindowTime(res.window || "03:00");
+        if (res.min_channel === "alpha" || res.min_channel === "beta" || res.min_channel === "stable") {
+          setMinChannel(res.min_channel);
+        }
       })
       .catch((e) => {
         if (!ac.signal.aborted) {
@@ -59,10 +64,14 @@ export function AppAutoUpdateCard({ installedApps }: AppAutoUpdateCardProps) {
       const next = await saveAppsAutoUpdate({
         apps: selected,
         window: windowTime,
+        min_channel: minChannel,
         confirm_install: confirmInstall,
       });
       setCfg(next);
       setSelected(next.apps);
+      if (next.min_channel === "alpha" || next.min_channel === "beta" || next.min_channel === "stable") {
+        setMinChannel(next.min_channel);
+      }
       setWarnOpen(false);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -96,6 +105,16 @@ export function AppAutoUpdateCard({ installedApps }: AppAutoUpdateCardProps) {
             onChange={(e) => setWindowTime(e.target.value)}
             placeholder="03:00"
           />
+        </Field>
+        <Field label={t("apps.autoUpdate.minChannel")}>
+          <Select
+            value={minChannel}
+            onChange={(e) => setMinChannel(e.target.value as "alpha" | "beta" | "stable")}
+          >
+            <option value="stable">{t("apps.autoUpdate.minChannel.stable")}</option>
+            <option value="beta">{t("apps.autoUpdate.minChannel.beta")}</option>
+            <option value="alpha">{t("apps.autoUpdate.minChannel.alpha")}</option>
+          </Select>
         </Field>
         {cfg && !cfg.available && (
           <Notice box kind="warn">

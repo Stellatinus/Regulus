@@ -3559,6 +3559,7 @@ export interface AppsAutoUpdateConfig {
   notification_ready?: boolean;
   apps: string[];
   window: string;
+  min_channel?: "alpha" | "beta" | "stable";
   automation_installed: boolean;
   automation_id: string;
   automation_version: string;
@@ -3571,6 +3572,7 @@ export const fetchAppsAutoUpdate = (signal?: AbortSignal) =>
 export const saveAppsAutoUpdate = (payload: {
   apps: string[];
   window: string;
+  min_channel?: "alpha" | "beta" | "stable";
   confirm_install?: boolean;
 }) => request<AppsAutoUpdateConfig>("PUT", "/api/apps/auto-update", payload);
 

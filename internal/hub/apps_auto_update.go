@@ -32,6 +32,7 @@ const (
 	codeAutoUpdateUnavailable          = "apps_auto_update_unavailable"
 	codeAutoUpdateConfirmInstall       = "confirm_install_required"
 	codeAutoUpdateInvalidWindow        = "invalid_window"
+	codeAutoUpdateInvalidMinChannel    = "invalid_min_channel"
 	codeAutoUpdateNotificationRequired = "notification_channel_required"
 )
 
@@ -41,6 +42,7 @@ var (
 	ErrAutoUpdateUnavailable          = errors.New(autoUpdateNotYet)
 	ErrAutoUpdateConfirmInstall       = errors.New("confirm_install is required to install app-auto-update")
 	ErrAutoUpdateBadWindow            = errors.New("invalid schedule window")
+	ErrAutoUpdateBadMinChannel        = errors.New("invalid minimum stability channel")
 	ErrAutoUpdateNotificationRequired = errors.New("at least one enabled and verified external notification channel is required")
 )
 
@@ -52,6 +54,7 @@ type AppsAutoUpdateConfig struct {
 	NotificationReady   bool     `json:"notification_ready"`
 	Apps                []string `json:"apps"`
 	Window              string   `json:"window"` // "HH:MM"
+	MinChannel          string   `json:"min_channel"`
 	AutomationInstalled bool     `json:"automation_installed"`
 	AutomationID        string   `json:"automation_id"`
 	AutomationVersion   string   `json:"automation_version"`
@@ -62,6 +65,7 @@ type AppsAutoUpdateConfig struct {
 type AppsAutoUpdateRequest struct {
 	Apps           []string `json:"apps"`
 	Window         string   `json:"window"`
+	MinChannel     string   `json:"min_channel,omitempty"`
 	ConfirmInstall bool     `json:"confirm_install,omitempty"`
 }
 
@@ -93,20 +97,22 @@ type AppsAutoUpdateManager struct {
 	hooks               AppsAutoUpdateHooks
 	apps                map[string]bool
 	window              string
+	minChannel          update.Channel
 	automationInstalled bool
 }
 
 // NewAppsAutoUpdateManager creates a new AppsAutoUpdateManager.
 func NewAppsAutoUpdateManager(hooks AppsAutoUpdateHooks) *AppsAutoUpdateManager {
 	m := &AppsAutoUpdateManager{
-		hooks:  hooks,
-		apps:   make(map[string]bool),
-		window: "03:00",
+		hooks:      hooks,
+		apps:       make(map[string]bool),
+		window:     "03:00",
+		minChannel: update.Stable,
 	}
 	if hooks.DB != nil && hooks.DB.Read != nil {
-		var appsJSON, win string
+		var appsJSON, win, minCh string
 		var installed int
-		if err := hooks.DB.Read.QueryRow(`SELECT apps_json, window_hhmm, automation_installed FROM apps_auto_update WHERE id = 1`).Scan(&appsJSON, &win, &installed); err == nil {
+		if err := hooks.DB.Read.QueryRow(`SELECT apps_json, window_hhmm, automation_installed, min_channel FROM apps_auto_update WHERE id = 1`).Scan(&appsJSON, &win, &installed, &minCh); err == nil {
 			var list []string
 			if json.Unmarshal([]byte(appsJSON), &list) == nil {
 				for _, id := range list {
@@ -117,6 +123,9 @@ func NewAppsAutoUpdateManager(hooks AppsAutoUpdateHooks) *AppsAutoUpdateManager 
 			}
 			if validHHMM(win) {
 				m.window = win
+			}
+			if ch := update.Channel(minCh); ch.Valid() {
+				m.minChannel = ch
 			}
 			m.automationInstalled = installed != 0
 		}
@@ -133,6 +142,7 @@ func (m *AppsAutoUpdateManager) Get() AppsAutoUpdateConfig {
 	}
 	sort.Strings(list)
 	win := m.window
+	minCh := string(m.minChannel)
 	installed := m.automationInstalled
 	m.mu.Unlock()
 
@@ -146,6 +156,7 @@ func (m *AppsAutoUpdateManager) Get() AppsAutoUpdateConfig {
 		NotificationReady:   notifyReady,
 		Apps:                list,
 		Window:              win,
+		MinChannel:          minCh,
 		AutomationInstalled: installed,
 		AutomationID:        AppAutoUpdateAutomationID,
 		AutomationVersion:   AppAutoUpdateAutomationVersion,
@@ -162,9 +173,12 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 	if req.Window != "" && !validHHMM(req.Window) {
 		return AppsAutoUpdateConfig{}, fmt.Errorf("%w: window must be HH:MM", ErrAutoUpdateBadWindow)
 	}
+	if req.MinChannel != "" && !update.Channel(req.MinChannel).Valid() {
+		return AppsAutoUpdateConfig{}, fmt.Errorf("%w: min_channel must be alpha, beta, or stable", ErrAutoUpdateBadMinChannel)
+	}
 	if m.hooks.InstallAutomation == nil {
 		cur := m.Get()
-		if len(req.Apps) > 0 || (req.Window != "" && req.Window != cur.Window) {
+		if len(req.Apps) > 0 || (req.Window != "" && req.Window != cur.Window) || (req.MinChannel != "" && req.MinChannel != cur.MinChannel) {
 			return AppsAutoUpdateConfig{}, ErrAutoUpdateUnavailable
 		}
 		return cur, nil // already off: nothing changes, nothing to audit
@@ -208,6 +222,10 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 		changed = append(changed, "window")
 		m.window = req.Window
 	}
+	if req.MinChannel != "" && update.Channel(req.MinChannel) != m.minChannel {
+		changed = append(changed, "min_channel")
+		m.minChannel = update.Channel(req.MinChannel)
+	}
 	if m.hooks.DB != nil && m.hooks.DB.Write != nil {
 		list := make([]string, 0, len(m.apps))
 		for id := range m.apps {
@@ -222,14 +240,15 @@ func (m *AppsAutoUpdateManager) Set(ctx context.Context, actor string, req AppsA
 		if tx, err := m.hooks.DB.Write.BeginTx(ctx, nil); err == nil {
 			now := time.Now().UTC()
 			if _, err := tx.ExecContext(ctx, `
-				INSERT INTO apps_auto_update (id, apps_json, window_hhmm, automation_installed, updated_at)
-				VALUES (1, ?, ?, ?, ?)
+				INSERT INTO apps_auto_update (id, apps_json, window_hhmm, automation_installed, min_channel, updated_at)
+				VALUES (1, ?, ?, ?, ?, ?)
 				ON CONFLICT (id) DO UPDATE SET
 					apps_json = excluded.apps_json,
 					window_hhmm = excluded.window_hhmm,
 					automation_installed = excluded.automation_installed,
+					min_channel = excluded.min_channel,
 					updated_at = excluded.updated_at
-			`, string(appsJSON), m.window, installedInt, now.Format(time.RFC3339Nano)); err == nil {
+			`, string(appsJSON), m.window, installedInt, string(m.minChannel), now.Format(time.RFC3339Nano)); err == nil {
 				_ = storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{Now: now}, "apps_auto_update", map[string]any{"id": 1})
 				_ = tx.Commit()
 			} else {
@@ -259,6 +278,16 @@ func (m *AppsAutoUpdateManager) CheckCandidate(ctx context.Context, actor string
 	if err1 != nil || err2 != nil || newV.Compare(curV) <= 0 {
 		m.auditNotice(ctx, actor, c.AppID, "not_newer_version")
 		return false, "only a newer manifest version can update automatically"
+	}
+	m.mu.Lock()
+	minCh := m.minChannel
+	m.mu.Unlock()
+	if minCh == "" {
+		minCh = update.Stable
+	}
+	if channelRank(c.NewChannel) < channelRank(minCh) {
+		m.auditNotice(ctx, actor, c.AppID, "below_min_channel")
+		return false, fmt.Sprintf("candidate channel %s is below minimum stability %s", c.NewChannel, minCh)
 	}
 	if channelRank(c.NewChannel) < channelRank(c.CurrentChannel) {
 		m.auditNotice(ctx, actor, c.AppID, "less_stable_channel")
@@ -341,6 +370,8 @@ func appsAutoUpdatePutHandler(m *AppsAutoUpdateManager) http.HandlerFunc {
 			writeJSONErrorCode(w, http.StatusConflict, err.Error(), codeAutoUpdateNotificationRequired)
 		case errors.Is(err, ErrAutoUpdateBadWindow):
 			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), codeAutoUpdateInvalidWindow)
+		case errors.Is(err, ErrAutoUpdateBadMinChannel):
+			writeJSONErrorCode(w, http.StatusBadRequest, err.Error(), codeAutoUpdateInvalidMinChannel)
 		default:
 			writeJSONError(w, http.StatusBadGateway, err.Error())
 		}
