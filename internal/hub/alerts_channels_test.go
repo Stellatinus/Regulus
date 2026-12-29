@@ -39,6 +39,7 @@ func channelAPIs(t *testing.T) (admin, operator, viewer *api, tester *fakeTester
 }
 
 func TestChannelsAreForAlertsManageAndEveryChangeNeedsStepUp(t *testing.T) {
+	t.Parallel()
 	admin, operator, viewer, _, _ := channelAPIs(t)
 	for _, a := range []*api{operator, viewer} {
 		for _, m := range [][2]string{{"GET", "/api/alerts/channels"}, {"POST", "/api/alerts/channels"}, {"PATCH", "/api/alerts/channels/1"}, {"DELETE", "/api/alerts/channels/1"}, {"POST", "/api/alerts/channels/1/test"}} {
@@ -63,6 +64,7 @@ func jsonOf[T any](t *testing.T, body string) T {
 }
 
 func TestAnAdminMakesChangesTestsAndDeletesChannelsWithoutAnySecretComingBack(t *testing.T) {
+	t.Parallel()
 	admin, _, _, tester, h := channelAPIs(t)
 	admin.reauth()
 
@@ -160,6 +162,7 @@ func TestAnAdminMakesChangesTestsAndDeletesChannelsWithoutAnySecretComingBack(t 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestChannelErrorsHaveCodesAndTheFailureOfATestSaysNothingAboutWhy(t *testing.T) {
+	t.Parallel()
 	admin, _, _, tester, _ := channelAPIs(t)
 	admin.reauth()
 	cases := []struct {
@@ -201,6 +204,7 @@ func TestChannelErrorsHaveCodesAndTheFailureOfATestSaysNothingAboutWhy(t *testin
 }
 
 func TestChannelsAnswer404WhenTheHubHasNone(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	admin, _, _ := alertAPIs(t, h)
 	handler := NewHandler(Deps{UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth, Fleet: h, Updates: h.updates, Rollout: h, Plugins: h, Disks: h, Version: h.version, Certificates: h})
@@ -214,6 +218,7 @@ func TestChannelsAnswer404WhenTheHubHasNone(t *testing.T) {
 // phone subscribes to it), and neither the topic nor the token comes back in a
 // list, a change or the audit log.
 func TestPluginChannelKeepsSecretsSealedAcrossListUpdateAndTest(t *testing.T) {
+	t.Parallel()
 	admin, _, _, tester, h := channelAPIs(t)
 	admin.reauth()
 	topic := "regulus-secret-topic-0123456789"
@@ -265,6 +270,7 @@ func TestPluginChannelKeepsSecretsSealedAcrossListUpdateAndTest(t *testing.T) {
 // A channel takes automations only when asked (#1171, SEC-1): the API shows the
 // kind of event and a channel made without it takes alerts only.
 func TestAChannelTakesAutomationsOnlyWhenAskedAndTheAPIShowsIt(t *testing.T) {
+	t.Parallel()
 	admin, _, _, _, _ := channelAPIs(t)
 	admin.reauth()
 	rec := admin.do("POST", "/api/alerts/channels", map[string]any{

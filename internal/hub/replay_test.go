@@ -22,6 +22,7 @@ import (
 // replay fills every minute, a minute that has live reports keeps them, and
 // the window that was made already is made again.
 func TestHistoryReplayFillsAnOutageWithoutAGap(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	ctx := context.Background()
 	at := func(min int, sec int) time.Time {
@@ -82,6 +83,7 @@ func TestHistoryReplayFillsAnOutageWithoutAGap(t *testing.T) {
 // A live and a replayed bucket of one minute written in one batch: the live
 // one is kept, whichever completed first.
 func TestHistoryLiveMinuteWinsOverAReplayInOneBatch(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 0)
 	*clock = historyT0.Add(5 * time.Minute)
 	m.recordReplay("a", historyT0.Add(5*time.Second), pt(99, 1))
@@ -103,6 +105,7 @@ func TestHistoryLiveMinuteWinsOverAReplayInOneBatch(t *testing.T) {
 // A minute of replayed reports stays open while they keep coming, so a flush
 // in the middle of a burst does not split it.
 func TestHistoryReplayMinuteWaitsForTheBurst(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 0)
 	*clock = historyT0.Add(10 * time.Minute)
 	m.recordReplay("a", historyT0.Add(5*time.Second), pt(10, 1))
@@ -121,6 +124,7 @@ func TestHistoryReplayMinuteWaitsForTheBurst(t *testing.T) {
 }
 
 func TestReplayLimitsOfASession(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	sess := &session{}
 	n := 0
@@ -144,6 +148,7 @@ func TestReplayLimitsOfASession(t *testing.T) {
 }
 
 func TestReplayTimeChecksAndCorrectsTheClock(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	sess := &session{liveFrom: now.Unix() / 60 * 60}
 	sess.noteClock(&agentv1.Heartbeat{SentAt: timestamppb.New(now.Add(-10 * time.Minute))}, now)
@@ -175,6 +180,7 @@ func TestReplayTimeChecksAndCorrectsTheClock(t *testing.T) {
 // reports into that history only: not as the server's state, not in the hour
 // in memory, and without the rate limit of the live reports.
 func TestHubTakesReplayedReportsIntoTheHistoryOnly(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, welcome := register(t, h, "r1")
 	if welcome.GetReplayWindow().AsDuration() != replayWindow {
@@ -218,6 +224,7 @@ func TestHubTakesReplayedReportsIntoTheHistoryOnly(t *testing.T) {
 }
 
 func TestHubWithoutHistoryOffersNoReplay(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.MetricsRetention1m, cfg.MetricsRetention15m = 0, 0
@@ -286,6 +293,7 @@ func serveHub(t *testing.T, cfg config.Config) (*Hub, func()) {
 // collecting; a hub starts again on the same data and address; the agent
 // sends what it kept, and the stored history has every minute of the outage.
 func TestAgentReplayFillsTheHistoryAfterTheHubWasAway(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	cfg.BuiltinAgent = false

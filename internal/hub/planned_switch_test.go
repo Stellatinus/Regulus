@@ -31,6 +31,7 @@ func openTestReplicatedDB(t *testing.T, _ string) *sql.DB {
 }
 
 func TestPlannedSwitchSuccessAndMeasuredFreeze(t *testing.T) {
+	t.Parallel()
 	srcDB := openTestReplicatedDB(t, "old-hub")
 	dstDB := openTestReplicatedDB(t, "new-hub")
 
@@ -138,6 +139,7 @@ func TestPlannedSwitchSuccessAndMeasuredFreeze(t *testing.T) {
 }
 
 func TestPlannedSwitchAbortsCleanlyAtEachPhase(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name      string
 		wantPhase string
@@ -227,6 +229,7 @@ func TestPlannedSwitchAbortsCleanlyAtEachPhase(t *testing.T) {
 }
 
 func TestPlannedSwitchPostTermFailureKeepsOldHubFenced(t *testing.T) {
+	t.Parallel()
 	var oldFenced atomic.Bool
 	var quiescing atomic.Bool
 	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
@@ -251,6 +254,7 @@ func TestPlannedSwitchPostTermFailureKeepsOldHubFenced(t *testing.T) {
 }
 
 func TestPlannedSwitchHTTPAPI(t *testing.T) {
+	t.Parallel()
 	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{}))
 	wiped := false
 	api := plannedSwitchAPI{
@@ -320,6 +324,7 @@ func fillSwitchHooks(h PlannedSwitchHooks) PlannedSwitchHooks {
 }
 
 func TestPlannedSwitchRefusesWithAHookMissing(t *testing.T) {
+	t.Parallel()
 	h := fillSwitchHooks(PlannedSwitchHooks{PreSync: func(context.Context) error {
 		t.Fatal("nothing may run without every hook")
 		return nil
@@ -331,6 +336,7 @@ func TestPlannedSwitchRefusesWithAHookMissing(t *testing.T) {
 }
 
 func TestPlannedSwitchRefusesAnotherTarget(t *testing.T) {
+	t.Parallel()
 	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{}))
 	if _, err := coord.Execute(context.Background(), "admin", PlannedSwitchConfig{TargetHubID: "intruder"}); !errors.Is(err, errPlannedSwitchRefused) {
 		t.Fatalf("err = %v", err)
@@ -338,6 +344,7 @@ func TestPlannedSwitchRefusesAnotherTarget(t *testing.T) {
 }
 
 func TestPlannedSwitchUnknownOutcomeKeepsWritesHeld(t *testing.T) {
+	t.Parallel()
 	var quiescing, fenced, announced atomic.Bool
 	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
 		BeginQuiesce:         func(context.Context, time.Time) error { quiescing.Store(true); return nil },
@@ -362,6 +369,7 @@ func TestPlannedSwitchUnknownOutcomeKeepsWritesHeld(t *testing.T) {
 }
 
 func TestPlannedSwitchFailedFenceKeepsWritesHeld(t *testing.T) {
+	t.Parallel()
 	var quiescing atomic.Bool
 	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
 		BeginQuiesce: func(context.Context, time.Time) error { quiescing.Store(true); return nil },
@@ -377,6 +385,7 @@ func TestPlannedSwitchFailedFenceKeepsWritesHeld(t *testing.T) {
 }
 
 func TestPlannedSwitchFencesWhenTheCallerGoesAway(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	var fenceCtxErr error
 	coord := NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{
@@ -392,6 +401,7 @@ func TestPlannedSwitchFencesWhenTheCallerGoesAway(t *testing.T) {
 }
 
 func TestPlannedSwitchWipeNeedsConfirmation(t *testing.T) {
+	t.Parallel()
 	api := plannedSwitchAPI{
 		coord: NewPlannedSwitchCoordinator(fillSwitchHooks(PlannedSwitchHooks{})),
 		confirmWipe: func(context.Context, string) error {

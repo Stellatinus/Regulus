@@ -26,6 +26,7 @@ func (s readinessTestSource) Subscribe() (<-chan []byte, func())              { 
 func (s readinessTestSource) Registry(context.Context) ([]fleet.Agent, error) { return s.enrolled, nil }
 
 func TestFailoverReadinessEndpoint(t *testing.T) {
+	t.Parallel()
 	src := readinessTestSource{
 		enrolled: []fleet.Agent{
 			{ID: "agent-capable", Name: "alpha"},
@@ -87,6 +88,7 @@ func TestFailoverReadinessEndpoint(t *testing.T) {
 }
 
 func TestRegisterTracksFailoverCapable(t *testing.T) {
+	t.Parallel()
 	s := newAgentServer(slog.Default())
 	s1 := s.register("old-agent", &agentv1.Hello{
 		ProtocolVersion: protocol.MinSupported,

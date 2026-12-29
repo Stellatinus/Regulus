@@ -289,7 +289,7 @@ func storeAppUpdateHandler(src StoreAppSource, n AppsNodes, policy AppsPolicySto
 			writeStoreError(w, err)
 			return
 		}
-		if cur.Version != "" && pkg.Version != "" && cur.Version == pkg.Version {
+		if !b.Reinstall && cur.Version != "" && pkg.Version != "" && cur.Version == pkg.Version {
 			writeAppsError(w, &apps.Error{Code: apps.ErrUpToDate, Msg: id + " is already on version " + pkg.Version})
 			return
 		}
@@ -308,6 +308,7 @@ func storeAppUpdateHandler(src StoreAppSource, n AppsNodes, policy AppsPolicySto
 			IndexJSON:   pkg.IndexJSON,
 			IndexBundle: pkg.IndexBundle,
 			PackageTGZ:  pkg.PackageTGZ,
+			Reinstall:   b.Reinstall,
 		})
 		if err != nil {
 			writeAppsError(w, err)
@@ -328,6 +329,7 @@ type storeBody struct {
 	Instance  string `json:"instance"`
 	Source    string `json:"source"`
 	Automatic bool   `json:"automatic"`
+	Reinstall bool   `json:"reinstall"`
 }
 
 // readStoreBody reads the optional JSON body of a store request. An empty body

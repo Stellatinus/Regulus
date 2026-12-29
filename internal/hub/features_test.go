@@ -28,6 +28,7 @@ func featureAPIs(t *testing.T, h *Hub) (admin, viewer *api) {
 }
 
 func TestFeatureSwitchesAPIAndPermissions(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	admin, viewer := featureAPIs(t, h)
 
@@ -111,6 +112,7 @@ func TestFeatureSwitchesAPIAndPermissions(t *testing.T) {
 }
 
 func TestFeatureSwitchesFileOverrideAndBusy(t *testing.T) {
+	t.Parallel()
 	pluginsOverride := false
 	cfg := config.Default()
 	cfg.Updates.Check = false
@@ -147,6 +149,7 @@ func TestFeatureSwitchesFileOverrideAndBusy(t *testing.T) {
 }
 
 func TestFeatureSwitchesExistingInstallationKeepsOn(t *testing.T) {
+	t.Parallel()
 	pluginsDir := t.TempDir()
 	pdir := filepath.Join(pluginsDir, "hello", "1.0.0")
 	if err := os.MkdirAll(pdir, 0o755); err != nil {

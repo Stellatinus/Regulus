@@ -25,6 +25,7 @@ func rxRate(t *testing.T, s MetricsSample, prev MetricsSample) *float64 {
 }
 
 func TestRateUsesTheTimesTheAgentTookTheReports(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
 	// A stall delivers two reports taken ten seconds apart one millisecond
@@ -43,6 +44,7 @@ func TestRateUsesTheTimesTheAgentTookTheReports(t *testing.T) {
 }
 
 func TestRateIsLeftOutWhenItCannotBeTrusted(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 	for name, tc := range map[string]struct{ taken, prevTaken time.Time }{
 		"the same instant":             {t0, t0},
@@ -60,6 +62,7 @@ func TestRateIsLeftOutWhenItCannotBeTrusted(t *testing.T) {
 }
 
 func TestRateFallsBackToReceiveTimesForReportsWithoutATime(t *testing.T) {
+	t.Parallel()
 	t0 := time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 	got := rxRate(t, sample(time.Time{}, t0.Add(10*time.Second), 5000), sample(time.Time{}, t0, 0))
 	if got == nil || math.Abs(*got-500) > 1e-6 {

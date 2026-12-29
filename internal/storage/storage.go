@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite" // pure Go driver, keeps the binary static (no cgo)
@@ -203,11 +204,20 @@ func waitFor(ctx context.Context, db *sql.DB, cfg Config) error {
 	}
 }
 
+var syncOffForTesting atomic.Bool
+
+// SetSyncOffForTesting disables SQLite fsync (PRAGMA synchronous=OFF) for
+// tests that open hundreds of temporary databases; production code never calls it.
+func SetSyncOffForTesting(off bool) { syncOffForTesting.Store(off) }
+
 func dsn(path string) string {
 	q := url.Values{}
 	q.Add("_pragma", "foreign_keys(1)")
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "busy_timeout(5000)")
+	if syncOffForTesting.Load() {
+		q.Add("_pragma", "synchronous(OFF)")
+	}
 	q.Set("_txlock", "immediate")
 	return (&url.URL{Scheme: "file", Opaque: filepath.ToSlash(path), RawQuery: q.Encode()}).String()
 }

@@ -75,6 +75,7 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 // A viewer lists the alerts, an operator acknowledges one, an admin changes a
 // rule, and each of them is audited (#415).
 func TestAlertsAPIByRole(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin, operator, viewer := alertAPIs(t, h)
 	al := openOneAlert(t, h)
@@ -154,6 +155,7 @@ func TestAlertsAPIByRole(t *testing.T) {
 }
 
 func TestAlertsAPIRefusesWhatIsNotValid(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin, _, viewer := alertAPIs(t, h)
 	for name, c := range map[string]struct {
@@ -192,6 +194,7 @@ func TestAlertsAPIRefusesWhatIsNotValid(t *testing.T) {
 }
 
 func TestAnAlertThatResolvesIsAudited(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	alertAPIs(t, h)
 	al := openOneAlert(t, h)

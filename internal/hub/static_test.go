@@ -9,6 +9,7 @@ import (
 )
 
 func TestStaticHandlerServesThePrecompressedCopyTheBrowserAccepts(t *testing.T) {
+	t.Parallel()
 	ui := fstest.MapFS{
 		"index.html":       {Data: []byte("<html>plain</html>")},
 		"index.html.br":    {Data: []byte("BR-INDEX")},

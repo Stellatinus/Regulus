@@ -122,6 +122,8 @@ type strs struct {
 	AgentResetAsk, AgentResetWorking, AgentResetDone       string
 	AgentResetFailed                                       string
 	HelpChangeHub, HelpResetNode, HelpHubEdit              string
+	ChkPermissions, HealthNeedSudo, NeedSudoAgents         string
+	SettingsNeedSudo, ActionsNeedSudo, WhySudo             string
 
 	// SSH access of this node for the dashboard's terminal (docs/node-access.md):
 	// the action, its confirmations, the state line and the results. SSHAsk
@@ -333,24 +335,30 @@ var en = strs{
 	ChkDataDir:       "Data directory",
 	ChkDatabase:      "Database",
 
-	CfgMissing:      "no configuration file: showing the defaults; pass --config FILE to read and change one",
-	CfgValid:        "%s is valid",
-	HubAnswers:      "answers on its local socket",
-	HubNoPermission: "cannot read its local socket: run as the hub's user (for example sudo -u regulus regulus)",
-	HubSilent:       "the service is active but does not answer on %s",
-	PortServed:      "%s is served by the hub",
-	PortInUse:       "%s is in use by another program",
-	PortPrivileged:  "%s needs more privileges than yours (ports below 1024)",
-	PortError:       "%s: %s",
-	PortFree:        "%s is free",
-	DataMissing:     "%s does not exist yet (created at the first start)",
-	DataNotWritable: "you cannot write to %s (fine if the hub runs as another user)",
-	DataWritable:    "%s is writable",
-	DBProblem:       "%s: %s",
-	DBAnswers:       "%s answers",
-	DBLater:         "%s (checked while the hub runs; `regulus db check` tries it now)",
-	DBFile:          "%s, %s",
-	DBNone:          "none yet",
+	CfgMissing:       "no configuration file: showing the defaults; pass --config FILE to read and change one",
+	CfgValid:         "%s is valid",
+	HubAnswers:       "answers on its local socket",
+	HubNoPermission:  "cannot read its local socket: run as the hub's user (for example sudo -u regulus regulus)",
+	HubSilent:        "the service is active but does not answer on %s",
+	PortServed:       "%s is served by the hub",
+	PortInUse:        "%s is in use by another program",
+	PortPrivileged:   "%s needs more privileges than yours (ports below 1024)",
+	PortError:        "%s: %s",
+	PortFree:         "%s is free",
+	DataMissing:      "%s does not exist yet (created at the first start)",
+	DataNotWritable:  "you cannot write to %s (fine if the hub runs as another user)",
+	DataWritable:     "%s is writable",
+	DBProblem:        "%s: %s",
+	DBAnswers:        "%s answers",
+	DBLater:          "%s (checked while the hub runs; `regulus db check` tries it now)",
+	DBFile:           "%s, %s",
+	DBNone:           "none yet",
+	ChkPermissions:   "Permissions",
+	HealthNeedSudo:   "remaining checks require root privileges: run `sudo regulus`",
+	NeedSudoAgents:   "not known (permission denied): run `sudo regulus` to view connected agents",
+	SettingsNeedSudo: "Settings cannot be viewed or changed without root privileges. Run: sudo regulus",
+	ActionsNeedSudo:  "Root privileges are required to run privileged actions. Run: sudo regulus",
+	WhySudo:          "run: sudo regulus",
 
 	// The agent view (#434).
 	AgentTitle:           "Regulus agent",

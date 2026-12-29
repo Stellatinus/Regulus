@@ -183,6 +183,8 @@ type AppStatus struct {
 	UpdateImages        []string `json:"update_images,omitempty"`
 	UpdatePermissions   []string `json:"update_permissions,omitempty"`
 	UpdateDigestNotice  bool     `json:"update_digest_notice,omitempty"`
+	ReinstallNeeded     bool     `json:"reinstall_needed,omitempty"`
+	ReinstallAvailable  bool     `json:"reinstall_available,omitempty"`
 }
 
 // Status is <apps dir>/status.json, written by the helper (apps.refresh and

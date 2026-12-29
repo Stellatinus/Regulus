@@ -131,18 +131,25 @@ func enrichAppsOverview(ctx context.Context, node string, ov apps.Overview, poli
 		}
 		var targetVer string
 		if cat != nil {
-			if entry, ok := cat.AppCatalogInfo(ctx, catID); ok && entry.Latest != "" {
-				curV, curErr := update.ParseVersion(a.Version)
-				latV, latErr := update.ParseVersion(entry.Latest)
-				if curErr == nil && latErr == nil {
-					switch {
-					case latV.Compare(curV) > 0:
-						a.UpdateAvailable = entry.Latest
-						a.UpdateImages = entry.Images
-						a.UpdatePermissions = entry.Permissions
-						targetVer = entry.Latest
-					case latV.Compare(curV) == 0 && len(a.Images) > 0 && len(entry.Images) > 0 && !slicesEqualUnordered(a.Images, entry.Images):
-						a.UpdateDigestNotice = true
+			if entry, ok := cat.AppCatalogInfo(ctx, catID); ok {
+				if a.Publish == nil && entry.Publish != nil {
+					a.Publish = entry.Publish
+					a.ReinstallNeeded = true
+					a.ReinstallAvailable = entry.Latest != ""
+				}
+				if entry.Latest != "" {
+					curV, curErr := update.ParseVersion(a.Version)
+					latV, latErr := update.ParseVersion(entry.Latest)
+					if curErr == nil && latErr == nil {
+						switch {
+						case latV.Compare(curV) > 0:
+							a.UpdateAvailable = entry.Latest
+							a.UpdateImages = entry.Images
+							a.UpdatePermissions = entry.Permissions
+							targetVer = entry.Latest
+						case latV.Compare(curV) == 0 && len(a.Images) > 0 && len(entry.Images) > 0 && !slicesEqualUnordered(a.Images, entry.Images):
+							a.UpdateDigestNotice = true
+						}
 					}
 				}
 			}

@@ -9,6 +9,7 @@ import (
 )
 
 func TestCleanText(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("é", maxTextBytes) // two bytes each: the cut must not split one
 	for name, tc := range map[string]struct{ in, want string }{
 		"plain":         {"host-1", "host-1"},
@@ -27,6 +28,7 @@ func TestCleanText(t *testing.T) {
 }
 
 func TestSanitizeHello(t *testing.T) {
+	t.Parallel()
 	h := &agentv1.Hello{
 		AgentVersion: strings.Repeat("v", 5000),
 		System:       &agentv1.SystemInfo{Hostname: strings.Repeat("h", 1<<20) + "\n", OsVersion: "Ubuntu\x1b]0;x\x07"},
@@ -42,6 +44,7 @@ func TestSanitizeHello(t *testing.T) {
 }
 
 func TestSanitizeReport(t *testing.T) {
+	t.Parallel()
 	r := &agentv1.MetricsReport{}
 	for i := 0; i < 10_000; i++ {
 		r.Disks = append(r.Disks, &agentv1.DiskMetrics{MountPoint: strings.Repeat("/m", 1000)})
@@ -67,6 +70,7 @@ func TestSanitizeReport(t *testing.T) {
 }
 
 func TestReportTooSoon(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	interval := 10 * time.Second
 	for name, tc := range map[string]struct {
@@ -92,6 +96,7 @@ func TestReportTooSoon(t *testing.T) {
 // The update helper's result in Hello comes from a remote machine: an outcome
 // the helper never writes drops it, and the texts are cut (#337).
 func TestSanitizeUpdateResult(t *testing.T) {
+	t.Parallel()
 	h := &agentv1.Hello{UpdateResult: &agentv1.UpdateResult{Outcome: "bogus", Message: "x"}}
 	sanitizeHello(h)
 	if h.UpdateResult != nil {

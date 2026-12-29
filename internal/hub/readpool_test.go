@@ -32,6 +32,7 @@ func skipUnlessReadPool(t testing.TB) {
 // migration-sized update), the dashboard's reads and a connecting agent do
 // not wait for it (#219).
 func TestReadsAndAgentsDoNotWaitForTheWriter(t *testing.T) {
+	t.Parallel()
 	skipUnlessReadPool(t)
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -199,6 +200,7 @@ func benchHub(b *testing.B) *Hub {
 // reads of committed rows, so they use the read pool and do not queue behind
 // a write transaction.
 func TestRemainingPlainReadsDoNotWaitForTheWriter(t *testing.T) {
+	t.Parallel()
 	skipUnlessReadPool(t)
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)

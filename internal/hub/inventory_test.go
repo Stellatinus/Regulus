@@ -107,6 +107,7 @@ func getInventory(t *testing.T, a *api, method, id string) (int, inventoryAnswer
 }
 
 func TestInventoryIsKeptServedOfflineAndAudited(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -185,6 +186,7 @@ func TestInventoryIsKeptServedOfflineAndAudited(t *testing.T) {
 }
 
 func TestAnOlderAgentIsNotReported(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "old")
@@ -206,6 +208,7 @@ func TestAnOlderAgentIsNotReported(t *testing.T) {
 // (who keeps inventory.read for the disks), and a role with that permission
 // alone sees exactly it.
 func TestInventoryNeedsInventorySystem(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	ctx := context.Background()
 	admin, _, _, err := h.auth.Setup(ctx, h.auth.SetupToken(), "admin", "correct horse battery")
@@ -252,6 +255,7 @@ func TestInventoryNeedsInventorySystem(t *testing.T) {
 }
 
 func TestInventoryRoutesWithoutControl(t *testing.T) {
+	t.Parallel()
 	rec := httptest.NewRecorder()
 	inventoryRoutes{}.get(rec, httptest.NewRequest("GET", "/api/agents/x/inventory", nil))
 	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), codeInventoryUnavailable) {

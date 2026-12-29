@@ -59,6 +59,9 @@ type Snapshot struct {
 	ConfigFile string `json:"config_file"`
 	// Problem is set when the configuration cannot be loaded.
 	Problem string `json:"problem,omitempty"`
+	// ConfigDenied is true when the configuration file could not be read due
+	// to permission denied (e.g. running without sudo).
+	ConfigDenied bool `json:"config_denied,omitempty"`
 
 	// Service is the state of the systemd unit: active, inactive, failed,
 	// or unknown when systemd does not know it or is not there.
@@ -253,6 +256,7 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 	cfg, entries, err := config.Resolve(configFile, sys.Getenv)
 	if err != nil {
 		snap.Problem = err.Error()
+		snap.ConfigDenied = errors.Is(err, fs.ErrPermission)
 		cfg = config.Default()
 		_, entries, _ = config.Resolve("", func(string) string { return "" })
 	}
@@ -265,17 +269,23 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 	snap.BuiltinAgent = cfg.BuiltinAgent
 	snap.LogLevel = cfg.Log.Level
 	snap.URL = cfg.DashboardURL()
-	if hostOf(cfg.Listen) == "" || isWildcard(hostOf(cfg.Listen)) {
+	if !snap.ConfigDenied && (hostOf(cfg.Listen) == "" || isWildcard(hostOf(cfg.Listen))) {
 		for _, a := range sys.Addrs() {
 			snap.LANURLs = append(snap.LANURLs, cfg.Scheme()+"://"+net.JoinHostPort(a, snap.Port))
 		}
 	}
-	if fi, err := os.Stat(filepath.Join(cfg.DataDir, storage.FileName)); err == nil {
-		snap.DatabaseSize = fi.Size()
+	if !snap.ConfigDenied {
+		if fi, err := os.Stat(filepath.Join(cfg.DataDir, storage.FileName)); err == nil {
+			snap.DatabaseSize = fi.Size()
+		}
 	}
 
 	snap.Service = sys.ServiceState(ctx)
-	live, fetchErr := sys.Fetch(ctx, cfg.DataDir)
+	var live localstatus.Status
+	fetchErr := fs.ErrPermission
+	if !snap.ConfigDenied {
+		live, fetchErr = sys.Fetch(ctx, cfg.DataDir)
+	}
 	if fetchErr == nil {
 		snap.Running = true
 		snap.StartedAt = live.StartedAt
@@ -307,13 +317,15 @@ func Collect(ctx context.Context, sys System, configFile, version string) Snapsh
 		snap.Backup = live.Backup
 	}
 	snap.Health = healthChecks(snap, cfg, fetchErr)
-	if c, ok := certCheck(snap, sys.Now()); ok {
-		snap.Health = append(snap.Health, c)
+	if !snap.ConfigDenied {
+		if c, ok := certCheck(snap, sys.Now()); ok {
+			snap.Health = append(snap.Health, c)
+		}
+		if snap.Running {
+			snap.Health = append(snap.Health, updatesCheck(snap))
+		}
+		snap.Health = append(snap.Health, lanCheck(ctx, sys, snap, cfg))
 	}
-	if snap.Running {
-		snap.Health = append(snap.Health, updatesCheck(snap))
-	}
-	snap.Health = append(snap.Health, lanCheck(ctx, sys, snap, cfg))
 	return snap
 }
 
@@ -367,6 +379,10 @@ func healthChecks(snap Snapshot, cfg config.Config, fetchErr error) []Check {
 		add("hub", hubName, Warn, tr(func(s strs) string { return s.HubSilent }, localstatus.SocketPath(snap.DataDir)))
 	default:
 		add("hub", hubName, Warn, tr(func(s strs) string { return s.Stopped }))
+	}
+	if snap.ConfigDenied {
+		add("permissions", func(s strs) string { return s.ChkPermissions }, Warn, tr(func(s strs) string { return s.HealthNeedSudo }))
+		return checks
 	}
 
 	st, detail := portCheck(cfg.Listen, snap.Running)

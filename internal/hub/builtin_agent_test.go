@@ -62,6 +62,7 @@ func startHubLogged(t *testing.T, cfg config.Config, logw io.Writer, opts ...Opt
 }
 
 func TestBuiltinAgentConnectsThroughTheContract(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 
 	waitFor(t, "built-in agent heartbeat and metrics", func() bool {
@@ -88,6 +89,7 @@ func TestBuiltinAgentConnectsThroughTheContract(t *testing.T) {
 }
 
 func TestBuiltinAgentCanBeDisabled(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	h := startHubWithConfig(t, cfg)

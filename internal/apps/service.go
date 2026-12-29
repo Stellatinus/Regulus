@@ -316,6 +316,7 @@ type CatalogPackage struct {
 	IndexJSON   []byte
 	IndexBundle []byte
 	PackageTGZ  []byte
+	Reinstall   bool
 }
 
 // InstallCatalogPackage installs a store app and attaches its signed index,
@@ -422,7 +423,7 @@ func (s *Service) UpdateCatalog(ctx context.Context, by string, pkg CatalogPacka
 	if !ov.Runtime.Installed || !ov.Runtime.Compose {
 		return Outcome{}, &Error{Code: ErrRuntimeMissing, Msg: "the container runtime is not installed: install Docker first", Missing: ov.Runtime.Missing}
 	}
-	if cur.Version != "" && ver != "" && cur.Version == ver {
+	if !pkg.Reinstall && cur.Version != "" && ver != "" && cur.Version == ver {
 		return Outcome{}, errf(ErrUpToDate, "%s is already on version %s", instanceID, ver)
 	}
 	return s.change(ctx, by, Request{

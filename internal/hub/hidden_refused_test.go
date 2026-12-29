@@ -16,6 +16,7 @@ import (
 // nothing (SEC-10): every endpoint openapi.yaml says needs a permission must
 // refuse a role that holds none, whatever the interface shows.
 func TestEveryPermissionedRouteRefusesARoleWithoutPermissions(t *testing.T) {
+	t.Parallel()
 	var spec struct {
 		Paths map[string]map[string]map[string]any `yaml:"paths"`
 	}

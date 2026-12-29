@@ -20,6 +20,7 @@ import (
 )
 
 func TestByteQueueIsBoundedAndHonoursDeadlinesAndClose(t *testing.T) {
+	t.Parallel()
 	q := newByteQueue(8)
 	if n, err := q.write([]byte("abcdefgh"), nil); n != 8 || err != nil {
 		t.Fatalf("write = %d, %v", n, err)
@@ -86,6 +87,7 @@ func TestByteQueueIsBoundedAndHonoursDeadlinesAndClose(t *testing.T) {
 }
 
 func TestTunnelConnClosesBothWays(t *testing.T) {
+	t.Parallel()
 	c := newTunnelConn()
 	// A reader waiting is woken by Close.
 	res := make(chan error, 1)
@@ -178,6 +180,7 @@ func (a *grpcAgent) open(t *testing.T, id string) (agentv1.AgentService_TunnelCl
 }
 
 func TestATunnelIsOnlyForTheAgentItWasIssuedTo(t *testing.T) {
+	t.Parallel()
 	r := newTunnelRig(t)
 	reg := r.h.agents.tunnels
 	id, p, err := reg.issue(r.a.id)
@@ -264,6 +267,7 @@ func TestATunnelIsOnlyForTheAgentItWasIssuedTo(t *testing.T) {
 }
 
 func TestATunnelFrameOverTheLimitEndsIt(t *testing.T) {
+	t.Parallel()
 	r := newTunnelRig(t)
 	reg := r.h.agents.tunnels
 	id, p, _ := reg.issue(r.a.id)
@@ -279,6 +283,7 @@ func TestATunnelFrameOverTheLimitEndsIt(t *testing.T) {
 }
 
 func TestATunnelExpiresAndTheRegistryIsBounded(t *testing.T) {
+	t.Parallel()
 	r := newTunnelRig(t)
 	reg := r.h.agents.tunnels
 	reg.ttl = 20 * time.Millisecond
@@ -307,6 +312,7 @@ func TestATunnelExpiresAndTheRegistryIsBounded(t *testing.T) {
 }
 
 func TestOpenTunnelGivesUpWhenTheAgentNeverCalls(t *testing.T) {
+	t.Parallel()
 	r := newTermRig(t, true)
 	r.node.silent.Store(true)
 	r.h.agents.tunnels.ttl = 200 * time.Millisecond
@@ -328,6 +334,7 @@ func TestOpenTunnelGivesUpWhenTheAgentNeverCalls(t *testing.T) {
 }
 
 func TestTunnelNeedsACertificate(t *testing.T) {
+	t.Parallel()
 	r := newTunnelRig(t)
 	creds := enrollNew(t, r.h, "c")
 	fp := pki.Fingerprint(creds.CADER)

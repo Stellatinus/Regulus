@@ -446,13 +446,15 @@ func TestCommitConfirmedRecoverAcrossRestart(t *testing.T) {
 		t.Fatalf("expected immediate revert of exp-1, got %v", gotImmediate)
 	}
 
-	// Future plan must revert after its remaining window.
+	// Future plan must revert after its remaining window, and Store.Delete runs
+	// after Runner returns.
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		mu.Lock()
 		n := len(reverted)
 		mu.Unlock()
-		if n == 2 {
+		rem, err := store.List()
+		if n == 2 && err == nil && len(rem) == 0 {
 			break
 		}
 		time.Sleep(5 * time.Millisecond)

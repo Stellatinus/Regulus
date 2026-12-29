@@ -72,6 +72,7 @@ func quickUsers(t *testing.T) (h *Hub, admin, other, viewer *quickClient) {
 }
 
 func TestQuickCommandsSeededOnceThenEditable(t *testing.T) {
+	t.Parallel()
 	_, alice, _, _ := quickUsers(t)
 	first := alice.list()
 	if len(first) != 8 {
@@ -103,6 +104,7 @@ func TestQuickCommandsSeededOnceThenEditable(t *testing.T) {
 }
 
 func TestQuickCommandsReportResult(t *testing.T) {
+	t.Parallel()
 	h, alice, _, _ := quickUsers(t)
 	first := alice.list()
 	if !first[0].ReportResult {
@@ -142,6 +144,7 @@ func TestQuickCommandsReportResult(t *testing.T) {
 }
 
 func TestQuickCommandsReplaceSemantics(t *testing.T) {
+	t.Parallel()
 	_, alice, _, _ := quickUsers(t)
 	first := alice.list()
 	keep := first[2] // df -h
@@ -177,6 +180,7 @@ func TestQuickCommandsReplaceSemantics(t *testing.T) {
 }
 
 func TestQuickCommandsValidation(t *testing.T) {
+	t.Parallel()
 	_, alice, _, _ := quickUsers(t)
 	step := func(c string) string { b, _ := json.Marshal(c); return `{"command":` + string(b) + `}` }
 	one := func(name string, steps ...string) string {
@@ -243,6 +247,7 @@ func TestQuickCommandsValidation(t *testing.T) {
 }
 
 func TestQuickCommandsArePerUser(t *testing.T) {
+	t.Parallel()
 	_, alice, bob, _ := quickUsers(t)
 	alice.list()
 	if rec := alice.do("PUT", `{"commands":[{"name":"mine","steps":[{"command":"whoami"}]}]}`); rec.Code != http.StatusOK {
@@ -269,6 +274,7 @@ func TestQuickCommandsArePerUser(t *testing.T) {
 }
 
 func TestQuickCommandsNeedALoginAndThePermission(t *testing.T) {
+	t.Parallel()
 	h, alice, _, vic := quickUsers(t)
 	anon := &quickClient{t: t, handler: alice.handler}
 	for _, m := range []string{"GET", "PUT"} {
@@ -296,6 +302,7 @@ func TestQuickCommandsNeedALoginAndThePermission(t *testing.T) {
 }
 
 func TestQuickCommandsGoWithTheUser(t *testing.T) {
+	t.Parallel()
 	h, alice, bob, _ := quickUsers(t)
 	alice.list()
 	bob.list()

@@ -31,6 +31,7 @@ func connectProtection(srv *agentServer, id string) *session {
 }
 
 func TestProtectionStoreAndEventBroadcast(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := protectionServer(t)
 	sess := connectProtection(srv, "node-1")
@@ -88,6 +89,7 @@ func TestProtectionStoreAndEventBroadcast(t *testing.T) {
 // An agent that reconnects without sending managers (an older release, or
 // detection turned off) is "not reported", not what it said before (UPD-2).
 func TestAgentWithoutManagersIsNotReported(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := protectionServer(t)
 	sess := connectProtection(srv, "node-1")
@@ -106,6 +108,7 @@ func TestAgentWithoutManagersIsNotReported(t *testing.T) {
 }
 
 func TestSanitizeManagerStatesBounds(t *testing.T) {
+	t.Parallel()
 	long := strings.Repeat("x", maxManagerName+1)
 	in := []*agentv1.ManagerState{
 		{Manager: "a", State: "active", ObservationJson: "not json"},
@@ -129,6 +132,7 @@ func TestSanitizeManagerStatesBounds(t *testing.T) {
 }
 
 func TestConfirmedBackendsStoredInHub(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := protectionServer(t)
 	if err := srv.protection.SetConfirmedBackend(ctx, "node-1", "firewall", "nftables", time.Now()); err != nil {

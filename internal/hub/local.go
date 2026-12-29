@@ -155,6 +155,14 @@ func (h *Hub) localHandler(addr string) http.Handler {
 	mux.HandleFunc("POST "+localstatus.MigrationPath, mg.start)
 	mux.HandleFunc("POST "+localstatus.MigrationPath+"/cancel", mg.cancel)
 	mux.HandleFunc("POST "+localstatus.MigrationPath+"/switch", mg.prepare)
+	mux.HandleFunc("POST "+localstatus.DisableAgentsPath, func(w http.ResponseWriter, r *http.Request) {
+		st, err := h.DisableAgents(r.Context(), auth.ConsoleActor)
+		if err != nil {
+			writeJSONError(w, http.StatusConflict, err.Error())
+			return
+		}
+		writeJSONBody(w, http.StatusOK, st)
+	})
 	return mux
 }
 

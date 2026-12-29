@@ -69,6 +69,7 @@ func commonName(t *testing.T, c *tls.Certificate) string {
 }
 
 func TestCertFilesRefuseAHalfOrBrokenPair(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cert, key := writeCert(t, dir, "one")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -92,6 +93,7 @@ func TestCertFilesRefuseAHalfOrBrokenPair(t *testing.T) {
 }
 
 func TestCertFilesReloadWhenTheFilesChange(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	cert, key := writeCert(t, dir, "first")
 	files, err := newCertFiles(cert, key, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -168,6 +170,7 @@ func waitForLog(t *testing.T, logs *syncBuffer, text string) {
 }
 
 func TestServeOverHTTPSWithTheConfiguredCertificate(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.TLSCert, cfg.TLSKey = writeCert(t, t.TempDir(), "hub")
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -201,6 +204,7 @@ func TestServeOverHTTPSWithTheConfiguredCertificate(t *testing.T) {
 }
 
 func TestServeRefusesAHalfTLSConfiguration(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	cfg.BuiltinAgent = false
@@ -222,6 +226,7 @@ func TestServeRefusesAHalfTLSConfiguration(t *testing.T) {
 }
 
 func TestServeWarnsAboutPlainHTTPBeyondLoopback(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		addr net.Addr
@@ -257,6 +262,7 @@ type addrListener struct {
 func (l addrListener) Addr() net.Addr { return l.addr }
 
 func TestDefaultListenIsLoopback(t *testing.T) {
+	t.Parallel()
 	if !config.LoopbackOnly(config.Default().Listen) {
 		t.Errorf("the built-in listen address %q reaches other machines", config.Default().Listen)
 	}

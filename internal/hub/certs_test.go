@@ -19,6 +19,7 @@ import (
 )
 
 func TestCertificateWarningsAndSoonest(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
 	day := 24 * time.Hour
 	c := Certificates{
@@ -66,6 +67,7 @@ func TestCertificateWarningsAndSoonest(t *testing.T) {
 func fleetTS(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
 
 func TestCertificatesAPIAndTheServerList(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -165,6 +167,7 @@ func (s *syncBuffer) String() string {
 }
 
 func TestCertificatesEndingSoonAreLoggedOnceADay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()

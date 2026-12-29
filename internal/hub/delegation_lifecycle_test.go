@@ -23,6 +23,7 @@ import (
 )
 
 func TestDelegationRenewalAndExpiry(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC()
 	active := startRemoteHub(t)
 	creds := enrollNew(t, active, "hub-2")
@@ -120,6 +121,7 @@ func pairedClient(t *testing.T, active *Hub, opts ReplicationClientOptions) (*Re
 }
 
 func TestFailedRenewalBacksOffAndIsLogged(t *testing.T) {
+	t.Parallel()
 	var logged bytes.Buffer
 	active := startRemoteHub(t)
 	rc, id := pairedClient(t, active, ReplicationClientOptions{
@@ -156,6 +158,7 @@ func TestFailedRenewalBacksOffAndIsLogged(t *testing.T) {
 }
 
 func TestRevokedDelegationPeerGetsNoNewOne(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Now().UTC()
 	active := startRemoteHub(t)
@@ -220,6 +223,7 @@ func TestRevokedDelegationPeerGetsNoNewOne(t *testing.T) {
 }
 
 func TestRevokedAgentGetsNoNewDelegation(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	active := startRemoteHub(t)
 	rc, id := pairedClient(t, active, ReplicationClientOptions{})
@@ -232,6 +236,7 @@ func TestRevokedAgentGetsNoNewDelegation(t *testing.T) {
 }
 
 func TestVerifyRestoredRootCARefuses(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC()
 	good := t.TempDir()
 	ca, err := pki.LoadOrCreate(filepath.Join(good, "pki"), now)
@@ -288,6 +293,7 @@ func TestVerifyRestoredRootCARefuses(t *testing.T) {
 }
 
 func TestRootKeyBackupAndRestoreToSecondHub(t *testing.T) {
+	t.Parallel()
 	now := time.Now().UTC()
 	srcDir := t.TempDir()
 	ca, err := pki.LoadOrCreate(filepath.Join(srcDir, "pki"), now)

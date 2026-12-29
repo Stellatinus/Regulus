@@ -22,6 +22,7 @@ type dbCheckAnswer struct {
 // on (SQLite, or PostgreSQL when REGULUS_TEST_DATABASE_URL is set), and lists
 // each with its result, without anything that identifies or opens the database.
 func TestDatabaseCheckAPI(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -102,6 +103,7 @@ func (f fakeDatabaseCheck) CheckDatabase(ctx context.Context) (storage.Inspectio
 // The check reports a failure as a code, and still answers 200: the call worked,
 // the database did not.
 func TestDatabaseCheckReportsAFailureAsACode(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	// A database that does not answer, with settings that would be secrets.

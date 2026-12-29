@@ -161,6 +161,7 @@ func reconnectAfterBlackHole(t *testing.T, client keepalive.ClientParameters, hu
 // (10 s) with a 1 s timeout so the test stays short; the production numbers
 // are checked by TestAgentNoticesADeadHubWithTheProductionKeepalive.
 func TestAgentNoticesADeadHubQuickly(t *testing.T) {
+	t.Parallel()
 	took := reconnectAfterBlackHole(t,
 		keepalive.ClientParameters{Time: 10 * time.Second, Timeout: time.Second, PermitWithoutStream: true},
 		agentKeepalive{MinTime: 5 * time.Second, Time: protocol.HubKeepaliveTime, Timeout: protocol.HubKeepaliveTimeout},
@@ -172,6 +173,7 @@ func TestAgentNoticesADeadHubQuickly(t *testing.T) {
 // numbers agents use (30 s + 10 s): the agent is back within about 45 s. It
 // takes that long, so it runs only with REGULUS_SLOW_TESTS=1.
 func TestAgentNoticesADeadHubWithTheProductionKeepalive(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("REGULUS_SLOW_TESTS") == "" {
 		t.Skip("takes about 45 s; set REGULUS_SLOW_TESTS=1")
 	}
@@ -255,6 +257,7 @@ func (p *pinger) ping(t *testing.T) {
 // that pings more often than the policy allows is disconnected with gRPC's
 // "too_many_pings", one that keeps to it is not.
 func TestKeepalivePolicyRefusesFastPingers(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = "127.0.0.1:0"

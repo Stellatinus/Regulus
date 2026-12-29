@@ -36,6 +36,7 @@ func outage(d *FailoverDetector, term uint64, agents ...string) {
 func at(seconds int) time.Time { return failoverT0.Add(time.Duration(seconds) * time.Second) }
 
 func TestFailoverDetectorPolicyB(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name      string
 		reporting []string
@@ -72,6 +73,7 @@ func TestFailoverDetectorPolicyB(t *testing.T) {
 }
 
 func TestFailoverNeedsOwnContactFailure(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	outage(d, 1, "a1", "a2", "a3")
@@ -85,6 +87,7 @@ func TestFailoverNeedsOwnContactFailure(t *testing.T) {
 }
 
 func TestFailoverRaisesOnce(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	var audited []string
@@ -113,6 +116,7 @@ func TestFailoverRaisesOnce(t *testing.T) {
 }
 
 func TestFailoverHoldDownSurvivesRestart(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	st := standbyState()
 	st.LastChange = at(-60)
@@ -129,6 +133,7 @@ func TestFailoverHoldDownSurvivesRestart(t *testing.T) {
 }
 
 func TestFailoverFencing(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	outage(d, 1, "a1", "a2")
@@ -147,6 +152,7 @@ func TestFailoverFencing(t *testing.T) {
 }
 
 func TestFailoverNeverActivatesWithoutSavingTheTerm(t *testing.T) {
+	t.Parallel()
 	for name, save := range map[string]func(FailoverState) error{
 		"no store":     nil,
 		"failed write": func(FailoverState) error { return errors.New("disk full") },
@@ -165,6 +171,7 @@ func TestFailoverNeverActivatesWithoutSavingTheTerm(t *testing.T) {
 }
 
 func TestFailoverReports(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	d := newTestDetector(FailoverState{Term: 3, ActiveHubID: "hub1"}, &saved)
 	if d.RecordAgentReport("a1", "hub1", 2, failoverT0) {

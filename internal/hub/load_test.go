@@ -44,6 +44,7 @@ import (
 // times the real load), REGULUS_LOAD_SECONDS (20). The numbers depend on the
 // machine; docs/development.md records one run with the hardware.
 func TestHubUnderLoad(t *testing.T) {
+	t.Parallel()
 	if os.Getenv("REGULUS_LOAD") != "1" {
 		t.Skip("set REGULUS_LOAD=1 to run the load test (about a minute)")
 	}

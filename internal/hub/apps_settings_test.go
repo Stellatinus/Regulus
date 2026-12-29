@@ -16,6 +16,7 @@ import (
 )
 
 func TestAppSettingsFlowSecretsPortsAndRecreate(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	st := NewMemoryAppSettingsStore(func(ctx context.Context, actor, event, target, detail string) {
 		h.auth.Record(ctx, actor, event, target, detail)
@@ -94,6 +95,7 @@ func TestAppSettingsFlowSecretsPortsAndRecreate(t *testing.T) {
 
 // When AppSettings is nil, both routes refuse with 503 and nothing is audited.
 func TestAppSettingsNotAvailableYet(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	admin.handler = NewHandler(Deps{Auth: h.auth, AppSettings: nil})

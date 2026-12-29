@@ -48,6 +48,7 @@ export function AppsPanel() {
   const [removing, setRemoving] = useState<{ app: AppsApp; node: string } | null>(null);
   const [updating, setUpdating] = useState<{ app: AppsApp; node: string } | null>(null);
   const [settingsApp, setSettingsApp] = useState<{ app: AppsApp; node: string } | null>(null);
+  const [reinstalling, setReinstalling] = useState<{ app: AppsApp; node: string } | null>(null);
   // The builder of an automated app takes the place of the panel (#812); the Store
   // request is a dialog over the list (#813).
   const [building, setBuilding] = useState(false);
@@ -388,6 +389,7 @@ export function AppsPanel() {
               onRequest={setRequesting}
               onUpdate={(a, targetNode) => setUpdating({ app: a, node: targetNode })}
               onSettings={(a, targetNode) => setSettingsApp({ app: a, node: targetNode })}
+              onReinstall={(a, targetNode) => setReinstalling({ app: a, node: targetNode })}
               onToggleUpdateConfirm={(a, confirm, targetNode) => void toggleConfirm(a, confirm, targetNode)}
             />
           )}
@@ -494,6 +496,24 @@ export function AppsPanel() {
             </div>
           )}
         </Dialog>
+      )}
+      {reinstalling && (
+        <Dialog
+          title={t("apps.reinstall.dialogTitle", { name: reinstalling.app.title || reinstalling.app.id })}
+          description={t("apps.reinstall.dialogBody", { name: reinstalling.app.title || reinstalling.app.id })}
+          onClose={() => setReinstalling(null)}
+          cancelLabel={t("apps.update.dialogCancel")}
+          submitLabel={t("apps.reinstall.dialogYes")}
+          onConfirm={() => {
+            const { app: a, node: targetNode } = reinstalling;
+            setReinstalling(null);
+            void run(
+              `reinstall:${targetNode}:${a.id}`,
+              () => updateStoreApp(a.id, { version: a.version || undefined, reinstall: true, node: targetNode || undefined }),
+              t("apps.done.reinstall", { name: a.title || a.id }),
+            );
+          }}
+        />
       )}
     </section>
   );

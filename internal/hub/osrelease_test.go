@@ -57,6 +57,7 @@ func answerOsRelease(t *testing.T, stream agentv1.AgentService_ConnectClient, re
 // An agent that reports nothing (an older one) has no capability: the node API
 // leaves the field out and the dashboard says "not reported", never "up to date".
 func TestAnAgentThatReportsNoOsReleaseHasNone(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "old")
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: &agentv1.Heartbeat{SentAt: timestamppb.Now()}}}); err != nil {
@@ -74,6 +75,7 @@ func TestAnAgentThatReportsNoOsReleaseHasNone(t *testing.T) {
 }
 
 func TestCheckOsReleaseSendsTheFixedCommandAndReadsTheAnswer(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		res  *agentv1.CommandResult
@@ -105,6 +107,7 @@ func TestCheckOsReleaseSendsTheFixedCommandAndReadsTheAnswer(t *testing.T) {
 }
 
 func TestCheckOsReleaseRefusals(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "deb")
 	if err := stream.Send(osReleaseHeartbeat(false)); err != nil {
@@ -127,6 +130,7 @@ func TestCheckOsReleaseRefusals(t *testing.T) {
 }
 
 func TestCheckOsReleaseFailureAndTooOldAgent(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 	if err := stream.Send(osReleaseHeartbeat(true)); err != nil {
@@ -141,6 +145,7 @@ func TestCheckOsReleaseFailureAndTooOldAgent(t *testing.T) {
 }
 
 func TestCheckOsReleaseRunsOnePerNode(t *testing.T) {
+	t.Parallel()
 	var r osReleaseRuns
 	if !r.start("a") || r.start("a") || !r.start("b") {
 		t.Fatal("a second check on the same node must be refused")
@@ -161,6 +166,7 @@ func (f fakeOsRelease) CheckOsRelease(context.Context, string) (OsReleaseResult,
 }
 
 func TestOsReleaseRoute(t *testing.T) {
+	t.Parallel()
 	post := func(c OsReleaseControl) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/api/agents/a/os-release/check", strings.NewReader("{}"))
 		r.SetPathValue("id", "a")
