@@ -1121,7 +1121,7 @@ func (m Model) agentsBlocker() string {
 	switch {
 	case !m.loaded:
 		return T.Loading
-	case m.snap.ConfigFile == "" && !(m.agentsOn() && m.agentListenOrigin() == config.OriginDashboard && m.opt.Hooks.DisableAgents != nil):
+	case m.snap.ConfigFile == "" && (!m.agentsOn() || m.agentListenOrigin() != config.OriginDashboard || m.opt.Hooks.DisableAgents == nil):
 		return T.WhyNoConfig
 	}
 	for _, e := range m.snap.Settings {

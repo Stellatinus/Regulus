@@ -369,9 +369,11 @@ func hostHooks(e env, file string) console.Hooks {
 		ResetAdmin: func(ctx context.Context) (string, error) { return resetAdminLink(ctx, e, file) },
 		SSHState:   sshStateHook,
 		SSHSwitch:  sshSwitchHook,
-		DBMove:        move,
-		DBSwitch:      sw,
-		DisableAgents: func(ctx context.Context, dataDir string) error { return localstatus.Call(ctx, dataDir, http.MethodPost, localstatus.DisableAgentsPath, nil, nil) },
+		DBMove:     move,
+		DBSwitch:   sw,
+		DisableAgents: func(ctx context.Context, dataDir string) error {
+			return localstatus.Call(ctx, dataDir, http.MethodPost, localstatus.DisableAgentsPath, nil, nil)
+		},
 	}
 }
 
