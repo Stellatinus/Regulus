@@ -27,6 +27,72 @@
   padding: 0 6px;
 }
 
+.store-toolbar-filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.store-section-block {
+  margin-bottom: 28px;
+}
+
+.store-section-block:last-child {
+  margin-bottom: 0;
+}
+
+.store-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.store-section-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0;
+}
+
+.store-section-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.store-section-dot.apps {
+  background: var(--accent-apt);
+}
+
+.store-section-dot.plugins {
+  background: var(--violet);
+}
+
+.store-section-dot.automations {
+  background: var(--warn);
+}
+
+.store-section-count {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.store-section-sub {
+  margin: -6px 0 14px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
 .store-note {
   margin: 0 0 16px;
   color: var(--muted);
