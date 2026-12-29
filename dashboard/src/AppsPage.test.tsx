@@ -60,7 +60,7 @@ afterEach(() => {
 describe("AppsPanel servers", () => {
   const server = (id: string, role: string, name: string) => ({ id, role, name, version: "1", status: "connected" });
 
-  it("works on the server that is chosen, and on the hub's own machine without a choice", async () => {
+  it("shows all servers' apps by default with node badges, and filters when a server is chosen", async () => {
     const fn = mock({
       "GET /api/agents": { body: [server("local", "hub", "Hub"), server("n2", "agent", "Node two")] },
       "GET /api/apps": { body: overview() },
@@ -68,11 +68,12 @@ describe("AppsPanel servers", () => {
       "POST /api/apps/remote-app/stop?node=n2": { body: { op: "app.stop" } },
     });
     renderPanel();
-    await screen.findByText(/Docker is not installed/);
-    await userEvent.selectOptions(await screen.findByRole("combobox"), "Node two");
     expect(await screen.findByText("remote-app")).toBeInTheDocument();
+    expect(screen.getByText("Node two", { selector: ".badge" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Stop/ }));
     await waitFor(() => expect(calls(fn)).toContain("POST /api/apps/remote-app/stop?node=n2"));
+    await userEvent.selectOptions(screen.getByRole("combobox"), "Hub (the hub)");
+    expect(await screen.findByText(/Docker is not installed/)).toBeInTheDocument();
   });
 
   it("says why a server cannot be used", async () => {
