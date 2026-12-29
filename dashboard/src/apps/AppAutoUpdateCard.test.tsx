@@ -47,7 +47,49 @@ describe("AppAutoUpdateCard", () => {
       expect(saveSpy).toHaveBeenCalledWith({
         apps: ["ntfy"],
         window: "03:00",
+        min_channel: "stable",
         confirm_install: true,
+      }),
+    );
+  });
+
+  it("saves chosen minimum stability channel (#1414)", async () => {
+    vi.spyOn(api, "fetchAppsAutoUpdate").mockResolvedValue({
+      available: true,
+      apps: ["ntfy"],
+      window: "03:00",
+      min_channel: "stable",
+      automation_installed: true,
+      automation_id: "app-auto-update",
+      automation_version: "1.0.0",
+      required_permission: "apps.update",
+    });
+    const saveSpy = vi.spyOn(api, "saveAppsAutoUpdate").mockResolvedValue({
+      available: true,
+      apps: ["ntfy"],
+      window: "03:00",
+      min_channel: "beta",
+      automation_installed: true,
+      automation_id: "app-auto-update",
+      automation_version: "1.0.0",
+      required_permission: "apps.update",
+    });
+
+    render(
+      <LanguageProvider>
+        <AppAutoUpdateCard installedApps={[{ id: "ntfy", name: "ntfy" }]} />
+      </LanguageProvider>,
+    );
+
+    const select = await screen.findByLabelText("Minimum stability");
+    fireEvent.change(select, { target: { value: "beta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
+    await waitFor(() =>
+      expect(saveSpy).toHaveBeenCalledWith({
+        apps: ["ntfy"],
+        window: "03:00",
+        min_channel: "beta",
+        confirm_install: false,
       }),
     );
   });
