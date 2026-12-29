@@ -5,6 +5,7 @@ export const appsIt: Record<keyof typeof apps, string> = {
   "apps.title": "App",
   "apps.subtitle": "Software che gira in container su uno dei tuoi server. Per eseguirle serve Docker.",
   "apps.node.label": "Server",
+  "apps.node.all": "Tutti i server",
   "apps.node.hub": "{name} (l'hub)",
   "apps.helperMissingNode": "Questo server non può ancora modificare le app: l'helper che lo fa come root non è configurato lì (un'installazione fatta prima delle app). Su quel server esegui: sudo regulus host-sync",
   "apps.loading": "Lettura delle app…",

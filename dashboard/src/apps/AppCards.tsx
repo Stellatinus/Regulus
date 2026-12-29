@@ -32,35 +32,39 @@ export function appWebTarget(app: AppsApp, node: string, address?: string): { ur
   return { url: `http://${host}:${match.host}${app.publish.path ?? ""}` };
 }
 
-// The installed apps as a grid of cards, one per app (#794), like the rest of
-// the Installed view: the name, its state, its ports and what can be done.
+export interface AppCardEntry {
+  app: AppsApp;
+  node: string;
+  nodeLabel?: string;
+  address?: string;
+  disabled?: boolean;
+}
+
+// The installed apps as a grid of cards, one per app (#794, #1430), like the rest of
+// the Installed view: the node badge, the name, its state, its ports and what can be done.
 export function AppCards({
-  apps,
+  items,
   disabled,
   onControl,
   onRemove,
-  node,
-  address,
   onRequest,
   onUpdate,
   onSettings,
   onToggleUpdateConfirm,
 }: {
-  apps: AppsApp[];
+  items: AppCardEntry[];
   disabled: boolean;
-  onControl: (a: AppsApp, action: "start" | "stop" | "restart") => void;
-  onRemove: (a: AppsApp) => void;
-  node: string;
-  address?: string;
+  onControl: (a: AppsApp, action: "start" | "stop" | "restart", node: string) => void;
+  onRemove: (a: AppsApp, node: string) => void;
   onRequest: (m: AutomatedMeta) => void;
-  onUpdate?: (a: AppsApp) => void;
-  onSettings?: (a: AppsApp) => void;
-  onToggleUpdateConfirm?: (a: AppsApp, confirm: boolean) => void;
+  onUpdate?: (a: AppsApp, node: string) => void;
+  onSettings?: (a: AppsApp, node: string) => void;
+  onToggleUpdateConfirm?: (a: AppsApp, confirm: boolean, node: string) => void;
 }) {
   const t = useT();
   return (
     <CardGrid>
-      {apps.map((a) => {
+      {items.map(({ app: a, node, nodeLabel, address, disabled: itemDisabled }) => {
         const name = a.title || a.id;
         const label = (action: "start" | "stop" | "restart" | "remove" | "open" | "update") => t("apps.action.of", { action: t(`apps.action.${action}` as MessageKey), name });
         const settingsLabel = t("apps.action.of", { action: t("apps.settings.button"), name });
@@ -68,11 +72,12 @@ export function AppCards({
         const sev = a.status === "running" ? "connected" : a.status === "stopped" ? "stale" : "offline";
         const ports = a.ports ?? [];
         const web = appWebTarget(a, node, address);
+        const cardDisabled = disabled || !!itemDisabled;
         return (
           <Card
-            key={a.id}
+            key={`${node}:${a.id}`}
             as="section"
-            headingId={`app-${a.id}`}
+            headingId={`app-${node || "hub"}-${a.id}`}
             title={
               <>
                 {name}
@@ -81,9 +86,12 @@ export function AppCards({
               </>
             }
           >
-            <StatusBadge variant="pill" state={sev} dot={false}>
-              {t(`apps.state.${a.status}` as MessageKey)}
-            </StatusBadge>
+            <DialogActions flush>
+              {nodeLabel && <StatusBadge variant="tag">{nodeLabel}</StatusBadge>}
+              <StatusBadge variant="pill" state={sev} dot={false}>
+                {t(`apps.state.${a.status}` as MessageKey)}
+              </StatusBadge>
+            </DialogActions>
             {a.update_available && a.update_confirm && <Hint>{t("apps.update.confirmNeeded")}</Hint>}
             {!a.update_available && a.update_digest_notice && <Hint>{t("apps.update.digestNotice", { version: a.version ?? "" })}</Hint>}
             {ports.length > 0 && (
@@ -95,16 +103,16 @@ export function AppCards({
             )}
             {!a.custom && onToggleUpdateConfirm && (
               <SettingRow
-                id={`app-confirm-${a.id}`}
+                id={`app-confirm-${node || "hub"}-${a.id}`}
                 label={t("apps.update.confirmLabel")}
                 hint={t(a.update_confirm_source === "override" ? "apps.update.confirmHintOverride" : "apps.update.confirmHintCatalog")}
               >
                 <Switch
-                  id={`app-confirm-${a.id}`}
+                  id={`app-confirm-${node || "hub"}-${a.id}`}
                   checked={!!a.update_confirm}
-                  disabled={disabled}
+                  disabled={cardDisabled}
                   label={t("apps.update.confirmOf", { name })}
-                  onChange={(next) => onToggleUpdateConfirm(a, next)}
+                  onChange={(next) => onToggleUpdateConfirm(a, next, node)}
                 />
               </SettingRow>
             )}
@@ -112,7 +120,7 @@ export function AppCards({
               {a.publish && (
                 <Button
                   className="install-btn"
-                  disabled={disabled || !web.url}
+                  disabled={cardDisabled || !web.url}
                   title={web.disabledReason ? t(web.disabledReason) : undefined}
                   aria-label={label("open")}
                   onClick={() => web.url && window.open(web.url, "_blank", "noopener,noreferrer")}
@@ -121,22 +129,22 @@ export function AppCards({
                 </Button>
               )}
               {a.update_available && onUpdate && (
-                <Button className="install-btn" disabled={disabled} aria-label={label("update")} onClick={() => onUpdate(a)}>
+                <Button className="install-btn" disabled={cardDisabled} aria-label={label("update")} onClick={() => onUpdate(a, node)}>
                   {t("apps.action.update")}
                 </Button>
               )}
               {a.status !== "running" && (
-                <Button className="install-btn" disabled={disabled} aria-label={label("start")} onClick={() => onControl(a, "start")}>
+                <Button className="install-btn" disabled={cardDisabled} aria-label={label("start")} onClick={() => onControl(a, "start", node)}>
                   {t("apps.action.start")}
                 </Button>
               )}
               {a.status !== "stopped" && a.status !== "missing" && (
-                <Button className="install-btn" disabled={disabled} aria-label={label("stop")} onClick={() => onControl(a, "stop")}>
+                <Button className="install-btn" disabled={cardDisabled} aria-label={label("stop")} onClick={() => onControl(a, "stop", node)}>
                   {t("apps.action.stop")}
                 </Button>
               )}
               {a.status !== "stopped" && a.status !== "missing" && (
-                <Button className="install-btn" disabled={disabled} aria-label={label("restart")} onClick={() => onControl(a, "restart")}>
+                <Button className="install-btn" disabled={cardDisabled} aria-label={label("restart")} onClick={() => onControl(a, "restart", node)}>
                   {t("apps.action.restart")}
                 </Button>
               )}
@@ -146,11 +154,11 @@ export function AppCards({
                 </Button>
               )}
               {onSettings && (
-                <Button className="install-btn" disabled={disabled} aria-label={settingsLabel} onClick={() => onSettings(a)}>
+                <Button className="install-btn" disabled={cardDisabled} aria-label={settingsLabel} onClick={() => onSettings(a, node)}>
                   {t("apps.settings.button")}
                 </Button>
               )}
-              <Button className="install-btn danger-ghost" disabled={disabled} aria-label={label("remove")} onClick={() => onRemove(a)}>
+              <Button className="install-btn danger-ghost" disabled={cardDisabled} aria-label={label("remove")} onClick={() => onRemove(a, node)}>
                 {t("apps.action.remove")}
               </Button>
             </DialogActions>

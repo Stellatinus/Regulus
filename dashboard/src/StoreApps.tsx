@@ -44,7 +44,7 @@ export function installationsOf(a: StoreApp): StoreAppInstallation[] {
   return [];
 }
 
-export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: StoreApp[]; appNodes?: { ready: number; unknown: string[] }; canInstall: boolean; onChanged: () => void }) {
+export function StoreApps({ apps, appNodes, canInstall, hideHeader, onChanged }: { apps: StoreApp[]; appNodes?: { ready: number; unknown: string[] }; canInstall: boolean; hideHeader?: boolean; onChanged: () => void }) {
   const t = useT();
   const { lang } = useLanguage();
   const [confirm, setConfirm] = useState<StoreApp | null>(null);
@@ -102,9 +102,11 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
 
   return (
     <section className="store-apps" aria-label={t("store.apps.title")}>
-      <div className="ws-section-head">
-        <span className="ws-section-title">{t("store.apps.title")}</span>
-      </div>
+      {!hideHeader && (
+        <div className="ws-section-head">
+          <span className="ws-section-title">{t("store.apps.title")}</span>
+        </div>
+      )}
       <Hint variant="fine">{t("store.apps.sub")}</Hint>
       {!canInstall && <Hint variant="section">{t("store.apps.noPermission", { permission: APPS_PERMISSION })}</Hint>}
       {working && (

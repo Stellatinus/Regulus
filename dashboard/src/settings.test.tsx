@@ -146,7 +146,6 @@ describe("Settings", () => {
     const nav = screen.getByRole("navigation", { name: "Categories of settings" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Account and security",
-      "API reference",
       "Time zone",
       "Appearance and language",
       "Lab",
@@ -192,7 +191,7 @@ describe("Settings", () => {
     window.location.hash = "#/settings/metrics";
     renderAs(<SettingsPage />);
     expect(screen.getByText("metrics_interval")).toBeInTheDocument();
-    expect(screen.getByText(/Editing it from the dashboard is not available yet/)).toBeInTheDocument();
+    expect(screen.getByText(/read-only here for now/)).toBeInTheDocument();
   });
 
   it("switches the three features, which start with Plugins and Apps on", async () => {
@@ -505,13 +504,20 @@ describe("Lab in Settings (#598)", () => {
     window.location.hash = "#/settings/lab";
     const user = userEvent.setup();
     renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: ["servers.read"] });
-    expect(screen.getByText(/can change or go away/)).toBeInTheDocument();
+    expect(screen.getByText(/Subject to change/)).toBeInTheDocument();
     const box = screen.getByLabelText("Welcome animation: minimum time (seconds)");
     expect(box).toHaveValue("0");
     await user.selectOptions(box, "3");
     expect(window.localStorage.getItem("regulus.lab.welcomeMinSeconds")).toBe("3");
     await user.selectOptions(box, "0");
     expect(window.localStorage.getItem("regulus.lab.welcomeMinSeconds")).toBe("0");
+    expect(screen.queryByRole("heading", { name: "API reference" })).toBeNull();
+  });
+
+  it("shows the API reference inside Lab for users with tokens.create", async () => {
+    window.location.hash = "#/settings/lab";
+    renderAs(<SettingsPage />, { ...admin, permissions: [...ADMIN_PERMISSIONS, "tokens.create"] });
+    expect(await screen.findByRole("heading", { name: "API reference" })).toBeInTheDocument();
   });
 });
 

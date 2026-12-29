@@ -3,9 +3,16 @@
   align-items: center;
   gap: 4px;
   padding: 4px;
+  max-width: 100%;
   border-radius: 13px;
   background: var(--surface);
   border: 1px solid var(--line);
+}
+
+@media (max-width: 48rem) {
+  .segmented-tabs:not(.compact) {
+    flex-wrap: wrap;
+  }
 }
 
 .seg-tab {

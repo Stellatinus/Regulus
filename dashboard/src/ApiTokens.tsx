@@ -98,7 +98,7 @@ export function ApiTokens() {
         </a>
       </Hint>
       <p>
-        <a href="#/settings/api">
+        <a href="#/settings/lab">
           {t("account.tokens.reference")}
         </a>{" "}
         <Hint as="span">{t("account.tokens.referenceHint")}</Hint>
