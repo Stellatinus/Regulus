@@ -238,6 +238,20 @@ describe("AppsPanel installed apps", () => {
     await userEvent.click(yes);
     await waitFor(() => expect(calls(fn)).toContain("DELETE /api/apps/whoami?delete_data=true&confirm=whoami"));
   });
+
+  it("accepts the app id case-insensitively when confirming data deletion (#1427)", async () => {
+    const fn = mock({ ...base([app({ id: "ntfy", title: "ntfy" })]), "DELETE /api/apps/ntfy?delete_data=true&confirm=ntfy": { body: { op: "app.remove" } } });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: ntfy" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Delete the data too/ }));
+    const yes = within(dialog).getByRole("button", { name: "Remove" });
+    expect(yes).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Type ntfy/), " NTFY ");
+    expect(yes).toBeEnabled();
+    await userEvent.click(yes);
+    await waitFor(() => expect(calls(fn)).toContain("DELETE /api/apps/ntfy?delete_data=true&confirm=ntfy"));
+  });
 });
 
 describe("AppsPanel custom app", () => {
