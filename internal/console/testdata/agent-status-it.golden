@@ -7,4 +7,5 @@ Id dell'agent           agent-7f3a
 Nome host               web2
 Certificato             scade il 2027-02-01, tra 98 giorni
 Directory dei dati      /var/lib/regulus-agent
+Carichi di lavoro       spento
 Configurazione          /etc/regulus/agent.yaml

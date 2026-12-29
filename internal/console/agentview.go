@@ -97,8 +97,9 @@ type AgentSnapshot struct {
 	// CertNotAfter is when the agent's certificate ends.
 	CertNotAfter time.Time `json:"cert_not_after,omitzero"`
 	// Link is connected, retrying, rejected, unknown or stopped.
-	Link    string `json:"link"`
-	Updates bool   `json:"updates"`
+	Link      string `json:"link"`
+	Updates   bool   `json:"updates"`
+	Workloads bool   `json:"workloads"`
 }
 
 // AgentSystem is how the agent view looks at the machine. Tests replace it.
@@ -138,7 +139,7 @@ func CollectAgent(ctx context.Context, sys AgentSystem, configFile, version stri
 		snap.Problem = err.Error()
 		cfg = config.DefaultAgent()
 	}
-	snap.Hub, snap.DataDir, snap.Updates = cfg.Hub, cfg.DataDir, cfg.Updates
+	snap.Hub, snap.DataDir, snap.Updates, snap.Workloads = cfg.Hub, cfg.DataDir, cfg.Updates, cfg.Workloads
 	if st, ok, err := noderole.NewStore(cfg.DataDir).Load(); err == nil && ok && st.Role != "" {
 		snap.Role = string(st.Role)
 	}
@@ -277,6 +278,7 @@ func agentRows(snap AgentSnapshot, now time.Time) [][2]string {
 		[2]string{T.AgentHost, orDash(snap.Hostname, "-")},
 		[2]string{T.AgentCert, agentCert(snap, now)},
 		[2]string{T.DataDir, snap.DataDir},
+		[2]string{T.WorkloadsLabel, onOff(snap.Workloads)},
 		[2]string{T.ConfigFile, orDash(snap.ConfigFile, T.None)},
 	)
 	if snap.Problem != "" {
@@ -308,6 +310,7 @@ func WriteAgentStatus(w io.Writer, snap AgentSnapshot, f Format, now time.Time) 
 			p("cert_not_after", snap.CertNotAfter.UTC().Format(time.RFC3339))
 		}
 		p("data_dir", snap.DataDir)
+		p("workloads", snap.Workloads)
 		p("config_file", snap.ConfigFile)
 		if snap.Problem != "" {
 			p("problem", snap.Problem)
@@ -383,6 +386,8 @@ type AgentOptions struct {
 	// ResetNode stops regulus-agent.service, deletes credentials and enrollment
 	// state in data_dir, and clears hub: in agent.yaml. Nil hides the action.
 	ResetNode func(ctx context.Context) error
+	// SetWorkloads toggles local workloads opt-in (SEC-2) in agent.yaml. Nil hides the action.
+	SetWorkloads func(ctx context.Context, on bool) error
 }
 
 // RunAgent opens the full-screen agent console.
@@ -393,24 +398,25 @@ func RunAgent(opt AgentOptions) error {
 
 // AgentModel is the agent console: a Status section and a Logs section.
 type AgentModel struct {
-	opt           AgentOptions
-	snap          AgentSnapshot
-	logs          []string
-	logErr        string
-	loaded        bool
-	logsTab       bool
-	confirm       bool
-	resetConfirm  bool
-	sshConfirm    string // "ssh-on", "ssh-off" or ""
-	hubEdit       bool
-	hubTesting    bool
-	hubInput      textinput.Model
-	hubErr        string
-	ssh           SSHState
-	sshLoaded     bool
-	notice        string
-	noticeIsErr   bool
-	width, height int
+	opt              AgentOptions
+	snap             AgentSnapshot
+	logs             []string
+	logErr           string
+	loaded           bool
+	logsTab          bool
+	confirm          bool
+	resetConfirm     bool
+	workloadsConfirm string // "workloads-on", "workloads-off" or ""
+	sshConfirm       string // "ssh-on", "ssh-off" or ""
+	hubEdit          bool
+	hubTesting       bool
+	hubInput         textinput.Model
+	hubErr           string
+	ssh              SSHState
+	sshLoaded        bool
+	notice           string
+	noticeIsErr      bool
+	width, height    int
 }
 
 // NewAgent returns the agent console model.
@@ -434,7 +440,11 @@ type (
 		addr string
 		err  error
 	}
-	agentResetM struct{ err error }
+	agentResetM     struct{ err error }
+	agentWorkloadsM struct {
+		on  bool
+		err error
+	}
 )
 
 // Init loads the first snapshot.
@@ -518,6 +528,15 @@ func (m AgentModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.notice, m.noticeIsErr = T.AgentResetDone, false
 		}
 		return m, m.collect()
+	case agentWorkloadsM:
+		if msg.err != nil {
+			m.notice, m.noticeIsErr = fmt.Sprintf(T.MsgWorkloadsFailed, msg.err), true
+		} else if msg.on {
+			m.notice, m.noticeIsErr = T.MsgWorkloadsSavedOn, false
+		} else {
+			m.notice, m.noticeIsErr = T.MsgWorkloadsSavedOff, false
+		}
+		return m, m.collect()
 	case tea.KeyMsg:
 		return m.key(msg)
 	}
@@ -537,6 +556,19 @@ func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 				ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 				defer cancel()
 				return agentResetM{reset(ctx)}
+			}
+		}
+		return m, nil
+	}
+	if m.workloadsConfirm != "" {
+		on := m.workloadsConfirm == "workloads-on"
+		m.workloadsConfirm = ""
+		if k.String() == "y" && m.opt.SetWorkloads != nil {
+			set := m.opt.SetWorkloads
+			return m, func() tea.Msg {
+				ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+				defer cancel()
+				return agentWorkloadsM{on: on, err: set(ctx, on)}
 			}
 		}
 		return m, nil
@@ -608,6 +640,19 @@ func (m AgentModel) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.resetConfirm = true
+	case "w":
+		if m.opt.SetWorkloads == nil {
+			return m, nil
+		}
+		if !m.isRoot() {
+			m.notice, m.noticeIsErr = T.AgentNeedRoot, true
+			return m, nil
+		}
+		if m.snap.Workloads {
+			m.workloadsConfirm = "workloads-off"
+		} else {
+			m.workloadsConfirm = "workloads-on"
+		}
 	case "s":
 		switch {
 		case !m.sshOffered():
@@ -723,6 +768,10 @@ func (m AgentModel) View() string {
 		status = badStyle.Render(m.hubErr)
 	case m.resetConfirm:
 		status = badStyle.Render(T.AgentResetAsk + " " + T.HelpConfirm)
+	case m.workloadsConfirm == "workloads-on":
+		status = warnStyle.Render(T.WorkloadsAskOn + " " + T.HelpConfirm)
+	case m.workloadsConfirm == "workloads-off":
+		status = warnStyle.Render(T.WorkloadsAskOff + " " + T.HelpConfirm)
 	case m.confirm:
 		status = warnStyle.Render(T.AgentRestartAsk + " " + T.HelpConfirm)
 	case m.sshConfirm == "ssh-on":
@@ -746,13 +795,16 @@ func (m AgentModel) View() string {
 	if m.opt.ResetNode != nil {
 		help += "  " + T.HelpResetNode
 	}
+	if m.opt.SetWorkloads != nil {
+		help += "  " + T.HelpWorkloads
+	}
 	if m.sshOffered() {
 		help += "  " + T.HelpSSH
 	}
 	switch {
 	case m.hubEdit:
 		help = T.HelpHubEdit
-	case m.confirm || m.resetConfirm || m.sshConfirm != "":
+	case m.confirm || m.resetConfirm || m.workloadsConfirm != "" || m.sshConfirm != "":
 		help = T.HelpConfirm
 	}
 	if !m.opt.Unicode {

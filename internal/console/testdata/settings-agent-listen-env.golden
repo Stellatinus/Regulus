@@ -36,12 +36,12 @@ Regulus v0.3.0  Hub ● running
    features.apps          (empty)                    default
    features.automations   (empty)                    default
    console.tui            true                       default
+   workloads              false                      default
 
  agent_listen  default: (empty)
  Address where remote agents connect (gRPC over TLS); empty keeps remote agents off
  The hub reads it at start: restart it to apply.
  An environment variable overrides the file: saving here will not change what the hub uses.
-
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 

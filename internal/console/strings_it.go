@@ -155,6 +155,7 @@ var it = strs{
 		"prometheus.enabled":    "Serve GET /metrics nel formato testuale di Prometheus (i numeri dell'hub e gli ultimi di ogni server); richiede prometheus.token",
 		"prometheus.token":      "Token bearer che invia uno scrape di Prometheus, almeno 32 caratteri; letto solo dall'ambiente (/etc/regulus/regulus.env), mai mostrato né scritto nel file di configurazione",
 		"console.tui":           "Apre la console a schermo intero quando esegui `regulus` in un terminale",
+		"workloads":             "Consente a questo nodo di ospitare localmente carichi di lavoro in container (SEC-2)",
 	},
 
 	WhyRestart:         "esegui: sudo systemctl restart %s",
@@ -236,6 +237,13 @@ var it = strs{
 	HelpChangeHub:        "h cambia hub",
 	HelpResetNode:        "x ripristina nodo",
 	HelpHubEdit:          "invio verifica e salva  esc annulla",
+	WorkloadsLabel:       "Carichi di lavoro",
+	WorkloadsAskOn:       "Consentire a questo nodo di ospitare localmente carichi in container (workloads: true)?",
+	WorkloadsAskOff:      "Disattivare il consenso locale ai carichi in container su questo nodo (workloads: false)?",
+	MsgWorkloadsSavedOn:  "Carichi di lavoro abilitati localmente su questo nodo (workloads: true).",
+	MsgWorkloadsSavedOff: "Carichi di lavoro disabilitati localmente su questo nodo (workloads: false).",
+	MsgWorkloadsFailed:   "Impossibile aggiornare workloads: %s",
+	HelpWorkloads:        "w carichi",
 
 	ActSSH:        "Attiva l'accesso SSH per il terminale della dashboard",
 	ActSSHInfo:    "Crea l'utente regulus-ssh (solo accesso con chiave, senza sudo) e invia la sua chiave privata all'hub, così un amministratore può aprire un terminale su questo server dalla dashboard. Spento finché non lo fai qui. Servono root o sudo senza password.",

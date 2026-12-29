@@ -11,10 +11,10 @@ Agente Regulus v0.3.0  ● collegato
  Nome host               web2
  Certificato             scade il 2027-02-01, tra 98 giorni
  Directory dei dati      /var/lib/regulus-agent
+ Carichi di lavoro       spento
  Configurazione          /etc/regulus/agent.yaml
 
  Il collegamento è letto dal log dell'agent; vale l'elenco dei server dell'hub.
-
 
 
 
