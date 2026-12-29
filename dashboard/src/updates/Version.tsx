@@ -27,7 +27,7 @@ export function Version({
   const downloaded =
     staged !== null && latest !== null && staged.version === latest.version;
   return (
-    <Card as="section" variant="ruled" stack headingId="version-heading" title={t("updates.version.title")}>
+    <Card as="section" variant="ruled" stack headingId="version-heading" title={t("updates.version.title")} description={t("updates.version.desc")}>
       <p>
         {t("updates.version.runs")}{" "}
         <strong>{status.current_version || t("updates.unknown")}</strong>{" "}
