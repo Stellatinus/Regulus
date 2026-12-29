@@ -58,25 +58,45 @@ func TestAppsHelperOpsEnforcesWorkloadsOptInAndPureHub(t *testing.T) {
 		t.Fatalf("expected ErrWorkloadsOptInRequired, got %v", err)
 	}
 
-	// 2. Read-only apps.refresh still succeeds.
+	// 2. Read-only apps.refresh, OpStop, and OpRemove still succeed (or fail with not_installed, never workloads_opt_in_required).
 	if _, err := svc.Execute(context.Background(), "admin", Request{Op: OpRefresh}); err != nil {
 		t.Fatalf("apps.refresh should succeed without workloads opt-in: %v", err)
 	}
+	for _, op := range []string{OpStop, OpRemove} {
+		_, err = svc.Execute(context.Background(), "admin", Request{Op: op, App: "ntfy"})
+		if errors.As(err, &ae) && ae.Code == ErrWorkloadsOptInRequired {
+			t.Fatalf("%s should not be refused with ErrWorkloadsOptInRequired when opt-in is false", op)
+		}
+	}
 
-	// 3. On a pure hub, even with opt-in, workloads are refused (NODE-1).
+	// 3. On a pure hub, even with opt-in, workloads are refused (NODE-1),
+	//    except stopping/removing an existing workload.
 	optedIn = true
 	pureHub = true
 	_, err = svc.Execute(context.Background(), "admin", Request{Op: OpRuntimeInstall})
 	if !errors.As(err, &ae) || ae.Code != ErrPureHubRefused {
 		t.Fatalf("expected ErrPureHubRefused, got %v", err)
 	}
+	for _, op := range []string{OpStop, OpRemove} {
+		_, err = svc.Execute(context.Background(), "admin", Request{Op: op, App: "ntfy"})
+		if errors.As(err, &ae) && ae.Code == ErrPureHubRefused {
+			t.Fatalf("%s should not be refused with ErrPureHubRefused on pure hub", op)
+		}
+	}
 
-	// 4. Hub-side CheckWorkloads also refuses before dialing helper (SEC-10).
+	// 4. Hub-side CheckWorkloads also refuses before dialing helper (SEC-10),
+	//    while allowing OpStop and OpRemove.
 	svc.CheckWorkloads = func(op string) error {
 		return errf(ErrWorkloadsOptInRequired, "blocked by hub policy for %s", op)
 	}
 	_, err = svc.Execute(context.Background(), "admin", Request{Op: OpStart, App: "ntfy"})
 	if !errors.As(err, &ae) || ae.Code != ErrWorkloadsOptInRequired {
 		t.Fatalf("expected hub-side ErrWorkloadsOptInRequired, got %v", err)
+	}
+	for _, op := range []string{OpStop, OpRemove} {
+		_, err = svc.Execute(context.Background(), "admin", Request{Op: op, App: "ntfy"})
+		if errors.As(err, &ae) && ae.Code == ErrWorkloadsOptInRequired {
+			t.Fatalf("hub-side CheckWorkloads should allow %s", op)
+		}
 	}
 }

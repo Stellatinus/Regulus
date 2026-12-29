@@ -572,7 +572,7 @@ func (s *Service) Execute(ctx context.Context, by string, req Request) (Result, 
 }
 
 func (s *Service) ask(ctx context.Context, by string, req Request) (Result, error) {
-	if s.CheckWorkloads != nil && req.Op != OpRefresh {
+	if s.CheckWorkloads != nil && req.Op != OpRefresh && req.Op != OpStop && req.Op != OpRemove {
 		if err := s.CheckWorkloads(req.Op); err != nil {
 			return Result{}, err
 		}
