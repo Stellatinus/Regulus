@@ -2,21 +2,21 @@ package hub
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/auth"
+	"github.com/CodexCircle/Regulus/internal/store"
 )
-
-// Settings of installed apps (#897) are not available yet: no hub wires an
-// AppSettingsStore, so both routes answer 503 app_settings_unavailable and
-// nothing is read, changed or audited.
 
 // Codes of the answers of the app settings routes.
 const (
@@ -209,6 +209,248 @@ func (s *MemoryAppSettingsStore) ApplySettings(ctx context.Context, actor, node,
 	s.apps[appSettingsKey(node, id)] = v
 	s.mu.Unlock()
 
+	sort.Strings(changed)
+	if len(changed) > 0 && s.audit != nil {
+		s.audit(ctx, actor, EventAppSettingsChanged, id, "fields: "+strings.Join(changed, ", "))
+	}
+	return AppSettingsApplyResult{
+		ID:             id,
+		RecreateNeeded: recreate,
+		ChangedFields:  changed,
+	}, nil
+}
+
+// HubAppSettingsStore is the hub's AppSettingsStore (#897): it reads setting
+// definitions from the signed store catalog, persists answers in the replicated
+// app_install_answers table (NODE-6, SEC-6), checks port conflicts against
+// installed apps on the target node, and audits field names only (SEC-12).
+type HubAppSettingsStore struct {
+	nodes   AppsNodes
+	cat     StoreAppCatalog
+	answers *apps.AnswerStore
+	audit   func(ctx context.Context, actor, event, target, detail string)
+}
+
+// NewHubAppSettingsStore creates a HubAppSettingsStore backed by db.
+func NewHubAppSettingsStore(nodes AppsNodes, cat StoreAppCatalog, db *sql.DB, audit func(ctx context.Context, actor, event, target, detail string)) *HubAppSettingsStore {
+	return &HubAppSettingsStore{
+		nodes:   nodes,
+		cat:     cat,
+		answers: apps.NewAnswerStore(db),
+		audit:   audit,
+	}
+}
+
+func normSettingsNode(node string) string {
+	if node == "" {
+		return BuiltinAgentID
+	}
+	return node
+}
+
+func (s *HubAppSettingsStore) findInstalled(ctx context.Context, node, id string) (apps.AppStatus, apps.Overview, error) {
+	if s == nil || s.nodes == nil || !apps.ValidID(id) {
+		return apps.AppStatus{}, apps.Overview{}, ErrAppSettingsNotFound
+	}
+	m, err := s.nodes.AppsFor(ctx, node)
+	if err != nil || m == nil {
+		return apps.AppStatus{}, apps.Overview{}, ErrAppSettingsNotFound
+	}
+	ov := m.Overview(ctx)
+	for _, a := range ov.Apps {
+		if a.ID == id {
+			return a, ov, nil
+		}
+	}
+	return apps.AppStatus{}, apps.Overview{}, ErrAppSettingsNotFound
+}
+
+func (s *HubAppSettingsStore) catalogSpecs(ctx context.Context, cur apps.AppStatus) []store.IndexAppSetting {
+	if cur.Custom || s.cat == nil {
+		return nil
+	}
+	catID := cur.CatalogID
+	if catID == "" {
+		catID = cur.ID
+	}
+	entry, ok := s.cat.AppCatalogInfo(ctx, catID)
+	if !ok {
+		return nil
+	}
+	return entry.Settings
+}
+
+func uiFieldType(sp store.IndexAppSetting) string {
+	if sp.Type == apps.SettingSecret || sp.Secret != "" {
+		return "secret"
+	}
+	if sp.Target != nil && sp.Target.Port != nil {
+		return "port"
+	}
+	if sp.Type == apps.SettingBool {
+		return "boolean"
+	}
+	return "text"
+}
+
+func toCoreSpecs(in []store.IndexAppSetting) []apps.SettingSpec {
+	out := make([]apps.SettingSpec, 0, len(in))
+	for _, sp := range in {
+		var tgt *apps.SettingTarget
+		if sp.Target != nil && sp.Target.Port != nil {
+			tgt = &apps.SettingTarget{Port: sp.Target.Port}
+		}
+		out = append(out, apps.SettingSpec{
+			ID:       sp.ID,
+			Type:     sp.Type,
+			Default:  sp.Default,
+			Secret:   sp.Secret,
+			Required: sp.Required,
+			Validate: sp.Validate,
+			Choices:  sp.Choices,
+			Target:   tgt,
+		})
+	}
+	return out
+}
+
+func (s *HubAppSettingsStore) GetSettings(ctx context.Context, node, id string) (AppSettingsView, error) {
+	cur, _, err := s.findInstalled(ctx, node, id)
+	if err != nil {
+		return AppSettingsView{}, err
+	}
+	kind := "store"
+	if cur.Custom {
+		kind = "custom"
+	}
+	specs := s.catalogSpecs(ctx, cur)
+	_, saved, secretIDs, hasSaved, _ := s.answers.Load(ctx, normSettingsNode(node), id)
+
+	fields := make([]AppSettingsField, 0, len(specs))
+	for _, sp := range specs {
+		uiType := uiFieldType(sp)
+		var val string
+		if uiType != "secret" {
+			if hasSaved {
+				if v, ok := saved[sp.ID]; ok && v != nil {
+					val = fmt.Sprint(v)
+				}
+			}
+			if val == "" && sp.Default != nil {
+				val = fmt.Sprint(sp.Default)
+			}
+		}
+		recreate := uiType == "secret" || (sp.Target != nil && (sp.Target.Env != nil || sp.Target.Port != nil))
+		fields = append(fields, AppSettingsField{
+			ID:               sp.ID,
+			LabelEN:          sp.Label.EN,
+			LabelIT:          sp.Label.IT,
+			Type:             uiType,
+			Value:            val,
+			SecretSet:        slices.Contains(secretIDs, sp.ID),
+			RequiresRecreate: recreate,
+		})
+	}
+	return AppSettingsView{ID: id, Kind: kind, Fields: fields}, nil
+}
+
+func (s *HubAppSettingsStore) ApplySettings(ctx context.Context, actor, node, id string, values map[string]string) (AppSettingsApplyResult, error) {
+	cur, ov, err := s.findInstalled(ctx, node, id)
+	if err != nil {
+		return AppSettingsApplyResult{}, err
+	}
+	specs := s.catalogSpecs(ctx, cur)
+	if len(specs) == 0 {
+		return AppSettingsApplyResult{ID: id, ChangedFields: []string{}}, nil
+	}
+	normNode := normSettingsNode(node)
+	_, saved, secretIDs, hasSaved, _ := s.answers.Load(ctx, normNode, id)
+	merged := make(map[string]any, len(specs))
+	if hasSaved {
+		for k, v := range saved {
+			merged[k] = v
+		}
+	}
+	for _, secID := range secretIDs {
+		merged[secID] = true
+	}
+
+	var changed []string
+	recreate := false
+	for _, sp := range specs {
+		raw, provided := values[sp.ID]
+		if !provided {
+			continue
+		}
+		uiType := uiFieldType(sp)
+		switch uiType {
+		case "secret":
+			if strings.TrimSpace(raw) == "" {
+				continue
+			}
+			merged[sp.ID] = true
+			changed = append(changed, sp.ID)
+			recreate = true
+		case "port":
+			p, err := strconv.Atoi(strings.TrimSpace(raw))
+			if err != nil || p < 1 || p > 65535 {
+				return AppSettingsApplyResult{}, fmt.Errorf("%w: %s must be a valid TCP/UDP port (1-65535)", ErrAppSettingsInvalid, sp.ID)
+			}
+			pStr := strconv.Itoa(p)
+			for _, other := range ov.Apps {
+				if other.ID == id {
+					continue
+				}
+				for _, op := range other.Ports {
+					if op.Host == pStr {
+						return AppSettingsApplyResult{}, fmt.Errorf("%w: port %d is already used by %s", ErrAppPortConflict, p, other.ID)
+					}
+				}
+			}
+			if fmt.Sprint(merged[sp.ID]) != pStr {
+				merged[sp.ID] = p
+				changed = append(changed, sp.ID)
+				recreate = true
+			}
+		case "boolean":
+			trimmed := strings.TrimSpace(raw)
+			if trimmed != "true" && trimmed != "false" {
+				return AppSettingsApplyResult{}, fmt.Errorf("%w: %s must be true or false", ErrAppSettingsInvalid, sp.ID)
+			}
+			bVal := trimmed == "true"
+			if prev, ok := merged[sp.ID].(bool); !ok || prev != bVal {
+				merged[sp.ID] = bVal
+				changed = append(changed, sp.ID)
+				if sp.Target != nil && sp.Target.Env != nil {
+					recreate = true
+				}
+			}
+		default:
+			var parsed any = raw
+			if sp.Type == apps.SettingNumber {
+				n, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+				if err != nil {
+					return AppSettingsApplyResult{}, fmt.Errorf("%w: %s must be a number", ErrAppSettingsInvalid, sp.ID)
+				}
+				parsed = n
+			}
+			if fmt.Sprint(merged[sp.ID]) != fmt.Sprint(parsed) {
+				merged[sp.ID] = parsed
+				changed = append(changed, sp.ID)
+				if sp.Target != nil && sp.Target.Env != nil {
+					recreate = true
+				}
+			}
+		}
+	}
+
+	ver := cur.Version
+	if ver == "" {
+		ver = "0.0.0"
+	}
+	if err := s.answers.Save(ctx, normNode, id, ver, merged, toCoreSpecs(specs)); err != nil {
+		return AppSettingsApplyResult{}, fmt.Errorf("%w: %v", ErrAppSettingsInvalid, err)
+	}
 	sort.Strings(changed)
 	if len(changed) > 0 && s.audit != nil {
 		s.audit(ctx, actor, EventAppSettingsChanged, id, "fields: "+strings.Join(changed, ", "))

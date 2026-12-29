@@ -49,6 +49,7 @@ export function AppCards({
   onRemove,
   onRequest,
   onUpdate,
+  onSettings,
   onReinstall,
   onToggleUpdateConfirm,
 }: {
@@ -58,6 +59,7 @@ export function AppCards({
   onRemove: (a: AppsApp, node: string) => void;
   onRequest: (m: AutomatedMeta) => void;
   onUpdate?: (a: AppsApp, node: string) => void;
+  onSettings?: (a: AppsApp, node: string) => void;
   onReinstall?: (a: AppsApp, node: string) => void;
   onToggleUpdateConfirm?: (a: AppsApp, confirm: boolean, node: string) => void;
 }) {
@@ -67,6 +69,7 @@ export function AppCards({
       {items.map(({ app: a, node, nodeLabel, address, disabled: itemDisabled }) => {
         const name = a.title || a.id;
         const label = (action: "start" | "stop" | "restart" | "remove" | "open" | "update" | "reinstall") => t("apps.action.of", { action: t(`apps.action.${action}` as MessageKey), name });
+        const settingsLabel = t("apps.action.of", { action: t("apps.settings.button"), name });
         const meta = loadAutomatedMeta(node, a.id);
         const sev = a.status === "running" ? "connected" : a.status === "stopped" ? "stale" : "offline";
         const ports = a.ports ?? [];
@@ -158,6 +161,11 @@ export function AppCards({
               {meta && (
                 <Button className="install-btn" aria-label={t("apps.store.request.of", { name })} onClick={() => onRequest(meta)}>
                   {t("apps.store.request")}
+                </Button>
+              )}
+              {onSettings && (
+                <Button className="install-btn" disabled={cardDisabled} aria-label={settingsLabel} onClick={() => onSettings(a, node)}>
+                  {t("apps.settings.button")}
                 </Button>
               )}
               <Button className="install-btn danger-ghost" disabled={cardDisabled} aria-label={label("remove")} onClick={() => onRemove(a, node)}>

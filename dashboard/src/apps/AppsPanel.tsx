@@ -9,6 +9,7 @@ import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText, NoAnswer, withDeadline } from "../AppsShared";
 import { AppCards, type AppCardEntry } from "./AppCards";
+import { AppSettingsDialog } from "./AppSettingsDialog";
 import { NoDockerNotice } from "./NoDockerNotice";
 import { CustomDialog } from "./CustomDialog";
 import { RemoveDialog } from "./RemoveDialog";
@@ -46,6 +47,7 @@ export function AppsPanel() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<{ app: AppsApp; node: string } | null>(null);
   const [updating, setUpdating] = useState<{ app: AppsApp; node: string } | null>(null);
+  const [settingsApp, setSettingsApp] = useState<{ app: AppsApp; node: string } | null>(null);
   const [reinstalling, setReinstalling] = useState<{ app: AppsApp; node: string } | null>(null);
   // The builder of an automated app takes the place of the panel (#812); the Store
   // request is a dialog over the list (#813).
@@ -386,11 +388,24 @@ export function AppsPanel() {
               onRemove={(a, targetNode) => setRemoving({ app: a, node: targetNode })}
               onRequest={setRequesting}
               onUpdate={(a, targetNode) => setUpdating({ app: a, node: targetNode })}
+              onSettings={(a, targetNode) => setSettingsApp({ app: a, node: targetNode })}
               onReinstall={(a, targetNode) => setReinstalling({ app: a, node: targetNode })}
               onToggleUpdateConfirm={(a, confirm, targetNode) => void toggleConfirm(a, confirm, targetNode)}
             />
           )}
         </>
+      )}
+      {settingsApp && (
+        <AppSettingsDialog
+          appId={settingsApp.app.id}
+          appName={settingsApp.app.title || settingsApp.app.id}
+          node={settingsApp.node || undefined}
+          onClose={() => setSettingsApp(null)}
+          onSaved={() => {
+            setNotice({ kind: "done", text: t("apps.settings.saved") });
+            void load();
+          }}
+        />
       )}
       {confirmRuntime && rt && (
         <RuntimeConfirm

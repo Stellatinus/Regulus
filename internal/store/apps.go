@@ -197,6 +197,41 @@ type IndexAppVersion struct {
 	Instructions   []Text               `json:"instructions,omitempty"`
 	Companions     []AppCompanion       `json:"companions,omitempty"`
 	Publish        *apps.RegulusPublish `json:"publish,omitempty"`
+	Settings       *IndexSettingsFile   `json:"settings,omitempty"`
+}
+
+// IndexSettingsFile mirrors settings.yaml carried in the signed apps index (#897, #746).
+type IndexSettingsFile struct {
+	Format   int               `json:"format"`
+	Settings []IndexAppSetting `json:"settings"`
+}
+
+// IndexAppSetting describes one configurable field of a store app version.
+type IndexAppSetting struct {
+	ID       string                `json:"id"`
+	Type     string                `json:"type"`
+	Level    string                `json:"level,omitempty"`
+	Label    Text                  `json:"label"`
+	Help     *Text                 `json:"help,omitempty"`
+	Default  any                   `json:"default,omitempty"`
+	Secret   string                `json:"secret,omitempty"`
+	Required bool                  `json:"required,omitempty"`
+	Validate *apps.SettingValidate `json:"validate,omitempty"`
+	Choices  []apps.ChoiceSpec     `json:"choices,omitempty"`
+	Target   *IndexSettingTarget   `json:"target,omitempty"`
+	Since    string                `json:"since,omitempty"`
+}
+
+// IndexSettingTarget describes where a setting value is applied.
+type IndexSettingTarget struct {
+	Env  *IndexSettingEnv  `json:"env,omitempty"`
+	Port *apps.SettingPort `json:"port,omitempty"`
+}
+
+// IndexSettingEnv names a service environment variable target.
+type IndexSettingEnv struct {
+	Service string `json:"service"`
+	Name    string `json:"name"`
 }
 
 // AppArtifact is the package of an app version.
@@ -454,6 +489,7 @@ type AppCatalogEntry struct {
 	Images         []string
 	Permissions    []string
 	AuthorConfirm  bool
+	Settings       []IndexAppSetting
 	Publish        *apps.RegulusPublish
 	VersionImages  map[string][]string
 	VersionConfirm map[string]bool
@@ -504,6 +540,12 @@ func (s *Service) AppCatalogInfo(ctx context.Context, id string) (AppCatalogEntr
 						if v.Update != nil && v.Update.Confirm {
 							out.AuthorConfirm = true
 						}
+						break
+					}
+				}
+				for _, iv := range a.Versions {
+					if iv.Version == out.Latest && iv.Settings != nil {
+						out.Settings = iv.Settings.Settings
 						break
 					}
 				}
