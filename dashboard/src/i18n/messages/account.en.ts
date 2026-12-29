@@ -62,9 +62,9 @@ export const account = {
   "account.recovery.fileHeader": "Regulus recovery codes",
 
   "account.tokens.title": "API tokens",
-  "account.tokens.desc": "A token lets a script or another program use the hub's API without signing in. It can do at most what you can, and never what asks for your password. The secret is shown once, when the token is made.",
-  "account.tokens.introUse": "Use one for a script or a tool that reads the servers, a cron job that acknowledges alerts, or a monitoring system. Make one token for each program, with only the permissions it needs.",
-  "account.tokens.introDocs": "A token never replaces your password for the account or the actions that ask for it. The API reference lists every route and what it needs:",
+  "account.tokens.desc": "Programmatic API access without signing in. Tokens inherit your permissions (never password-protected actions) and the secret is shown once.",
+  "account.tokens.introUse": "Create one token per integration with only the permissions it needs.",
+  "account.tokens.introDocs": "Tokens never replace step-up authentication. See the API reference in Settings → Lab for routes and permissions.",
   "account.tokens.add": "+ Make a token",
   "account.tokens.newIntro": "A token is a credential for one program. Give it a name you will recognize, the smallest set of permissions and a short life.",
   "account.tokens.cancel": "Cancel",

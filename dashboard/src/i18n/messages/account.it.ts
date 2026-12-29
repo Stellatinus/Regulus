@@ -66,9 +66,9 @@ export const accountIt: Record<keyof typeof account, string> = {
   "account.recovery.fileHeader": "Codici di recupero di Regulus",
 
   "account.tokens.title": "Token API",
-  "account.tokens.desc": "Un token permette a uno script o a un altro programma di usare l'API dell'hub senza fare il login. Può fare al massimo ciò che puoi fare tu, e mai ciò che chiede la tua password. Il segreto si vede una sola volta, quando il token viene creato.",
-  "account.tokens.introUse": "Usane uno per uno script o uno strumento che legge i server, per un processo pianificato che conferma gli avvisi, o per un sistema di monitoraggio. Crea un token per ogni programma, con solo i permessi che gli servono.",
-  "account.tokens.introDocs": "Un token non sostituisce mai la password per l'account o per le azioni che la chiedono. Il riferimento API elenca ogni rotta e ciò che richiede:",
+  "account.tokens.desc": "Accesso programmatico all'API senza login. I token ereditano i tuoi permessi (mai le azioni protette da password) e il segreto viene mostrato una sola volta.",
+  "account.tokens.introUse": "Crea un token per ogni integrazione con i soli permessi necessari.",
+  "account.tokens.introDocs": "I token non sostituiscono la verifica della password. Consulta il Riferimento API in Impostazioni → Laboratorio per rotte e permessi.",
   "account.tokens.add": "+ Crea un token",
   "account.tokens.newIntro": "Un token è una credenziale per un programma. Dalle un nome che riconoscerai, il minor numero di permessi e una vita breve.",
   "account.tokens.cancel": "Annulla",
