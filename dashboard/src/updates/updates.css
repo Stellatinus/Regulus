@@ -79,6 +79,14 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 48rem) {
+  .upd-interval-controls {
+    flex-shrink: 1;
+    min-width: 0;
+  }
 }
 
 .upd-interval-controls input[type="number"] {

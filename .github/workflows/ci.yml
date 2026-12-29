@@ -488,7 +488,9 @@ jobs:
       - name: make browser-test-bin
         env:
           BROWSER_ENGINES: ${{ github.event_name == 'pull_request' && 'chromium' || 'chromium firefox webkit' }}
-        run: make browser-test-bin 2>&1 | tee browser-test.log
+        run: |
+          set -o pipefail
+          make browser-test-bin 2>&1 | tee browser-test.log
       # The name of the failed scenario as an annotation, so the job page says
       # which one without opening the log (as the Go job does for a test).
       - name: Report failing tests
