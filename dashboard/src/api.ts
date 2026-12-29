@@ -2846,10 +2846,11 @@ export const installStoreApp = (id: string, version?: string, node?: string, ins
   return request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/install${appsNode(node)}`, body);
 };
 
-export const updateStoreApp = (id: string, opts?: { version?: string; node?: string; automatic?: boolean }) => {
-  const body: { version?: string; automatic?: boolean } = {};
+export const updateStoreApp = (id: string, opts?: { version?: string; node?: string; automatic?: boolean; reinstall?: boolean }) => {
+  const body: { version?: string; automatic?: boolean; reinstall?: boolean } = {};
   if (opts?.version) body.version = opts.version;
   if (opts?.automatic) body.automatic = true;
+  if (opts?.reinstall) body.reinstall = true;
   return request<{ op: string; app?: string }>("POST", `/api/store/apps/${encodeURIComponent(id)}/update${appsNode(opts?.node)}`, body);
 };
 
@@ -3040,6 +3041,8 @@ export interface AppsApp {
   update_images?: string[];
   update_permissions?: string[];
   update_digest_notice?: boolean;
+  reinstall_needed?: boolean;
+  reinstall_available?: boolean;
 }
 
 // An install of the container runtime on a machine, as the hub keeps it (#796):
