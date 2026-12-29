@@ -762,6 +762,37 @@ describe("step-up", () => {
     expect(screen.getByRole("button", { name: "Roll back to 0.1.0", hidden: true })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Unpin", hidden: true })).toBeEnabled();
   });
+
+  it("prompts to choose between stable and a newer pre-release on plugin install (#1413)", async () => {
+    const u = userEvent.setup();
+    const data: StoreCatalog = {
+      ...catalog,
+      plugins: [
+        {
+          ...catalog.plugins[1]!,
+          installed: null,
+          latest: "2.0.0-alpha.3",
+          versions: [
+            { version: "2.0.0-alpha.3", channel: "alpha", compatible: true, yanked: false },
+            { version: "1.0.0", channel: "stable", compatible: true, yanked: false },
+          ],
+        },
+      ],
+    };
+    const fetch = mock({
+      "GET /api/store": { body: data },
+      "POST /api/store/plugins/hello-world/install": { body: { plugin: "hello-world", action: "install", version: "2.0.0-alpha.3" } },
+    });
+    renderPage();
+    await u.click(await screen.findByRole("button", { name: "Install: Hello world" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Version to install")).toBeInTheDocument();
+    await u.click(within(dialog).getByRole("radio", { name: "2.0.0-alpha.3 (alpha)" }));
+    await u.click(within(dialog).getByRole("button", { name: "Install Hello world" }));
+    expect(await screen.findByText("Hello world 2.0.0-alpha.3 was installed.")).toBeInTheDocument();
+    const post = fetch.mock.calls.find(([url]) => url === "/api/store/plugins/hello-world/install");
+    expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ version: "2.0.0-alpha.3" });
+  });
 });
 
 describe("storeErrorText", () => {

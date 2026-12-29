@@ -103,18 +103,11 @@ func TestTheCatalogueOfTheFixtureFollowsTheRules(t *testing.T) {
 		return out
 	}
 	stable := byID(hub(t, "0.4.1"), update.Stable)
-	if w := stable["hello-world"]; w.Latest == nil || *w.Latest != "0.1.0" || w.Source != OfficialName || len(w.Versions) != 1 {
+	if w := stable["hello-world"]; w.Latest == nil || *w.Latest != "0.1.0" || w.Source != OfficialName || len(w.Versions) != 2 || !w.Versions[1].Yanked {
 		t.Errorf("hello-world = %+v", w)
 	}
-	if g, ok := stable["hello-guest"]; ok && g.Latest != nil {
-		t.Errorf("a beta is offered on the stable channel: %+v", g)
-	}
-	if g := byID(hub(t, "0.4.1"), update.Beta)["hello-guest"]; g.Latest == nil || *g.Latest != "0.1.0-beta.1" || len(g.Versions[0].Needs) != 2 {
-		t.Errorf("beta channel: %+v", g)
-	}
-	// The yanked alpha is never offered as the latest, whatever the channel.
-	if w := byID(hub(t, "0.4.1"), update.Alpha)["hello-world"]; w.Latest == nil || *w.Latest != "0.1.0" || len(w.Versions) != 2 || !w.Versions[1].Yanked {
-		t.Errorf("alpha channel: %+v", w)
+	if g := stable["hello-guest"]; g.Latest == nil || *g.Latest != "0.1.0-beta.1" || len(g.Versions[0].Needs) != 2 {
+		t.Errorf("beta plugin on stable channel: %+v", g)
 	}
 	// A hub before 0.4.0-alpha.1, and one on another machine, cannot run it.
 	if w := byID(hub(t, "0.3.0"), update.Stable)["hello-world"]; w.Latest != nil || w.Versions[0].Compatible || !strings.Contains(w.Versions[0].IncompatibleReason, "needs Regulus") {
@@ -194,7 +187,7 @@ func TestTheSignedFixtureIsOfferedAndEverythingElseIsRefused(t *testing.T) {
 	t.Run("signed by the pinned identity", func(t *testing.T) {
 		s, _, _ := officialService(t, v, fixtureNow, good, signed)
 		sj, n := read(t, s)
-		if sj.State != StateOK || sj.Error != "" || n != 1 {
+		if sj.State != StateOK || sj.Error != "" || n != 2 {
 			t.Fatalf("source = %+v, %d plugins", sj, n)
 		}
 	})
@@ -242,7 +235,7 @@ func TestTheSignedFixtureIsOfferedAndEverythingElseIsRefused(t *testing.T) {
 		files[src.URL], files[src.URL+bundleSuffix] = older, v.sign(t, officialSigner, officialIssuer, older)
 		c.now = fixtureNow.Add(time.Hour)
 		sj, n := read(t, s)
-		if sj.State != StateError || !strings.Contains(sj.Error, "older") || n != 1 {
+		if sj.State != StateError || !strings.Contains(sj.Error, "older") || n != 2 {
 			t.Fatalf("source = %+v, %d plugins (the last good index stays)", sj, n)
 		}
 	})

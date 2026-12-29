@@ -102,7 +102,6 @@ func (s *Service) Resolve(ctx context.Context, id, version, source string) (Offe
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.o.Now()
-	hub := s.o.HubChannel(ctx)
 	var named *Source
 	for i := range s.o.Sources {
 		if s.o.Sources[i].Name == source {
@@ -128,10 +127,6 @@ func (s *Service) Resolve(ctx context.Context, id, version, source string) (Offe
 			unavailable = append(unavailable, src.Name)
 			continue
 		}
-		ch := hub
-		if src.Channel != "" {
-			ch = update.Channel(src.Channel)
-		}
 		env := s.o.Env()
 		for _, p := range st.index.Plugins {
 			if p.ID != id {
@@ -143,9 +138,6 @@ func (s *Service) Resolve(ctx context.Context, id, version, source string) (Offe
 					continue
 				}
 				if version != "" && v.Version != version {
-					continue
-				}
-				if !ch.Offers(pv) {
 					continue
 				}
 				ok, why := CheckVersion(v, env)

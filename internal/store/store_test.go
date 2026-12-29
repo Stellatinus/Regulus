@@ -122,7 +122,7 @@ func TestCheckVersion(t *testing.T) {
 	}
 }
 
-func TestCatalogueFollowsTheChannel(t *testing.T) {
+func TestCatalogueShowsAllChannels(t *testing.T) {
 	ix, _ := ParseIndex(indexJSON(t, nil), t0)
 	env := hub(t, "0.4.1")
 	env.Installed = map[string]string{"disks": "0.1.0"}
@@ -136,20 +136,14 @@ func TestCatalogueFollowsTheChannel(t *testing.T) {
 		}
 		return
 	}
-	stable := Catalogue(ix, "regulus-plugins", update.Stable, env)
-	if len(stable) != 1 || strings.Join(versions(stable, "disks"), ",") != "0.1.0" {
-		t.Fatalf("stable = %+v: a plugin with only alphas, and pre-releases, must not show", stable)
-	}
-	if stable[0].Latest == nil || *stable[0].Latest != "0.1.0" || stable[0].Installed == nil || stable[0].Installed.Version != "0.1.0" || stable[0].Audience != "admin" {
-		t.Errorf("plugin = %+v", stable[0])
-	}
-	beta := Catalogue(ix, "regulus-plugins", update.Beta, env)
-	if got := strings.Join(versions(beta, "disks"), ","); got != "0.3.0-beta.1,0.1.0" {
-		t.Errorf("beta = %s (newest first, no alpha)", got)
-	}
-	alpha := Catalogue(ix, "regulus-plugins", update.Alpha, env)
-	if len(alpha) != 2 || alpha[0].ID != "alpha-only" || strings.Join(versions(alpha, "disks"), ",") != "0.3.0-beta.1,0.2.0-alpha.1,0.1.0" {
-		t.Errorf("alpha = %+v", alpha)
+	for _, ch := range []update.Channel{update.Stable, update.Beta, update.Alpha} {
+		got := Catalogue(ix, "regulus-plugins", ch, env)
+		if len(got) != 2 || got[0].ID != "alpha-only" || strings.Join(versions(got, "disks"), ",") != "0.3.0-beta.1,0.2.0-alpha.1,0.1.0" {
+			t.Fatalf("%s = %+v", ch, got)
+		}
+		if got[1].Latest == nil || *got[1].Latest != "0.3.0-beta.1" || got[1].Installed == nil || got[1].Installed.Version != "0.1.0" || got[1].Audience != "admin" {
+			t.Errorf("%s disks = %+v", ch, got[1])
+		}
 	}
 }
 
@@ -157,6 +151,7 @@ func TestAnIncompatibleOrYankedVersionIsNeverLatest(t *testing.T) {
 	ix, _ := ParseIndex(indexJSON(t, func(i *Index) {
 		i.Plugins[0].Versions[0].Yanked = true
 		i.Plugins[0].Versions = i.Plugins[0].Versions[:1]
+		i.Plugins = i.Plugins[:1]
 	}), t0)
 	got := Catalogue(ix, "s", update.Stable, hub(t, "0.4.1"))
 	if len(got) != 1 || got[0].Latest != nil || got[0].Versions[0].Compatible || !got[0].Versions[0].Yanked || got[0].Versions[0].IncompatibleReason == "" {
@@ -207,7 +202,7 @@ func TestServiceReadsVerifiesAndKeepsTheLastGoodIndex(t *testing.T) {
 	s := newService(t, files, v, c)
 
 	cat := s.Catalogue(context.Background())
-	if len(cat.Sources) != 1 || cat.Sources[0].State != StateOK || cat.Sources[0].Trust != TrustOfficial || len(cat.Plugins) != 1 {
+	if len(cat.Sources) != 1 || cat.Sources[0].State != StateOK || cat.Sources[0].Trust != TrustOfficial || len(cat.Plugins) != 2 {
 		t.Fatalf("cat = %+v", cat)
 	}
 	if !strings.Contains(v.signer, "publish-index.yml@refs/heads/main") {
@@ -222,7 +217,7 @@ func TestServiceReadsVerifiesAndKeepsTheLastGoodIndex(t *testing.T) {
 	c.now = t0.Add(time.Hour)
 	delete(files, src.URL)
 	cat = s.Catalogue(context.Background())
-	if cat.Sources[0].State != StateError || cat.Sources[0].Error == "" || len(cat.Plugins) != 1 {
+	if cat.Sources[0].State != StateError || cat.Sources[0].Error == "" || len(cat.Plugins) != 2 {
 		t.Fatalf("down: %+v", cat)
 	}
 
@@ -267,7 +262,7 @@ func TestServiceNeverGoesBackToAnOlderIndex(t *testing.T) {
 	files[src.URL] = indexJSON(t, func(i *Index) { i.IssuedAt = i.IssuedAt.Add(-24 * time.Hour) })
 	c.now = t0.Add(time.Hour)
 	cat := s.Catalogue(context.Background())
-	if cat.Sources[0].State != StateError || !strings.Contains(cat.Sources[0].Error, "older") || len(cat.Plugins) != 1 {
+	if cat.Sources[0].State != StateError || !strings.Contains(cat.Sources[0].Error, "older") || len(cat.Plugins) != 2 {
 		t.Fatalf("cat = %+v", cat)
 	}
 }

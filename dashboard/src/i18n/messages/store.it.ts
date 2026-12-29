@@ -68,6 +68,8 @@ export const storeIt: Record<keyof typeof store, string> = {
   "store.install": "Installa",
   "store.installing": "Installazione…",
   "store.installVersion": "Installa {version}",
+  "store.install.chooseVersion": "Versione da installare",
+  "store.install.versionOption": "{version} ({channel})",
   "store.installFailed": "Non installato: {message}",
   "store.update": "Aggiorna",
   "store.updateTo": "Aggiorna a {version}",

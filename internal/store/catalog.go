@@ -100,11 +100,10 @@ func CheckVersion(v IndexVersion, env Env) (ok bool, reason string) {
 	return false, fmt.Sprintf("it has no package for %s/%s", env.Machine.OS, env.Machine.Arch)
 }
 
-// Catalogue turns an index into the plugins of one source, for a hub that
-// follows channel. A version the channel does not offer is left out, and so is
-// a plugin left with none. latest is the newest version that is offered,
-// compatible and not yanked.
-func Catalogue(ix Index, source string, channel update.Channel, env Env) []PluginJSON {
+// Catalogue turns an index into the plugins of one source. Every plugin and
+// version is listed regardless of channel (alpha, beta, stable); latest is the
+// newest version that is compatible and not yanked.
+func Catalogue(ix Index, source string, _ update.Channel, env Env) []PluginJSON {
 	out := []PluginJSON{}
 	for _, p := range ix.Plugins {
 		type item struct {
@@ -115,7 +114,7 @@ func Catalogue(ix Index, source string, channel update.Channel, env Env) []Plugi
 		var items []item
 		for _, v := range p.Versions {
 			pv, err := update.ParseVersion(v.Version)
-			if err != nil || !channel.Offers(pv) {
+			if err != nil {
 				continue
 			}
 			ok, why := CheckVersion(v, env)
