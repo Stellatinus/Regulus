@@ -162,8 +162,14 @@ func TestCheckAgentSaysDiffers(t *testing.T) {
 	ar.installAll(t)
 	put(t, ar.usr, "regulus-agent.service", "an older service")
 	it := agentItems(ar)["regulus-agent.service"]
-	if it.Status != StatusDiffers || it.Fixable || it.Feature != FeatureService {
-		t.Fatalf("%+v, want differs, not fixable, for the service", it)
+	if it.Status != StatusDiffers || !it.Fixable || it.Feature != FeatureService {
+		t.Fatalf("%+v, want differs, fixable, for the service", it)
+	}
+	if _, err := Repair(context.Background(), ar.o, []string{it.ID}); err != nil {
+		t.Fatalf("repair differs unit: %v", err)
+	}
+	if got := agentItems(ar)["regulus-agent.service"]; got.Problem() {
+		t.Errorf("still a problem after repair: %+v", got)
 	}
 	// A copy in /etc is an administrator's choice and is not reported.
 	put(t, ar.o.WriteDir, "regulus-agent.service", "mine")

@@ -9,6 +9,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.channel.alpha": "alpha",
 
   "updates.version.title": "Regulus Mesh su questo hub",
+  "updates.version.desc": "Versione installata, controllo rilasci e azioni di aggiornamento per questo hub.",
   "updates.version.runs": "Questo hub esegue",
   "updates.version.platform": "({platform}).",
   "updates.version.devBuild":

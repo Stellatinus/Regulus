@@ -364,7 +364,7 @@ func (h Helper) ApplyRequest(ctx context.Context, req Request) (Result, error) {
 	if !filepath.IsAbs(h.AppsDir) {
 		return finish(failf(CodeUnsafeDir, "the apps directory must be an absolute path"))
 	}
-	if req.Op != OpRefresh {
+	if req.Op != OpRefresh && req.Op != OpStop && req.Op != OpRemove {
 		if h.PureHub != nil && h.PureHub() {
 			return finish(failf(CodePureHubRefused, "a pure hub does not host workloads"))
 		}
