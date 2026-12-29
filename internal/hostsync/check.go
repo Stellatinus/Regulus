@@ -25,7 +25,8 @@ const (
 	// purpose); `sudo systemctl enable --now <unit>` does.
 	StatusInactive = "inactive"
 	// StatusDiffers is a unit of an agent whose installed package copy is not
-	// the one this version ships (#254, #643). Shown, never rewritten.
+	// the one this version ships (#254, #643). Fixable via host-sync unless an
+	// administrator created or edited the WriteDir copy (#1418).
 	StatusDiffers = "differs"
 	// StatusWrong is a directory that exists but that the hub's user cannot
 	// read or search.
@@ -146,9 +147,11 @@ func check(ctx context.Context, o Options, isHub, isAgent bool) []Item {
 	fixable := repairable(isHub, isAgent)
 	add := func(name string) {
 		st := unitStatus(ctx, o, name)
+		isFixable := (st == StatusMissing && slices.Contains(fixable, name)) ||
+			(st == StatusDiffers && canSyncChangedUnit(o, name))
 		items = append(items, Item{
 			ID: unitID(name), Kind: KindUnit, Name: name, Status: st,
-			Fixable: st == StatusMissing && slices.Contains(fixable, name),
+			Fixable: isFixable,
 			Feature: featureOf(name),
 		})
 	}
