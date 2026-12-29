@@ -1,4 +1,4 @@
-.PHONY: dashboard-html dashboard build lint test test-postgres test-one-connection smoke e2e browser-test visual-compare fuzz proto proto-check proto-breaking clean
+.PHONY: dashboard-html dashboard build lint test test-postgres test-one-connection smoke e2e browser-test browser-test-bin visual-compare fuzz proto proto-check proto-breaking clean
 
 # Build the dashboard into internal/webui/dist so it is embedded in the binary.
 dashboard:
@@ -81,6 +81,9 @@ e2e:
 # docs/development.md.
 BROWSER_ENGINES ?= chromium firefox webkit
 browser-test: build
+	@$(MAKE) browser-test-bin
+
+browser-test-bin:
 	@set -e; for engine in $(BROWSER_ENGINES); do \
 		echo "browser test: $$engine"; \
 		NODE_PATH="$${NODE_PATH:-$$(npm root -g)}" REGULUS_BIN=bin/regulus REGULUS_BROWSER_ENGINE=$$engine node --test scripts/browser-test/dashboard.test.mjs; \
