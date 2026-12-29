@@ -197,4 +197,3 @@ func TestDoctorDockerOptionalWhenAppsDisabled(t *testing.T) {
 		t.Fatalf("expected warn when cfg.Features.Apps is true, got %q", cCfg.Status)
 	}
 }
-
