@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { type UpdateChannel, type UpdateMode, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
-import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, Row, ZoneSelect } from "../components";
+import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, ZoneSelect } from "../components";
 import { formatDateTime } from "../time";
 
 // The interval of the update check, in minutes: the default of the hub and the
@@ -96,7 +96,7 @@ export function Settings({
                 : t("settings.updates.intervalHint")
         }
       >
-        <Row actions as="span">
+        <span className="upd-interval-controls">
           <Input id="upd-interval" type="number" min={0} max={168} value={hours} disabled={locked}
             aria-label={t("settings.updates.hours")}
             onChange={(e) => setHours(clamp(Number(e.target.value), 0, 168))} />
@@ -108,7 +108,7 @@ export function Settings({
           <Button variant="action" busy={busy || status.checking} disabled={!status.checks_enabled} onClick={onCheck}>
             {status.checking ? t("updates.action.checking") : t("updates.action.checkNow")}
           </Button>
-        </Row>
+        </span>
       </SettingRow>
       <SettingRow id="upd-apply" label={t("settings.updates.apply")} hint={!status.apply_enabled ? t("updates.settings.applyOff") : t("settings.updates.applyHint")}>
         <Switch

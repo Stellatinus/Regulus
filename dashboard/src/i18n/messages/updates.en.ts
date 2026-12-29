@@ -9,6 +9,7 @@ export const updates = {
   "updates.channel.alpha": "alpha",
 
   "updates.version.title": "Regulus Mesh on this hub",
+  "updates.version.desc": "Installed version, release check, and update actions for this hub.",
   "updates.version.runs": "This hub runs",
   "updates.version.platform": "({platform}).",
   "updates.version.devBuild":

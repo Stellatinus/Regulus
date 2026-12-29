@@ -72,3 +72,17 @@
   flex-direction: column;
   gap: 12px;
 }
+
+.upd-interval-controls {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.upd-interval-controls input[type="number"] {
+  width: 5rem;
+  text-align: right;
+}
+
