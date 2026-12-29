@@ -11,7 +11,7 @@ import { Detail } from "./Detail";
 import { PluginCard } from "./PluginCard";
 import { SourceList } from "./SourceList";
 import { ANSWER_DEADLINE_MS, PROGRESS_IDLE_POLL_MS, PROGRESS_POLL_MS, storeErrorText, withDeadline } from "./errors";
-import { Action, ActionNotice, KINDS, NoAnswer, STORE_INSTALL_PERMISSION, State, Working, hasUpdate, kindOf, needsApproval, offered, useDownloaded } from "./logic";
+import { Action, ActionNotice, KINDS, NoAnswer, STORE_INSTALL_PERMISSION, State, Working, hasUpdate, installChoices, kindOf, needsApproval, offered, useDownloaded } from "./logic";
 
 // Over 300 lines on purpose: the search, the filters and the running action are one state
 // over the same list.
@@ -123,10 +123,12 @@ export function StorePage() {
   }, [activeRemote, working]);
 
   // A card's button: remove always asks; install and update ask when the
-  // version has permissions or needs to show, and go straight on otherwise.
+  // version has permissions or needs to show, or when install offers both
+  // stable and a newer pre-release, and go straight on otherwise.
   const act = (p: StorePlugin, action: Action) => {
     const v = offered(p);
-    if (action === "remove" || needsApproval(v)) setConfirm({ plugin: p, action });
+    const choices = action === "install" ? installChoices(p.versions) : [];
+    if (action === "remove" || needsApproval(v) || choices.length > 1) setConfirm({ plugin: p, action });
     else void run(p, action, v?.version);
   };
 
@@ -289,10 +291,10 @@ export function StorePage() {
           plugin={confirm.plugin}
           action={confirm.action}
           onCancel={() => setConfirm(null)}
-          onConfirm={() => {
+          onConfirm={(version) => {
             const { plugin, action } = confirm;
             setConfirm(null);
-            void run(plugin, action, action === "remove" ? undefined : offered(plugin)?.version);
+            void run(plugin, action, action === "remove" ? undefined : (version ?? offered(plugin)?.version));
           }}
         />
       )}

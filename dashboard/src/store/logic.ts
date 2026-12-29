@@ -63,6 +63,19 @@ export function offered(p: StorePlugin): StoreVersion | undefined {
   return ok.find((v) => v.version === p.latest) ?? ok[0];
 }
 
+// installChoices returns the version(s) to offer when installing: if both a
+// stable version and a newer pre-release (alpha/beta) are compatible, both are
+// returned (stable first) so the user can choose; otherwise only the highest
+// compatible version is returned.
+export function installChoices<T extends { version: string; channel: string; compatible: boolean; yanked: boolean }>(versions: T[]): T[] {
+  const ok = versions.filter((v) => v.compatible && !v.yanked);
+  if (ok.length === 0) return [];
+  const highest = ok[0];
+  const stable = ok.find((v) => v.channel === "stable");
+  if (stable && stable.version !== highest.version) return [stable, highest];
+  return [highest];
+}
+
 export const hasUpdate = (p: StorePlugin) => {
   const v = offered(p);
   return !!p.installed && !!v && v.version !== p.installed.version;

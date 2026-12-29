@@ -66,6 +66,8 @@ export const store = {
   "store.install": "Install",
   "store.installing": "Installing…",
   "store.installVersion": "Install {version}",
+  "store.install.chooseVersion": "Version to install",
+  "store.install.versionOption": "{version} ({channel})",
   "store.installFailed": "Not installed: {message}",
   "store.update": "Update",
   "store.updateTo": "Update to {version}",

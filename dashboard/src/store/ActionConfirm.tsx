@@ -1,14 +1,17 @@
+import { useState } from "react";
 import { type StorePlugin, type StoreVersion } from "../api";
-import { useLanguage, useT } from "../i18n";
-import { Dialog, StatusBadge, Hint } from "../components";
-import { Action, needsOf, offered, providersOf } from "./logic";
+import { useLanguage, useT, type MessageKey } from "../i18n";
+import { Dialog, StatusBadge, Hint, Radio } from "../components";
+import { Action, installChoices, needsOf, offered, providersOf } from "./logic";
 
 // ActionConfirm is what a card's button asks before it acts: the permissions
 // and the needs of the version about to be installed, or the removal. It
 // shows what the description page shows, so the card is never a way around it.
-export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plugin: StorePlugin; action: Action; onCancel: () => void; onConfirm: () => void }) {
+export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plugin: StorePlugin; action: Action; onCancel: () => void; onConfirm: (version?: string) => void }) {
   const t = useT();
-  const v = offered(p);
+  const choices = action === "install" ? installChoices(p.versions) : [];
+  const [picked, setPicked] = useState<string>(() => choices[0]?.version ?? "");
+  const v = choices.length > 1 ? (choices.find((c) => c.version === picked) ?? choices[0]) : offered(p);
   const needs = needsOf(v);
   const remove = action === "remove";
   return (
@@ -21,8 +24,26 @@ export function ActionConfirm({ plugin: p, action, onCancel, onConfirm }: { plug
       cancelLabel={t("store.confirmRemove.no")}
       danger={remove}
       submitLabel={remove ? t("store.confirmRemove.yes", { name: p.name }) : t(action === "update" ? "store.confirmUpdate.yes" : "store.confirmInstall.yes", { name: p.name })}
-      onConfirm={onConfirm}
+      onConfirm={() => onConfirm(remove ? undefined : v?.version)}
     >
+      {!remove && choices.length > 1 && (
+        <div className="prereq-block">
+          <span className="prereq-label" id="store-plugin-version-choice">{t("store.install.chooseVersion")}</span>
+          <ul className="plain" role="radiogroup" aria-labelledby="store-plugin-version-choice">
+            {choices.map((c) => (
+              <li key={c.version}>
+                <Radio
+                  name="store-plugin-version-choice"
+                  value={c.version}
+                  checked={v?.version === c.version}
+                  onChange={() => setPicked(c.version)}
+                  label={t("store.install.versionOption", { version: c.version, channel: t(`store.channel.${c.channel}` as MessageKey) })}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!remove && <PermissionsAndNeeds version={v} needs={needs} />}
     </Dialog>
   );

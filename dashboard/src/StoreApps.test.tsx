@@ -315,4 +315,28 @@ describe("the apps of the Store (#774)", () => {
     const lastInstall = fn.mock.calls.filter(([u]) => String(u).startsWith("/api/store/apps/ntfy/install")).pop();
     expect(JSON.parse(String(lastInstall?.[1]?.body))).toMatchObject({ instance: "ntfy-kids" });
   });
+
+  it("prompts to choose between stable and a newer pre-release on install (#1413)", async () => {
+    const both: StoreApp = {
+      ...ntfy,
+      latest: "2.0.0-alpha.3",
+      versions: [
+        { version: "2.0.0-alpha.3", channel: "alpha", compatible: true, images: ["binwiederhier/ntfy@sha256:aaa"], permissions: ["network.lan"], yanked: false },
+        { version: "1.0.0", channel: "stable", compatible: true, images: ["binwiederhier/ntfy@sha256:bbb"], permissions: [], yanked: false },
+      ],
+    };
+    const fn = mock({ "GET /api/store": { body: catalog([both]) }, "POST /api/store/apps/ntfy/install": { body: { op: "app.install", app: "ntfy" } } });
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Install: ntfy" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Version to install")).toBeInTheDocument();
+    const alphaRadio = within(dialog).getByRole("radio", { name: "2.0.0-alpha.3 (alpha)" });
+    const stableRadio = within(dialog).getByRole("radio", { name: "1.0.0 (stable)" });
+    expect(stableRadio).toBeChecked();
+    await userEvent.click(alphaRadio);
+    expect(alphaRadio).toBeChecked();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Install ntfy" }));
+    const post = fn.mock.calls.find(([u]) => String(u) === "/api/store/apps/ntfy/install");
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ version: "2.0.0-alpha.3" });
+  });
 });

@@ -42,6 +42,7 @@ export function PluginCard({
 }) {
   const t = useT();
   const v = offered(p);
+  const badge = v ?? p.versions[0];
   const busy = working !== null;
   const mine = working?.id === p.id ? working.action : null;
   const blocked = !v ? p.versions.find((x) => !x.compatible && !x.yanked) : undefined;
@@ -63,7 +64,7 @@ export function PluginCard({
               <div className="catalog-sub">{v ? `v${v.version} · ${p.source}` : `${t("store.card.noVersion")} · ${p.source}`}</div>
             </div>
           </div>
-          {v && <Channel channel={v.channel} />}
+          {badge && <Channel channel={badge.channel} />}
         </div>
         {desc && <p className="catalog-desc">{desc}</p>}
       </div>

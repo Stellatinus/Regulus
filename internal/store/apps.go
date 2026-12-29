@@ -375,11 +375,10 @@ func CheckAppVersion(v IndexAppVersion, env Env) (ok bool, reason string) {
 	return true, ""
 }
 
-// AppsCatalogue turns an apps index into the apps of one source, for a hub that
-// follows channel. Every app is listed; a version the channel does not offer is
-// listed as not installable, with the reason. latest is the newest version that
-// is offered, compatible and not yanked.
-func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env) []AppJSON {
+// AppsCatalogue turns an apps index into the apps of one source. Every app and
+// version is listed regardless of channel (alpha, beta, stable); latest is the
+// newest version that is compatible and not yanked.
+func AppsCatalogue(ix AppsIndex, source string, _ update.Channel, env Env) []AppJSON {
 	out := []AppJSON{}
 	for _, a := range ix.Apps {
 		type item struct {
@@ -393,15 +392,6 @@ func AppsCatalogue(ix AppsIndex, source string, channel update.Channel, env Env)
 				continue
 			}
 			ok, why := CheckAppVersion(v, env)
-			// An app is always listed, whatever its channel: a version on a
-			// less stable channel than the hub follows is shown, with the
-			// reason it cannot be installed yet, and is never "latest".
-			if !channel.Offers(pv) {
-				ok = false
-				if why == "" {
-					why = fmt.Sprintf("it is a %s version and this hub follows the %s channel; choose the %s channel in Settings to install it", pv.Channel(), channel, pv.Channel())
-				}
-			}
 			dto := AppVersionJSON{
 				Version: v.Version, Channel: string(pv.Channel()), ReleasedAt: v.ReleasedAt,
 				Compatible: ok && !v.Yanked, IncompatibleReason: why, Yanked: v.Yanked,
@@ -576,17 +566,12 @@ func (s *Service) pickApp(ctx context.Context, id, version string) (AppArtifact,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.o.Now()
-	hub := s.o.HubChannel(ctx)
 	env := s.o.Env()
 	known := false
 	for _, src := range s.o.AppSources {
 		st := s.appState(ctx, src, now)
 		if !st.have || !now.Before(st.expires) {
 			continue
-		}
-		ch := hub
-		if src.Channel != "" {
-			ch = update.Channel(src.Channel)
 		}
 		for _, a := range st.apps.Apps {
 			if a.ID != id {
@@ -598,7 +583,7 @@ func (s *Service) pickApp(ctx context.Context, id, version string) (AppArtifact,
 			for i := range a.Versions {
 				v := a.Versions[i]
 				pv, err := update.ParseVersion(v.Version)
-				if err != nil || !ch.Offers(pv) {
+				if err != nil {
 					continue
 				}
 				if version != "" {

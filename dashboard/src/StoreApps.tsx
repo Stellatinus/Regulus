@@ -4,6 +4,7 @@ import { APPS_PERMISSION, appsErrorText } from "./apps";
 import { NAME_RE } from "./AppsShared";
 import { useLanguage, useT, type MessageKey } from "./i18n";
 import { Button, Dialog, Field, Hint, Input, Radio, StatusBadge, Text, CatalogIcon, Notice } from "./components";
+import { installChoices } from "./store/logic";
 
 // Over 300 lines on purpose: the app cards and the dialogs that install and update them
 // share the choice of server and the refusal texts.
@@ -55,8 +56,8 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
   const title = (a: StoreApp) => a.title[lang] || a.title.en || a.id;
   const serverLabel = (inst: StoreAppInstallation) => inst.name || (inst.hub ? t("store.apps.hubLabel") : inst.node);
 
-  const run = async (a: StoreApp, node: string, instance?: string) => {
-    const v = offeredApp(a);
+  const run = async (a: StoreApp, node: string, instance?: string, version?: string) => {
+    const v = (version ? a.versions.find((x) => x.version === version) : undefined) ?? offeredApp(a);
     if (!v) return;
     setWorking({ app: a, kind: "install" });
     setNotice(null);
@@ -125,6 +126,7 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
       <ul className="catalog-grid">
         {apps.map((a) => {
           const v = offeredApp(a);
+          const badge = v ?? a.versions[0];
           const blocked = !v ? a.versions.find((x) => !x.compatible && !x.yanked) : undefined;
           const cat = `store.apps.category.${a.category}` as MessageKey;
           const catText = t(cat);
@@ -149,7 +151,7 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
                       <div className="catalog-sub">{v ? `v${v.version} · ${a.source}` : `${t("store.apps.noVersion")} · ${a.source}`}</div>
                     </div>
                   </div>
-                  {v && <span className={`type-badge ${v.channel === "stable" ? "plugin" : "automation"}`}>{t(`store.channel.${v.channel}` as MessageKey)}</span>}
+                  {badge && <span className={`type-badge ${badge.channel === "stable" ? "plugin" : "automation"}`}>{t(`store.channel.${badge.channel}` as MessageKey)}</span>}
                 </div>
                 <p className="catalog-desc">{a.description[lang] || a.description.en}</p>
               </div>
@@ -206,10 +208,10 @@ export function StoreApps({ apps, appNodes, canInstall, onChanged }: { apps: Sto
             setConfirm(null);
             setInstanceCollision(null);
           }}
-          onConfirm={(node, instance) => {
+          onConfirm={(node, instance, version) => {
             const a = confirm;
             setConfirm(null);
-            void run(a, node, instance);
+            void run(a, node, instance, version);
           }}
         />
       )}
@@ -303,7 +305,7 @@ function AppConfirm({
   name: string;
   collision: { node: string; message: string } | null;
   onCancel: () => void;
-  onConfirm: (node: string, instance?: string) => void;
+  onConfirm: (node: string, instance?: string, version?: string) => void;
 }) {
   const t = useT();
   const rawTargets = useTargets();
@@ -316,13 +318,15 @@ function AppConfirm({
     }) ?? null;
   const [picked, setPicked] = useState<string | null>(collision ? (collision.node || "hub") : null);
   const [instance, setInstance] = useState(collision ? `${app.id}-2` : "");
+  const choices = installChoices(app.versions);
+  const [pickedVersion, setPickedVersion] = useState<string>(() => choices[0]?.version ?? "");
   const needsInstance = collision !== null;
   // A second instance goes to the server that refused the first name, never to another.
   const chosen = collision
     ? targets?.find((x) => x.id === (collision.node || "hub") && (!x.why || x.why === "store.apps.target.installed"))
     : (targets?.find((x) => x.id === picked && !x.why) ?? targets?.find((x) => !x.why));
   const instanceOK = !needsInstance || (NAME_RE.test(instance) && instance !== app.id);
-  const v = offeredApp(app);
+  const v = choices.length > 1 ? (choices.find((c) => c.version === pickedVersion) ?? choices[0]) : offeredApp(app);
   return (
     <Dialog
       title={t("store.apps.confirmTitle", { name, version: v?.version ?? "" })}
@@ -332,12 +336,30 @@ function AppConfirm({
       cancelLabel={t("store.confirmRemove.no")}
       submitLabel={t("store.confirmInstall.yes", { name })}
       submitDisabled={!chosen || !instanceOK}
-      onConfirm={() => chosen && onConfirm(chosen.node, needsInstance ? instance : undefined)}
+      onConfirm={() => chosen && onConfirm(chosen.node, needsInstance ? instance : undefined, v?.version)}
     >
       {collision && (
         <Notice kind="error" box role="alert">
           <p>{collision.message}</p>
         </Notice>
+      )}
+      {choices.length > 1 && (
+        <div className="prereq-block">
+          <span className="prereq-label" id="store-app-version-choice">{t("store.install.chooseVersion")}</span>
+          <ul className="plain" role="radiogroup" aria-labelledby="store-app-version-choice">
+            {choices.map((c) => (
+              <li key={c.version}>
+                <Radio
+                  name="store-app-version-choice"
+                  value={c.version}
+                  checked={v?.version === c.version}
+                  onChange={() => setPickedVersion(c.version)}
+                  label={t("store.install.versionOption", { version: c.version, channel: t(`store.channel.${c.channel}` as MessageKey) })}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {needsInstance && (
         <div className="prereq-block">
