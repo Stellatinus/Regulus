@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -489,14 +490,17 @@ func (r *termRig) secondUser(name string, role auth.Role) *api {
 // first heartbeat were stored under two locks, and between them the node read
 // as "too old for SSH".
 func TestAHeartbeatAndItsSSHReportAppearTogether(t *testing.T) {
-	for range 20 {
-		r := newTermRig(t, false)
-		end := time.Now().Add(150 * time.Millisecond)
-		for time.Now().Before(end) {
-			rep, connected, beat := r.h.agents.sshReport(r.id)
-			if connected && beat && !rep.Reported {
-				t.Fatal("a heartbeat was seen before its SSH report")
+	t.Parallel()
+	for i := range 20 {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			r := newTermRig(t, false)
+			end := time.Now().Add(150 * time.Millisecond)
+			for time.Now().Before(end) {
+				rep, connected, beat := r.h.agents.sshReport(r.id)
+				if connected && beat && !rep.Reported {
+					t.Fatal("a heartbeat was seen before its SSH report")
+				}
 			}
-		}
+		})
 	}
 }

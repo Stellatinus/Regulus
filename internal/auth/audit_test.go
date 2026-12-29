@@ -17,6 +17,7 @@ func auditCount(t *testing.T, s *Service, where string) int {
 }
 
 func TestFloodOfUnauthenticatedFailuresKeepsThePrivilegedHistory(t *testing.T) {
+	t.Parallel()
 	// The budget is lowered so the test does not insert 20,000 rows; the
 	// eviction is the same one the hub does with 5000.
 	old := maxUnauthenticatedAuditRows
@@ -64,6 +65,7 @@ func TestFloodOfUnauthenticatedFailuresKeepsThePrivilegedHistory(t *testing.T) {
 }
 
 func TestAuditIsPrunedByAgeNotByCount(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -90,6 +92,7 @@ func TestAuditIsPrunedByAgeNotByCount(t *testing.T) {
 }
 
 func TestRunPrunesWhenItStartsAndStopsWithItsContext(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -116,6 +119,7 @@ func TestRunPrunesWhenItStartsAndStopsWithItsContext(t *testing.T) {
 }
 
 func TestUnauthenticatedEvents(t *testing.T) {
+	t.Parallel()
 	for _, e := range []string{EventLoginFailed, "agent_enroll_failed"} {
 		if !IsUnauthenticatedEvent(e) {
 			t.Errorf("%s must share the small budget", e)

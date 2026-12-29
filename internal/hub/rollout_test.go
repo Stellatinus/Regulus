@@ -133,6 +133,7 @@ func waitRollout(t *testing.T, admin *api, state string) RolloutStatus {
 // The agent is behind, takes the release from the hub over its connection,
 // leaves a request for the installer, and comes back with the new version.
 func TestRolloutUpdatesAnAgentBehind(t *testing.T) {
+	t.Parallel()
 	h, rs := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -201,6 +202,7 @@ func TestRolloutUpdatesAnAgentBehind(t *testing.T) {
 // hub would otherwise refuse) is connected only to be updated, and the
 // rollout takes it straight to the hub's version from the dashboard (#212).
 func TestRolloutUpdatesAnAgentThatIsTooOld(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "was-off")
@@ -235,6 +237,7 @@ func TestRolloutUpdatesAnAgentThatIsTooOld(t *testing.T) {
 }
 
 func TestRolloutStopsAtTheFirstFailure(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	// Neither agent is set up to update itself.
@@ -263,6 +266,7 @@ func TestRolloutStopsAtTheFirstFailure(t *testing.T) {
 // is judged when returnTimeout ends: until then it could be a network blip
 // before the installer ran (#211).
 func TestRolloutNoticesAnAgentThatCameBackRolledBack(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	h.rollout.returnTimeout = time.Second
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -289,6 +293,7 @@ func TestRolloutNoticesAnAgentThatCameBackRolledBack(t *testing.T) {
 // fails the server at once with the helper's own reason, without waiting for
 // the return timeout (#337).
 func TestRolloutJudgesByTheHelpersResult(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	h.rollout.returnTimeout = time.Minute // a failure that waited for this would time the test out
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -323,6 +328,7 @@ func TestRolloutJudgesByTheHelpersResult(t *testing.T) {
 // the rollout fails the server within seconds, with the helper's message, and
 // not when the return timeout ends (#411).
 func TestRolloutJudgesAHelperThatRefusesWithoutARestart(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	h.agents.heartbeatInterval = 100 * time.Millisecond
 	h.rollout.returnTimeout = time.Minute // a failure that waited for this would time the test out
@@ -354,6 +360,7 @@ func TestRolloutJudgesAHelperThatRefusesWithoutARestart(t *testing.T) {
 // A refusal by the server's own update policy is not a failed installation
 // (#378): the rollout says so with a code of its own.
 func TestHelperVerdictSaysThePolicyRefused(t *testing.T) {
+	t.Parallel()
 	r := &agentv1.UpdateResult{Version: "9.9.9", Outcome: update.OutcomeFailed, Code: update.ApplyPolicyMajor, Message: "version 9.9.9 is a new major version"}
 	m := helperVerdict(AgentInfo{}, AgentInfo{UpdateResult: r}, "9.9.9")
 	if m.Code != CodeHelperPolicy || m.Args["version"] != "9.9.9" || m.Args["detail"] != r.Message {
@@ -364,6 +371,7 @@ func TestHelperVerdictSaysThePolicyRefused(t *testing.T) {
 // A result.json left by an earlier update, which the agent already reported
 // before the rollout started, is not a verdict on this one.
 func TestHelperVerdictIgnoresAStaleResult(t *testing.T) {
+	t.Parallel()
 	old := &agentv1.UpdateResult{Version: "9.9.9", Outcome: update.OutcomeRolledBack, Message: "earlier"}
 	now := &agentv1.UpdateResult{Version: "9.9.9", Outcome: update.OutcomeRolledBack, Message: "earlier"}
 	if m := helperVerdict(AgentInfo{UpdateResult: old}, AgentInfo{UpdateResult: now}, "9.9.9"); m.Text != "" {
@@ -381,6 +389,7 @@ func TestHelperVerdictIgnoresAStaleResult(t *testing.T) {
 }
 
 func TestRolloutGivesUpOnAnAgentThatDoesNotReturn(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	h.rollout.returnTimeout = 300 * time.Millisecond
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -396,6 +405,7 @@ func TestRolloutGivesUpOnAnAgentThatDoesNotReturn(t *testing.T) {
 }
 
 func TestRolloutRefusals(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	if rec := admin.do("POST", "/api/updates/rollout", map[string]any{}); rec.Code != http.StatusConflict {
@@ -423,6 +433,7 @@ func TestRolloutRefusals(t *testing.T) {
 }
 
 func TestRolloutNeedsAReleaseBuild(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "dev", staticSource{})
 	if _, err := h.StartRollout(t.Context(), "admin", RolloutOptions{}); err != ErrNotRelease {
 		t.Errorf("error = %v", err)
@@ -432,6 +443,7 @@ func TestRolloutNeedsAReleaseBuild(t *testing.T) {
 // An agent gets only the release the hub runs, its own build, and only while
 // connected: the cache is not a file server.
 func TestFetchUpdateServesOnlyWhatItShould(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -488,6 +500,7 @@ func TestFetchUpdateServesOnlyWhatItShould(t *testing.T) {
 }
 
 func TestAutomaticModeUpdatesTheServersInsideTheWindowOnly(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t, func(c *config.Config) { c.Updates.Apply = true })
 	creds := enrollNew(t, h, "web1")
 	runAgentVersion(t, h, creds, "9.8.1")
@@ -548,6 +561,7 @@ func awaitRequest(t *testing.T, dirs ...string) int {
 // new version and is then rolled back is not counted as updated, and the
 // rollout stops there.
 func TestRolloutDoesNotCountAnAgentRolledBackAfterConnecting(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	h.rollout.settle = 3 * time.Second
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -621,6 +635,7 @@ func TestRolloutDoesNotCountAnAgentRolledBackAfterConnecting(t *testing.T) {
 // not a failure: the agent that then comes back with the new version is
 // updated (#211).
 func TestRolloutWaitsOutAReconnectWithTheOldVersion(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -660,6 +675,7 @@ func TestRolloutWaitsOutAReconnectWithTheOldVersion(t *testing.T) {
 // rollout that was running is shown as stopped, and the servers it waited for
 // as unknown (#211).
 func TestRolloutStateSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	h, rs := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	runAgentVersion(t, h, enrollNew(t, h, "web1"), "9.8.1") // cannot update itself
@@ -723,6 +739,7 @@ func TestRolloutStateSurvivesARestart(t *testing.T) {
 
 // A successful rollout clears the memory of a failure.
 func TestRolloutSuccessClearsTheFailedTarget(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	h.setFailedTarget("9.9.9")
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -748,6 +765,7 @@ func TestRolloutSuccessClearsTheFailedTarget(t *testing.T) {
 // of servers says they are behind; no network call is involved. When a server
 // connects it becomes a candidate and stops waiting.
 func TestRolloutListsServersThatHaveNotReconnectedYet(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -783,6 +801,7 @@ func TestRolloutListsServersThatHaveNotReconnectedYet(t *testing.T) {
 
 // A server that is current is not waiting for an update.
 func TestRolloutDoesNotListACurrentServerAsWaiting(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t)
 	creds := enrollNew(t, h, "web1")
 	stop := runAgentVersion(t, h, creds, "9.9.9")
@@ -803,6 +822,7 @@ func TestRolloutDoesNotListACurrentServerAsWaiting(t *testing.T) {
 // the group; the status names how many; the audit log records the
 // confirmation (#487). Servers that would not change level are not asked about.
 func TestRolloutAsksBeforeLoweringTheLevelOfServers(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHubAt(t, "9.9.10-alpha.1")
 	admin := newAPI(t, h, auth.RoleAdmin)
 	runAgentVersion(t, h, enrollNew(t, h, "web1"), "9.9.8")          // stable: would be lowered
@@ -858,6 +878,7 @@ func TestRolloutAsksBeforeLoweringTheLevelOfServers(t *testing.T) {
 
 // The automatic mode leaves a server whose level the update would lower alone.
 func TestAutomaticRolloutNeverLowersALevel(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHubAt(t, "9.9.10-alpha.1", func(c *config.Config) { c.Updates.Apply = true })
 	runAgentVersion(t, h, enrollNew(t, h, "web1"), "9.9.8") // stable
 	waitFor(t, "the agent", func() bool { return len(h.Agents()) == 1 })
@@ -890,6 +911,7 @@ func candidateIDOf(t *testing.T, h *Hub, version string) string {
 // rollback the servers are offered the version the hub runs, not the one that
 // failed.
 func TestRolloutIsRefusedWhileTheHubIsBeingUpdated(t *testing.T) {
+	t.Parallel()
 	dataDir := t.TempDir()
 	h, _ := startRolloutHub(t, func(c *config.Config) { c.Updates.Apply = true; c.DataDir = dataDir })
 	admin := newAPI(t, h, auth.RoleAdmin)

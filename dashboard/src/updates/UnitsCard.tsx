@@ -39,7 +39,7 @@ export function unitFix(p: UnitProblem, version: string): { kind: "hostSync" | "
   const v = version || "VERSION";
   return {
     kind: "reinstall",
-    command: `curl -fsSLO ${REPO}/v${v}/install.sh && sh install.sh --version ${v} --role agent --hub HOST:PORT --token TOKEN --ca-fingerprint sha256:FINGERPRINT`,
+    command: `curl -fsSLO ${REPO}/v${v}/install.sh && sh install.sh --version ${v}`,
   };
 }
 

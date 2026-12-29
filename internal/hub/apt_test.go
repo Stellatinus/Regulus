@@ -253,6 +253,7 @@ func aptHub(t *testing.T) *Hub {
 }
 
 func TestAptStatusShowsWhatTheAgentReports(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -279,6 +280,7 @@ func TestAptStatusShowsWhatTheAgentReports(t *testing.T) {
 }
 
 func TestAptRefreshThenApplySecurityOneServerAtATime(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	c1, c2 := enrollNew(t, h, "web1"), enrollNew(t, h, "web2")
@@ -361,6 +363,7 @@ func TestAptRefreshThenApplySecurityOneServerAtATime(t *testing.T) {
 }
 
 func TestAptApplyStopsAtTheFirstFailure(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	c1, c2 := enrollNew(t, h, "web1"), enrollNew(t, h, "web2")
@@ -405,6 +408,7 @@ func TestAptApplyStopsAtTheFirstFailure(t *testing.T) {
 }
 
 func TestAptRefusals(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -436,6 +440,7 @@ func TestAptRefusals(t *testing.T) {
 }
 
 func TestAptServerThatCannotBeUpdated(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -482,6 +487,7 @@ func TestAptServerThatCannotBeUpdated(t *testing.T) {
 }
 
 func TestAptNeedsThePermissionToUpdate(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	operator := newAPI(t, h, auth.RoleOperator)
 	for _, r := range []struct{ method, path string }{{"GET", "/api/updates/apt"}, {"POST", "/api/updates/apt/refresh"}, {"POST", "/api/updates/apt/apply"}, {"POST", "/api/updates/apt/stop"}} {
@@ -492,6 +498,7 @@ func TestAptNeedsThePermissionToUpdate(t *testing.T) {
 }
 
 func TestSanitizeApt(t *testing.T) {
+	t.Parallel()
 	if sanitizeApt(nil) {
 		t.Error("nil is a state")
 	}
@@ -523,6 +530,7 @@ func TestSanitizeApt(t *testing.T) {
 // The maintenance window of the update settings is read for the apply: the page
 // is told whether it is open, and nothing is blocked either way.
 func TestAptStatusCarriesTheMaintenanceWindow(t *testing.T) {
+	t.Parallel()
 	h, _ := startRolloutHub(t, func(c *config.Config) { c.Updates.Apply = true })
 	admin := newAPI(t, h, auth.RoleAdmin)
 	if st := getApt(t, admin); st.Window != nil {

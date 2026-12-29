@@ -17,6 +17,7 @@ import (
 )
 
 func TestAppAPITokenHealthLogsNotificationsEventsAndRelay(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := storagetest.Open(t, t.TempDir())
 	tokens := apps.NewTokenStore(db, db)

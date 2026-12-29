@@ -18,10 +18,15 @@ type DoctorRunner interface {
 func (h *Hub) RunDoctor(ctx context.Context) doctor.Report {
 	cfg := h.cfg
 	o := h.hostOptions()
-	return doctor.Run(ctx, doctor.Options{
+	opts := doctor.Options{
 		Config:      &cfg,
 		HostOptions: &o,
-	})
+	}
+	if feats, err := h.Features(ctx); err == nil {
+		enabled := feats.Apps.Enabled
+		opts.AppsEnabled = &enabled
+	}
+	return doctor.Run(ctx, opts)
 }
 
 type doctorHandlers struct {

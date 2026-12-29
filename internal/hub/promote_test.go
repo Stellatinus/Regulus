@@ -16,6 +16,7 @@ import (
 )
 
 func TestPromoteManagerFlowAndSecurity(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	var applied []string
 	var audited []string
@@ -165,6 +166,7 @@ func TestPromoteManagerFlowAndSecurity(t *testing.T) {
 }
 
 func TestPromoteExpiryAndRateLimit(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	mgr := NewPromoteManager(PromoteHooks{
 		Now:       func() time.Time { return now },
@@ -197,6 +199,7 @@ func TestPromoteExpiryAndRateLimit(t *testing.T) {
 }
 
 func TestPromoteHTTPRequiresPermAndStepUp(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -236,6 +239,7 @@ func TestPromoteHTTPRequiresPermAndStepUp(t *testing.T) {
 
 // Without a role transition wired, nothing is stored, consumed or audited.
 func TestPromoteUnavailableFailsClosed(t *testing.T) {
+	t.Parallel()
 	var audited int
 	mgr := NewPromoteManager(PromoteHooks{
 		Audit: func(context.Context, string, string, string, string) { audited++ },

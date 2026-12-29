@@ -20,6 +20,7 @@ func seedAudit(t *testing.T, s *Service) {
 }
 
 func TestAuditFilterReachesEntriesBeyondThePage(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	seedAudit(t, s)
@@ -75,6 +76,7 @@ func TestAuditFilterReachesEntriesBeyondThePage(t *testing.T) {
 }
 
 func TestAuditFilterPagesWithBefore(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	for range 25 {
@@ -106,6 +108,7 @@ func TestAuditFilterPagesWithBefore(t *testing.T) {
 }
 
 func TestAuditEndpointFilters(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	seedAudit(t, s)
 	setup(t, s)
@@ -141,6 +144,7 @@ func TestAuditEndpointFilters(t *testing.T) {
 // The dashboard draws the groups with its own copy of the rules
 // (dashboard/src/auditGroups.ts). It must say what the hub filters by.
 func TestAuditGroupRulesEqualTheDashboardCopy(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile("../../dashboard/src/auditGroups.ts")
 	if err != nil {
 		t.Fatal(err)
@@ -171,6 +175,7 @@ func TestAuditGroupRulesEqualTheDashboardCopy(t *testing.T) {
 
 // Every event the hub names falls in the group the SQL filter gives it.
 func TestAuditGroupSQLAgreesWithAuditGroupOf(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	events := []string{"login_failed", "login", "password_changed", "reauthenticated", "reauthenticated_x", "setup", "setup_done",

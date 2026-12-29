@@ -25,6 +25,7 @@ import (
 // A switch made by the command line while the hub was stopped is written to
 // the audit log at the next start, once (#944).
 func TestDatabaseMoveByTheCommandIsRecordedAtTheNextStart(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	rec := dbmigrate.MoveRecord{From: "SQLite (regulus.db in /old)", To: "PostgreSQL (regulus@db:5432/regulus)",
 		Action: "switch", By: "regulus db migrate"}
@@ -47,6 +48,7 @@ func TestDatabaseMoveByTheCommandIsRecordedAtTheNextStart(t *testing.T) {
 }
 
 func TestMaintenanceGuardRefusesChangesOnly(t *testing.T) {
+	t.Parallel()
 	on := true
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	h := maintenanceGuard(func() bool { return on }, ok)
@@ -85,6 +87,7 @@ func TestMaintenanceGuardRefusesChangesOnly(t *testing.T) {
 // goes into maintenance, cannot come back during it, and reconnects by
 // itself when it ends.
 func TestAgentsReconnectAfterMaintenance(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	conn, err := h.AgentConn()
 	if err != nil {
@@ -127,6 +130,7 @@ func TestAgentsReconnectAfterMaintenance(t *testing.T) {
 // The checks refuse an unreachable target without putting the hub in
 // maintenance, and the API asks for the permission.
 func TestMigrationAPIRefusesAWrongTarget(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPIWith(t, h, auth.RoleAdmin)
 	bad := dbmigrate.Request{Target: dbmigrate.Target{Type: "postgres", Host: "127.0.0.1", Port: 1, Password: "hunter2", SSLMode: "disable"}}
@@ -189,6 +193,7 @@ func newAPIOnce(t *testing.T, h *Hub, role auth.Role) *api {
 // The whole move inside a running hub, to the other backend: maintenance,
 // copy, verification, the prepared switch, and the switch itself.
 func TestMigrationInARunningHub(t *testing.T) {
+	t.Parallel()
 	if !storagetest.Postgres() {
 		t.Skip("set " + storagetest.EnvURL + " to run")
 	}

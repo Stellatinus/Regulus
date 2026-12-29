@@ -14,6 +14,7 @@ import (
 // the backup, without new tokens: the CA, the secret key and the certificate
 // serials came back (#408).
 func TestRestoredHubKeepsItsUsersAndEnrolledAgents(t *testing.T) {
+	t.Parallel()
 	if storagetest.Postgres() {
 		t.Skip("the restore here is into a SQLite data directory (the backup package tests both backends)")
 	}

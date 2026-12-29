@@ -267,8 +267,8 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
             const it = locale === "it-IT";
             await signIn(page); // the sign-in form is in English: the language is chosen after it
             if (it) {
-              await page.evaluate(() => window.localStorage.setItem("regulus.language", "it"));
-              await page.reload();
+              await openSettings(page);
+              await page.getByLabel("Language", { exact: true }).selectOption("it");
               await page.getByRole("link", { name: "Nodi" }).waitFor();
             }
             const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -319,6 +319,12 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
             await page.getByRole("button", { name: it ? "Chiudi la finestra del nodo" : "Close the node window" }).click();
             await page.locator(".node-window").waitFor({ state: "detached" });
             assert.equal(await page.evaluate(() => [...document.body.children].filter((el) => el.hasAttribute("inert")).length), 0, "the page stayed inert");
+
+            if (it) {
+              await page.goto("/#/settings/appearance");
+              await page.getByLabel("Lingua", { exact: true }).selectOption("en");
+              await page.getByRole("link", { name: "Nodes" }).waitFor();
+            }
           },
           { viewport: phone.viewport, isMobile: true, hasTouch: true, locale: "en-US", colorScheme: scheme },
         ));
@@ -359,7 +365,7 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
         await page.getByLabel("Password").fill(PASSWORD);
         await page.getByRole("button", { name: "Accedi" }).click();
         await page.getByText("L'hub è occupato a verificare le password.").waitFor();
-        await page.getByRole("link", { name: "Nodi" }).waitFor({ timeout: 30000 });
+        await page.getByRole("link", { name: /^(Nodes|Nodi)$/ }).waitFor({ timeout: 30000 });
         assert.equal(calls, 2, "the page asked again once");
       },
       { locale: "en-US" },

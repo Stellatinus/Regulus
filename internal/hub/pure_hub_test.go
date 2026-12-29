@@ -55,6 +55,7 @@ func doJSONReq(t *testing.T, handler http.Handler, method, target string, body a
 }
 
 func TestPureHubEnforcementThroughRealRouter(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.PluginsDir = t.TempDir()

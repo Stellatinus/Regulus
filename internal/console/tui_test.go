@@ -566,6 +566,30 @@ func TestTurningRemoteAgentsOffFromTheConsole(t *testing.T) {
 	}
 }
 
+func TestTurningDashboardRemoteAgentsOffFromTheConsole(t *testing.T) {
+	file := copyConfig(t)
+	disabled := 0
+	m := New(Options{System: systemWith(":8443", "sha256:abcd"), ConfigFile: file, Unicode: true, Hooks: Hooks{
+		DisableAgents: func(_ context.Context, dataDir string) error {
+			if dataDir == "" {
+				t.Error("expected non-empty dataDir")
+			}
+			disabled++
+			return nil
+		},
+	}})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = settle(t, next.(Model), next.(Model).collect())
+	m = sendKey(t, m, rune1('5'), rune1('a'))
+	if m.confirm != "agents-off" {
+		t.Fatalf("confirm = %q, notice = %q", m.confirm, m.notice)
+	}
+	m = sendKey(t, m, rune1('y'))
+	if disabled != 1 || m.noticeIsErr || !strings.Contains(m.notice, "Remote agents are off") {
+		t.Errorf("disabled = %d, notice = %q, isErr = %v", disabled, m.notice, m.noticeIsErr)
+	}
+}
+
 func TestTurningRemoteAgentsOnFromTheConsole(t *testing.T) {
 	file := copyConfig(t)
 	restarted := 0
@@ -789,5 +813,74 @@ func TestJournalSourcesWithoutJournalctl(t *testing.T) {
 	}
 	if _, err := journalFollow(context.Background(), 10); !errors.Is(err, ErrNoJournal) {
 		t.Errorf("journalFollow: %v", err)
+	}
+}
+
+func TestUnprivilegedConfigDenied(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores file permissions")
+	}
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfgPath, []byte("listen: :8080\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(cfgPath, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(cfgPath, 0o600) })
+
+	sys := fakeSystem()
+	sys.ServiceState = func(context.Context) string { return "active" }
+	sys.Fetch = func(context.Context, string) (localstatus.Status, error) {
+		t.Fatal("must not dial fallback data/regulus.sock when config is denied")
+		return localstatus.Status{}, nil
+	}
+
+	m := New(Options{
+		System:     sys,
+		ConfigFile: cfgPath,
+		Version:    "v0.3.0",
+		Hooks:      Hooks{Restart: func(context.Context) error { return nil }},
+	})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m = settle(t, next.(Model), m.collect())
+
+	if !m.snap.ConfigDenied {
+		t.Fatal("expected ConfigDenied=true")
+	}
+	status := strings.Join(m.statusBody(), "\n")
+	if strings.Contains(status, "Connected agents (0)") || strings.Contains(status, T.NoAgents) {
+		t.Errorf("status must not show 0 connected agents when ConfigDenied:\n%s", status)
+	}
+	if !strings.Contains(status, T.NeedSudoAgents) {
+		t.Errorf("status must explain sudo requirement:\n%s", status)
+	}
+
+	settings := strings.Join(m.settingsBody(120), "\n")
+	if !strings.Contains(settings, T.SettingsNeedSudo) {
+		t.Errorf("settings must show SettingsNeedSudo:\n%s", settings)
+	}
+	m = sendKey(t, m, rune1('2'))
+	m = sendKey(t, m, tea.KeyMsg{Type: tea.KeyEnter})
+	if m.editing {
+		t.Error("must not enter edit mode when ConfigDenied")
+	}
+
+	health := strings.Join(m.healthBody(), "\n")
+	if strings.Contains(health, "does not exist") || strings.Contains(health, "is free") {
+		t.Errorf("health must not run false checks on fallback defaults:\n%s", health)
+	}
+	if !strings.Contains(health, T.HealthNeedSudo) {
+		t.Errorf("health must show HealthNeedSudo:\n%s", health)
+	}
+
+	actions := strings.Join(m.actionsBody(), "\n")
+	if !strings.Contains(actions, T.ActionsNeedSudo) {
+		t.Errorf("actions must show ActionsNeedSudo:\n%s", actions)
+	}
+	m = sendKey(t, m, rune1('r'))
+	if m.confirm != "" {
+		t.Error("must not confirm privileged action when ConfigDenied")
 	}
 }

@@ -15,6 +15,7 @@ import (
 // the dashboard's list of codes it translates (api.ts). A new code that misses
 // one of them fails here instead of showing English to an Italian reader.
 func TestEveryErrorCodeHasAText(t *testing.T) {
+	t.Parallel()
 	read := func(rel string) string {
 		b, err := os.ReadFile(filepath.Join("..", "..", "dashboard", "src", rel))
 		if err != nil {
@@ -58,6 +59,7 @@ func isOlderCode(string) bool { return false }
 // handlers and checks they are in the lists the test above covers: a code
 // written in place and forgotten in the list would have no text checked.
 func TestErrorCodesInSourceAreListed(t *testing.T) {
+	t.Parallel()
 	listed := map[string]bool{}
 	for _, c := range append(allErrorCodes(), auth.ErrorCodes()...) {
 		listed[c] = true

@@ -13,6 +13,7 @@ import (
 
 // The OpenAPI description must list exactly the endpoints the hub serves.
 func TestOpenAPIMatchesTheRoutes(t *testing.T) {
+	t.Parallel()
 	var spec struct {
 		OpenAPI string                               `yaml:"openapi"`
 		Paths   map[string]map[string]map[string]any `yaml:"paths"`
@@ -47,6 +48,7 @@ func TestOpenAPIMatchesTheRoutes(t *testing.T) {
 // Every operation carries its permission and token availability, so the file
 // cannot go stale and a reader knows what to call.
 func TestOpenAPIHasPermissionMetadata(t *testing.T) {
+	t.Parallel()
 	var spec struct {
 		Paths map[string]map[string]map[string]any `yaml:"paths"`
 	}
@@ -69,6 +71,7 @@ func TestOpenAPIHasPermissionMetadata(t *testing.T) {
 }
 
 func TestOpenAPIIsServed(t *testing.T) {
+	t.Parallel()
 	rec := get(t, NewHandler(Deps{UI: fstest.MapFS{}}), "/api/openapi.yaml")
 	if rec.Code != 200 || !strings.HasPrefix(rec.Body.String(), "openapi: 3.1.0") {
 		t.Fatalf("status = %d, body starts %.40q", rec.Code, rec.Body.String())

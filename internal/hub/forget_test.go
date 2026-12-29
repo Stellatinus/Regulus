@@ -39,6 +39,7 @@ func count(t *testing.T, h *Hub, query string, args ...any) int {
 // Only a revoked server can be forgotten, only with its name typed, and only by
 // who may manage servers (#652, SEC-4, SEC-10).
 func TestForgetNeedsARevokedServerAndItsTypedName(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -86,6 +87,7 @@ func TestForgetNeedsARevokedServerAndItsTypedName(t *testing.T) {
 }
 
 func TestForgetNeedsServersForgetPermission(t *testing.T) {
+	t.Parallel()
 	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
 		t.Run(string(role), func(t *testing.T) {
 			h := startRemoteHub(t)
@@ -98,6 +100,7 @@ func TestForgetNeedsServersForgetPermission(t *testing.T) {
 }
 
 func TestForgetNeedsARecentProofOfThePassword(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -126,6 +129,7 @@ func TestForgetNeedsARecentProofOfThePassword(t *testing.T) {
 // (#652, #148). The audit entries that name the server are not touched, and the
 // forget is itself audited, with no name.
 func TestForgetDeletesTheServerAndDetachesItsDisks(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	ctx := context.Background()
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -303,6 +307,7 @@ func auditText(entries []auth.AuditEntry) string {
 // A forgotten server's agent is refused like a revoked one, and its name can be
 // enrolled again: the list shows the new server only (#652).
 func TestAForgottenServerIsRefusedAndTheSameNameCanBeEnrolledAgain(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	old := enrollNew(t, h, "web1")
@@ -357,6 +362,7 @@ func TestAForgottenServerIsRefusedAndTheSameNameCanBeEnrolledAgain(t *testing.T)
 
 // A revoked server that is not forgotten stays archived: the default (#652).
 func TestARevokedServerStaysInTheListUntilItIsForgotten(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -371,6 +377,7 @@ func TestARevokedServerStaysInTheListUntilItIsForgotten(t *testing.T) {
 
 // A refusal is audited (SEC-4), with no typed text (SEC-12).
 func TestAForgetThatIsRefusedIsAudited(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")

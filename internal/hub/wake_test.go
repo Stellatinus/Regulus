@@ -38,6 +38,7 @@ func lanInventory(gateway, subnet, mac string) *agentv1.InventorySnapshot {
 // Only a shared network with the same gateway counts: not the private bridge
 // every container host has, and not the same addresses at another site.
 func TestSameNetwork(t *testing.T) {
+	t.Parallel()
 	target := networkOf(lanInventory("192.0.2.1", "192.0.2.0/24", "aa:bb:cc:dd:ee:01").Network, true)
 	if !slices.Equal(target.macs, []string{"aa:bb:cc:dd:ee:01"}) {
 		t.Fatalf("macs = %v", target.macs)
@@ -132,6 +133,7 @@ func auditHas(t *testing.T, h *Hub, event, detail string) bool {
 }
 
 func TestWakeThroughANeighbourAndItsOutcome(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	ctx := context.Background()
 	var mu sync.Mutex
@@ -194,6 +196,7 @@ func TestWakeThroughANeighbourAndItsOutcome(t *testing.T) {
 }
 
 func TestAFailedWakeLeavesTheNodeOff(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	offNode(t, h, "sleeper")
 	addNeighbour(t, h, "near", true, false)
@@ -206,6 +209,7 @@ func TestAFailedWakeLeavesTheNodeOff(t *testing.T) {
 
 // "Off" is in the database, not only in the memory of one hub (NODE-6).
 func TestOffSurvivesARestartOfTheHub(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	ctx := context.Background()
 	offNode(t, h, "sleeper")
@@ -230,6 +234,7 @@ func TestOffSurvivesARestartOfTheHub(t *testing.T) {
 }
 
 func TestConnectionStates(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	now := time.Now()
 	h.power.now = func() time.Time { return now }
@@ -275,6 +280,7 @@ func TestConnectionStates(t *testing.T) {
 // An agent whose certificate has expired is on and trying: the handshake
 // names it. A certificate of another CA names nobody.
 func TestExpiredAgentCertificateNamesTheServer(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	newCA := func() *pki.CA {
 		ca, err := pki.LoadOrCreate(t.TempDir(), now.Add(-2*pki.ClientValidity))
@@ -342,6 +348,7 @@ func TestExpiredAgentCertificateNamesTheServer(t *testing.T) {
 // The connection can end before the command's outcome is known: the stop
 // still ends when the node comes back.
 func TestAStopMarkedAfterTheNodeLeftEndsWhenItReturns(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	h.markPlanned(PowerRequest{Action: PowerShutdown, NodeID: "a", User: "admin"})
 	connectFake(t, h, "a")

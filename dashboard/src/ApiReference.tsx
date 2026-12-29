@@ -132,8 +132,7 @@ export function ApiReference() {
   }, []);
 
   return (
-    <Card as="section" headingId="api-reference-heading" title={t("account.apiReference.title")}>
-      <p>{t("account.apiReference.desc")}</p>
+    <Card as="section" variant="ruled" stack headingId="api-reference-heading" title={t("account.apiReference.title")} description={t("account.apiReference.desc")}>
       <Field label={t("account.apiReference.search")}>
         <Input value={query} onChange={(e) => setQuery(e.target.value)} />
       </Field>

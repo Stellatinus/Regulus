@@ -24,6 +24,7 @@ func recordDisks(t *testing.T, h *Hub, agent string, at time.Time, disks ...*age
 }
 
 func TestADiskKeepsItsIdentityWhenItMovesToAnotherServer(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
 
@@ -70,6 +71,7 @@ func TestADiskKeepsItsIdentityWhenItMovesToAnotherServer(t *testing.T) {
 }
 
 func TestADiskTheServerStopsReportingIsKeptAsNotPresent(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Now()
 	recordDisks(t, h, "a", t0, sata("sda", "Z1"), sata("sdb", "Z2"))
@@ -86,6 +88,7 @@ func TestADiskTheServerStopsReportingIsKeptAsNotPresent(t *testing.T) {
 }
 
 func TestADiskWithoutAnIdentifierIsTrackedOnItsServerOnly(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	vda := &agentv1.PhysicalDisk{Device: "vda", Model: "QEMU HARDDISK", Serial: "same", Virtual: true, Transport: "virtio"}
 	recordDisks(t, h, "vm1", time.Now(), vda)
@@ -108,6 +111,7 @@ func TestADiskWithoutAnIdentifierIsTrackedOnItsServerOnly(t *testing.T) {
 }
 
 func TestTwoDisksWithTheSameSerialAreFlagged(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordDisks(t, h, "a", time.Now(), sata("sda", "DUP"), sata("sdb", "DUP"), sata("sdc", "OK"))
 	disks, _ := h.AgentDisks(t.Context(), "a")
@@ -157,6 +161,7 @@ func TestOnlyTheMostRecentMovesAreKept(t *testing.T) {
 // The API says of every disk whether it is virtual, also one with a plausible
 // serial number that is still identified by it (#1211).
 func TestAgentDisksExposeTheVirtualFlag(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	vmware := &agentv1.PhysicalDisk{Device: "sdb", Vendor: "VMware", Model: "Virtual disk", Wwn: "6000c29f1a2b3c4d5e6f708192a3b4c5", WwnKind: "wwn", Virtual: true}
 	recordDisks(t, h, "a", time.Now(), sata("sda", "Z1"), vmware)
@@ -179,6 +184,7 @@ func TestAgentDisksExposeTheVirtualFlag(t *testing.T) {
 }
 
 func TestDisksAreOnlyShownWithInventoryRead(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordDisks(t, h, "a", time.Now(), sata("sda", "SECRET-SERIAL"))
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -210,6 +216,7 @@ func TestDisksAreOnlyShownWithInventoryRead(t *testing.T) {
 }
 
 func TestAViewerDoesNotSeeSerialNumbers(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordDisks(t, h, "a", time.Now(), sata("sda", "SECRET-SERIAL"))
 	viewer := newAPI(t, h, auth.RoleViewer)
@@ -228,6 +235,7 @@ func TestAViewerDoesNotSeeSerialNumbers(t *testing.T) {
 // A report with disks is cut to a limit and its texts are cleaned, and the
 // physical disks do not stay in the metrics history.
 func TestPhysicalDisksAreSanitizedAndNotKeptInTheHistory(t *testing.T) {
+	t.Parallel()
 	r := &agentv1.MetricsReport{DiskIdentityVersion: 1}
 	for i := 0; i < maxDisksPerAgent+5; i++ {
 		r.PhysicalDisks = append(r.PhysicalDisks, &agentv1.PhysicalDisk{Device: "sd\x00a", Serial: strings.Repeat("S", maxTextBytes+10)})
@@ -243,6 +251,7 @@ func TestPhysicalDisksAreSanitizedAndNotKeptInTheHistory(t *testing.T) {
 // A report that carries physical disks over the stream ends up in the disks
 // table, and the disks are not part of the report kept in the history.
 func TestPhysicalDisksOfAReportAreStoredAndLeftOutOfTheHistory(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 	report := func() *agentv1.AgentMessage {
@@ -282,6 +291,7 @@ func connectFake(t *testing.T, h *Hub, id string) *session {
 }
 
 func TestTheSameDiskFromTwoConnectedServersIsAConflictNotMoves(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC)
 	a, b := connectFake(t, h, "server-a"), connectFake(t, h, "server-b")
@@ -334,6 +344,7 @@ func TestTheSameDiskFromTwoConnectedServersIsAConflictNotMoves(t *testing.T) {
 }
 
 func TestAConflictEndsWhenTheOtherServerStopsReportingOrGoesAway(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Now()
 	connectFake(t, h, "a")

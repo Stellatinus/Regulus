@@ -52,6 +52,7 @@ func (f *appAPIFixture) post(endpoint, body string) *httptest.ResponseRecorder {
 func jsonString(s string) string { b, _ := json.Marshal(s); return string(b) }
 
 func TestRelayAppCallRefusesTheTokenOfAnotherNode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := startRemoteHub(t)
 	mine := enrollNew(t, h, "mine")
@@ -80,6 +81,7 @@ func TestRelayAppCallRefusesTheTokenOfAnotherNode(t *testing.T) {
 }
 
 func TestAppTokensGoWithTheNode(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "web")
@@ -117,6 +119,7 @@ func TestAppTokensGoWithTheNode(t *testing.T) {
 }
 
 func TestAppAPIRefusesPlainHTTPFromOutside(t *testing.T) {
+	t.Parallel()
 	f := newAppAPIFixture(t)
 	call := func(target, remote string) int {
 		r := httptest.NewRequest(http.MethodPost, target, strings.NewReader(`{"status":"ok"}`))
@@ -139,6 +142,7 @@ func TestAppAPIRefusesPlainHTTPFromOutside(t *testing.T) {
 }
 
 func TestAppAPINotificationWithoutSinkIsNotAccepted(t *testing.T) {
+	t.Parallel()
 	f := newAppAPIFixture(t)
 	w := f.post("notifications", `{"title":"a","body":"b"}`)
 	if w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "accepted") {
@@ -147,6 +151,7 @@ func TestAppAPINotificationWithoutSinkIsNotAccepted(t *testing.T) {
 }
 
 func TestAppAPIBounds(t *testing.T) {
+	t.Parallel()
 	f := newAppAPIFixture(t)
 	var got []AppNotification
 	f.state.onNotify = func(_ context.Context, n AppNotification) error { got = append(got, n); return nil }
@@ -241,6 +246,7 @@ func TestAppAPIBounds(t *testing.T) {
 }
 
 func TestAppAPIStateIsPurgedAndIdleRatesExpire(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	f := newAppAPIFixture(t)
 	id := apps.AppIdentity{AppID: "ntfy", NodeID: "node-a"}

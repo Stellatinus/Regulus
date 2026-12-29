@@ -73,6 +73,7 @@ const wantInstall = "curl -fsSLO https://github.com/Stellatinus/Regulus/releases
 // A hub whose units differ keeps one alert, with the same command, through a
 // reload of the page and a restart of the hub (#691).
 func TestTheAlertOfUnitsLeftBehindSurvivesReloadAndRestart(t *testing.T) {
+	t.Parallel()
 	cfg := unitsHubConfig(t)
 	host, pkg := behindHost(t)
 	ctx := context.Background()
@@ -159,6 +160,7 @@ func TestTheAlertOfUnitsLeftBehindSurvivesReloadAndRestart(t *testing.T) {
 // Seeing and dismissing the alert needs core.update; a dismissal is that
 // administrator's only, and leaves the text in the log (#690, #691).
 func TestTheAlertOfUnitsLeftBehindByPermissionAndDismiss(t *testing.T) {
+	t.Parallel()
 	cfg := unitsHubConfig(t)
 	host, _ := behindHost(t)
 	ctx := context.Background()
@@ -221,9 +223,10 @@ func TestTheAlertOfUnitsLeftBehindByPermissionAndDismiss(t *testing.T) {
 // An agent's units are alerted with its commands; only units this hub knows
 // are named, and a silent or offline agent keeps its alert.
 func TestUnitsBehindOfAnAgent(t *testing.T) {
+	t.Parallel()
 	info := AgentInfo{ID: "web1", Version: "1.2.3", Units: &UnitsReport{Managed: true, Items: []UnitItem{
-		{ID: "unit:regulus-agent.service", Kind: "unit", Name: "regulus-agent.service", Status: "differs"},
-		{ID: "unit:regulus-agent-apt.path", Kind: "unit", Name: "regulus-agent-apt.path", Status: "missing", Fixable: true},
+		{ID: "unit:regulus-agent.service", Kind: "unit", Name: "regulus-agent.service", Status: "differs", Fixable: true},
+		{ID: "unit:regulus-agent-apt.path", Kind: "unit", Name: "regulus-agent-apt.path", Status: "missing"},
 		{ID: "unit:regulus-agent-power.path", Kind: "unit", Name: "regulus-agent-power.path", Status: "inactive"},
 		{ID: "unit:x", Kind: "unit", Name: "x.service; rm -rf /", Status: "missing"},
 	}}}
@@ -231,8 +234,11 @@ func TestUnitsBehindOfAnAgent(t *testing.T) {
 	if !known || got.AgentID != "web1" || got.Units != "regulus-agent-apt.path, regulus-agent.service" {
 		t.Fatalf("check = %+v, %v", got, known)
 	}
-	if !strings.Contains(got.Command, "sudo regulus host-sync\n") || !strings.Contains(got.Command, "--version 1.2.3 --role agent --hub HOST:PORT --token TOKEN") {
+	if !strings.Contains(got.Command, "sudo regulus host-sync\n") || !strings.Contains(got.Command, "--version 1.2.3") {
 		t.Errorf("command = %q", got.Command)
+	}
+	if strings.Contains(got.Command, "HOST:PORT") || strings.Contains(got.Command, "--role agent") {
+		t.Errorf("command must not emit re-enroll placeholders: %q", got.Command)
 	}
 	info.Version = "1.0.0; reboot"
 	if got, _ := agentUnitsCheck(info, "web1"); strings.Contains(got.Command, "reboot") {

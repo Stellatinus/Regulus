@@ -50,6 +50,7 @@ func getAgents(t *testing.T, src AgentSource) []agentJSON {
 }
 
 func TestAgentsEndpointEmptyIsAnArray(t *testing.T) {
+	t.Parallel()
 	for name, src := range map[string]AgentSource{"nil source": nil, "no agents": fakeSource{}} {
 		rec := get(t, NewHandler(Deps{UI: fstest.MapFS{}, Agents: src}), "/api/agents")
 		if got := rec.Body.String(); got != "[]\n" {
@@ -59,6 +60,7 @@ func TestAgentsEndpointEmptyIsAnArray(t *testing.T) {
 }
 
 func TestAgentsEndpointFields(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	src := fakeSource{staleAfter: time.Minute, agents: []AgentInfo{{
 		ID:      "a1",
@@ -95,6 +97,7 @@ func TestAgentsEndpointFields(t *testing.T) {
 // An agent that cannot read part of the machine says so, and the API passes
 // it on, so that the dashboard shows "not available" instead of zeros (#230).
 func TestAgentsEndpointLimitedAgent(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	report := &agentv1.MetricsReport{
 		CollectedAt: timestamppb.New(now), Collector: "basic",
@@ -125,6 +128,7 @@ func TestAgentsEndpointLimitedAgent(t *testing.T) {
 // An agent from before #230 sent 0 for a CPU it could not read: its version is
 // known from the Hello, so the report marks CPU unavailable (#1061).
 func TestCPUOfAgentBefore230IsUnknown(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		version string
 		unknown bool
@@ -144,6 +148,7 @@ func TestCPUOfAgentBefore230IsUnknown(t *testing.T) {
 }
 
 func TestAgentsEndpointStatus(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	src := fakeSource{staleAfter: time.Minute, agents: []AgentInfo{
 		{ID: "fresh", ConnectedAt: now.Add(-time.Hour), LastHeartbeat: now.Add(-time.Second)},
@@ -165,6 +170,7 @@ func TestAgentsEndpointStatus(t *testing.T) {
 }
 
 func TestAgentsEndpointListsBuiltinAgent(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 	waitFor(t, "built-in agent heartbeat", func() bool {
 		agents := h.Agents()
@@ -184,6 +190,7 @@ func TestAgentsEndpointListsBuiltinAgent(t *testing.T) {
 }
 
 func TestAgentsHaveTheirRole(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	src := fakeSource{staleAfter: time.Minute, agents: []AgentInfo{
 		{ID: BuiltinAgentID, ConnectedAt: now},
@@ -202,6 +209,7 @@ func TestAgentsHaveTheirRole(t *testing.T) {
 }
 
 func TestAPIRequiresLogin(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 	handler := NewHandler(Deps{UI: fstest.MapFS{"index.html": {Data: []byte("<div id=\"root\"></div>")}}, Agents: h, Layouts: h, Auth: h.auth})
 

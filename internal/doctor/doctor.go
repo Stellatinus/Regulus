@@ -50,6 +50,7 @@ type Report struct {
 type Options struct {
 	ConfigPath   string
 	Config       *config.Config
+	AppsEnabled  *bool
 	HostOptions  *hostsync.Options
 	SocketPath   string
 	DockerRunner apps.Runner
@@ -99,7 +100,7 @@ func Run(ctx context.Context, opts Options) Report {
 	checks = append(checks, checkUnits(ctx, hostOpts, isHub, isAgent))
 	checks = append(checks, checkRootHelper(ctx, opts))
 	checks = append(checks, checkPermissions(cfg)...)
-	checks = append(checks, checkDocker(ctx, opts))
+	checks = append(checks, checkDocker(ctx, cfg, opts))
 	checks = append(checks, checkDatabase(ctx, cfg, opts))
 	checks = append(checks, checkPKIAndClock(cfg, now()))
 	checks = append(checks, checkDiskSpace(cfg, opts)...)
@@ -340,7 +341,17 @@ func checkDirWritable(id, dir, remediation string) CheckResult {
 	}
 }
 
-func checkDocker(ctx context.Context, opts Options) CheckResult {
+func isAppsEnabled(cfg *config.Config, opts Options) bool {
+	if opts.AppsEnabled != nil {
+		return *opts.AppsEnabled
+	}
+	if cfg != nil && cfg.Features.Apps != nil {
+		return *cfg.Features.Apps
+	}
+	return false
+}
+
+func checkDocker(ctx context.Context, cfg *config.Config, opts Options) CheckResult {
 	runner := opts.DockerRunner
 	if runner == nil {
 		runner = apps.ExecRunner{}
@@ -355,11 +366,20 @@ func checkDocker(ctx context.Context, opts Options) CheckResult {
 	rt.Checked = true
 	rt.Finish()
 	if !rt.Installed {
+		if !isAppsEnabled(cfg, opts) {
+			return CheckResult{
+				ID:       "docker",
+				Category: "docker",
+				Status:   StatusPass,
+				Summary:  "Docker is not installed (apps not enabled)",
+				Detail:   "optional; required only when Apps is enabled",
+			}
+		}
 		return CheckResult{
 			ID:          "docker",
 			Category:    "docker",
 			Status:      StatusWarn,
-			Summary:     "Docker is not installed (apps disabled)",
+			Summary:     "Docker is not installed (apps enabled)",
 			Remediation: "sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2",
 		}
 	}

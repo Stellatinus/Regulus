@@ -19,6 +19,7 @@ import (
 )
 
 func TestAutomationsAPI(t *testing.T) {
+	t.Parallel()
 	db := storagetest.Open(t, t.TempDir())
 	store := automation.NewStore(db, db)
 	h := NewHandler(Deps{Automations: store})
@@ -93,6 +94,7 @@ func automationsAs(t *testing.T, h *Hub, role auth.Role) *api {
 }
 
 func TestAutomationsCreateUpdateAndAudit(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := automationsAs(t, h, auth.RoleAdmin)
 	want := func(rec *httptest.ResponseRecorder, status int) {
@@ -131,6 +133,7 @@ func TestAutomationsCreateUpdateAndAudit(t *testing.T) {
 }
 
 func TestAutomationsReadAndManageRoles(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := automationsAs(t, h, auth.RoleAdmin)
 	users, err := h.auth.Users(context.Background())
@@ -189,6 +192,7 @@ func TestAutomationsReadAndManageRoles(t *testing.T) {
 }
 
 func TestAutomationsRuntimeEnableDryRunAndRuns(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 
 	admin := automationsAs(t, h, auth.RoleAdmin)
@@ -233,6 +237,7 @@ func TestAutomationsRuntimeEnableDryRunAndRuns(t *testing.T) {
 }
 
 func TestAutomationEnableChecks(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := automationsAs(t, h, auth.RoleAdmin)
 	handler := func(a *api) *api {
@@ -278,6 +283,7 @@ func TestAutomationEnableChecks(t *testing.T) {
 }
 
 func TestCheckAppUpdateEventsFiresAutomation(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	sess := connectProtection(h.agents, "node-1")
 	h.agents.mu.Lock()

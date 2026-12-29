@@ -9,6 +9,7 @@ import (
 )
 
 func TestSecurityHeaders(t *testing.T) {
+	t.Parallel()
 	ui := fstest.MapFS{"index.html": {Data: []byte("<h1>Regulus</h1>")}}
 	h := NewHandler(Deps{UI: ui})
 	for _, path := range []string{"/", "/healthz", "/api/database", "/api/agents", "/api/auth/me", "/no/such/file"} {
@@ -38,6 +39,7 @@ func TestSecurityHeaders(t *testing.T) {
 }
 
 func TestStrictTransportSecurityOnlyOverHTTPS(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(Deps{UI: fstest.MapFS{"index.html": {Data: []byte("x")}}})
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.Header.Set("X-Forwarded-Proto", "https")

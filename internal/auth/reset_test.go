@@ -15,6 +15,7 @@ import (
 const resetPassword = "a brand new password"
 
 func TestAdminResetsAUser(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -60,6 +61,7 @@ func TestAdminResetsAUser(t *testing.T) {
 }
 
 func TestResetTokenRules(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -108,6 +110,7 @@ func TestResetTokenRules(t *testing.T) {
 }
 
 func TestDeletingAnAccountDropsItsReset(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -122,6 +125,7 @@ func TestDeletingAnAccountDropsItsReset(t *testing.T) {
 }
 
 func TestGuessingResetTokensIsRateLimited(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -142,6 +146,7 @@ func TestGuessingResetTokensIsRateLimited(t *testing.T) {
 }
 
 func TestResetsAreAudited(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -163,6 +168,7 @@ func TestResetsAreAudited(t *testing.T) {
 }
 
 func TestHTTPReset(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	admin, _ := setup(t, s)
@@ -217,6 +223,7 @@ func TestHTTPReset(t *testing.T) {
 func quietLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 func TestRecoverAdmin(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, session := setup(t, s)
@@ -246,6 +253,7 @@ func TestRecoverAdmin(t *testing.T) {
 }
 
 func TestRecoverAdminChoosesTheAccount(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 
 	// No accounts: the setup token is the way in.
@@ -287,6 +295,7 @@ func TestRecoverAdminChoosesTheAccount(t *testing.T) {
 }
 
 func TestAdminCannotMakeAResetLinkForTheirOwnAccount(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, session := setup(t, s)

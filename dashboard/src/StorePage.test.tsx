@@ -830,4 +830,21 @@ describe("offered", () => {
     expect(hasUpdate(p)).toBe(false);
     expect(offered({ ...p, versions: [{ ...p.versions[1]!, yanked: true }] })).toBeUndefined();
   });
+
+  it("renders V4 Store sections including Automations and filters by section (#1423)", async () => {
+    const u = userEvent.setup();
+    mock({ "GET /api/store": { body: catalog } });
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Regulus Core Plugins" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Automations & Ready Templates" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No automation templates from the store yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Automations designer" })).toHaveAttribute("href", "#/automations");
+
+    await u.click(screen.getByRole("button", { name: "Automations" }));
+    expect(screen.queryByRole("heading", { name: "Regulus Core Plugins" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Automations & Ready Templates" })).toBeInTheDocument();
+
+    await u.click(screen.getByRole("button", { name: "All sections" }));
+    expect(screen.getByRole("heading", { name: "Regulus Core Plugins" })).toBeInTheDocument();
+  });
 });

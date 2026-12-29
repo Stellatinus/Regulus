@@ -35,6 +35,7 @@ func testTOTPCodeAt(t *testing.T, secretB32 string, at time.Time) string {
 }
 
 func TestOOBThreatTableAndFlow(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := startRemoteHub(t)
 
@@ -168,6 +169,7 @@ func TestOOBThreatTableAndFlow(t *testing.T) {
 
 // Without a transport and command execution wired, nothing is linked or kept.
 func TestOOBUnavailableFailsClosed(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	api := newAPI(t, h, auth.RoleAdmin)
 	// The manager the hub itself builds is wired: GET returns 200, state changes ask for step-up.

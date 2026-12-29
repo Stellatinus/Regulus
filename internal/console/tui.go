@@ -59,6 +59,9 @@ type Hooks struct {
 	// printed; nil leaves the switch to an administrator.
 	DBMove   DBMoveClient
 	DBSwitch func(ctx context.Context) (string, error)
+	// DisableAgents turns off remote agents when enabled from the dashboard
+	// (OriginDashboard) over the hub's local socket (#1441).
+	DisableAgents func(ctx context.Context, dataDir string) error
 }
 
 // Options configures the console.
@@ -413,7 +416,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgdown":
 		return m.move(10)
 	case "enter":
-		if m.tab == tabSettings && m.loaded && len(m.snap.Settings) > 0 {
+		if m.tab == tabSettings && m.loaded && !m.snap.ConfigDenied && len(m.snap.Settings) > 0 {
 			return m.startEdit()
 		}
 		if m.tab == tabActions && m.loaded {
@@ -486,10 +489,21 @@ func (m Model) answer(k string) (tea.Model, tea.Cmd) {
 		}
 	case "agents", "agents-off":
 		// On writes the port, off empties the setting; both restart the hub,
-		// which reads agent_listen only at start.
+		// which reads agent_listen only at start. When turned on from the
+		// dashboard (OriginDashboard), DisableAgents turns it off immediately
+		// over the local socket without restarting (#1441).
 		kind, value, msg := what, remoteAgentsListen, T.MsgTurningOn
 		if kind == "agents-off" {
 			value, msg = "", T.MsgTurningOff
+			if m.agentListenOrigin() == config.OriginDashboard && hooks.DisableAgents != nil {
+				dataDir := m.snap.DataDir
+				m.say(msg, false)
+				return m, func() tea.Msg {
+					ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+					defer cancel()
+					return opMsg{kind: kind, err: hooks.DisableAgents(ctx, dataDir)}
+				}
+			}
 		}
 		file := m.snap.ConfigFile
 		m.say(msg, false)
@@ -814,6 +828,21 @@ func kv(k, v string) string {
 func (m Model) statusBody() []string {
 	s := m.snap
 	var out []string
+	if s.ConfigDenied {
+		out = append(out, kv(T.Hub, warnStyle.Render(T.AgentRoleUnknown)+mutedStyle.Render("  ("+T.Service+": "+stateWord(s.Service)+")")))
+		out = append(out, kv(T.Version, s.Version))
+		out = append(out, kv(T.Dashboard, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.AgentPort, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.BuiltinAgent, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.DataDir, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.ConfigFile, orDash(s.ConfigFile, T.None)))
+		if s.Problem != "" {
+			out = append(out, kv(T.Problem, badStyle.Render(s.Problem)))
+		}
+		out = append(out, "", " "+headStyle.Render(T.Agents))
+		out = append(out, "   "+warnStyle.Render(T.NeedSudoAgents))
+		return out
+	}
 	hub := T.Stopped
 	if s.Running {
 		hub = T.Running
@@ -906,6 +935,10 @@ func (m Model) pluginsBody() []string {
 }
 
 func (m Model) settingsBody(w int) []string {
+	if m.snap.ConfigDenied {
+		_ = w
+		return []string{" " + warnStyle.Render(T.SettingsNeedSudo)}
+	}
 	entries := m.snap.Settings
 	hdr := T.SettingHeader
 	out := []string{" " + mutedStyle.Render(fmt.Sprintf("  %-22s %-26s %s", hdr[0], hdr[1], hdr[2]))}
@@ -1072,7 +1105,15 @@ func (m Model) actions() []action {
 	if m.opt.Hooks.DBMove == nil {
 		move.why = T.WhyDBMove
 	}
-	return append(acts, move)
+	acts = append(acts, move)
+	if m.snap.ConfigDenied {
+		for i := range acts {
+			if acts[i].why == "" {
+				acts[i].why = T.WhySudo
+			}
+		}
+	}
+	return acts
 }
 
 // sshOffered reports whether the SSH access action is shown: the command gave
@@ -1092,22 +1133,29 @@ func (m Model) sshBlocker() string {
 // agentsOn reports whether remote agents are on, so the action turns them off.
 func (m Model) agentsOn() bool { return m.loaded && m.snap.AgentListen != "" }
 
+func (m Model) agentListenOrigin() string {
+	for _, e := range m.snap.Settings {
+		if e.Key == "agent_listen" {
+			return e.Origin
+		}
+	}
+	return config.OriginDefault
+}
+
 // agentsBlocker says why remote agents cannot be turned on or off from here,
 // or "" when they can.
 func (m Model) agentsBlocker() string {
 	switch {
 	case !m.loaded:
 		return T.Loading
-	case m.snap.ConfigFile == "":
+	case m.snap.ConfigFile == "" && (!m.agentsOn() || m.agentListenOrigin() != config.OriginDashboard || m.opt.Hooks.DisableAgents == nil):
 		return T.WhyNoConfig
 	}
 	for _, e := range m.snap.Settings {
 		if e.Key == "agent_listen" && e.Origin == config.OriginEnv {
 			return fmt.Sprintf(T.WhyEnvAgents, e.Env)
 		}
-		// Turned on from the dashboard: the address is in the hub's database,
-		// and emptying the file would not turn it off.
-		if e.Key == "agent_listen" && e.Origin == config.OriginDashboard && m.agentsOn() {
+		if e.Key == "agent_listen" && e.Origin == config.OriginDashboard && m.agentsOn() && m.opt.Hooks.DisableAgents == nil {
 			return T.WhyDashboardAgents
 		}
 	}
@@ -1116,6 +1164,10 @@ func (m Model) agentsBlocker() string {
 
 // ask asks to confirm the action with key k, or says why it cannot run.
 func (m Model) ask(k string) (tea.Model, tea.Cmd) {
+	if m.snap.ConfigDenied {
+		m.say(T.ActionsNeedSudo, true)
+		return m, nil
+	}
 	switch k {
 	case "r":
 		m.confirm = "restart"
@@ -1155,6 +1207,9 @@ func (m Model) ask(k string) (tea.Model, tea.Cmd) {
 
 func (m Model) actionsBody() []string {
 	out := []string{" " + mutedStyle.Render(T.ActionsIntro), ""}
+	if m.snap.ConfigDenied {
+		out = append(out, " "+warnStyle.Render(T.ActionsNeedSudo), "")
+	}
 	for i, a := range m.actions() {
 		marker := "  "
 		title := fmt.Sprintf("%s  %s", a.key, a.title)

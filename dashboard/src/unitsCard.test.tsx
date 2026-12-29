@@ -103,9 +103,13 @@ describe("what the units of an agent say", () => {
     const re = unitFix(differs, "0.8.0");
     expect(re.kind).toBe("reinstall");
     expect(re.command).toContain("releases/download/v0.8.0/install.sh");
-    expect(re.command).toContain("--version 0.8.0 --role agent");
+    expect(re.command).toContain("--version 0.8.0");
+    expect(re.command).not.toContain("--role agent");
+    expect(re.command).not.toContain("HOST:PORT");
     // A missing unit that host-sync does not write needs the installer too.
     expect(unitFix({ ...differs, status: "missing" }, "0.8.0").kind).toBe("reinstall");
+    // A differing unit marked fixable uses host-sync.
+    expect(unitFix({ ...differs, fixable: true }, "0.8.0")).toEqual({ kind: "hostSync", command: "sudo regulus host-sync" });
   });
 
   it("lists each unit that is not ok with what needs it and the command", () => {
@@ -117,7 +121,7 @@ describe("what the units of an agent say", () => {
     expect(card.getByText(/differs from the one this version ships\. Needed for: the agent itself\./)).toBeInTheDocument();
     expect(card.getByText("sudo regulus host-sync")).toBeInTheDocument();
     expect(card.getByText("sudo systemctl enable --now regulus-agent-apt.path")).toBeInTheDocument();
-    expect(card.getByText(/install\.sh --version 0\.8\.0 --role agent/)).toBeInTheDocument();
+    expect(card.getByText(/install\.sh --version 0\.8\.0$/)).toBeInTheDocument();
     // Only the unit a repair can create gets the button.
     expect(card.getAllByRole("button")).toHaveLength(1);
     expect(card.getByRole("button", { name: "Repair regulus-agent-apps.path" })).toBeInTheDocument();

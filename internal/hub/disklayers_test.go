@@ -7,6 +7,7 @@ import (
 )
 
 func TestBuildDiskLayersJSONLinksKeysAndComputesHonestFreeSpace(t *testing.T) {
+	t.Parallel()
 	disks := []DiskRecord{
 		{Key: "wwn:1111", Device: "sda", Identifiable: true, Present: true, SizeBytes: 1000},
 		{Key: "wwn:2222", Device: "sdb", Identifiable: true, Present: true, SizeBytes: 2000},

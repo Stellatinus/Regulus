@@ -13,6 +13,7 @@ import (
 )
 
 func TestReplicationInitialSnapshotIncrementalResyncChecksumsAndRestarts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	active := startRemoteHub(t)
 	standbyDB := storagetest.Open(t, t.TempDir())

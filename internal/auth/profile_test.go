@@ -37,6 +37,7 @@ func jpegOf(t *testing.T, w, h int) []byte {
 }
 
 func TestProfileOfOneself(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -94,6 +95,7 @@ func TestProfileOfOneself(t *testing.T) {
 }
 
 func TestProfileOfAnotherNeedsTheRight(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -117,6 +119,7 @@ func TestProfileOfAnotherNeedsTheRight(t *testing.T) {
 }
 
 func TestPictureIsChecked(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -171,6 +174,7 @@ func TestPictureIsChecked(t *testing.T) {
 }
 
 func TestProfileOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	admin, _ := setup(t, s)
 	addUser(t, s, admin, "gina", RoleViewer)
@@ -244,6 +248,7 @@ func TestProfileOverHTTP(t *testing.T) {
 }
 
 func TestChangingTheOwnEmailNeedsAProof(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	admin, _ := setup(t, s)

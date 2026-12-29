@@ -13,6 +13,7 @@ import (
 )
 
 func TestAppsAutoUpdateWarningAtomicInstallAndGuards(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	installFail := true
 	installCalls := 0
@@ -153,6 +154,7 @@ func TestAppsAutoUpdateWarningAtomicInstallAndGuards(t *testing.T) {
 // The hub wires InstallAutomation to h.automations, while a manager without
 // InstallAutomation still fails closed with ErrAutoUpdateUnavailable.
 func TestAppsAutoUpdateNotAvailableYet(t *testing.T) {
+	t.Parallel()
 	unwired := NewAppsAutoUpdateManager(AppsAutoUpdateHooks{})
 	if _, err := unwired.Set(context.Background(), "admin", AppsAutoUpdateRequest{
 		Apps: []string{"ntfy"}, Window: "03:00", ConfirmInstall: true,

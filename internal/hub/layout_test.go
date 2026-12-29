@@ -44,6 +44,7 @@ func (s *loggedIn) do(method, path, body string) *httptest.ResponseRecorder {
 }
 
 func TestLayoutIsStoredPerUser(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	s := newLoggedIn(t, h)
 
@@ -75,6 +76,7 @@ func TestLayoutIsStoredPerUser(t *testing.T) {
 }
 
 func TestLayoutValidation(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	s := newLoggedIn(t, h)
 
@@ -114,6 +116,7 @@ func TestLayoutValidation(t *testing.T) {
 }
 
 func TestLayoutNeedsALogin(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	s := newLoggedIn(t, h)
 	s.cookie = nil
@@ -125,6 +128,7 @@ func TestLayoutNeedsALogin(t *testing.T) {
 }
 
 func TestSingleAgentEndpoint(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	// Log in first: hashing the password is slow, and an agent that has to
 	// wait for it can look stale.

@@ -26,6 +26,7 @@ func openAlerts(t *testing.T, h *Hub) map[alerts.Condition][]alerts.Alert {
 // server with no connection is offline, one that reports is not, and the
 // quiet defaults raise nothing for a healthy hub.
 func TestAlertsSeeAnEnrolledServerThatIsNotConnected(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "db1") // enrolled, never connected
 	ctx := context.Background()
@@ -74,6 +75,7 @@ func TestAlertsSeeAnEnrolledServerThatIsNotConnected(t *testing.T) {
 
 // Losing the active-hub lock is an alert at once, from the hub that lost it.
 func TestAlertForALostLock(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 	if !h.demote() {
 		t.Fatal("demote did nothing")

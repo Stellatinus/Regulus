@@ -48,6 +48,7 @@ func testTrustedRoot(t *testing.T) []byte {
 
 // Upstream repository, hub mirror, RPC, agent: across a root rotation.
 func TestFetchTufMetadataAcrossARootRotation(t *testing.T) {
+	t.Parallel()
 	repo := tuftest.New(t, testTrustedRoot(t), false)
 	files := fetchOverRPC(t, &update.TufMirror{Upstream: repo, BaseURL: tuftest.BaseURL, Root: repo.Root1, Floor: 1})
 	tr, err := update.VerifyRelayedTrustedRoot(context.Background(), repo.Root1, files, t.TempDir())
@@ -58,6 +59,7 @@ func TestFetchTufMetadataAcrossARootRotation(t *testing.T) {
 
 // A compromised hub relays a chain that does not start at the agent's root.
 func TestFetchTufMetadataForgedChainIsRefusedByTheAgent(t *testing.T) {
+	t.Parallel()
 	repo := tuftest.New(t, testTrustedRoot(t), true)
 	var forged staticRelay
 	for name, data := range repo.Files {
@@ -74,6 +76,7 @@ func TestFetchTufMetadataForgedChainIsRefusedByTheAgent(t *testing.T) {
 
 // The largest answer the bounds allow fits in gRPC's default receive limit.
 func TestTufRelayBoundsFitAGRPCMessage(t *testing.T) {
+	t.Parallel()
 	resp := &agentv1.FetchTufMetadataResponse{}
 	for range update.MaxTufFiles {
 		resp.Files = append(resp.Files, &agentv1.TufMetadataFile{

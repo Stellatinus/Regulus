@@ -100,6 +100,7 @@ func register(t *testing.T, h *Hub, id string) (agentv1.AgentService_ConnectClie
 // An agent older than #230 that sends 0 for CPU is stored with cpu
 // unavailable, so the dashboard shows not reported instead of 0 (#1061).
 func TestAnOldAgentCPUIsStoredAsUnavailable(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream := connect(t, h)
 	hello := helloMsg(protocol.Version, "old1")
@@ -142,6 +143,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 func TestRegistrationAssignsIDAndRegistersAgent(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, welcome := register(t, h, "")
 
@@ -172,6 +174,7 @@ func TestRegistrationAssignsIDAndRegistersAgent(t *testing.T) {
 }
 
 func TestAgentKeepsProvidedID(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	_, welcome := register(t, h, "my-agent")
 	if welcome.GetAgentId() != "my-agent" {
@@ -183,6 +186,7 @@ func TestAgentKeepsProvidedID(t *testing.T) {
 }
 
 func TestUnsupportedVersionIsRejected(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	for _, version := range []uint32{0, protocol.Version + 1} {
 		stream := connect(t, h)
@@ -208,6 +212,7 @@ func TestUnsupportedVersionIsRejected(t *testing.T) {
 }
 
 func TestFirstMessageMustBeHello(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream := connect(t, h)
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: &agentv1.Heartbeat{}}}); err != nil {
@@ -220,6 +225,7 @@ func TestFirstMessageMustBeHello(t *testing.T) {
 }
 
 func TestHelloTimeout(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	h.agents.helloTimeout = 100 * time.Millisecond
 	stream := connect(t, h)
@@ -230,6 +236,7 @@ func TestHelloTimeout(t *testing.T) {
 }
 
 func TestSecondHelloIsAProtocolError(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 	if err := stream.Send(helloMsg(protocol.Version, "a")); err != nil {
@@ -242,6 +249,7 @@ func TestSecondHelloIsAProtocolError(t *testing.T) {
 }
 
 func TestHeartbeatAndMetricsAreRecorded(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 
@@ -271,6 +279,7 @@ func TestHeartbeatAndMetricsAreRecorded(t *testing.T) {
 }
 
 func TestCommandRoundTrip(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 
@@ -310,6 +319,7 @@ func TestCommandRoundTrip(t *testing.T) {
 }
 
 func TestSendCommandErrors(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	ping := &agentv1.Command{Kind: &agentv1.Command_Ping{Ping: &agentv1.Ping{}}}
 
@@ -327,6 +337,7 @@ func TestSendCommandErrors(t *testing.T) {
 }
 
 func TestDisconnectWhileWaitingForAResult(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 
@@ -346,6 +357,7 @@ func TestDisconnectWhileWaitingForAResult(t *testing.T) {
 }
 
 func TestReconnectReplacesStaleConnection(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	first, _ := register(t, h, "a")
 	second, _ := register(t, h, "a")
@@ -367,6 +379,7 @@ func TestReconnectReplacesStaleConnection(t *testing.T) {
 }
 
 func TestSilentAgentIsDropped(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 
@@ -379,6 +392,7 @@ func TestSilentAgentIsDropped(t *testing.T) {
 }
 
 func TestManagerRevertAck(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	seen := make(chan string, 2)
 	h.agents.onManagerRevert = func(_ string, ev *agentv1.ManagerRevertEvent) bool {

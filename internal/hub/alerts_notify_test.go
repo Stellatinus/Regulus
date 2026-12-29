@@ -123,6 +123,7 @@ func waitUntil(t *testing.T, what string, cond func() bool) {
 // An alert that opens, rises and resolves sends one email and one signed
 // webhook for each of the three changes, and the evaluation does not wait (#414).
 func TestAnAlertThatOpensRisesAndResolvesIsDeliveredByEmailAndWebhook(t *testing.T) {
+	t.Parallel()
 	hook, smtp := newWebhookSink(t), notifytest.New(t, false)
 	h := deliveryHub(t, hook, smtp, time.Millisecond)
 	ctx := context.Background()
@@ -184,6 +185,7 @@ func decodeQP(s string) string {
 }
 
 func TestAFailingWebhookIsRetriedThroughTheHub(t *testing.T) {
+	t.Parallel()
 	hook, smtp := newWebhookSink(t), notifytest.New(t, false)
 	hook.fail.Store(2)
 	h := deliveryHub(t, hook, smtp, time.Millisecond, time.Millisecond, time.Millisecond)
@@ -201,6 +203,7 @@ func TestAFailingWebhookIsRetriedThroughTheHub(t *testing.T) {
 }
 
 func TestADeliveryThatGivesUpIsAuditedWithoutItsReason(t *testing.T) {
+	t.Parallel()
 	hook, smtp := newWebhookSink(t), notifytest.New(t, false)
 	hook.fail.Store(1000)
 	h := deliveryHub(t, hook, smtp, time.Millisecond, time.Millisecond)
@@ -226,6 +229,7 @@ func TestADeliveryThatGivesUpIsAuditedWithoutItsReason(t *testing.T) {
 }
 
 func TestAHangingReceiverDoesNotHoldTheEvaluation(t *testing.T) {
+	t.Parallel()
 	hook, smtp := newWebhookSink(t), notifytest.New(t, false)
 	hook.hang = make(chan struct{})
 	t.Cleanup(func() { close(hook.hang) })

@@ -7,6 +7,7 @@ import (
 )
 
 func TestAppsAutoUpdateMandatoryNotificationGuard(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	verified := false
 	mgr := NewAppsAutoUpdateManager(AppsAutoUpdateHooks{

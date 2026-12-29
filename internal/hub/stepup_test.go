@@ -14,6 +14,7 @@ import (
 // code the dashboard acts on; the same session can do them after
 // POST /api/account/reauth.
 func TestFleetAndUpdateActionsNeedARecentProof(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	// A session created before the proof was kept (reauth_at NULL) has none.

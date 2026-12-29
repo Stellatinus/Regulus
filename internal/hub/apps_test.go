@@ -115,6 +115,7 @@ func proof(t *testing.T, a *api) {
 }
 
 func TestAppsNeedThePermission(t *testing.T) {
+	t.Parallel()
 	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
 		a := appsAPI(t, role, &fakeApps{})
 		for _, r := range []struct{ method, path string }{{"GET", "/api/apps"}, {"POST", "/api/apps/refresh"}, {"POST", "/api/apps/custom/check"}, {"POST", "/api/apps/x/stop"}} {
@@ -126,6 +127,7 @@ func TestAppsNeedThePermission(t *testing.T) {
 }
 
 func TestAppsRuntimesOfEveryNode(t *testing.T) {
+	t.Parallel()
 	a := appsAPI(t, auth.RoleAdmin, &fakeApps{})
 	rec := a.do("GET", "/api/apps/runtimes", nil)
 	if rec.Code != http.StatusOK {
@@ -160,6 +162,7 @@ func TestAppsRuntimesOfEveryNode(t *testing.T) {
 }
 
 func TestAppsOverviewAndOff(t *testing.T) {
+	t.Parallel()
 	rec := appsAPI(t, auth.RoleAdmin, &fakeApps{}).do("GET", "/api/apps", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"helper":"ready"`) || !strings.Contains(rec.Body.String(), `"apps":[]`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -171,6 +174,7 @@ func TestAppsOverviewAndOff(t *testing.T) {
 }
 
 func TestAppsCheckAnswersWithFindings(t *testing.T) {
+	t.Parallel()
 	a := appsAPI(t, auth.RoleAdmin, &fakeApps{})
 	rec := a.do("POST", "/api/apps/custom/check", map[string]string{"name": "x1", "compose": "services:\n  s:\n    image: a:1\n    privileged: true\n"})
 	var body struct {
@@ -190,6 +194,7 @@ func TestAppsCheckAnswersWithFindings(t *testing.T) {
 }
 
 func TestAppsActionsReachTheService(t *testing.T) {
+	t.Parallel()
 	f := &fakeApps{}
 	a := appsAPI(t, auth.RoleAdmin, f)
 	proof(t, a)
@@ -213,6 +218,7 @@ func TestAppsActionsReachTheService(t *testing.T) {
 }
 
 func TestRemovingDataNeedsTheTypedName(t *testing.T) {
+	t.Parallel()
 	f := &fakeApps{}
 	a := appsAPI(t, auth.RoleAdmin, f)
 	proof(t, a)
@@ -237,6 +243,7 @@ func TestRemovingDataNeedsTheTypedName(t *testing.T) {
 }
 
 func TestAppsErrorsHaveStableCodesAndStatuses(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		err    *apps.Error
 		status int
@@ -272,6 +279,7 @@ func TestAppsErrorsHaveStableCodesAndStatuses(t *testing.T) {
 }
 
 func TestAppsWithoutAuthHandlersStillRefuseNil(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(Deps{UI: fstest.MapFS{}})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/apps", nil))
@@ -306,6 +314,7 @@ func storeAppsAPI(t *testing.T, role auth.Role, src StoreAppSource, m *fakeApps)
 }
 
 func TestInstallingAnAppFromTheStore(t *testing.T) {
+	t.Parallel()
 	src, f := &fakeAppSource{}, &fakeApps{}
 	a := storeAppsAPI(t, auth.RoleAdmin, src, f)
 	proof(t, a)
@@ -325,6 +334,7 @@ func TestInstallingAnAppFromTheStore(t *testing.T) {
 }
 
 func TestInstallingAnAppFromTheStoreRefusals(t *testing.T) {
+	t.Parallel()
 	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
 		a := storeAppsAPI(t, role, &fakeAppSource{}, &fakeApps{})
 		if rec := a.do("POST", "/api/store/apps/ntfy/install", struct{}{}); rec.Code != http.StatusForbidden {
@@ -373,6 +383,7 @@ func automatedAPI(t *testing.T, role auth.Role, m *fakeApps, src AppsAnalyzer) *
 }
 
 func TestAutomatedAnalyze(t *testing.T) {
+	t.Parallel()
 	f := &fakeAnalyzer{a: &apps.Analysis{Fields: []apps.Field{{ID: "image.web", Kind: "image"}}, Components: []apps.Component{}, Notes: []apps.Note{}}}
 	a := automatedAPI(t, auth.RoleAdmin, &fakeApps{}, f)
 	rec := a.do("POST", "/api/apps/automated/analyze", map[string]string{"url": "https://github.com/acme/web"})
@@ -405,6 +416,7 @@ func (f *fakeImages) ResolveImage(_ context.Context, image string) apps.ImageRes
 }
 
 func TestAutomatedImageResolve(t *testing.T) {
+	t.Parallel()
 	f := &fakeImages{res: apps.ImageResolution{Status: apps.ImageResolved, Digest: "sha256:" + strings.Repeat("a", 64)}}
 	h := startHub(t)
 	a := newAPI(t, h, auth.RoleAdmin)
@@ -425,6 +437,7 @@ func TestAutomatedImageResolve(t *testing.T) {
 }
 
 func TestAutomatedNeedsThePermission(t *testing.T) {
+	t.Parallel()
 	for _, role := range []auth.Role{auth.RoleOperator, auth.RoleViewer} {
 		a := automatedAPI(t, role, &fakeApps{}, &fakeAnalyzer{})
 		for _, p := range []string{"/api/apps/automated/analyze", "/api/apps/automated/image", "/api/apps/automated/render"} {
@@ -436,6 +449,7 @@ func TestAutomatedNeedsThePermission(t *testing.T) {
 }
 
 func TestAutomatedRender(t *testing.T) {
+	t.Parallel()
 	f := &fakeApps{}
 	a := automatedAPI(t, auth.RoleAdmin, f, &fakeAnalyzer{})
 	tpl := "services:\n  web:\n    image: \"{{ field.image.web }}\"\n    ports:\n      - \"{{ field.port.web.0 }}:80\"\n"
@@ -476,6 +490,7 @@ func (f fakeAppCatalog) AppCatalogInfo(_ context.Context, id string) (store.AppC
 }
 
 func TestUpdatingAnAppFromTheStore(t *testing.T) {
+	t.Parallel()
 	src := &fakeAppSource{}
 	ov := apps.Overview{
 		Helper: "ready",
@@ -519,6 +534,7 @@ func TestUpdatingAnAppFromTheStore(t *testing.T) {
 }
 
 func TestUpdatePolicyAndConfirmGate(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	a := newAPI(t, h, auth.RoleAdmin)
 	proof(t, a)
@@ -594,6 +610,7 @@ func TestUpdatePolicyAndConfirmGate(t *testing.T) {
 }
 
 func TestAutomatedRenderWebPublish(t *testing.T) {
+	t.Parallel()
 	f := &fakeApps{}
 	a := automatedAPI(t, auth.RoleAdmin, f, &fakeAnalyzer{})
 	tpl := "services:\n  web:\n    image: \"{{ field.image.web }}\"\n    ports:\n      - \"{{ field.port.web.0 }}:80\"\n"
