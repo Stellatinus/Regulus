@@ -88,3 +88,18 @@ func writeManagedUnit(o Options, name string, want []byte) (written, refused boo
 	}
 	return true, false, nil
 }
+
+// canSyncChangedUnit reports whether Sync/Repair can overwrite an existing
+// differing unit in o.WriteDir without overriding an administrator's file.
+func canSyncChangedUnit(o Options, name string) bool {
+	if o.Units == nil || o.WriteDir == "" {
+		return false
+	}
+	dst := filepath.Join(o.WriteDir, name)
+	existing, err := os.ReadFile(dst)
+	if err == nil {
+		_, ok := ParseManagedUnit(existing)
+		return ok
+	}
+	return errors.Is(err, fs.ErrNotExist)
+}

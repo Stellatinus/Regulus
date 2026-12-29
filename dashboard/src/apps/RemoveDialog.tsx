@@ -17,7 +17,7 @@ export function RemoveDialog({
   const t = useT();
   const [del, setDel] = useState(false);
   const [typed, setTyped] = useState("");
-  const ok = !del || typed === app.id;
+  const ok = !del || typed.trim().toLowerCase() === app.id.toLowerCase();
   const volNames = Array.from(new Set((app.volumes ?? []).map((v) => v.source || v.target).filter(Boolean)));
   const usedElsewhere = new Set(otherApps.filter((x) => x.id !== app.id).flatMap((x) => x.images ?? []));
   const images = Array.from(new Set(app.images ?? []));

@@ -3,6 +3,7 @@ export const apps = {
   "apps.title": "Apps",
   "apps.subtitle": "Software that runs in containers on one of your servers. Docker is needed to run them.",
   "apps.node.label": "Server",
+  "apps.node.all": "All servers",
   "apps.node.hub": "{name} (the hub)",
   "apps.helperMissingNode": "This server cannot change apps yet: the helper that does it as root is not set up there (an installation made before apps). On that server run: sudo regulus host-sync",
   "apps.loading": "Reading the apps…",

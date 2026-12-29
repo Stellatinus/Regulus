@@ -60,7 +60,7 @@ afterEach(() => {
 describe("AppsPanel servers", () => {
   const server = (id: string, role: string, name: string) => ({ id, role, name, version: "1", status: "connected" });
 
-  it("works on the server that is chosen, and on the hub's own machine without a choice", async () => {
+  it("shows all servers' apps by default with node badges, and filters when a server is chosen", async () => {
     const fn = mock({
       "GET /api/agents": { body: [server("local", "hub", "Hub"), server("n2", "agent", "Node two")] },
       "GET /api/apps": { body: overview() },
@@ -68,11 +68,12 @@ describe("AppsPanel servers", () => {
       "POST /api/apps/remote-app/stop?node=n2": { body: { op: "app.stop" } },
     });
     renderPanel();
-    await screen.findByText(/Docker is not installed/);
-    await userEvent.selectOptions(await screen.findByRole("combobox"), "Node two");
     expect(await screen.findByText("remote-app")).toBeInTheDocument();
+    expect(screen.getByText("Node two", { selector: ".badge" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Stop/ }));
     await waitFor(() => expect(calls(fn)).toContain("POST /api/apps/remote-app/stop?node=n2"));
+    await userEvent.selectOptions(screen.getByRole("combobox"), "Hub (the hub)");
+    expect(await screen.findByText(/Docker is not installed/)).toBeInTheDocument();
   });
 
   it("says why a server cannot be used", async () => {
@@ -236,6 +237,20 @@ describe("AppsPanel installed apps", () => {
     expect(yes).toBeEnabled();
     await userEvent.click(yes);
     await waitFor(() => expect(calls(fn)).toContain("DELETE /api/apps/whoami?delete_data=true&confirm=whoami"));
+  });
+
+  it("accepts the app id case-insensitively when confirming data deletion (#1427)", async () => {
+    const fn = mock({ ...base([app({ id: "ntfy", title: "ntfy" })]), "DELETE /api/apps/ntfy?delete_data=true&confirm=ntfy": { body: { op: "app.remove" } } });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: ntfy" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Delete the data too/ }));
+    const yes = within(dialog).getByRole("button", { name: "Remove" });
+    expect(yes).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Type ntfy/), " NTFY ");
+    expect(yes).toBeEnabled();
+    await userEvent.click(yes);
+    await waitFor(() => expect(calls(fn)).toContain("DELETE /api/apps/ntfy?delete_data=true&confirm=ntfy"));
   });
 });
 

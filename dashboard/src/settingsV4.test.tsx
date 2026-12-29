@@ -284,31 +284,29 @@ describe("Settings of design V4", () => {
     window.localStorage.clear();
   });
 
-  it("shows three cards in Mesh updates: Regulus, apt packages and the system", async () => {
+  it("shows Regulus update settings and hub version without unimplemented auto-update placeholders", async () => {
     renderAt("#/settings/updates");
     expect(await screen.findByRole("heading", { name: "Automatic updates of Regulus and channel" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Automatic updates of apt packages" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Automatic updates of the system (Ubuntu)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Regulus Mesh on this hub" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Automatic updates of apt packages" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Automatic updates of the system (Ubuntu)" })).toBeNull();
     // The interval of the hub's check is written as hours and minutes (#686); Check now works.
     expect(screen.getByRole("spinbutton", { name: "hours" })).toBeEnabled();
     expect(screen.getByRole("spinbutton", { name: "minutes" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
-    // The two new cards are drawn and disabled, and have no channel.
-    expect(screen.getByRole("switch", { name: "Apply apt updates automatically" })).toBeDisabled();
-    expect(screen.getByRole("switch", { name: "Apply system updates automatically" })).toBeDisabled();
     expect(screen.getAllByRole("button", { name: /^Stable/ })).toHaveLength(1);
   });
 
   it("puts the installation check in Regulus system", async () => {
     renderAt("#/settings/install");
     expect(await screen.findByRole("heading", { name: "Installation check" })).toBeInTheDocument();
-    expect(await screen.findByText("Everything this version needs is installed.")).toBeInTheDocument();
+    expect(await screen.findByText("Everything this version needs is installed on this hub.")).toBeInTheDocument();
   });
 
   it("has a Check now in the installation check that reads the hub again", async () => {
     const user = userEvent.setup();
     renderAt("#/settings/install");
-    await screen.findByText("Everything this version needs is installed.");
+    await screen.findByText("Everything this version needs is installed on this hub.");
     const before = vi.mocked(fetch).mock.calls.filter(([p]) => p === "/api/updates").length;
     await user.click(screen.getByRole("button", { name: "Check now" }));
     expect(await screen.findByText(/^Checked at /)).toBeInTheDocument();

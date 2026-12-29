@@ -20,6 +20,8 @@ import { Action, ActionNotice, KINDS, NoAnswer, STORE_INSTALL_PERMISSION, State,
 // from GET /api/store. It shows only what the hub returns. Install, update and
 // remove ask the hub, which runs them through its root helper; what it answers
 // is shown as it is, a refusal never as a success.
+type StoreSection = "all" | "apps" | "plugins" | "automations";
+
 export function StorePage() {
   const t = useT();
   const session = useSession();
@@ -27,6 +29,7 @@ export function StorePage() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [query, setQuery] = useState("");
   const [downloaded, setDownloaded] = useDownloaded();
+  const [section, setSection] = useState<StoreSection>("all");
   const [kind, setKind] = useState("all");
   const [open, setOpen] = useState<string | null>(null);
   // The card's Repair opens the description page with the diagnosis already shown (#573).
@@ -235,55 +238,120 @@ export function StorePage() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </div>
-            {/* The design's category pills: the kinds, and the Downloaded switch (#534) drawn as one more pill. */}
-            <div className="store-cat-pills" role="group" aria-label={t("store.kind.all")}>
-              {(canPlugins ? ["all", ...KINDS, "other"] : []).map((k) => (
-                <Button key={k} className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  {t(`store.kind.${k}` as MessageKey)}
+            <div className="store-toolbar-filters">
+              <div className="store-cat-pills" role="group" aria-label={t("store.section.filterLabel")}>
+                {(
+                  [
+                    { id: "all", label: t("store.section.all") },
+                    ...(canApps ? [{ id: "apps", label: t("store.section.apps") }] : []),
+                    ...(canPlugins ? [{ id: "plugins", label: t("store.section.plugins") }] : []),
+                    { id: "automations", label: t("store.section.automations") },
+                  ] as { id: StoreSection; label: string }[]
+                ).map((s) => (
+                  <Button key={s.id} className="filter-chip" aria-pressed={section === s.id} onClick={() => setSection(s.id)}>
+                    {s.label}
+                  </Button>
+                ))}
+                <Button className="filter-chip" role="switch" aria-checked={downloaded} aria-pressed={undefined} onClick={() => setDownloaded(!downloaded)}>
+                  {t("store.downloaded")}
+                  {updates > 0 && <span className="seg-count">{t("store.updatesAvailable", { count: updates })}</span>}
                 </Button>
-              ))}
-              <Button className="filter-chip" role="switch" aria-checked={downloaded} aria-pressed={undefined} onClick={() => setDownloaded(!downloaded)}>
-                {t("store.downloaded")}
-                {updates > 0 && <span className="seg-count">{t("store.updatesAvailable", { count: updates })}</span>}
-              </Button>
+              </div>
+              {canPlugins && (section === "all" || section === "plugins") && (
+                <div className="store-cat-pills" role="group" aria-label={t("store.kind.all")}>
+                  {["all", ...KINDS, "other"].map((k) => (
+                    <Button key={k} className="filter-chip" aria-pressed={kind === k} onClick={() => setKind(k)}>
+                      {t(`store.kind.${k}` as MessageKey)}
+                    </Button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
-          {shown.length === 0 && shownApps.length === 0 ? (
-            <div className="store-empty" role="status">
-              <p>{downloaded && query.trim() === "" && kind === "all" ? t("store.empty.nothingDownloaded") : t("store.empty.noMatch")}</p>
-            </div>
-          ) : (
-            <>
-              {shown.length > 0 && (
-                <ul className="catalog-grid">
-                  {shown.map((p) => (
-                    <PluginCard
-                      key={p.id}
-                      plugin={p}
-                      plugins={plugins}
-                      canInstall={canInstall}
-                      working={current}
-                      progress={!detail && current?.id === p.id ? shownProgress : undefined}
-                      onOpen={() => setOpen(p.id)}
-                      onOpenRepair={() => {
-                        setRepairFirst(true);
-                        setOpen(p.id);
-                      }}
-                      onAct={act}
+          {(() => {
+            const showApps = shownApps.length > 0 && (section === "all" || section === "apps");
+            const showPlugins = shown.length > 0 && (section === "all" || section === "plugins");
+            const showAutomations =
+              section === "automations" ||
+              (section === "all" && !downloaded && query.trim() === "" && kind === "all");
+            if (!showApps && !showPlugins && !showAutomations) {
+              return (
+                <div className="store-empty" role="status">
+                  <p>{downloaded && query.trim() === "" && kind === "all" ? t("store.empty.nothingDownloaded") : t("store.empty.noMatch")}</p>
+                </div>
+              );
+            }
+            const countLabel = (n: number) => (n === 1 ? t("store.section.countOne") : t("store.section.countMany", { count: n }));
+            return (
+              <>
+                {showApps && (
+                  <section className="store-section-block" aria-labelledby="store-sec-apps">
+                    <div className="store-section-head">
+                      <h2 id="store-sec-apps" className="store-section-title">
+                        <span className="store-section-dot apps" aria-hidden="true" />
+                        <span>{t("store.section.appsTitle")}</span>
+                      </h2>
+                      <span className="store-section-count">{countLabel(shownApps.length)}</span>
+                    </div>
+                    <StoreApps
+                      apps={shownApps}
+                      appNodes={state.data.app_nodes}
+                      canInstall={canApps}
+                      hideHeader
+                      onChanged={() => setReload((n) => n + 1)}
                     />
-                  ))}
-                </ul>
-              )}
-              {shownApps.length > 0 && (
-                <StoreApps
-                  apps={shownApps}
-                  appNodes={state.data.app_nodes}
-                  canInstall={canApps}
-                  onChanged={() => setReload((n) => n + 1)}
-                />
-              )}
-            </>
-          )}
+                  </section>
+                )}
+                {showPlugins && (
+                  <section className="store-section-block" aria-labelledby="store-sec-plugins">
+                    <div className="store-section-head">
+                      <h2 id="store-sec-plugins" className="store-section-title">
+                        <span className="store-section-dot plugins" aria-hidden="true" />
+                        <span>{t("store.section.pluginsTitle")}</span>
+                      </h2>
+                      <span className="store-section-count">{countLabel(shown.length)}</span>
+                    </div>
+                    <ul className="catalog-grid">
+                      {shown.map((p) => (
+                        <PluginCard
+                          key={p.id}
+                          plugin={p}
+                          plugins={plugins}
+                          canInstall={canInstall}
+                          working={current}
+                          progress={!detail && current?.id === p.id ? shownProgress : undefined}
+                          onOpen={() => setOpen(p.id)}
+                          onOpenRepair={() => {
+                            setRepairFirst(true);
+                            setOpen(p.id);
+                          }}
+                          onAct={act}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {showAutomations && (
+                  <section className="store-section-block" aria-labelledby="store-sec-automations">
+                    <div className="store-section-head">
+                      <h2 id="store-sec-automations" className="store-section-title">
+                        <span className="store-section-dot automations" aria-hidden="true" />
+                        <span>{t("store.section.automationsTitle")}</span>
+                      </h2>
+                      <span className="store-section-count">{countLabel(0)}</span>
+                    </div>
+                    <div className="store-empty">
+                      <h3>{t("store.automations.emptyTitle")}</h3>
+                      <p>{t("store.automations.emptyBody")}</p>
+                      <p>
+                        <a href="#/automations">{t("store.automations.designerLink")}</a>
+                      </p>
+                    </div>
+                  </section>
+                )}
+              </>
+            );
+          })()}
         </>
       )}
       {confirm && (
