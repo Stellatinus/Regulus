@@ -133,7 +133,6 @@ func TestTwoDisksWithTheSameSerialAreFlagged(t *testing.T) {
 }
 
 func TestOnlyTheMostRecentMovesAreKept(t *testing.T) {
-	t.Parallel()
 	// The cap is lowered so the test does not write thousands of rows; the
 	// eviction is the same one the hub does with 5000.
 	old := maxMoves
