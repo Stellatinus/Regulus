@@ -224,6 +224,8 @@ const HUB_ERROR_CODES = new Set([
   "apps_auto_update_unavailable",
   "confirm_install_required",
   "invalid_window",
+  "invalid_min_channel",
+  "notification_channel_required",
   "planned_switch_unavailable",
   "planned_switch_refused",
   "planned_switch_wipe_refused",

@@ -139,6 +139,8 @@ export const core = {
   "hub.error.apps_auto_update_unavailable": "Automatic app updates are not available yet.",
   "hub.error.confirm_install_required": "Turning on automatic app updates installs an automation: confirm it first.",
   "hub.error.invalid_window": "The update window must be a time written as HH:MM.",
+  "hub.error.invalid_min_channel": "The minimum stability channel must be alpha, beta, or stable.",
+  "hub.error.notification_channel_required": "At least one enabled and test-verified external notification channel is required.",
   "hub.error.migration_unavailable": "Moving the database is not available on this hub.",
   "hub.error.migration_busy": "A move of the database is already in progress.",
   "hub.error.migration_checks_failed": "A check failed: nothing was copied. Run the checks to see which.",

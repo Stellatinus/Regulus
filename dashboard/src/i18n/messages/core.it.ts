@@ -140,6 +140,8 @@ export const coreIt: Record<keyof typeof core, string> = {
   "hub.error.apps_auto_update_unavailable": "Gli aggiornamenti automatici delle app non sono ancora disponibili.",
   "hub.error.confirm_install_required": "L'attivazione degli aggiornamenti automatici delle app installa un'automazione: prima va confermata.",
   "hub.error.invalid_window": "La finestra di aggiornamento deve essere un orario scritto come HH:MM.",
+  "hub.error.invalid_min_channel": "Il canale di stabilità minimo deve essere alpha, beta o stable.",
+  "hub.error.notification_channel_required": "È richiesto almeno un canale di notifica esterno attivo e verificato con un test.",
   "hub.error.migration_unavailable": "Lo spostamento del database non è disponibile su questo hub.",
   "hub.error.migration_busy": "Uno spostamento del database è già in corso.",
   "hub.error.migration_checks_failed": "Un controllo non è riuscito: non è stato copiato nulla. Esegui i controlli per vedere quale.",
