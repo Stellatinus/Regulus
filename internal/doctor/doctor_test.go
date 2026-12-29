@@ -164,3 +164,37 @@ func TestDoctorHealthyAndFailures(t *testing.T) {
 		t.Errorf("unexpected disk_space: %+v", c)
 	}
 }
+
+func TestDoctorDockerOptionalWhenAppsDisabled(t *testing.T) {
+	cfg := config.Default()
+	c := checkDocker(context.Background(), &cfg, Options{
+		DockerRunner: fakeDockerRunner{dockerInstalled: false},
+	})
+	if c.Status != StatusPass {
+		t.Fatalf("expected pass when Docker is missing and Apps is not enabled, got %q (%s)", c.Status, c.Summary)
+	}
+	if !strings.Contains(c.Summary, "apps not enabled") {
+		t.Errorf("unexpected summary: %q", c.Summary)
+	}
+
+	appsOn := true
+	cWarn := checkDocker(context.Background(), &cfg, Options{
+		AppsEnabled:  &appsOn,
+		DockerRunner: fakeDockerRunner{dockerInstalled: false},
+	})
+	if cWarn.Status != StatusWarn {
+		t.Fatalf("expected warn when Docker is missing and Apps is enabled, got %q (%s)", cWarn.Status, cWarn.Summary)
+	}
+	if cWarn.Remediation == "" {
+		t.Errorf("expected remediation when Apps is enabled")
+	}
+
+	cfg.Features.Apps = &appsOn
+	cCfg := checkDocker(context.Background(), &cfg, Options{
+		DockerRunner: fakeDockerRunner{dockerInstalled: false},
+	})
+	if cCfg.Status != StatusWarn {
+		t.Fatalf("expected warn when cfg.Features.Apps is true, got %q", cCfg.Status)
+	}
+}
+
