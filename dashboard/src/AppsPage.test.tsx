@@ -682,4 +682,36 @@ describe("AppsPanel R1 fixes (#895, #894, #893, #845, #805)", () => {
     const post = fn.mock.calls.find(([u]) => String(u) === "/api/store/apps/ntfy/update");
     expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ version: "0.2.0" });
   });
+
+  it("opens AppSettingsDialog from the card Settings button and saves settings (#897)", async () => {
+    const fn = mock({
+      "GET /api/apps": {
+        body: overview({
+          runtime: ready(),
+          apps: [app({ id: "ntfy", title: "ntfy", custom: false, version: "0.1.0" })],
+        }),
+      },
+      "GET /api/apps/ntfy/settings": {
+        body: {
+          id: "ntfy",
+          kind: "store",
+          fields: [
+            { id: "base_url", label_en: "Public address", label_it: "Indirizzo pubblico", type: "text", value: "", requires_recreate: true },
+          ],
+        },
+      },
+      "PUT /api/apps/ntfy/settings": {
+        body: { id: "ntfy", recreate_needed: true, changed_fields: ["base_url"] },
+      },
+    });
+    renderPanel();
+    await userEvent.click(await screen.findByRole("button", { name: "Settings: ntfy" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("ntfy settings")).toBeInTheDocument();
+    const input = within(dialog).getByLabelText("Public address");
+    await userEvent.type(input, "https://ntfy.example.org");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save settings" }));
+    await waitFor(() => expect(calls(fn)).toContain("PUT /api/apps/ntfy/settings"));
+    expect(await screen.findByRole("status")).toHaveTextContent("Settings updated.");
+  });
 });

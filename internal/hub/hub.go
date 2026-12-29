@@ -373,6 +373,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 		return h.fleet.Renew(ctx, who.ID, who.Serial, who.NotAfter, who.Legacy, csrDER)
 	}
 	h.agents.pairReplication = h.pairReplication
+	h.appSettings = NewHubAppSettingsStore(h, h.pluginStore, db, h.auth.Record)
 	h.appsAutoUpdate = NewAppsAutoUpdateManager(AppsAutoUpdateHooks{
 		DB: store,
 		HasVerifiedChannel: func(ctx context.Context) (bool, error) {

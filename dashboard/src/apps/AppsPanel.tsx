@@ -9,6 +9,7 @@ import { forgetAutomatedMeta, type AutomatedMeta } from "../automatedApps";
 import { StoreRequestDialog } from "../StoreRequest";
 import { APPS_ANSWER_DEADLINE_MS, appsErrorText, findingText, NoAnswer, withDeadline } from "../AppsShared";
 import { AppCards } from "./AppCards";
+import { AppSettingsDialog } from "./AppSettingsDialog";
 import { NoDockerNotice } from "./NoDockerNotice";
 import { CustomDialog } from "./CustomDialog";
 import { RemoveDialog } from "./RemoveDialog";
@@ -44,6 +45,7 @@ export function AppsPanel() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AppsApp | null>(null);
   const [updating, setUpdating] = useState<AppsApp | null>(null);
+  const [settingsApp, setSettingsApp] = useState<AppsApp | null>(null);
   // The builder of an automated app takes the place of the panel (#812); the Store
   // request is a dialog over the list (#813).
   const [building, setBuilding] = useState(false);
@@ -294,10 +296,23 @@ export function AppsPanel() {
               address={data.address}
               onRequest={setRequesting}
               onUpdate={setUpdating}
+              onSettings={setSettingsApp}
               onToggleUpdateConfirm={(a, confirm) => void toggleConfirm(a, confirm)}
             />
           )}
         </>
+      )}
+      {settingsApp && (
+        <AppSettingsDialog
+          appId={settingsApp.id}
+          appName={settingsApp.title || settingsApp.id}
+          node={node || undefined}
+          onClose={() => setSettingsApp(null)}
+          onSaved={() => {
+            setNotice({ kind: "done", text: t("apps.settings.saved") });
+            void load();
+          }}
+        />
       )}
       {confirmRuntime && rt && (
         <RuntimeConfirm
