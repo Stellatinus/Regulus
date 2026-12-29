@@ -78,6 +78,7 @@ func Settings() []Setting {
 		{Key: "features.apps", Env: "REGULUS_FEATURES_APPS", Description: "Override the hub's Apps feature switch from the configuration file; when set, the dashboard switch is locked", Choices: []string{"true", "false"}, Restart: true},
 		{Key: "features.automations", Env: "REGULUS_FEATURES_AUTOMATIONS", Description: "Override the hub's Automations feature switch from the configuration file; when set, the dashboard switch is locked", Choices: []string{"true", "false"}, Restart: true},
 		{Key: "console.tui", Description: "Open the full-screen console when running `regulus` in a terminal", Choices: []string{"true", "false"}},
+		{Key: "workloads", Description: "Allow this node to host container workloads locally (SEC-2)", Choices: []string{"true", "false"}},
 	}
 }
 
@@ -135,6 +136,8 @@ func (c Config) Get(key string) (string, bool) {
 		return c.Database.Schema, true
 	case "builtin_agent":
 		return strconv.FormatBool(c.BuiltinAgent), true
+	case "workloads":
+		return strconv.FormatBool(c.Workloads), true
 	case "features.plugins":
 		if c.Features.Plugins != nil {
 			return strconv.FormatBool(*c.Features.Plugins), true
@@ -259,7 +262,7 @@ func normalize(key, raw string) (string, *SettingError) {
 		return "", settingErr("", ErrPasswordInFile, "REGULUS_PROMETHEUS_TOKEN")
 	case "updates.github_token":
 		return "", settingErr("", ErrPasswordInFile, "REGULUS_UPDATES_GITHUB_TOKEN")
-	case "builtin_agent", "console.tui", "updates.check", "updates.apply", "prometheus.enabled",
+	case "builtin_agent", "workloads", "console.tui", "updates.check", "updates.apply", "prometheus.enabled",
 		"features.plugins", "features.apps", "features.automations":
 		b, err := strconv.ParseBool(v)
 		if err != nil {
@@ -759,6 +762,39 @@ func ResetAgentHub(path string) error {
 		return nil
 	}
 	return writeAgentHub(path, "")
+}
+
+// SetAgentWorkloads sets workloads in the agent's configuration file (agent.yaml),
+// preserving comments and key order (SEC-2).
+func SetAgentWorkloads(path string, on bool) error {
+	defer lockDir(filepath.Dir(path))()
+	old, err := os.ReadFile(path)
+	if err != nil {
+		return &SettingError{Code: ErrReadFile, Args: []string{err.Error()}, Err: err}
+	}
+	updated, err := editYAML(string(old), "workloads", strconv.FormatBool(on))
+	if err != nil {
+		return err
+	}
+	check := DefaultAgent()
+	dec := yaml.NewDecoder(strings.NewReader(updated))
+	dec.KnownFields(true)
+	if err := dec.Decode(&check); err != nil && !errors.Is(err, io.EOF) {
+		return &SettingError{Code: ErrUnreadable, Args: []string{path, err.Error()}, Err: err}
+	}
+	if check.Workloads != on {
+		return settingErr("workloads", ErrHandEdit, path)
+	}
+	if updated == string(old) {
+		return nil
+	}
+	if err := writeConfig(path, []byte(updated)); err != nil {
+		if errors.Is(err, fs.ErrPermission) {
+			return &SettingError{Code: ErrWritePermission, Args: []string{err.Error()}, Err: err}
+		}
+		return &SettingError{Code: ErrWriteFile, Args: []string{err.Error()}, Err: err}
+	}
+	return nil
 }
 
 func writeAgentHub(path, hub string) error {

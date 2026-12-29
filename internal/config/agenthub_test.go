@@ -78,3 +78,30 @@ func TestResetAgentHub(t *testing.T) {
 		t.Errorf("missing file should be a no-op: %v", err)
 	}
 }
+
+func TestSetAgentWorkloads(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "agent.yaml")
+	if err := os.WriteFile(path, []byte(agentYAML), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetAgentWorkloads(path, true); err != nil {
+		t.Fatalf("SetAgentWorkloads(true): %v", err)
+	}
+	cfg, err := LoadAgentRaw([]string{"--config", path}, func(string) string { return "" }, os.Stderr)
+	if err != nil {
+		t.Fatalf("LoadAgentRaw: %v", err)
+	}
+	if !cfg.Workloads || cfg.Hub != "192.168.1.20:8443" {
+		t.Errorf("unexpected config after SetAgentWorkloads(true): %+v", cfg)
+	}
+	if err := SetAgentWorkloads(path, false); err != nil {
+		t.Fatalf("SetAgentWorkloads(false): %v", err)
+	}
+	cfg, err = LoadAgentRaw([]string{"--config", path}, func(string) string { return "" }, os.Stderr)
+	if err != nil {
+		t.Fatalf("LoadAgentRaw: %v", err)
+	}
+	if cfg.Workloads {
+		t.Errorf("expected Workloads=false, got true")
+	}
+}

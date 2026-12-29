@@ -9,4 +9,5 @@ agent_id=agent-7f3a
 hostname=web2
 cert_not_after=2027-02-01T00:00:00Z
 data_dir=/var/lib/regulus-agent
+workloads=false
 config_file=/etc/regulus/agent.yaml

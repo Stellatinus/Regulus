@@ -530,3 +530,44 @@ func TestAgentStandardResetFlow(t *testing.T) {
 		t.Errorf("post-reset snapshot: %+v", snap)
 	}
 }
+
+func TestAgentWorkloadsToggle(t *testing.T) {
+	dir := enrolledDir(t)
+	cfg := agentConfig(t, dir)
+
+	// Non-root is refused.
+	nonRoot := NewAgent(AgentOptions{
+		System:       fakeAgentSystem("active", connectedLog),
+		ConfigFile:   cfg,
+		Version:      "v0.3.0",
+		IsRoot:       func() bool { return false },
+		SetWorkloads: func(context.Context, bool) error { t.Fatal("must not toggle without root"); return nil },
+	})
+	nonRoot = settleAgent(t, nonRoot, nonRoot.collect())
+	next, cmd := nonRoot.Update(rune1('w'))
+	nonRoot = settleAgent(t, next.(AgentModel), cmd)
+	if nonRoot.workloadsConfirm != "" || nonRoot.notice != T.AgentNeedRoot {
+		t.Fatalf("non-root workloads: confirm=%q notice=%q", nonRoot.workloadsConfirm, nonRoot.notice)
+	}
+
+	// Root: 'w' then 'y' enables workloads.
+	var got []bool
+	m := NewAgent(AgentOptions{
+		System:     fakeAgentSystem("active", connectedLog),
+		ConfigFile: cfg,
+		Version:    "v0.3.0",
+		IsRoot:     func() bool { return true },
+		SetWorkloads: func(_ context.Context, on bool) error {
+			got = append(got, on)
+			return nil
+		},
+	})
+	m = settleAgent(t, m, m.collect())
+	for _, k := range []tea.KeyMsg{rune1('w'), rune1('y')} {
+		next, cmd = m.Update(k)
+		m = settleAgent(t, next.(AgentModel), cmd)
+	}
+	if len(got) != 1 || !got[0] || m.notice != T.MsgWorkloadsSavedOn || m.noticeIsErr {
+		t.Fatalf("confirmed workloads toggle: got=%v notice=%q isErr=%v", got, m.notice, m.noticeIsErr)
+	}
+}

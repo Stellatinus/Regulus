@@ -122,6 +122,9 @@ type strs struct {
 	AgentResetAsk, AgentResetWorking, AgentResetDone       string
 	AgentResetFailed                                       string
 	HelpChangeHub, HelpResetNode, HelpHubEdit              string
+	WorkloadsLabel, WorkloadsAskOn, WorkloadsAskOff        string
+	MsgWorkloadsSavedOn, MsgWorkloadsSavedOff              string
+	MsgWorkloadsFailed, HelpWorkloads                      string
 	ChkPermissions, HealthNeedSudo, NeedSudoAgents         string
 	SettingsNeedSudo, ActionsNeedSudo, WhySudo             string
 
@@ -400,6 +403,13 @@ var en = strs{
 	HelpChangeHub:        "h change hub",
 	HelpResetNode:        "x reset node",
 	HelpHubEdit:          "enter test & save  esc cancel",
+	WorkloadsLabel:       "Workloads",
+	WorkloadsAskOn:       "Allow this node to host container workloads locally (workloads: true)?",
+	WorkloadsAskOff:      "Disable local container workloads opt-in on this node (workloads: false)?",
+	MsgWorkloadsSavedOn:  "Workloads enabled locally on this node (workloads: true).",
+	MsgWorkloadsSavedOff: "Workloads disabled locally on this node (workloads: false).",
+	MsgWorkloadsFailed:   "Could not update workloads: %s",
+	HelpWorkloads:        "w workloads",
 
 	ActSSH:        "Turn on SSH access for the dashboard terminal",
 	ActSSHInfo:    "Creates the user regulus-ssh (key login only, no sudo) and sends its private key to the hub, so an administrator can open a terminal on this server from the dashboard. Off until you do this here. Needs root or sudo without a password.",

@@ -139,7 +139,7 @@ func TestSetFileKeepsCommentsAndOtherLines(t *testing.T) {
 	}
 	for _, e := range entries {
 		wantOrigin := OriginFile
-		if e.Key == "agent_listen" || e.Key == "plugins_dir" || e.Key == "updates.check_every" || e.Key == "console.tui" || strings.HasPrefix(e.Key, "database.") || strings.HasPrefix(e.Key, "prometheus.") || strings.HasPrefix(e.Key, "features.") || e.Key == "updates.github_token" {
+		if e.Key == "agent_listen" || e.Key == "plugins_dir" || e.Key == "updates.check_every" || e.Key == "console.tui" || e.Key == "workloads" || strings.HasPrefix(e.Key, "database.") || strings.HasPrefix(e.Key, "prometheus.") || strings.HasPrefix(e.Key, "features.") || e.Key == "updates.github_token" {
 			wantOrigin = OriginDefault
 		}
 		if e.Origin != wantOrigin {

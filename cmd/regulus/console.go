@@ -335,6 +335,13 @@ func agentCommand(c commonFlags, e env, interactive bool) int {
 				IsRoot:     func() bool { return os.Geteuid() == 0 },
 				ChangeHub:  func(ctx context.Context, addr string) error { return agentChangeHubHook(ctx, e.getenv, file, addr) },
 				ResetNode:  func(ctx context.Context) error { return agentResetNodeHook(ctx, e.getenv, file) },
+				SetWorkloads: func(_ context.Context, on bool) error {
+					cfgFile := file
+					if cfgFile == "" {
+						cfgFile = console.DefaultAgentConfig
+					}
+					return config.SetAgentWorkloads(cfgFile, on)
+				},
 			})
 			if err != nil {
 				_, _ = fmt.Fprintf(e.stderr, "regulus: the console failed: %v\n", err)

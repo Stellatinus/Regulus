@@ -11,10 +11,10 @@ Regulus agent v0.3.0  ● connected
  Host name        web2
  Certificate      ends on 2027-02-01, in 98 days
  Data directory   /var/lib/regulus-agent
+ Workloads        off
  Configuration    /etc/regulus/agent.yaml
 
  The link is read from the agent's log; the hub's own list of servers is the authority.
-
 
 
 
