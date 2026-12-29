@@ -8,6 +8,7 @@ import (
 )
 
 func TestDiskLifecycleEventsAndReports(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC)
 

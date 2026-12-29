@@ -24,6 +24,7 @@ import (
 )
 
 func TestReplicationServiceRefusesUnpairedAndNonReplicationCerts(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "agent-1")
@@ -51,6 +52,7 @@ func TestReplicationServiceRefusesUnpairedAndNonReplicationCerts(t *testing.T) {
 }
 
 func TestPromotionTokenBoundToAgentAndKeyAndNeedsStepUp(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	h := startRemoteHub(t)
 	credsA := enrollNew(t, h, "standby-a")
@@ -202,6 +204,7 @@ func (p *tcpProxy) Stop() {
 }
 
 func TestReplicationChannelPairsReplicatesMarkerDetectsDropAndRotates(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

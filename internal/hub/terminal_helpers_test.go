@@ -489,6 +489,7 @@ func (r *termRig) secondUser(name string, role auth.Role) *api {
 // first heartbeat were stored under two locks, and between them the node read
 // as "too old for SSH".
 func TestAHeartbeatAndItsSSHReportAppearTogether(t *testing.T) {
+	t.Parallel()
 	for range 20 {
 		r := newTermRig(t, false)
 		end := time.Now().Add(150 * time.Millisecond)

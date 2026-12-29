@@ -11,6 +11,7 @@ import (
 )
 
 func TestAccountPreferencesRoundTripAndBounds(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	handler := NewHandler(Deps{UI: fstest.MapFS{}, Preferences: h, Auth: h.auth})
 

@@ -17,8 +17,6 @@ import (
 // iterations, 1 lane). The parameters are stored with every hash, so they can
 // be raised later without invalidating existing passwords.
 const (
-	argonMemory  = 19 * 1024 // KiB
-	argonTime    = 2
 	argonThreads = 1
 	argonKeyLen  = 32
 	argonSaltLen = 16
@@ -28,6 +26,22 @@ const (
 	maxArgonTime    = 16
 	maxArgonThreads = 16
 )
+
+var (
+	argonMemory uint32 = 19 * 1024 // KiB
+	argonTime   uint32 = 2
+)
+
+// SetHashCostForTesting overrides the Argon2id memory (KiB) and time cost for
+// tests so suites that create many accounts run quickly; production code never
+// calls it.
+func SetHashCostForTesting(memoryKiB, time uint32) (restore func()) {
+	oldMem, oldTime := argonMemory, argonTime
+	argonMemory, argonTime = memoryKiB, time
+	return func() {
+		argonMemory, argonTime = oldMem, oldTime
+	}
+}
 
 var b64 = base64.RawStdEncoding
 

@@ -80,6 +80,7 @@ func enrollNew(t *testing.T, h *Hub, name string) *agent.Credentials {
 }
 
 func TestRemoteAgentEnrollsConnectsAndIsRevoked(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "web1")
 	if !strings.HasPrefix(creds.AgentID, "agent-") {
@@ -131,6 +132,7 @@ func TestRemoteAgentEnrollsConnectsAndIsRevoked(t *testing.T) {
 }
 
 func TestEnrollmentRefusals(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	ctx := context.Background()
 	grant, err := h.CreateEnrollment(ctx, "admin", "", 0)
@@ -156,6 +158,7 @@ func TestEnrollmentRefusals(t *testing.T) {
 }
 
 func TestStreamsNeedAValidCertificate(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "")
 	fp := pki.Fingerprint(creds.CADER)
@@ -266,6 +269,7 @@ func (a *api) do(method, path string, body any) *httptest.ResponseRecorder {
 }
 
 func TestEnrollmentAPI(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -314,6 +318,7 @@ func TestEnrollmentAPI(t *testing.T) {
 }
 
 func TestEnrollmentTokensCanBeListedAndRevoked(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -383,6 +388,7 @@ func TestEnrollmentTokensCanBeListedAndRevoked(t *testing.T) {
 }
 
 func TestEnrollmentAPIIsAdminOnly(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	viewer := newAPI(t, h, auth.RoleViewer)
 	if rec := viewer.do("GET", "/api/enrollment-tokens", nil); rec.Code != http.StatusForbidden {
@@ -400,6 +406,7 @@ func TestEnrollmentAPIIsAdminOnly(t *testing.T) {
 }
 
 func TestEnrollmentAPIWithAgentsOff(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	h := startHubWithConfig(t, cfg) // no agent_listen
@@ -420,6 +427,7 @@ func (a *api) agents(query string) []agentJSON {
 }
 
 func TestServerListShowsOfflineAndRevokedAgents(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	creds := enrollNew(t, h, "web1")
@@ -481,6 +489,7 @@ func TestServerListShowsOfflineAndRevokedAgents(t *testing.T) {
 }
 
 func TestRenameIsAdminOnly(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	viewer := newAPI(t, h, auth.RoleViewer)
 	if rec := viewer.do("PATCH", "/api/agents/x", map[string]string{"name": "n"}); rec.Code != http.StatusForbidden {
@@ -491,6 +500,7 @@ func TestRenameIsAdminOnly(t *testing.T) {
 // The API checks permissions, not role names: an operator may manage servers,
 // a role with nothing may only use what any signed-in user may.
 func TestAPIChecksPermissions(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	ctx := context.Background()
 	admin, _, _, err := h.auth.Setup(ctx, h.auth.SetupToken(), "admin", "correct horse battery")
@@ -565,6 +575,7 @@ func decodeListener(t *testing.T, rec *httptest.ResponseRecorder) AgentListener 
 }
 
 func TestTurningRemoteAgentsOnFromTheAPI(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	h := startHubWithConfig(t, cfg) // no agent_listen
@@ -612,6 +623,7 @@ func TestTurningRemoteAgentsOnFromTheAPI(t *testing.T) {
 }
 
 func TestRemoteAgentsListenerSetInTheConfigurationWins(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t) // agent_listen in the configuration
 	admin := newAPI(t, h, auth.RoleAdmin)
 	rec := admin.do("GET", "/api/agents/listener", nil)
@@ -624,6 +636,7 @@ func TestRemoteAgentsListenerSetInTheConfigurationWins(t *testing.T) {
 }
 
 func TestOnlyServerManagersTurnRemoteAgentsOn(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	h := startHubWithConfig(t, cfg)
@@ -641,6 +654,7 @@ func TestOnlyServerManagersTurnRemoteAgentsOn(t *testing.T) {
 // the saved choice is forgotten, it is audited, and turning them on again brings
 // the agent back.
 func TestTurningRemoteAgentsOffFromTheAPI(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	h := startHubWithConfig(t, cfg)
@@ -688,6 +702,7 @@ func TestTurningRemoteAgentsOffFromTheAPI(t *testing.T) {
 }
 
 func TestRemoteAgentsSetInTheConfigurationCannotBeTurnedOffFromTheAPI(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	if rec := admin.do("DELETE", "/api/agents/listener", struct{}{}); rec.Code != http.StatusConflict {

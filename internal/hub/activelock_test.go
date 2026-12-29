@@ -58,6 +58,7 @@ func endLockSession(t *testing.T, h *Hub) {
 // watcher notices the lost lock and takes it again, so a second hub still
 // cannot start, and the hub keeps its timers.
 func TestHubTakesTheActiveLockAgainAfterTheSessionIsLost(t *testing.T) {
+	t.Parallel()
 	h, cfg := activeLockHub(t)
 	stopped := false
 	h.stopTimers = func() { stopped = true }
@@ -79,6 +80,7 @@ func TestHubTakesTheActiveLockAgainAfterTheSessionIsLost(t *testing.T) {
 // If another hub got in while the lock was free, this one stops its timers and
 // says so, instead of running them beside the other.
 func TestHubStopsItsTimersWhenAnotherHubTookTheLock(t *testing.T) {
+	t.Parallel()
 	h, cfg := activeLockHub(t)
 	stopped := 0
 	h.stopTimers = func() { stopped++ }
@@ -105,6 +107,7 @@ func TestHubStopsItsTimersWhenAnotherHubTookTheLock(t *testing.T) {
 // take over by itself: it stays demoted, keeps its timers stopped, and refuses
 // writes until restarted or switched explicitly.
 func TestDemotedHubDoesNotTakeOverWhenTheOtherHubIsGone(t *testing.T) {
+	t.Parallel()
 	h, cfg := activeLockHub(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

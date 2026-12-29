@@ -21,6 +21,7 @@ import (
 )
 
 func TestPluginMediationAndGrantsEndpoints(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	pluginsDir := t.TempDir()
 	grantsDir := t.TempDir()
@@ -137,6 +138,7 @@ func (f *fakeStoreDataRemover) RemoveWithOptions(_ context.Context, _, id string
 }
 
 func TestStoreRemoveDeleteDataRequiresConfirm(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, "admin")
 	fi := &fakeStoreDataRemover{}
@@ -168,6 +170,7 @@ func TestStoreRemoveDeleteDataRequiresConfirm(t *testing.T) {
 }
 
 func TestPluginMediationNotifyHooksAndUndo(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	var undone []string
 	pm := &pluginMediation{

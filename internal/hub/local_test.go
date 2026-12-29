@@ -16,6 +16,7 @@ import (
 )
 
 func TestLocalStatusSocket(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 	waitFor(t, "built-in agent", func() bool {
 		a := h.Agents()
@@ -53,6 +54,7 @@ func TestLocalStatusSocket(t *testing.T) {
 }
 
 func TestLocalStatusGoneWithTheHub(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if _, err := localstatus.Fetch(ctx, t.TempDir()); err == nil {
@@ -67,6 +69,7 @@ func TestLocalStatusGoneWithTheHub(t *testing.T) {
 // the hub runs without its read pool (#219), so that one connection is all
 // it has.
 func TestLocalStatusAnswersWhileTheDatabaseBlocks(t *testing.T) {
+	t.Parallel()
 	old := tuneStorage
 	tuneStorage = func(c *storage.Config) { c.ReadConns = -1 }
 	h := startHubWithConfig(t, config.Default())
@@ -119,6 +122,7 @@ func TestLocalStatusAnswersWhileTheDatabaseBlocks(t *testing.T) {
 // runs without the socket, and writes running.json so that the update helper
 // can still tell that the new version came up.
 func TestHubWithoutStatusSocketWritesRunning(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for len(localstatus.SocketPath(dir)) <= maxSocketPath {
 		dir = filepath.Join(dir, strings.Repeat("d", 40))
@@ -157,6 +161,7 @@ func TestHubWithoutStatusSocketWritesRunning(t *testing.T) {
 }
 
 func TestHubWithStatusSocketWritesRunning(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 	var r update.Running
 	waitFor(t, update.RunningName, func() bool {

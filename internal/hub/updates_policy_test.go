@@ -15,6 +15,7 @@ import (
 // A version the local policy forbids is refused before it is downloaded, with
 // a code of its own that the page can translate (#378).
 func TestUpdatesAPIRefusesWhatThePolicyForbidsBeforeDownloading(t *testing.T) {
+	t.Parallel()
 	rs := newReleaseServer(t, "0.2.0-alpha.1")
 	policy := filepath.Join(t.TempDir(), "update-policy.yaml")
 	if err := os.WriteFile(policy, []byte("max_channel: stable\n"), 0o644); err != nil {

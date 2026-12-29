@@ -59,6 +59,7 @@ func makeToken(t *testing.T, c *client, body map[string]any) (APIToken, string) 
 }
 
 func TestAPITokenIsReadOnlyByDefaultAndOnlyItsHashIsStored(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	admin, _ := setup(t, s)
 	_ = admin
@@ -105,6 +106,7 @@ func TestAPITokenIsReadOnlyByDefaultAndOnlyItsHashIsStored(t *testing.T) {
 }
 
 func TestAPITokenIsRefusedOnStepUpAndPeopleOnlyRoutes(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	setup(t, s)
 	c := tokenAPI(t, s)
@@ -153,6 +155,7 @@ func TestAPITokenIsRefusedOnStepUpAndPeopleOnlyRoutes(t *testing.T) {
 }
 
 func TestAPITokenPermissionsAreTheIntersectionWithTheOwnersNow(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	admin, _ := setup(t, s)
 	addUser(t, s, admin, "ops", RoleOperator)
@@ -211,6 +214,7 @@ func TestAPITokenPermissionsAreTheIntersectionWithTheOwnersNow(t *testing.T) {
 }
 
 func TestAPITokenExpiryRevocationAndNoCookie(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	setup(t, s)
@@ -263,6 +267,7 @@ func TestAPITokenExpiryRevocationAndNoCookie(t *testing.T) {
 func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 
 func TestAPITokenListAndRevokeBelongToTheOwnerUnlessManaged(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	admin, _ := setup(t, s)
 	if _, err := s.CreateRole(t.Context(), admin, Role("maker"), "", []string{PermServersRead, PermTokensCreate}); err != nil {
@@ -301,6 +306,7 @@ func TestAPITokenListAndRevokeBelongToTheOwnerUnlessManaged(t *testing.T) {
 }
 
 func TestAPITokenCreationNeedsARecentPasswordAndTheCountIsBounded(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	setup(t, s)
@@ -324,6 +330,7 @@ func TestAPITokenCreationNeedsARecentPasswordAndTheCountIsBounded(t *testing.T) 
 }
 
 func TestAPITokenFailuresCountAndAValidTokenHasItsOwnRate(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	setup(t, s)
@@ -379,6 +386,7 @@ func TestAPITokenFailuresCountAndAValidTokenHasItsOwnRate(t *testing.T) {
 }
 
 func TestAPITokenWritesAreAudited(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	setup(t, s)
 	c := tokenAPI(t, s)
@@ -413,6 +421,7 @@ func TestAPITokenWritesAreAudited(t *testing.T) {
 // Tokens that ended more than TokenRetention ago (revoked or expired) are
 // deleted; a usable token is never touched, and a recent ended one stays (#417).
 func TestOldTokenRowsArePruned(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	setup(t, s)
@@ -482,6 +491,7 @@ func TestOldTokenRowsArePruned(t *testing.T) {
 // TestTokenForbiddenMatchesDashboard enforces ARCH-6: TOKEN_FORBIDDEN_PERMISSIONS
 // in dashboard/src/api.ts is a copy of tokenForbidden and must not drift (#1053).
 func TestTokenForbiddenMatchesDashboard(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile("../../dashboard/src/api.ts")
 	if err != nil {
 		t.Fatal(err)

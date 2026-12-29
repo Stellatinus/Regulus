@@ -56,6 +56,7 @@ func getRange(t *testing.T, src AgentSource, agent string, q url.Values) (int, r
 }
 
 func TestAWeekIsDrawnFromTheStoredTierAfterARestart(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	seedDays(t, m, clock, "a", 7)
 
@@ -93,6 +94,7 @@ func TestAWeekIsDrawnFromTheStoredTierAfterARestart(t *testing.T) {
 }
 
 func TestRangeMergesMinutesIntoALongerStep(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 0)
 	seedDays(t, m, clock, "a", 1)
 	src := historySrc{fakeSource{metrics: map[string][]MetricsSample{"a": nil}}, m}
@@ -110,6 +112,7 @@ func TestRangeMergesMinutesIntoALongerStep(t *testing.T) {
 }
 
 func TestRangeIsRefusedWhenItHoldsTooManyPoints(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	seedDays(t, m, clock, "a", 1)
 	src := historySrc{fakeSource{metrics: map[string][]MetricsSample{"a": nil}}, m}
@@ -132,6 +135,7 @@ func TestRangeIsRefusedWhenItHoldsTooManyPoints(t *testing.T) {
 }
 
 func TestRangeErrors(t *testing.T) {
+	t.Parallel()
 	m, _ := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	src := historySrc{fakeSource{metrics: map[string][]MetricsSample{"a": nil}}, m}
 	from, to := historyT0.Add(-time.Hour).Format(time.RFC3339), historyT0.Format(time.RFC3339)
@@ -161,6 +165,7 @@ func TestRangeErrors(t *testing.T) {
 }
 
 func TestRangePicksTheTier(t *testing.T) {
+	t.Parallel()
 	m, _ := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	now := historyT0
 	cases := []struct {

@@ -10,6 +10,7 @@ import (
 )
 
 func TestPlannedStateTransitions(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	cases := []struct {
 		name      string
@@ -32,6 +33,7 @@ func TestPlannedStateTransitions(t *testing.T) {
 }
 
 func TestPowerStateConnChanged(t *testing.T) {
+	t.Parallel()
 	p := newPowerState()
 	p.planned["a"] = &plannedStop{Action: PowerRestart, At: time.Now()}
 	// Connecting again before it was seen to go away does not end the stop: the
@@ -56,6 +58,7 @@ func TestPowerStateConnChanged(t *testing.T) {
 }
 
 func TestRestartInProgress(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	p := newPowerState()
 	p.planned["a"] = &plannedStop{Action: PowerRestart, At: now}
@@ -73,6 +76,7 @@ func TestRestartInProgress(t *testing.T) {
 }
 
 func TestPowerRefusalCodesAreKnown(t *testing.T) {
+	t.Parallel()
 	known := map[string]bool{}
 	for _, c := range powerCodes() {
 		known[c] = true
@@ -110,6 +114,7 @@ func (f *fakePower) Wake(_ context.Context, id, user string) error {
 func (f *fakePower) PowerDenied(_ *http.Request, reason string) { f.denied = append(f.denied, reason) }
 
 func TestPowerRoutes(t *testing.T) {
+	t.Parallel()
 	do := func(pr powerRoutes, h http.HandlerFunc, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/api/agents/n1/shutdown", strings.NewReader(body))
 		req.SetPathValue("id", "n1")

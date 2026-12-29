@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/storage"
 	"github.com/CodexCircle/Regulus/internal/storage/storagetest"
 )
 
@@ -42,7 +44,17 @@ func setup(t *testing.T, s *Service) (User, string) {
 	return u, token
 }
 
+func TestMain(m *testing.M) {
+	restore := SetHashCostForTesting(64, 1)
+	storage.SetSyncOffForTesting(true)
+	code := m.Run()
+	storage.SetSyncOffForTesting(false)
+	restore()
+	os.Exit(code)
+}
+
 func TestPasswordHashing(t *testing.T) {
+	defer SetHashCostForTesting(19*1024, 2)()
 	h, err := HashPassword(goodPassword)
 	if err != nil {
 		t.Fatal(err)
@@ -62,6 +74,7 @@ func TestPasswordHashing(t *testing.T) {
 }
 
 func TestVerifyPasswordRejectsMalformedHashes(t *testing.T) {
+	t.Parallel()
 	for _, h := range []string{
 		"", "plain", "$bcrypt$x$y$z$w", "$argon2id$v=19$m=19456,t=2,p=1$onlysalt",
 		"$argon2id$v=18$m=19456,t=2,p=1$c2FsdHNhbHQ$aGFzaA",
@@ -76,6 +89,7 @@ func TestVerifyPasswordRejectsMalformedHashes(t *testing.T) {
 }
 
 func TestSetupCreatesTheFirstAdminOnlyOnce(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	if !s.SetupRequired() || s.SetupToken() == "" {
@@ -106,6 +120,7 @@ func TestSetupCreatesTheFirstAdminOnlyOnce(t *testing.T) {
 }
 
 func TestSetupSurvivesRestartOnlyWhileNoUserExists(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	open := func() *Service {
 		db := storagetest.Open(t, dir)
@@ -127,6 +142,7 @@ func TestSetupSurvivesRestartOnlyWhileNoUserExists(t *testing.T) {
 }
 
 func TestSetupValidatesInput(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	for name, tc := range map[string][2]string{
 		"short username": {"ab", goodPassword},
@@ -146,6 +162,7 @@ func TestSetupValidatesInput(t *testing.T) {
 }
 
 func TestLoginAndSessions(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	setup(t, s)
@@ -181,6 +198,7 @@ func TestLoginAndSessions(t *testing.T) {
 }
 
 func TestSessionExpires(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := time.Now()
 	s.now = func() time.Time { return now }
@@ -196,6 +214,7 @@ func TestSessionExpires(t *testing.T) {
 }
 
 func TestSessionTokenIsNotStored(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	_, token := setup(t, s)
 	var n int
@@ -206,6 +225,7 @@ func TestSessionTokenIsNotStored(t *testing.T) {
 }
 
 func TestLoginRateLimit(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := time.Now()
 	s.now = func() time.Time { return now }
@@ -288,6 +308,7 @@ func (c *client) do(method, path string, body any, mutate ...func(*http.Request)
 }
 
 func TestHTTPFlow(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 
@@ -355,6 +376,7 @@ func TestHTTPFlow(t *testing.T) {
 }
 
 func TestHTTPRejectsCrossSiteAndMalformedPosts(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	body := map[string]string{"username": "admin", "password": goodPassword, "setup_token": s.SetupToken()}
@@ -382,6 +404,7 @@ func TestHTTPRejectsCrossSiteAndMalformedPosts(t *testing.T) {
 }
 
 func TestHTTPRateLimitAnswers429(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	setup(t, s)
@@ -395,6 +418,7 @@ func TestHTTPRateLimitAnswers429(t *testing.T) {
 }
 
 func TestCookieIsSecureBehindTLS(t *testing.T) {
+	t.Parallel()
 	s := newService(t, WithTrustedProxies(proxies(t, "192.0.2.1")))
 	c := newClient(t, s)
 	forwarded := func(r *http.Request) { r.Header.Set("X-Forwarded-Proto", "https") }
@@ -419,6 +443,7 @@ func proxies(t *testing.T, entries ...string) []netip.Prefix {
 }
 
 func TestForwardingHeadersAreIgnoredFromAnyoneButATrustedProxy(t *testing.T) {
+	t.Parallel()
 	s := newService(t) // no trusted proxy
 	c := newClient(t, s)
 	setup(t, s)
@@ -442,6 +467,7 @@ func TestForwardingHeadersAreIgnoredFromAnyoneButATrustedProxy(t *testing.T) {
 }
 
 func TestTrustedProxyGivesEachClientItsOwnBudgetAndTheAuditTheRealAddress(t *testing.T) {
+	t.Parallel()
 	s := newService(t, WithTrustedProxies(proxies(t, "192.0.2.1")))
 	c := newClient(t, s)
 	setup(t, s)
@@ -488,6 +514,7 @@ func TestTrustedProxyGivesEachClientItsOwnBudgetAndTheAuditTheRealAddress(t *tes
 }
 
 func TestClientAddressWalksForwardedForFromTheRight(t *testing.T) {
+	t.Parallel()
 	s := newService(t, WithTrustedProxies(proxies(t, "192.0.2.0/24", "10.0.0.0/8")))
 	for _, tc := range []struct {
 		name, peer string

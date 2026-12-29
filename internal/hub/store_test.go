@@ -34,6 +34,7 @@ func storeAPI(t *testing.T, role auth.Role, src StoreSource) *api {
 }
 
 func TestStoreCatalogueContract(t *testing.T) {
+	t.Parallel()
 	rec := storeAPI(t, auth.RoleAdmin, fakeStore{}).do("GET", "/api/store", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -64,6 +65,7 @@ func TestStoreCatalogueContract(t *testing.T) {
 }
 
 func TestPluginPinsAreKeptInTheHubSettings(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	pins := hubStorePins{h: h}
 	ctx := context.Background()
@@ -92,6 +94,7 @@ func TestPluginPinsAreKeptInTheHubSettings(t *testing.T) {
 }
 
 func TestStoreWithoutASourceIsEmptyNotAnError(t *testing.T) {
+	t.Parallel()
 	rec := storeAPI(t, auth.RoleAdmin, nil).do("GET", "/api/store", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"plugins":[]`) || !strings.Contains(rec.Body.String(), `"sources":[]`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -99,6 +102,7 @@ func TestStoreWithoutASourceIsEmptyNotAnError(t *testing.T) {
 }
 
 func TestStoreNeedsThePluginsPermission(t *testing.T) {
+	t.Parallel()
 	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
 		a := storeAPI(t, role, fakeStore{})
 		if rec := a.do("GET", "/api/store", nil); rec.Code != http.StatusForbidden {
@@ -150,6 +154,7 @@ func storeAPIWith(t *testing.T, role auth.Role, in StoreInstaller) *api {
 }
 
 func TestStoreLifecycleRoutes(t *testing.T) {
+	t.Parallel()
 	f := &fakeInstaller{}
 	a := storeAPIWith(t, auth.RoleAdmin, f)
 	for _, c := range []struct {
@@ -172,6 +177,7 @@ func TestStoreLifecycleRoutes(t *testing.T) {
 }
 
 func TestStoreRefusalsKeepTheirCodeAndStatus(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		err    error
 		status int
@@ -200,6 +206,7 @@ func TestStoreRefusalsKeepTheirCodeAndStatus(t *testing.T) {
 }
 
 func TestStoreWritesNeedThePermissionAndTheInstaller(t *testing.T) {
+	t.Parallel()
 	for _, role := range []auth.Role{auth.RoleViewer, auth.RoleOperator} {
 		a := storeAPIWith(t, role, &fakeInstaller{})
 		for _, m := range [][2]string{{"POST", "/api/store/plugins/disks/install"}, {"POST", "/api/store/plugins/disks/update"}, {"DELETE", "/api/store/plugins/disks"}, {"POST", "/api/store/plugins/disks/rollback"}, {"POST", "/api/store/plugins/disks/pin"}, {"DELETE", "/api/store/plugins/disks/pin"}} {
@@ -225,6 +232,7 @@ type progressInstaller struct {
 func (f *progressInstaller) Progress() (store.Progress, bool) { return f.p, f.ok }
 
 func TestStoreProgressRoute(t *testing.T) {
+	t.Parallel()
 	type answer struct {
 		Progress *struct {
 			Plugin  string `json:"plugin"`
@@ -297,6 +305,7 @@ func (a *api) raw(method, path, contentType, body string) *httptest.ResponseReco
 // The store's three changes need a JSON body through the real router; the
 // dashboard sends {} for each, and a DELETE with no body is refused (#573).
 func TestStoreChangesThroughTheRealRouterNeedAJSONBody(t *testing.T) {
+	t.Parallel()
 	f := &repairInstaller{}
 	a := storeAPIWith(t, auth.RoleAdmin, f)
 	for _, c := range []struct{ method, path, kind string }{
@@ -319,6 +328,7 @@ func TestStoreChangesThroughTheRealRouterNeedAJSONBody(t *testing.T) {
 }
 
 func TestStoreDiagnosisAndRepairRoutes(t *testing.T) {
+	t.Parallel()
 	f := &repairInstaller{diag: store.Diagnosis{Plugin: "disks", Present: true, Findings: []store.Finding{{Code: store.FindingCurrentBroken, Fixable: true}}}}
 	a := storeAPIWith(t, auth.RoleAdmin, f)
 	rec := a.raw("GET", "/api/store/plugins/disks/diagnosis", "", "")
@@ -363,6 +373,7 @@ type readyInstaller struct {
 func (f *readyInstaller) Readiness() store.Readiness { return store.Readiness{State: f.state} }
 
 func TestStoreCatalogueSaysWhetherAnInstallCanWork(t *testing.T) {
+	t.Parallel()
 	for _, state := range []string{store.ReadyOK, store.ReadyPluginsOff, store.ReadyHelperMissing} {
 		a := storeAPIWith(t, auth.RoleAdmin, &readyInstaller{state: state})
 		rec := a.do("GET", "/api/store", nil)
@@ -403,6 +414,7 @@ func (fakeMixedStore) Catalogue(context.Context) store.CatalogueJSON {
 }
 
 func TestStoreAccessForAppsManageOnlyUser(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	ctx := context.Background()
 	admin, _, _, err := h.auth.Setup(ctx, h.auth.SetupToken(), "admin", "correct horse battery")

@@ -70,6 +70,7 @@ func standbyNode() noderole.State {
 }
 
 func TestFailoverDisabledWithoutStableIdentity(t *testing.T) {
+	t.Parallel()
 	for name, self := range map[string]string{"none": "", "the active hub's": "hub"} {
 		t.Run(name, func(t *testing.T) {
 			st := standbyNode()
@@ -88,6 +89,7 @@ func TestFailoverDisabledWithoutStableIdentity(t *testing.T) {
 }
 
 func TestFailoverRefusedUnlessRedundantHub(t *testing.T) {
+	t.Parallel()
 	for name, role := range map[string]noderole.Role{"standalone": "", "active hub": noderole.RoleHub, "agent": noderole.RoleAgent} {
 		t.Run(name, func(t *testing.T) {
 			st := standbyNode()
@@ -111,6 +113,7 @@ func TestFailoverRefusedUnlessRedundantHub(t *testing.T) {
 }
 
 func TestFailoverOverridePersistsAndKeepsIdentity(t *testing.T) {
+	t.Parallel()
 	h := failoverHub(t, standbyNode())
 	ctx := auth.WithClient(context.Background(), auth.Client{Remote: "203.0.113.9"})
 	ctx, cancel := context.WithCancel(ctx)
@@ -149,6 +152,7 @@ func TestFailoverOverridePersistsAndKeepsIdentity(t *testing.T) {
 }
 
 func TestFailoverActivationFailsWhenNotPersisted(t *testing.T) {
+	t.Parallel()
 	t.Run("node state refuses the term", func(t *testing.T) {
 		h := failoverHub(t, standbyNode())
 		newer := standbyNode()
@@ -179,6 +183,7 @@ func TestFailoverActivationFailsWhenNotPersisted(t *testing.T) {
 }
 
 func TestFailoverStartFollowsNewerNodeState(t *testing.T) {
+	t.Parallel()
 	h := idleHub(t)
 	if err := SaveFailoverState(h.cfg.DataDir, FailoverState{Term: 4, ActiveHubID: "hub"}); err != nil {
 		t.Fatal(err)
@@ -193,6 +198,7 @@ func TestFailoverStartFollowsNewerNodeState(t *testing.T) {
 }
 
 func TestFailoverReportNamingAnotherHubIsAConflict(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	var audited int
@@ -220,6 +226,7 @@ func TestFailoverReportNamingAnotherHubIsAConflict(t *testing.T) {
 }
 
 func TestFailoverNonceOutlivesItsTimestamp(t *testing.T) {
+	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -252,6 +259,7 @@ func TestFailoverNonceOutlivesItsTimestamp(t *testing.T) {
 }
 
 func TestFailoverNotification(t *testing.T) {
+	t.Parallel()
 	m := failoverNotification("manual_override", 3, 0, 0)
 	if m.Event != notify.EventFailover || m.Texts[notify.LangEN].Body == "" || m.Texts[notify.LangIT].Body == "" {
 		t.Fatalf("message = %+v", m)

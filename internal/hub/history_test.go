@@ -60,6 +60,7 @@ func rows(t *testing.T, m *metricsHistory, agent string, tier int) map[int64]row
 }
 
 func TestHistoryWritesCompletedMinutesInOneBatch(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	ctx := context.Background()
 	for _, id := range []string{"a", "b"} {
@@ -102,6 +103,7 @@ func TestHistoryWritesCompletedMinutesInOneBatch(t *testing.T) {
 }
 
 func TestHistoryMakesTheQuarterFromTheMinutesAndSurvivesARestart(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 72*time.Hour, 90*24*time.Hour)
 	ctx := context.Background()
 	// 15 minutes with one report each: cpu 0..14, one minute (7) with no cpu.
@@ -147,6 +149,7 @@ func TestHistoryMakesTheQuarterFromTheMinutesAndSurvivesARestart(t *testing.T) {
 }
 
 func TestHistoryPrunesByTier(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 2*time.Hour, 24*time.Hour)
 	ctx := context.Background()
 	old := historyT0
@@ -180,6 +183,7 @@ func TestHistoryPrunesByTier(t *testing.T) {
 }
 
 func TestHistoryPrunesInBatches(t *testing.T) {
+	t.Parallel()
 	// The batch is lowered so the test does not insert 5000 rows; two
 	// batches are still needed, which is what the test proves.
 	old := historyBatch
@@ -201,6 +205,7 @@ func TestHistoryPrunesInBatches(t *testing.T) {
 }
 
 func TestHistoryOffWritesNothing(t *testing.T) {
+	t.Parallel()
 	m, clock := testHistory(t, 0, 0)
 	m.record("a", historyT0, pt(1, 1))
 	*clock = historyT0.Add(2 * time.Minute)
@@ -216,6 +221,7 @@ func TestHistoryOffWritesNothing(t *testing.T) {
 // minutes that completed (#405): here the reports of the built-in agent, and
 // the migration on whichever backend the tests run.
 func TestHubKeepsTheHistoryAcrossARestart(t *testing.T) {
+	t.Parallel()
 	h := startHubWithConfig(t, config.Default())
 	// The report reaches the history just after the live metrics, so the
 	// test waits for the open minute, not for a sample.
@@ -256,6 +262,7 @@ func TestHubKeepsTheHistoryAcrossARestart(t *testing.T) {
 // last flush of the old ones. They must not read and write the window of the
 // next 15-minute bucket at the same time (the race detector is the check).
 func TestHistoryWindowIsSafeWhenTwoWritesOverlap(t *testing.T) {
+	t.Parallel()
 	m, _ := testHistory(t, 48*time.Hour, 48*time.Hour)
 	var wg sync.WaitGroup
 	for range 2 {

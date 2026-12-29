@@ -7,6 +7,7 @@ import (
 )
 
 func TestAuditEntriesKeepTheirCodeAndArguments(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s) // the first admin: code first_admin
@@ -39,6 +40,7 @@ func TestAuditEntriesKeepTheirCodeAndArguments(t *testing.T) {
 // A row written before the columns existed has empty code and arguments, and
 // keeps its text.
 func TestAuditRowWithoutCodeStillReads(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	if _, err := s.store.db.ExecContext(ctx, `INSERT INTO audit_log (at, actor, event, target, remote, detail) VALUES ('2020-01-01T00:00:00Z', 'a', 'login', '', '', 'old text')`); err != nil {
@@ -55,6 +57,7 @@ func TestAuditRowWithoutCodeStillReads(t *testing.T) {
 
 // #372: a wrong password in a re-authentication is recorded with its code.
 func TestFailedPasswordCheckIsRecordedWithACode(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)

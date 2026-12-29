@@ -15,6 +15,7 @@ import (
 )
 
 func TestTOTPMatchesRFC6238(t *testing.T) {
+	t.Parallel()
 	secret := []byte("12345678901234567890") // the RFC's test key
 	for _, tc := range []struct {
 		unix int64
@@ -34,6 +35,7 @@ func TestTOTPMatchesRFC6238(t *testing.T) {
 }
 
 func TestTOTPWindow(t *testing.T) {
+	t.Parallel()
 	secret := []byte("12345678901234567890")
 	const now = 1_000_000_000
 	step := totpStepOf(now)
@@ -58,6 +60,7 @@ func TestTOTPWindow(t *testing.T) {
 }
 
 func TestTOTPURI(t *testing.T) {
+	t.Parallel()
 	uri := totpURI([]byte("12345678901234567890"), "alice")
 	for _, want := range []string{
 		"otpauth://totp/Regulus:alice?",
@@ -73,6 +76,7 @@ func TestTOTPURI(t *testing.T) {
 }
 
 func TestSecretFileAndSealer(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	secret, err := LoadOrCreateSecret(dir)
 	if err != nil || len(secret) != secretLen {
@@ -142,6 +146,7 @@ func enroll(t *testing.T, s *Service) enrolled {
 }
 
 func TestEnrollment(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	u, _ := setup(t, s)
@@ -240,6 +245,7 @@ func enrollFrom(t *testing.T, s *Service, u User, setupInfo TwoFactorSetup) enro
 }
 
 func TestLoginNeedsTheSecondFactor(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	now := time.Now()
@@ -288,6 +294,7 @@ func countSessions(t *testing.T, s *Service) int {
 }
 
 func TestACodeWorksOnlyOnce(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	now := time.Now()
@@ -326,6 +333,7 @@ func TestACodeWorksOnlyOnce(t *testing.T) {
 }
 
 func TestPendingLoginLimits(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	now := time.Now()
@@ -378,6 +386,7 @@ func TestPendingLoginLimits(t *testing.T) {
 }
 
 func TestRecoveryCodes(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	e := enroll(t, s)
@@ -438,6 +447,7 @@ func TestRecoveryCodes(t *testing.T) {
 }
 
 func TestSensitiveActionsNeedPasswordAndCode(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	now := time.Now()
@@ -475,6 +485,7 @@ func TestSensitiveActionsNeedPasswordAndCode(t *testing.T) {
 }
 
 func TestPolicy(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -533,6 +544,7 @@ func TestPolicy(t *testing.T) {
 }
 
 func TestAdminResetsTwoFactor(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	e := enroll(t, s)
@@ -580,6 +592,7 @@ func hasEvent(entries []AuditEntry, event, actor, target string) bool {
 }
 
 func TestRecoverAdminClearsTwoFactor(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	e := enroll(t, s)
@@ -598,6 +611,7 @@ func TestRecoverAdminClearsTwoFactor(t *testing.T) {
 }
 
 func TestWithoutASecretTwoFactorIsUnavailable(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	s.box = nil
 	u, _ := setup(t, s)
@@ -607,6 +621,7 @@ func TestWithoutASecretTwoFactorIsUnavailable(t *testing.T) {
 }
 
 func TestHTTPTwoFactor(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := time.Now()
 	s.now = func() time.Time { return now }
@@ -684,6 +699,7 @@ func TestHTTPTwoFactor(t *testing.T) {
 }
 
 func TestHTTPForcedEnrollment(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	c.do("POST", "/api/auth/setup", map[string]string{"setup_token": s.SetupToken(), "username": "admin", "password": goodPassword})
@@ -718,6 +734,7 @@ func TestHTTPForcedEnrollment(t *testing.T) {
 }
 
 func TestHTTPTwoFactorAdminActions(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	admin, _ := setup(t, s)
@@ -760,6 +777,7 @@ func TestHTTPTwoFactorAdminActions(t *testing.T) {
 // Processes that start together (the hub and reset-admin, two hubs before the
 // lock refuses one) must all read the same, complete secret (#217).
 func TestSecretCreatedOnceUnderConcurrency(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	const n = 16
 	got := make([][]byte, n)

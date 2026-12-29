@@ -23,6 +23,7 @@ import (
 // agent, unless it is listed in openUnaryMethods (only Enroll is). The health
 // service stands in for a unary call added to AgentService one day.
 func TestUnaryCallsNeedAnAgentByDefault(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = "127.0.0.1:0"

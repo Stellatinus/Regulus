@@ -14,6 +14,7 @@ import (
 // refused on every route that asks for a recent proof of the password, even
 // when it holds the permission of the route (#406).
 func TestAPITokenReadsAndIsRefusedOnEveryStepUpRoute(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	call := func(secret, method, path string, body any) *httptest.ResponseRecorder {

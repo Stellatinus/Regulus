@@ -13,6 +13,7 @@ import (
 )
 
 func TestAppSettingsFlowSecretsPortsAndRecreate(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	st := NewMemoryAppSettingsStore(func(ctx context.Context, actor, event, target, detail string) {
 		h.auth.Record(ctx, actor, event, target, detail)
@@ -92,6 +93,7 @@ func TestAppSettingsFlowSecretsPortsAndRecreate(t *testing.T) {
 // No hub wires a settings store yet: both routes refuse, and nothing is
 // audited for a change that did not happen.
 func TestAppSettingsNotAvailableYet(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := newAPI(t, h, auth.RoleAdmin)
 	for _, rec := range []*httptest.ResponseRecorder{

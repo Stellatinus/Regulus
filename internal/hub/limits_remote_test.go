@@ -41,6 +41,7 @@ func openStream(t *testing.T, h *Hub, hello *agentv1.Hello) (agentv1.AgentServic
 }
 
 func TestAgentMessageSizeIsLimited(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	stream, _ := openStream(t, h, &agentv1.Hello{AgentVersion: "9.9.9"})
 	big := &agentv1.MetricsReport{Disks: []*agentv1.DiskMetrics{{MountPoint: strings.Repeat("x", 2*maxAgentMessageBytes)}}}
@@ -51,6 +52,7 @@ func TestAgentMessageSizeIsLimited(t *testing.T) {
 }
 
 func TestReportFloodIsDroppedAndBounded(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = "127.0.0.1:0"

@@ -14,6 +14,7 @@ import (
 )
 
 func TestDiskUsageOlderAgentIsNotReported(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	got, err := h.AgentDiskUsage(t.Context(), "old-agent")
 	if err != nil || got.CgroupIOState != "not_reported" || len(got.Disks) != 0 || got.ReportedAt != nil {
@@ -22,6 +23,7 @@ func TestDiskUsageOlderAgentIsNotReported(t *testing.T) {
 }
 
 func TestDiskUsageHandlesRebootAndDiskMove(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Now().UTC().Add(-2 * time.Hour).Truncate(time.Second)
 
@@ -117,6 +119,7 @@ func TestDiskUsageHandlesRebootAndDiskMove(t *testing.T) {
 }
 
 func TestDiskIOHistoryPrefersSmartWhenAvailable(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Now().UTC().Add(-time.Hour).Truncate(time.Second)
 	d := sata("sda", "SMART1")
@@ -145,6 +148,7 @@ func TestDiskIOHistoryPrefersSmartWhenAvailable(t *testing.T) {
 }
 
 func TestDiskUsageHTTPPermissionsAndAudit(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Now().UTC().Add(-10 * time.Minute).Truncate(time.Second)
 	d := sata("sda", "SECRET-IO")

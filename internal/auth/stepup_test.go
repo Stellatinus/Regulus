@@ -47,6 +47,7 @@ func codeOf(t *testing.T, rec *httptest.ResponseRecorder) string {
 }
 
 func TestStepUpIsAskedForOnceTheLoginIsOld(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	admin, _ := setup(t, s)
@@ -107,6 +108,7 @@ func TestStepUpIsAskedForOnceTheLoginIsOld(t *testing.T) {
 }
 
 func TestStepUpComesAfterThePermission(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	admin, _ := setup(t, s)
@@ -121,6 +123,7 @@ func TestStepUpComesAfterThePermission(t *testing.T) {
 }
 
 func TestStepUpNeedsTheCodeWithTwoFactor(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	e := enroll(t, s)
@@ -156,6 +159,7 @@ func TestStepUpNeedsTheCodeWithTwoFactor(t *testing.T) {
 }
 
 func TestReauthenticateIsRateLimited(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	u, token := setup(t, s)
 	ctx := context.Background()
@@ -170,6 +174,7 @@ func TestReauthenticateIsRateLimited(t *testing.T) {
 }
 
 func TestStepUpConfigurableWindowAndCap(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := clockAt(s)
 	setup(t, s)
@@ -259,6 +264,7 @@ func TestStepUpConfigurableWindowAndCap(t *testing.T) {
 }
 
 func TestTwoFactorPolicyRoles(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	admin, _ := setup(t, s)
 	c := newClient(t, s)

@@ -25,6 +25,7 @@ func addUser(t *testing.T, s *Service, by User, name string, role Role) User {
 func ptr[T any](v T) *T { return &v }
 
 func TestCreateUser(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -61,6 +62,7 @@ func TestCreateUser(t *testing.T) {
 }
 
 func TestTheLastAdminIsProtected(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -114,6 +116,7 @@ func TestTheLastAdminIsProtected(t *testing.T) {
 }
 
 func TestDisablingEndsSessionsAndBlocksLogin(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -142,6 +145,7 @@ func TestDisablingEndsSessionsAndBlocksLogin(t *testing.T) {
 }
 
 func TestDeletingAUserEndsTheirSessions(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -158,6 +162,7 @@ func TestDeletingAUserEndsTheirSessions(t *testing.T) {
 }
 
 func TestChangePassword(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, current := setup(t, s)
@@ -191,6 +196,7 @@ func TestChangePassword(t *testing.T) {
 }
 
 func TestChangePasswordIsRateLimited(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, token := setup(t, s)
@@ -205,6 +211,7 @@ func TestChangePasswordIsRateLimited(t *testing.T) {
 }
 
 func TestSessionsCanBeListedAndRevoked(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := WithClient(context.Background(), Client{Remote: "203.0.113.5", UserAgent: "TestBrowser/1.0"})
 	admin, first := setup(t, s)
@@ -259,6 +266,7 @@ func TestSessionsCanBeListedAndRevoked(t *testing.T) {
 }
 
 func TestExpiredSessionsAreNotListed(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	now := time.Now()
 	s.now = func() time.Time { return now }
@@ -271,6 +279,7 @@ func TestExpiredSessionsAreNotListed(t *testing.T) {
 }
 
 func TestAuditLog(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := WithClient(context.Background(), Client{Remote: "198.51.100.7"})
 	admin, token := setup(t, s)
@@ -335,6 +344,7 @@ func loginAs(t *testing.T, c *client, user, pass string) {
 }
 
 func TestHTTPRolesAreEnforced(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	admin, _ := setup(t, s)
@@ -368,6 +378,7 @@ func TestHTTPRolesAreEnforced(t *testing.T) {
 }
 
 func TestHTTPUserManagement(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	setup(t, s)
@@ -433,6 +444,7 @@ func TestHTTPUserManagement(t *testing.T) {
 }
 
 func TestHTTPOwnAccount(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	setup(t, s)
@@ -471,6 +483,7 @@ func TestHTTPOwnAccount(t *testing.T) {
 // account and two-factor endpoints carry a code the dashboard translates; the
 // English text stays in the answer.
 func TestHTTPErrorsCarryACode(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	c := newClient(t, s)
 	admin, _ := setup(t, s)

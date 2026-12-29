@@ -8,6 +8,7 @@ import (
 )
 
 func TestTerminalOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -35,6 +36,7 @@ func TestTerminalOverHTTP(t *testing.T) {
 }
 
 func TestHTTPTerminalOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	admin, _ := setup(t, s)
 	addUser(t, s, admin, "eve", RoleViewer)
