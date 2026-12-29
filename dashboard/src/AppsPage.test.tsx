@@ -682,4 +682,51 @@ describe("AppsPanel R1 fixes (#895, #894, #893, #845, #805)", () => {
     const post = fn.mock.calls.find(([u]) => String(u) === "/api/store/apps/ntfy/update");
     expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ version: "0.2.0" });
   });
+
+  it("offers non-destructive Reinstall when reinstall_needed is set, or instructs manual reinstall (#1431)", async () => {
+    let needed = true;
+    const fn = mock({
+      "GET /api/apps": () => ({
+        body: overview({
+          runtime: ready(),
+          apps: [
+            app({
+              id: "ntfy",
+              title: "ntfy",
+              custom: false,
+              version: "0.1.0",
+              publish: { host: "ntfy", port: 2586, path: "/" },
+              reinstall_needed: needed,
+              reinstall_available: true,
+            }),
+            app({
+              id: "oldstore",
+              title: "Old Store",
+              custom: false,
+              version: "0.1.0",
+              reinstall_needed: true,
+              reinstall_available: false,
+            }),
+          ],
+        }),
+      }),
+      "POST /api/store/apps/ntfy/update": () => {
+        needed = false;
+        return { body: { op: "app.update", app: "ntfy" } };
+      },
+    });
+    renderPanel();
+    expect(await screen.findByText(/Reinstall to unlock them without losing data/)).toBeInTheDocument();
+    expect(screen.getByText(/automatic reinstall is not available from the store/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reinstall: Old Store" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reinstall: ntfy" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Reinstall ntfy?")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Named volumes and app data are preserved/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Reinstall" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("ntfy reinstalled.");
+    const post = fn.mock.calls.find(([u]) => String(u) === "/api/store/apps/ntfy/update");
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ version: "0.1.0", reinstall: true });
+  });
 });

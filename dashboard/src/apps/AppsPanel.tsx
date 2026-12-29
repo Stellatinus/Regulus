@@ -44,6 +44,7 @@ export function AppsPanel() {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<AppsApp | null>(null);
   const [updating, setUpdating] = useState<AppsApp | null>(null);
+  const [reinstalling, setReinstalling] = useState<AppsApp | null>(null);
   // The builder of an automated app takes the place of the panel (#812); the Store
   // request is a dialog over the list (#813).
   const [building, setBuilding] = useState(false);
@@ -294,6 +295,7 @@ export function AppsPanel() {
               address={data.address}
               onRequest={setRequesting}
               onUpdate={setUpdating}
+              onReinstall={setReinstalling}
               onToggleUpdateConfirm={(a, confirm) => void toggleConfirm(a, confirm)}
             />
           )}
@@ -388,6 +390,24 @@ export function AppsPanel() {
             </div>
           )}
         </Dialog>
+      )}
+      {reinstalling && (
+        <Dialog
+          title={t("apps.reinstall.dialogTitle", { name: reinstalling.title || reinstalling.id })}
+          description={t("apps.reinstall.dialogBody", { name: reinstalling.title || reinstalling.id })}
+          onClose={() => setReinstalling(null)}
+          cancelLabel={t("apps.update.dialogCancel")}
+          submitLabel={t("apps.reinstall.dialogYes")}
+          onConfirm={() => {
+            const a = reinstalling;
+            setReinstalling(null);
+            void run(
+              `reinstall:${a.id}`,
+              () => updateStoreApp(a.id, { version: a.version || undefined, reinstall: true, node: node || undefined }),
+              t("apps.done.reinstall", { name: a.title || a.id }),
+            );
+          }}
+        />
       )}
     </section>
   );

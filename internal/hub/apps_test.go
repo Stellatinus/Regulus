@@ -611,3 +611,50 @@ func TestAutomatedRenderWebPublish(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestPublishEnrichmentAndStoreReinstall(t *testing.T) {
+	h := startHub(t)
+	a := newAPI(t, h, auth.RoleAdmin)
+	proof(t, a)
+	ov := apps.Overview{
+		Helper:  "ready",
+		Runtime: apps.Runtime{Installed: true, Compose: true, Running: true, Checked: true, Ready: true, Missing: []string{}},
+		Apps: []apps.AppStatus{
+			{State: apps.State{ID: "ntfy", CatalogID: "ntfy", Version: "0.1.0", Custom: false}, Status: "running"},
+		},
+	}
+	f := &fakeApps{ov: &ov}
+	cat := fakeAppCatalog{
+		"ntfy": {
+			Latest:  "0.1.0",
+			Publish: &apps.RegulusPublish{Host: "ntfy", Port: 2586, Path: "/"},
+		},
+	}
+	a.handler = NewHandler(Deps{
+		UI: fstest.MapFS{}, Agents: h, Layouts: h, Log: quiet(), Auth: h.auth,
+		Apps: f, AppsPolicy: h, StoreApps: &fakeAppSource{}, StoreAppCatalog: cat,
+	})
+
+	rec := a.do("GET", "/api/apps", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/apps = %d %s", rec.Code, rec.Body)
+	}
+	var gotOv apps.Overview
+	if err := json.Unmarshal(rec.Body.Bytes(), &gotOv); err != nil {
+		t.Fatal(err)
+	}
+	if len(gotOv.Apps) != 1 || gotOv.Apps[0].Publish == nil || gotOv.Apps[0].Publish.Port != 2586 {
+		t.Fatalf("enriched publish = %+v", gotOv.Apps)
+	}
+	if !gotOv.Apps[0].ReinstallNeeded || !gotOv.Apps[0].ReinstallAvailable {
+		t.Fatalf("reinstall flags = (%v, %v), want (true, true)", gotOv.Apps[0].ReinstallNeeded, gotOv.Apps[0].ReinstallAvailable)
+	}
+
+	// Same-version update is refused unless reinstall=true.
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), apps.ErrUpToDate) {
+		t.Fatalf("same-version without reinstall = %d %s", rec.Code, rec.Body)
+	}
+	if rec := a.do("POST", "/api/store/apps/ntfy/update", map[string]any{"reinstall": true}); rec.Code != http.StatusOK {
+		t.Fatalf("same-version with reinstall = %d %s", rec.Code, rec.Body)
+	}
+}

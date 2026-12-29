@@ -43,6 +43,7 @@ export function AppCards({
   address,
   onRequest,
   onUpdate,
+  onReinstall,
   onToggleUpdateConfirm,
 }: {
   apps: AppsApp[];
@@ -53,6 +54,7 @@ export function AppCards({
   address?: string;
   onRequest: (m: AutomatedMeta) => void;
   onUpdate?: (a: AppsApp) => void;
+  onReinstall?: (a: AppsApp) => void;
   onToggleUpdateConfirm?: (a: AppsApp, confirm: boolean) => void;
 }) {
   const t = useT();
@@ -60,7 +62,7 @@ export function AppCards({
     <CardGrid>
       {apps.map((a) => {
         const name = a.title || a.id;
-        const label = (action: "start" | "stop" | "restart" | "remove" | "open" | "update") => t("apps.action.of", { action: t(`apps.action.${action}` as MessageKey), name });
+        const label = (action: "start" | "stop" | "restart" | "remove" | "open" | "update" | "reinstall") => t("apps.action.of", { action: t(`apps.action.${action}` as MessageKey), name });
         const meta = loadAutomatedMeta(node, a.id);
         const sev = a.status === "running" ? "connected" : a.status === "stopped" ? "stale" : "offline";
         const ports = a.ports ?? [];
@@ -83,6 +85,9 @@ export function AppCards({
             </StatusBadge>
             {a.update_available && a.update_confirm && <Hint>{t("apps.update.confirmNeeded")}</Hint>}
             {!a.update_available && a.update_digest_notice && <Hint>{t("apps.update.digestNotice", { version: a.version ?? "" })}</Hint>}
+            {!a.custom && a.reinstall_needed && (
+              <Hint>{t(a.reinstall_available !== false ? "apps.reinstall.needed" : "apps.reinstall.manualNeeded")}</Hint>
+            )}
             {ports.length > 0 && (
               <Text as="div" tone="muted" mono>
                 {ports.map((p) => (
@@ -120,6 +125,11 @@ export function AppCards({
               {a.update_available && onUpdate && (
                 <Button className="install-btn" disabled={disabled} aria-label={label("update")} onClick={() => onUpdate(a)}>
                   {t("apps.action.update")}
+                </Button>
+              )}
+              {!a.custom && a.reinstall_needed && a.reinstall_available !== false && onReinstall && (
+                <Button className="install-btn" disabled={disabled} aria-label={label("reinstall")} onClick={() => onReinstall(a)}>
+                  {t("apps.action.reinstall")}
                 </Button>
               )}
               {a.status !== "running" && (

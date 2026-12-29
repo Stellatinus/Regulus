@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CodexCircle/Regulus/internal/apps"
 	"github.com/CodexCircle/Regulus/internal/plugin"
 	"github.com/CodexCircle/Regulus/internal/update"
 )
@@ -193,8 +194,9 @@ type IndexAppVersion struct {
 	RequiredInputs []string         `json:"required_inputs,omitempty"`
 	Tested         string           `json:"tested,omitempty"`
 	TestedOn       string           `json:"tested_on,omitempty"`
-	Instructions   []Text           `json:"instructions,omitempty"`
-	Companions     []AppCompanion   `json:"companions,omitempty"`
+	Instructions   []Text               `json:"instructions,omitempty"`
+	Companions     []AppCompanion       `json:"companions,omitempty"`
+	Publish        *apps.RegulusPublish `json:"publish,omitempty"`
 }
 
 // AppArtifact is the package of an app version.
@@ -262,8 +264,9 @@ type AppVersionJSON struct {
 	Tested             string           `json:"tested,omitempty"`
 	TestedOn           string           `json:"tested_on,omitempty"`
 	NotTestedNotice    bool             `json:"not_tested_by_project"`
-	Instructions       []Text           `json:"instructions,omitempty"`
-	Companions         []AppCompanion   `json:"companions,omitempty"`
+	Instructions       []Text               `json:"instructions,omitempty"`
+	Companions         []AppCompanion       `json:"companions,omitempty"`
+	Publish            *apps.RegulusPublish `json:"publish,omitempty"`
 }
 
 // AppJSON is an app as the store page shows it.
@@ -399,7 +402,7 @@ func AppsCatalogue(ix AppsIndex, source string, _ update.Channel, env Env) []App
 				QuickDeploy: v.QuickDeploy, RequiredInputs: nonNilS(v.RequiredInputs),
 				Tested: v.Tested, TestedOn: v.TestedOn,
 				NotTestedNotice: v.Tested != "pass",
-				Instructions:    v.Instructions, Companions: v.Companions,
+				Instructions:    v.Instructions, Companions: v.Companions, Publish: v.Publish,
 			}
 			if v.Yanked && why == "" {
 				dto.IncompatibleReason = "this version was withdrawn (yanked)"
@@ -451,6 +454,7 @@ type AppCatalogEntry struct {
 	Images         []string
 	Permissions    []string
 	AuthorConfirm  bool
+	Publish        *apps.RegulusPublish
 	VersionImages  map[string][]string
 	VersionConfirm map[string]bool
 }
@@ -496,6 +500,7 @@ func (s *Service) AppCatalogInfo(ctx context.Context, id string) (AppCatalogEntr
 					if v.Version == out.Latest {
 						out.Images = v.Images
 						out.Permissions = v.Permissions
+						out.Publish = v.Publish
 						if v.Update != nil && v.Update.Confirm {
 							out.AuthorConfirm = true
 						}
