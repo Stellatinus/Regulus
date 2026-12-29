@@ -160,6 +160,10 @@ func Fetch(ctx context.Context, dataDir string) (Status, error) {
 // /switch. The bodies are those of /api/database/migration.
 const MigrationPath = "/migration"
 
+// DisableAgentsPath is where the hub serves turning off remote agents to the
+// console over the local socket (#1441).
+const DisableAgentsPath = "/agents/disable"
+
 // Call sends a JSON request to the hub of dataDir and decodes the JSON answer
 // into out (when not nil). An answer that is not 2xx is an error carrying the
 // hub's message; out is still filled from it, so the caller can read the

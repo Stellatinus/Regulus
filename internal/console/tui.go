@@ -59,6 +59,9 @@ type Hooks struct {
 	// printed; nil leaves the switch to an administrator.
 	DBMove   DBMoveClient
 	DBSwitch func(ctx context.Context) (string, error)
+	// DisableAgents turns off remote agents when enabled from the dashboard
+	// (OriginDashboard) over the hub's local socket (#1441).
+	DisableAgents func(ctx context.Context, dataDir string) error
 }
 
 // Options configures the console.
@@ -486,10 +489,21 @@ func (m Model) answer(k string) (tea.Model, tea.Cmd) {
 		}
 	case "agents", "agents-off":
 		// On writes the port, off empties the setting; both restart the hub,
-		// which reads agent_listen only at start.
+		// which reads agent_listen only at start. When turned on from the
+		// dashboard (OriginDashboard), DisableAgents turns it off immediately
+		// over the local socket without restarting (#1441).
 		kind, value, msg := what, remoteAgentsListen, T.MsgTurningOn
 		if kind == "agents-off" {
 			value, msg = "", T.MsgTurningOff
+			if m.agentListenOrigin() == config.OriginDashboard && hooks.DisableAgents != nil {
+				dataDir := m.snap.DataDir
+				m.say(msg, false)
+				return m, func() tea.Msg {
+					ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+					defer cancel()
+					return opMsg{kind: kind, err: hooks.DisableAgents(ctx, dataDir)}
+				}
+			}
 		}
 		file := m.snap.ConfigFile
 		m.say(msg, false)
@@ -1092,22 +1106,29 @@ func (m Model) sshBlocker() string {
 // agentsOn reports whether remote agents are on, so the action turns them off.
 func (m Model) agentsOn() bool { return m.loaded && m.snap.AgentListen != "" }
 
+func (m Model) agentListenOrigin() string {
+	for _, e := range m.snap.Settings {
+		if e.Key == "agent_listen" {
+			return e.Origin
+		}
+	}
+	return config.OriginDefault
+}
+
 // agentsBlocker says why remote agents cannot be turned on or off from here,
 // or "" when they can.
 func (m Model) agentsBlocker() string {
 	switch {
 	case !m.loaded:
 		return T.Loading
-	case m.snap.ConfigFile == "":
+	case m.snap.ConfigFile == "" && !(m.agentsOn() && m.agentListenOrigin() == config.OriginDashboard && m.opt.Hooks.DisableAgents != nil):
 		return T.WhyNoConfig
 	}
 	for _, e := range m.snap.Settings {
 		if e.Key == "agent_listen" && e.Origin == config.OriginEnv {
 			return fmt.Sprintf(T.WhyEnvAgents, e.Env)
 		}
-		// Turned on from the dashboard: the address is in the hub's database,
-		// and emptying the file would not turn it off.
-		if e.Key == "agent_listen" && e.Origin == config.OriginDashboard && m.agentsOn() {
+		if e.Key == "agent_listen" && e.Origin == config.OriginDashboard && m.agentsOn() && m.opt.Hooks.DisableAgents == nil {
 			return T.WhyDashboardAgents
 		}
 	}

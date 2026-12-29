@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"strconv"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/CodexCircle/Regulus/internal/config"
 	"github.com/CodexCircle/Regulus/internal/console"
+	"github.com/CodexCircle/Regulus/internal/localstatus"
 )
 
 // Exit codes of `regulus status`, as `systemctl status` does: 0 when the hub
@@ -367,8 +369,9 @@ func hostHooks(e env, file string) console.Hooks {
 		ResetAdmin: func(ctx context.Context) (string, error) { return resetAdminLink(ctx, e, file) },
 		SSHState:   sshStateHook,
 		SSHSwitch:  sshSwitchHook,
-		DBMove:     move,
-		DBSwitch:   sw,
+		DBMove:        move,
+		DBSwitch:      sw,
+		DisableAgents: func(ctx context.Context, dataDir string) error { return localstatus.Call(ctx, dataDir, http.MethodPost, localstatus.DisableAgentsPath, nil, nil) },
 	}
 }
 

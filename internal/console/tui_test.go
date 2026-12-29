@@ -566,6 +566,30 @@ func TestTurningRemoteAgentsOffFromTheConsole(t *testing.T) {
 	}
 }
 
+func TestTurningDashboardRemoteAgentsOffFromTheConsole(t *testing.T) {
+	file := copyConfig(t)
+	disabled := 0
+	m := New(Options{System: systemWith(":8443", "sha256:abcd"), ConfigFile: file, Unicode: true, Hooks: Hooks{
+		DisableAgents: func(_ context.Context, dataDir string) error {
+			if dataDir == "" {
+				t.Error("expected non-empty dataDir")
+			}
+			disabled++
+			return nil
+		},
+	}})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m = settle(t, next.(Model), next.(Model).collect())
+	m = sendKey(t, m, rune1('5'), rune1('a'))
+	if m.confirm != "agents-off" {
+		t.Fatalf("confirm = %q, notice = %q", m.confirm, m.notice)
+	}
+	m = sendKey(t, m, rune1('y'))
+	if disabled != 1 || m.noticeIsErr || !strings.Contains(m.notice, "Remote agents are off") {
+		t.Errorf("disabled = %d, notice = %q, isErr = %v", disabled, m.notice, m.noticeIsErr)
+	}
+}
+
 func TestTurningRemoteAgentsOnFromTheConsole(t *testing.T) {
 	file := copyConfig(t)
 	restarted := 0
