@@ -9,6 +9,7 @@ import (
 )
 
 func TestAppsBindAddressAPIAndPersistence(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	admin, operator, viewer := alertAPIs(t, h)
 	handler := NewHandler(Deps{

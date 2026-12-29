@@ -16,6 +16,7 @@ import (
 // has accounts written by an older release (rows with a role name and nothing
 // else about roles).
 func TestTerminalOpenIsForAdminsAndComesWithTheUpgrade(t *testing.T) {
+	t.Parallel()
 	db := storagetest.Open(t, t.TempDir())
 	t.Cleanup(func() { _ = db.Close() })
 	hash, err := HashPassword(goodPassword)
@@ -66,6 +67,7 @@ func TestTerminalOpenIsForAdminsAndComesWithTheUpgrade(t *testing.T) {
 }
 
 func TestSecretBoxSealsPerPurposeAndPerOwner(t *testing.T) {
+	t.Parallel()
 	a, err := NewSecretBox(testSecret, "purpose a")
 	if err != nil {
 		t.Fatal(err)

@@ -11,6 +11,7 @@ import (
 // What a peer says about its GPUs is bounded, and a value that is not a number
 // never reaches the API (it cannot be written in JSON).
 func TestSanitizeReportBoundsGPUs(t *testing.T) {
+	t.Parallel()
 	r := &agentv1.MetricsReport{Gpus: []*agentv1.GpuMetrics{{UsagePercent: math.NaN()}, {UsagePercent: math.Inf(1)}, {UsagePercent: 250}}}
 	if !sanitizeReport(r) || len(r.Gpus) != 1 || r.Gpus[0].GetUsagePercent() != 100 {
 		t.Fatalf("got %v", r.Gpus)

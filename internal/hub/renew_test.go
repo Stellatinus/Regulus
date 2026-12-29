@@ -40,6 +40,7 @@ func enrollAged(t *testing.T, h *Hub, dir string) *agent.Credentials {
 // connection, without a token and without dropping, and keeps working with the
 // new one after it reconnects (#128).
 func TestAnAgentRenewsItsCertificateWithoutANewToken(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	dir := t.TempDir()
 	creds := enrollAged(t, h, dir)
@@ -104,6 +105,7 @@ func TestAnAgentRenewsItsCertificateWithoutANewToken(t *testing.T) {
 // The hub does not renew a certificate that has years left, and an agent with a
 // fresh one does not even ask.
 func TestAFreshCertificateIsNotRenewed(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	dir := t.TempDir()
 	grant, _ := h.CreateEnrollment(context.Background(), "admin", "new", 0)
@@ -126,6 +128,7 @@ func TestAFreshCertificateIsNotRenewed(t *testing.T) {
 // A revoked agent that tries to renew is refused, and an agent whose
 // certificate has ended cannot connect at all (that is what renewal prevents).
 func TestARevokedAgentCannotRenewItsCertificate(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	dir := t.TempDir()
 	creds := enrollAged(t, h, dir)
@@ -148,6 +151,7 @@ func TestARevokedAgentCannotRenewItsCertificate(t *testing.T) {
 }
 
 func TestAnExpiredCertificateIsRefusedAndTheAgentMustEnrollAgain(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	past := time.Now().Add(-5*365*24*time.Hour - 48*time.Hour)
 	h.fleet.SetClock(func() time.Time { return past })
@@ -173,6 +177,7 @@ func TestAnExpiredCertificateIsRefusedAndTheAgentMustEnrollAgain(t *testing.T) {
 // the pair goes into one file, the old files stay until the new pair has
 // connected, and a crash at any step leaves an agent that can connect (#653).
 func TestARenewalRotatesTheKeyAndAnyCrashLeavesAnAgentThatCanConnect(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	dir := t.TempDir()
 	creds := enrollAged(t, h, dir)
@@ -252,6 +257,7 @@ func TestARenewalRotatesTheKeyAndAnyCrashLeavesAnAgentThatCanConnect(t *testing.
 // A damaged agent.next.pem (a crash cannot make one, the file is renamed whole,
 // but a disk can) is ignored: the old pair is used and the agent still connects.
 func TestADamagedNextPairIsIgnoredAndTheOldPairStillConnects(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	dir := t.TempDir()
 	creds := enrollAged(t, h, dir)
@@ -273,6 +279,7 @@ func TestADamagedNextPairIsIgnoredAndTheOldPairStillConnects(t *testing.T) {
 // certificate, leaves agent.next.pem, which is preferred and whole: the agent
 // connects and finishes the confirmation.
 func TestACrashDuringTheConfirmationLeavesAPairThatConnects(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	dir := t.TempDir()
 	creds := enrollAged(t, h, dir)

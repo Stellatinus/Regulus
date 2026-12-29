@@ -18,6 +18,7 @@ import (
 )
 
 func TestReplicationEveryWritePathMatchesChecksums(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	now := time.Now().UTC()
 

@@ -65,6 +65,7 @@ func (f *fakeNodeHelper) seen() []apps.Request {
 }
 
 func TestAppsOnARemoteNode(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "node-a")
 
@@ -169,6 +170,7 @@ func TestAppsOnARemoteNode(t *testing.T) {
 }
 
 func TestRemoteAppsOverviewSaysWhyThereIsNone(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	if got := h.remoteAppsOverview("nobody").Helper; got != apps.ErrNodeOffline {
 		t.Fatalf("offline node: %q", got)
@@ -196,6 +198,7 @@ func (dockerReady) Run(_ context.Context, name string, args ...string) ([]byte, 
 }
 
 func TestRemoteAppsImmediateStateAddressAndUpdate(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "node-b")
 
@@ -315,6 +318,7 @@ func TestRemoteAppsImmediateStateAddressAndUpdate(t *testing.T) {
 }
 
 func TestRemoteAppsMultipleInstancesAndOldAgentRefusal(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	creds := enrollNew(t, h, "node-inst")
 

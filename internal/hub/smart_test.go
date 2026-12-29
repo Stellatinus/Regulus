@@ -36,6 +36,7 @@ func recordSmart(t *testing.T, h *Hub, agent string, at time.Time, rep *agentv1.
 }
 
 func TestAServerThatNeverReportedIsNotReported(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	got, err := h.AgentSmart(t.Context(), "old-agent")
 	if err != nil || got.State != "not_reported" || len(got.Disks) != 0 || got.ReportedAt != nil {
@@ -44,6 +45,7 @@ func TestAServerThatNeverReportedIsNotReported(t *testing.T) {
 }
 
 func TestAServerWithoutTheGrantSaysWhyAndHasNoValues(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordSmart(t, h, "a", time.Now(), &agentv1.SmartReport{SmartVersion: 1, State: "not_granted", Message: "turn it on"})
 	got, err := h.AgentSmart(t.Context(), "a")
@@ -53,6 +55,7 @@ func TestAServerWithoutTheGrantSaysWhyAndHasNoValues(t *testing.T) {
 }
 
 func TestTheHistoryKeepsOneSampleAnIntervalAndFollowsAMovedDisk(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	// Readings every 15 minutes for 3 hours; the interval is one hour.
@@ -84,6 +87,7 @@ func TestTheHistoryKeepsOneSampleAnIntervalAndFollowsAMovedDisk(t *testing.T) {
 }
 
 func TestADiskWithoutSmartIsStoredWithoutValuesOrSamples(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	virt := &agentv1.SmartDisk{Disk: &agentv1.PhysicalDisk{Device: "vda", Model: "QEMU HARDDISK", Virtual: true}, Status: "no_smart", Message: "SMART support is: Unavailable"}
 	recordSmart(t, h, "vm", time.Now(), smartOK(virt))
@@ -98,6 +102,7 @@ func TestADiskWithoutSmartIsStoredWithoutValuesOrSamples(t *testing.T) {
 }
 
 func TestPruneThinsOldSamplesToOneADayAndDropsExpiredOnes(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	old := now.Add(-100 * 24 * time.Hour).Truncate(24 * time.Hour)
@@ -127,6 +132,7 @@ func TestPruneThinsOldSamplesToOneADayAndDropsExpiredOnes(t *testing.T) {
 }
 
 func TestPickEvenly(t *testing.T) {
+	t.Parallel()
 	if got := pickEvenly(3, 5); len(got) != 3 {
 		t.Fatalf("%v", got)
 	}
@@ -137,6 +143,7 @@ func TestPickEvenly(t *testing.T) {
 }
 
 func TestSanitizeSmartBoundsAHostileReport(t *testing.T) {
+	t.Parallel()
 	rep := &agentv1.SmartReport{State: "ok\x1b[31m" + strings.Repeat("x", 100)}
 	for i := 0; i < maxSmartDisks+3; i++ {
 		d := &agentv1.SmartDisk{Status: "ok", Verdict: "PASSED!!", LogicalBlockSize: 1 << 30}
@@ -158,6 +165,7 @@ func TestSanitizeSmartBoundsAHostileReport(t *testing.T) {
 }
 
 func TestDiskHealthNeedsInventoryReadAndIsAudited(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordSmart(t, h, "a", time.Now().Add(-time.Minute), smartOK(smartDisk("sda", "SECRET-SERIAL", 10, 0)))
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -208,6 +216,7 @@ func TestDiskHealthNeedsInventoryReadAndIsAudited(t *testing.T) {
 }
 
 func TestAViewerCannotReadDiskHealth(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordSmart(t, h, "a", time.Now().Add(-time.Minute), smartOK(smartDisk("sda", "SECRET-SERIAL", 10, 0)))
 	a, _ := h.AgentSmart(t.Context(), "a")
@@ -221,6 +230,7 @@ func TestAViewerCannotReadDiskHealth(t *testing.T) {
 }
 
 func TestASmartReportOverTheStreamIsStoredAndRateLimited(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	stream, _ := register(t, h, "a")
 	send := func(hours int64) {

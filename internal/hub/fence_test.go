@@ -30,6 +30,7 @@ func announce(t *testing.T, ca *pki.CA, term uint64, hubID string, addresses ...
 }
 
 func TestFencedHubRedirectsOnlyToTheAnnouncedAddress(t *testing.T) {
+	t.Parallel()
 	const dashboard = "https://new.example.org:8443"
 	h := idleHub(t)
 	handler := NewHandler(Deps{UI: fstest.MapFS{"index.html": {Data: []byte("page")}}, Fence: h.fencedBy})
@@ -114,6 +115,7 @@ func TestFencedHubRedirectsOnlyToTheAnnouncedAddress(t *testing.T) {
 }
 
 func TestFencedHubWithoutADashboardAddressRedirectsNowhere(t *testing.T) {
+	t.Parallel()
 	h := idleHub(t)
 	// Not one of these is an https origin.
 	bad := []string{"10.0.0.2:8443", "http://new.example.org", "https://user@new.example.org", "https://new.example.org/x", "https://new.example.org?a=b", "//new.example.org"}

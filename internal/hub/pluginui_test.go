@@ -71,6 +71,7 @@ func withPluginsDir(a *api, h *Hub, dir string) *api {
 }
 
 func TestThePluginUIListHasTheTabsOfInstalledPlugins(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	dir := t.TempDir()
 	installUI(t, dir, disksManifest, "export {}", true)
@@ -117,6 +118,7 @@ func TestThePluginUIListHasTheTabsOfInstalledPlugins(t *testing.T) {
 }
 
 func TestThePluginPageIsSandboxedAndNeedsALogin(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	dir := t.TempDir()
 	installUI(t, dir, disksManifest, `document.getElementById("root").textContent = "hi"`, false)
@@ -167,6 +169,7 @@ func TestThePluginPageIsSandboxedAndNeedsALogin(t *testing.T) {
 }
 
 func TestAModuleThatCouldCloseItsScriptIsNotShown(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	dir := t.TempDir()
 	installUI(t, dir, disksManifest, `const s = "</SCRIPT><script>alert(1)</script>"`, false)
@@ -178,6 +181,7 @@ func TestAModuleThatCouldCloseItsScriptIsNotShown(t *testing.T) {
 }
 
 func TestACurrentLinkThatLeavesThePluginIsRefused(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	dir := t.TempDir()
 	outside := t.TempDir()
@@ -200,6 +204,7 @@ func TestACurrentLinkThatLeavesThePluginIsRefused(t *testing.T) {
 }
 
 func TestTheBridgeNeedsThePluginAndThePersonToAllow(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordDisks(t, h, "a", time.Now(), sata("sda", "SECRET-SERIAL"))
 	dir := t.TempDir()
@@ -265,6 +270,7 @@ func TestTheBridgeNeedsThePluginAndThePersonToAllow(t *testing.T) {
 }
 
 func TestEveryBridgeOperationNamesARealPermissionAndIsRun(t *testing.T) {
+	t.Parallel()
 	real := map[string]bool{}
 	for _, p := range auth.Permissions() {
 		real[p.ID] = true
@@ -282,6 +288,7 @@ func TestEveryBridgeOperationNamesARealPermissionAndIsRun(t *testing.T) {
 }
 
 func TestBridgeEnforcesApprovedPermissionsAndAuditsDenials(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	recordDisks(t, h, "a", time.Now(), sata("sda", "SECRET-SERIAL"))
 	dir := t.TempDir()

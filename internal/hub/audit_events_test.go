@@ -11,6 +11,7 @@ import (
 // their own. The auth package cannot import fleet, so it spells the enrollment
 // event by hand: this keeps the two the same.
 func TestTheInvalidEnrollmentEventSharesTheSmallAuditBudget(t *testing.T) {
+	t.Parallel()
 	if !auth.IsUnauthenticatedEvent(fleet.EventEnrollFailed) {
 		t.Fatalf("%q is recorded by the fleet for any invalid token and must be an unauthenticated audit event", fleet.EventEnrollFailed)
 	}

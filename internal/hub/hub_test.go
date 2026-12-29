@@ -28,6 +28,7 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 }
 
 func TestHealthz(t *testing.T) {
+	t.Parallel()
 	rec := get(t, NewHandler(Deps{UI: fstest.MapFS{}}), "/healthz")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -35,6 +36,7 @@ func TestHealthz(t *testing.T) {
 }
 
 func TestServesDashboard(t *testing.T) {
+	t.Parallel()
 	ui := fstest.MapFS{"index.html": {Data: []byte("<h1>Regulus</h1>")}}
 	rec := get(t, NewHandler(Deps{UI: ui}), "/")
 	if rec.Code != http.StatusOK {
@@ -43,6 +45,7 @@ func TestServesDashboard(t *testing.T) {
 }
 
 func TestDashboardMissing(t *testing.T) {
+	t.Parallel()
 	rec := get(t, NewHandler(Deps{UI: fstest.MapFS{}}), "/")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)
@@ -50,6 +53,7 @@ func TestDashboardMissing(t *testing.T) {
 }
 
 func TestHubServesAndShutsDown(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -92,6 +96,7 @@ func TestHubServesAndShutsDown(t *testing.T) {
 }
 
 func TestDashboardOnlyAnswersGet(t *testing.T) {
+	t.Parallel()
 	ui := fstest.MapFS{"index.html": {Data: []byte("<h1>Regulus</h1>")}}
 	rec := httptest.NewRecorder()
 	NewHandler(Deps{UI: ui}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/", nil))
@@ -101,6 +106,7 @@ func TestDashboardOnlyAnswersGet(t *testing.T) {
 }
 
 func TestHubKeepsItsSecretOutsideTheDatabase(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	useTestDatabase(t, &cfg)
@@ -116,6 +122,7 @@ func TestHubKeepsItsSecretOutsideTheDatabase(t *testing.T) {
 }
 
 func TestDatabaseStatusIsPublicAndCarriesOnlyABoolean(t *testing.T) {
+	t.Parallel()
 	problem := ""
 	// A real Auth would answer 401 to everything under /api/ without a session;
 	// this endpoint must not, because the database that holds the sessions is
@@ -151,6 +158,7 @@ func TestDatabaseStatusIsPublicAndCarriesOnlyABoolean(t *testing.T) {
 // /healthz stays "ok" while the database is down: the installer and the update
 // helper wait for it, and a hub that outlives the database must not look dead.
 func TestHealthzIgnoresTheDatabase(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(Deps{UI: fstest.MapFS{}, DatabaseProblem: func() string { return "down" }})
 	if rec := get(t, h, "/healthz"); rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != "ok" {
 		t.Fatalf("healthz = %d %q", rec.Code, rec.Body.String())
@@ -160,6 +168,7 @@ func TestHealthzIgnoresTheDatabase(t *testing.T) {
 // A running hub reports the state it last saw of its database through
 // /api/database, with no login.
 func TestRunningHubReportsItsDatabaseState(t *testing.T) {
+	t.Parallel()
 	ctx, cancel := context.WithCancel(context.Background())
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
@@ -220,6 +229,7 @@ func TestRunningHubReportsItsDatabaseState(t *testing.T) {
 // One data directory, one hub (#217): a second hub fails at once with a
 // message that says why, and starts once the first is closed.
 func TestSecondHubOnTheSameDataDirectoryFails(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	useTestDatabase(t, &cfg)
@@ -258,6 +268,7 @@ func TestSecondHubOnTheSameDataDirectoryFails(t *testing.T) {
 // #1043 (NODE-2): a demoted hub serves read-only status and refuses every
 // write under /api/ with 503 hub_demoted.
 func TestDemotedHubRefusesWrites(t *testing.T) {
+	t.Parallel()
 	demoted := true
 	h := NewHandler(Deps{UI: fstest.MapFS{}, Demoted: func() bool { return demoted }})
 

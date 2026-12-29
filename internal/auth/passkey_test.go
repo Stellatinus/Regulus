@@ -37,6 +37,7 @@ func addPasskey(t *testing.T, s *Service, userID int64, id, name string) {
 }
 
 func TestPasskeysAreOffWithoutAPublicURL(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	user, _ := setup(t, s)
 	if s.PasskeysAvailable() {
@@ -58,6 +59,7 @@ func TestPasskeysAreOffWithoutAPublicURL(t *testing.T) {
 }
 
 func TestPasskeyStatusListsTheCredentials(t *testing.T) {
+	t.Parallel()
 	s := passkeyService(t)
 	user, _ := setup(t, s)
 	addPasskey(t, s, user.ID, "aaa", "My phone")
@@ -75,6 +77,7 @@ func TestPasskeyStatusListsTheCredentials(t *testing.T) {
 }
 
 func TestPasskeyPolicyStoredAndReported(t *testing.T) {
+	t.Parallel()
 	s := passkeyService(t)
 	user, _ := setup(t, s)
 	ctx := context.Background()
@@ -100,6 +103,7 @@ func TestPasskeyPolicyStoredAndReported(t *testing.T) {
 }
 
 func TestPasswordLoginRefusedWhenAPasskeyIsRequired(t *testing.T) {
+	t.Parallel()
 	s := passkeyService(t)
 	user, _ := setup(t, s)
 	ctx := context.Background()
@@ -118,6 +122,7 @@ func TestPasswordLoginRefusedWhenAPasskeyIsRequired(t *testing.T) {
 }
 
 func TestLastPasskeyOfAnAdminCannotBeRemoved(t *testing.T) {
+	t.Parallel()
 	s := passkeyService(t)
 	user, _ := setup(t, s)
 	ctx := context.Background()
@@ -141,6 +146,7 @@ func TestLastPasskeyOfAnAdminCannotBeRemoved(t *testing.T) {
 }
 
 func TestPasskeysCanBeRemovedWithoutThePolicy(t *testing.T) {
+	t.Parallel()
 	s := passkeyService(t)
 	user, _ := setup(t, s)
 	addPasskey(t, s, user.ID, "aaa", "My phone")
@@ -150,6 +156,7 @@ func TestPasskeysCanBeRemovedWithoutThePolicy(t *testing.T) {
 }
 
 func TestPasskeyName(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		in      string
 		want    string
@@ -169,6 +176,7 @@ func TestPasskeyName(t *testing.T) {
 }
 
 func TestPasskeyHTTP(t *testing.T) {
+	t.Parallel()
 	s := passkeyService(t)
 	c := newClient(t, s)
 	user, _ := setup(t, s)

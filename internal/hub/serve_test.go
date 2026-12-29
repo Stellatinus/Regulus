@@ -32,6 +32,7 @@ func (noReleases) Releases(context.Context) ([]update.Release, error) { return n
 // forever, so the process neither served nor exited, and systemd never
 // restarted it.
 func TestServeReturnsTheErrorOfTheHTTPServer(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	useTestDatabase(t, &cfg)

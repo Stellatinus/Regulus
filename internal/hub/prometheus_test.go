@@ -51,6 +51,7 @@ func promReport(at time.Time, rx, tx uint64) *agentv1.MetricsReport {
 }
 
 func TestMetricsEndpointNeedsTheToken(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(Deps{UI: fstest.MapFS{}, MetricsToken: testMetricsToken})
 	for name, token := range map[string]string{"none": "", "wrong": "not-the-token", "prefix": testMetricsToken[:20]} {
 		rec := scrape(t, h, token)
@@ -75,6 +76,7 @@ func TestMetricsEndpointNeedsTheToken(t *testing.T) {
 }
 
 func TestMetricsEndpointIsOffWithoutAToken(t *testing.T) {
+	t.Parallel()
 	h := NewHandler(Deps{UI: fstest.MapFS{"index.html": {Data: []byte("<html>")}}})
 	if rec := scrape(t, h, testMetricsToken); rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404 while prometheus.enabled is off", rec.Code)
@@ -82,6 +84,7 @@ func TestMetricsEndpointIsOffWithoutAToken(t *testing.T) {
 }
 
 func TestMetricsEndpointFormatAndFigures(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	src := registrySource2{
 		fakeSource: fakeSource{
@@ -164,6 +167,7 @@ func TestMetricsEndpointFormatAndFigures(t *testing.T) {
 }
 
 func TestMetricsEndpointEscapesLabelsAndBoundsSeries(t *testing.T) {
+	t.Parallel()
 	now := time.Now()
 	r := promReport(now, 1, 1)
 	r.Disks, r.Networks = nil, nil
@@ -199,6 +203,7 @@ func (f fakeCerts) Certificates(context.Context) (Certificates, error) { return 
 // TestMetricsEndpointOnARealHub scrapes a running hub: the built-in agent is
 // connected, the figures of the hub and of that server are there.
 func TestMetricsEndpointOnARealHub(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.Prometheus = config.Prometheus{Enabled: true, Token: testMetricsToken}
 	h := startHubWithConfig(t, cfg)

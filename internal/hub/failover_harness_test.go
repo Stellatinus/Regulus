@@ -522,6 +522,7 @@ func (g *failoverGroup) assertConverged(wantHub string, wantTerm uint64) {
 }
 
 func TestFailoverHarnessScenarios(t *testing.T) {
+	t.Parallel()
 	t.Run("active hub killed", func(t *testing.T) {
 		g := newFailoverGroup(t, 3)
 		g.hub1.alive = false

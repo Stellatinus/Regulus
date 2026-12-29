@@ -52,6 +52,7 @@ func auditEvents(t *testing.T, h *Hub) []string {
 // An admin downloads a backup from the dashboard's endpoint that `regulus
 // restore` accepts, and the audit log says so (#418).
 func TestBackupDownloadIsRestorable(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := backupAPI(t, h, auth.RoleAdmin)
 	admin.reauth()
@@ -114,6 +115,7 @@ func TestBackupDownloadIsRestorable(t *testing.T) {
 }
 
 func TestBackupNeedsThePermissionAndTheProof(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	operator := backupAPI(t, h, auth.RoleOperator)
 	operator.reauth()
@@ -135,6 +137,7 @@ func contains(list []string, s string) bool {
 }
 
 func TestBackupRefusesAShortPassphrase(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	admin := backupAPI(t, h, auth.RoleAdmin)
 	admin.reauth()
@@ -177,6 +180,7 @@ func post(h http.Handler) *httptest.ResponseRecorder {
 }
 
 func TestOnlyOneBackupIsMadeAtATime(t *testing.T) {
+	t.Parallel()
 	fb := &fakeBackup{dir: t.TempDir(), started: make(chan struct{}), release: make(chan struct{})}
 	b := &backupHandlers{backup: fb, log: quiet()}
 	var wg sync.WaitGroup
@@ -196,6 +200,7 @@ func TestOnlyOneBackupIsMadeAtATime(t *testing.T) {
 }
 
 func TestAFailedBackupSaysSoWithoutTheReason(t *testing.T) {
+	t.Parallel()
 	h := startRemoteHub(t)
 	_ = newAPI(t, h, auth.RoleAdmin)
 	secretReason := errors.New("open /var/lib/regulus/secret.key: permission denied")

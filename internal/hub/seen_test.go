@@ -47,6 +47,7 @@ func blockAgentsTable(t *testing.T, db *sql.DB) (release func()) {
 // With the database blocked, an agent still gets its Welcome (#218); what the
 // hub records about it is written once the database answers again.
 func TestAgentConnectsWhileTheDatabaseIsBlocked(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	release := blockAgentsTable(t, h.db)
 
@@ -72,6 +73,7 @@ func TestAgentConnectsWhileTheDatabaseIsBlocked(t *testing.T) {
 // after a crash of the hub or of the machine it is at most one flush old
 // (#218).
 func TestLastSeenMovesWhileTheAgentIsConnected(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = "127.0.0.1:0"
@@ -107,6 +109,7 @@ func TestLastSeenMovesWhileTheAgentIsConnected(t *testing.T) {
 // order with a timeout, and writes the connected agents once more on close;
 // nothing is written after close.
 func TestSeenRecorderCoalescesAndFlushesOnClose(t *testing.T) {
+	t.Parallel()
 	var (
 		mu     sync.Mutex
 		writes []string

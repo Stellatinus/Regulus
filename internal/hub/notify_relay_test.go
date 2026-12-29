@@ -20,6 +20,7 @@ import (
 )
 
 func TestNotificationRelayAppAndNodeWithLimitsAndDrops(t *testing.T) {
+	t.Parallel()
 	db, err := storage.OpenSQLite(context.Background(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -176,6 +177,7 @@ func TestNotificationRelayAppAndNodeWithLimitsAndDrops(t *testing.T) {
 }
 
 func TestNotificationRelayNeedsAChannelThatTakesIt(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db, err := storage.OpenSQLite(ctx, t.TempDir())
 	if err != nil {
@@ -232,6 +234,7 @@ func TestNotificationRelayNeedsAChannelThatTakesIt(t *testing.T) {
 }
 
 func TestNotificationRelayAuditsOncePerWindowAndForgetsIdleSources(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	relay := NewNotificationRelay(notify.NewDispatcher(nil, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	relay.Now = func() time.Time { return now }

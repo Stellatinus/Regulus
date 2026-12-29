@@ -15,6 +15,7 @@ import (
 // timer still makes a last flush. Starting the timers again must wait for the
 // old ones to return, or two generations share the history at the same time.
 func TestStartTimersWaitsForTheTimersItReplaces(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	useTestDatabase(t, &cfg)
@@ -74,6 +75,7 @@ func TestStartTimersWaitsForTheTimersItReplaces(t *testing.T) {
 // demote must not wait for the old timers: it is called from the database
 // watcher, and a wait there would hold up the check that promotes the hub.
 func TestDemoteDoesNotWaitForTheTimers(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
 	useTestDatabase(t, &cfg)

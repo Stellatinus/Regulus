@@ -32,6 +32,7 @@ func freshAptServer(t *testing.T, box *aptBox) (*Hub, *api, string) {
 }
 
 func TestAptUpgradeSelectedUpgradesOnlyTheChosenPackages(t *testing.T) {
+	t.Parallel()
 	box := &aptBox{pending: []string{"libssl3:security", "openssh-server:security", "tzdata:normal"}}
 	h, admin, id := freshAptServer(t, box)
 
@@ -87,6 +88,7 @@ func TestAptUpgradeSelectedUpgradesOnlyTheChosenPackages(t *testing.T) {
 }
 
 func TestAptUpgradeSelectedRefusals(t *testing.T) {
+	t.Parallel()
 	box := &aptBox{pending: []string{"libssl3:security", "tzdata:normal"}, held: 1}
 	_, admin, id := freshAptServer(t, box)
 	apply := func(scope string, pk map[string][]string, agents ...string) *httpResult {
@@ -132,6 +134,7 @@ type httpResult struct {
 }
 
 func TestAptUpgradeSelectedNeedsAnAgentThatCan(t *testing.T) {
+	t.Parallel()
 	h := aptHub(t)
 	old := AgentInfo{ID: "old", Apt: &agentv1.AptState{Supported: true, Upgradable: 1, Packages: []*agentv1.AptPackage{{Name: "tzdata"}}}}
 	_, err := h.checkSelectedPackages([]AgentInfo{old}, map[string][]string{"old": {"tzdata"}})
@@ -147,6 +150,7 @@ func TestAptUpgradeSelectedNeedsAnAgentThatCan(t *testing.T) {
 }
 
 func TestAptProgressIsKeptWithTheRun(t *testing.T) {
+	t.Parallel()
 	box := &aptBox{pending: []string{"libssl3:security", "openssh-server:security", "zlib1g:security"}, slow: 250 * time.Millisecond}
 	_, admin, id := freshAptServer(t, box)
 	rec := admin.do("POST", "/api/updates/apt/apply", map[string]any{"agents": []string{id}, "scope": "security", "confirm": true})
@@ -178,6 +182,7 @@ func TestAptProgressIsKeptWithTheRun(t *testing.T) {
 }
 
 func TestAptRunWithoutProgressFromTheAgent(t *testing.T) {
+	t.Parallel()
 	// An agent that sends no progress (an older one, or a helper that cannot
 	// say) leaves the field out; the run is as before.
 	box := &aptBox{pending: []string{"libssl3:security"}}
@@ -192,6 +197,7 @@ func TestAptRunWithoutProgressFromTheAgent(t *testing.T) {
 }
 
 func TestSanitizeAptProgress(t *testing.T) {
+	t.Parallel()
 	p := &agentv1.AptProgress{Current: "--bad", Done: []string{"ok", "a b", "x;y", "fine-1"}, Total: 1 << 30}
 	if !sanitizeAptProgress(p) {
 		t.Fatal("not accepted")

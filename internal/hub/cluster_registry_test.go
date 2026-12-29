@@ -17,6 +17,7 @@ import (
 )
 
 func TestClusterRegistryWelcomeAndPushUpdate(t *testing.T) {
+	t.Parallel()
 	db := storagetest.Open(t, filepath.Join(t.TempDir(), "hub.db"))
 	reg := newClusterRegistry(&storage.HubDB{Read: db, Write: db})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -137,6 +138,7 @@ func TestClusterRegistryWelcomeAndPushUpdate(t *testing.T) {
 // an installation that had a term or a pure hub before it keeps them (UPD-1),
 // and the term never goes down (NODE-2).
 func TestClusterRegistrySeededFromNodeState(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	db := storagetest.Open(t, filepath.Join(dir, "hub.db"))
 	h := &Hub{cluster: newClusterRegistry(&storage.HubDB{Read: db, Write: db})}
@@ -179,6 +181,7 @@ func TestClusterRegistrySeededFromNodeState(t *testing.T) {
 }
 
 func TestClusterRegistryNodeType(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	db := storagetest.Open(t, filepath.Join(t.TempDir(), "hub.db"))
 	reg := newClusterRegistry(&storage.HubDB{Read: db, Write: db})

@@ -97,6 +97,7 @@ func decodeStatus(t *testing.T, rec *httptest.ResponseRecorder) update.Status {
 }
 
 func TestUpdatesAPIFollowsTheFlow(t *testing.T) {
+	t.Parallel()
 	rs := newReleaseServer(t, "0.2.0")
 	h := newUpdateHub(t, "0.1.0", rs)
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -155,6 +156,7 @@ func TestUpdatesAPIFollowsTheFlow(t *testing.T) {
 }
 
 func TestUpdatesAPIRefusals(t *testing.T) {
+	t.Parallel()
 	rs := newReleaseServer(t, "0.2.0")
 	h := newUpdateHub(t, "0.1.0", rs)
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -179,6 +181,7 @@ func TestUpdatesAPIRefusals(t *testing.T) {
 }
 
 func TestUpdatesAPIWhenChecksAreOff(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", failingSource{errors.New("must not be asked")}, func(c *config.Config) { c.Updates.Check = false })
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -193,6 +196,7 @@ func TestUpdatesAPIWhenChecksAreOff(t *testing.T) {
 }
 
 func TestUpdatesAPIWhenTheReleaseServerFails(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", failingSource{errors.New("cannot reach the release server: no route")})
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -207,6 +211,7 @@ func TestUpdatesAPIWhenTheReleaseServerFails(t *testing.T) {
 }
 
 func TestUpdatesAPIWithoutAnUpdateControlAnswers404(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", staticSource{})
 	admin := newAPI(t, h, auth.RoleAdmin)
 	bare := &api{t: t, cookie: admin.cookie, handler: NewHandler(Deps{UI: fstest.MapFS{}, Log: quiet(), Auth: h.auth})}
@@ -216,6 +221,7 @@ func TestUpdatesAPIWithoutAnUpdateControlAnswers404(t *testing.T) {
 }
 
 func TestUpdateErrorsMapToStatusCodes(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		err  error
 		want int
@@ -246,6 +252,7 @@ func TestUpdateErrorsMapToStatusCodes(t *testing.T) {
 // Without a test double the hub checks the Sigstore signature, so a release
 // whose signature file is not a valid bundle is never kept.
 func TestHubRefusesAReleaseWithoutAValidSignature(t *testing.T) {
+	t.Parallel()
 	rs := newReleaseServer(t, "0.2.0")
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
@@ -272,6 +279,7 @@ func TestHubRefusesAReleaseWithoutAValidSignature(t *testing.T) {
 }
 
 func TestUpdatesAPIApplyLeavesARequestForTheHelper(t *testing.T) {
+	t.Parallel()
 	rs := newReleaseServer(t, "0.2.0")
 	h := newUpdateHub(t, "0.1.0", rs, func(c *config.Config) { c.Updates.Apply = true })
 	admin := newAPI(t, h, auth.RoleAdmin)
@@ -306,6 +314,7 @@ func TestUpdatesAPIApplyLeavesARequestForTheHelper(t *testing.T) {
 }
 
 func TestUpdatesAPIHostRepairLeavesARequestForTheHelper(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", newReleaseServer(t, "0.2.0"), func(c *config.Config) { c.Updates.Apply = true })
 	admin := newAPI(t, h, auth.RoleAdmin)
 
@@ -329,6 +338,7 @@ func TestUpdatesAPIHostRepairLeavesARequestForTheHelper(t *testing.T) {
 }
 
 func TestOperatorsCannotRepairTheHost(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", newReleaseServer(t, "0.2.0"), func(c *config.Config) { c.Updates.Apply = true })
 	op := newAPI(t, h, auth.RoleOperator)
 	if rec := op.do("POST", "/api/updates/host/repair", map[string][]string{"items": {"unit:x"}}); rec.Code != http.StatusForbidden {
@@ -337,6 +347,7 @@ func TestOperatorsCannotRepairTheHost(t *testing.T) {
 }
 
 func TestUpdatesAPIApplyIsOffByDefault(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", newReleaseServer(t, "0.2.0"))
 	admin := newAPI(t, h, auth.RoleAdmin)
 	if rec := admin.do("POST", "/api/updates/apply", struct{}{}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "updates.apply") {
@@ -349,6 +360,7 @@ func TestUpdatesAPIApplyIsOffByDefault(t *testing.T) {
 }
 
 func TestOperatorsCannotApplyUpdates(t *testing.T) {
+	t.Parallel()
 	h := newUpdateHub(t, "0.1.0", newReleaseServer(t, "0.2.0"), func(c *config.Config) { c.Updates.Apply = true })
 	op := newAPI(t, h, auth.RoleOperator)
 	if rec := op.do("POST", "/api/updates/apply", struct{}{}); rec.Code != http.StatusForbidden {
@@ -360,6 +372,7 @@ func TestOperatorsCannotApplyUpdates(t *testing.T) {
 // into the binary, the hub logs it and GET /api/updates says why; a current
 // root clears it.
 func TestHubReportsTheEmbeddedSigstoreRoot(t *testing.T) {
+	t.Parallel()
 	var logs syncBuffer
 	cfg := config.Default()
 	cfg.DataDir = t.TempDir()
@@ -393,6 +406,7 @@ func TestHubReportsTheEmbeddedSigstoreRoot(t *testing.T) {
 // administrator confirms it; the confirmation is audited (#487). A client that
 // sends {} (one that has no such check) gets the refusal and nothing breaks.
 func TestUpdatesAPIAsksBeforeLoweringTheLevel(t *testing.T) {
+	t.Parallel()
 	rs := newReleaseServer(t, "0.2.0-alpha.1")
 	h := newUpdateHub(t, "0.1.0", rs, func(c *config.Config) { c.Updates.Apply = true })
 	admin := newAPI(t, h, auth.RoleAdmin)

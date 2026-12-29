@@ -103,6 +103,7 @@ func auditWith(t *testing.T, h *Hub, event, actor string) bool {
 
 // The schedule needs a passphrase, stores it sealed, and is audited (#651).
 func TestBackupScheduleNeedsAStoredSealedPassphrase(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	a := keptAPI(t, h)
 
@@ -141,6 +142,7 @@ func TestBackupScheduleNeedsAStoredSealedPassphrase(t *testing.T) {
 // The schedule makes the day's backup once, as system, and retention deletes
 // only after a new one succeeded, with backup_deleted (#651).
 func TestScheduledBackupRunsOnceADayAndPrunes(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	a := keptAPI(t, h)
 	setPassphrase(t, a, true) // keep 2
@@ -201,6 +203,7 @@ func TestScheduledBackupRunsOnceADayAndPrunes(t *testing.T) {
 // Before an update the hub keeps a pre-update backup (the last 3); without a
 // passphrase it skips it without stopping the update (#651).
 func TestPreUpdateBackup(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	ctx := context.Background()
 	if err := h.preUpdateBackup(ctx, "1.0.0"); err != nil {
@@ -232,6 +235,7 @@ func TestPreUpdateBackup(t *testing.T) {
 
 // A kept backup is downloaded with step-up, and a name that is not one is 404.
 func TestKeptBackupDownload(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	a := keptAPI(t, h)
 	setPassphrase(t, a, false)
@@ -258,6 +262,7 @@ func TestKeptBackupDownload(t *testing.T) {
 // A restore with the wrong passphrase, or of a file that is not whole, is
 // refused while the hub keeps running; an operator may not ask (#651).
 func TestRestoreRefusalsLeaveTheHubRunning(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	a := keptAPI(t, h)
 	setPassphrase(t, a, false)
@@ -297,6 +302,7 @@ func TestRestoreRefusalsLeaveTheHubRunning(t *testing.T) {
 // and an agent enrolled before the backup connects with its old credentials
 // (#651).
 func TestRestoreFromTheDashboardRestartsTheHubOnTheBackup(t *testing.T) {
+	t.Parallel()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = freeAddr(t)
@@ -433,6 +439,7 @@ func doMultipartRestore(t *testing.T, handler http.Handler, cookie *http.Cookie,
 // restart path; invalid files, wrong passphrases, oversized bodies and missing
 // permission are refused without staging.
 func TestUploadRestoreRefusalsAndStage(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	a := keptAPI(t, h)
 	setPassphrase(t, a, false)
@@ -491,6 +498,7 @@ func TestUploadRestoreRefusalsAndStage(t *testing.T) {
 }
 
 func TestUploadRestoreTooLarge(t *testing.T) {
+	t.Parallel()
 	h := startKeptHub(t)
 	bk := &backupHandlers{backup: h, auth: h.auth, log: quiet()}
 	var buf bytes.Buffer

@@ -14,6 +14,7 @@ import (
 )
 
 func TestFailoverStatePersistence(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	st := FailoverState{
 		Term:        4,
@@ -36,6 +37,7 @@ func TestFailoverStatePersistence(t *testing.T) {
 }
 
 func TestFailoverFlappingControl(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	cfg := DefaultFailoverConfig()
 	cfg.FlapLimit = 2
@@ -83,6 +85,7 @@ func TestFailoverFlappingControl(t *testing.T) {
 }
 
 func TestSignedFailoverReportVerification(t *testing.T) {
+	t.Parallel()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatalf("generate key: %v", err)
@@ -134,6 +137,7 @@ func TestSignedFailoverReportVerification(t *testing.T) {
 }
 
 func TestFailoverAPIAndMetrics(t *testing.T) {
+	t.Parallel()
 	var saved []FailoverState
 	d := newTestDetector(standbyState(), &saved)
 	ctrl := stubFailoverControl{d: d}

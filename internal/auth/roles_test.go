@@ -18,6 +18,7 @@ func roleNames(list []RoleInfo) string {
 }
 
 func TestBuiltinRoles(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -60,6 +61,7 @@ func TestBuiltinRoles(t *testing.T) {
 }
 
 func TestCustomRoleLifecycle(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -147,6 +149,7 @@ func TestCustomRoleLifecycle(t *testing.T) {
 }
 
 func TestNobodyGrantsOrTouchesMoreThanTheyHave(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -215,6 +218,7 @@ func TestNobodyGrantsOrTouchesMoreThanTheyHave(t *testing.T) {
 }
 
 func TestPermissionsAreEnforcedOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)
@@ -289,6 +293,7 @@ func TestPermissionsAreEnforcedOverHTTP(t *testing.T) {
 }
 
 func TestAdminManagesRolesOverHTTP(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	setup(t, s)
 	c := newClient(t, s)
@@ -330,6 +335,7 @@ func TestAdminManagesRolesOverHTTP(t *testing.T) {
 }
 
 func TestPolicyForAdminsFollowsPermissions(t *testing.T) {
+	t.Parallel()
 	s := newService(t)
 	ctx := context.Background()
 	admin, _ := setup(t, s)

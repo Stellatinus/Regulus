@@ -13,6 +13,7 @@ import (
 // none (an older one, or a machine without apt) is "not reported", and a fact
 // it could not tell is left out, never false.
 func TestSecurityFactsOfAnAgent(t *testing.T) {
+	t.Parallel()
 	h := startHub(t)
 	beat := func(sess *session, f *agentv1.SecurityFacts) {
 		t.Helper()

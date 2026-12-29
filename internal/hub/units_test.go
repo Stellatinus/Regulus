@@ -49,6 +49,7 @@ func startUnitsHub(t *testing.T) *Hub {
 // An agent that reports nothing (an older one) has no units report: the node
 // API leaves the field out and the dashboard says "not reported", never "ok".
 func TestAnAgentThatReportsNoUnitsHasNone(t *testing.T) {
+	t.Parallel()
 	h := startUnitsHub(t)
 	stream, _ := register(t, h, "old")
 	if err := stream.Send(&agentv1.AgentMessage{Payload: &agentv1.AgentMessage_Heartbeat{Heartbeat: &agentv1.Heartbeat{SentAt: timestamppb.Now()}}}); err != nil {
@@ -65,6 +66,7 @@ func TestAnAgentThatReportsNoUnitsHasNone(t *testing.T) {
 }
 
 func TestTheNodeAPIListsOnlyTheUnitsThatAreNotOK(t *testing.T) {
+	t.Parallel()
 	h := startUnitsHub(t)
 	stream, _ := register(t, h, "a")
 	if err := stream.Send(unitsHeartbeat(okItem, missingItem, noFixItem)); err != nil {
@@ -100,6 +102,7 @@ func TestTheNodeAPIListsOnlyTheUnitsThatAreNotOK(t *testing.T) {
 
 // A peer cannot make the hub keep more than a few KiB.
 func TestTheHubBoundsWhatAnAgentSaysAboutItsUnits(t *testing.T) {
+	t.Parallel()
 	h := startUnitsHub(t)
 	stream, _ := register(t, h, "a")
 	var items []*agentv1.UnitItem
@@ -143,6 +146,7 @@ func answerRepair(t *testing.T, stream agentv1.AgentService_ConnectClient, ok bo
 }
 
 func TestRepairUnitsSendsTheAgentTheIdsItReported(t *testing.T) {
+	t.Parallel()
 	h := startUnitsHub(t)
 	stream, _ := register(t, h, "a")
 	if err := stream.Send(unitsHeartbeat(okItem, missingItem, noFixItem)); err != nil {
@@ -164,6 +168,7 @@ func TestRepairUnitsSendsTheAgentTheIdsItReported(t *testing.T) {
 }
 
 func TestRepairUnitsRefusesBeforeSendingAnything(t *testing.T) {
+	t.Parallel()
 	h := startUnitsHub(t)
 	stream, _ := register(t, h, "a")
 	if err := stream.Send(unitsHeartbeat(okItem, missingItem, noFixItem)); err != nil {
@@ -206,6 +211,7 @@ func TestRepairUnitsRefusesBeforeSendingAnything(t *testing.T) {
 }
 
 func TestRepairUnitsOfAnAgentThatDoesNotKnowTheCommandOrFails(t *testing.T) {
+	t.Parallel()
 	h := startUnitsHub(t)
 	stream, _ := register(t, h, "a")
 	if err := stream.Send(unitsHeartbeat(missingItem)); err != nil {
@@ -232,6 +238,7 @@ func (f *fakeUnitsControl) RepairUnits(_ context.Context, _, node string, ids []
 }
 
 func TestUnitsRepairRoute(t *testing.T) {
+	t.Parallel()
 	post := func(c UnitsControl, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/api/agents/a/units/repair", strings.NewReader(body))
 		r.SetPathValue("id", "a")

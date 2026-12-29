@@ -87,8 +87,8 @@ jobs:
       - run: go vet ./...
       - run: cd sdk && go vet ./...
 
-  go-test:
-    name: Go tests (race)
+  go-test-hub:
+    name: Go tests (hub, race)
     needs: changes
     if: needs.changes.outputs.skip_backend != 'true'
     runs-on: ubuntu-latest
@@ -98,14 +98,34 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: go test -race ./...
+      - name: go test -race ./internal/hub/...
         run: |
           set -o pipefail
-          go test -race ./... 2>&1 | tee go-test.log
-          (cd sdk && go test -race ./... 2>&1) | tee -a go-test.log
+          go test -race ./internal/hub/... 2>&1 | tee go-test-hub.log
       - name: Report failing tests
         if: failure()
-        run: grep -E '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:' go-test.log | head -40 | sed 's/^/::error::/' || true
+        run: grep -E '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:' go-test-hub.log | head -40 | sed 's/^/::error::/' || true
+
+  go-test-other:
+    name: Go tests (other packages and sdk, race)
+    needs: changes
+    if: needs.changes.outputs.skip_backend != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: go test -race (excluding internal/hub)
+        run: |
+          set -o pipefail
+          pkgs=$(go list ./... | grep -v '/internal/hub')
+          go test -race $pkgs 2>&1 | tee go-test-other.log
+          (cd sdk && go test -race ./... 2>&1) | tee -a go-test-other.log
+      - name: Report failing tests
+        if: failure()
+        run: grep -E '^(--- FAIL|FAIL|panic:)|_test\.go:[0-9]+:' go-test-other.log | head -40 | sed 's/^/::error::/' || true
 
   # It used to be the last step of the Go job and took 1m16 of its 4m52 in
   # series; it does not depend on the other steps (#488).
@@ -128,7 +148,7 @@ jobs:
   # succeeded or were skipped (a documents-only change), and fails otherwise.
   go:
     name: Go (lint, vet, test)
-    needs: [changes, docs, go-lint, go-test, go-one-connection]
+    needs: [changes, docs, go-lint, go-test-hub, go-test-other, go-one-connection]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -181,7 +201,7 @@ jobs:
         with:
           go-version-file: go.mod
       - if: needs.changes.outputs.skip_backend != 'true' && (github.event_name != 'pull_request' || matrix.pg != '14')
-        run: go test -race ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/dbmigrate/... ./internal/hub/... ./internal/update/... ./cmd/...
+        run: go test -race -p 2 -parallel 4 ./internal/storage/... ./internal/auth/... ./internal/fleet/... ./internal/dbmigrate/... ./internal/hub/... ./internal/update/... ./cmd/...
 
   postgres-tls:
     name: Go tests on PostgreSQL with TLS (verify-full)
@@ -532,7 +552,7 @@ jobs:
   # change). The maintainer can make this the single required check (#488).
   all-checks:
     name: All checks
-    needs: [changes, docs, go-lint, go-test, go-one-connection, go, postgres, postgres-tls, release-config, reproducible, package-build, package, scripts, dashboard, build, e2e, browser, proto]
+    needs: [changes, docs, go-lint, go-test-hub, go-test-other, go-one-connection, go, postgres, postgres-tls, release-config, reproducible, package-build, package, scripts, dashboard, build, e2e, browser, proto]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
