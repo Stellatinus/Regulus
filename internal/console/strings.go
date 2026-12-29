@@ -122,6 +122,8 @@ type strs struct {
 	AgentResetAsk, AgentResetWorking, AgentResetDone       string
 	AgentResetFailed                                       string
 	HelpChangeHub, HelpResetNode, HelpHubEdit              string
+	ChkPermissions, HealthNeedSudo, NeedSudoAgents         string
+	SettingsNeedSudo, ActionsNeedSudo, WhySudo             string
 
 	// SSH access of this node for the dashboard's terminal (docs/node-access.md):
 	// the action, its confirmations, the state line and the results. SSHAsk
@@ -350,7 +352,13 @@ var en = strs{
 	DBAnswers:       "%s answers",
 	DBLater:         "%s (checked while the hub runs; `regulus db check` tries it now)",
 	DBFile:          "%s, %s",
-	DBNone:          "none yet",
+	DBNone:           "none yet",
+	ChkPermissions:   "Permissions",
+	HealthNeedSudo:   "remaining checks require root privileges: run `sudo regulus`",
+	NeedSudoAgents:   "not known (permission denied): run `sudo regulus` to view connected agents",
+	SettingsNeedSudo: "Settings cannot be viewed or changed without root privileges. Run: sudo regulus",
+	ActionsNeedSudo:  "Root privileges are required to run privileged actions. Run: sudo regulus",
+	WhySudo:          "run: sudo regulus",
 
 	// The agent view (#434).
 	AgentTitle:           "Regulus agent",

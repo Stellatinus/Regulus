@@ -194,7 +194,13 @@ var it = strs{
 	DBAnswers:       "%s risponde",
 	DBLater:         "%s (verificato mentre l'hub è in esecuzione; `regulus db check` lo prova subito)",
 	DBFile:          "%s, %s",
-	DBNone:          "ancora nessuno",
+	DBNone:           "ancora nessuno",
+	ChkPermissions:   "Permessi",
+	HealthNeedSudo:   "i restanti controlli richiedono i privilegi di root: esegui `sudo regulus`",
+	NeedSudoAgents:   "non noto (permesso negato): esegui `sudo regulus` per vedere gli agent collegati",
+	SettingsNeedSudo: "Le impostazioni non possono essere lette o modificate senza privilegi di root. Esegui: sudo regulus",
+	ActionsNeedSudo:  "Servono i privilegi di root per eseguire le azioni privilegiate. Esegui: sudo regulus",
+	WhySudo:          "esegui: sudo regulus",
 
 	// La vista dell'agent (#434).
 	AgentTitle:           "Agente Regulus",

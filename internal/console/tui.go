@@ -413,7 +413,7 @@ func (m Model) key(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "pgdown":
 		return m.move(10)
 	case "enter":
-		if m.tab == tabSettings && m.loaded && len(m.snap.Settings) > 0 {
+		if m.tab == tabSettings && m.loaded && !m.snap.ConfigDenied && len(m.snap.Settings) > 0 {
 			return m.startEdit()
 		}
 		if m.tab == tabActions && m.loaded {
@@ -814,6 +814,21 @@ func kv(k, v string) string {
 func (m Model) statusBody() []string {
 	s := m.snap
 	var out []string
+	if s.ConfigDenied {
+		out = append(out, kv(T.Hub, warnStyle.Render(T.AgentRoleUnknown)+mutedStyle.Render("  ("+T.Service+": "+stateWord(s.Service)+")")))
+		out = append(out, kv(T.Version, s.Version))
+		out = append(out, kv(T.Dashboard, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.AgentPort, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.BuiltinAgent, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.DataDir, mutedStyle.Render(T.AgentRoleUnknown)))
+		out = append(out, kv(T.ConfigFile, orDash(s.ConfigFile, T.None)))
+		if s.Problem != "" {
+			out = append(out, kv(T.Problem, badStyle.Render(s.Problem)))
+		}
+		out = append(out, "", " "+headStyle.Render(T.Agents))
+		out = append(out, "   "+warnStyle.Render(T.NeedSudoAgents))
+		return out
+	}
 	hub := T.Stopped
 	if s.Running {
 		hub = T.Running
@@ -906,6 +921,10 @@ func (m Model) pluginsBody() []string {
 }
 
 func (m Model) settingsBody(w int) []string {
+	if m.snap.ConfigDenied {
+		_ = w
+		return []string{" " + warnStyle.Render(T.SettingsNeedSudo)}
+	}
 	entries := m.snap.Settings
 	hdr := T.SettingHeader
 	out := []string{" " + mutedStyle.Render(fmt.Sprintf("  %-22s %-26s %s", hdr[0], hdr[1], hdr[2]))}
@@ -1072,7 +1091,15 @@ func (m Model) actions() []action {
 	if m.opt.Hooks.DBMove == nil {
 		move.why = T.WhyDBMove
 	}
-	return append(acts, move)
+	acts = append(acts, move)
+	if m.snap.ConfigDenied {
+		for i := range acts {
+			if acts[i].why == "" {
+				acts[i].why = T.WhySudo
+			}
+		}
+	}
+	return acts
 }
 
 // sshOffered reports whether the SSH access action is shown: the command gave
@@ -1116,6 +1143,10 @@ func (m Model) agentsBlocker() string {
 
 // ask asks to confirm the action with key k, or says why it cannot run.
 func (m Model) ask(k string) (tea.Model, tea.Cmd) {
+	if m.snap.ConfigDenied {
+		m.say(T.ActionsNeedSudo, true)
+		return m, nil
+	}
 	switch k {
 	case "r":
 		m.confirm = "restart"
@@ -1155,6 +1186,9 @@ func (m Model) ask(k string) (tea.Model, tea.Cmd) {
 
 func (m Model) actionsBody() []string {
 	out := []string{" " + mutedStyle.Render(T.ActionsIntro), ""}
+	if m.snap.ConfigDenied {
+		out = append(out, " "+warnStyle.Render(T.ActionsNeedSudo), "")
+	}
 	for i, a := range m.actions() {
 		marker := "  "
 		title := fmt.Sprintf("%s  %s", a.key, a.title)
