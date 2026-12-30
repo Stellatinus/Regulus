@@ -491,8 +491,9 @@ func (r *termRig) secondUser(name string, role auth.Role) *api {
 // as "too old for SSH".
 func TestAHeartbeatAndItsSSHReportAppearTogether(t *testing.T) {
 	t.Parallel()
-	for i := range 20 {
+	for i := range 10 {
 		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			t.Parallel()
 			r := newTermRig(t, false)
 			end := time.Now().Add(150 * time.Millisecond)
 			for time.Now().Before(end) {

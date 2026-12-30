@@ -66,7 +66,7 @@ func (f *fakeNodeHelper) seen() []apps.Request {
 
 func TestAppsOnARemoteNode(t *testing.T) {
 	t.Parallel()
-	h := startRemoteHub(t)
+	h := startRemoteHub(t, WithAgentIntervals(2*time.Second, 2*time.Second))
 	creds := enrollNew(t, h, "node-a")
 
 	data, units := t.TempDir(), t.TempDir()
