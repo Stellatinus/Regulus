@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-29
 - **Status:** accepted
+- **Issues:** #888, #1173
 - **Principles:** `UX-4`, `UX-5`, `UX-6`
 
 ## Context
