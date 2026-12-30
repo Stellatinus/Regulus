@@ -160,6 +160,7 @@ describe("the dashboard in a real browser", { concurrency: false }, () => {
         .replace(/\d[\d.,]*\s?[KMGT]?i?B\/s/g, "#/s")
         .replace(/\d[\d.,]*\s?[KMGT]?i?B\b/g, "# size")
         .replace(/\d[\d.,]*\s?%/g, "#%")
+        .replace(/\b(?:High threshold|Critical threshold|live)\b/g, "state")
         .replace(/[\d.]+/g, "#");
       // Each page is on screen when the hub goes away (a page opened while the
       // hub is already down has nothing to show: that is #903). The first one
