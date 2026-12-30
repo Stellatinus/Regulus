@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-29
 - **Status:** accepted
+- **Issues:** #865
 - **Principles:** `ARCH-9`, `NODE-6`, `UPD-4`, `UPD-5`, `UX-1`, `UX-2`, `UX-3`, `ENG-3`
 
 ## Context
