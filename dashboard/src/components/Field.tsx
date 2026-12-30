@@ -32,6 +32,7 @@ export function Field({
   error,
   required,
   layout = "stack",
+  labelCase = "upper",
   id,
   className,
   children,
@@ -41,6 +42,7 @@ export function Field({
   error?: ReactNode;
   required?: boolean;
   layout?: "stack" | "inline";
+  labelCase?: "upper" | "preserve";
   id?: string;
   className?: string;
   children: ReactNode;
@@ -51,9 +53,10 @@ export function Field({
   const errorId = `${base}-error`;
   const describedBy = [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
   const cls = ["form-field", layout === "inline" ? "form-field-inline" : "", className ?? ""].filter(Boolean).join(" ");
+  const labelCls = labelCase === "preserve" ? "form-label form-label-preserve" : "form-label";
   return (
     <div className={cls}>
-      <label className="form-label" htmlFor={base} data-required={required ? "" : undefined}>
+      <label className={labelCls} htmlFor={base} data-required={required ? "" : undefined}>
         {label}
       </label>
       <FieldContext.Provider value={{ id: base, describedBy, invalid: !!error, required: !!required }}>{children}</FieldContext.Provider>

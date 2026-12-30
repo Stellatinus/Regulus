@@ -99,6 +99,10 @@ label > select {
   color: var(--faint);
 }
 
+.form-label-preserve {
+  text-transform: none;
+}
+
 .form-label[data-required]::after {
   content: " *";
   color: var(--crit);

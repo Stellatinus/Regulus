@@ -51,7 +51,7 @@ export function RemoveDialog({
           </Hint>
           {unusedImages.length > 0 && <Hint>{t("apps.remove.imagesUnused", { images: unusedImages.join(", ") })}</Hint>}
           {sharedImages.length > 0 && <Hint>{t("apps.remove.imagesShared", { images: sharedImages.join(", ") })}</Hint>}
-          <Field label={t("apps.remove.type", { name: app.id })}>
+          <Field label={t("apps.remove.type", { name: app.id })} labelCase="preserve">
             <Input value={typed} onChange={(e) => setTyped(e.target.value)} spellCheck={false} autoComplete="off" />
           </Field>
         </>

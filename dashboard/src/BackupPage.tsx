@@ -423,7 +423,7 @@ export function RestoreDialog({ file, onClose, wait = waitForHub }: { file: Kept
           <Field label={t("settings.backupKept.restorePassphrase")} hint={t("settings.backupKept.restorePassphraseHint")}>
             <Input type="password" autoComplete="off" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} />
           </Field>
-          <Field label={t("settings.backupKept.typeToConfirm", { word })}>
+          <Field label={t("settings.backupKept.typeToConfirm", { word })} labelCase="preserve">
             <Input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} />
           </Field>
           {error && <Notice kind="error">{error}</Notice>}
