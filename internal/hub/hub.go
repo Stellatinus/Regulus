@@ -1413,7 +1413,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "POST /api/failover/planned-switch/confirm-wipe", handler: need(auth.PermServersManage, stepUp(auth.RequireJSON(http.HandlerFunc(ps.wipe))))},
 		{pattern: "GET /api/doctor", handler: need(auth.PermSettingsView, http.HandlerFunc(doctorHandlers{runner: d.Doctor}.get))},
 		{pattern: "GET /api/setup/network", handler: need(auth.PermSettingsView, http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.get))},
-		{pattern: "POST /api/setup/network/validate", handler: need(auth.PermSettingsView, auth.RequireJSON(http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.validate)))},
+		{pattern: "POST /api/setup/network/validate", handler: need(auth.PermCoreConfigure, auth.RefuseTokens(auth.RequireJSON(http.HandlerFunc(netSetupHandlers{ctrl: d.NetSetup, auth: d.Auth}.validate)))), needsAuth: true},
 		{pattern: "POST /api/apps/import-compose", handler: need(auth.PermAppsManage, auth.RequireJSON(http.HandlerFunc(appImportComposeHandler))), needsAuth: true},
 		{pattern: "GET /api/openapi.yaml", handler: http.HandlerFunc(serveOpenAPI)},
 	}

@@ -1,6 +1,7 @@
 package netsetup
 
 import (
+	"bytes"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -218,7 +219,7 @@ func Validate(ctx context.Context, req Request, opts Options) ValidationResult {
 		} else if req.TLSCert == "" || req.TLSKey == "" {
 			addFail("tls", "tls_cert and tls_key are required for direct HTTPS", "provide PEM paths or enable self-signed generation")
 		} else if _, err := tls.LoadX509KeyPair(req.TLSCert, req.TLSKey); err != nil {
-			addFail("tls", "cannot load TLS certificate/key pair", err.Error())
+			addFail("tls", "cannot load TLS certificate/key pair", "the certificate and key files could not be loaded as a valid PEM key pair")
 		} else {
 			addPass("tls", "TLS certificate and key pair loaded successfully", req.TLSCert)
 		}
@@ -262,18 +263,23 @@ func probePublicURL(ctx context.Context, publicURL string, client *http.Client) 
 	if client == nil {
 		client = &http.Client{Timeout: 4 * time.Second}
 	}
+	c := *client
+	if c.CheckRedirect == nil {
+		c.CheckRedirect = func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		}
+	}
 	target := strings.TrimRight(u.String(), "/") + "/healthz"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return CheckItem{ID: "reachability", Status: "warn", Summary: "could not build reachability probe", Detail: err.Error()}
+		return CheckItem{ID: "reachability", Status: "warn", Summary: "could not build reachability probe"}
 	}
-	resp, err := client.Do(req)
+	resp, err := c.Do(req)
 	if err != nil {
 		return CheckItem{
 			ID:      "reachability",
 			Status:  "warn",
 			Summary: "public_url is not reachable from this host yet",
-			Detail:  err.Error(),
 		}
 	}
 	_ = resp.Body.Close()
@@ -416,13 +422,17 @@ func Apply(ctx context.Context, cfgPath string, req Request, opts Options) (Vali
 		return res, errors.New("config file path is required")
 	}
 
-	raw := map[string]any{}
+	var doc yaml.Node
 	if b, err := os.ReadFile(cfgPath); err == nil && len(strings.TrimSpace(string(b))) > 0 {
-		if err := yaml.Unmarshal(b, &raw); err != nil {
+		if err := yaml.Unmarshal(b, &doc); err != nil {
 			return res, fmt.Errorf("parse %s: %w", cfgPath, err)
 		}
 	} else if err != nil && !os.IsNotExist(err) {
 		return res, err
+	}
+	root, err := ensureMappingNode(&doc)
+	if err != nil {
+		return res, fmt.Errorf("parse %s: %w", cfgPath, err)
 	}
 
 	// Everything is checked: only now write the certificate.
@@ -433,20 +443,22 @@ func Apply(ctx context.Context, cfgPath string, req Request, opts Options) (Vali
 		res.Request.SelfSigned = false
 	}
 
-	raw["listen"] = req.Listen
-	setOrDelete(raw, "public_url", req.PublicURL)
-	setOrDelete(raw, "tls_cert", req.TLSCert)
-	setOrDelete(raw, "tls_key", req.TLSKey)
-	if len(req.TrustedProxies) > 0 {
-		raw["trusted_proxies"] = req.TrustedProxies
-	} else {
-		delete(raw, "trusted_proxies")
-	}
+	setYAMLString(root, "listen", req.Listen)
+	setYAMLString(root, "public_url", req.PublicURL)
+	setYAMLString(root, "tls_cert", req.TLSCert)
+	setYAMLString(root, "tls_key", req.TLSKey)
+	setYAMLStringSlice(root, "trusted_proxies", req.TrustedProxies)
 
-	out, err := yaml.Marshal(raw)
-	if err != nil {
+	var buf bytes.Buffer
+	enc := yaml.NewEncoder(&buf)
+	enc.SetIndent(2)
+	if err := enc.Encode(&doc); err != nil {
 		return res, err
 	}
+	if err := enc.Close(); err != nil {
+		return res, err
+	}
+	out := buf.Bytes()
 	if err := os.MkdirAll(filepath.Dir(cfgPath), 0o755); err != nil {
 		return res, err
 	}
@@ -476,10 +488,86 @@ func Apply(ctx context.Context, cfgPath string, req Request, opts Options) (Vali
 	return res, nil
 }
 
-func setOrDelete(m map[string]any, key, val string) {
+func ensureMappingNode(doc *yaml.Node) (*yaml.Node, error) {
+	if doc.Kind == 0 {
+		doc.Kind = yaml.DocumentNode
+		m := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		doc.Content = []*yaml.Node{m}
+		return m, nil
+	}
+	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
+		return nil, errors.New("expected a YAML document")
+	}
+	root := doc.Content[0]
+	if root.Kind == yaml.ScalarNode && root.Tag == "!!null" {
+		root.Kind = yaml.MappingNode
+		root.Tag = "!!map"
+		root.Value = ""
+		root.Content = nil
+	}
+	if root.Kind != yaml.MappingNode {
+		return nil, errors.New("expected a YAML mapping at the root")
+	}
+	return root, nil
+}
+
+func findYAMLKey(m *yaml.Node, key string) int {
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return i
+		}
+	}
+	return -1
+}
+
+func deleteYAMLKey(m *yaml.Node, idx int) {
+	m.Content = append(m.Content[:idx], m.Content[idx+2:]...)
+}
+
+func setYAMLString(m *yaml.Node, key, val string) {
+	idx := findYAMLKey(m, key)
 	if val == "" {
-		delete(m, key)
+		if idx >= 0 {
+			deleteYAMLKey(m, idx)
+		}
 		return
 	}
-	m[key] = val
+	if idx >= 0 {
+		v := m.Content[idx+1]
+		v.Kind = yaml.ScalarNode
+		v.Tag = "!!str"
+		v.Value = val
+		v.Style = 0
+		v.Content = nil
+		return
+	}
+	m.Content = append(m.Content,
+		&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+		&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: val},
+	)
+}
+
+func setYAMLStringSlice(m *yaml.Node, key string, vals []string) {
+	idx := findYAMLKey(m, key)
+	if len(vals) == 0 {
+		if idx >= 0 {
+			deleteYAMLKey(m, idx)
+		}
+		return
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for _, v := range vals {
+		seq.Content = append(seq.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v})
+	}
+	if idx >= 0 {
+		seq.HeadComment = m.Content[idx+1].HeadComment
+		seq.LineComment = m.Content[idx+1].LineComment
+		seq.FootComment = m.Content[idx+1].FootComment
+		m.Content[idx+1] = seq
+		return
+	}
+	m.Content = append(m.Content,
+		&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key},
+		seq,
+	)
 }

@@ -6363,9 +6363,9 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
   /api/setup/network/validate:
     post:
-      x-regulus-permission: settings.view
+      x-regulus-permission: core.configure
       x-regulus-step-up: false
-      x-regulus-tokens: true
+      x-regulus-tokens: false
       summary: Live-validate a network setup configuration without saving
       responses:
         "200":
