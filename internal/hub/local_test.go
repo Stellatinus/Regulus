@@ -69,7 +69,6 @@ func TestLocalStatusGoneWithTheHub(t *testing.T) {
 // the hub runs without its read pool (#219), so that one connection is all
 // it has.
 func TestLocalStatusAnswersWhileTheDatabaseBlocks(t *testing.T) {
-	t.Parallel()
 	old := tuneStorage
 	tuneStorage = func(c *storage.Config) { c.ReadConns = -1 }
 	h := startHubWithConfig(t, config.Default())
