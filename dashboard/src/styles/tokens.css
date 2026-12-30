@@ -55,6 +55,24 @@
   --f-disp: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --f-body: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Universal component style tokens (V4 defaults; themes may override alongside colours, #1173). */
+  --header-align: center;
+  --header-gap-bottom: 22px;
+  --header-title-size: 20px;
+  --header-desc-size: 12.5px;
+  --header-desc-top: 3px;
+  --btn-action-line-height: normal;
+  --btn-action-bg: color-mix(in srgb, var(--ink) 5%, transparent);
+  --btn-action-border: color-mix(in srgb, var(--ink) 9%, transparent);
+  --btn-cta-height: 38px;
+  --btn-cta-padding-x: 15px;
+  --btn-cta-font-size: 12.5px;
+  --switch-off-bg: color-mix(in srgb, var(--ink) 12%, transparent);
+  --switch-off-border: color-mix(in srgb, var(--ink) 14%, transparent);
+  --switch-off-thumb: var(--ink);
+  --switch-on-bg: color-mix(in srgb, var(--chart-ram) 35%, transparent);
+  --switch-on-border: color-mix(in srgb, var(--chart-ram) 55%, transparent);
+  --switch-on-thumb: var(--ok);
   font-family: var(--f-body);
   font-size: 14px;
   line-height: 1.5;
