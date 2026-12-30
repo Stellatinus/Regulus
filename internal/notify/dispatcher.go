@@ -57,6 +57,10 @@ const (
 // PluginDeliverFunc delivers a message through a notify.channel@1 plugin (#718).
 type PluginDeliverFunc func(ctx context.Context, c Channel, m Message) error
 
+// QuietCheckFunc reports whether delivery to c at now should be held back
+// because of the recipients' quiet hours (#865).
+type QuietCheckFunc func(ctx context.Context, c Channel, m Message, now time.Time) bool
+
 // Dispatcher delivers messages. Send never blocks: it puts the message in a
 // bounded queue, and workers load the channels, deliver, wait and retry.
 type Dispatcher struct {
@@ -71,6 +75,7 @@ type Dispatcher struct {
 	client        *http.Client
 	onFail        func(Failure)
 	pluginDeliver PluginDeliverFunc
+	quietCheck    QuietCheckFunc
 
 	dropped   atomic.Int64
 	timers    sync.Map // retry timers by number, so that Run stops the ones waiting
@@ -124,6 +129,12 @@ func WithWorkers(n int) Option { return func(x *Dispatcher) { x.workers = max(n,
 // WithPluginDeliverer sets the handler for notify.channel@1 plugin channels (#718).
 func WithPluginDeliverer(f PluginDeliverFunc) Option {
 	return func(x *Dispatcher) { x.pluginDeliver = f }
+}
+
+// WithQuietCheck sets a predicate that holds non-critical deliveries during
+// user quiet hours (#865).
+func WithQuietCheck(f QuietCheckFunc) Option {
+	return func(x *Dispatcher) { x.quietCheck = f }
 }
 
 // NewDispatcher makes a dispatcher over the channels of store. Start it with Run.
@@ -252,6 +263,10 @@ func (d *Dispatcher) handle(ctx context.Context, t task) {
 				d.enqueue(task{msg: t.msg, id: t.id, channel: &c})
 			}
 		}
+		return
+	}
+	if t.attempt == 0 && d.quietCheck != nil && d.quietCheck(ctx, *t.channel, t.msg, d.now()) {
+		d.log.Info("notification held by quiet hours", "channel", t.channel.Name, "event", t.msg.Event, "kind", t.msg.Kind)
 		return
 	}
 	err := d.deliver(ctx, *t.channel, t)

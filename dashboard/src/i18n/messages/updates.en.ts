@@ -118,6 +118,7 @@ export const updates = {
   "updates.settings.windowZoneHub": "The hub's local time",
   "updates.settings.windowNote":
     "The window is read in the time zone chosen for it. The hub restarts during the update, and a version that had to be rolled back is not tried again by itself.",
+  "updates.settings.windowInYourZone": "In your time zone ({zone}): {start}–{end}.",
   "updates.settings.channel": "Channel",
   "updates.settings.channelStable": "Stable",
   "updates.settings.channelBeta": "Beta (releases and betas)",

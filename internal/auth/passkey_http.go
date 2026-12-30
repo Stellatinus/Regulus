@@ -115,6 +115,7 @@ func (s *Service) handleFinishPasskeyLogin(w http.ResponseWriter, r *http.Reques
 		s.fail(w, err)
 		return
 	}
+	s.RecordBrowserTimezone(r.Context(), res.User.ID, r.Header.Get("X-Regulus-Timezone"))
 	s.setSessionCookie(w, r, res.Token, res.Expires)
 	writeJSON(w, http.StatusOK, res.User)
 }

@@ -217,22 +217,22 @@ describe("Settings of design V4", () => {
     expect(screen.getAllByText("To redesign").length).toBeGreaterThan(0);
   });
 
-  it("has a Time zone tab with the zone choice and quiet hours locked", () => {
+  it("has a Time zone tab with the zone choice and quiet hours enabled", async () => {
     renderAt("#/settings/timezone");
     expect(screen.getByRole("combobox", { name: "Time zone of your account" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Quiet hours start")).toBeDisabled();
-    expect(screen.getByLabelText("Quiet hours end")).toBeDisabled();
-    expect(screen.getByText(/Quiet hours are not developed yet/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Quiet hours start")).toBeEnabled());
+    expect(screen.getByLabelText("Quiet hours end")).toBeEnabled();
+    expect(screen.getByText(/Non-critical notifications are held during quiet hours/)).toBeInTheDocument();
   });
 
-  // #865: the saved zone is shown, and only the zone is sent.
+  // #865: the saved zone and quiet hours are shown and sent.
   it("saves the time zone of the account", async () => {
     const sent: unknown[] = [];
     const profile = { first_name: "", last_name: "", email: "", timezone: "Europe/Rome", quiet_start: "", quiet_end: "", has_picture: false };
     mockHub({
       "GET /api/account/profile": profile,
       "PATCH /api/account/profile": (init?: RequestInit) => {
-        const body = JSON.parse(String(init?.body)) as { timezone: string };
+        const body = JSON.parse(String(init?.body)) as { timezone: string; quiet_start?: string; quiet_end?: string };
         sent.push(body);
         return { ...profile, ...body };
       },
@@ -242,7 +242,7 @@ describe("Settings of design V4", () => {
     await waitFor(() => expect(zone).toHaveValue("Europe/Rome"));
     await userEvent.selectOptions(zone, "Asia/Tokyo");
     await userEvent.click(screen.getByRole("button", { name: "Save time zone" }));
-    await waitFor(() => expect(sent).toEqual([{ timezone: "Asia/Tokyo" }]));
+    await waitFor(() => expect(sent).toEqual([{ timezone: "Asia/Tokyo", quiet_start: "", quiet_end: "" }]));
   });
 
   it("does not offer to save when the saved zone could not be read", async () => {

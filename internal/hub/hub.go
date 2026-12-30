@@ -534,6 +534,7 @@ func New(ctx context.Context, cfg config.Config, log *slog.Logger, ui fs.FS, opt
 	h.notifier = notify.NewDispatcher(h.notifyStore, log, append([]notify.Option{
 		notify.OnFailure(h.recordDeliveryFailure),
 		notify.WithPluginDeliverer(h.deliverPluginChannel),
+		notify.WithQuietCheck(h.isQuietForChannel),
 	}, h.notifyOpts...)...)
 	h.seen.start()
 	h.agents.hubVersion = h.version

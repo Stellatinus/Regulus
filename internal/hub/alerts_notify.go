@@ -171,3 +171,39 @@ func (h *Hub) channelTester() ChannelTester {
 // Notifications returns the delivery of messages, for the API that manages the
 // channels (a later step, docs/alerts.md).
 func (h *Hub) Notifications() (*notify.Store, *notify.Dispatcher) { return h.notifyStore, h.notifier }
+
+// isQuietForChannel reports whether a non-critical notification to c at now
+// falls inside all matching recipients' quiet hours (#865). Critical alerts are
+// never held back.
+func (h *Hub) isQuietForChannel(ctx context.Context, c notify.Channel, m notify.Message, now time.Time) bool {
+	if h.auth == nil || m.Level == notify.LevelCritical {
+		return false
+	}
+	profiles, err := h.auth.QuietProfiles(ctx)
+	if err != nil || len(profiles) == 0 {
+		return false
+	}
+	hubTZ := time.Local.String()
+	if c.Kind == notify.KindEmail && c.Email != nil && len(c.Email.To) > 0 {
+		matched := 0
+		for _, addr := range c.Email.To {
+			for _, p := range profiles {
+				if p.Email != "" && strings.EqualFold(strings.TrimSpace(addr), strings.TrimSpace(p.Email)) {
+					matched++
+					if !notify.IsQuiet(now, p.EffectiveTimezone(hubTZ), hubTZ, p.QuietStart, p.QuietEnd) {
+						return false
+					}
+				}
+			}
+		}
+		if matched > 0 {
+			return true
+		}
+	}
+	for _, p := range profiles {
+		if !notify.IsQuiet(now, p.EffectiveTimezone(hubTZ), hubTZ, p.QuietStart, p.QuietEnd) {
+			return false
+		}
+	}
+	return true
+}
