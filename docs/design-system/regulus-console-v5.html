@@ -1,0 +1,1733 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Regulus — Design V5 (Corrected Mockup)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #090A0D;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(91, 141, 239, 0.09), transparent),
+        radial-gradient(ellipse 60% 40% at 85% 90%, rgba(34, 197, 94, 0.04), transparent);
+      color: #F3F4F6;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .glass-pill {
+      background: rgba(17, 19, 25, 0.84);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .card-surface {
+      background: rgba(17, 19, 25, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.065);
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+    }
+    .card-surface-hover:hover {
+      background: rgba(22, 25, 34, 0.96);
+      border-color: rgba(255, 255, 255, 0.13);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.65);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+    .switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; inset: 0; background-color: rgba(255, 255, 255, 0.14); border-radius: 9999px; transition: 0.2s ease; }
+    .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; border-radius: 50%; transition: 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+    input:checked + .slider { background-color: #5B8DEF; }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    .fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .slide-over-right { animation: slideRight 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes slideRight {
+      from { transform: translateX(100%); opacity: 0.6; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .slide-over-left { animation: slideLeft 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes slideLeft {
+      from { transform: translateX(-100%); opacity: 0.6; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    @keyframes meshFlow { to { stroke-dashoffset: -24; } }
+    .mesh-line-animated { stroke-dasharray: 6 6; animation: meshFlow 1.4s linear infinite; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-28 text-sm">
+
+  <!-- TOP ATTACHED NOTCH BAR -->
+  <header class="sticky top-0 z-30 flex justify-center px-3">
+    <div class="bg-[#0D0F15]/90 backdrop-blur-2xl border-x border-b border-white/[0.08] rounded-b-2xl px-4 sm:px-5 py-2 flex items-center gap-4 sm:gap-6 shadow-[0_8px_28px_rgba(0,0,0,0.45)]">
+      <button onclick="navigate('dashboard')" class="flex items-center gap-2.5 pr-1 group">
+        <div class="w-7 h-7 rounded-lg bg-[#5B8DEF]/15 border border-[#5B8DEF]/30 flex items-center justify-center text-[#5B8DEF] group-hover:bg-[#5B8DEF]/25 transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 20.5 7 20.5 17 12 22 3.5 17 3.5 7" />
+            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            <path d="M12 2v7.8M20.5 7l-6.6 3.8M3.5 17l6.6-3.8" stroke-opacity="0.55" />
+          </svg>
+        </div>
+        <span class="font-semibold tracking-[0.18em] text-xs text-white/95">REGULUS</span>
+      </button>
+
+      <button onclick="navigate('node')" class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium hover:bg-emerald-500/15 transition-colors">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        </span>
+        <span>2/3 Online</span>
+      </button>
+
+      <div class="relative" id="profileWrapper">
+        <button id="profileBtn" type="button" onclick="toggleProfileMenu(event)" class="flex items-center gap-2.5 pl-1 pr-2 py-0.5 rounded-full hover:bg-white/[0.06] transition-colors cursor-pointer">
+          <div class="w-7 h-7 rounded-full bg-gradient-to-br from-blue-500 via-indigo-500 to-emerald-400 flex items-center justify-center text-xs font-bold text-white">G</div>
+          <div class="text-left leading-tight hidden sm:block">
+            <div class="text-xs font-semibold text-white/95">Giulio</div>
+            <div id="headerRoleLabel" class="text-[11px] text-white/45 font-mono">admin</div>
+          </div>
+          <svg class="w-3.5 h-3.5 text-white/45" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+
+        <div id="profileMenu" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-2.5 w-52 bg-[#111319] border border-white/[0.12] shadow-2xl rounded-2xl p-2 z-50">
+          <div class="px-3 py-2 border-b border-white/[0.06] mb-1">
+            <div class="text-xs font-semibold text-white">Giulio</div>
+            <div id="menuRoleBadge" class="text-[11px] text-indigo-300 font-mono mt-0.5">admin</div>
+          </div>
+          <button type="button" onclick="closeAllPopovers(); navigate('settings')" class="w-full px-3 py-2 rounded-xl text-xs text-white/80 hover:text-white hover:bg-white/[0.06] flex items-center gap-2.5 transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span>Impostazioni</span>
+          </button>
+          <button onclick="closeAllPopovers(); showToast('Logout effettuato')" class="w-full px-3 py-2 rounded-xl text-xs text-red-400 hover:bg-red-500/10 flex items-center gap-2.5 transition-colors">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Esci</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-7 pb-6">
+
+    <!-- ========================================== -->
+    <!-- PAGE 1: DASHBOARD                          -->
+    <!-- ========================================== -->
+    <div id="page-dashboard" class="space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Ciao, Giulio</h1>
+        <div class="flex items-center gap-2 self-start sm:self-auto">
+          <!-- Icon-only Personalizza button placed to the LEFT of Vista Admin/Utente -->
+          <button id="customizeBtn" onclick="toggleCustomize()" title="Personalizza widget" class="w-9 h-9 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-white/80 flex items-center justify-center transition-all">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          </button>
+          <div class="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+            <button id="role-admin" onclick="setRoleView('admin')" class="px-3 py-1 rounded-lg text-xs font-medium bg-white/[0.12] text-white transition-all">Vista Admin</button>
+            <button id="role-user" onclick="setRoleView('user')" class="px-3 py-1 rounded-lg text-xs font-medium text-white/55 hover:text-white transition-all">Vista Utente</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customize Bar -->
+      <div id="customizeBar" class="hidden card-surface rounded-2xl p-4 flex flex-wrap items-center gap-2 fade-in">
+        <span class="text-xs text-white/50 mr-2">Widget attivi:</span>
+        <button onclick="toggleWidget('widget-cpu', this)" class="widget-toggle px-3 py-1.5 rounded-lg text-xs font-medium bg-[#5B8DEF]/20 text-white border border-[#5B8DEF]/40 transition-all">CPU</button>
+        <button onclick="toggleWidget('widget-ram', this)" class="widget-toggle px-3 py-1.5 rounded-lg text-xs font-medium bg-[#5B8DEF]/20 text-white border border-[#5B8DEF]/40 transition-all">RAM</button>
+        <button onclick="toggleWidget('widget-net', this)" class="widget-toggle px-3 py-1.5 rounded-lg text-xs font-medium bg-[#5B8DEF]/20 text-white border border-[#5B8DEF]/40 transition-all">Rete</button>
+        <button onclick="toggleWidget('widget-disks', this)" class="widget-toggle px-3 py-1.5 rounded-lg text-xs font-medium bg-[#5B8DEF]/20 text-white border border-[#5B8DEF]/40 transition-all">Spazio dischi</button>
+      </div>
+
+      <!-- Admin Status Strip -->
+      <div id="dash-admin-strip" class="flex flex-wrap items-center gap-2.5">
+        <button onclick="navigate('node')" class="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium flex items-center gap-2 hover:bg-emerald-500/15">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 2/3 Nodi online
+        </button>
+        <button onclick="navigate('services'); switchTab('store');" class="px-3 py-1.5 rounded-full bg-[#5B8DEF]/10 border border-[#5B8DEF]/25 text-[#5B8DEF] text-xs font-medium flex items-center gap-1.5 hover:bg-[#5B8DEF]/20">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>
+          1 aggiornamento (Disks)
+        </button>
+        <button onclick="navigate('node')" class="px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-medium flex items-center gap-1.5 hover:bg-amber-500/20">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          test-3 · Offline da 12m
+        </button>
+      </div>
+
+      <!-- Your Apps (Consistent height: 2 stacked compact cards = 1 full metric card) -->
+      <section class="space-y-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-white/45 px-1">Le tue app</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+
+          <!-- Column 1: Two stacked half-height compact cards (ntfy + Trilium) -->
+          <div class="flex flex-col gap-3 h-full">
+            <div onclick="showToast('Apertura Web UI ntfy')" class="card-surface card-surface-hover rounded-2xl p-3.5 flex-1 flex flex-col justify-between gap-2 cursor-pointer">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div id="dash-logo-ntfy" class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"></div>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-white text-sm truncate">ntfy</div>
+                    <div class="text-xs font-mono text-white/45 truncate">Ultima: 14m fa</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="user-card-icons hidden items-center gap-1 text-white/45">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  </span>
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                </div>
+              </div>
+              <div class="admin-card-actions pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs" onclick="event.stopPropagation()">
+                <span class="font-mono text-white/40">ubuntuserver</span>
+                <div class="flex items-center gap-1">
+                  <button onclick="showToast('Riavvio ntfy')" title="Riavvia" class="w-7 h-7 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                  <button onclick="showToast('Arresto ntfy')" title="Ferma" class="w-7 h-7 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+                </div>
+              </div>
+            </div>
+
+            <div onclick="showToast('Apertura Web UI Trilium')" class="card-surface card-surface-hover rounded-2xl p-3.5 flex-1 flex flex-col justify-between gap-2 cursor-pointer">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div id="dash-logo-trilium" class="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0"></div>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-white text-sm truncate">Trilium</div>
+                    <div class="text-xs font-mono text-white/45 truncate">Note · sync OK</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="user-card-icons hidden items-center gap-1 text-white/45">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  </span>
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                </div>
+              </div>
+              <div class="admin-card-actions pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs" onclick="event.stopPropagation()">
+                <span class="font-mono text-white/40">NEPTUNE</span>
+                <div class="flex items-center gap-1">
+                  <button onclick="showToast('Riavvio Trilium')" title="Riavvia" class="w-7 h-7 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                  <button onclick="showToast('Arresto Trilium')" title="Ferma" class="w-7 h-7 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Jellyfin -->
+          <div onclick="showToast('Apertura Web UI Jellyfin')" class="card-surface card-surface-hover rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div id="dash-logo-jellyfin" class="w-9 h-9 rounded-xl border flex items-center justify-center"></div>
+                <span class="font-semibold text-white text-sm">Jellyfin</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="user-card-icons hidden items-center gap-1 text-white/45">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2 rounded-lg bg-white/[0.04]"><div class="text-xs font-semibold text-white font-mono">142</div><div class="text-xs text-white/45">Film</div></div>
+              <div class="p-2 rounded-lg bg-white/[0.04]"><div class="text-xs font-semibold text-white font-mono">28</div><div class="text-xs text-white/45">Serie</div></div>
+              <div class="p-2 rounded-lg bg-white/[0.04]"><div class="text-xs font-semibold text-white font-mono">610</div><div class="text-xs text-white/45">Ep.</div></div>
+            </div>
+            <div class="admin-card-actions pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-xs" onclick="event.stopPropagation()">
+              <span class="font-mono text-white/40">NEPTUNE · 8096</span>
+              <div class="flex items-center gap-1">
+                <button onclick="showToast('Riavvio Jellyfin')" title="Riavvia" class="w-7 h-7 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                <button onclick="showToast('Arresto Jellyfin')" title="Ferma" class="w-7 h-7 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 3: AdGuard Home -->
+          <div onclick="showToast('Apertura Web UI AdGuard Home')" class="card-surface card-surface-hover rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div id="dash-logo-adguard" class="w-9 h-9 rounded-xl border flex items-center justify-center"></div>
+                <span class="font-semibold text-white text-sm">AdGuard</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="user-card-icons hidden items-center gap-1 text-white/45">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                </span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2 rounded-lg bg-white/[0.04]"><div class="text-xs font-semibold text-white font-mono">18.4k</div><div class="text-xs text-white/45">Query</div></div>
+              <div class="p-2 rounded-lg bg-white/[0.04]"><div class="text-xs font-semibold text-emerald-400 font-mono">22%</div><div class="text-xs text-white/45">Block</div></div>
+              <div class="p-2 rounded-lg bg-white/[0.04]"><div class="text-xs font-semibold text-white font-mono">12ms</div><div class="text-xs text-white/45">Lat.</div></div>
+            </div>
+            <div class="admin-card-actions pt-2.5 border-t border-white/[0.06] flex items-center justify-between text-xs" onclick="event.stopPropagation()">
+              <span class="font-mono text-white/40">ubuntuserver · 3000</span>
+              <div class="flex items-center gap-1">
+                <button onclick="showToast('Riavvio AdGuard')" title="Riavvia" class="w-7 h-7 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                <button onclick="showToast('Arresto AdGuard')" title="Ferma" class="w-7 h-7 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 flex items-center justify-center"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 4: Speedtest -->
+          <div onclick="openAppDetail('speedtest'); navigate('services');" class="card-surface card-surface-hover rounded-2xl p-4 flex flex-col justify-between gap-2.5 cursor-pointer">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div id="dash-logo-speedtest" class="w-9 h-9 rounded-xl border flex items-center justify-center"></div>
+                <span class="font-semibold text-white text-sm">Speedtest</span>
+              </div>
+              <span class="text-xs font-mono text-white/50">9 ms</span>
+            </div>
+            <div id="dash-speedtest-chart" class="w-full"></div>
+            <div class="flex justify-between text-xs font-mono text-white/60">
+              <span>↓ 912 Mbps</span>
+              <span>↑ 284 Mbps</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Technical Widgets -->
+      <section id="dash-admin-widgets" class="space-y-3">
+        <div class="flex items-center justify-between px-1 flex-wrap gap-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-white/45">Telemetria nodo</h2>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button data-dnode="ubuntuserver" onclick="setDashNode('ubuntuserver')" class="dnode-pill px-3 py-1 rounded-full bg-white text-black font-medium">ubuntuserver</button>
+            <button data-dnode="NEPTUNE" onclick="setDashNode('NEPTUNE')" class="dnode-pill px-3 py-1 rounded-full bg-white/[0.05] text-white/65 hover:text-white font-medium">NEPTUNE</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div id="widget-cpu" class="card-surface rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs"><span class="text-white/50">CPU</span><span id="val-cpu" class="text-lg font-semibold text-white font-mono">12.4%</span></div>
+            <div id="chart-dash-cpu"></div>
+            <div id="sub-cpu" class="text-xs font-mono text-white/45">load 1.42 · 0.83 · 0.35</div>
+          </div>
+          <div id="widget-ram" class="card-surface rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs"><span class="text-white/50">RAM</span><span id="val-ram" class="text-lg font-semibold text-white font-mono">28%</span></div>
+            <div id="chart-dash-ram"></div>
+            <div id="sub-ram" class="text-xs font-mono text-white/45">2.0 / 7.2 GiB</div>
+          </div>
+          <div id="widget-net" class="card-surface rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs"><span class="text-white/50">Rete</span><span id="val-net" class="text-lg font-semibold text-white font-mono">14.2 <span class="text-xs text-white/45">MiB/s</span></span></div>
+            <div id="chart-dash-net"></div>
+            <div id="sub-net" class="text-xs font-mono text-white/45">↓ 10.9 · ↑ 3.3 MiB/s</div>
+          </div>
+          <div id="widget-disks" class="card-surface rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between text-xs"><span class="text-white/50">Spazio dischi</span><span class="text-lg font-semibold text-white font-mono">38%</span></div>
+            <div class="space-y-1.5 pt-1">
+              <div class="flex justify-between text-xs font-mono text-white/55"><span>760 GB / 2 TB</span><span>36°C</span></div>
+              <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden"><div class="h-full bg-[#5B8DEF] rounded-full" style="width:38%"></div></div>
+            </div>
+            <div class="text-xs font-mono text-emerald-400">2 dischi attivi · SMART OK</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PAGE 2: NODI (Full-width Search+Filter)    -->
+    <!-- ========================================== -->
+    <div id="page-node" class="hidden space-y-5 fade-in">
+      <div class="flex items-center gap-3">
+        <!-- Search bar spans full remaining width up to 2/3 online pill -->
+        <div class="relative flex-1 min-w-0" id="nodeFilterWrapper">
+          <div class="flex items-center w-full rounded-xl bg-white/[0.04] border border-white/[0.08] focus-within:border-[#5B8DEF]/70 transition-colors">
+            <span class="pl-3.5 pr-2 text-white/45 flex items-center pointer-events-none">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <input id="nodeSearchInput" oninput="filterNodes()" type="text" placeholder="Cerca per nome, host o ruolo..." class="flex-1 bg-transparent py-2.5 text-xs text-white placeholder-white/40 focus:outline-none min-w-0" />
+            <span class="w-px h-5 bg-white/[0.12] shrink-0"></span>
+            <button onclick="event.stopPropagation(); togglePopover('nodeFilterDropdown')" title="Filtra nodi" class="px-3.5 py-2.5 text-white/55 hover:text-white flex items-center justify-center relative transition-colors shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+              <span id="nodeFilterDot" class="hidden absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[#5B8DEF]"></span>
+            </button>
+          </div>
+
+          <div id="nodeFilterDropdown" onclick="event.stopPropagation()" class="hidden absolute right-0 mt-2 w-72 glass-pill rounded-2xl p-4 z-30 space-y-3.5 fade-in">
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Stato</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button data-nf-status="all" onclick="setNodeStatusFilter('all')" class="nf-status-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black">Tutti</button>
+                <button data-nf-status="online" onclick="setNodeStatusFilter('online')" class="nf-status-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75 hover:text-white">Online</button>
+                <button data-nf-status="offline" onclick="setNodeStatusFilter('offline')" class="nf-status-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75 hover:text-white">Offline</button>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Ruolo</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button data-nf-role="all" onclick="setNodeRoleFilter('all')" class="nf-role-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black">Tutti</button>
+                <button data-nf-role="hub" onclick="setNodeRoleFilter('hub')" class="nf-role-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75 hover:text-white">Hub</button>
+                <button data-nf-role="storage" onclick="setNodeRoleFilter('storage')" class="nf-role-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75 hover:text-white">Storage</button>
+                <button data-nf-role="compute" onclick="setNodeRoleFilter('compute')" class="nf-role-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75 hover:text-white">Calcolo</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.07] text-xs font-mono text-white/65">2/3 online</span>
+          <button onclick="showToast('Aggiungi nuovo nodo al mesh')" class="w-9 h-9 rounded-xl bg-white text-black hover:bg-white/90 flex items-center justify-center transition-colors" title="Aggiungi nodo">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="relative rounded-3xl border border-white/[0.08] bg-[#0B0D12] overflow-hidden min-h-[430px] flex flex-col items-center justify-center p-6"
+           style="background-image: radial-gradient(rgba(255,255,255,0.08) 1px, transparent 1px); background-size: 24px 24px;">
+        <div class="absolute top-3.5 left-4 text-xs font-mono text-white/40 bg-black/40 px-2.5 py-1 rounded-lg border border-white/[0.06]">
+          Mappa mesh animata Regulus (mantenuta dall'attuale)
+        </div>
+        <svg class="absolute inset-0 w-full h-full pointer-events-none hidden md:block" preserveAspectRatio="none">
+          <line x1="25%" y1="50%" x2="50%" y2="50%" stroke="rgba(91,141,239,0.55)" stroke-width="1.8" class="mesh-line-animated" />
+          <line x1="50%" y1="50%" x2="75%" y2="50%" stroke="rgba(245,158,11,0.35)" stroke-width="1.5" stroke-dasharray="4 4" />
+        </svg>
+        <div id="meshNodesGrid" class="relative z-10 grid grid-cols-1 md:grid-cols-3 gap-6 w-full max-w-4xl"></div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PAGE 3: DISCHI                             -->
+    <!-- ========================================== -->
+    <div id="page-disks" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Dischi</h1>
+        <div class="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+          <button data-dtab="active" onclick="setDiskTab('active')" class="dtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.12] text-white">Attivi</button>
+          <button data-dtab="retired" onclick="setDiskTab('retired')" class="dtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white">Ritirati</button>
+          <button data-dtab="alerts" onclick="setDiskTab('alerts')" class="dtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white">SMART Alert</button>
+        </div>
+      </div>
+      <div id="disksList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PAGE 4: SERVIZI & STORE                    -->
+    <!-- ========================================== -->
+    <div id="page-services" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Servizi</h1>
+          <div class="relative">
+            <button onclick="event.stopPropagation(); togglePopover('sourcesPopover')" class="px-2.5 py-1 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-medium text-white/70 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 2 sorgenti
+            </button>
+            <div id="sourcesPopover" onclick="event.stopPropagation()" class="hidden absolute left-0 mt-2 w-72 glass-pill rounded-2xl p-3 z-30 space-y-2 text-xs fade-in">
+              <div class="flex items-center justify-between p-2 rounded-xl bg-white/[0.03]">
+                <div><div class="font-semibold text-white">regulus-plugins</div><div class="text-xs font-mono text-white/45">ufficiale · 6h fa</div></div>
+                <span class="text-xs text-emerald-400">verificato</span>
+              </div>
+              <div class="flex items-center justify-between p-2 rounded-xl bg-white/[0.03]">
+                <div><div class="font-semibold text-white">regulus-apps</div><div class="text-xs font-mono text-white/45">ufficiale · 7h fa</div></div>
+                <span class="text-xs text-emerald-400">verificato</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+          <button id="tab-installed" onclick="switchTab('installed')" class="px-4 py-1.5 rounded-lg text-sm font-medium text-white/60 hover:text-white flex items-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            Installati
+          </button>
+          <button id="tab-store" onclick="switchTab('store')" class="px-4 py-1.5 rounded-lg text-sm font-medium bg-white/[0.12] text-white shadow-sm flex items-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/></svg>
+            Store
+          </button>
+        </div>
+      </div>
+
+      <!-- STORE VIEW -->
+      <div id="view-store" class="space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-1 max-w-lg relative">
+            <div class="flex items-center w-full rounded-xl bg-white/[0.04] border border-white/[0.08] focus-within:border-[#5B8DEF]/70">
+              <span class="pl-3.5 pr-2 text-white/40 flex items-center pointer-events-none">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              </span>
+              <input id="storeSearch" oninput="renderStore()" type="text" placeholder="Cerca app, plugin o automazioni..." class="flex-1 bg-transparent py-2 text-xs text-white placeholder-white/40 focus:outline-none min-w-0" />
+              <span class="w-px h-5 bg-white/[0.12]"></span>
+              <button onclick="event.stopPropagation(); togglePopover('filterPopover')" title="Filtri" class="px-3.5 py-2 text-white/65 hover:text-white relative">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+                <span id="activeFilterDot" class="hidden absolute top-1.5 right-2.5 w-1.5 h-1.5 rounded-full bg-[#5B8DEF]"></span>
+              </button>
+            </div>
+            <div id="filterPopover" onclick="event.stopPropagation()" class="hidden absolute right-0 top-11 w-72 glass-pill rounded-2xl p-4 z-30 space-y-4 fade-in">
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Categoria</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-cat="all" onclick="setFacet('category','all')" class="facet-cat px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black">Tutte</button>
+                  <button data-cat="media" onclick="setFacet('category','media')" class="facet-cat px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75">Media</button>
+                  <button data-cat="network" onclick="setFacet('category','network')" class="facet-cat px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75">Rete</button>
+                  <button data-cat="notify" onclick="setFacet('category','notify')" class="facet-cat px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75">Notifiche</button>
+                </div>
+              </div>
+              <div>
+                <div class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Canale</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button data-ch="all" onclick="setFacet('channel','all')" class="facet-ch px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black">Tutti</button>
+                  <button data-ch="stable" onclick="setFacet('channel','stable')" class="facet-ch px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75">Stable</button>
+                  <button data-ch="beta" onclick="setFacet('channel','beta')" class="facet-ch px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75">Beta</button>
+                  <button data-ch="alpha" onclick="setFacet('channel','alpha')" class="facet-ch px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75">Alpha</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <div class="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+              <button data-type="all" onclick="setTypeFilter('all')" class="type-pill px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.14] text-white whitespace-nowrap">Tutto</button>
+              <button data-type="app" onclick="setTypeFilter('app')" class="type-pill px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white whitespace-nowrap">App</button>
+              <button data-type="plugin" onclick="setTypeFilter('plugin')" class="type-pill px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white whitespace-nowrap">Plugin</button>
+              <button data-type="automation" onclick="setTypeFilter('automation')" class="type-pill px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white whitespace-nowrap">Automazioni</button>
+            </div>
+            <button id="updatesFlagBtn" onclick="toggleUpdatesOnly()" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.04] text-white/70 hover:text-white border border-white/[0.07] whitespace-nowrap">Aggiornamenti</button>
+          </div>
+        </div>
+
+        <section id="section-apps" class="space-y-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-white/45 px-1">App</h2><div id="grid-apps" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div></section>
+        <section id="section-plugins" class="space-y-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-white/45 px-1">Plugin</h2><div id="grid-plugins" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div></section>
+        <section id="section-automations" class="space-y-3"><h2 class="text-xs font-semibold uppercase tracking-wider text-white/45 px-1">Automazioni</h2><div id="grid-automations" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div></section>
+      </div>
+
+      <!-- INSTALLED VIEW -->
+      <div id="view-installed" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-node="all" onclick="setNodeFilter('all')" class="node-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-black">Tutti</button>
+          <button data-node="ubuntuserver" onclick="setNodeFilter('ubuntuserver')" class="node-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/[0.05] text-white/70 border border-white/[0.07]">ubuntuserver</button>
+          <button data-node="NEPTUNE" onclick="setNodeFilter('NEPTUNE')" class="node-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/[0.05] text-white/70 border border-white/[0.07]">NEPTUNE</button>
+          <button data-node="test-3" onclick="setNodeFilter('test-3')" class="node-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/[0.05] text-white/70 border border-white/[0.07]">test-3 ⚠</button>
+        </div>
+        <div id="installedGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- DEDICATED PRODUCT PAGE -->
+      <div id="view-detail" class="hidden space-y-6 fade-in">
+        <button id="detailBackBtn" onclick="closeAppDetail()" class="text-xs text-white/60 hover:text-white flex items-center gap-1.5 transition-colors">
+          ← Torna allo Store
+        </button>
+
+        <div class="card-surface rounded-3xl p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div class="flex items-center gap-5">
+            <div id="detailIcon"></div>
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 id="detailName" class="text-2xl font-semibold text-white"></h2>
+                <span id="detailChannel"></span>
+              </div>
+              <p id="detailTagline" class="text-xs text-white/60 mt-1"></p>
+              <div class="text-xs text-white/50 mt-2 flex items-center gap-3 flex-wrap">
+                <span id="detailTeam" class="text-white/75 font-medium"></span>
+                <span class="font-mono" id="detailVersion"></span>
+                <span class="inline-flex items-center gap-1 text-amber-300">★ <span id="detailStars"></span></span>
+                <span id="detailCategory" class="px-2 py-0.5 rounded bg-white/[0.05] text-white/65 capitalize"></span>
+              </div>
+            </div>
+          </div>
+          <div id="detailActionWrap" class="flex items-center gap-2.5 flex-wrap"></div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+          <div class="card-surface rounded-2xl p-3.5"><div class="text-white/45">RAM richiesta</div><div id="detailRam" class="font-mono text-white font-semibold mt-1 text-sm"></div></div>
+          <div class="card-surface rounded-2xl p-3.5"><div class="text-white/45">Spazio disco</div><div id="detailDisk" class="font-mono text-white font-semibold mt-1 text-sm"></div></div>
+          <div class="card-surface rounded-2xl p-3.5"><div class="text-white/45">Porta default</div><div id="detailPort" class="font-mono text-white font-semibold mt-1 text-sm"></div></div>
+          <div class="card-surface rounded-2xl p-3.5"><div class="text-white/45">Licenza</div><div id="detailLicense" class="font-mono text-white font-semibold mt-1 text-sm"></div></div>
+          <div class="card-surface rounded-2xl p-3.5"><div class="text-white/45">Architetture</div><div id="detailArch" class="font-mono text-white font-semibold mt-1 text-sm"></div></div>
+          <div class="card-surface rounded-2xl p-3.5"><div class="text-white/45">Internet</div><div id="detailInternet" class="font-mono text-white font-semibold mt-1 text-sm"></div></div>
+        </div>
+
+        <div class="card-surface rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold uppercase tracking-wider text-white/45">Anteprime & Screenshot (link esterni upstream)</div>
+            <span class="text-xs font-mono text-white/40">Nessun file ospitato nello store</span>
+          </div>
+          <div id="detailScreenshots" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div class="lg:col-span-8 space-y-5">
+            <!-- Panoramica with 2-line clamp + Leggi di più -->
+            <div class="card-surface rounded-2xl p-6 space-y-2.5">
+              <div class="text-xs font-semibold uppercase tracking-wider text-white/45">Panoramica</div>
+              <p id="detailReadme" class="text-sm text-white/80 leading-relaxed line-clamp-2"></p>
+              <button id="readmeToggleBtn" onclick="toggleReadme()" class="text-xs font-medium text-[#5B8DEF] hover:underline">Leggi di più</button>
+            </div>
+            <div id="detailInstancesWrap" class="card-surface rounded-2xl p-5 space-y-3"></div>
+          </div>
+          <div class="lg:col-span-4 space-y-4 text-xs">
+            <div class="card-surface rounded-2xl p-5 space-y-3">
+              <div class="text-xs font-semibold uppercase tracking-wider text-white/45">Link ufficiali</div>
+              <div id="detailLinks" class="space-y-2"></div>
+            </div>
+            <div class="card-surface rounded-2xl p-5 space-y-2.5">
+              <div class="text-xs font-semibold uppercase tracking-wider text-white/45">Permessi richiesti</div>
+              <div id="detailPerms" class="flex flex-wrap gap-1.5 font-mono"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PAGE 5: ADMIN (Complete from v5 reference) -->
+    <!-- ========================================== -->
+    <div id="page-admin" class="hidden space-y-6 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Admin</h1>
+        <div class="inline-flex p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] overflow-x-auto max-w-full">
+          <button data-atab="accounts" onclick="setAdminTab('accounts')" class="atab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.12] text-white whitespace-nowrap">Account</button>
+          <button data-atab="roles" onclick="setAdminTab('roles')" class="atab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Ruoli e permessi</button>
+          <button data-atab="security" onclick="setAdminTab('security')" class="atab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Sicurezza</button>
+          <button data-atab="activity" onclick="setAdminTab('activity')" class="atab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Attività recenti</button>
+        </div>
+      </div>
+
+      <!-- ADMIN: ACCOUNT (With Azioni column & three dots) -->
+      <div id="admin-tab-accounts" class="card-surface rounded-2xl overflow-x-auto">
+        <table class="w-full text-left border-collapse min-w-[600px] text-xs">
+          <thead>
+            <tr class="border-b border-white/[0.06] text-xs uppercase tracking-wider text-white/45">
+              <th class="px-5 py-3">Utente</th><th class="px-4 py-3">Ruolo</th><th class="px-4 py-3">Stato</th><th class="px-4 py-3">2FA</th><th class="px-5 py-3 text-right">Azioni</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/[0.05]">
+            <tr>
+              <td class="px-5 py-3.5 font-medium text-white">Giulio <span class="text-white/45 font-mono">@tester</span></td>
+              <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">admin</span></td>
+              <td class="px-4 py-3.5 text-emerald-400">attivo</td>
+              <td class="px-4 py-3.5 text-emerald-400">sì</td>
+              <td class="px-5 py-3.5 text-right"><button onclick="showToast('Gestisci Giulio')" class="p-1.5 rounded-lg hover:bg-white/[0.08] text-white/65"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></td>
+            </tr>
+            <tr>
+              <td class="px-5 py-3.5 font-medium text-white">viewerone</td>
+              <td class="px-4 py-3.5"><span class="px-2 py-0.5 rounded bg-white/[0.08] text-white/75 font-mono">viewer</span></td>
+              <td class="px-4 py-3.5 text-emerald-400">attivo</td>
+              <td class="px-4 py-3.5 text-white/45">no</td>
+              <td class="px-5 py-3.5 text-right"><button onclick="showToast('Gestisci viewerone')" class="p-1.5 rounded-lg hover:bg-white/[0.08] text-white/65"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ADMIN: RUOLI E PERMESSI -->
+      <div id="admin-tab-roles" class="hidden card-surface rounded-2xl divide-y divide-white/[0.06] text-xs">
+        <div class="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div class="sm:w-44 shrink-0"><div class="font-semibold text-white text-sm">admin</div><div class="text-white/45 mt-0.5">Accesso completo</div></div>
+          <div class="flex-1 flex flex-wrap gap-1.5 font-mono">
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">servers.*</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">apps.manage</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">users.manage</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">roles.manage</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">backup.*</span>
+          </div>
+          <span class="font-mono text-white/45 shrink-0">1 utente</span>
+        </div>
+        <div class="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div class="sm:w-44 shrink-0"><div class="font-semibold text-white text-sm">operator</div><div class="text-white/45 mt-0.5">Gestione nodi</div></div>
+          <div class="flex-1 flex flex-wrap gap-1.5 font-mono">
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">servers.read</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">servers.manage</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">inventory.read</span>
+          </div>
+          <span class="font-mono text-white/45 shrink-0">0 utenti</span>
+        </div>
+        <div class="p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div class="sm:w-44 shrink-0"><div class="font-semibold text-white text-sm">viewer</div><div class="text-white/45 mt-0.5">Sola lettura</div></div>
+          <div class="flex-1 flex flex-wrap gap-1.5 font-mono">
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">servers.read</span>
+            <span class="px-2 py-1 rounded bg-white/[0.05] text-white/80">alerts.read</span>
+          </div>
+          <span class="font-mono text-white/45 shrink-0">1 utente</span>
+        </div>
+      </div>
+
+      <!-- ADMIN: SICUREZZA -->
+      <div id="admin-tab-security" class="hidden space-y-4 w-full">
+        <div class="card-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div><div class="text-sm font-semibold text-white">Conferma sessione sensibile</div><div class="text-xs text-white/45 mt-0.5">Durata massima dopo verifica password/2FA per terminali e azioni critiche.</div></div>
+          <select class="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.08] text-xs text-white"><option selected>5 minuti</option><option>15 minuti</option><option>1 ora</option></select>
+        </div>
+        <div class="card-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div><div class="text-sm font-semibold text-white">Autenticazione a due fattori (2FA)</div><div class="text-xs text-white/45 mt-0.5">Scegli per quali ruoli rendere obbligatorio il secondo fattore.</div></div>
+          <div class="flex items-center gap-4 text-xs text-white/80">
+            <label class="flex items-center gap-2"><input type="checkbox" checked class="accent-[#5B8DEF]" /> admin</label>
+            <label class="flex items-center gap-2"><input type="checkbox" class="accent-[#5B8DEF]" /> operator</label>
+            <label class="flex items-center gap-2"><input type="checkbox" class="accent-[#5B8DEF]" /> viewer</label>
+          </div>
+        </div>
+        <div class="card-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div><div class="text-sm font-semibold text-white">Obbligo Passkey</div><div class="text-xs text-white/45 mt-0.5">Richiede un indirizzo pubblico HTTPS sull'hub per attivare le passkey.</div></div>
+          <select class="px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.08] text-xs text-white"><option selected>Nessuno (password sufficiente)</option><option>Solo admin</option><option>Tutti gli utenti</option></select>
+        </div>
+      </div>
+
+      <!-- ADMIN: ATTIVITÀ RECENTI -->
+      <div id="admin-tab-activity" class="hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-act="all" onclick="setActivityFilter('all')" class="act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.14] text-white">Tutte</button>
+            <button data-act="security" onclick="setActivityFilter('security')" class="act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-white/60">Sicurezza</button>
+            <button data-act="server" onclick="setActivityFilter('server')" class="act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-white/60">Server</button>
+            <button data-act="apps" onclick="setActivityFilter('apps')" class="act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-white/60">App e plugin</button>
+            <button data-act="error" onclick="setActivityFilter('error')" class="act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-red-500/10 text-red-400 border border-red-500/20">Solo errori</button>
+          </div>
+          <input id="activitySearch" oninput="renderActivity()" type="text" placeholder="Cerca evento, IP o nodo..." class="px-3.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.07] text-xs text-white placeholder-white/35 focus:outline-none focus:border-[#5B8DEF]/60" />
+        </div>
+        <div class="card-surface rounded-2xl overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[680px] text-xs">
+            <thead>
+              <tr class="border-b border-white/[0.06] text-xs uppercase tracking-wider text-white/45">
+                <th class="px-5 py-3">Evento</th><th class="px-4 py-3">Chi</th><th class="px-4 py-3">Destinatario</th><th class="px-4 py-3">IP</th><th class="px-4 py-3">Quando</th><th class="px-5 py-3">Dettaglio</th>
+              </tr>
+            </thead>
+            <tbody id="activityRows" class="divide-y divide-white/[0.05]"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- PAGE 6: IMPOSTAZIONI (Complete from v5)    -->
+    <!-- ========================================== -->
+    <div id="page-settings" class="hidden space-y-6 fade-in">
+      <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-white">Impostazioni</h1>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <aside class="lg:col-span-3 card-surface rounded-2xl p-2.5 space-y-4 h-fit">
+          <div class="space-y-0.5">
+            <div class="px-3 pt-1.5 pb-1 text-xs font-semibold uppercase tracking-wider text-white/40">Personali</div>
+            <button data-snav="account" onclick="setSettingsSection('account')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium bg-[#5B8DEF]/15 text-white flex items-center gap-2.5">Account e sicurezza</button>
+            <button data-snav="timezone" onclick="setSettingsSection('timezone')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Fuso orario</button>
+            <button data-snav="appearance" onclick="setSettingsSection('appearance')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Aspetto e lingua</button>
+            <button data-snav="lab" onclick="setSettingsSection('lab')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Laboratorio</button>
+          </div>
+          <div class="space-y-0.5 pt-2 border-t border-white/[0.06]">
+            <div class="px-3 pt-1 pb-1 text-xs font-semibold uppercase tracking-wider text-white/40">Sistema Regulus</div>
+            <button data-snav="sys-apps" onclick="setSettingsSection('sys-apps')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Plugin, app, automazioni</button>
+            <button data-snav="sys-net" onclick="setSettingsSection('sys-net')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Rete e core</button>
+            <button data-snav="sys-security" onclick="setSettingsSection('sys-security')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Sicurezza</button>
+            <button data-snav="sys-notify" onclick="setSettingsSection('sys-notify')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Notifiche</button>
+            <button data-snav="sys-db" onclick="setSettingsSection('sys-db')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Database</button>
+            <button data-snav="metrics" onclick="setSettingsSection('metrics')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Metriche e telemetria</button>
+            <button data-snav="sys-backup" onclick="setSettingsSection('sys-backup')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Backup</button>
+            <button data-snav="sys-updates" onclick="setSettingsSection('sys-updates')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Aggiornamenti della mesh</button>
+            <button data-snav="sys-verify" onclick="setSettingsSection('sys-verify')" class="snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5">Verifica installazione</button>
+          </div>
+        </aside>
+
+        <div class="lg:col-span-9 space-y-5">
+          <div id="settings-sec-account" class="space-y-5">
+            <div class="card-surface rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-14 h-14 rounded-full bg-gradient-to-br from-blue-500 via-indigo-500 to-emerald-400 flex items-center justify-center text-lg font-bold text-white">G</div>
+                <div>
+                  <div class="flex items-center gap-2"><span class="font-semibold text-white text-base">Giulio</span><span class="text-xs px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono">admin</span></div>
+                  <div class="text-xs font-mono text-white/45 mt-0.5">@tester · Europe/Rome</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="showToast('Seleziona foto')" class="px-3.5 py-2 rounded-xl bg-[#5B8DEF]/15 border border-[#5B8DEF]/25 text-[#5B8DEF] text-xs font-medium">Cambia foto</button>
+                <button onclick="showToast('Foto rimossa')" class="px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.08] text-white/70 text-xs font-medium">Rimuovi</button>
+              </div>
+            </div>
+            <div class="card-surface rounded-2xl p-5 space-y-4 text-xs">
+              <div class="text-sm font-semibold text-white border-b border-white/[0.06] pb-3">Informazioni personali</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label class="text-xs uppercase text-white/45 block mb-1.5">Nome</label><input type="text" value="Mio-nome" class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white" /></div>
+                <div><label class="text-xs uppercase text-white/45 block mb-1.5">Cognome</label><input type="text" value="Mio-cognome" class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white" /></div>
+                <div><label class="text-xs uppercase text-white/45 block mb-1.5">Email</label><input type="email" value="sugogangotti@gmail.com" class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white" /></div>
+                <div><label class="text-xs uppercase text-white/45 block mb-1.5">Username</label><input type="text" value="tester" class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] font-mono text-white" /></div>
+              </div>
+              <div class="flex justify-end"><button onclick="showToast('Profilo salvato')" class="px-4 py-2 rounded-xl bg-white text-black font-semibold">Salva profilo</button></div>
+            </div>
+            <div class="card-surface rounded-2xl p-5 flex items-center justify-between text-xs">
+              <div><div class="text-sm font-semibold text-white">Passkey</div><div class="text-white/45 mt-0.5">Accesso rapido con biometria o chiave hardware.</div></div>
+              <span class="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300">Non disponibile · HTTPS richiesto</span>
+            </div>
+            <div class="card-surface rounded-2xl p-5 space-y-3 text-xs">
+              <div class="flex items-center justify-between"><div><div class="text-sm font-semibold text-white">Autenticazione a due fattori</div><div class="text-emerald-400 mt-0.5">● Attiva (richiesta dall'hub)</div></div><label class="switch"><input type="checkbox" checked disabled><span class="slider opacity-70"></span></label></div>
+              <div class="pt-3 border-t border-white/[0.06] flex items-center justify-between"><span class="text-white/60">Codici di recupero rimasti: <strong class="text-white font-mono">10</strong></span><button onclick="showToast('Nuovi codici generati')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.06] border border-white/[0.08] text-white">Crea nuovi codici</button></div>
+            </div>
+          </div>
+
+          <div id="settings-sec-timezone" class="hidden card-surface rounded-2xl p-5 space-y-4 text-xs">
+            <div class="text-sm font-semibold text-white border-b border-white/[0.06] pb-3">Fuso orario & Ore di silenzio</div>
+            <select class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-white"><option selected>Europe/Rome</option><option>UTC</option></select>
+            <div class="grid grid-cols-2 gap-4"><input type="time" class="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] font-mono text-white" /><input type="time" class="px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] font-mono text-white" /></div>
+            <button onclick="showToast('Fuso orario salvato')" class="px-4 py-2 rounded-xl bg-[#5B8DEF] text-white font-semibold">Salva fuso orario</button>
+          </div>
+
+          <div id="settings-sec-appearance" class="hidden card-surface rounded-2xl p-5 space-y-4 text-xs">
+            <div class="text-sm font-semibold text-white border-b border-white/[0.06] pb-3">Tema, Lingua e Densità</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-3 rounded-2xl border border-[#5B8DEF] bg-[#5B8DEF]/[0.06]"><div class="font-semibold text-white">Regulus Dark</div><div class="text-white/45 mt-1">Grigio profondo bilanciato</div></div>
+              <div class="p-3 rounded-2xl border border-white/[0.08] bg-white/[0.02]"><div class="font-semibold text-white">Obsidian OLED</div><div class="text-white/45 mt-1">Contrasto nero assoluto</div></div>
+              <div class="p-3 rounded-2xl border border-white/[0.08] bg-white/[0.02]"><div class="font-semibold text-white">Slate grigio</div><div class="text-white/45 mt-1">Tono grafite morbido</div></div>
+            </div>
+          </div>
+
+          <div id="settings-sec-lab" class="hidden card-surface rounded-2xl p-5 space-y-3 text-xs">
+            <div class="text-sm font-semibold text-white">Laboratorio & Riferimento API</div>
+            <div class="font-mono text-white/75 divide-y divide-white/[0.05]">
+              <div class="py-2 flex justify-between"><span><strong class="text-emerald-400">GET</strong> /healthz</span><button onclick="showToast('curl copiato')" class="text-[#5B8DEF]">Copia curl</button></div>
+              <div class="py-2 flex justify-between"><span><strong class="text-[#5B8DEF]">POST</strong> /api/database/check</span><button onclick="showToast('curl copiato')" class="text-[#5B8DEF]">Copia curl</button></div>
+            </div>
+          </div>
+
+          <div id="settings-sec-metrics" class="hidden card-surface rounded-2xl p-5 space-y-3 text-xs">
+            <div class="text-sm font-semibold text-white">Metriche e telemetria</div>
+            <div class="flex justify-between py-2 border-b border-white/[0.05]"><span>Load avg</span><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+            <div class="flex justify-between py-2"><span>metrics_interval (sola lettura)</span><span class="font-mono text-white/55">5s</span></div>
+          </div>
+
+          <div id="settings-sec-sys-apps" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Configurazione sorgenti Store, aggiornamenti automatici e policy Docker.</div>
+          <div id="settings-sec-sys-net" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Indirizzo pubblico hub, porte del mesh e certificati mTLS.</div>
+          <div id="settings-sec-sys-security" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Policy globali di sicurezza e scadenza sessioni.</div>
+          <div id="settings-sec-sys-notify" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Canali di notifica di sistema (ntfy, Discord webhook, email).</div>
+          <div id="settings-sec-sys-db" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Stato database interno, integrità e manutenzione.</div>
+          <div id="settings-sec-sys-backup" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Pianificazione backup automatici dell'hub.</div>
+          <div id="settings-sec-sys-updates" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Canale di rilascio e aggiornamenti coordinati della mesh.</div>
+          <div id="settings-sec-sys-verify" class="hidden card-surface rounded-2xl p-6 text-xs text-white/60">Controllo diagnostico di dipendenze, permessi e connettività.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- SMART INSTALL MODAL -->
+  <div id="installModal" onclick="if(event.target===this) closeInstallModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+    <div class="w-full max-w-lg bg-[#0E1016] border border-white/[0.1] rounded-3xl shadow-2xl overflow-hidden fade-in">
+      <div class="p-6 border-b border-white/[0.06] flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3.5">
+          <div id="modalAppIcon"></div>
+          <div>
+            <div class="flex items-baseline gap-2"><h3 id="modalAppName" class="text-lg font-semibold text-white"></h3><span id="modalAppVersion" class="text-xs font-mono text-white/45"></span></div>
+            <p id="modalAppDesc" class="text-xs text-white/55 mt-0.5"></p>
+          </div>
+        </div>
+        <button onclick="closeInstallModal()" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white/70">✕</button>
+      </div>
+      <div class="p-6 space-y-5 max-h-[68vh] overflow-y-auto">
+        <div class="grid grid-cols-3 gap-2.5 text-center text-xs">
+          <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"><div class="text-white/45">RAM</div><div id="modalReqRam" class="font-mono text-white font-semibold mt-0.5"></div></div>
+          <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"><div class="text-white/45">Disco</div><div id="modalReqDisk" class="font-mono text-white font-semibold mt-0.5"></div></div>
+          <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"><div class="text-white/45">Porta</div><div id="modalReqPort" class="font-mono text-white font-semibold mt-0.5"></div></div>
+        </div>
+        <div class="space-y-2"><div class="text-xs font-semibold uppercase tracking-wider text-white/45">Scegli nodo</div><div id="modalNodeList" class="space-y-2.5"></div></div>
+      </div>
+      <div class="p-4 border-t border-white/[0.06] flex justify-end gap-2">
+        <button onclick="closeInstallModal()" class="px-4 py-2 rounded-xl text-xs text-white/60 hover:text-white">Annulla</button>
+        <button id="modalConfirmBtn" onclick="confirmInstall()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-white text-black hover:bg-white/90"><span>Installa</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEFT DOCK-ALIGNED DISK DRAWER -->
+  <div id="diskDrawer" onclick="if(event.target===this) closeDiskDrawer()" class="hidden fixed inset-0 z-50 flex justify-start bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-md h-full bg-[#0E1016] border-r border-white/[0.1] flex flex-col slide-over-left shadow-2xl">
+      <div class="p-5 border-b border-white/[0.06] flex items-center justify-between">
+        <div>
+          <div class="flex items-center gap-2"><h3 id="dkName" class="text-lg font-semibold text-white"></h3><span id="dkBadge"></span></div>
+          <div id="dkSub" class="text-xs font-mono text-white/45 mt-0.5"></div>
+        </div>
+        <button onclick="closeDiskDrawer()" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white/75">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+        <div><h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Identità</h4><div id="dkIdentity" class="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.05]"></div></div>
+        <div><h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">SMART</h4><div id="dkSmart" class="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-4 space-y-3"></div></div>
+        <div><h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Partizioni & Utilizzo</h4><div id="dkVolumes" class="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-4 space-y-3"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMART FULL PARAMETERS MODAL -->
+  <div id="smartModal" onclick="if(event.target===this) closeSmartModal()" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+    <div class="w-full max-w-2xl bg-[#0E1016] border border-white/[0.1] rounded-3xl shadow-2xl overflow-hidden fade-in flex flex-col max-h-[85vh]">
+      <div class="p-5 border-b border-white/[0.06] flex items-center justify-between">
+        <div><h3 id="smTitle" class="text-lg font-semibold text-white">Dettaglio parametri SMART</h3><div id="smSub" class="text-xs font-mono text-white/45 mt-0.5"></div></div>
+        <button onclick="closeSmartModal()" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white/75">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5 text-xs">
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-white/60">Ultimo controllo automatico: 14m fa</span>
+          <button onclick="showToast('Analisi SMART avviata...')" class="px-3.5 py-2 rounded-xl bg-[#5B8DEF] hover:bg-[#4C7DE0] text-white font-semibold flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Avvia analisi SMART
+          </button>
+        </div>
+        <div id="smMetricsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+        <div class="card-surface rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between"><span class="font-semibold text-white">Storico scritture SMART (ultime 24h)</span><span class="font-mono text-white/50">Totale: 42.8 TBW</span></div>
+          <div id="smIoChart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NODE DETAIL MODAL (Fixed Size + ALL ROUND Header Buttons) -->
+  <div id="nodeModal" onclick="if(event.target===this) closeNodeModal()" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-3 sm:p-6">
+    <div class="w-[92vw] max-w-5xl h-[86vh] bg-[#0E1016] border border-white/[0.1] rounded-3xl shadow-2xl flex flex-col overflow-hidden fade-in">
+      <div class="p-5 border-b border-white/[0.06] flex items-center justify-between gap-4 shrink-0">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <div class="w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center text-[#5B8DEF] shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 id="nmTitle" class="text-lg font-semibold text-white truncate">ubuntuserver</h3>
+              <span id="nmRole" class="text-xs px-2 py-0.5 rounded-full bg-white/[0.08] text-white/80 font-medium">Hub primario</span>
+              <span id="nmStatusPill" class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center gap-1.5">online</span>
+            </div>
+            <div class="text-xs font-mono text-white/45 mt-0.5">Agente 0.9.0-beta.2 · Ultimo contatto: 1s fa</div>
+          </div>
+        </div>
+        <!-- ALL ROUND BUTTONS: Edit, Restart (orange), Shutdown (red), Close X -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="showToast('Modifica nodo...')" title="Modifica nodo" class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.08] flex items-center justify-center text-white/80 transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          </button>
+          <button onclick="showToast('Riavvio nodo...')" title="Riavvia" class="w-9 h-9 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 flex items-center justify-center text-amber-400 transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+          </button>
+          <button onclick="showToast('Spegnimento nodo...')" title="Spegni" class="w-9 h-9 rounded-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/35 flex items-center justify-center text-red-400 transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>
+          </button>
+          <button onclick="closeNodeModal()" title="Chiudi" class="w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white/80 transition-colors ml-1">✕</button>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-b border-white/[0.06] flex items-center gap-1.5 overflow-x-auto shrink-0">
+        <button data-ntab="general" onclick="setNodeTab('general')" class="ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.12] text-white whitespace-nowrap">Generale</button>
+        <button data-ntab="disks" onclick="setNodeTab('disks')" class="ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Dischi</button>
+        <button data-ntab="inventory" onclick="setNodeTab('inventory')" class="ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Inventario</button>
+        <button data-ntab="terminal" onclick="setNodeTab('terminal')" class="ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Terminale SSH</button>
+        <button data-ntab="files" onclick="setNodeTab('files')" class="ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap">Editor di file</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5">
+        <!-- TAB 1: GENERALE -->
+        <div id="node-tab-general" class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-white/45">Telemetria in tempo reale</span>
+            <div class="flex items-center gap-2 flex-wrap text-xs">
+              <div class="inline-flex p-0.5 rounded-lg bg-white/[0.04] border border-white/[0.07]">
+                <button data-tmode="essentials" onclick="setTelMode('essentials')" class="tmode-btn px-2.5 py-1 rounded-md text-white/60 hover:text-white">Essenziali</button>
+                <button data-tmode="complete" onclick="setTelMode('complete')" class="tmode-btn px-2.5 py-1 rounded-md bg-white/[0.14] text-white font-medium">Complete</button>
+                <button data-tmode="urgent" onclick="setTelMode('urgent')" class="tmode-btn px-2.5 py-1 rounded-md text-white/60 hover:text-white">Solo urgenti</button>
+              </div>
+              <button id="loadAvgBtn" onclick="toggleLoadAvg()" class="px-2.5 py-1 rounded-lg bg-[#5B8DEF]/20 border border-[#5B8DEF]/40 text-white font-medium">Load avg</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3.5" id="nodeTelemetryGrid"></div>
+            <div class="lg:col-span-5 space-y-4">
+              <div class="card-surface rounded-2xl divide-y divide-white/[0.06] text-xs">
+                <div class="px-4 py-2.5 flex justify-between"><span class="text-white/50">Sistema</span><span class="font-mono text-white">Ubuntu 26.04.1 LTS</span></div>
+                <div class="px-4 py-2.5 flex justify-between"><span class="text-white/50">Kernel</span><span class="font-mono text-white">7.0.0-48-generic</span></div>
+                <div class="px-4 py-2.5 flex justify-between"><span class="text-white/50">Uptime</span><span class="font-mono text-white">10h 5m</span></div>
+                <div class="px-4 py-2.5 flex justify-between"><span class="text-white/50">Aggiornamenti APT</span><span class="font-mono text-amber-300">3 disponibili</span></div>
+              </div>
+              <div class="card-surface rounded-2xl p-4 space-y-2.5 text-xs">
+                <div class="font-semibold uppercase tracking-wider text-white/45">Servizi attivi</div>
+                <div id="nodeServicesList" class="flex flex-wrap gap-2"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: DISCHI (v5 reference style) -->
+        <div id="node-tab-disks" class="hidden">
+          <div class="card-surface rounded-2xl p-5 space-y-4 max-w-xl">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-2"><span class="font-semibold text-white">sda</span><span class="text-xs font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300">scsi</span><span class="text-xs font-mono px-1.5 py-0.5 rounded bg-white/[0.08] text-white/60">virtuale</span></div>
+                <div class="text-xs text-white/55 mt-0.5">Msft Virtual Disk</div>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">presente</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+              <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"><div class="text-white/45">Dimensione</div><div class="font-mono text-white mt-0.5">150 GiB</div></div>
+              <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"><div class="text-white/45">Identità</div><div class="font-mono text-white mt-0.5">WWN</div></div>
+              <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]"><div class="text-white/45">SMART</div><div class="font-mono text-amber-300 mt-0.5">non raccolto</div></div>
+            </div>
+            <div class="text-xs font-mono text-white/45 break-all">wwn:60022480e9ca57cee2f6fb5a098d08b6</div>
+          </div>
+        </div>
+
+        <!-- TAB 3: INVENTARIO (Full v5 reference with 5 sub-tabs) -->
+        <div id="node-tab-inventory" class="hidden space-y-4">
+          <div class="flex items-center gap-1.5 flex-wrap border-b border-white/[0.06] pb-3">
+            <button data-itab="network" onclick="setInvTab('network')" class="itab-btn px-3 py-1 rounded-lg text-xs font-medium bg-white/[0.12] text-white">Rete</button>
+            <button data-itab="hardware" onclick="setInvTab('hardware')" class="itab-btn px-3 py-1 rounded-lg text-xs font-medium text-white/55 hover:text-white">Hardware</button>
+            <button data-itab="drivers" onclick="setInvTab('drivers')" class="itab-btn px-3 py-1 rounded-lg text-xs font-medium text-white/55 hover:text-white">Driver</button>
+            <button data-itab="users" onclick="setInvTab('users')" class="itab-btn px-3 py-1 rounded-lg text-xs font-medium text-white/55 hover:text-white">Utenti e gruppi</button>
+            <button data-itab="config" onclick="setInvTab('config')" class="itab-btn px-3 py-1 rounded-lg text-xs font-medium text-white/55 hover:text-white">Configurazione</button>
+          </div>
+          <div id="inv-tab-network" class="space-y-4 text-xs">
+            <div class="card-surface rounded-2xl overflow-x-auto">
+              <table class="w-full text-left border-collapse min-w-[520px]">
+                <thead><tr class="border-b border-white/[0.06] text-xs uppercase text-white/45"><th class="px-4 py-2.5">Interfaccia</th><th class="px-4 py-2.5">Stato</th><th class="px-4 py-2.5">Indirizzi</th><th class="px-4 py-2.5">MAC</th><th class="px-4 py-2.5">Driver</th></tr></thead>
+                <tbody class="divide-y divide-white/[0.05] font-mono">
+                  <tr><td class="px-4 py-2.5 text-white">eth0</td><td class="px-4 py-2.5 text-emerald-400">up</td><td class="px-4 py-2.5 text-white/75">192.168.1.124/24</td><td class="px-4 py-2.5 text-white/50">00:15:5d:01:5a:04</td><td class="px-4 py-2.5 text-white/50">hv_netvsc</td></tr>
+                  <tr><td class="px-4 py-2.5 text-white">lo</td><td class="px-4 py-2.5 text-amber-300">unknown</td><td class="px-4 py-2.5 text-white/75">127.0.0.1/8</td><td class="px-4 py-2.5 text-white/50">00:00:00:00:00:00</td><td class="px-4 py-2.5 text-white/50">loopback</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-surface rounded-2xl overflow-x-auto">
+              <div class="px-4 py-2.5 border-b border-white/[0.06] text-xs font-semibold uppercase text-white/45">Porte in ascolto</div>
+              <table class="w-full text-left border-collapse min-w-[520px]">
+                <thead><tr class="border-b border-white/[0.06] text-xs uppercase text-white/45"><th class="px-4 py-2">Proto</th><th class="px-4 py-2">Indirizzo</th><th class="px-4 py-2">Porta</th><th class="px-4 py-2">Processo</th><th class="px-4 py-2">Utente</th></tr></thead>
+                <tbody class="divide-y divide-white/[0.05] font-mono">
+                  <tr><td class="px-4 py-2 text-[#5B8DEF]">tcp</td><td class="px-4 py-2 text-white/75">0.0.0.0</td><td class="px-4 py-2 text-white">6543</td><td class="px-4 py-2 text-white/70">regulus-hub</td><td class="px-4 py-2 text-white/50">regulus</td></tr>
+                  <tr><td class="px-4 py-2 text-[#5B8DEF]">tcp</td><td class="px-4 py-2 text-white/75">0.0.0.0</td><td class="px-4 py-2 text-white">22</td><td class="px-4 py-2 text-white/70">sshd</td><td class="px-4 py-2 text-white/50">root</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div id="inv-tab-hardware" class="hidden card-surface rounded-2xl divide-y divide-white/[0.06] text-xs">
+            <div class="px-4 py-3 flex justify-between"><span class="text-white/45">Processore</span><span class="font-mono text-white">8 vCPU · x86_64</span></div>
+            <div class="px-4 py-3 flex justify-between"><span class="text-white/45">Memoria</span><span class="font-mono text-white">7.2 GiB DDR4</span></div>
+            <div class="px-4 py-3 flex justify-between"><span class="text-white/45">Scheda madre</span><span class="font-mono text-white">Microsoft Virtual Machine</span></div>
+          </div>
+          <div id="inv-tab-drivers" class="hidden card-surface rounded-2xl p-4 text-xs font-mono text-white/75">aesni_intel (inutilizzato) · hv_netvsc (attivo)</div>
+          <div id="inv-tab-users" class="hidden card-surface rounded-2xl p-4 text-xs font-mono text-white/75">root (0) · tester (1000) · regulus-ssh (1001)</div>
+          <div id="inv-tab-config" class="hidden card-surface rounded-2xl p-4 text-xs font-mono text-white/75">network-manager.service (inactive/dead)</div>
+        </div>
+
+        <!-- TAB 4: TERMINALE SSH (Explicitly marked: keep original Regulus) -->
+        <div id="node-tab-terminal" class="hidden card-surface rounded-2xl p-8 text-center space-y-2">
+          <div class="text-xs font-mono uppercase tracking-wider text-amber-300">Non realizzato in questo mockup</div>
+          <div class="text-base font-semibold text-white">Tenere il Terminale SSH originale di Regulus</div>
+          <p class="text-xs text-white/55 max-w-md mx-auto">Il terminale multi-tab reale (xterm.js + connessione WebSocket SSH) viene mantenuto dalla versione attuale di Regulus e ridisegnato successivamente.</p>
+        </div>
+
+        <!-- TAB 5: EDITOR DI FILE (v5 reference kept for future redesign) -->
+        <div id="node-tab-files" class="hidden space-y-3">
+          <div class="px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200 flex items-center justify-between">
+            <span>Reference provvisoria: da riprogettare da zero (sidebar ridimensionabile, pulsante Indietro, pannello dettagli opzionale).</span>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
+            <div class="lg:col-span-3 card-surface rounded-2xl p-2.5 space-y-1">
+              <button onclick="setExplorerPath('/etc/regulus')" class="w-full px-3 py-2 rounded-xl hover:bg-white/[0.06] text-left text-white/80">/etc/regulus</button>
+              <button onclick="setExplorerPath('/mnt/data')" class="w-full px-3 py-2 rounded-xl hover:bg-white/[0.06] text-left text-white/80">/mnt/data</button>
+              <button onclick="setExplorerPath('/var/log')" class="w-full px-3 py-2 rounded-xl hover:bg-white/[0.06] text-left text-white/80">/var/log</button>
+            </div>
+            <div id="explorerListWrap" class="lg:col-span-9 card-surface rounded-2xl p-3 font-mono text-white/75 space-y-1.5">
+              <div class="text-white/45 pb-2 border-b border-white/[0.06]" id="explorerPath">/etc/regulus</div>
+              <div class="py-1.5 px-2 rounded hover:bg-white/[0.05]">📁 certs</div>
+              <div class="py-1.5 px-2 rounded hover:bg-white/[0.05]">📁 plugins</div>
+              <div class="py-1.5 px-2 rounded hover:bg-white/[0.05]">📄 config.yaml (4.2 KB)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- SETTINGS DRAWER (App Compose-like vs Plugin)-->
+  <!-- ========================================== -->
+  <div id="settingsDrawer" onclick="if(event.target===this) closeSettingsDrawer()" class="hidden fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
+    <div class="w-full max-w-md h-full bg-[#0E1016] border-l border-white/[0.08] flex flex-col slide-over-right shadow-2xl">
+      <div class="p-6 border-b border-white/[0.06] flex items-center justify-between">
+        <div class="flex items-center gap-3.5">
+          <div id="sdIcon"></div>
+          <div>
+            <h3 id="sdTitle" class="text-lg font-semibold text-white leading-tight"></h3>
+            <span id="sdSub" class="text-xs text-emerald-400"></span>
+          </div>
+        </div>
+        <button onclick="closeSettingsDrawer()" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white/75">✕</button>
+      </div>
+      <div id="sdBody" class="flex-1 overflow-y-auto p-6 space-y-5 text-xs"></div>
+      <div class="p-4 border-t border-white/[0.06] flex justify-end gap-2">
+        <button onclick="closeSettingsDrawer()" class="px-4 py-2 rounded-xl text-xs text-white/60 hover:text-white">Chiudi</button>
+        <button onclick="showToast('Configurazione salvata'); closeSettingsDrawer();" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white text-black hover:bg-white/90">Salva modifiche</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- BOTTOM FLOATING DOCK (With ALL SVG Icons)  -->
+  <!-- ========================================== -->
+  <nav class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
+    <div class="glass-pill rounded-full p-1.5 flex items-center gap-1 overflow-x-auto">
+      <button onclick="navigate('dashboard')" data-nav="dashboard" class="dock-btn flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-white/[0.12] whitespace-nowrap">
+        <svg class="w-4 h-4 text-[#5B8DEF]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+        <span class="hidden sm:inline">Dashboard</span>
+      </button>
+      <button onclick="navigate('node')" data-nav="node" class="dock-btn flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] whitespace-nowrap">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        <span class="hidden sm:inline">Nodi</span>
+      </button>
+      <button onclick="navigate('disks')" data-nav="disks" class="dock-btn flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] whitespace-nowrap">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+        <span class="hidden sm:inline">Dischi</span>
+      </button>
+      <button onclick="navigate('services')" data-nav="services" class="dock-btn flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] whitespace-nowrap">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        <span class="hidden sm:inline">Servizi</span>
+      </button>
+      <button onclick="showToast('Vista Automazioni (in arrivo)')" class="flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] whitespace-nowrap">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <span class="hidden sm:inline">Automazioni</span>
+      </button>
+      <div class="w-px h-5 bg-white/10 mx-1 hidden sm:block"></div>
+      <button id="dock-admin" onclick="navigate('admin')" data-nav="admin" class="dock-btn flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] whitespace-nowrap">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span class="hidden sm:inline">Admin</span>
+      </button>
+    </div>
+  </nav>
+
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[70] glass-pill rounded-full px-4 py-2 text-xs font-medium text-white fade-in"><span id="toastMsg"></span></div>
+  <div id="chartTooltip" class="hidden fixed z-[80] pointer-events-none px-2.5 py-1.5 rounded-lg bg-[#090A0D]/95 border border-white/15 text-xs font-mono text-white shadow-xl"></div>
+
+  <script>
+    const BRAND_LOGOS = {
+      jellyfin: `<svg viewBox="0 0 32 32" class="w-6 h-6"><defs><linearGradient id="jf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#AA5CC3"/><stop offset="100%" stop-color="#00A4DC"/></linearGradient></defs><path fill="url(#jf)" d="M16 3C11.2 3 3.2 21.8 5.6 25.8c2.4 4 18.4 4 20.8 0C28.8 21.8 20.8 3 16 3zm0 7.8c2.2 0 6.1 8.9 4.9 10.9-1.2 2-8.6 2-9.8 0-1.2-2 2.7-10.9 4.9-10.9z"/></svg>`,
+      radarr: `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><circle cx="16" cy="16" r="12" stroke="#F59E0B" stroke-width="2.5"/><path d="M13 11l8 5-8 5V11z" fill="#F59E0B"/></svg>`,
+      adguard: `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><path d="M16 3L5 7.5v8.2c0 6.8 4.7 12.6 11 14.3 6.3-1.7 11-7.5 11-14.3V7.5L16 3z" fill="#68BC71" fill-opacity="0.2" stroke="#68BC71" stroke-width="2.2"/><path d="M11.5 16.5l3 3 6-6.5" stroke="#68BC71" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      ntfy: `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><rect x="4" y="6" width="24" height="17" rx="4" fill="#2DD4BF" fill-opacity="0.2" stroke="#2DD4BF" stroke-width="2.2"/><path d="M9 12l4 3-4 3M15 18h6" stroke="#2DD4BF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+      trilium: `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><path d="M8 6h16v20H8z" rx="3" stroke="#60A5FA" stroke-width="2.2"/><path d="M12 12h8M12 16h8M12 20h5" stroke="#60A5FA" stroke-width="2" stroke-linecap="round"/></svg>`,
+      disks: `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><rect x="5" y="6" width="22" height="20" rx="3" stroke="#818CF8" stroke-width="2.2"/><circle cx="16" cy="15" r="4.5" stroke="#818CF8" stroke-width="2"/><circle cx="16" cy="15" r="1.5" fill="#818CF8"/></svg>`,
+      speedtest: `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><path d="M6 22a11 11 0 1 1 20 0" stroke="#22D3EE" stroke-width="2.4" stroke-linecap="round"/><path d="M16 17l5-6" stroke="#22D3EE" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="17" r="2" fill="#22D3EE"/></svg>`,
+      'auto-backup': `<svg viewBox="0 0 32 32" class="w-6 h-6" fill="none"><path d="M17 4L7 18h8l-1 10 11-14h-8l0-10z" fill="#FCD34D" fill-opacity="0.2" stroke="#FCD34D" stroke-width="2" stroke-linejoin="round"/></svg>`
+    };
+
+    function buildBezierPath(coords) {
+      let d = `M${coords[0].x.toFixed(1)},${coords[0].y.toFixed(1)}`;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const cx = (coords[i].x + coords[i + 1].x) / 2;
+        d += ` C${cx.toFixed(1)},${coords[i].y.toFixed(1)} ${cx.toFixed(1)},${coords[i + 1].y.toFixed(1)} ${coords[i + 1].x.toFixed(1)},${coords[i + 1].y.toFixed(1)}`;
+      }
+      return d;
+    }
+
+    function renderAreaChart(containerId, points, color, unit, labels = ['-30m', '-15m', 'ora']) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const w = 240, h = 72, padX = 6, padT = 8, padB = 18;
+      const min = Math.min(...points), max = Math.max(...points, min + 1);
+      const span = max - min;
+      const coords = points.map((v, i) => ({
+        x: padX + (i / (points.length - 1)) * (w - padX * 2),
+        y: padT + (1 - (v - min) / span) * (h - padT - padB),
+        v
+      }));
+      const linePath = buildBezierPath(coords);
+      const areaPath = `${linePath} L${coords[coords.length - 1].x.toFixed(1)},${h - padB} L${coords[0].x.toFixed(1)},${h - padB} Z`;
+      const gid = 'grad-' + containerId;
+      const glowId = 'glow-' + containerId;
+      const colW = (w - padX * 2) / Math.max(1, coords.length - 1);
+
+      el.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-16 overflow-visible select-none"
+             onmouseleave="clearCrosshair('${containerId}')">
+          <defs>
+            <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${color}" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="${color}" stop-opacity="0" />
+            </linearGradient>
+            <filter id="${glowId}" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.6" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <path d="${areaPath}" fill="url(#${gid})" />
+          <path d="${linePath}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" filter="url(#${glowId})" />
+          <!-- Resting end dot -->
+          <circle cx="${coords[coords.length - 1].x}" cy="${coords[coords.length - 1].y}" r="3.2" fill="${color}" />
+          <circle cx="${coords[coords.length - 1].x}" cy="${coords[coords.length - 1].y}" r="6.5" fill="${color}" fill-opacity="0.22" />
+          <!-- Perpendicular Crosshair & Active Point (shown on hover anywhere in column) -->
+          <line id="xhair-${containerId}" x1="0" y1="${padT - 2}" x2="0" y2="${h - padB}" stroke="rgba(255,255,255,0.45)" stroke-width="1" stroke-dasharray="3 3" class="hidden pointer-events-none" />
+          <circle id="xdot-${containerId}" cx="0" cy="0" r="4" fill="${color}" stroke="#090A0D" stroke-width="1.5" class="hidden pointer-events-none" />
+          <!-- Full-height hover columns so hovering above/below the line snaps to the point -->
+          ${coords.map(p => `
+            <rect x="${(p.x - colW / 2).toFixed(1)}" y="0" width="${colW.toFixed(1)}" height="${h - padB}" fill="transparent" class="cursor-crosshair"
+                  onmouseenter="setCrosshair(event, '${containerId}', ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, '${p.v}${unit}')"
+                  onmousemove="moveChartTip(event)" />
+          `).join('')}
+          <!-- Bottom time axis -->
+          <line x1="${padX}" y1="${h - padB}" x2="${w - padX}" y2="${h - padB}" stroke="rgba(255,255,255,0.08)" />
+          <text x="${padX}" y="${h - 2}" fill="rgba(255,255,255,0.45)" font-size="10" font-family="monospace">${labels[0]}</text>
+          <text x="${w / 2}" y="${h - 2}" fill="rgba(255,255,255,0.45)" font-size="10" font-family="monospace" text-anchor="middle">${labels[1]}</text>
+          <text x="${w - padX}" y="${h - 2}" fill="rgba(255,255,255,0.45)" font-size="10" font-family="monospace" text-anchor="end">${labels[2]}</text>
+        </svg>`;
+    }
+
+    function setCrosshair(e, cid, x, y, text) {
+      const line = document.getElementById('xhair-' + cid);
+      const dot = document.getElementById('xdot-' + cid);
+      if (line) { line.setAttribute('x1', x); line.setAttribute('x2', x); line.classList.remove('hidden'); }
+      if (dot) { dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.classList.remove('hidden'); }
+      const tip = document.getElementById('chartTooltip');
+      tip.textContent = text;
+      tip.classList.remove('hidden');
+      moveChartTip(e);
+    }
+    function moveChartTip(e) {
+      const tip = document.getElementById('chartTooltip');
+      tip.style.left = (e.clientX + 12) + 'px';
+      tip.style.top = (e.clientY - 28) + 'px';
+    }
+    function clearCrosshair(cid) {
+      document.getElementById('xhair-' + cid)?.classList.add('hidden');
+      document.getElementById('xdot-' + cid)?.classList.add('hidden');
+      document.getElementById('chartTooltip')?.classList.add('hidden');
+    }
+
+    const NODES = [
+      { id: 'ubuntuserver', role: 'hub', roleLabel: 'Hub primario', status: 'online', cpu: 12.4, ram: 28, freeRamMB: 5200, totalRamMB: 7372, freeDiskGB: 1240, docker: true, latency: 'local', tel: { cpu: [8,10,14,11,9,15,12], ram: [26,27,27,28,28,29,28], disk: [38,38,38,38,38,38,38], net: [4,8,12,6,19,11,14] } },
+      { id: 'NEPTUNE', role: 'storage', roleLabel: 'Storage & Media', status: 'online', cpu: 6.2, ram: 30, freeRamMB: 11468, totalRamMB: 16384, freeDiskGB: 4200, docker: true, latency: '0.9 ms', tel: { cpu: [4,5,9,7,6,5,6], ram: [28,29,30,30,31,30,30], disk: [52,52,52,52,52,52,52], net: [12,24,18,45,32,28,22] } },
+      { id: 'test-3', role: 'compute', roleLabel: 'Nodo di calcolo', status: 'offline', cpu: 0, ram: 0, freeRamMB: 920, totalRamMB: 4096, freeDiskGB: 42, docker: false, latency: 'offline', tel: { cpu: [0,0,0,0,0,0,0], ram: [0,0,0,0,0,0,0], disk: [0,0,0,0,0,0,0], net: [0,0,0,0,0,0,0] } }
+    ];
+
+    const DISKS = [
+      {
+        id: 'dk-1', name: 'Samsung 990 Pro', bus: 'NVMe', node: 'ubuntuserver', size: '2 TB', usedPct: 38, temp: '36°C',
+        status: 'ok', retired: false, serial: 'S73YNJ0X123456', firstSeen: '14 Gen 2025', ageDays: 715,
+        warranty: 'Attiva fino al 2030', history: 'Sempre su ubuntuserver', smartNote: 'Usura celle 4%. Ottimo stato.', sectors: '0 riallocati',
+        smartParams: [{ k: 'Usura celle', v: '4%', ok: true }, { k: 'Available Spare', v: '100%', ok: true }, { k: 'Temperatura', v: '36 °C', ok: true }, { k: 'Byte scritti', v: '42.8 TB', ok: true }, { k: 'Settori riallocati', v: '0', ok: true }, { k: 'Errori media / CRC', v: '0 / 0', ok: true }],
+        ioPoints: [18, 24, 21, 35, 42, 31, 43],
+        partitions: [{ label: '/ (ext4)', size: '71.8 GB', pct: 12, color: 'bg-[#5B8DEF]' }, { label: 'Docker & App', size: '680 GB', pct: 34, color: 'bg-emerald-500' }, { label: 'Non allocato', size: '1.2 TB', pct: 54, color: 'bg-white/10' }]
+      },
+      {
+        id: 'dk-2', name: 'WD Red Plus 8TB', bus: 'SATA', node: 'NEPTUNE', size: '8 TB', usedPct: 52, temp: '39°C',
+        status: 'ok', retired: false, serial: 'WD-WCAZA123456', firstSeen: '03 Mar 2025', ageDays: 667,
+        warranty: 'Attiva fino al 2028', history: 'ubuntuserver → NEPTUNE', smartNote: 'Nessun settore pendente o riallocato.', sectors: '0 riallocati',
+        smartParams: [{ k: 'Wear Leveling', v: '98 / 100', ok: true }, { k: 'Temperatura', v: '39 °C', ok: true }, { k: 'Byte scritti', v: '18.2 TB', ok: true }, { k: 'Settori riallocati', v: '0', ok: true }, { k: 'Settori pendenti', v: '0', ok: true }, { k: 'Errori CRC UDMA', v: '0', ok: true }],
+        ioPoints: [10, 14, 12, 16, 15, 19, 18],
+        partitions: [{ label: 'Media Library', size: '4.1 TB', pct: 52, color: 'bg-purple-500' }, { label: 'Libero', size: '3.9 TB', pct: 48, color: 'bg-white/10' }]
+      }
+    ];
+
+    const CATALOG = [
+      {
+        id: 'jellyfin', type: 'app', category: 'media', channel: 'stable', name: 'Jellyfin', team: 'Jellyfin Project',
+        version: '10.9.11', stars: '34.2k', license: 'GPL-2.0', arch: 'amd64, arm64', internet: 'Opzionale',
+        links: { home: 'https://jellyfin.org', source: 'https://github.com/jellyfin/jellyfin', docs: 'https://jellyfin.org/docs/' },
+        perms: ['network.lan', 'media.ro'],
+        tagline: 'Sistema multimediale libero per film, serie TV e musica.',
+        readme: 'Jellyfin è il sistema multimediale free-software che ti permette di raccogliere, gestire e trasmettere in streaming film, serie TV, musica e foto su qualsiasi dispositivo della tua rete locale o remota senza abbonamenti, licenze proprietarie o tracciamento. Il primo visitatore che apre l\'interfaccia web completa la configurazione iniziale e crea l\'account amministratore, con supporto per transcodifica hardware GPU, profili multi-utente e app native per TV e smartphone.',
+        color: 'bg-purple-500/15 border-purple-500/25', ramMB: 1024, diskGB: 2.0, port: '8096', path: '/mnt/data/jellyfin',
+        installations: [{ node: 'NEPTUNE', status: 'Attivo', port: '8096', mem: '412 MB' }],
+        screenshots: ['Libreria Film & Serie', 'Player Web 4K', 'Dashboard Admin']
+      },
+      {
+        id: 'radarr', type: 'app', category: 'media', channel: 'stable', name: 'Radarr', team: 'Radarr Team',
+        version: '5.10.3', stars: '10.5k', license: 'GPL-3.0', arch: 'amd64, arm64', internet: 'Richiesto',
+        links: { home: 'https://radarr.video', source: 'https://github.com/Radarr/Radarr' },
+        perms: ['network.lan', 'media.rw'],
+        tagline: 'Gestione automatica della raccolta film e integrazione indexer.',
+        readme: 'Radarr monitora più feed RSS per nuovi film e si interfaccia con i tuoi client di download per organizzare, rinominare e aggiornare automaticamente la qualità della tua libreria multimediale.',
+        color: 'bg-amber-500/15 border-amber-500/25', ramMB: 512, diskGB: 1.0, port: '7878', path: '/mnt/data/radarr',
+        installations: [], screenshots: ['Calendario Uscite', 'Coda Download', 'Profili Qualità']
+      },
+      {
+        id: 'adguard', type: 'app', category: 'network', channel: 'stable', name: 'AdGuard Home', team: 'AdGuard Team',
+        version: '0.107.52', stars: '25.8k', license: 'GPL-3.0', arch: 'amd64, arm64', internet: 'Richiesto',
+        links: { home: 'https://adguard.com', source: 'https://github.com/AdguardTeam/AdGuardHome' },
+        perms: ['network.lan', 'dns.bind'],
+        tagline: 'Server DNS di rete per bloccare pubblicità e tracker.',
+        readme: 'AdGuard Home protegge l\'intera rete domestica filtrando richieste DNS indesiderate prima ancora che raggiungano i dispositivi, con supporto DNS-over-HTTPS, DNS-over-TLS e controllo parentale per singoli client.',
+        color: 'bg-emerald-500/15 border-emerald-500/25', ramMB: 256, diskGB: 0.5, port: '3000', path: '/mnt/data/adguard',
+        installations: [{ node: 'ubuntuserver', status: 'Attivo', port: '3000', mem: '94 MB' }],
+        screenshots: ['Statistiche DNS', 'Filtri & Blocklist', 'Query Log Live']
+      },
+      {
+        id: 'ntfy', type: 'app', category: 'notify', channel: 'stable', name: 'ntfy', team: 'binwiederhier',
+        version: '2.11.0', stars: '19.1k', license: 'Apache-2.0', arch: 'amd64, arm64', internet: 'Opzionale',
+        links: { home: 'https://ntfy.sh', source: 'https://github.com/binwiederhier/ntfy' },
+        perms: ['network.lan'],
+        tagline: 'Notifiche push self-hosted via semplici chiamate HTTP PUT/POST.',
+        readme: 'Invia notifiche istantanee al telefono o al desktop da script, server o automazioni Regulus usando semplici richieste HTTP.',
+        color: 'bg-teal-500/15 border-teal-500/25', ramMB: 64, diskGB: 0.2, port: '2586', path: '/mnt/data/ntfy',
+        installations: [{ node: 'ubuntuserver', status: 'Attivo', port: '2586', mem: '48 MB' }],
+        screenshots: ['Topic & Sottoscrizioni', 'Notifiche Mobile', 'Integrazione CLI']
+      },
+      {
+        id: 'trilium', type: 'app', category: 'notify', channel: 'stable', name: 'Trilium Notes', team: 'zadam',
+        version: '0.63.7', stars: '27.4k', license: 'AGPL-3.0', arch: 'amd64, arm64', internet: 'Offline',
+        links: { home: 'https://github.com/zadam/trilium', source: 'https://github.com/zadam/trilium' },
+        perms: ['network.lan'],
+        tagline: 'Knowledge base gerarchica self-hosted con sincronizzazione.',
+        readme: 'Trilium Notes è un\'applicazione gerarchica per prendere appunti progettata per costruire grandi basi di conoscenza personali.',
+        color: 'bg-blue-500/15 border-blue-500/25', ramMB: 256, diskGB: 0.5, port: '8080', path: '/mnt/data/trilium',
+        installations: [{ node: 'NEPTUNE', status: 'Attivo', port: '8080', mem: '110 MB' }],
+        screenshots: ['Albero Note', 'Canvas & Grafi', 'Sync Server']
+      },
+      {
+        id: 'disks', type: 'plugin', category: 'network', channel: 'alpha', name: 'Disks', team: 'Regulus Core',
+        version: '0.2.0-alpha.2', stars: '420', license: 'MIT', arch: 'all', internet: 'Offline',
+        links: { source: 'https://github.com/Stellatinus/Regulus-Plugins/tree/main/plugins/disks' },
+        perms: ['disks.read'],
+        generatedPages: ['Tab "Dischi" nella finestra Nodo', 'Pagina Dischi globale'],
+        tagline: 'Inventario fisico dei dischi, dati SMART e cronologia spostamenti.',
+        readme: 'Plugin UI-only integrato nell\'hub: rileva automaticamente dischi NVMe, SATA, SCSI e share SMB su tutti i nodi del mesh, monitorando temperatura e parametri SMART senza container separati.',
+        color: 'bg-indigo-500/15 border-indigo-500/25', ramMB: 0, diskGB: 0.1, port: '—',
+        installations: [{ node: 'Hub (Mesh)', status: 'Attivo', port: 'UI Tab', mem: '—' }],
+        updateAvailable: true, screenshots: ['Tab Dischi Nodo', 'Timeline Spostamenti', 'Grafici SMART']
+      },
+      {
+        id: 'speedtest', type: 'plugin', category: 'network', channel: 'beta', name: 'Speed Test', team: 'Regulus Community',
+        version: '0.1.0-beta.3', stars: '310', license: 'MIT', arch: 'amd64, arm64', internet: 'Richiesto',
+        links: { source: 'https://github.com/Stellatinus/Regulus-Plugins/tree/main/plugins/speedtest' },
+        perms: ['network.probe'],
+        generatedPages: ['Widget Dashboard Speedtest', 'Tab "Rete" nella finestra Nodo'],
+        tagline: 'Test periodici di download, upload e latenza con storico.',
+        readme: 'Plugin integrato in Regulus: esegue test automatici della banda su ciascun nodo e salva la cronologia per individuare colli di bottiglia.',
+        color: 'bg-cyan-500/15 border-cyan-500/25', ramMB: 32, diskGB: 0.1, port: '—',
+        installations: [{ node: 'Hub (Mesh)', status: 'Attivo', port: 'UI Tab', mem: '18 MB' }],
+        screenshots: ['Storico Banda', 'Confronto Nodi', 'Pianificazione Test']
+      },
+      {
+        id: 'auto-backup', type: 'automation', category: 'network', channel: 'beta', name: 'Nightly Snapshot', team: 'Regulus Core',
+        version: '0.4.0-beta.1', stars: '580', license: 'MIT', arch: 'all', internet: 'Offline',
+        links: { source: 'https://github.com/Stellatinus/Regulus-Automations' },
+        perms: ['volumes.snapshot'],
+        tagline: 'Snapshot automatici dei volumi Docker con rotazione.',
+        readme: 'Crea snapshot incrementali notturni dei volumi attivi sui nodi scelti e invia una notifica in caso di errore.',
+        color: 'bg-amber-500/15 border-amber-500/25', ramMB: 0, diskGB: 0.1, port: 'Scheduler',
+        installations: [], screenshots: ['Flusso Trigger', 'Rotazione Backup', 'Report Notifica']
+      }
+    ];
+
+    const ACTIVITY = [
+      { type: 'server', status: 'ok', event: 'Lettura utilizzo dei dischi', who: 'tester', target: '—', ip: '192.168.1.90', when: '9m fa', detail: 'ranking' },
+      { type: 'apps', status: 'error', event: 'app change failed', who: 'tester', target: 'test-3/ntfy', ip: '192.168.1.90', when: '58m fa', detail: 'nodo offline' },
+      { type: 'security', status: 'ok', event: 'Password confermata', who: 'tester', target: 'tester', ip: '192.168.1.90', when: '58m fa', detail: 'sessione 5m' },
+      { type: 'apps', status: 'error', event: 'plugin change failed', who: 'tester', target: 'disks', ip: '192.168.1.90', when: '4h fa', detail: 'timeout helper' }
+    ];
+
+    let activeType = 'all', activeCategory = 'all', activeChannel = 'all', updatesOnly = false;
+    let activeNodeStatus = 'all', activeNodeRole = 'all', activeActivityFilter = 'all';
+    let selectedApp = null, selectedNodeId = 'NEPTUNE', activeDiskTab = 'active';
+    let currentModalNode = NODES[0], currentTelMode = 'complete', currentServicesTab = 'store', detailReturnTab = 'store';
+
+    function formatRam(mb) { return mb === 0 ? '0 MB' : mb >= 1024 ? (mb / 1024).toFixed(1).replace('.0', '') + ' GB' : mb + ' MB'; }
+
+    // Global click-outside closer for all popovers & dropdowns
+    const POPOVERS = ['profileMenu', 'nodeFilterDropdown', 'sourcesPopover', 'filterPopover'];
+    function closeAllPopovers(exceptId = null) {
+      POPOVERS.forEach(id => { if (id !== exceptId) document.getElementById(id)?.classList.add('hidden'); });
+    }
+    function togglePopover(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const willOpen = el.classList.contains('hidden');
+      closeAllPopovers(willOpen ? id : null);
+      if (willOpen) el.classList.remove('hidden');
+    }
+    function toggleProfileMenu(e) {
+      if (e) e.stopPropagation();
+      togglePopover('profileMenu');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#profileWrapper') && !e.target.closest('#nodeFilterWrapper') && !e.target.closest('#sourcesPopover') && !e.target.closest('#filterPopover')) {
+        closeAllPopovers();
+      }
+    });
+
+    // NODES
+    function setNodeStatusFilter(s) {
+      activeNodeStatus = s;
+      document.querySelectorAll('.nf-status-btn').forEach(b => b.className = b.dataset.nfStatus === s ? 'nf-status-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black' : 'nf-status-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75');
+      filterNodes();
+    }
+    function setNodeRoleFilter(r) {
+      activeNodeRole = r;
+      document.querySelectorAll('.nf-role-btn').forEach(b => b.className = b.dataset.nfRole === r ? 'nf-role-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black' : 'nf-role-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75');
+      filterNodes();
+    }
+    function filterNodes() {
+      const q = (document.getElementById('nodeSearchInput')?.value || '').toLowerCase().trim();
+      document.getElementById('nodeFilterDot')?.classList.toggle('hidden', activeNodeStatus === 'all' && activeNodeRole === 'all');
+      const list = NODES.filter(n => (!q || n.id.toLowerCase().includes(q) || n.roleLabel.toLowerCase().includes(q)) && (activeNodeStatus === 'all' || n.status === activeNodeStatus) && (activeNodeRole === 'all' || n.role === activeNodeRole));
+      document.getElementById('meshNodesGrid').innerHTML = list.map(n => `
+        <button onclick="openNodeModal('${n.id}')" class="card-surface card-surface-hover rounded-2xl p-4 text-left space-y-3 group">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.1] flex items-center justify-center ${n.status === 'online' ? 'text-[#5B8DEF]' : 'text-white/40'}"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/></svg></div>
+              <div><div class="font-semibold text-sm text-white group-hover:text-[#5B8DEF]">${n.id}</div><div class="text-xs text-white/50">${n.roleLabel}</div></div>
+            </div>
+            <span class="w-2.5 h-2.5 rounded-full mt-1 ${n.status === 'online' ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]' : 'bg-amber-400'}"></span>
+          </div>
+          <div class="flex justify-between text-xs font-mono text-white/50 pt-2 border-t border-white/[0.06]">
+            <span>${n.status === 'online' ? `CPU ${n.cpu}% · RAM ${n.ram}%` : 'Non raggiungibile'}</span>
+            <span class="${n.status === 'online' ? 'text-emerald-400' : 'text-amber-300'}">${n.latency}</span>
+          </div>
+        </button>`).join('');
+    }
+
+    // NODE MODAL
+    function openNodeModal(nodeId) {
+      currentModalNode = NODES.find(n => n.id === nodeId) || NODES[0];
+      document.getElementById('nmTitle').textContent = currentModalNode.id;
+      document.getElementById('nmRole').textContent = currentModalNode.roleLabel;
+      const pill = document.getElementById('nmStatusPill');
+      pill.textContent = currentModalNode.status;
+      pill.className = currentModalNode.status === 'online' ? 'text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400' : 'text-xs px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300';
+      renderNodeTelemetry();
+      renderNodeServices();
+      setNodeTab('general');
+      document.getElementById('nodeModal').classList.remove('hidden');
+    }
+    function closeNodeModal() { document.getElementById('nodeModal').classList.add('hidden'); }
+    function setNodeTab(tab) {
+      ['general', 'disks', 'inventory', 'terminal', 'files'].forEach(t => document.getElementById('node-tab-' + t).classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.ntab-btn').forEach(b => b.className = b.dataset.ntab === tab ? 'ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.12] text-white whitespace-nowrap' : 'ntab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55 hover:text-white whitespace-nowrap');
+    }
+    function setInvTab(tab) {
+      ['network', 'hardware', 'drivers', 'users', 'config'].forEach(t => document.getElementById('inv-tab-' + t).classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.itab-btn').forEach(b => b.className = b.dataset.itab === tab ? 'itab-btn px-3 py-1 rounded-lg text-xs font-medium bg-white/[0.12] text-white' : 'itab-btn px-3 py-1 rounded-lg text-xs font-medium text-white/55 hover:text-white');
+    }
+    function setTelMode(m) {
+      currentTelMode = m;
+      document.querySelectorAll('.tmode-btn').forEach(b => b.className = b.dataset.tmode === m ? 'tmode-btn px-2.5 py-1 rounded-md bg-white/[0.14] text-white font-medium' : 'tmode-btn px-2.5 py-1 rounded-md text-white/60');
+      renderNodeTelemetry();
+    }
+    function toggleLoadAvg() { document.getElementById('loadAvgBtn').classList.toggle('bg-[#5B8DEF]/20'); }
+    function renderNodeTelemetry() {
+      const n = currentModalNode, grid = document.getElementById('nodeTelemetryGrid');
+      if (currentTelMode === 'urgent') { grid.innerHTML = `<div class="sm:col-span-2 card-surface rounded-2xl p-6 text-xs text-white/55 text-center">Nessuna metrica urgente.</div>`; return; }
+      const cards = [
+        { id: 'nt-cpu', label: 'CPU', val: `${n.cpu}%`, pts: n.tel.cpu, color: '#38BDF8', unit: '%', sub: '8 core · live' },
+        { id: 'nt-ram', label: 'RAM', val: `${n.ram}%`, pts: n.tel.ram, color: '#34D399', unit: '%', sub: `${formatRam(n.totalRamMB - n.freeRamMB)} / ${formatRam(n.totalRamMB)}` },
+        { id: 'nt-disk', label: 'Disco', val: `${n.tel.disk[6]}%`, pts: n.tel.disk, color: '#22D3EE', unit: '%', sub: 'SMART OK' },
+        { id: 'nt-net', label: 'Rete', val: `${n.tel.net[6]} MiB/s`, pts: n.tel.net, color: '#A78BFA', unit: ' MiB/s', sub: 'live' }
+      ];
+      const shown = currentTelMode === 'essentials' ? cards.slice(0, 2) : cards;
+      grid.innerHTML = shown.map(c => `<div class="card-surface rounded-2xl p-4 space-y-2"><div class="flex justify-between text-xs"><span class="text-white/50">${c.label}</span><span class="font-mono font-semibold text-white">${c.val}</span></div><div id="${c.id}"></div><div class="text-xs font-mono text-white/45">${c.sub}</div></div>`).join('');
+      shown.forEach(c => renderAreaChart(c.id, c.pts, c.color, c.unit));
+    }
+    function renderNodeServices() {
+      const items = CATALOG.filter(i => i.installations.some(ins => ins.node === currentModalNode.id));
+      document.getElementById('nodeServicesList').innerHTML = items.length
+        ? items.map(i => `<button onclick="closeNodeModal(); navigate('services'); openAppDetail('${i.id}', 'store')" class="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.07] flex items-center gap-2 text-xs text-white"><span class="w-5 h-5 flex items-center justify-center">${BRAND_LOGOS[i.id]}</span> ${i.name}</button>`).join('')
+        : `<span class="text-white/45">Nessuna app attiva.</span>`;
+    }
+    function setExplorerPath(p) { document.getElementById('explorerPath').textContent = p; }
+
+    // DISKS
+    function setDiskTab(tab) {
+      activeDiskTab = tab;
+      document.querySelectorAll('.dtab-btn').forEach(b => b.className = b.dataset.dtab === tab ? 'dtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.12] text-white' : 'dtab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55');
+      renderDisks();
+    }
+    function renderDisks() {
+      const items = DISKS.filter(d => activeDiskTab === 'active' ? !d.retired : activeDiskTab === 'retired' ? d.retired : d.status === 'warn');
+      document.getElementById('disksList').innerHTML = items.length ? items.map(d => `
+        <div onclick="openDiskDrawer('${d.id}')" class="card-surface card-surface-hover rounded-2xl p-5 flex flex-col gap-4 cursor-pointer">
+          <div class="flex items-start justify-between gap-3">
+            <div><div class="flex items-center gap-2"><h3 class="font-semibold text-white">${d.name}</h3><span class="text-xs font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-white/55">${d.bus}</span></div><div class="text-xs font-mono text-white/50 mt-0.5">${d.node} · ${d.size} · ${d.temp}</div></div>
+            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">SMART OK</span>
+          </div>
+          <div class="space-y-1.5"><div class="flex justify-between text-xs font-mono text-white/50"><span>Usato ${d.usedPct}%</span><span>${d.ageDays} giorni</span></div><div class="w-full h-1.5 rounded-full bg-white/[0.08] overflow-hidden"><div class="h-full bg-[#5B8DEF] rounded-full" style="width:${d.usedPct}%"></div></div></div>
+        </div>`).join('') : `<div class="col-span-full card-surface rounded-2xl p-6 text-xs text-white/50 text-center">Nessun disco.</div>`;
+    }
+    function openDiskDrawer(id) {
+      const d = DISKS.find(x => x.id === id); if (!d) return;
+      document.getElementById('dkName').textContent = d.name;
+      document.getElementById('dkSub').textContent = `${d.bus} · ${d.node} · ${d.size}`;
+      const badge = document.getElementById('dkBadge'); badge.textContent = 'Sano'; badge.className = 'text-xs px-2 py-0.5 rounded-full font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-400';
+      document.getElementById('dkIdentity').innerHTML = `<div class="p-3.5 flex justify-between"><span class="text-white/50">Seriale</span><span class="font-mono text-white/90">${d.serial}</span></div><div class="p-3.5 flex justify-between"><span class="text-white/50">Prima rilevazione</span><span class="font-mono text-white/90">${d.firstSeen}</span></div><div class="p-3.5 flex justify-between"><span class="text-white/50">Garanzia</span><span class="text-white/90">${d.warranty}</span></div>`;
+      document.getElementById('dkSmart').innerHTML = `
+        <div class="flex justify-between"><span class="text-white/50">Temperatura / Settori</span><span class="font-mono text-white/90">${d.temp} · ${d.sectors}</span></div>
+        <p class="text-white/75">${d.smartNote}</p>
+        <div class="flex gap-2 pt-1">
+          <button onclick="openSmartModal('${d.id}')" class="flex-1 py-2 px-3 rounded-xl bg-[#5B8DEF]/15 hover:bg-[#5B8DEF]/25 border border-[#5B8DEF]/30 text-[#5B8DEF] font-medium">Tutti i parametri →</button>
+          <button onclick="showToast('Analisi SMART avviata su ${d.name}')" class="py-2 px-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-white/85 font-medium">Analisi</button>
+        </div>`;
+      document.getElementById('dkVolumes').innerHTML = `<div class="w-full h-3 rounded-full overflow-hidden flex bg-white/[0.06]">${d.partitions.map(p => `<div class="${p.color} h-full" style="width:${p.pct}%"></div>`).join('')}</div><div class="space-y-1.5 pt-1">${d.partitions.map(p => `<div class="flex justify-between"><span class="flex items-center gap-2 text-white/80"><span class="w-2 h-2 rounded-full ${p.color}"></span>${p.label}</span><span class="font-mono text-white/55">${p.size}</span></div>`).join('')}</div>`;
+      document.getElementById('diskDrawer').classList.remove('hidden');
+    }
+    function closeDiskDrawer() { document.getElementById('diskDrawer').classList.add('hidden'); }
+    function openSmartModal(id) {
+      const d = DISKS.find(x => x.id === id); if (!d) return;
+      document.getElementById('smTitle').textContent = `SMART · ${d.name}`;
+      document.getElementById('smSub').textContent = `${d.node} · ${d.serial}`;
+      document.getElementById('smMetricsGrid').innerHTML = d.smartParams.map(m => `<div class="p-3 rounded-2xl bg-white/[0.03] border border-white/[0.07]"><div class="text-white/45">${m.k}</div><div class="font-mono font-semibold text-sm mt-1 text-emerald-400">${m.v}</div></div>`).join('');
+      document.getElementById('smartModal').classList.remove('hidden');
+      renderAreaChart('smIoChart', d.ioPoints, '#5B8DEF', ' TB', ['-24h', '-12h', 'ora']);
+    }
+    function closeSmartModal() { document.getElementById('smartModal').classList.add('hidden'); }
+
+    // STORE & INSTALLED (Fixed tab state + plugin vs app logic)
+    function renderStore() {
+      const q = (document.getElementById('storeSearch')?.value || '').toLowerCase().trim();
+      const filtered = CATALOG.filter(i => (!q || i.name.toLowerCase().includes(q) || i.tagline.toLowerCase().includes(q)) && (activeType === 'all' || i.type === activeType) && (activeCategory === 'all' || i.category === activeCategory) && (activeChannel === 'all' || i.channel === activeChannel) && (!updatesOnly || i.updateAvailable));
+      [['section-apps','grid-apps','app'],['section-plugins','grid-plugins','plugin'],['section-automations','grid-automations','automation']].forEach(([s,g,t]) => {
+        const list = filtered.filter(i => i.type === t);
+        document.getElementById(s).classList.toggle('hidden', list.length === 0);
+        document.getElementById(g).innerHTML = list.map(createStoreCard).join('');
+      });
+      document.getElementById('activeFilterDot').classList.toggle('hidden', activeCategory === 'all' && activeChannel === 'all');
+    }
+    function createStoreCard(item) {
+      const isInst = item.installations.length > 0;
+      const btn = item.updateAvailable ? `<button onclick="event.stopPropagation(); showToast('Aggiornamento ${item.name}...')" class="px-3 py-1.5 rounded-lg bg-[#5B8DEF] text-white text-xs font-medium">Aggiorna</button>`
+        : isInst ? `<button onclick="event.stopPropagation(); openSettingsDrawer('${item.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium">Installato</button>`
+        : `<button onclick="event.stopPropagation(); openInstallModal('${item.id}')" class="px-3.5 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white text-white hover:text-black text-xs font-medium">Installa</button>`;
+      return `
+        <div onclick="openAppDetail('${item.id}', 'store')" class="card-surface card-surface-hover rounded-2xl p-5 flex flex-col justify-between gap-4 cursor-pointer">
+          <div class="flex items-start gap-3.5">
+            <div class="w-12 h-12 rounded-xl border shrink-0 flex items-center justify-center ${item.color}">${BRAND_LOGOS[item.id]}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline justify-between gap-2"><h3 class="font-semibold text-white text-[15px] truncate">${item.name}</h3><span class="text-xs font-mono text-white/40">${item.version}</span></div>
+              <p class="text-xs text-white/55 leading-relaxed mt-1 line-clamp-2">${item.tagline}</p>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-white/[0.05] flex items-center justify-between"><span class="text-xs font-mono text-white/45">${item.type === 'app' ? `${formatRam(item.ramMB)} · ${item.diskGB} GB` : item.channel}</span>${btn}</div>
+        </div>`;
+    }
+
+    function openAppDetail(id, fromTab = currentServicesTab) {
+      const item = CATALOG.find(i => i.id === id); if (!item) return;
+      detailReturnTab = fromTab;
+      document.getElementById('detailBackBtn').textContent = fromTab === 'installed' ? '← Torna a Installati' : '← Torna allo Store';
+      document.getElementById('detailName').textContent = item.name;
+      document.getElementById('detailTagline').textContent = item.tagline;
+      document.getElementById('detailTeam').textContent = item.team;
+      document.getElementById('detailStars').textContent = item.stars;
+      document.getElementById('detailVersion').textContent = 'v' + item.version;
+      document.getElementById('detailCategory').textContent = item.category;
+      const rm = document.getElementById('detailReadme');
+      rm.textContent = item.readme; rm.classList.add('line-clamp-2');
+      document.getElementById('readmeToggleBtn').textContent = 'Leggi di più';
+      document.getElementById('detailRam').textContent = formatRam(item.ramMB);
+      document.getElementById('detailDisk').textContent = item.diskGB + ' GB';
+      document.getElementById('detailPort').textContent = item.port;
+      document.getElementById('detailLicense').textContent = item.license;
+      document.getElementById('detailArch').textContent = item.arch;
+      document.getElementById('detailInternet').textContent = item.internet;
+      const iw = document.getElementById('detailIcon'); iw.className = `w-20 h-20 rounded-3xl border flex items-center justify-center shrink-0 ${item.color}`; iw.innerHTML = BRAND_LOGOS[item.id].replace('w-6 h-6', 'w-10 h-10');
+      const ch = document.getElementById('detailChannel'); ch.textContent = item.channel; ch.className = item.channel === 'stable' ? 'text-xs uppercase px-2 py-0.5 rounded-full font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-400' : 'text-xs uppercase px-2 py-0.5 rounded-full font-semibold border border-amber-500/30 bg-amber-500/10 text-amber-300';
+
+      const isInst = item.installations.length > 0;
+      const isPlugin = item.type !== 'app';
+      document.getElementById('detailActionWrap').innerHTML = `
+        <a href="${item.links.source}" target="_blank" class="px-4 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-white/85 text-xs font-medium">GitHub ↗</a>
+        ${isInst ? `<button onclick="openSettingsDrawer('${item.id}')" class="px-5 py-2.5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] text-white text-xs font-semibold">Impostazioni</button>` : ''}
+        ${isPlugin && isInst ? '' : `<button onclick="openInstallModal('${item.id}')" class="px-6 py-2.5 rounded-full bg-white text-black hover:bg-white/90 text-xs font-semibold">${isInst ? 'Installa su altro nodo' : 'Installa'}</button>`}
+      `;
+
+      document.getElementById('detailScreenshots').innerHTML = item.screenshots.map((t, idx) => `<div class="rounded-xl bg-[#090A0D] border border-white/[0.08] overflow-hidden"><div class="h-24 p-3 flex flex-col justify-between bg-gradient-to-br from-white/[0.04] to-transparent"><div class="flex gap-1"><span class="w-2 h-2 rounded-full bg-white/20"></span><span class="w-2 h-2 rounded-full bg-white/20"></span></div><div class="h-2 w-2/3 rounded bg-white/15"></div></div><div class="px-3 py-2 border-t border-white/[0.06] text-xs text-white/65 flex justify-between"><span>${t}</span><span class="font-mono text-white/35">#${idx + 1}</span></div></div>`).join('');
+      document.getElementById('detailInstancesWrap').innerHTML = `<div class="text-xs font-semibold uppercase tracking-wider text-white/45">Istanze (${item.installations.length})</div>` + (item.installations.length ? item.installations.map(ins => `<div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-between text-xs"><div><span class="font-semibold text-white">${ins.node}</span> <span class="font-mono text-white/45 ml-2">${ins.port} · ${ins.mem}</span></div><button onclick="openSettingsDrawer('${item.id}')" class="px-2.5 py-1 rounded-lg bg-white/[0.08] text-white">Configura</button></div>`).join('') : `<div class="text-xs text-white/45">Non ancora installato.</div>`);
+      document.getElementById('detailLinks').innerHTML = Object.entries(item.links).map(([k, u]) => `<a href="${u}" target="_blank" class="flex justify-between text-white/75 hover:text-[#5B8DEF] py-1"><span class="capitalize">${k}</span><span>↗</span></a>`).join('');
+      document.getElementById('detailPerms').innerHTML = item.perms.map(p => `<span class="px-2 py-1 rounded-lg bg-white/[0.05] text-white/80">${p}</span>`).join('');
+
+      document.getElementById('view-store').classList.add('hidden');
+      document.getElementById('view-installed').classList.add('hidden');
+      document.getElementById('view-detail').classList.remove('hidden');
+    }
+    function toggleReadme() {
+      const rm = document.getElementById('detailReadme');
+      const clamped = rm.classList.toggle('line-clamp-2');
+      document.getElementById('readmeToggleBtn').textContent = clamped ? 'Leggi di più' : 'Mostra meno';
+    }
+    function closeAppDetail() { switchTab(detailReturnTab); }
+
+    function renderInstalled() {
+      const items = CATALOG.filter(i => i.installations.length > 0);
+      document.getElementById('installedGrid').innerHTML = items.map(item => {
+        const ins = item.installations[0];
+        const isApp = item.type === 'app';
+        return `
+          <div data-node="${ins.node}" class="installed-card card-surface rounded-2xl p-5 flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3.5 cursor-pointer" onclick="openAppDetail('${item.id}', 'installed')">
+                <div class="w-11 h-11 rounded-xl border flex items-center justify-center ${item.color}">${BRAND_LOGOS[item.id]}</div>
+                <div>
+                  <div class="flex items-center gap-2"><h3 class="font-semibold text-white">${item.name}</h3><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span></div>
+                  <div class="text-xs font-mono text-white/45 mt-0.5">${ins.node} · ${ins.port} · ${ins.mem}</div>
+                </div>
+              </div>
+              ${isApp ? `<button onclick="showToast('Apertura Web UI ${item.name}')" title="Apri Web UI" class="p-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] text-white/65 hover:text-white"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></button>` : `<span class="text-xs font-mono text-white/40">Plugin</span>`}
+            </div>
+            <div class="pt-3 border-t border-white/[0.06] flex items-center justify-between">
+              <span class="text-xs text-emerald-400 font-medium">${ins.status}</span>
+              <!-- 4 Icon-only buttons: Stop (Orange), Restart (Yellow), Settings (Gray), Remove (Red) -->
+              <div class="flex items-center gap-1.5">
+                <button onclick="showToast('Arresto ${item.name}')" title="Ferma" class="p-2 rounded-lg bg-orange-500/10 hover:bg-orange-500/20 text-orange-400 border border-orange-500/20"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+                <button onclick="showToast('Riavvio ${item.name}')" title="Riavvia" class="p-2 rounded-lg bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 border border-yellow-500/20"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+                <button onclick="openSettingsDrawer('${item.id}')" title="Impostazioni" class="p-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] text-white/75 border border-white/[0.08]"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg></button>
+                <button onclick="showToast('Rimozione ${item.name}')" title="Rimuovi" class="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // Plugin vs App Settings Drawer
+    function openSettingsDrawer(appId = 'ntfy') {
+      const item = CATALOG.find(i => i.id === appId) || CATALOG[0];
+      const iw = document.getElementById('sdIcon'); iw.className = `w-11 h-11 rounded-2xl border flex items-center justify-center ${item.color}`; iw.innerHTML = BRAND_LOGOS[item.id];
+      document.getElementById('sdTitle').textContent = item.name;
+      document.getElementById('sdSub').textContent = item.installations.length ? `Online · ${item.installations[0].node}` : 'Non installato';
+
+      const body = document.getElementById('sdBody');
+      if (item.type === 'plugin') {
+        body.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-[#5B8DEF]/10 border border-[#5B8DEF]/25 text-white/80">
+            Plugin di sistema: si avvia automaticamente con Regulus e non ha una Web UI separata o porte esposte.
+          </div>
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Pagine generate nell'interfaccia</h4>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.06] p-3.5 space-y-1.5">
+              ${(item.generatedPages || ['Integrazione Core UI']).map(p => `<div class="text-white/85">• ${p}</div>`).join('')}
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Opzioni plugin</h4>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.05]">
+              <div class="p-3.5 flex justify-between items-center"><span>Intervallo raccolta dati</span><select class="bg-white/[0.06] px-2.5 py-1 rounded-lg font-mono text-white border border-white/[0.08]"><option>15 min</option><option selected>1 ora</option></select></div>
+              <div class="p-3.5 flex justify-between items-center"><span>Notifiche di stato</span><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+            </div>
+          </div>`;
+      } else {
+        body.innerHTML = `
+          <button onclick="showToast('Apertura Web UI ${item.name}')" class="w-full py-2.5 px-4 rounded-xl bg-[#5B8DEF] hover:bg-[#4C7DE0] text-white text-sm font-medium">Apri Web UI ↗</button>
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Rete & Porte</h4>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.05]">
+              <div class="p-3.5 flex justify-between items-center"><span>Mapping porta (host → container)</span><input type="text" value="${item.port}:${item.port}" class="w-28 text-right px-2.5 py-1 rounded-lg bg-white/[0.06] font-mono text-white border border-white/[0.08]" /></div>
+              <div class="p-3.5 flex justify-between items-center"><div><div>Proxy HTTPS</div><div class="text-white/45 font-mono">${item.id}.regulus.local</div></div><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Volumi & Archiviazione</h4>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.05]">
+              <div class="p-3.5 flex justify-between items-center"><div><div>Configurazione</div><div class="text-white/45 font-mono">${item.path}/config → /config</div></div></div>
+              <div class="p-3.5 flex justify-between items-center"><div><div>Dati & Cache</div><div class="text-white/45 font-mono">${item.path}/data → /data</div></div></div>
+            </div>
+          </div>
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-white/45 mb-2">Ambiente, Risorse & Ciclo di vita</h4>
+            <div class="rounded-2xl bg-white/[0.03] border border-white/[0.06] divide-y divide-white/[0.05]">
+              <div class="p-3.5 flex justify-between items-center"><span>Limite RAM</span><select class="bg-white/[0.06] px-2.5 py-1 rounded-lg font-mono text-white border border-white/[0.08]"><option>${formatRam(item.ramMB)}</option><option>2 GB</option><option>Illimitata</option></select></div>
+              <div class="p-3.5 flex justify-between items-center"><span>Politica riavvio</span><span class="font-mono text-white/75">unless-stopped</span></div>
+              <div class="p-3.5 flex justify-between items-center"><span>Avvio automatico</span><label class="switch"><input type="checkbox" checked><span class="slider"></span></label></div>
+            </div>
+          </div>`;
+      }
+      document.getElementById('settingsDrawer').classList.remove('hidden');
+    }
+    function closeSettingsDrawer() { document.getElementById('settingsDrawer').classList.add('hidden'); }
+
+    function setNodeFilter(nodeId) {
+      document.querySelectorAll('.node-pill').forEach(b => b.className = b.dataset.node === nodeId ? 'node-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-black' : 'node-pill px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/[0.05] text-white/70 border border-white/[0.07]');
+      document.querySelectorAll('.installed-card').forEach(c => c.classList.toggle('hidden', nodeId !== 'all' && c.dataset.node !== nodeId));
+    }
+    function setTypeFilter(t) { activeType = t; document.querySelectorAll('.type-pill').forEach(b => b.className = b.dataset.type === t ? 'type-pill px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.14] text-white' : 'type-pill px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/60'); renderStore(); }
+    function toggleUpdatesOnly() { updatesOnly = !updatesOnly; document.getElementById('updatesFlagBtn').className = updatesOnly ? 'px-3.5 py-2 rounded-xl text-xs font-medium bg-[#5B8DEF]/20 text-white border border-[#5B8DEF]/40' : 'px-3.5 py-2 rounded-xl text-xs font-medium bg-white/[0.04] text-white/70 border border-white/[0.07]'; renderStore(); }
+    function setFacet(k, v) { if (k === 'category') activeCategory = v; else activeChannel = v; document.querySelectorAll(k === 'category' ? '.facet-cat' : '.facet-ch').forEach(b => b.className = (k === 'category' ? b.dataset.cat : b.dataset.ch) === v ? 'px-2.5 py-1 rounded-lg text-xs font-medium bg-white text-black ' + (k === 'category' ? 'facet-cat' : 'facet-ch') : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.06] text-white/75 ' + (k === 'category' ? 'facet-cat' : 'facet-ch')); renderStore(); }
+    function switchTab(tab) {
+      currentServicesTab = tab;
+      document.getElementById('view-detail').classList.add('hidden');
+      document.getElementById('view-store').classList.toggle('hidden', tab !== 'store');
+      document.getElementById('view-installed').classList.toggle('hidden', tab !== 'installed');
+      document.getElementById('tab-store').className = tab === 'store' ? 'px-4 py-1.5 rounded-lg text-sm font-medium bg-white/[0.12] text-white shadow-sm flex items-center gap-2' : 'px-4 py-1.5 rounded-lg text-sm font-medium text-white/60 flex items-center gap-2';
+      document.getElementById('tab-installed').className = tab === 'installed' ? 'px-4 py-1.5 rounded-lg text-sm font-medium bg-white/[0.12] text-white shadow-sm flex items-center gap-2' : 'px-4 py-1.5 rounded-lg text-sm font-medium text-white/60 flex items-center gap-2';
+    }
+
+    function openInstallModal(id) {
+      selectedApp = CATALOG.find(i => i.id === id); if (!selectedApp) return;
+      document.getElementById('modalAppName').textContent = selectedApp.name;
+      document.getElementById('modalAppVersion').textContent = 'v' + selectedApp.version;
+      document.getElementById('modalAppDesc').textContent = selectedApp.tagline;
+      document.getElementById('modalReqRam').textContent = formatRam(selectedApp.ramMB);
+      document.getElementById('modalReqDisk').textContent = selectedApp.diskGB + ' GB';
+      document.getElementById('modalReqPort').textContent = selectedApp.port;
+      const iw = document.getElementById('modalAppIcon'); iw.className = `w-12 h-12 rounded-2xl flex items-center justify-center border ${selectedApp.color}`; iw.innerHTML = BRAND_LOGOS[selectedApp.id];
+      selectedNodeId = 'NEPTUNE'; renderModalNodes();
+      document.getElementById('installModal').classList.remove('hidden');
+    }
+    function renderModalNodes() {
+      document.getElementById('modalNodeList').innerHTML = NODES.map(n => {
+        const dis = n.status !== 'online' || (selectedApp.type === 'app' && !n.docker);
+        const sel = n.id === selectedNodeId && !dis;
+        return `<div onclick="${dis ? '' : `selectedNodeId='${n.id}'; renderModalNodes()`}" class="p-3.5 rounded-2xl border ${dis ? 'opacity-45 cursor-not-allowed border-white/[0.05]' : sel ? 'cursor-pointer border-[#5B8DEF] bg-[#5B8DEF]/[0.08]' : 'cursor-pointer border-white/[0.06] bg-white/[0.03]'}"><div class="flex justify-between mb-1"><span class="font-semibold text-white">${n.id}</span><span class="text-xs ${dis ? 'text-amber-300' : 'text-emerald-400'}">${dis ? 'Non disponibile' : 'Compatibile'}</span></div><div class="text-xs font-mono text-white/55">RAM libera: ${formatRam(n.freeRamMB)} · Disco: ${n.freeDiskGB} GB</div></div>`;
+      }).join('');
+      document.getElementById('modalConfirmBtn').querySelector('span').textContent = `Installa su ${selectedNodeId}`;
+    }
+    function closeInstallModal() { document.getElementById('installModal').classList.add('hidden'); }
+    function confirmInstall() { closeInstallModal(); showToast(`Installazione di ${selectedApp.name} avviata su ${selectedNodeId}`); }
+
+    function navigate(page) {
+      closeAllPopovers();
+      ['dashboard', 'disks', 'services', 'admin', 'settings', 'node'].forEach(p => document.getElementById('page-' + p)?.classList.toggle('hidden', p !== page));
+      document.querySelectorAll('.dock-btn').forEach(b => {
+        const active = b.dataset.nav === page;
+        b.className = active ? 'dock-btn flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold text-white bg-white/[0.12] whitespace-nowrap' : 'dock-btn flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] whitespace-nowrap';
+        b.querySelector('svg')?.classList.toggle('text-[#5B8DEF]', active);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function setRoleView(role) {
+      const isAdmin = role === 'admin';
+      ['dash-admin-strip', 'dash-admin-widgets', 'customizeBtn', 'dock-admin'].forEach(id => document.getElementById(id).classList.toggle('hidden', !isAdmin));
+      document.querySelectorAll('.admin-card-actions').forEach(el => el.classList.toggle('hidden', !isAdmin));
+      document.querySelectorAll('.user-card-icons').forEach(el => { el.classList.toggle('hidden', isAdmin); el.classList.toggle('flex', !isAdmin); });
+      document.getElementById('headerRoleLabel').textContent = isAdmin ? 'admin' : 'utente';
+      document.getElementById('menuRoleBadge').textContent = isAdmin ? 'admin' : 'utente';
+      document.getElementById('role-admin').className = isAdmin ? 'px-3 py-1 rounded-lg text-xs font-medium bg-white/[0.12] text-white' : 'px-3 py-1 rounded-lg text-xs font-medium text-white/55';
+      document.getElementById('role-user').className = !isAdmin ? 'px-3 py-1 rounded-lg text-xs font-medium bg-white/[0.12] text-white' : 'px-3 py-1 rounded-lg text-xs font-medium text-white/55';
+    }
+    function toggleCustomize() { document.getElementById('customizeBar').classList.toggle('hidden'); }
+    function toggleWidget(id, btn) { const h = document.getElementById(id).classList.toggle('hidden'); btn.className = h ? 'widget-toggle px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-white/45 border border-white/[0.06]' : 'widget-toggle px-3 py-1.5 rounded-lg text-xs font-medium bg-[#5B8DEF]/20 text-white border border-[#5B8DEF]/40'; }
+    function setDashNode(nodeId) {
+      const n = NODES.find(x => x.id === nodeId) || NODES[0];
+      document.querySelectorAll('.dnode-pill').forEach(b => b.className = b.dataset.dnode === nodeId ? 'dnode-pill px-3 py-1 rounded-full bg-white text-black font-medium' : 'dnode-pill px-3 py-1 rounded-full bg-white/[0.05] text-white/65 font-medium');
+      document.getElementById('val-cpu').textContent = n.cpu + '%';
+      document.getElementById('val-ram').textContent = n.ram + '%';
+      document.getElementById('sub-ram').textContent = `${formatRam(n.totalRamMB - n.freeRamMB)} / ${formatRam(n.totalRamMB)}`;
+      document.getElementById('val-net').innerHTML = `${n.tel.net[6]} <span class="text-xs text-white/45">MiB/s</span>`;
+      renderAreaChart('chart-dash-cpu', n.tel.cpu, '#38BDF8', '%');
+      renderAreaChart('chart-dash-ram', n.tel.ram, '#34D399', '%');
+      renderAreaChart('chart-dash-net', n.tel.net, '#A78BFA', ' MiB/s');
+    }
+    function setAdminTab(tab) {
+      ['accounts', 'roles', 'security', 'activity'].forEach(t => document.getElementById('admin-tab-' + t).classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.atab-btn').forEach(b => b.className = b.dataset.atab === tab ? 'atab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white/[0.12] text-white' : 'atab-btn px-3.5 py-1.5 rounded-lg text-xs font-medium text-white/55');
+      if (tab === 'activity') renderActivity();
+    }
+    function setActivityFilter(f) { activeActivityFilter = f; document.querySelectorAll('.act-pill').forEach(b => b.className = b.dataset.act === f ? 'act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.14] text-white' : 'act-pill px-3 py-1.5 rounded-lg text-xs font-medium bg-white/[0.04] text-white/60'); renderActivity(); }
+    function renderActivity() {
+      const q = (document.getElementById('activitySearch')?.value || '').toLowerCase();
+      const rows = ACTIVITY.filter(a => (activeActivityFilter === 'all' || (activeActivityFilter === 'error' ? a.status === 'error' : a.type === activeActivityFilter)) && (!q || a.event.toLowerCase().includes(q) || a.target.toLowerCase().includes(q)));
+      document.getElementById('activityRows').innerHTML = rows.map(a => `<tr><td class="px-5 py-3 font-medium ${a.status==='error'?'text-red-300':'text-white/90'}">● ${a.event}</td><td class="px-4 py-3 font-mono text-white/65">${a.who}</td><td class="px-4 py-3 font-mono text-white/55">${a.target}</td><td class="px-4 py-3 font-mono text-white/45">${a.ip}</td><td class="px-4 py-3 font-mono text-white/45">${a.when}</td><td class="px-5 py-3 font-mono text-white/55">${a.detail}</td></tr>`).join('');
+    }
+    function setSettingsSection(sec) {
+      ['account','timezone','appearance','lab','metrics','sys-apps','sys-net','sys-security','sys-notify','sys-db','sys-backup','sys-updates','sys-verify'].forEach(s => document.getElementById('settings-sec-' + s)?.classList.toggle('hidden', s !== sec));
+      document.querySelectorAll('.snav-btn').forEach(b => b.className = b.dataset.snav === sec ? 'snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium bg-[#5B8DEF]/15 text-white flex items-center gap-2.5' : 'snav-btn w-full px-3 py-2 rounded-xl text-xs font-medium text-white/60 hover:text-white flex items-center gap-2.5');
+    }
+
+    let toastTimer;
+    function showToast(msg) { const t = document.getElementById('toast'); document.getElementById('toastMsg').textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2400); }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      ['ntfy', 'trilium', 'jellyfin', 'adguard', 'speedtest'].forEach(id => {
+        const el = document.getElementById('dash-logo-' + id), item = CATALOG.find(x => x.id === id);
+        if (el && item) { el.classList.add(...item.color.split(' ')); el.innerHTML = BRAND_LOGOS[id]; }
+      });
+      renderAreaChart('dash-speedtest-chart', [820, 865, 840, 895, 904, 888, 912], '#22D3EE', ' Mbps', ['-6h', '-3h', 'ora']);
+      setDashNode('ubuntuserver');
+      filterNodes(); renderDisks(); renderStore(); renderInstalled(); renderActivity();
+    });
+  </script>
+</body>
+</html>
