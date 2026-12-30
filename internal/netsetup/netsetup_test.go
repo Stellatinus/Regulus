@@ -218,7 +218,7 @@ database:
 	iData := indexOf(got, "data_dir:")
 	iLog := indexOf(got, "log_level:")
 	iDB := indexOf(got, "database:")
-	if !(iData < iLog && iLog < iDB) {
+	if iData >= iLog || iLog >= iDB {
 		t.Fatalf("key order lost:\n%s", got)
 	}
 }
