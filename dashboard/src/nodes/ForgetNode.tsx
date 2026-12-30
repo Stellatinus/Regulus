@@ -48,7 +48,7 @@ export function ForgetNode({ agent, onClose, onDone }: { agent: Agent; onClose: 
       submitDisabled={!ready}
       focusCancel
     >
-      <Field label={t("servers.server.forgetTypeName", { name })}>
+      <Field label={t("servers.server.forgetTypeName", { name })} labelCase="preserve">
         <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
       </Field>
       <Text as="p" tone="muted">{t("servers.server.forgetBody")}</Text>

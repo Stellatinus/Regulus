@@ -91,7 +91,7 @@ describe("restart and shut down buttons (#705)", () => {
     expect(post?.path).toBe("/api/agents/web1/restart");
   });
 
-  it("a shut down needs the name typed", async () => {
+  it("a shut down needs the name typed (case-insensitive)", async () => {
     mockHub({ available: true });
     show(node);
     const off = await screen.findByRole("button", { name: "Shut down the server" });
@@ -99,16 +99,18 @@ describe("restart and shut down buttons (#705)", () => {
     await userEvent.click(off);
     const confirm = await screen.findByRole("button", { name: "Shut down" });
     expect(confirm).toBeDisabled();
-    await userEvent.type(screen.getByLabelText(/Type the server's name/), "Wrong");
+    const input = screen.getByLabelText(/Type the server's name/);
+    expect(screen.getByText(/Type the server's name, Web, to confirm/)).toHaveClass("form-label-preserve");
+    await userEvent.type(input, "Wrong");
     expect(confirm).toBeDisabled();
-    await userEvent.clear(screen.getByLabelText(/Type the server's name/));
-    await userEvent.type(screen.getByLabelText(/Type the server's name/), "Web");
+    await userEvent.clear(input);
+    await userEvent.type(input, "WEB");
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const post = calls.find((c) => c.method === "POST");
     expect(post?.path).toBe("/api/agents/web1/shutdown");
-    expect(JSON.parse(post?.body ?? "{}")).toEqual({ confirm_name: "Web", confirm_hub: false });
+    expect(JSON.parse(post?.body ?? "{}")).toEqual({ confirm_name: "WEB", confirm_hub: false });
   });
 
   it("the hub's own server needs a second confirmation", async () => {

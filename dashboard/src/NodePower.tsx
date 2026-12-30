@@ -110,7 +110,7 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
   const [busy, setBusy] = useState(false);
   const shutdown = action === "shutdown";
   const wake = action === "wake";
-  const ready = wake || ((!shutdown || typed === name) && (!isHub || hubOk));
+  const ready = wake || ((!shutdown || typed.trim().toLowerCase() === name.trim().toLowerCase()) && (!isHub || hubOk));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -172,7 +172,7 @@ function PowerDialog({ agent, action, power, isHub, onClose, onDone }: { agent: 
           )}
           {!wake && isHub && <Text as="p" tone="muted">{t("nodes.power.hubLast")}</Text>}
           {shutdown && (
-            <Field label={t("nodes.power.typeName", { name })}>
+            <Field label={t("nodes.power.typeName", { name })} labelCase="preserve">
               <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoFocus />
             </Field>
           )}

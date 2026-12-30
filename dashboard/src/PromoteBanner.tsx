@@ -142,7 +142,7 @@ export function PromoteBanner({ pending, canPromote, onChanged }: PromoteBannerP
                 </Field>
               </>
             )}
-            <Field label={t("servers.promote.confirmName", { name: pending.agent_name })}>
+            <Field label={t("servers.promote.confirmName", { name: pending.agent_name })} labelCase="preserve">
               <Input
                 value={confirmName}
                 onChange={(e) => setConfirmName(e.target.value)}
