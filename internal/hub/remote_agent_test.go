@@ -33,12 +33,12 @@ import (
 
 // startRemoteHub runs a hub with the agent listener on and the built-in agent
 // off, and waits until the listener is bound.
-func startRemoteHub(t *testing.T) *Hub {
+func startRemoteHub(t *testing.T, opts ...Option) *Hub {
 	t.Helper()
 	cfg := config.Default()
 	cfg.BuiltinAgent = false
 	cfg.AgentListen = "127.0.0.1:0"
-	h := startHubWithConfig(t, cfg)
+	h := startHubWithConfig(t, cfg, opts...)
 	waitFor(t, "the agent listener", func() bool { return h.AgentAddr() != "" })
 	return h
 }

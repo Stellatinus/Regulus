@@ -53,7 +53,7 @@ func auditEvents(t *testing.T, h *Hub) []string {
 // restore` accepts, and the audit log says so (#418).
 func TestBackupDownloadIsRestorable(t *testing.T) {
 	t.Parallel()
-	h := startRemoteHub(t)
+	h := startRemoteHub(t, withBackupTuning(10, 0))
 	admin := backupAPI(t, h, auth.RoleAdmin)
 	admin.reauth()
 
