@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatTime, setDisplayZone } from "./time";
+import { formatDate, formatDateTime, formatTime, formatWindowInDisplayZone, setDisplayZone } from "./time";
 
 const at = "2026-06-30T23:30:00Z";
 
@@ -19,5 +19,12 @@ describe("dates in the account's time zone", () => {
       setDisplayZone(z);
       expect(formatDateTime(at)).toBe(new Date(at).toLocaleString());
     }
+  });
+
+  it("converts a daily window from another zone into the display zone", () => {
+    setDisplayZone("UTC");
+    expect(formatWindowInDisplayZone("03:00", "05:00", "UTC")).toBeNull();
+    const conv = formatWindowInDisplayZone("03:00", "05:00", "Asia/Tokyo");
+    expect(conv).toEqual({ start: "18:00", end: "20:00", zone: "UTC" });
   });
 });

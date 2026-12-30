@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { type UpdateChannel, type UpdateMode, type UpdateStatus } from "../api";
 import { useT, type MessageKey } from "../i18n";
 import { Button, Card, ChoiceCard, ChoiceGrid, Field, Hint, SettingRow, Switch, Input, ZoneSelect } from "../components";
-import { formatDateTime } from "../time";
+import { formatDateTime, formatWindowInDisplayZone, useDisplayZone } from "../time";
 
 // The interval of the update check, in minutes: the default of the hub and the
 // bounds it enforces (one hour to seven days).
@@ -36,6 +36,7 @@ export function Settings({
   ) => Promise<void>;
 }) {
   const t = useT();
+  useDisplayZone();
   const [mode, setMode] = useState<UpdateMode>(status.mode);
   const [channel, setChannel] = useState<UpdateChannel>(status.channel);
   const [start, setStart] = useState(status.window_start || "03:00");
@@ -132,6 +133,10 @@ export function Settings({
             </Field>
           </div>
           <Hint>{t("updates.settings.windowNote")}</Hint>
+          {(() => {
+            const conv = formatWindowInDisplayZone(start, end, zone);
+            return conv ? <Hint>{t("updates.settings.windowInYourZone", conv)}</Hint> : null;
+          })()}
         </>
       )}
       <div>

@@ -232,7 +232,7 @@ export const settingsIt: Record<keyof typeof settings, string> = {
   "settings.tz.browser": "Questo browser usa {zone}.",
   "settings.tz.quietStart": "Inizio ore di silenzio",
   "settings.tz.quietEnd": "Fine ore di silenzio",
-  "settings.tz.quietNote": "Le ore di silenzio non sono ancora sviluppate (#865): l'hub non invia notifiche a una singola persona, quindi non c'è nulla da trattenere.",
+  "settings.tz.quietNote": "Le notifiche non critiche vengono trattenute durante le ore di silenzio nel tuo fuso orario effettivo. Lascia entrambi i campi vuoti per disattivarle.",
   "settings.tz.save": "Salva fuso orario",
   "settings.tz.saved": "Preferenze del fuso orario salvate.",
   "settings.theme.title": "Tema e stile visivo",

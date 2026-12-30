@@ -230,7 +230,7 @@ export const settings = {
   "settings.tz.browser": "This browser uses {zone}.",
   "settings.tz.quietStart": "Quiet hours start",
   "settings.tz.quietEnd": "Quiet hours end",
-  "settings.tz.quietNote": "Quiet hours are not developed yet (#865): the hub sends no notification to one person, so there is nothing they could hold back.",
+  "settings.tz.quietNote": "Non-critical notifications are held during quiet hours in your effective time zone. Leave both fields empty to disable.",
   "settings.tz.save": "Save time zone",
   "settings.tz.saved": "Time zone preferences saved.",
   "settings.theme.title": "Theme and visual style",

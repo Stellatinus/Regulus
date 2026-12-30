@@ -18,7 +18,7 @@ export function AccountMenu({ user, signOut }: Pick<Session, "user" | "signOut">
       fetchProfile(controller.signal).then(
         (p) => {
           setProfile(p);
-          setDisplayZone(p.timezone);
+          setDisplayZone(p.timezone || p.browser_timezone || "");
         },
         () => undefined,
       );

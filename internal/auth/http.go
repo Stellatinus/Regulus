@@ -181,6 +181,7 @@ func (s *Service) handleLoginTwoFactor(w http.ResponseWriter, r *http.Request) {
 	res, err := s.CompleteLogin(s.withRequestClient(r), s.remoteIP(r), req.Pending, req.Code)
 	switch {
 	case err == nil:
+		s.RecordBrowserTimezone(r.Context(), res.User.ID, r.Header.Get("X-Regulus-Timezone"))
 		s.setSessionCookie(w, r, res.Token, res.Expires)
 		writeJSON(w, http.StatusOK, loginResponse{User: res.User, RecoveryCodeUsed: res.RecoveryUsed, RecoveryCodesLeft: res.RecoveryLeft})
 	case errors.Is(err, ErrInvalidCode):
@@ -209,6 +210,7 @@ func (s *Service) setSessionCookie(w http.ResponseWriter, r *http.Request, token
 func (s *Service) finishLogin(w http.ResponseWriter, r *http.Request, user User, token string, expires time.Time, err error) {
 	switch {
 	case err == nil:
+		s.RecordBrowserTimezone(r.Context(), user.ID, r.Header.Get("X-Regulus-Timezone"))
 		s.setSessionCookie(w, r, token, expires)
 		writeJSON(w, http.StatusOK, user)
 	case errors.Is(err, ErrInvalidCredentials):

@@ -119,6 +119,7 @@ export const updatesIt: Record<keyof typeof updates, string> = {
   "updates.settings.windowZoneHub": "Ora locale dell'hub",
   "updates.settings.windowNote":
     "La finestra è letta nel fuso orario scelto per lei. L'hub si riavvia durante l'aggiornamento e una versione di cui è stato fatto il rollback non viene riprovata da sola.",
+  "updates.settings.windowInYourZone": "Nel tuo fuso orario ({zone}): {start}–{end}.",
   "updates.settings.channel": "Canale",
   "updates.settings.channelStable": "Stabile",
   "updates.settings.channelBeta": "Beta (release e beta)",

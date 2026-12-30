@@ -540,6 +540,23 @@ async function request<T>(
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const sendsBody =
     body !== undefined || (method !== "GET" && method !== "HEAD");
+  const headers: Record<string, string> = {};
+  if (sendsBody && !isForm) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (
+    path === "/api/auth/login" ||
+    path === "/api/auth/login/two-factor" ||
+    path === "/api/auth/passkey/login" ||
+    path === "/api/auth/setup"
+  ) {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (tz) headers["X-Regulus-Timezone"] = tz;
+    } catch {
+      // ignore if Intl is unavailable
+    }
+  }
   try {
     res = await fetch(path, {
       method,
@@ -548,7 +565,7 @@ async function request<T>(
       // The hub refuses a state-changing request that is not JSON
       // (auth.RequireJSON, 415), even one with no data to send: a body-less
       // POST, PUT, PATCH or DELETE therefore sends an empty object (#699).
-      headers: sendsBody && !isForm ? { "Content-Type": "application/json" } : undefined,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
       body: sendsBody ? (isForm ? (body as FormData) : JSON.stringify(body ?? {})) : undefined,
     });
   } catch (err) {
@@ -3305,6 +3322,7 @@ export interface Profile {
   last_name: string;
   email: string;
   timezone: string;
+  browser_timezone?: string;
   quiet_start: string;
   quiet_end: string;
   has_picture: boolean;

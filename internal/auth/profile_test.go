@@ -11,6 +11,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -277,5 +278,65 @@ func TestChangingTheOwnEmailNeedsAProof(t *testing.T) {
 	}
 	if rec := c.do("PATCH", "/api/account/profile", map[string]any{"email": "other@example.org"}); rec.Code != http.StatusOK {
 		t.Errorf("a new email after the proof: %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestLoginRecordsBrowserTimezoneAndEffectiveTimezone(t *testing.T) {
+	t.Parallel()
+	s := newService(t)
+	ctx := context.Background()
+	admin, _, _, err := s.Setup(ctx, s.SetupToken(), "admin", otherPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(t, s)
+
+	// Login with X-Regulus-Timezone sets browser_timezone automatically.
+	reqBody := `{"username":"admin","password":"` + otherPassword + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(reqBody))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Regulus-Timezone", "Europe/Rome")
+	rec := httptest.NewRecorder()
+	c.handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("login: %d %s", rec.Code, rec.Body)
+	}
+
+	p, err := s.Profile(ctx, admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.BrowserTimezone != "Europe/Rome" {
+		t.Fatalf("browser_timezone = %q, want Europe/Rome", p.BrowserTimezone)
+	}
+	if got := p.EffectiveTimezone("UTC"); got != "Europe/Rome" {
+		t.Fatalf("EffectiveTimezone = %q, want Europe/Rome", got)
+	}
+
+	// Logging in from another country updates browser_timezone automatically.
+	req2 := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(reqBody))
+	req2.Header.Set("Content-Type", "application/json")
+	req2.Header.Set("X-Regulus-Timezone", "Asia/Tokyo")
+	rec2 := httptest.NewRecorder()
+	c.handler.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("second login: %d %s", rec2.Code, rec2.Body)
+	}
+	p, _ = s.Profile(ctx, admin)
+	if p.BrowserTimezone != "Asia/Tokyo" || p.EffectiveTimezone("UTC") != "Asia/Tokyo" {
+		t.Fatalf("after travel: %+v", p)
+	}
+
+	// An explicit timezone overrides browser_timezone.
+	p, err = s.UpdateProfile(ctx, admin, admin, ProfileChange{Timezone: ptr("America/New_York"), QuietStart: ptr("22:00"), QuietEnd: ptr("06:00")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.EffectiveTimezone("UTC"); got != "America/New_York" {
+		t.Fatalf("explicit EffectiveTimezone = %q, want America/New_York", got)
+	}
+	qp, err := s.QuietProfiles(ctx)
+	if err != nil || len(qp) != 1 || qp[0].Timezone != "America/New_York" {
+		t.Fatalf("QuietProfiles = %+v, %v", qp, err)
 	}
 }

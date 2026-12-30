@@ -286,3 +286,20 @@ func decodePictureBody(s string) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// RecordBrowserTimezone stores a valid IANA time zone reported by the user's
+// browser at login (#865). Invalid or empty values are ignored.
+func (s *Service) RecordBrowserTimezone(ctx context.Context, userID int64, raw string) {
+	tz, err := cleanTimezone(raw)
+	if err != nil || tz == "" {
+		return
+	}
+	if err := s.store.setBrowserTimezone(ctx, userID, tz, s.now()); err != nil {
+		s.log.Warn("recording browser time zone", "err", err)
+	}
+}
+
+// QuietProfiles returns all user profiles that have quiet hours set (#865).
+func (s *Service) QuietProfiles(ctx context.Context) ([]Profile, error) {
+	return s.store.quietProfiles(ctx)
+}
