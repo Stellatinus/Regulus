@@ -118,8 +118,8 @@ input.switch[type="checkbox"] {
   min-height: 0;
   padding: 0;
   border-radius: 999px;
-  background: var(--line-2);
-  border: 1px solid var(--line-2);
+  background: var(--switch-off-bg);
+  border: 1px solid var(--switch-off-border);
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 0.18s ease;
@@ -133,16 +133,16 @@ input.switch[type="checkbox"]::after {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--switch-off-thumb);
   transition: transform 0.18s ease;
 }
 
 input.switch[type="checkbox"]:checked {
-  background: var(--accent-mesh);
-  border-color: var(--accent-mesh);
+  background: var(--switch-on-bg);
+  border-color: var(--switch-on-border);
 }
 
 input.switch[type="checkbox"]:checked::after {
   transform: translateX(18px);
-  background: #fff;
+  background: var(--switch-on-thumb);
 }

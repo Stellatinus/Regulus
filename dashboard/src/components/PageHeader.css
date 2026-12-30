@@ -3,21 +3,21 @@
 .section-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: var(--header-align);
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 20px;
+  margin-bottom: var(--header-gap-bottom);
 }
 
 .section-header h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--header-title-size);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 .section-header p {
-  margin: 4px 0 0;
-  font-size: 13px;
+  margin: var(--header-desc-top) 0 0;
+  font-size: var(--header-desc-size);
   color: var(--muted);
 }

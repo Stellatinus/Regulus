@@ -220,11 +220,11 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
               aria-haspopup="true"
               aria-expanded={filterOpen}
               aria-controls={filterOpen ? "nodes-filter" : undefined}
+              aria-label={t("nodes.filter.button")}
               title={t("nodes.filter.title")}
               onClick={() => setFilterOpen((v) => !v)}
             >
-              {viewIcon(<path d="M3.5 5.5h13M6 10h8M8.5 14.5h3" />)}
-              <span className="filter-btn-label">{t("nodes.filter.button")}</span>
+              {viewIcon(<path d="M3 4.5h14l-5.2 6.2v4.3l-3.6 1.5v-5.8L3 4.5Z" />)}
               {activeFilters > 0 && <span className="filter-badge">{activeFilters}</span>}
             </Button>
             {filterOpen && (
