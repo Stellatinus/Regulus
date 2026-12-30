@@ -170,3 +170,111 @@ func TestApplyKeepsFilesReadableByTheService(t *testing.T) {
 		}
 	}
 }
+
+func TestApplyPreservesCommentsAndKeyOrder(t *testing.T) {
+	tmp := t.TempDir()
+	cfgPath := filepath.Join(tmp, "config.yaml")
+	original := `# Hub configuration
+data_dir: ` + tmp + ` # kept at top
+# Listening address
+listen: 127.0.0.1:8080
+log_level: debug
+# Database section
+database:
+  type: sqlite
+`
+	if err := os.WriteFile(cfgPath, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := Apply(context.Background(), cfgPath, Request{
+		Mode:      ModeProxy,
+		Listen:    "127.0.0.1:9090",
+		PublicURL: "https://hub.example.local",
+	}, Options{DataDir: tmp, SkipProbe: true})
+	if err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	b, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(b)
+	for _, want := range []string{
+		"# Hub configuration",
+		"# kept at top",
+		"# Listening address",
+		"# Database section",
+		"listen: 127.0.0.1:9090",
+		"public_url: https://hub.example.local",
+		"log_level: debug",
+	} {
+		if !contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	// Order of non-network keys is preserved: data_dir before log_level before database.
+	iData := indexOf(got, "data_dir:")
+	iLog := indexOf(got, "log_level:")
+	iDB := indexOf(got, "database:")
+	if iData >= iLog || iLog >= iDB {
+		t.Fatalf("key order lost:\n%s", got)
+	}
+}
+
+func TestValidateDoesNotFollowRedirectsOrLeakFileErrors(t *testing.T) {
+	ctx := context.Background()
+
+	// Missing TLS files must not leak OS error details.
+	res := Validate(ctx, Request{
+		Mode:    ModeHTTPS,
+		TLSCert: filepath.Join(t.TempDir(), "missing.crt"),
+		TLSKey:  filepath.Join(t.TempDir(), "missing.key"),
+	}, Options{SkipProbe: true})
+	if res.Valid {
+		t.Fatal("expected invalid result for missing TLS files")
+	}
+	for _, c := range res.Checks {
+		if c.ID == "tls" && (contains(c.Detail, "no such file") || contains(c.Detail, "missing.crt")) {
+			t.Fatalf("tls check leaked filesystem detail: %q", c.Detail)
+		}
+	}
+
+	// Reachability probe must not follow redirects.
+	secretHit := false
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/secret" {
+			secretHit = true
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		http.Redirect(w, r, "/secret", http.StatusFound)
+	}))
+	defer srv.Close()
+
+	res = Validate(ctx, Request{
+		Mode:           ModeProxy,
+		PublicURL:      srv.URL,
+		TrustedProxies: []string{"127.0.0.1"},
+	}, Options{HTTPClient: srv.Client()})
+	if !res.Valid {
+		t.Fatalf("expected valid result: %+v", res.Checks)
+	}
+	if secretHit {
+		t.Fatal("probePublicURL followed redirect to /secret")
+	}
+}
+
+func contains(s, sub string) bool {
+	return indexOf(s, sub) >= 0
+}
+
+func indexOf(s, sub string) int {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return i
+		}
+	}
+	return -1
+}
