@@ -3,8 +3,8 @@
 
 body {
   background-image:
-    radial-gradient(ellipse 75% 42% at 50% -6%, color-mix(in srgb, var(--ink) 4%, transparent), transparent 72%),
-    radial-gradient(ellipse 55% 32% at 50% 106%, rgba(139, 92, 246, 0.05), transparent 70%);
+    radial-gradient(ellipse 80% 50% at 50% -20%, color-mix(in srgb, var(--accent-primary, #5b8def) 9%, transparent), transparent),
+    radial-gradient(ellipse 60% 40% at 85% 90%, color-mix(in srgb, var(--ok) 4%, transparent), transparent);
   background-attachment: fixed;
   min-height: 100vh;
 }
