@@ -142,13 +142,13 @@ export function NodeWindow({
           </Box>
         </div>
         <div className="node-head-right">
-          <Button className="node-edit" aria-label={t("nodes.edit.open")} title={t("nodes.edit.open")} onClick={() => setEditing(true)}>
+          <Button shape="round" className="node-edit" aria-label={t("nodes.edit.open")} title={t("nodes.edit.open")} onClick={() => setEditing(true)}>
             <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
               <path d="M12.5 4.5l3 3M4 16l.8-3.2L13.6 4a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2L7.2 15.2 4 16z" />
             </svg>
           </Button>
           {can(session?.user, "servers.power") && <PowerButtons agent={agent} onChanged={onChanged} />}
-          <Button className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={onClose}>
+          <Button shape="round" className="node-close" aria-label={t("nodes.window.close")} title={t("nodes.window.close")} onClick={onClose}>
             <CloseIcon />
           </Button>
         </div>

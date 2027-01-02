@@ -202,21 +202,10 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
               /
             </kbd>
           )}
-        </div>
-
-        <div className="control-actions">
-          <div className="counter-chip" title={t("nodes.counterTitle")} role="status" aria-label={t("nodes.counter", { shown: shown.length, total: agents.length })}>
-            <strong>{shown.length}</strong>
-            <span aria-hidden="true">/</span>
-            <span aria-hidden="true">{agents.length}</span>
-            <span className="counter-label" aria-hidden="true">
-              {t("nodes.counterLabel")}
-            </span>
-          </div>
-
+          <span className="search-sep" aria-hidden="true" />
           <div className="filter-wrapper" ref={filterWrapper}>
             <Button
-              className={`icon-btn${filterOpen || activeFilters > 0 ? " active" : ""}`}
+              className={`icon-btn search-filter-btn${filterOpen || activeFilters > 0 ? " active" : ""}`}
               aria-haspopup="true"
               aria-expanded={filterOpen}
               aria-controls={filterOpen ? "nodes-filter" : undefined}
@@ -269,6 +258,17 @@ export function NodesView({ agents, actions, belowControls }: { agents: Agent[];
               )}
             </div>
             )}
+          </div>
+        </div>
+
+        <div className="control-actions">
+          <div className="counter-chip" title={t("nodes.counterTitle")} role="status" aria-label={t("nodes.counter", { shown: shown.length, total: agents.length })}>
+            <strong>{shown.length}</strong>
+            <span aria-hidden="true">/</span>
+            <span aria-hidden="true">{agents.length}</span>
+            <span className="counter-label" aria-hidden="true">
+              {t("nodes.counterLabel")}
+            </span>
           </div>
 
           <div className="view-switcher" role="group" aria-label={t("nodes.view")}>

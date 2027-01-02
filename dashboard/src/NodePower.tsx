@@ -46,6 +46,8 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         </StatusBadge>
       )}
       <Button
+        shape="round"
+        tone="amber"
         className="node-power node-power-restart"
         aria-label={t("nodes.power.restart")}
         title={restartWhy || t("nodes.power.restart")}
@@ -58,6 +60,8 @@ export function PowerButtons({ agent, onChanged }: { agent: Agent; onChanged: ()
         </svg>
       </Button>
       <Button
+        shape="round"
+        tone="red"
         className="node-power node-power-shutdown"
         aria-label={t("nodes.power.shutdown")}
         title={why || t("nodes.power.shutdown")}
