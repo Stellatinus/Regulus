@@ -113,6 +113,22 @@ export function DiskDetailModal({
         </Stack>
       )}
 
+      {disk.smart_values && disk.smart_values.length > 0 && (
+        <Box mb={16}>
+          <h4>{t("servers.disksPage.smart.paramsTitle")}</h4>
+          <div className="cards-grid">
+            {disk.smart_values.map((sv, idx) => (
+              <div key={sv.metric || sv.name || idx} className="stat-card">
+                <div className="stat-label">{sv.name || sv.metric}</div>
+                <div className="stat-value">
+                  {sv.raw !== undefined ? `${sv.raw}${sv.unit ? ` ${sv.unit}` : ""}` : sv.value ?? "-"}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Box>
+      )}
+
       <h4>{t("servers.disksPage.ioHistory")}</h4>
       {!ioHistory || ioHistory.points.length === 0 ? (
         <Text as="p" tone="muted">{t("servers.disksPage.ioHistoryEmpty")}</Text>
