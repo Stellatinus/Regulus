@@ -7,6 +7,7 @@ Import from `./components` (the `index.ts`). No data fetching and no written-out
 | Component | Use |
 |---|---|
 | `Modal`, `useModal`, `Layer`, `DetailsDialog` | a dialog over the page; the full content of something |
+| `Drawer` | a V5 slide-over drawer (`side` left or right), closes on backdrop click and Escape |
 | `Dialog`, `DialogActions` | a question or form over the page: `title`, `description`, `onSubmit` or `onConfirm`, `busy`, `error`, `submitLabel`, `cancelLabel`, `danger`, `footer`; `DialogActions` is the row of buttons (`flush`) |
 | `ConfirmButton` | a destructive action that asks in place |
 | `RowActions` | a table row's actions (a menu on narrow screens) |

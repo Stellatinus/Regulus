@@ -26,14 +26,15 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, "title" | "
   variant?: "plain" | "ruled" | "panel";
   // stack lays the body out as a column with a gap.
   stack?: boolean;
+  interactive?: boolean;
   as?: "section" | "div" | "form";
   onSubmit?: FormEventHandler<HTMLFormElement>;
   children?: ReactNode;
 }
 
-export function Card({ title, headingId, description, actions, variant = "plain", stack, as = "div", onSubmit, mt, mb, flush, children, ...rest }: CardProps) {
+export function Card({ title, headingId, description, actions, variant = "plain", stack, interactive, as = "div", onSubmit, mt, mb, flush, children, ...rest }: CardProps) {
   const panel = variant === "panel";
-  const cls = panel ? "panel" : ["settings-card", variant === "ruled" && (stack ? "ruled-stack" : "account-card")].filter(Boolean).join(" ");
+  const cls = [panel ? "panel" : ["settings-card", variant === "ruled" && (stack ? "ruled-stack" : "account-card")].filter(Boolean).join(" "), interactive && "card-interactive"].filter(Boolean).join(" ");
   const heading = <h3 id={headingId}>{title}</h3>;
   const head = !title ? null : panel ? (
       actions ? (

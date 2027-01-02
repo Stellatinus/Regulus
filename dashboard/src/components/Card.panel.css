@@ -2,10 +2,24 @@
 .panel {
   margin-top: 12px;
   max-width: 44rem;
-  padding: calc(14px * var(--density, 1)) calc(16px * var(--density, 1));
+  padding: calc(16px * var(--density, 1)) calc(18px * var(--density, 1));
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 16px;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.card-interactive:hover {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-interactive:hover {
+    transform: none;
+  }
 }
 
 .panel h3,

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Chart, niceMax, paths } from "./Chart";
+import { bezierPaths, Chart, niceMax, paths } from "./Chart";
 
 describe("niceMax", () => {
   it.each([
@@ -27,6 +27,15 @@ describe("paths", () => {
   it("splits at gaps and clamps values above the top", () => {
     const { line } = paths([0, 5, 10, 15], [10, null, 200, 10], 0, 15, 100);
     expect(line).toBe("M0.00 90.00M66.67 0.00L100.00 90.00");
+  });
+});
+
+describe("bezierPaths", () => {
+  it("builds smooth cubic Bezier curves and area fill", () => {
+    const { line, area, lastPoint } = bezierPaths([0, 10], [0, 50], 0, 10, 100);
+    expect(line).toBe("M0.00 100.00 C50.00 100.00 50.00 50.00 100.00 50.00");
+    expect(area).toContain("L100.00 100 L0.00 100 Z");
+    expect(lastPoint).toEqual({ x: 100, y: 50 });
   });
 });
 
@@ -64,6 +73,6 @@ describe("Chart", () => {
       <Chart title="t" times={[0, 400_000, 700_000]} series={[{ label: "s", values: [1, 2, 3] }]} max={10} formatValue={fmt} windowMs={600_000} />,
     );
     // The first point (700 s - 600 s = 100 s limit) is gone; two remain.
-    expect(container.querySelector(".chart-line")?.getAttribute("d")?.match(/[ML]/g)).toHaveLength(2);
+    expect(container.querySelector(".chart-line")?.getAttribute("d")?.match(/[MLC]/g)).toHaveLength(2);
   });
 });
