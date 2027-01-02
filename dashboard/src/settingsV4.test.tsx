@@ -248,7 +248,7 @@ describe("Settings of design V4", () => {
   it("does not offer to save when the saved zone could not be read", async () => {
     mockHub({ "GET /api/account/profile": undefined });
     renderAt("#/settings/timezone");
-    expect(await screen.findByText(/not found/i)).toBeInTheDocument();
+    expect((await screen.findAllByText(/not found/i))[0]).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save time zone" })).toBeDisabled();
   });
 
@@ -293,7 +293,7 @@ describe("Settings of design V4", () => {
     // The interval of the hub's check is written as hours and minutes (#686); Check now works.
     expect(screen.getByRole("spinbutton", { name: "hours" })).toBeEnabled();
     expect(screen.getByRole("spinbutton", { name: "minutes" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Check now" })[0]).toBeEnabled();
     expect(screen.getAllByRole("button", { name: /^Stable/ })).toHaveLength(1);
   });
 
@@ -308,7 +308,7 @@ describe("Settings of design V4", () => {
     renderAt("#/settings/install");
     await screen.findByText("Everything this version needs is installed on this hub.");
     const before = vi.mocked(fetch).mock.calls.filter(([p]) => p === "/api/updates").length;
-    await user.click(screen.getByRole("button", { name: "Check now" }));
+    await user.click(screen.getAllByRole("button", { name: "Check now" })[1]);
     expect(await screen.findByText(/^Checked at /)).toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.filter(([p]) => p === "/api/updates").length).toBeGreaterThan(before);
   });

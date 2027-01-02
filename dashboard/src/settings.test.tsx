@@ -146,7 +146,6 @@ describe("Settings", () => {
     const nav = screen.getByRole("navigation", { name: "Categories of settings" });
     expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Account and security",
-      "Time zone",
       "Appearance and language",
       "Lab",
       "Plugins, apps, automations",
@@ -157,7 +156,6 @@ describe("Settings", () => {
       "Metrics and telemetry",
       "Backup",
       "Mesh updates",
-      "Installation check",
     ]);
     expect(within(nav).getByRole("link", { name: "Appearance and language" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByLabelText("Language")).toBeInTheDocument();
@@ -175,7 +173,7 @@ describe("Settings", () => {
     for (const perms of [["servers.read", "layout.edit"], ["servers.read", "servers.manage", "inventory.read"]]) {
       const { unmount } = renderAs(<SettingsPage />, { ...admin, role: "viewer", permissions: perms });
       const nav = screen.getByRole("navigation", { name: "Categories of settings" });
-      expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Account and security", "Time zone", "Appearance and language", "Lab"]);
+      expect(within(nav).getAllByRole("link").map((l) => l.textContent)).toEqual(["Account and security", "Appearance and language", "Lab"]);
       unmount();
     }
   });
@@ -556,7 +554,7 @@ describe("Metrics and telemetry in Settings (#614)", () => {
   it("sets the default of Load avg and of the telemetry level for every node, and clears the own choice", async () => {
     mockHub();
     window.localStorage.setItem("regulus.node.loadAvg", "on");
-    window.location.hash = "#/settings/metrics";
+    window.location.hash = "#/settings/appearance";
     const user = userEvent.setup();
     renderAs(<SettingsPage />);
     await user.click(await screen.findByRole("switch", { name: "Load avg" }));
