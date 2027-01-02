@@ -2626,7 +2626,7 @@ export const approvePluginGrants = (id: string, grants?: string[]) =>
 export interface StoreSource {
   name: string;
   // What the source offers; absent on a hub older than the store of apps (#774).
-  type?: "plugins" | "apps";
+  type?: "plugins" | "apps" | "automations";
   trust: string;
   state: "ok" | "error" | "expired";
   error?: string;
@@ -2710,11 +2710,27 @@ export interface StoreApp {
   versions: StoreAppVersion[];
 }
 
+export interface StoreAutomation {
+  id: string;
+  name: string;
+  description: string;
+  description_i18n?: { en: string; it?: string };
+  source: string;
+  category?: string;
+  homepage?: string;
+  channel?: string;
+  latest: string | null;
+  installed: { version: string } | null;
+  permissions: string[];
+}
+
 export interface StoreCatalog {
   sources: StoreSource[];
   plugins: StorePlugin[];
   // Absent on a hub older than the store of apps.
   apps?: StoreApp[];
+  // Automations offered by signed automations sources (#1467).
+  automations?: StoreAutomation[];
   // Fleet readiness summary for app installations (#892).
   app_nodes?: { ready: number; unknown: string[] };
   // Whether an install can work on this hub (#524); absent on a hub older than that.
@@ -2723,6 +2739,9 @@ export interface StoreCatalog {
 
 export const fetchStore = (signal?: AbortSignal) =>
   request<StoreCatalog>("GET", "/api/store", undefined, signal);
+
+export const installStoreAutomation = (id: string) =>
+  request<unknown>("POST", `/api/store/automations/${encodeURIComponent(id)}/install`, {});
 
 // Where the install, update, removal or rollback in progress is, or how the
 // last one ended (GET /api/store/progress, kept by the hub for a minute): the
