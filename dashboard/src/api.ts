@@ -2247,6 +2247,13 @@ export const fetchAgentDisks = (id: string, signal?: AbortSignal) =>
 
 export type DiskLifecycleStatus = "active" | "not_seen" | "retired" | "failed";
 
+export interface DiskPartition {
+  label: string;
+  mount_point?: string;
+  fs_type?: string;
+  used_bytes: number;
+}
+
 export interface DiskLifecycleRecord extends Disk {
   status: DiskLifecycleStatus;
   purchase_date?: string;
@@ -2259,6 +2266,12 @@ export interface DiskLifecycleRecord extends Disk {
   updated_by?: string;
   power_on_hours?: number;
   age_days: number;
+  smart_status?: string;
+  smart_verdict?: string;
+  smart_message?: string;
+  smart_temp_c?: number;
+  smart_values?: { id?: number; name?: string; metric?: string; raw?: number; value?: number; worst?: number; thresh?: number; unit?: string }[];
+  partitions?: DiskPartition[];
 }
 
 export interface DiskEvent {
@@ -2305,6 +2318,13 @@ export const fetchDiskEvents = (key: string, signal?: AbortSignal) =>
     undefined,
     signal,
   ).then((r) => r.events);
+
+export const requestDiskSmartScan = (key: string) =>
+  request<{ ok: boolean; status: string; agent: string }>(
+    "POST",
+    `/api/disks/${encodeURIComponent(key)}/smart-scan`,
+    {},
+  );
 
 export const updateDiskLifecycle = (
   key: string,
