@@ -20,6 +20,7 @@ import {
   Dialog,
   DialogActions,
   Dot,
+  Drawer,
   EditorAside,
   EditorBar,
   EditorPanel,
@@ -390,6 +391,15 @@ export const COMPONENT_EXAMPLES: ComponentExample[] = [
         ]}
         empty="No logs"
       />
+    ),
+  },
+  {
+    name: "Drawer",
+    exports: ["Drawer"],
+    render: () => (
+      <Drawer open={false} onClose={noop} side="left" title="Disk drawer" subtitle="NVMe · hub">
+        <Text tone="muted" small>Left or right slide-over drawer</Text>
+      </Drawer>
     ),
   },
   {

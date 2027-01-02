@@ -86,6 +86,7 @@
 @import "../components/SegmentedTabs.variants.css";
 @import "../components/ChartHover.css";
 @import "../components/Modal.css";
+@import "../components/Drawer.css";
 @import "./phone.css";
 @import "../updates/updates.css";
 @import "../components/Field.tick.css";

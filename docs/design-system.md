@@ -204,6 +204,7 @@ The rule (decided 2026-12-08, [decisions.md](decisions.md), epic #825): **everyt
 | `StatusBadge`, `Tag` | every badge; a label on a piece of the interface (soon, locked) |
 | `Table`, `RowActions`, `RowMenu` | a data table and the actions of a row |
 | `Dialog`, `DialogActions`, `Modal`, `DetailsDialog`, `NativeDialog`, `Layer`, `useModal` | a question or form over the page; its buttons; a custom dialog; full details; the step-up's top layer; the layer and state they use |
+| `Drawer` | V5 slide-over drawer (`left` dock-aligned or `right`), closes on backdrop click and Escape |
 | `ConfirmButton` | a destructive action that asks in place |
 | `CopyButton`, `CopyIconButton`, `copyText` | copying a value |
 | `SegmentedTabs` | tabs and few-way choices |

@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ChartHover, type HoverSample } from "./ChartHover";
 import { useT } from "./i18n";
 
@@ -80,10 +81,44 @@ export function paths(times: number[], values: (number | null)[], start: number,
   return { line, area };
 }
 
-// Chart draws time series as lines with a light fill, in a box that scales to
-// its container. Colors come from the --series-N custom properties.
+// bezierPaths builds V5 Smooth Cubic Bezier line and area paths (#1470).
+export function bezierPaths(times: number[], values: (number | null)[], start: number, end: number, max: number) {
+  const span = Math.max(end - start, 1);
+  const coords = (i: number) => ({
+    x: ((times[i] - start) / span) * 100,
+    y: 100 - (Math.min(values[i] as number, max) / max) * 100,
+  });
+  let line = "";
+  let area = "";
+  let lastPoint: { x: number; y: number } | null = null;
+  let run: number[] = [];
+  const flush = () => {
+    if (run.length > 0) {
+      const pts = run.map(coords);
+      let seg = `M${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const cx = (pts[i].x + pts[i + 1].x) / 2;
+        seg += ` C${cx.toFixed(2)} ${pts[i].y.toFixed(2)} ${cx.toFixed(2)} ${pts[i + 1].y.toFixed(2)} ${pts[i + 1].x.toFixed(2)} ${pts[i + 1].y.toFixed(2)}`;
+      }
+      line += seg;
+      area += `${seg} L${pts[pts.length - 1].x.toFixed(2)} 100 L${pts[0].x.toFixed(2)} 100 Z`;
+      lastPoint = pts[pts.length - 1];
+    }
+    run = [];
+  };
+  values.forEach((v, i) => {
+    if (v === null) flush();
+    else run.push(i);
+  });
+  flush();
+  return { line, area, lastPoint };
+}
+
+// Chart draws time series as Smooth Bezier Glow lines with a gradient fill (#1470).
+// Colors come from the --series-N custom properties.
 export function Chart({ title, times, series, max, minTop, formatValue, windowMs = DEFAULT_WINDOW_MS, rangeLabel, averaged }: Props) {
   const t = useT();
+  const uid = useId().replace(/:/g, "");
   const end = times.length > 0 ? times[times.length - 1] : 0;
   const from = firstFrom(times, end - windowMs);
   if (times.length < 2 || from < 0 || from >= times.length - 1) {
@@ -105,20 +140,36 @@ export function Chart({ title, times, series, max, minTop, formatValue, windowMs
       averaged,
     };
   });
+  const glowId = `chart-glow-${uid}`;
 
   return (
     <figure className="chart">
       <ChartHover samples={samples} title={title} className="chart-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={title}>
+          <defs>
+            {visible.map((_, n) => (
+              <linearGradient key={n} id={`chart-grad-${uid}-${n}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={`var(--series-${(n % 2) + 1})`} stopOpacity="0.34" />
+                <stop offset="100%" stopColor={`var(--series-${(n % 2) + 1})`} stopOpacity="0" />
+              </linearGradient>
+            ))}
+            <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="2.2" result="b" />
+              <feMerge>
+                <feMergeNode in="b" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
           {[0, 50, 100].map((y) => (
             <line key={y} className="chart-grid" x1="0" x2="100" y1={y} y2={y} />
           ))}
           {visible.map((s, n) => {
-            const d = paths(visibleTimes, s.values, start, end, top);
+            const d = bezierPaths(visibleTimes, s.values, start, end, top);
             return (
               <g key={s.label} className={`chart-series s${n + 1}`}>
-                <path className="chart-area" d={d.area} />
-                <path className="chart-line" d={d.line} />
+                <path className="chart-area-grad" d={d.area} fill={`url(#chart-grad-${uid}-${n})`} />
+                <path className="chart-line" d={d.line} filter={`url(#${glowId})`} />
               </g>
             );
           })}

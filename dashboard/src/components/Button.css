@@ -63,3 +63,40 @@ button:disabled {
 button[aria-busy="true"] {
   cursor: progress;
 }
+
+/* V5 round icon button & color-coded action tones (#1470) */
+button.btn-round {
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+button.btn-tone-orange {
+  background: color-mix(in srgb, var(--chart-amber) 12%, transparent);
+  border-color: color-mix(in srgb, var(--chart-amber) 24%, transparent);
+  color: var(--amber-ink);
+}
+
+button.btn-tone-yellow,
+button.btn-tone-amber {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 24%, transparent);
+  color: var(--warn);
+}
+
+button.btn-tone-red {
+  background: color-mix(in srgb, var(--crit) 12%, transparent);
+  border-color: color-mix(in srgb, var(--crit) 24%, transparent);
+  color: var(--crit);
+}
+
+button.btn-tone-blue {
+  background: color-mix(in srgb, var(--accent-primary, var(--info)) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent-primary, var(--info)) 28%, transparent);
+  color: var(--accent-primary, var(--info));
+}

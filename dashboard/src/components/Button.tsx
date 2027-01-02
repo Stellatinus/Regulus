@@ -17,6 +17,8 @@ import type { ComponentProps, CSSProperties } from "react";
 // "mini" (a small tool button beside a field label), "icon" (only an icon).
 // `tone="rose"` writes its word in the rose of the theme.
 export type ButtonVariant = "default" | "primary" | "danger" | "danger-solid" | "link" | "action" | "action-danger" | "cta" | "bare";
+export type ButtonShape = "default" | "round";
+export type ButtonTone = "rose" | "orange" | "yellow" | "amber" | "red" | "blue";
 
 const CLASS: Record<ButtonVariant, string | undefined> = {
   default: undefined,
@@ -42,12 +44,13 @@ export interface ButtonProps extends ComponentProps<"button"> {
   // busy sets aria-busy and disables the button while a request runs.
   busy?: boolean;
   size?: keyof typeof SIZE;
-  tone?: "rose";
+  shape?: ButtonShape;
+  tone?: ButtonTone;
 }
 
 // type defaults to "button": a button inside a form submits only when it says so.
-export function Button({ variant = "default", busy, size, tone, className, type = "button", disabled, ...rest }: ButtonProps) {
-  const cls = [CLASS[variant], className].filter(Boolean).join(" ") || undefined;
-  const style = size || tone ? { ...(size ? SIZE[size] : {}), ...(tone ? { color: "var(--rose-ink)" } : {}) } : undefined;
+export function Button({ variant = "default", busy, size, shape, tone, className, type = "button", disabled, ...rest }: ButtonProps) {
+  const cls = [CLASS[variant], shape === "round" && "btn-round", tone && tone !== "rose" && `btn-tone-${tone}`, className].filter(Boolean).join(" ") || undefined;
+  const style = size || tone === "rose" ? { ...(size ? SIZE[size] : {}), ...(tone === "rose" ? { color: "var(--rose-ink)" } : {}) } : undefined;
   return <button type={type} style={style} className={cls} disabled={disabled || busy} aria-busy={busy || undefined} {...rest} />;
 }
