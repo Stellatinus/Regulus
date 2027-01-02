@@ -81,7 +81,7 @@ func storeProgressHandler(in StoreInstaller) http.HandlerFunc {
 // plugins or apps they offer, filtered by the caller's permissions (#806).
 func storeHandler(src StoreSource, in StoreInstaller) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		out := store.CatalogueJSON{Sources: []store.SourceJSON{}, Plugins: []store.PluginJSON{}, Apps: []store.AppJSON{}}
+		out := store.CatalogueJSON{Sources: []store.SourceJSON{}, Plugins: []store.PluginJSON{}, Apps: []store.AppJSON{}, Automations: []store.AutomationJSON{}}
 		if src != nil {
 			out = src.Catalogue(r.Context())
 		}
@@ -94,31 +94,44 @@ func storeHandler(src StoreSource, in StoreInstaller) http.HandlerFunc {
 		if out.Apps == nil {
 			out.Apps = []store.AppJSON{}
 		}
-		canPlugins, canApps := true, true
+		if out.Automations == nil {
+			out.Automations = []store.AutomationJSON{}
+		}
+		canPlugins, canApps, canAutomations := true, true, true
 		if u, ok := auth.UserFrom(r.Context()); ok {
 			canPlugins = u.Can(auth.PermPluginsManage)
 			canApps = u.Can(auth.PermAppsManage)
+			canAutomations = u.Can(auth.PermAutomationsManage)
 		}
-		if !canPlugins {
+		if !canPlugins || !canApps || !canAutomations {
 			kept := make([]store.SourceJSON, 0, len(out.Sources))
 			for _, s := range out.Sources {
-				if s.Type == "apps" {
-					kept = append(kept, s)
+				switch s.Type {
+				case "apps":
+					if canApps {
+						kept = append(kept, s)
+					}
+				case "automations":
+					if canAutomations {
+						kept = append(kept, s)
+					}
+				default:
+					if canPlugins {
+						kept = append(kept, s)
+					}
 				}
 			}
 			out.Sources = kept
+		}
+		if !canPlugins {
 			out.Plugins = []store.PluginJSON{}
 		}
 		if !canApps {
-			kept := make([]store.SourceJSON, 0, len(out.Sources))
-			for _, s := range out.Sources {
-				if s.Type != "apps" {
-					kept = append(kept, s)
-				}
-			}
-			out.Sources = kept
 			out.Apps = []store.AppJSON{}
 			out.AppNodes = nil
+		}
+		if !canAutomations {
+			out.Automations = []store.AutomationJSON{}
 		}
 		if canPlugins {
 			if rd, ok := in.(storeReadiness); ok && in != nil {
@@ -588,5 +601,50 @@ func storeRepairHandler(in StoreInstaller) http.HandlerFunc {
 			return
 		}
 		writeJSONBody(w, http.StatusOK, out)
+	}
+}
+
+// storeAutomationInstallHandler serves POST /api/store/automations/{id}/install:
+// installs an automation from the verified store catalogue into the hub's
+// AutomationStore (disabled by default per ECO-4) and audits the install (SEC-12).
+func storeAutomationInstallHandler(src StoreSource, st AutomationStore, audit func(ctx context.Context, actor, event, target, detail string)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if src == nil || st == nil {
+			writeJSONError(w, http.StatusServiceUnavailable, "automations store not available")
+			return
+		}
+		if _, ok := readStoreBody(w, r); !ok {
+			return
+		}
+		id := r.PathValue("id")
+		cat := src.Catalogue(r.Context())
+		var found *store.AutomationJSON
+		for i := range cat.Automations {
+			if cat.Automations[i].ID == id {
+				found = &cat.Automations[i]
+				break
+			}
+		}
+		if found == nil {
+			writeJSONError(w, http.StatusNotFound, "automation not found")
+			return
+		}
+		def := found.Definition
+		if def.ID == "" {
+			def.ID = found.ID
+		}
+		if def.Name == "" {
+			def.Name = found.Name
+		}
+		actor := storeActor(r)
+		rec, err := st.Create(r.Context(), actor, def)
+		if err != nil {
+			writeJSONError(w, http.StatusUnprocessableEntity, err.Error())
+			return
+		}
+		if audit != nil {
+			audit(r.Context(), actor, "automation_installed", rec.Definition.ID, "source="+found.Source)
+		}
+		writeJSONBody(w, http.StatusOK, rec)
 	}
 }
