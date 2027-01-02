@@ -1304,7 +1304,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/store/apps/{id}/screenshots/{index}", handler: need(auth.PermAppsManage, storeAppScreenshotHandler(d.StoreAppScreenshots, d.Screenshots))},
 		{pattern: "POST /api/store/apps/{id}/install", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(withPureHubAppCheck(d.PureHub, storeAppInstallHandler(d.StoreApps, d.Apps)))))},
 		{pattern: "POST /api/store/apps/{id}/update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(storeAppUpdateHandler(d.StoreApps, d.Apps, policy, cat))))},
-		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat))},
+		{pattern: "GET /api/apps", handler: need(auth.PermAppsManage, appsHandler(d.Apps, policy, cat, d.AppAPI))},
 		{pattern: "GET /api/apps/auto-update", handler: need(auth.PermAppsManage, appsAutoUpdateGetHandler(d.AppsAutoUpdate))},
 		{pattern: "PUT /api/apps/auto-update", handler: need(auth.PermAppsManage, stepUp(auth.RequireJSON(appsAutoUpdatePutHandler(d.AppsAutoUpdate))))},
 		{pattern: "GET /api/apps/runtimes", handler: need(auth.PermAppsManage, appsRuntimesHandler(d.Apps))},

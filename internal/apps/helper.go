@@ -171,6 +171,17 @@ type State struct {
 }
 
 // AppStatus is one app in the status the helper writes.
+// CardMetric is one bounded key-value metric reported by an app for its
+// dashboard card (#1468, UX-2).
+type CardMetric struct {
+	Key     string `json:"key"`
+	LabelEN string `json:"label_en"`
+	LabelIT string `json:"label_it"`
+	Value   string `json:"value"`
+	Unit    string `json:"unit,omitempty"`
+}
+
+// AppStatus is one installed app, its saved state and its live container status.
 type AppStatus struct {
 	State
 	// Status is running, stopped, unhealthy, partial or missing.
@@ -185,6 +196,10 @@ type AppStatus struct {
 	UpdateDigestNotice  bool     `json:"update_digest_notice,omitempty"`
 	ReinstallNeeded     bool     `json:"reinstall_needed,omitempty"`
 	ReinstallAvailable  bool     `json:"reinstall_available,omitempty"`
+	// Hub-enriched live health & metrics reported via AppAPI (#1468, UX-2).
+	HealthStatus   string       `json:"health_status,omitempty"`
+	HealthLastSeen *time.Time   `json:"health_last_seen,omitempty"`
+	Metrics        []CardMetric `json:"metrics,omitempty"`
 }
 
 // Status is <apps dir>/status.json, written by the helper (apps.refresh and

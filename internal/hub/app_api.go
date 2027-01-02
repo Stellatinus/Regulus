@@ -44,6 +44,8 @@ const (
 	appMaxStoredEventBytes = 64 << 10
 	appMaxTitle            = 200
 	appMaxNotifyBody       = 2048
+	appMaxCardMetrics      = 6  // ENG-6
+	appMaxMetricField      = 64 // ENG-6
 )
 
 // AppTokenVerifier verifies per-app bearer tokens (#1103).
@@ -53,12 +55,13 @@ type AppTokenVerifier interface {
 
 // AppHealthReport is the latest health status reported by an app.
 type AppHealthReport struct {
-	AppID     string    `json:"app_id"`
-	NodeID    string    `json:"node_id"`
-	Status    string    `json:"status"` // ok, degraded, unhealthy
-	Message   string    `json:"message,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
-	Truncated bool      `json:"truncated,omitempty"` // the message was cut
+	AppID     string            `json:"app_id"`
+	NodeID    string            `json:"node_id"`
+	Status    string            `json:"status"` // ok, degraded, unhealthy
+	Message   string            `json:"message,omitempty"`
+	Metrics   []apps.CardMetric `json:"metrics,omitempty"`
+	UpdatedAt time.Time         `json:"updated_at"`
+	Truncated bool              `json:"truncated,omitempty"` // the message or metrics were cut
 }
 
 // AppEvent is an event reported by an app.
@@ -180,7 +183,7 @@ func (s *appAPIState) allowRateLocked(id apps.AppIdentity, now time.Time) bool {
 	return true
 }
 
-func (s *appAPIState) recordHealth(id apps.AppIdentity, st, msg string) (AppHealthReport, bool) {
+func (s *appAPIState) recordHealth(id apps.AppIdentity, st, msg string, metrics ...apps.CardMetric) (AppHealthReport, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now().UTC()
@@ -191,10 +194,43 @@ func (s *appAPIState) recordHealth(id apps.AppIdentity, st, msg string) (AppHeal
 		return AppHealthReport{}, false
 	}
 	msg, cut := truncateUTF8(msg, appMaxHealthMessage)
-	rep := AppHealthReport{AppID: id.AppID, NodeID: id.NodeID, Status: st, Message: msg, UpdatedAt: now}
+	var kept []apps.CardMetric
+	if len(metrics) > 0 {
+		if len(metrics) > appMaxCardMetrics {
+			metrics = metrics[:appMaxCardMetrics]
+			cut = true
+		}
+		kept = make([]apps.CardMetric, 0, len(metrics))
+		for _, m := range metrics {
+			k, c1 := truncateUTF8(strings.TrimSpace(m.Key), appMaxMetricField)
+			val, c2 := truncateUTF8(strings.TrimSpace(m.Value), appMaxMetricField)
+			if k == "" || val == "" {
+				continue
+			}
+			en, c3 := truncateUTF8(strings.TrimSpace(m.LabelEN), appMaxMetricField)
+			it, c4 := truncateUTF8(strings.TrimSpace(m.LabelIT), appMaxMetricField)
+			unit, c5 := truncateUTF8(strings.TrimSpace(m.Unit), appMaxMetricField)
+			if c1 || c2 || c3 || c4 || c5 {
+				cut = true
+			}
+			kept = append(kept, apps.CardMetric{Key: k, LabelEN: en, LabelIT: it, Value: val, Unit: unit})
+		}
+	}
+	rep := AppHealthReport{AppID: id.AppID, NodeID: id.NodeID, Status: st, Message: msg, Metrics: kept, UpdatedAt: now}
 	s.health[id] = rep
 	rep.Truncated = cut
 	return rep, true
+}
+
+// HealthFor returns the latest AppHealthReport for (node, appID) (#1468).
+func (s *appAPIState) HealthFor(node, appID string) (AppHealthReport, bool) {
+	if s == nil {
+		return AppHealthReport{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rep, ok := s.health[apps.AppIdentity{NodeID: node, AppID: appID}]
+	return rep, ok
 }
 
 // recordLogs keeps the lines and says how many it cut and how many older
@@ -334,8 +370,9 @@ func (h appAPIHandler) withAuth(next func(http.ResponseWriter, *http.Request, ap
 
 func (h appAPIHandler) handleHealth(w http.ResponseWriter, r *http.Request, id apps.AppIdentity) {
 	var req struct {
-		Status  string `json:"status"`
-		Message string `json:"message"`
+		Status  string            `json:"status"`
+		Message string            `json:"message"`
+		Metrics []apps.CardMetric `json:"metrics"`
 	}
 	if !decodeBoundedJSON(w, r, 4<<10, &req) {
 		return
@@ -346,7 +383,7 @@ func (h appAPIHandler) handleHealth(w http.ResponseWriter, r *http.Request, id a
 		http.Error(w, "status must be ok, degraded, or unhealthy", http.StatusBadRequest)
 		return
 	}
-	rep, ok := h.state.recordHealth(id, req.Status, req.Message)
+	rep, ok := h.state.recordHealth(id, req.Status, req.Message, req.Metrics...)
 	if !ok {
 		http.Error(w, "rate limit or capacity exceeded", http.StatusTooManyRequests)
 		return
