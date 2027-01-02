@@ -32,7 +32,7 @@
   padding: 6px;
   border-radius: 999px;
   background: var(--glass);
-  backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
   border: 1px solid var(--line-2);
   box-shadow: var(--shadow-pop), 0 0 0 1px rgba(0, 0, 0, 0.35);
   max-width: 100%;
@@ -61,9 +61,9 @@
 
 .dock-item[aria-current="page"] {
   color: var(--ink);
-  background: var(--hover);
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
   border-color: var(--line-2);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 .dock-item svg {

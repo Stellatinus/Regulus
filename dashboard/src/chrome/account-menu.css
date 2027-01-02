@@ -2,6 +2,7 @@
 .account-dropdown {
   width: 248px;
   padding: 8px;
+  border-radius: 16px;
 }
 
 .account-card {
