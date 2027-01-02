@@ -357,3 +357,19 @@ button.view-btn {
 .nodes-notes .panel {
   margin-top: 0;
 }
+
+/* V5 integrated search separator & filter button (#1473) */
+.search-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--line-2);
+  flex-shrink: 0;
+  margin-left: 6px;
+}
+
+.search-box .search-filter-btn {
+  border: none;
+  background: transparent;
+  min-height: 32px;
+  padding: 0 10px;
+}
