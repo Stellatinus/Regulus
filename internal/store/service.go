@@ -212,6 +212,8 @@ type CatalogueJSON struct {
 	Plugins []PluginJSON `json:"plugins"`
 	// Apps are the apps of the sources of apps (#774).
 	Apps []AppJSON `json:"apps"`
+	// Automations are the automations of the sources of automations (#1467).
+	Automations []AutomationJSON `json:"automations"`
 	// AppNodes summarizes server readiness for app installations across the
 	// fleet (#892). Absent when not reported.
 	AppNodes *AppNodesSummaryJSON `json:"app_nodes,omitempty"`
@@ -226,9 +228,11 @@ type Options struct {
 	Sources []Source
 	// AppSources are the sources of apps (DefaultAppSources); none when empty.
 	AppSources []Source
-	Verifier   Verifier
-	Fetch      Fetcher
-	Now        func() time.Time
+	// AutomationSources are the sources of automations (#1467); none when empty.
+	AutomationSources []Source
+	Verifier          Verifier
+	Fetch             Fetcher
+	Now               func() time.Time
 	// HubChannel returns the channel the hub follows.
 	HubChannel func(context.Context) update.Channel
 	// Env returns what versions are checked against; Installed is filled per call.
@@ -242,6 +246,8 @@ type Options struct {
 	// InstalledAppsFleet returns where each app is installed across the hub
 	// and connected servers (#892). When set, it supersedes InstalledApps.
 	InstalledAppsFleet func(ctx context.Context) AppInstallSummary
+	// InstalledAutomations returns installed automations by id (#1467).
+	InstalledAutomations func(ctx context.Context) map[string]string
 	// TTL is how long a read index is reused; default 15 minutes.
 	TTL time.Duration
 }
@@ -257,9 +263,10 @@ type InstalledInfo struct {
 }
 
 type sourceState struct {
-	index     Index
-	apps      AppsIndex // the index of an apps source
-	expires   time.Time
+	index       Index
+	apps        AppsIndex        // the index of an apps source
+	automations AutomationsIndex // the index of an automations source (#1467)
+	expires     time.Time
 	raw       []byte // the signed bytes of index, and its signature bundle,
 	bundle    []byte // kept for the helper, which verifies them again
 	have      bool
@@ -392,7 +399,7 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 	defer s.mu.Unlock()
 	now := s.o.Now()
 	hub := s.o.HubChannel(ctx)
-	out := CatalogueJSON{Sources: []SourceJSON{}, Plugins: []PluginJSON{}, Apps: []AppJSON{}}
+	out := CatalogueJSON{Sources: []SourceJSON{}, Plugins: []PluginJSON{}, Apps: []AppJSON{}, Automations: []AutomationJSON{}}
 	if fleetSummary != nil {
 		out.AppNodes = &AppNodesSummaryJSON{Ready: fleetSummary.ReadyNodes, Unknown: nonNilS(fleetSummary.UnknownNodes)}
 	}
@@ -458,6 +465,26 @@ func (s *Service) Catalogue(ctx context.Context) CatalogueJSON {
 			}
 			seenApp[a.ID] = true
 			out.Apps = append(out.Apps, a)
+		}
+	}
+	var installedAutos map[string]string
+	if s.o.InstalledAutomations != nil {
+		installedAutos = s.o.InstalledAutomations(ctx)
+	}
+	seenAuto := map[string]bool{}
+	for _, src := range s.o.AutomationSources {
+		st := s.automationState(ctx, src, now)
+		sj := sourceJSON(src, "automations", st, now)
+		out.Sources = append(out.Sources, sj)
+		if !st.have || sj.State == StateExpired {
+			continue
+		}
+		for _, a := range AutomationsCatalogue(st.automations, src.Name, installedAutos) {
+			if seenAuto[a.ID] {
+				a.Installed = nil
+			}
+			seenAuto[a.ID] = true
+			out.Automations = append(out.Automations, a)
 		}
 	}
 	return out
