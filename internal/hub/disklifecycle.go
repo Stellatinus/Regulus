@@ -25,20 +25,34 @@ const (
 	DiskStatusFailed  = "failed"
 )
 
+// DiskPartition is one reported mount/service space slice on a disk (#1469).
+type DiskPartition struct {
+	Label      string `json:"label"`
+	MountPoint string `json:"mount_point,omitempty"`
+	FsType     string `json:"fs_type,omitempty"`
+	UsedBytes  uint64 `json:"used_bytes"`
+}
+
 // DiskLifecycleRecord is one disk in the hub-wide Disks page (#150).
 type DiskLifecycleRecord struct {
 	DiskRecord
-	Status       string  `json:"status"`
-	PurchaseDate string  `json:"purchase_date,omitempty"`
-	PriceCents   int64   `json:"price_cents,omitempty"`
-	Currency     string  `json:"currency,omitempty"`
-	WarrantyEnd  string  `json:"warranty_end,omitempty"`
-	Notes        string  `json:"notes,omitempty"`
-	RetiredAt    string  `json:"retired_at,omitempty"`
-	UpdatedAt    string  `json:"updated_at,omitempty"`
-	UpdatedBy    string  `json:"updated_by,omitempty"`
-	PowerOnHours *int64  `json:"power_on_hours,omitempty"`
-	AgeDays      float64 `json:"age_days"`
+	Status       string           `json:"status"`
+	PurchaseDate string           `json:"purchase_date,omitempty"`
+	PriceCents   int64            `json:"price_cents,omitempty"`
+	Currency     string           `json:"currency,omitempty"`
+	WarrantyEnd  string           `json:"warranty_end,omitempty"`
+	Notes        string           `json:"notes,omitempty"`
+	RetiredAt    string           `json:"retired_at,omitempty"`
+	UpdatedAt    string           `json:"updated_at,omitempty"`
+	UpdatedBy    string           `json:"updated_by,omitempty"`
+	PowerOnHours *int64           `json:"power_on_hours,omitempty"`
+	AgeDays      float64          `json:"age_days"`
+	SmartStatus  string           `json:"smart_status,omitempty"`
+	SmartVerdict string           `json:"smart_verdict,omitempty"`
+	SmartMessage string           `json:"smart_message,omitempty"`
+	SmartTempC   *int64           `json:"smart_temp_c,omitempty"`
+	SmartValues  []SmartValueJSON `json:"smart_values,omitempty"`
+	Partitions   []DiskPartition  `json:"partitions,omitempty"`
 }
 
 // DiskEvent is one entry in a disk's lifecycle log (#150).
@@ -94,6 +108,7 @@ type DiskLifecycleSource interface {
 	AllDisks(ctx context.Context) (DisksLifecycleJSON, error)
 	DiskEvents(ctx context.Context, key string) ([]DiskEvent, error)
 	UpdateDiskLifecycle(ctx context.Context, key, actor string, upd DiskLifecycleUpdate) error
+	RequestSmartScan(ctx context.Context, key, actor string) (string, error)
 }
 
 // AllDisks lists every disk ever seen on the hub, with its lifecycle metadata,
@@ -106,7 +121,7 @@ func (h *Hub) AllDisks(ctx context.Context) (DisksLifecycleJSON, error) {
 		       COALESCE(m.status, ''), COALESCE(m.purchase_date, ''), COALESCE(m.price_cents, 0),
 		       COALESCE(m.currency, 'EUR'), COALESCE(m.warranty_end, ''), COALESCE(m.notes, ''),
 		       COALESCE(m.retired_at, ''), COALESCE(m.updated_at, ''), COALESCE(m.updated_by, ''),
-		       COALESCE(s.values_json, '')
+		       COALESCE(s.status, ''), COALESCE(s.verdict, ''), COALESCE(s.message, ''), COALESCE(s.values_json, '')
 		FROM disks d
 		LEFT JOIN disk_metadata m ON m.identity_key = d.identity_key
 		LEFT JOIN smart_disks s ON s.identity_key = d.identity_key
@@ -127,7 +142,8 @@ func (h *Hub) AllDisks(ctx context.Context) (DisksLifecycleJSON, error) {
 			&r.Vendor, &r.Model, &r.Serial, &r.WWN, &r.Transport, &size, &virtual, &present,
 			&first, &last, &r.ContestedBy,
 			&r.Status, &r.PurchaseDate, &r.PriceCents, &r.Currency, &r.WarrantyEnd, &r.Notes,
-			&r.RetiredAt, &r.UpdatedAt, &r.UpdatedBy, &valuesJSON,
+			&r.RetiredAt, &r.UpdatedAt, &r.UpdatedBy,
+			&r.SmartStatus, &r.SmartVerdict, &r.SmartMessage, &valuesJSON,
 		); err != nil {
 			return DisksLifecycleJSON{}, err
 		}
@@ -149,8 +165,10 @@ func (h *Hub) AllDisks(ctx context.Context) (DisksLifecycleJSON, error) {
 		if r.Currency == "" {
 			r.Currency = "EUR"
 		}
-		if hours := parsePowerOnHours(valuesJSON); hours != nil {
+		if hours, temp, vals := parseSmartSummary(valuesJSON); len(vals) > 0 {
 			r.PowerOnHours = hours
+			r.SmartTempC = temp
+			r.SmartValues = vals
 		}
 		r.AgeDays = diskAgeDays(r.PurchaseDate, r.FirstSeen, r.RetiredAt, r.Status, now)
 		out = append(out, r)
@@ -158,24 +176,67 @@ func (h *Hub) AllDisks(ctx context.Context) (DisksLifecycleJSON, error) {
 	if err := rows.Err(); err != nil {
 		return DisksLifecycleJSON{}, err
 	}
+	partsByKey := h.diskPartitionsMap(ctx)
+	for i := range out {
+		if ps := partsByKey[out[i].Key]; len(ps) > 0 {
+			out[i].Partitions = ps
+		}
+	}
 	return DisksLifecycleJSON{Disks: out, Reports: computeDiskReports(out, now)}, nil
 }
 
-func parsePowerOnHours(valuesJSON string) *int64 {
-	if valuesJSON == "" {
-		return nil
+func (h *Hub) diskPartitionsMap(ctx context.Context) map[string][]DiskPartition {
+	out := map[string][]DiskPartition{}
+	rows, err := h.db.QueryContext(ctx, `
+		SELECT disk_key, unit, mount_point, fs_type, bytes
+		FROM service_disk_space
+		WHERE disk_key != '' AND bytes > 0
+		ORDER BY bytes DESC, unit`)
+	if err != nil {
+		return out
 	}
-	var vals []SmartValueJSON
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var key, unit, mp, fs string
+		var b int64
+		if err := rows.Scan(&key, &unit, &mp, &fs, &b); err != nil {
+			continue
+		}
+		if len(out[key]) >= 16 { // ENG-6
+			continue
+		}
+		label := unit
+		if label == "" {
+			label = mp
+		}
+		out[key] = append(out[key], DiskPartition{
+			Label:      label,
+			MountPoint: mp,
+			FsType:     fs,
+			UsedBytes:  uint64(max(0, b)),
+		})
+	}
+	return out
+}
+
+func parseSmartSummary(valuesJSON string) (hours *int64, temp *int64, vals []SmartValueJSON) {
+	if valuesJSON == "" {
+		return nil, nil, nil
+	}
 	if err := json.Unmarshal([]byte(valuesJSON), &vals); err != nil {
-		return nil
+		return nil, nil, nil
 	}
 	for _, v := range vals {
-		if v.Metric == "power_on_hours" {
+		switch v.Metric {
+		case "power_on_hours":
 			h := v.Raw
-			return &h
+			hours = &h
+		case "temperature_celsius":
+			t := v.Raw
+			temp = &t
 		}
 	}
-	return nil
+	return hours, temp, vals
 }
 
 func diskAgeDays(purchaseDate string, firstSeen time.Time, retiredAt, status string, now time.Time) float64 {
@@ -478,4 +539,74 @@ func (dl diskLifecycleRoutes) update(w http.ResponseWriter, r *http.Request) {
 		dl.audit.RecordCode(r.Context(), actor, auth.EventDiskLifecycleEdit, key, "updated disk lifecycle", auth.EventDiskLifecycleEdit)
 	}
 	writeJSONBody(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+var errDiskNodeOffline = errors.New("owning node is offline")
+
+// RequestSmartScan records an on-demand S.M.A.R.T. analysis request for a disk
+// whose owning node is online (#1469).
+func (h *Hub) RequestSmartScan(ctx context.Context, key, actor string) (string, error) {
+	var agentID string
+	err := h.db.QueryRowContext(ctx, `SELECT agent_id FROM disks WHERE identity_key = ?`, key).Scan(&agentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errUnknownDisk
+	}
+	if err != nil {
+		return "", err
+	}
+	if h.agents == nil || !h.agents.connected(agentID) {
+		return "", errDiskNodeOffline
+	}
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback() }()
+	now := time.Now().UTC().Format(time.RFC3339)
+	var eventID int64
+	if err := tx.QueryRowContext(ctx, `
+		INSERT INTO disk_events (at, identity_key, event, agent_id, actor, note)
+		VALUES (?, ?, 'smart_scan_requested', ?, ?, '') RETURNING id`,
+		now, key, agentID, actor).Scan(&eventID); err != nil {
+		return "", err
+	}
+	if err := storage.RecordRowUpsert(ctx, tx, storage.RecordOptions{}, "disk_events", map[string]any{"id": eventID}); err != nil {
+		return "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return "", err
+	}
+	return agentID, nil
+}
+
+func (dl diskLifecycleRoutes) smartScan(w http.ResponseWriter, r *http.Request) {
+	if dl.src == nil {
+		http.NotFound(w, r)
+		return
+	}
+	key, err := url.PathUnescape(r.PathValue("key"))
+	if err != nil || key == "" {
+		writeJSONErrorCode(w, http.StatusBadRequest, "invalid disk key", codeInvalidRange)
+		return
+	}
+	actor := ""
+	if u, ok := auth.UserFrom(r.Context()); ok {
+		actor = u.Username
+	}
+	agentID, err := dl.src.RequestSmartScan(r.Context(), key, actor)
+	switch {
+	case errors.Is(err, errUnknownDisk):
+		writeJSONErrorCode(w, http.StatusNotFound, "unknown disk", codeDiskHealthUnknown)
+		return
+	case errors.Is(err, errDiskNodeOffline):
+		writeJSONErrorCode(w, http.StatusConflict, "owning node is offline", "node_offline")
+		return
+	case err != nil:
+		writeInternal(w)
+		return
+	}
+	if dl.audit != nil {
+		dl.audit.RecordCode(r.Context(), actor, auth.EventDiskLifecycleEdit, key, "requested SMART analysis", auth.EventDiskLifecycleEdit)
+	}
+	writeJSONBody(w, http.StatusOK, map[string]any{"ok": true, "status": "scheduled", "agent": agentID})
 }

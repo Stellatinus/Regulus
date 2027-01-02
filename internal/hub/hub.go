@@ -1280,6 +1280,7 @@ func apiRoutes(d Deps) []route {
 		{pattern: "GET /api/disks", handler: need(auth.PermInventoryRead, http.HandlerFunc(dl.list))},
 		{pattern: "GET /api/disks/{key}/events", handler: need(auth.PermInventoryRead, http.HandlerFunc(dl.events))},
 		{pattern: "PATCH /api/disks/{key}", handler: need(auth.PermInventoryManage, auth.RequireJSON(http.HandlerFunc(dl.update)))},
+		{pattern: "POST /api/disks/{key}/smart-scan", handler: need(auth.PermInventoryManage, stepUp(auth.RequireJSON(http.HandlerFunc(dl.smartScan))))},
 		{pattern: "GET /api/disks/moves", handler: need(auth.PermInventoryRead, diskMovesHandler(d.Disks))},
 		{pattern: "GET /api/agents/{id}/smart", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.agent))},
 		{pattern: "GET /api/disks/smart/history", handler: need(auth.PermInventoryRead, http.HandlerFunc(sm.history))},
