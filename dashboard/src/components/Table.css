@@ -8,7 +8,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: calc(0.5rem * var(--density, 1)) 0.6rem;
+  padding: calc(0.75rem * var(--density, 1)) 1rem;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
   vertical-align: middle;
@@ -16,9 +16,9 @@ td {
 
 th {
   font-family: var(--f-mono);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -53,9 +53,9 @@ td.chips-cell {
 
   table.cards tr {
     border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 6px 10px;
-    margin-bottom: 8px;
+    border-radius: 16px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
     background: var(--surface);
   }
 
