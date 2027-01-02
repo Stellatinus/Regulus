@@ -64,16 +64,51 @@ func noApps(w http.ResponseWriter) {
 // around it.
 const maxCustomBody = apps.MaxManifest + 4<<10
 
+// AppHealthSource reads latest app health and card metrics reported via AppAPI (#1468).
+type AppHealthSource interface {
+	HealthFor(node, appID string) (AppHealthReport, bool)
+}
+
 // appsHandler serves GET /api/apps.
-func appsHandler(n AppsNodes, policy AppsPolicyStore, cat StoreAppCatalog) http.HandlerFunc {
+func appsHandler(n AppsNodes, policy AppsPolicyStore, cat StoreAppCatalog, health ...AppHealthSource) http.HandlerFunc {
+	var hs AppHealthSource
+	if len(health) > 0 {
+		hs = health[0]
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		m, ok := appsManager(w, r, n)
 		if !ok {
 			return
 		}
-		ov := enrichAppsOverview(r.Context(), appsNode(r), m.Overview(r.Context()), policy, cat)
+		node := appsNode(r)
+		ov := enrichAppsOverview(r.Context(), node, m.Overview(r.Context()), policy, cat)
+		ov = enrichAppsHealth(node, ov, hs)
 		writeJSONBody(w, http.StatusOK, ov)
 	}
+}
+
+func enrichAppsHealth(node string, ov apps.Overview, hs AppHealthSource) apps.Overview {
+	if hs == nil || len(ov.Apps) == 0 {
+		return ov
+	}
+	if node == "" {
+		node = BuiltinAgentID
+	}
+	appsCopy := make([]apps.AppStatus, len(ov.Apps))
+	copy(appsCopy, ov.Apps)
+	for i := range appsCopy {
+		a := &appsCopy[i]
+		if rep, ok := hs.HealthFor(node, a.ID); ok {
+			a.HealthStatus = rep.Status
+			t := rep.UpdatedAt
+			a.HealthLastSeen = &t
+			if len(rep.Metrics) > 0 {
+				a.Metrics = rep.Metrics
+			}
+		}
+	}
+	ov.Apps = appsCopy
+	return ov
 }
 
 // appsRuntimesHandler serves GET /api/apps/runtimes: the container runtime of
