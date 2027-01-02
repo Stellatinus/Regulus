@@ -4,19 +4,19 @@ import { useT } from "./i18n";
 import { useCan, useSession } from "./session";
 import { useDashboardLayout, type SaveState } from "./useDashboardLayout";
 import { canOpen } from "./access";
+import { useRoster } from "./live";
 import { registry as defaultRegistry } from "./widgets";
 import { bentoSize, CORE_GROUP, widgetDescription, widgetTitle, type WidgetDefinition, type WidgetRegistry } from "./widgets/registry";
-import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption, Row } from "./components";
+import { BentoCard, type CardMove, BentoGrid, Button, DetailsDialog, EmptyState, Notice, SegmentedTabs, StatusBadge, WelcomeHero, WidgetGroup, WidgetOption, Row } from "./components";
 
 interface Props {
   registry?: WidgetRegistry;
   saveDelayMs?: number;
 }
 
-// Dashboard is the home page, drawn as design V4 draws it (#819): a welcome
-// head and a grid of cards with fixed units. Each user chooses their own
-// widgets in the picker (Customize); the choice is saved on the hub. The
-// cards have the size their widget asks for; they are not dragged or resized; with `layout.edit` each has two buttons that move it earlier or later (#875).
+// Dashboard is the home page, drawn as design V5 (#1472): a clean welcome
+// head with icon-only Customize button to the left of Admin/User view toggle,
+// an Admin Status Strip, and a bento grid of widgets.
 export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   const t = useT();
   const session = useSession();
@@ -27,7 +27,9 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
     saveDelayMs,
     onUnauthorized: session?.expired,
   });
+  const agents = useRoster();
   const [picking, setPicking] = useState(false);
+  const [viewMode, setViewMode] = useState<"admin" | "user">("admin");
   // The last move: which card and which button, to keep the focus there, and the words for a screen reader.
   const [moved, setMoved] = useState<{ i: string; dir: -1 | 1; said: string } | null>(null);
 
@@ -35,6 +37,9 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   if (loaded.status === "error") return <Notice kind="error">{t("servers.dashboard.loadError", { message: loaded.message })}</Notice>;
   const layout = loaded.layout;
   const user = session?.user;
+  const isAdminView = canEdit && viewMode === "admin";
+  const onlineCount = agents.filter((a) => a.status === "connected").length;
+  const offlineAgents = agents.filter((a) => a.status !== "connected");
 
   const order = orderOf(layout);
   const moveCard = (w: WidgetInstance, dir: -1 | 1) => {
@@ -48,8 +53,24 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
   };
 
   const customize = canEdit && (
-    <Button variant="cta" onClick={() => setPicking(true)}>
-      {t("servers.dashboard.customize")}
+    <Button
+      variant="action"
+      size="icon"
+      aria-label={t("servers.dashboard.customize")}
+      title={t("servers.dashboard.customize")}
+      onClick={() => setPicking(true)}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <line x1="4" y1="21" x2="4" y2="14" />
+        <line x1="4" y1="10" x2="4" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12" y2="3" />
+        <line x1="20" y1="21" x2="20" y2="16" />
+        <line x1="20" y1="12" x2="20" y2="3" />
+        <line x1="1" y1="14" x2="7" y2="14" />
+        <line x1="9" y1="8" x2="15" y2="8" />
+        <line x1="17" y1="16" x2="23" y2="16" />
+      </svg>
     </Button>
   );
 
@@ -63,9 +84,39 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
           <>
             <SaveStatus state={saveState} />
             {customize}
+            {canEdit && (
+              <SegmentedTabs
+                kind="buttons"
+                compact
+                label={t("servers.dashboard.label")}
+                value={viewMode}
+                onChange={(v) => setViewMode(v as "admin" | "user")}
+                items={[
+                  { id: "admin", label: t("servers.dashboard.adminView") },
+                  { id: "user", label: t("servers.dashboard.userView") },
+                ]}
+              />
+            )}
           </>
         }
       />
+
+      {isAdminView && agents.length > 0 && (
+        <Row gap={8} wrap mb={16}>
+          <a href="#/servers">
+            <StatusBadge variant="pill" tone="ok">
+              {t("servers.dashboard.nodesOnline", { online: onlineCount, total: agents.length })}
+            </StatusBadge>
+          </a>
+          {offlineAgents.slice(0, 3).map((a) => (
+            <a key={a.id} href={`#/servers/${encodeURIComponent(a.id)}`}>
+              <StatusBadge variant="pill" tone="warn">
+                {t("servers.dashboard.nodeOffline", { name: a.name || a.hostname || a.id })}
+              </StatusBadge>
+            </a>
+          ))}
+        </Row>
+      )}
 
       {!seesServers ? null : layout.widgets.length === 0 ? (
         <EmptyState>
@@ -78,7 +129,7 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
               key={w.i}
               widget={w}
               move={
-                canEdit
+                isAdminView
                   ? {
                       onEarlier: () => moveCard(w, -1),
                       onLater: () => moveCard(w, 1),
@@ -89,7 +140,7 @@ export function Dashboard({ registry = defaultRegistry, saveDelayMs }: Props) {
                   : undefined
               }
               registry={registry}
-              canEdit={canEdit}
+              canEdit={isAdminView}
               onRemove={() => update(removeWidget(layout, w.i))}
               onConfig={(config) => update(setWidgetConfig(layout, w.i, config))}
             />
