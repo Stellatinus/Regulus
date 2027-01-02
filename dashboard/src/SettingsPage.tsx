@@ -22,16 +22,28 @@ import { AppsBindCard } from "./settings/AppsBindCard";
 import { NetworkSetupCard } from "./settings/NetworkSetupCard";
 
 // SettingsPage is behind "Settings" in the account menu: a list of categories
-// on the left and the chosen one on the right (design system V4). The address
-// keeps the category: #/settings/<category>.
+// on the left and the chosen one on the right (design system V5, #1477).
 //
-// The categories are the data below (id, group, permission, icon, what it
-// renders); each one is a short file in settings/ or the page of its area.
-// Personal: account and security, appearance and language, lab. System: the
-// features, and what the hub reads from its configuration file today
-// (network, database, metrics), which the dashboard cannot edit yet (#483).
+// Reorganized options:
+// - Personal:
+//   - account: Account, Security (Passkeys, 2FA, Sessions) & Timezone/Quiet Hours
+//   - appearance: Appearance, Language, Density & Node View Preferences
+//   - lab: Lab & API Reference
+// - Regulus System:
+//   - features: Apps, Plugins & Automations switches
+//   - network: Hub Network, TLS, Guided Setup, Remote Agents & Apps Bind
+//   - security: System Security Policy
+//   - notifications: Alert Channels
+//   - database: Database Status & Migration
+//   - metrics: Metrics, Retention & Prometheus Export
+//   - backup: Hub Backup & Restore
+//   - updates: Mesh Updates & Installation Verification
+//
+// Legacy hash routes (#/settings/timezone, #/settings/install) alias cleanly
+// to account and updates so existing bookmarks never break.
 
-type Category = "account" | "timezone" | "appearance" | "lab" | "features" | "network" | "security" | "notifications" | "database" | "metrics" | "backup" | "updates" | "install";
+type Category = "account" | "appearance" | "lab" | "features" | "network" | "security" | "notifications" | "database" | "metrics" | "backup" | "updates";
+type LegacyCategory = Category | "timezone" | "install";
 
 interface Item {
   id: Category;
@@ -40,7 +52,7 @@ interface Item {
   icon: ReactNode;
   // A category with a permission shows only to those who hold it.
   permission?: string;
-  // A category with no screen in design V4: it works and is flagged "to redesign" (#863).
+  // A category with no screen in design V4/V5: it works and is flagged "to redesign" (#863).
   redesign?: boolean;
   render: () => ReactNode;
 }
@@ -52,9 +64,18 @@ const svg = (d: ReactNode) => (
 );
 
 const ITEMS: Item[] = [
-  { id: "account", label: "settings.cat.account", group: "personal", icon: svg(<><circle cx="10" cy="7" r="3.2" /><path d="M4.2 16.2c1.2-2.6 3.5-3.9 5.8-3.9s4.6 1.3 5.8 3.9" /></>), render: () => <AccountTab /> },
-  { id: "timezone", label: "settings.cat.timezone", group: "personal", icon: svg(<><circle cx="10" cy="10" r="6.5" /><path d="M10 6v4.2l2.8 1.6" /></>), render: () => <TimezoneTab /> },
-  { id: "appearance", label: "settings.cat.appearance", group: "personal", icon: svg(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 0 0 13V3.5Z" fill="currentColor" fillOpacity="0.25" /></>), render: () => <AppearanceTab /> },
+  { id: "account", label: "settings.cat.account", group: "personal", icon: svg(<><circle cx="10" cy="7" r="3.2" /><path d="M4.2 16.2c1.2-2.6 3.5-3.9 5.8-3.9s4.6 1.3 5.8 3.9" /></>), render: () => (
+      <>
+        <AccountTab />
+        <TimezoneTab />
+      </>
+    ) },
+  { id: "appearance", label: "settings.cat.appearance", group: "personal", icon: svg(<><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5a6.5 6.5 0 0 0 0 13V3.5Z" fill="currentColor" fillOpacity="0.25" /></>), render: () => (
+      <>
+        <AppearanceTab />
+        <NodeViewCard />
+      </>
+    ) },
   { id: "lab", label: "settings.cat.lab", group: "personal", redesign: true, icon: svg(<path d="M8 3.5h4M9 3.5v4.2L4.8 15a1.4 1.4 0 0 0 1.2 2h8a1.4 1.4 0 0 0 1.2-2L11 7.7V3.5M6.8 12h6.4" />), render: () => <LabTab /> },
   { id: "features", label: "settings.cat.features", group: "system", redesign: true, permission: "settings.view", icon: svg(<path d="M10 3L16.5 6.75V13.25L10 17L3.5 13.25V6.75L10 3ZM3.5 6.75L10 10.5L16.5 6.75M10 10.5V17" />), render: () => <FeaturesTab /> },
   { id: "network", label: "settings.cat.network", group: "system", permission: "settings.view", icon: svg(<><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M6.5 8.5L9 10.5 6.5 12.5M10.5 12.5h3" /></>), render: () => (
@@ -79,33 +100,38 @@ const ITEMS: Item[] = [
   { id: "notifications", label: "settings.cat.notifications", group: "system", redesign: true, permission: "alerts.manage", icon: svg(<><path d="M5 15.5h10l-1.4-2V9a3.6 3.6 0 0 0-7.2 0v4.5L5 15.5z" /><path d="M8.5 17.5h3" /></>), render: () => <NotificationsSettings /> },
   { id: "database", label: "settings.cat.database", group: "system", permission: "settings.view", icon: svg(<><ellipse cx="10" cy="5.5" rx="6" ry="2.4" /><path d="M4 5.5v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5.5M4 10v4.5c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V10" /></>), render: () => <DatabaseTab /> },
   { id: "metrics", label: "settings.cat.metrics", group: "system", permission: "settings.view", icon: svg(<path d="M3 13l4-4 3 3 6-6" />), render: () => (
-      <>
-        <NodeViewCard />
-        <ConfigTab
-          title="settings.metrics.title"
-          desc="settings.metrics.desc"
-          keys={[
-            ["metrics_interval", "settings.key.interval"],
-            ["metrics_budget", "settings.key.budget"],
-            ["metrics_retention_1m, metrics_retention_15m", "settings.key.retention"],
-            ["prometheus.enabled, prometheus.token", "settings.key.prometheus"],
-          ]}
-        />
-      </>
+      <ConfigTab
+        title="settings.metrics.title"
+        desc="settings.metrics.desc"
+        keys={[
+          ["metrics_interval", "settings.key.interval"],
+          ["metrics_budget", "settings.key.budget"],
+          ["metrics_retention_1m, metrics_retention_15m", "settings.key.retention"],
+          ["prometheus.enabled, prometheus.token", "settings.key.prometheus"],
+        ]}
+      />
     ) },
   { id: "backup", label: "settings.cat.backup", group: "system", redesign: true, permission: "backup.create", icon: svg(<><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5" /><path d="M4 13.5v2A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-2" /></>), render: () => <BackupSettings /> },
-  { id: "updates", label: "settings.cat.updates", group: "system", permission: "core.update", icon: svg(<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M15.5 4.5v3h-3" />), render: () => <UpdatesPage /> },
-  { id: "install", label: "settings.cat.install", group: "system", permission: "core.update", icon: svg(<><rect x="4" y="3.5" width="12" height="13" rx="2" /><path d="M7.2 8.2l1.4 1.4 2.4-2.6M7.2 13h5.6" /></>), render: () => <InstallTab /> },
+  { id: "updates", label: "settings.cat.updates", group: "system", permission: "core.update", icon: svg(<path d="M15.5 10a5.5 5.5 0 1 1-1.6-3.9M15.5 4.5v3h-3" />), render: () => (
+      <>
+        <UpdatesPage />
+        <InstallTab />
+      </>
+    ) },
 ];
 
-const isCategory = (v: string): v is Category => ITEMS.some((i) => i.id === v);
+const resolveCategory = (v: string): Category | null => {
+  if (v === "timezone") return "account";
+  if (v === "install") return "updates";
+  return ITEMS.some((i) => i.id === v) ? (v as Category) : null;
+};
 
-export function SettingsPage({ category }: { category?: Category }) {
+export function SettingsPage({ category }: { category?: LegacyCategory }) {
   const t = useT();
   const session = useSession();
   const tab = useTab();
   const visible = ITEMS.filter((i) => !i.permission || can(session?.user, i.permission));
-  const wanted = category ?? (isCategory(tab) ? tab : "account");
+  const wanted = resolveCategory(category ?? tab) ?? "account";
   const current = visible.find((i) => i.id === wanted) ?? visible[0];
   const groups: { id: Item["group"]; label: MessageKey }[] = [
     { id: "personal", label: "settings.group.personal" },
