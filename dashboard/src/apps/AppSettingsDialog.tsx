@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { applyAppSettings, fetchAppSettings, type AppSettingsView } from "../api";
-import { Dialog, Field, Hint, Input, Notice, Stack, Text } from "../components";
+import { Button, Drawer, Field, Hint, Input, Notice, Row, Stack, Text } from "../components";
 import { useLanguage, useT } from "../i18n";
 
 export interface AppSettingsDialogProps {
@@ -66,17 +66,23 @@ export function AppSettingsDialog({
   }
 
   return (
-    <Dialog
+    <Drawer
+      open
+      side="right"
       title={t("apps.settings.title", { name: appName })}
+      subtitle={node || undefined}
       onClose={onClose}
-      onConfirm={handleSave}
-      submitLabel={t("apps.settings.save")}
-      cancelLabel={t("apps.settings.cancel")}
-      submitDisabled={!view || view.fields.length === 0}
-      busy={busy}
-      error={err}
+      closeLabel={t("apps.settings.cancel")}
     >
-      <Stack gap={3}>
+      <Stack
+        as="form"
+        gap={12}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSave();
+        }}
+      >
+        {err && <Notice kind="error">{err}</Notice>}
         {view && view.fields.length === 0 && (
           <Text tone="muted">{t("apps.settings.empty")}</Text>
         )}
@@ -101,7 +107,13 @@ export function AppSettingsDialog({
             {t("apps.settings.recreateWarning")}
           </Notice>
         )}
+        <Row gap={8} mt={8} justify="end">
+          <Button type="button" onClick={onClose} disabled={busy}>{t("apps.settings.cancel")}</Button>
+          <Button type="submit" variant="primary" busy={busy} disabled={!view || view.fields.length === 0}>
+            {t("apps.settings.save")}
+          </Button>
+        </Row>
       </Stack>
-    </Dialog>
+    </Drawer>
   );
 }

@@ -149,12 +149,12 @@ export function AppCards({
                 </Button>
               )}
               {a.status !== "stopped" && a.status !== "missing" && (
-                <Button className="install-btn" disabled={cardDisabled} aria-label={label("stop")} onClick={() => onControl(a, "stop", node)}>
+                <Button className="install-btn" tone="orange" disabled={cardDisabled} aria-label={label("stop")} onClick={() => onControl(a, "stop", node)}>
                   {t("apps.action.stop")}
                 </Button>
               )}
               {a.status !== "stopped" && a.status !== "missing" && (
-                <Button className="install-btn" disabled={cardDisabled} aria-label={label("restart")} onClick={() => onControl(a, "restart", node)}>
+                <Button className="install-btn" tone="yellow" disabled={cardDisabled} aria-label={label("restart")} onClick={() => onControl(a, "restart", node)}>
                   {t("apps.action.restart")}
                 </Button>
               )}
@@ -168,7 +168,7 @@ export function AppCards({
                   {t("apps.settings.button")}
                 </Button>
               )}
-              <Button className="install-btn danger-ghost" disabled={cardDisabled} aria-label={label("remove")} onClick={() => onRemove(a, node)}>
+              <Button className="install-btn danger-ghost" tone="red" disabled={cardDisabled} aria-label={label("remove")} onClick={() => onRemove(a, node)}>
                 {t("apps.action.remove")}
               </Button>
             </DialogActions>
